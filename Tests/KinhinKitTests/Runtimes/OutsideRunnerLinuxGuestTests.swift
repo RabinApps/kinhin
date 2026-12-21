@@ -27,9 +27,8 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
         disk.volumeSpace = { _, _ in 80 << 30 }
         return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
-            tools: .init(
-                tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
-                sshWindow: .milliseconds(50), interval: .milliseconds(5), linuxSteps: linuxSteps))
+            tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
+            sshWindow: .milliseconds(50), interval: .milliseconds(5), linuxSteps: linuxSteps)
     }
 
     @discardableResult
@@ -48,6 +47,15 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
         try await ask(vm, .ssh(ip: ip, command: "it's"))
     }
 
+    /// What the helper runs in a Linux Tart VM before the step.
+    private static var tartScript: String {
+        OutsideRunnerLinuxGuest.script(
+            mounting: TartStepEnvironment(
+                id: "x", image: "i", cpu: 1, memoryMB: 1, diskGB: nil, bootTimeout: 1, tart: FakeTart(),
+                ssh: { _ in FakeSSH() }
+            ).mountCommands(for: .linux, root: "\"$shares\""))
+    }
+
     private var linuxGuest: ShellResult { ShellResult(exitCode: 0, stdout: "Linux\n", stderr: "") }
 
     func testALinuxVMIsPreparedBeforeTheStepAndClonesInPlace() async throws {
@@ -57,7 +65,7 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
         let scripts = ssh.pinnedExecs.map(\.script)
         XCTAssertEqual(scripts.count, 3, "\(scripts)")
         XCTAssertEqual(scripts.first, "uname -s\n")
-        XCTAssertEqual(scripts[1], OutsideRunnerLinuxGuest.script)
+        XCTAssertEqual(scripts[1], Self.tartScript)
         // Not `OutsideRunnerClone`, whose disk image is macOS's.
         XCTAssertEqual(scripts.last, "exec /bin/zsh -c 'it'\\''s' </dev/null\n")
         XCTAssertEqual(tart.runNetworks, [.sealed])
@@ -69,7 +77,7 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
         try await cloneStep(vm)
         let scripts = ssh.pinnedExecs.map(\.script)
         XCTAssertEqual(scripts.count, 2, "\(scripts)")
-        XCTAssertFalse(scripts.contains(OutsideRunnerLinuxGuest.script))
+        XCTAssertFalse(scripts.contains(Self.tartScript))
         XCTAssertEqual(scripts.last, OutsideRunnerClone.script(command: "it's"))
     }
 
@@ -102,7 +110,7 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
     }
 
     func testTheScriptIsValidShellAndDoesWhatMacOSDoesByItself() async throws {
-        let script = OutsideRunnerLinuxGuest.script
+        let script = Self.tartScript
         let result = try await Shell().run(["/bin/bash", "-n", "-c", script], cwd: nil, timeout: 10)
         XCTAssertTrue(result.succeeded, result.stderr)
         XCTAssertTrue(

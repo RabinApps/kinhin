@@ -8,14 +8,13 @@ import Foundation
 /// variables to `/etc/zshenv` with `sudo`. Nothing in it asks which system the guest runs, and the runner tells Bitbucket
 /// nothing about its mode, so a runner created with the `linux.shell` label takes Linux steps in it.
 ///
-/// So the helper gives a fresh Linux VM what macOS has by itself, once, before the step's first command: the shares
-/// mounted where the runner looks, zsh reading `/etc/zshenv`, an empty `~/.zprofile`. It checks the tools the runner
-/// uses, so a step fails with a message instead of in the middle of the runner's script.
+/// So the helper gives a fresh Linux guest what macOS has by itself, once, before the step's first command: the shares
+/// where the runner looks (mounted by the environment, `StepEnvironment.mountCommands`), zsh reading `/etc/zshenv`, an
+/// empty `~/.zprofile`. It checks the tools the runner uses, so a step fails with a message instead of in the middle of
+/// the runner's script. The same holds in a Tart VM and in an Apple container.
 enum OutsideRunnerLinuxGuest {
     /// Where the runner's scripts look for the step's folders.
-    static let shares = "/Volumes/My Shared Files"
-    /// The one virtiofs tag Tart gives all of a VM's shares; each is a folder below it.
-    static let tag = "com.apple.virtio-fs.automount"
+    static let shares = TartStepEnvironment.shareRoot
     /// Has zsh read `/etc/zshenv` where it reads `/etc/zsh/zshenv` instead (Debian, Ubuntu).
     static let zshenvLine = "[ -r /etc/zshenv ] && . /etc/zshenv # kinhin: Atlassian's runner writes /etc/zshenv"
     /// What the runner's scripts call in the guest.
@@ -26,8 +25,12 @@ enum OutsideRunnerLinuxGuest {
         uname.trimmingCharacters(in: .whitespacesAndNewlines) == "Linux"
     }
 
-    /// Runs over the pinned SSH connection, as the image's `admin`.
-    static var script: String {
+    /// Where the runner finds the step's folder `name`.
+    static func guestPath(of name: String) -> String { "\(shares)/\(name)" }
+
+    /// Runs in the guest before the step, as the user the runner's commands run as. `mounting` is what the environment
+    /// needs to put the shares at `$shares` (`StepEnvironment.mountCommands`).
+    static func script(mounting: String) -> String {
         """
         failed() { echo "kinhin: $1" >&2; exit 1; }
         [ "$(uname -s)" = Linux ] || failed "the step's VM is not Linux"
@@ -37,12 +40,9 @@ enum OutsideRunnerLinuxGuest {
           command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
         done
         [ -z "$missing" ] || failed "the image lacks$missing, which Atlassian's runner uses in a step: add it to the image"
-        sudo -n true 2>/dev/null || failed "admin has no sudo without a password in the image"
+        sudo -n true 2>/dev/null || failed "the image gives the step's user no sudo without a password"
         shares=\(RunnerBootstrap.shellQuote(shares))
-        sudo -n mkdir -p "$shares" </dev/null \\
-          && sudo -n mount -t virtiofs \(tag) "$shares" </dev/null \\
-          || failed "mounting the step's folders in the VM failed"
-        if [ -d "$shares/build" ]; then
+        \(mounting)if [ -d "$shares/build" ]; then
           probe="$shares/build/.kinhin-write-$$"
           { : >"$probe" && rm -f "$probe"; } 2>/dev/null || failed "the step's build folder cannot be written in the VM"
         fi

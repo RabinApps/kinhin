@@ -27,14 +27,15 @@ final class AtlassianTartFrontEndTests: XCTestCase {
         disk.volumeSpace = { _, _ in 80 << 30 }
         return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
-            tools: .init(
-                tart: tart, ssh: { _ in ssh }, disk: disk,
-                sweep: { swept.withLock { $0 += 1 } },
-                imageWindow: .milliseconds(50), sshWindow: .milliseconds(50), interval: .milliseconds(5)))
+            tart: tart, ssh: { _ in ssh }, disk: disk,
+            sweep: { swept.withLock { $0 += 1 } },
+            imageWindow: .milliseconds(50), sshWindow: .milliseconds(50), interval: .milliseconds(5))
     }
 
     @discardableResult
-    private func ask(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async throws -> (Int32, CollectedOutput) {
+    private func ask(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async throws -> (
+        Int32, CollectedOutput
+    ) {
         let output = CollectedOutput()
         return (try await vm.perform(request, output: output), output)
     }
@@ -86,7 +87,9 @@ final class AtlassianTartFrontEndTests: XCTestCase {
         XCTAssertEqual(names, [])
     }
 
-    private func scriptOfSSH(_ vm: AtlassianTartFrontEnd, _ name: String, share: String = "build") async throws -> String {
+    private func scriptOfSSH(_ vm: AtlassianTartFrontEnd, _ name: String, share: String = "build") async throws
+        -> String
+    {
         try await ask(vm, .run(name: name, shares: [scratch.share(share)]))
         let ip = try await address(vm, name)
         try await ask(vm, .ssh(ip: ip, command: "it's"))

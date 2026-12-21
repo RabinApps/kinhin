@@ -78,3 +78,29 @@ final class CollectedOutput: StepOutput {
     var stderr: Data { data.withLock { $0[2] ?? Data() } }
     var text: String { String(decoding: stdout, as: UTF8.self) }
 }
+
+extension AtlassianTartFrontEnd {
+    /// The front end over a Tart VM made with `tart` and `ssh`, as the helper makes it.
+    init(
+        spec: OutsideRunner.Spec, shares: OutsideRunnerShares, tart: any TartControlling,
+        ssh:
+            @escaping @Sendable (
+                (any StepOutput)?
+            ) -> any SSHExecuting, disk: OutsideRunnerDiskLimit,
+        sweep: @escaping @Sendable () async throws -> Void = {},
+        imageWindow: Duration = .seconds(120), sshWindow: Duration = .seconds(120), interval: Duration = .seconds(1),
+        linuxSteps: Bool = OutsideRunner.servesLinuxSteps
+    ) {
+        var environment = TartStepEnvironment(
+            id: spec.id, image: spec.image, cpu: spec.cpu, memoryMB: spec.memoryMB, diskGB: spec.diskGB,
+            bootTimeout: spec.bootTimeout, tart: tart, ssh: ssh)
+        environment.imageWindow = imageWindow
+        environment.sshWindow = sshWindow
+        environment.interval = interval
+        self.init(
+            spec: spec, shares: shares, environment: environment,
+            tools: .init(
+                disk: disk, sweep: sweep, interval: interval,
+                serves: { $0 == .bitbucketLinuxTart ? linuxSteps : StepPairings.serves($0) }))
+    }
+}

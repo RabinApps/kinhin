@@ -74,7 +74,7 @@ import Foundation
             let sandbox = try await prepareFiles(relayPort: relay.port, volume: volume)
             let vm = AtlassianTartFrontEnd(
                 spec: spec, shares: OutsideRunnerShares(layout: layout, runnerFolder: credential.folder),
-                tools: try tools())
+                environment: try environment(), tools: tools())
             let broker = try OutsideRunnerBroker(socket: layout.link.path + "/control/broker", vm: spec.id) {
                 try await vm.perform($0, output: $1)
             }
@@ -160,16 +160,18 @@ import Foundation
             return sandbox
         }
 
-        private func tools() throws -> AtlassianTartFrontEnd.Tools {
-            let shell = SSHExecutor()
-            return AtlassianTartFrontEnd.Tools(
-                tart: try TartController(configuredPath: spec.tartPath, softnet: false),
-                ssh: { output in
-                    guard let output else { return shell }
-                    let relay = SSHExecutor(shell: OutsideRunnerRelayShell(output: output))
-                    relay.requireHostKeyPin(vm: spec.id)
-                    return relay
-                },
+        private func environment() throws -> any StepEnvironment {
+            let (shell, id) = (SSHExecutor(), spec.id)
+            return try StepEnvironments.make(spec) { output in
+                guard let output else { return shell }
+                let relay = SSHExecutor(shell: OutsideRunnerRelayShell(output: output))
+                relay.requireHostKeyPin(vm: id)
+                return relay
+            }
+        }
+
+        private func tools() -> AtlassianTartFrontEnd.Tools {
+            AtlassianTartFrontEnd.Tools(
                 disk: OutsideRunnerDiskLimit(spec, layout: layout), sweep: { try await sweep() })
         }
 

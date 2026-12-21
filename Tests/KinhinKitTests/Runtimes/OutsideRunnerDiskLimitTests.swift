@@ -67,9 +67,8 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         }
         return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
-            tools: .init(
-                tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
-                sshWindow: .milliseconds(50), interval: .milliseconds(5)))
+            tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
+            sshWindow: .milliseconds(50), interval: .milliseconds(5))
     }
 
     @discardableResult
@@ -97,7 +96,9 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     }
 
     /// Runs a step whose command goes on until it is ended, does `harm` meanwhile and returns what the runner is told.
-    private func stepStopped(_ vm: AtlassianTartFrontEnd, _ name: String, by harm: () throws -> Void) async throws -> String {
+    private func stepStopped(_ vm: AtlassianTartFrontEnd, _ name: String, by harm: () throws -> Void) async throws
+        -> String
+    {
         let ip = try await start(vm, name)
         ssh.hangingScript = "forever"
         let before = ssh.pinnedExecs.count

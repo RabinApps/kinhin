@@ -73,6 +73,7 @@ final class FakeOutsideRunners: OutsideRunning, Sendable {
         }
     }
     func owns(_ id: String) -> Bool { state.withLock { $0.specs[id] != nil } }
+    func spec(of id: String) -> OutsideRunner.Spec? { state.withLock { $0.specs[id] } }
     func log(id: String, runner: String) throws -> Data? { state.withLock { $0.logs[id].map { Data($0.utf8) } } }
     func removeDirectory(id: String) throws {
         state.withLock {

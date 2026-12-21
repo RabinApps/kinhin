@@ -16,6 +16,8 @@ protocol OutsideRunning: Sendable {
     func existingIDs() throws -> [String]
     /// Whether `id` is such an instance.
     func owns(_ id: String) -> Bool
+    /// What the instance's helper was started with; nil when `id` is no such instance or its spec cannot be read.
+    func spec(of id: String) -> OutsideRunner.Spec?
     /// The runner's own log, oldest line first; nil when it has none yet.
     func log(id: String, runner: String) throws -> Data?
     /// Deletes the instance's directory, with its disk.
@@ -23,12 +25,19 @@ protocol OutsideRunning: Sendable {
 }
 
 extension OutsideRunning {
-    /// Takes the instance away for good. The helper goes first, since it would start another VM; the directory goes
-    /// last, so a removal that fails half-way is still found, and repeated, as this kind of instance.
+    /// Takes the instance away for good. The helper goes first, since it would start another environment; the
+    /// directory goes last, so a removal that fails half-way is still found, and repeated, as this kind of instance.
     func remove(id: String, tart: (any TartControlling)?) async throws {
         await stop(id: id)
-        if let tart { try await TartRuntime.removeVM(id, tart: tart) }
+        try await StepEnvironments.removeLeftover(of: spec(of: id), id: id, tart: tart)
         try await removeDirectory(id: id)
+    }
+
+    /// Whether `id` is such an instance and its steps run in `kind`. One whose spec cannot be read counts as a Tart VM,
+    /// as every instance of an earlier kinhin was.
+    func owns(_ id: String, environment kind: StepEnvironmentKind) -> Bool {
+        guard owns(id) else { return false }
+        return (spec(of: id).map(StepEnvironments.kind(of:)) ?? .tartVM) == kind
     }
 }
 
@@ -80,6 +89,14 @@ struct LiveOutsideRunners: OutsideRunning {
 
     func owns(_ id: String) -> Bool {
         FileManager.default.fileExists(atPath: OutsideRunner.directory(for: id, in: base).path)
+    }
+
+    func spec(of id: String) -> OutsideRunner.Spec? {
+        // No directory or no readable spec: the caller treats it as an earlier kinhin's, a Tart VM.
+        guard let layout = try? OutsideRunnerLayout(directory: OutsideRunner.directory(for: id, in: base)),
+            let data = try? Data(contentsOf: layout.spec)
+        else { return nil }
+        return try? JSONDecoder().decode(OutsideRunner.Spec.self, from: data)  // as above
     }
 
     /// With what the helper rotated away: a step that prints a lot pushes its own first line out of the newest file.

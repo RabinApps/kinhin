@@ -1,25 +1,22 @@
 import Foundation
 
-/// The one VM of an outside runner, under the instance's own name whatever the runner calls it.
+/// The runner front end for Atlassian's runner in its `macos-tart` mode: it answers the runner's `tart` and `sshpass`
+/// calls (`OutsideRunnerRequest`) with the one environment of an outside runner (`StepEnvironment`), under the
+/// instance's own name whatever the runner calls it. Everything Atlassian-specific about a step is here; what the
+/// environment is, a Tart VM or an Apple container, is not.
 ///
 /// Atlassian's runner names two VMs per step, one for the clone and one for the build, and asks for both before it starts
-/// the first. So `clone` only remembers a name, and the VM is made when the runner starts it. Creating and deleting are
-/// done strictly one after another.
+/// the first. So `clone` only remembers a name, and the environment is made when the runner starts it. Creating and
+/// deleting are done strictly one after another.
 actor AtlassianTartFrontEnd {
     struct Tools: Sendable {
-        var tart: any TartControlling
-        /// An executor for one command; what the command prints goes to `output` as it comes.
-        var ssh: @Sendable (_ output: StepOutput?) -> any SSHExecuting
         /// What a step may use of this Mac's disk, and the watch over it.
         var disk: OutsideRunnerDiskLimit
         /// Empties what one step could leave for the next outside the shared folders.
         var sweep: @Sendable () async throws -> Void = {}
-        /// How long an image may be away: the daemon replaces one by deleting and cloning, in another process than this.
-        var imageWindow: Duration = .seconds(120)
-        var sshWindow: Duration = .seconds(120)
         var interval: Duration = .seconds(1)
-        /// `OutsideRunner.servesLinuxSteps`; a test's own.
-        var linuxSteps = OutsideRunner.servesLinuxSteps
+        /// Which pairings `strict` serves (`StepPairings.serves`); a test's own.
+        var serves: @Sendable (StepPairing) -> Bool = { StepPairings.serves($0) }
     }
 
     /// Longer than any step: Bitbucket ends those itself.
@@ -30,12 +27,7 @@ actor AtlassianTartFrontEnd {
         let task: Task<Booted, any Error>
     }
 
-    /// A VM that can be used.
-    private struct Booted {
-        let ip: String
-        /// Its guest runs Linux (`OutsideRunnerLinuxGuest`).
-        let linux: Bool
-    }
+    private typealias Booted = StepEnvironmentHandle
 
     /// A step that was ended for its use of this Mac's disk.
     private struct Ended {
@@ -46,6 +38,7 @@ actor AtlassianTartFrontEnd {
 
     let spec: OutsideRunner.Spec
     let shares: OutsideRunnerShares
+    private let environment: any StepEnvironment
     private let tools: Tools
     /// The runner's names for VMs it has not deleted yet.
     private(set) var names: [String] = []
@@ -63,11 +56,11 @@ actor AtlassianTartFrontEnd {
     private var commands: [UUID: Task<ShellResult, any Error>] = [:]
     private var closed = false
 
-    init(spec: OutsideRunner.Spec, shares: OutsideRunnerShares, tools: Tools) {
+    init(spec: OutsideRunner.Spec, shares: OutsideRunnerShares, environment: any StepEnvironment, tools: Tools) {
         self.spec = spec
         self.shares = shares
+        self.environment = environment
         self.tools = tools
-        tools.ssh(nil).requireHostKeyPin(vm: spec.id)
     }
 
     /// Answers one request; the result is the shim's exit status.
@@ -175,85 +168,64 @@ actor AtlassianTartFrontEnd {
     }
 
     private func boot(_ wanted: [OutsideRunnerRequest.Share]) async throws -> Booted {
-        let id = spec.id
-        let tart = tools.tart
-        let ssh = tools.ssh(nil)
         try await deleteVM()
-        try await waitForImage()
-        try Task.checkCancellation()
-        Log.info(id, "cloning from \(spec.image)")
-        try await tart.clone(source: spec.image, to: id)
-        try await tart.set(name: id, cpu: spec.cpu, memoryMB: spec.memoryMB)
-        let spec = self.spec
-        try await TartRuntime(tart: tart, bootTimeout: { spec.bootTimeout }, diskGB: { spec.diskGB })
-            .growDiskIfNeeded(id: id)
+        try requireServed()
+        try await environment.prepare()
         let mounts = try shares.mounts(wanted)
         sharedInodes.merge(mounts.inodes) { _, new in new }
         if let excess = await tools.disk.excess() {
             try Task.checkCancellation()
             throw endStep(excess)
         }
-        // `close` and a newer `run` cancel this task; a VM must not start after either.
+        // `close` and a newer `run` cancel this task; an environment must not start after either.
         try Task.checkCancellation()
         watchDisk()
-        try await tart.run(name: id, mounts: mounts.specs, network: .sealed)
-        let timeout = TimeInterval(spec.bootTimeout)
-        let ip = try await tart.ip(of: id, timeout: timeout)
-        try await GuestHostKeyPinning.pin(
-            vm: id, tart: tart, ssh: ssh, softnet: true, window: min(GuestHostKeyPinning.defaultWindow, timeout),
-            interval: tools.interval, required: true)
-        let linux = OutsideRunnerLinuxGuest.isLinux(try await waitForSSH(ssh, ip: ip))
-        if linux { try await prepareLinux(ssh, ip: ip) }
-        return Booted(ip: ip, linux: linux)
+        let (id, kind, serves) = (spec.id, environment.kind, tools.serves)
+        let booted = try await environment.start(
+            mounts: mounts.folders.map {
+                StepMount(name: $0.name, hostPath: $0.path, guestPath: OutsideRunnerLinuxGuest.guestPath(of: $0.name))
+            },
+            admit: { system in try Self.admit(StepPairing(.atlassianTart, kind, system), id: id, serves: serves) })
+        if booted.system == .linux { try await prepareLinux(booted) }
+        return booted
+    }
+
+    /// Refuses before anything is made when no system of this environment is served.
+    private func requireServed() throws {
+        guard !StepSystem.allCases.contains(where: { tools.serves(StepPairing(.atlassianTart, environment.kind, $0)) })
+        else { return }
+        throw Self.notServed(StepPairing(.atlassianTart, environment.kind, .linux), id: spec.id)
+    }
+
+    private static func admit(_ pairing: StepPairing, id: String, serves: (StepPairing) -> Bool) throws {
+        guard !serves(pairing) else { return }
+        throw notServed(pairing, id: id)
+    }
+
+    /// Why a step that `strict` does not serve yet goes no further.
+    static func notServed(_ pairing: StepPairing, id: String) -> TartError {
+        let what =
+            pairing.environment == .tartVM
+            ? "the step's VM is \(pairing.system == .linux ? "Linux" : "macOS"), and kinhin runs strict Bitbucket steps in "
+                + "\(pairing.system == .linux ? "Linux" : "macOS") VMs"
+            : "kinhin runs strict Bitbucket steps in \(pairing.environment.displayName)s"
+        return TartError.outsideRunnerUnavailable(
+            vm: id, reason: "\(what) only once that has passed a live run against Bitbucket")
     }
 
     /// Before anything of the step runs in it, so the guest's answers are still the image's.
-    private func prepareLinux(_ ssh: any SSHExecuting, ip: String) async throws {
-        guard tools.linuxSteps else {
-            throw TartError.outsideRunnerUnavailable(
-                vm: spec.id,
-                reason:
-                    "the step's VM is Linux, and kinhin runs strict Bitbucket steps in Linux VMs only once that has "
-                    + "passed a live run against Bitbucket")
-        }
-        let result = try await ssh.execPinned(
-            vm: spec.id, user: "admin", ip: ip, script: OutsideRunnerLinuxGuest.script, shell: .plain, timeout: 120)
+    private func prepareLinux(_ booted: Booted) async throws {
+        let script = OutsideRunnerLinuxGuest.script(
+            mounting: environment.mountCommands(for: .linux, root: "\"$shares\""))
+        let result = try await environment.exec(script, in: booted, output: nil, timeout: 120)
         guard result.succeeded else {
             throw TartError.outsideRunnerUnavailable(
                 vm: spec.id, reason: "preparing the Linux VM failed: \(result.failureExcerpt)")
         }
     }
 
-    /// A registry reference is pulled by the clone.
-    private func waitForImage() async throws {
-        guard !spec.image.contains("/") else { return }
-        try await ImageSwapGate.shared.waitUntilClear(spec.image)
-        let deadline = ContinuousClock.now.advanced(by: tools.imageWindow)
-        while try await !tools.tart.list().contains(where: { $0.name == spec.image }) {
-            guard ContinuousClock.now < deadline else {
-                throw TartError.outsideRunnerUnavailable(vm: spec.id, reason: "there is no image '\(spec.image)'")
-            }
-            try await Task.sleep(for: tools.interval)
-        }
-    }
-
-    /// An address is known well before sshd answers. The result is what the guest says its system is.
-    private func waitForSSH(_ ssh: any SSHExecuting, ip: String) async throws -> String {
-        let deadline = ContinuousClock.now.advanced(by: tools.sshWindow)
-        while true {
-            let result = try await ssh.execPinned(
-                vm: spec.id, user: "admin", ip: ip, script: "uname -s\n", shell: .plain, timeout: 20)
-            if result.succeeded { return result.stdout }
-            guard ContinuousClock.now < deadline else {
-                throw TartError.commandFailed(what: "ssh to \(spec.id)", stderr: result.failureExcerpt)
-            }
-            try await Task.sleep(for: tools.interval)
-        }
-    }
-
     private func deleteVM(force: Bool = false) async throws {
-        await tools.ssh(nil).forgetHostKey(vm: spec.id)
-        try await TartRuntime.removeVM(spec.id, tart: tools.tart, force: force)
+        try await environment.destroy(force: force)
         endWatch()
         shares.returnLogs()
         try shares.discardTemporaryCopy()
@@ -279,27 +251,25 @@ actor AtlassianTartFrontEnd {
             try await Task.sleep(for: .milliseconds(50))
         }
         guard let boot = live else { throw CancellationError() }
-        return try await boot.task.value.ip
+        return try await boot.task.value.address
     }
 
     private func run(_ command: String, at ip: String, output: StepOutput) async throws -> Int32 {
         let refused = OutsideRunnerRequest.Refused(what: "ssh to an address that is not this runner's VM")
         guard let boot = live else { throw refused }
         let booted = try await boot.task.value
-        guard booted.ip == ip else { throw refused }
+        guard booted.address == ip else { throw refused }
         // As sshd would run it, in the user's login shell. The script itself comes over stdin, which the command must
         // not read. Only a macOS guest loses sight of the clone's files (`OutsideRunnerClone`).
         let script =
-            !booted.linux && boot.name == cloning && sharedInodes["build"] != nil
+            booted.system == .macOS && boot.name == cloning && sharedInodes["build"] != nil
             ? OutsideRunnerClone.script(command: command)
             : "exec /bin/zsh -c \(RunnerBootstrap.shellQuote(command)) </dev/null\n"
         // Its own task, so that ending the step ends it too: a VM that is gone does not hang up.
-        let vm = spec.id
-        let ssh = tools.ssh(output)
+        let environment = environment
         let id = UUID()
         let task = Task {
-            try await ssh.execPinned(
-                vm: vm, user: "admin", ip: ip, script: script, shell: .plain, timeout: Self.commandTimeout)
+            try await environment.exec(script, in: booted, output: output, timeout: Self.commandTimeout)
         }
         commands[id] = task
         defer { commands[id] = nil }
