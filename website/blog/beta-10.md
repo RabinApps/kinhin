@@ -41,7 +41,7 @@ That keeps most of beta 9's behaviour. You can also set it on one account only. 
 | Docker on a Mac | Refused, because all its containers share one Linux VM | Move to Apple's `container`, or use `shared` |
 | Apple `container` | Needs version 1.7 or later. Pools with `docker: true`, and `container.flags` that widen access, are refused | Upgrade `container`; use `shared` for those pools |
 | A forge, registry or mirror on a private address | Containers cannot reach it, and a forge on a private address gets no runner | Use `shared` |
-| Gitea older than 1.24, or Forgejo older than 15 | No runner: these servers cannot limit a runner to one job | Upgrade the server, or use `shared` |
+| Gitea older than 1.24, or Forgejo older than 15 | Runners only in Apple `container` (or Docker on Linux), with the runner's credential hidden from the job: these servers cannot limit a runner to one job | Run `kinhin image prepare` again for the container image, upgrade the server, or use `shared` |
 | Bitbucket | Only macOS jobs in VMs run | [Set up the runner on your Mac](/guide/forges/bitbucket#how-strict-runs-a-step) and give those steps no `image:`. For Linux jobs, use `shared`, for code you trust |
 | Tools that build their own sandbox in an Apple `container` (Chromium's sandbox, `bwrap`, rootless Podman) | They fail when not run as root | Use a VM, or `shared` |
 | GitLab jobs that use `run:` (CI/CD steps) | The job fails | Use `shared` |

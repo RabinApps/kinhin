@@ -315,7 +315,7 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 
 | Forge | Why | What to do |
 | --- | --- | --- |
-| Gitea older than 1.24, Forgejo older than 15 | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted | Upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
+| Gitea older than 1.24, Forgejo older than 15, in a Tart VM or on the host ([containers serve it](#how-strict-serves-an-old-gitea-or-forgejo-server)) | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted. In a VM the job can become root and read it; on the host it runs as the runner's user | Route those jobs to an Apple container pool (or Docker on a Linux host), or upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
 | Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public API documents no way to disable a runner, and deleting it breaks the step it runs | Use a macOS Tart VM, or `isolation: shared` for code you trust |
 
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
@@ -326,6 +326,36 @@ Tart macOS and Linux VMs ([how it works](forges/azuredevops.md#how-strict-serves
 For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and gives the agent a token for that job, never
 the cluster's agent token. This ran live on apple/container and on Tart macOS and Linux VMs, and a hostile job that tries to take another job with
 that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
+
+### How strict serves an old Gitea or Forgejo server
+
+Gitea before 1.24 and Forgejo before 15 keep a runner's credential valid after its job, so under `strict` kinhin keeps
+that credential away from the job instead. This works only in a `strict` container: an Apple container pool, or Docker on
+a Linux host. There the job is root but has no `CAP_SYS_PTRACE`, so it cannot read a process that has made itself
+non-dumpable:
+
+- `kinhin image prepare` builds gitea-runner from its release tag (pinned to its commit for the releases kinhin knows)
+  with one added Go file that calls `prctl(PR_SET_DUMPABLE, 0)` before the runner starts. The released binary cannot be
+  used, because nothing outside the process can make it non-dumpable once Docker's `no-new-privileges` is set.
+- The runner is registered with `--ephemeral`, as on a newer server, and its daemon runs with `--once`, so it takes one
+  job and exits.
+- `.runner`, the file that holds the credential, never stays on disk: kinhin reads it after registering, hands it to the
+  daemon once through a pipe at the same path, and puts an empty, locked directory there, so a daemon that tried to
+  write the file back would fail.
+- Before handing it over, kinhin checks that the daemon cannot be read. With an image built by an earlier kinhin it can
+  be, and the instance stops before it takes a job: run `kinhin image prepare` again.
+- Handing over the credential is the last thing the setup script does, so the script's own shell, which a job could read,
+  has exited before the daemon has even reached the server.
+
+Such an account's jobs wait when only Tart VMs or the host could take them, and `kinhin doctor` names it there. Each
+instance leaves an offline runner behind on the server, with a credential nobody holds; the old API cannot delete it.
+
+This was checked by hand on 2026-12-21: the bake script and the registration script kinhin generates ran against Gitea
+1.23.8 in Docker with `strict`'s capabilities and `no-new-privileges`. A job running as root there could not read the
+daemon's environment, memory, memory map or open files, found no `.runner` and no setup shell, and the daemon exited
+after that one job. With the released gitea-runner in the same image the instance stopped before its daemon got the credential.
+The non-dumpable runner was also checked in an Apple container with `strict`'s capabilities. kinhin's own end-to-end
+suite has not run this yet.
 
 ### How strict serves Bitbucket
 

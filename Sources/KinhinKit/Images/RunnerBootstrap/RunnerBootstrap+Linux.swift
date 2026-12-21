@@ -131,26 +131,6 @@ extension RunnerBootstrap {
             """
     }
 
-    /// Installs the Gitea runner into a Linux image for the Apple-container
-    /// runtime (baked during `kinhin image prepare` when a Gitea credential
-    /// exists). Mirrors installScript but for Linux xz-compressed runners.
-    static func linuxGiteaRunnerInstallScript(version: String, arch: String = "arm64") -> String {
-        """
-        set -euo pipefail
-        \(linuxPrerequisitesScript(tools: [("curl", "curl"), ("xz", "xz-utils")]))
-        if [ ! -x /opt/gitea-runner/gitea-runner ]; then
-          mkdir -p /opt/gitea-runner
-          cd /opt/gitea-runner
-          \(giteaRunnerDownloadScript(version: version, platform: "linux-\(arch)", file: "runner.xz").replacingOccurrences(of: "\n", with: "\n  "))
-          xz -d --no-sparse runner.xz
-          chmod +x runner
-          mv runner gitea-runner
-          ./gitea-runner --version
-        fi
-        echo "linux gitea-runner v\(version) installed"
-        """
-    }
-
     // MARK: - Linux container registration scripts
 
     /// GitHub registration inside a Linux container. The agent directory is
@@ -238,9 +218,11 @@ extension RunnerBootstrap {
         isolatedUsers: Bool = true,
         runnerUserSudo: Bool = false,
         sandbox: Bool = false,
-        ephemeral: Bool = false
+        ephemeral: Bool = false,
+        hideCredential: Bool = false
     ) -> String {
-        if isolatedUsers && (runnerCount > 1 || sandbox) {
+        // `hideCredential` (a `strict` container) has one runner and no sandbox, so it never takes this path.
+        if !hideCredential && isolatedUsers && (runnerCount > 1 || sandbox) {
             return """
                 set -euo pipefail
                 \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
@@ -250,8 +232,8 @@ extension RunnerBootstrap {
                     agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox, ephemeral: ephemeral))
                 """
         }
-        let labelList = labels.joined(separator: ",")
-        let count = max(1, runnerCount)
+        let labelList = (hideCredential ? labels.map(giteaCanonicalLabel) : labels).joined(separator: ",")
+        let count = hideCredential ? 1 : max(1, runnerCount)
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
         for index in 1...count {
@@ -265,12 +247,17 @@ extension RunnerBootstrap {
                     --token-file .kinhin-token \\
                     --labels \(shellQuote(labelList)) \\
                     --name \(shellQuote(runnerName))
-                """, ephemeral: ephemeral)
+                """, ephemeral: ephemeral, oneJobFallback: hideCredential)
+            // Under `hideCredential` the daemon starts last (`giteaHiddenStartScript`).
+            let start =
+                hideCredential
+                ? giteaHiddenStartScript(agentDirectory: agentDirectory)
+                : "nohup \"\(agentDirectory)/gitea-runner\" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &"
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(count)
                 mkdir -p "\(agentDirectory)/run-\(index)"
                 cd "\(agentDirectory)/run-\(index)"
-                rm -f .runner
+                \(hideCredential ? "rm -rf .runner\nkinhin_one_job_fallback=0" : "rm -f .runner")
                 (umask 077; printf '%s' \(shellQuote(token)) > .kinhin-token)
                 \(register)
                 rm -f .kinhin-token
@@ -278,7 +265,7 @@ extension RunnerBootstrap {
                 # streams these files into the pipeline view.
                 mkdir -p joblogs
                 printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' "$PWD" > config.yaml
-                nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
+                \(start)
 
                 """
         }

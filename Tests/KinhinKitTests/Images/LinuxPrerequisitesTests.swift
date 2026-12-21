@@ -26,7 +26,7 @@ final class LinuxPrerequisitesTests: XCTestCase {
                 XCTAssertLessThan(prerequisites.lowerBound, download.lowerBound, "\(name): install before curl runs")
             }
         }
-        XCTAssertTrue(scripts[1].script.contains("xz-utils"), "the gitea runner ships as .xz")
+        XCTAssertTrue(scripts[1].script.contains("command -v git"), "the gitea runner is built from its tag")
     }
 
     func testScriptsAreValidBashSyntax() async throws {

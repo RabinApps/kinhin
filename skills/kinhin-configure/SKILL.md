@@ -19,9 +19,9 @@ every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Bu
 - `isolation:` (`v0.0.1-beta-10` and later): unset means `strict` (one runner per VM by default, Tart Softnet required,
   no shared cache). `runners_per_vm` above 1 then shares only macOS Tart VMs, with no VM boundary between those jobs and no
   `sudo` in them; ask the user first. `share_cache` in runners needs `isolation: shared`; ask for that too.
-  `strict` also serves Bitbucket in macOS Tart VMs only, starts no runner for a Gitea older than 1.24 or Forgejo older
-  than 15, runs Azure DevOps with `runners_per_vm: 1` only, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
-  of reach. Upgrade an old Gitea or Forgejo server; Bitbucket on any other runtime needs `isolation: shared`.
+  `strict` also serves Bitbucket in macOS Tart VMs only, serves a Gitea older than 1.24 or Forgejo older than 15 only
+  in an Apple container pool (or Docker on a Linux host), runs Azure DevOps with `runners_per_vm: 1` only, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
+  of reach. For an old Gitea or Forgejo server add a container pool or upgrade the server; Bitbucket on any other runtime needs `isolation: shared`.
 - Prefer `kinhin help` and `kinhin config init` output over this page if they disagree.
 - **Public repository?** Fork pull requests must not reach the fleet: follow `docs/open-source.md` (runner group
   without public repos, fork PRs routed to hosted runners, approval for external contributors). For such a fleet set

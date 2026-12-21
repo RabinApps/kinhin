@@ -123,10 +123,10 @@ final class DockerPlatformTests: XCTestCase {
             RunnerBootstrap.linuxGitHubAgentInstallScript(version: "2.1.0", arch: "x64")
                 .contains("actions-runner-linux-x64-2.1.0.tar.gz"))
         XCTAssertTrue(
-            RunnerBootstrap.linuxGiteaRunnerInstallScript(version: "0.2.0").contains("-linux-arm64.xz"))
+            RunnerBootstrap.linuxGiteaRunnerInstallScript(version: "0.2.0").contains(".linux-arm64.tar.gz"))
         XCTAssertTrue(
             RunnerBootstrap.linuxGiteaRunnerInstallScript(version: "0.2.0", arch: "amd64")
-                .contains("-linux-amd64.xz"))
+                .contains(".linux-amd64.tar.gz"))
     }
 
     // MARK: - Bake
@@ -144,7 +144,8 @@ final class DockerPlatformTests: XCTestCase {
         XCTAssertEqual(run[idx + 1], platform.rawValue)
         let scripts = shell.calls.filter { $0.contains("/bin/bash") }.flatMap { $0 }.joined(separator: "\n")
         XCTAssertTrue(scripts.contains("actions-runner-linux-\(platform.githubRunnerArch)-2.1.0"), scripts)
-        XCTAssertTrue(scripts.contains("linux-\(platform.giteaRunnerArch).xz"), scripts)
+        // gitea-runner is built in the bake with Go for the image's architecture.
+        XCTAssertTrue(scripts.contains("linux-\(platform.giteaRunnerArch).tar.gz"), scripts)
     }
 
     func testArm64BakeArgvIsUnchanged() async throws {

@@ -146,11 +146,6 @@ extension DoctorReportBuilder {
             warnings.append(
                 "account '\(name)' sends its access token over plain http (allow_insecure_http): use https if you can")
         }
-        for account in oneJobUnenforced {
-            warnings.append(
-                "account '\(account)': its server cannot limit a runner to one job, so isolation: strict starts no runner for it and its jobs wait. Upgrade to Gitea 1.24+ or Forgejo 15+, or set isolation: shared (docs/security.md)"
-            )
-        }
         for account in hostScopeRefused {
             warnings.append(
                 "account '\(account)' covers many repositories, so it gets no host runner and its kinhin-host jobs wait. Give it a single-repository scope, or remove the runtime: host route (docs/security.md)"
@@ -175,7 +170,9 @@ extension DoctorReportBuilder {
         }
         warnings += config.strictSharingNotes
         warnings += runtimeAdvisories
-        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? (HostOS.current == .macOS))
+        // An account whose server cannot limit a runner to one job is named here: refused on its VMs and the host, or
+        // outright without a `strict` container.
+        let refused = config.strictRefusedEntries(isMacOSHost: macHost, oneJobUnenforced: Set(oneJobUnenforced))
         for entry in refused {
             warnings.append(
                 "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))). \(entry.refusal.remedy) (docs/isolation.md)"

@@ -40,8 +40,10 @@ apple/container ([what it covered](#bitbucket-pipelines)).
 | Buildkite             | buildkite.com                    | Tart macOS and Linux VMs, apple/container                          |
 | Bitbucket Pipelines   | Bitbucket Cloud                  | Docker and apple/container, `isolation: shared`; Tart macOS VMs, `isolation: strict` |
 
-Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
-cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
+Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 cannot limit a runner to one
+job, so they get runners only in a `strict` container (an Apple container pool, or Docker on a Linux host), which keeps
+the runner's credential from its job ([how](isolation.md#how-strict-serves-an-old-gitea-or-forgejo-server)). In Tart VMs
+and on the host they are refused: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
 runs above, except Azure Pipelines, Buildkite and Bitbucket, are from before `strict` existed, so they do not cover the
 default. Azure Pipelines and Buildkite have run under `strict` on apple/container and Tart macOS and Linux VMs. `strict` serves Bitbucket in macOS Tart VMs
 only, and has run there. Under `strict`, Gitea, Forgejo 15 and
