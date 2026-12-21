@@ -3,7 +3,8 @@
 > **Status:** documents the protocol as implemented today, checked against a debug daemon by the contract suite in
 > `Tests/Contract` (see [Verification](#9-verification)). It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
 > match byte for byte on the wire. Source of truth is the code: `Sources/KinhinKit/Fleet/RPC/` (`RPC.swift`, `RPCServer.swift`, `RPCServer+Socket.swift`,
-> `RPCClient.swift`) and `Sources/KinhinKit/Fleet/Daemon/` (`Daemon+Handler.swift`, `Daemon+Requests.swift`). Part of the
+> `RPCClient.swift`) and `Sources/KinhinKit/Fleet/Daemon/` (`Daemon+Handler.swift`, `Daemon+Requests.swift`). The shape of every
+> message is in [docs/schema/rpc.schema.json](schema/rpc.schema.json), generated from those types. Part of the
 > [Rust + Flutter plan](plans/rust-flutter/01-contracts.md). Where this page says **Proposed**, nothing is implemented.
 
 ## 1. Transport
@@ -48,8 +49,9 @@ Request:
 ```
 Response:
 ```json
-{"id": 123456, "ok": true, "payload": "<base64>", "error": null}
+{"id": 123456, "ok": true, "payload": "<base64>"}
 ```
+A failed response has `"ok": false` and an `error` string, and no `payload`. An absent field is omitted, never `null`.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -57,15 +59,17 @@ Response:
 | `method` | string | One of the method names in section 4. An unknown name fails to decode (see "undecodable request" in section 6) |
 | `payload` | string or absent | **Base64 text of a JSON document**, not a nested JSON object. Swift's `Data` encodes as base64 with the default encoder. Absent when the method takes or returns nothing; a method that takes none ignores one |
 | `ok` | boolean | Response only. `false` means `error` is set |
-| `error` | string or absent | Response only, human-readable |
+| `error` | string or absent | Response only, human-readable; set whenever `ok` is `false` |
+
+The envelope is the `RPCRequest` and `RPCResponse` types of the [schema](schema/rpc.schema.json); `payload` is the `Base64JSON` type there.
 
 Encoding quirks every implementation must reproduce when it writes, and tolerate when it reads:
 - Optional fields that are nil are **omitted**, not written as `null`.
 - The server writes the response envelope with sorted keys. Key order inside a payload is not stable. Clients must not depend on either.
 - JSON strings may contain escaped slashes (`\/`); parsers must accept them.
 - **Dates in payloads use Swift's default encoding**: a JSON number of seconds since 2001-01-01T00:00:00Z (the Foundation reference date), as a floating
-  point value. The exception is `bench_status`, which encodes dates as ISO 8601 strings. A new implementation reads and writes these exactly until the
-  protocol version is bumped.
+  point value (`ReferenceDate` in the schema). The exception is `bench_status`, which encodes dates as ISO 8601 strings in UTC with whole seconds, such as
+  `2026-12-20T16:41:32Z` (`ISO8601Date`). A new implementation reads and writes these exactly until the protocol version is bumped.
 - Inner payload JSON is encoded with the default encoder (camelCase Swift property names such as `includeUsage`, `jobID`, `runID`), except where a
   `CodingKeys` rename applies (`protocol` in `ping`).
 
@@ -84,8 +88,9 @@ Encoding quirks every implementation must reproduce when it writes, and tolerate
 ## 4. Methods
 
 "Gate" means the daemon runs the method through its FIFO serial gate, one at a time, so a mutation never overlaps an engine rebuild. Reads run concurrently.
-A request whose `payload` is a nested JSON object, or that has no `id`, is undecodable. Payload and response types are Swift `Codable` structs; their full field lists are exported as JSON Schema in the contracts sub-plan (step 2). Types
-marked * are defined in the sources named in section 5.
+A request whose `payload` is a nested JSON object, or that has no `id`, is undecodable. Payload and response types are Swift `Codable` structs. Their full field lists are the JSON Schema
+[docs/schema/rpc.schema.json](schema/rpc.schema.json) (see [the schema](#the-json-schema) below): each type below is a definition in it, and its `x-methods` table
+gives each method's request and response type. Types marked * are defined in the sources named in section 5.
 
 | Method | Gate | Request payload | Response payload | Effect |
 |---|---|---|---|---|
@@ -130,6 +135,22 @@ Special cases:
   `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
   forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
 
+### The JSON Schema
+
+[docs/schema/rpc.schema.json](schema/rpc.schema.json) (JSON Schema 2020-12) holds the envelope, every request and response type as a `$defs` entry, and
+`x-methods`: for each method whether the daemon gates it (`gated`), its `request` type (`requestOptional` when the payload may be left out), and its `response` type
+(`responseOptional` when the method may answer `ok` with no payload). A method with no `request` or `response` takes or answers nothing. A port generates its
+types from it, or validates against it with `{"$ref": "#/$defs/<Type>"}`. Rules for reading it:
+
+- A key is `required` exactly when the Swift property is not optional, so a nil field is absent from the payload and not required by the schema.
+- Objects are open (no `additionalProperties: false`): a reader ignores keys it does not know (section 3). The contract suite checks them closed.
+- `ReferenceDate` is a number and `ISO8601Date` a string (section 2). `Base64JSON` is text, not a nested object.
+- `LogEntries` is the `logs` answer, an array of `LogEntry`. The daemon answers `bench_status` with the types under `BenchmarkRunStatus`, all with ISO 8601 dates.
+- Enumerations (`VMPhase`, `ForgeID`, `RuntimeID` and the others) list every raw value of the Swift enum. A reader should treat a value it does not know as unknown, not as an error: a newer daemon may add one.
+
+It is generated from the Swift types by `RPCSchemaExport` and never edited by hand; regenerate it as [docs/schema/README.md](schema/README.md) says. `RPCSchemaTests`
+fails when the file is stale or does not match what the Swift encoders write, and `Tests/Contract` checks every request the daemon accepts and every answer it gives against it.
+
 ## 5. Where each payload type is defined
 | Type | Source |
 |---|---|
@@ -141,6 +162,7 @@ Special cases:
 | `BenchmarkOptions`, `BenchmarkRunStatus` | `Benchmarks/` |
 | `HealingSnapshot` | `Fleet/Healing/HealingSnapshot.swift` |
 | `TelemetryStatus` | `Telemetry/` |
+| `LogEntry` (the `logs` answer) | `Core/Log.swift` |
 
 ## 6. Errors
 | Situation | Response |
@@ -189,7 +211,9 @@ A new daemon or client passes when, against a temporary support directory:
 ## 9. Verification
 
 `Tests/Contract` (Node, no dependencies; [how to run it](../Tests/Contract/README.md)) starts a debug daemon in a temporary support directory with a
-fake `tart` and fake forges (Gitea and GitHub Enterprise) on 127.0.0.1, and checks sections 1 to 4, 6 and 7 and the checklist above. `scripts/check.sh` and CI run it.
+fake `tart` and fake forges (Gitea and GitHub Enterprise) on 127.0.0.1, and checks sections 1 to 4, 6 and 7 and the checklist above. Every call it makes is also checked
+against [the schema](schema/rpc.schema.json): a request the daemon accepts and an answer it gives must both fit their types (objects closed, so a field the schema
+lacks fails). `scripts/check.sh` and CI run it.
 
 Not covered:
 

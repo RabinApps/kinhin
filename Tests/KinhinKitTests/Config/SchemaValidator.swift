@@ -4,20 +4,44 @@ import Foundation
 /// outside that subset is reported, so the schema can never hold a constraint this validator silently skips.
 struct SchemaValidator {
     let schema: SchemaValue
+    /// Reject a property a `type: object` schema's `properties` does not name (when it has no `additionalProperties`). JSON Schema
+    /// leaves such objects open so a reader tolerates newer writers; the contract tests close them to catch drift.
+    var strict = false
 
-    private static let annotations: Set<String> = ["$schema", "$id", "title", "description", "$comment"]
+    private static let annotations: Set<String> = [
+        "$schema", "$id", "title", "description", "$comment", "$defs", "format", "contentMediaType", "default",
+        "examples",
+    ]
 
     /// The paths that break the schema; empty when `document` is valid.
     func errors(in document: SchemaValue) -> [String] {
         check(document, against: schema, at: "$")
     }
 
+    /// The paths that break the schema's definition `name` (`#/$defs/<name>`).
+    func errors(in document: SchemaValue, definition name: String) -> [String] {
+        check(document, against: ["$ref": .string("#/$defs/\(name)")], at: "$")
+    }
+
     private func check(_ value: SchemaValue, against schema: SchemaValue, at path: String) -> [String] {
         if case .bool(let allowed) = schema { return allowed ? [] : ["\(path): not allowed"] }
         guard let rules = schema.object else { return ["\(path): schema is not an object"] }
         var found: [String] = []
-        for (keyword, rule) in rules.sorted(by: { $0.key < $1.key }) where !Self.annotations.contains(keyword) {
+        for (keyword, rule) in rules.sorted(by: { $0.key < $1.key })
+        where !Self.annotations.contains(keyword) && !keyword.hasPrefix("x-") {
             switch keyword {
+            case "$ref":
+                guard let name = rule.string, name.hasPrefix("#/$defs/"),
+                    let target = self.schema.object?["$defs"]?.object?[String(name.dropFirst(8))]
+                else {
+                    found.append("\(path): unresolved \(rule.string ?? "$ref")")
+                    continue
+                }
+                found += check(value, against: target, at: path)
+            case "contentEncoding":
+                if let s = value.string, rule.string == "base64", Data(base64Encoded: s) == nil {
+                    found.append("\(path): base64")
+                }
             case "type":
                 let names = rule.array?.compactMap(\.string) ?? [rule.string ?? ""]
                 if !names.contains(where: { matches(value, type: $0) }) { found.append("\(path): type \(names)") }
@@ -104,6 +128,8 @@ struct SchemaValidator {
             }
             if !known, let other = rules["additionalProperties"] {
                 found += check(item, against: other, at: "\(path).\(name)")
+            } else if !known, strict, rules["properties"] != nil, rules["type"]?.string == "object" {
+                found.append("\(path).\(name): not allowed")
             }
         }
         return found

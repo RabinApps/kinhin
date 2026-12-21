@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startForge } from "./fake-forge.mjs";
+import { exchangeProblems } from "./schema.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PREFIX = "kct-";
@@ -147,12 +148,19 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       await forge.close();
     },
 
-    /** One request on its own connection. Resolves the decoded envelope, `payload` parsed from base64 JSON. */
-    async call(method, payload, { timeout = 60_000, id = 1 + Math.floor(Math.random() * 1e6) } = {}) {
+    /**
+     * One request on its own connection. Resolves the decoded envelope, `payload` parsed from base64 JSON. Throws when
+     * an accepted request or an answer does not fit the schema; `validate: false` for a request that is deliberately off.
+     */
+    async call(method, payload, { timeout = 60_000, id = 1 + Math.floor(Math.random() * 1e6), validate = true } = {}) {
       const request = { id, method };
       if (payload !== undefined) request.payload = Buffer.from(JSON.stringify(payload)).toString("base64");
       const raw = await exchange(sandbox.socket, JSON.stringify(request) + "\n", { timeout });
-      return decode(raw, id);
+      const reply = decode(raw, id);
+      // Every exchange the daemon accepts is checked against docs/schema/rpc.schema.json.
+      const problems = validate ? exchangeProblems(method, payload, reply) : [];
+      if (problems.length) throw new Error(`${method} breaks docs/schema/rpc.schema.json:\n${problems.join("\n")}`);
+      return reply;
     },
     status: async (payload) => (await sandbox.call("status", payload)).payload,
   };

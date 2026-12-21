@@ -23,7 +23,7 @@ public struct BenchmarkOptions: Codable, Sendable, Equatable {
         public static var defaults: [Suite] { [.boot, .casual, .xcode, .large] }
     }
 
-    public enum Intensity: String, Codable, Sendable {
+    public enum Intensity: String, Codable, Sendable, CaseIterable {
         case quick, thorough
     }
 

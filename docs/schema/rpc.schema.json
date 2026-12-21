@@ -1,0 +1,1610 @@
+{
+  "$defs" : {
+    "AccountTokenReplaceRequest" : {
+      "properties" : {
+        "account" : {
+          "type" : "string"
+        },
+        "token" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "account",
+        "token"
+      ],
+      "type" : "object"
+    },
+    "AttachedForge" : {
+      "properties" : {
+        "account" : {
+          "type" : "string"
+        },
+        "attributesByRepo" : {
+          "type" : "boolean"
+        },
+        "forge" : {
+          "$ref" : "#/$defs/ForgeID"
+        }
+      },
+      "required" : [
+        "account",
+        "attributesByRepo",
+        "forge"
+      ],
+      "type" : "object"
+    },
+    "Base64JSON" : {
+      "contentEncoding" : "base64",
+      "contentMediaType" : "application/json",
+      "description" : "Base64 text of a UTF-8 JSON document, not a nested JSON object.",
+      "type" : "string"
+    },
+    "BenchStartReply" : {
+      "properties" : {
+        "runID" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "runID"
+      ],
+      "type" : "object"
+    },
+    "BenchStatusRequest" : {
+      "properties" : {
+        "runID" : {
+          "type" : "string"
+        }
+      },
+      "type" : "object"
+    },
+    "BenchmarkOptions" : {
+      "properties" : {
+        "allToolchains" : {
+          "type" : "boolean"
+        },
+        "confirmed" : {
+          "type" : "boolean"
+        },
+        "force" : {
+          "type" : "boolean"
+        },
+        "includeHost" : {
+          "type" : "boolean"
+        },
+        "intensity" : {
+          "$ref" : "#/$defs/BenchmarkOptionsIntensity"
+        },
+        "iterations" : {
+          "type" : "integer"
+        },
+        "keep" : {
+          "type" : "boolean"
+        },
+        "networkURL" : {
+          "type" : "string"
+        },
+        "projectPath" : {
+          "type" : "string"
+        },
+        "runtimes" : {
+          "items" : {
+            "$ref" : "#/$defs/RuntimeID"
+          },
+          "type" : "array"
+        },
+        "suites" : {
+          "items" : {
+            "$ref" : "#/$defs/BenchmarkOptionsSuite"
+          },
+          "type" : "array"
+        },
+        "toolchains" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        }
+      },
+      "required" : [
+        "allToolchains",
+        "confirmed",
+        "force",
+        "includeHost",
+        "intensity",
+        "keep",
+        "suites",
+        "toolchains"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkOptionsIntensity" : {
+      "enum" : [
+        "quick",
+        "thorough"
+      ],
+      "type" : "string"
+    },
+    "BenchmarkOptionsSuite" : {
+      "enum" : [
+        "boot",
+        "casual",
+        "xcode",
+        "large",
+        "toolchains",
+        "video"
+      ],
+      "type" : "string"
+    },
+    "BenchmarkOutcome" : {
+      "enum" : [
+        "ran",
+        "skipped",
+        "failed"
+      ],
+      "type" : "string"
+    },
+    "BenchmarkProgress" : {
+      "properties" : {
+        "completed" : {
+          "items" : {
+            "$ref" : "#/$defs/BenchmarkSuiteResult"
+          },
+          "type" : "array"
+        },
+        "phase" : {
+          "type" : "string"
+        },
+        "runtime" : {
+          "type" : "string"
+        },
+        "step" : {
+          "type" : "string"
+        },
+        "suite" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "completed",
+        "phase"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkReport" : {
+      "properties" : {
+        "finishedAt" : {
+          "$ref" : "#/$defs/ISO8601Date"
+        },
+        "host" : {
+          "$ref" : "#/$defs/BenchmarkReportHost"
+        },
+        "intensity" : {
+          "type" : "string"
+        },
+        "kinhinVersion" : {
+          "type" : "string"
+        },
+        "runID" : {
+          "type" : "string"
+        },
+        "setup" : {
+          "$ref" : "#/$defs/BenchmarkReportSetup"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ISO8601Date"
+        },
+        "suites" : {
+          "items" : {
+            "$ref" : "#/$defs/BenchmarkSuiteResult"
+          },
+          "type" : "array"
+        }
+      },
+      "required" : [
+        "finishedAt",
+        "host",
+        "intensity",
+        "kinhinVersion",
+        "runID",
+        "setup",
+        "startedAt",
+        "suites"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkReportHost" : {
+      "properties" : {
+        "arm64" : {
+          "type" : "boolean"
+        },
+        "chip" : {
+          "type" : "string"
+        },
+        "cores" : {
+          "type" : "integer"
+        },
+        "freeDiskGB" : {
+          "type" : "integer"
+        },
+        "memoryGB" : {
+          "type" : "integer"
+        },
+        "os" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "arm64",
+        "chip",
+        "cores",
+        "freeDiskGB",
+        "memoryGB",
+        "os"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkReportSetup" : {
+      "properties" : {
+        "containerImage" : {
+          "type" : "string"
+        },
+        "dockerImage" : {
+          "type" : "string"
+        },
+        "image" : {
+          "type" : "string"
+        },
+        "runtimes" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "softnet" : {
+          "type" : "boolean"
+        },
+        "vmCPU" : {
+          "type" : "integer"
+        },
+        "vmMemoryGB" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [
+        "image",
+        "runtimes",
+        "softnet",
+        "vmCPU",
+        "vmMemoryGB"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkRunStatus" : {
+      "properties" : {
+        "elapsedSeconds" : {
+          "type" : "number"
+        },
+        "error" : {
+          "type" : "string"
+        },
+        "progress" : {
+          "$ref" : "#/$defs/BenchmarkProgress"
+        },
+        "report" : {
+          "$ref" : "#/$defs/BenchmarkReport"
+        },
+        "runID" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ISO8601Date"
+        },
+        "state" : {
+          "$ref" : "#/$defs/BenchmarkRunStatusState"
+        }
+      },
+      "required" : [
+        "elapsedSeconds",
+        "progress",
+        "runID",
+        "startedAt",
+        "state"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkRunStatusState" : {
+      "enum" : [
+        "running",
+        "finished",
+        "failed",
+        "cancelled"
+      ],
+      "type" : "string"
+    },
+    "BenchmarkStep" : {
+      "properties" : {
+        "durationMs" : {
+          "type" : "number"
+        },
+        "maxMs" : {
+          "type" : "number"
+        },
+        "minMs" : {
+          "type" : "number"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "note" : {
+          "type" : "string"
+        },
+        "samples" : {
+          "type" : "integer"
+        },
+        "skipped" : {
+          "type" : "boolean"
+        },
+        "throughput" : {
+          "type" : "number"
+        }
+      },
+      "required" : [
+        "durationMs",
+        "name"
+      ],
+      "type" : "object"
+    },
+    "BenchmarkSuiteResult" : {
+      "properties" : {
+        "error" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "notes" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "platform" : {
+          "type" : "string"
+        },
+        "runtime" : {
+          "type" : "string"
+        },
+        "skipReason" : {
+          "type" : "string"
+        },
+        "status" : {
+          "$ref" : "#/$defs/BenchmarkOutcome"
+        },
+        "steps" : {
+          "items" : {
+            "$ref" : "#/$defs/BenchmarkStep"
+          },
+          "type" : "array"
+        },
+        "toolchains" : {
+          "items" : {
+            "$ref" : "#/$defs/ToolchainBenchRow"
+          },
+          "type" : "array"
+        }
+      },
+      "required" : [
+        "name",
+        "notes",
+        "runtime",
+        "status",
+        "steps"
+      ],
+      "type" : "object"
+    },
+    "FleetJobsReportEntry" : {
+      "properties" : {
+        "enqueuedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "forge" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "image" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "pinned" : {
+          "type" : "boolean"
+        },
+        "pool" : {
+          "type" : "string"
+        },
+        "position" : {
+          "type" : "integer"
+        },
+        "repo" : {
+          "type" : "string"
+        },
+        "runner" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "unservable" : {
+          "type" : "string"
+        },
+        "vm" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "forge",
+        "name"
+      ],
+      "type" : "object"
+    },
+    "FleetStatus" : {
+      "properties" : {
+        "alerts" : {
+          "items" : {
+            "$ref" : "#/$defs/FleetStatusAlert"
+          },
+          "type" : "array"
+        },
+        "autoResume" : {
+          "type" : "boolean"
+        },
+        "capacityByRuntime" : {
+          "additionalProperties" : {
+            "type" : "string"
+          },
+          "type" : "object"
+        },
+        "capacityCap" : {
+          "type" : "integer"
+        },
+        "currentPollInterval" : {
+          "type" : "integer"
+        },
+        "desired" : {
+          "type" : "integer"
+        },
+        "diskPressureNotice" : {
+          "type" : "string"
+        },
+        "draining" : {
+          "type" : "boolean"
+        },
+        "forges" : {
+          "items" : {
+            "$ref" : "#/$defs/AttachedForge"
+          },
+          "type" : "array"
+        },
+        "healing" : {
+          "$ref" : "#/$defs/HealingSnapshot"
+        },
+        "host" : {
+          "$ref" : "#/$defs/HostUsage"
+        },
+        "imageNotice" : {
+          "type" : "string"
+        },
+        "jobCapacity" : {
+          "type" : "integer"
+        },
+        "lastError" : {
+          "type" : "string"
+        },
+        "paused" : {
+          "type" : "boolean"
+        },
+        "pollInterval" : {
+          "type" : "integer"
+        },
+        "pollSlowdown" : {
+          "type" : "string"
+        },
+        "queueByForge" : {
+          "additionalProperties" : {
+            "type" : "integer"
+          },
+          "type" : "object"
+        },
+        "queueByRepo" : {
+          "additionalProperties" : {
+            "type" : "integer"
+          },
+          "type" : "object"
+        },
+        "queueDepth" : {
+          "type" : "integer"
+        },
+        "queuePolledAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "queuedJobs" : {
+          "items" : {
+            "$ref" : "#/$defs/FleetJobsReportEntry"
+          },
+          "type" : "array"
+        },
+        "rateLimitResetAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "records" : {
+          "items" : {
+            "$ref" : "#/$defs/VMRecord"
+          },
+          "type" : "array"
+        },
+        "running" : {
+          "type" : "boolean"
+        },
+        "runningByRepo" : {
+          "additionalProperties" : {
+            "type" : "integer"
+          },
+          "type" : "object"
+        },
+        "runningTasks" : {
+          "type" : "integer"
+        },
+        "runtime" : {
+          "type" : "string"
+        },
+        "updatedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        }
+      },
+      "required" : [
+        "capacityCap",
+        "desired",
+        "jobCapacity",
+        "paused",
+        "queueDepth",
+        "records",
+        "running",
+        "updatedAt"
+      ],
+      "type" : "object"
+    },
+    "FleetStatusAlert" : {
+      "properties" : {
+        "message" : {
+          "type" : "string"
+        },
+        "source" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "message",
+        "source"
+      ],
+      "type" : "object"
+    },
+    "ForgeID" : {
+      "enum" : [
+        "github",
+        "gitlab",
+        "gitea",
+        "forgejo",
+        "buildkite",
+        "azuredevops",
+        "bitbucket"
+      ],
+      "type" : "string"
+    },
+    "ForgeJobsRequest" : {
+      "properties" : {
+        "forge" : {
+          "$ref" : "#/$defs/ForgeID"
+        }
+      },
+      "required" : [
+        "forge"
+      ],
+      "type" : "object"
+    },
+    "ForgejoTokenReplaceRequest" : {
+      "properties" : {
+        "token" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "token"
+      ],
+      "type" : "object"
+    },
+    "GiteaTokenReplaceRequest" : {
+      "properties" : {
+        "token" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "token"
+      ],
+      "type" : "object"
+    },
+    "HealingEvent" : {
+      "properties" : {
+        "createdAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "detail" : {
+          "type" : "string"
+        },
+        "explanation" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "outcome" : {
+          "$ref" : "#/$defs/HealingEventOutcome"
+        },
+        "remediation" : {
+          "$ref" : "#/$defs/Remediation"
+        },
+        "signal" : {
+          "$ref" : "#/$defs/HealingSignal"
+        },
+        "source" : {
+          "$ref" : "#/$defs/HealingEventSource"
+        },
+        "updatedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        }
+      },
+      "required" : [
+        "createdAt",
+        "detail",
+        "id",
+        "outcome",
+        "signal",
+        "source",
+        "updatedAt"
+      ],
+      "type" : "object"
+    },
+    "HealingEventOutcome" : {
+      "enum" : [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "surfaced",
+        "dismissed",
+        "resolved",
+        "expired"
+      ],
+      "type" : "string"
+    },
+    "HealingEventRequest" : {
+      "properties" : {
+        "id" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "id"
+      ],
+      "type" : "object"
+    },
+    "HealingEventSource" : {
+      "enum" : [
+        "playbook",
+        "advisor"
+      ],
+      "type" : "string"
+    },
+    "HealingSignal" : {
+      "properties" : {
+        "detail" : {
+          "type" : "string"
+        },
+        "evidence" : {
+          "$ref" : "#/$defs/HealingSignalEvidence"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/HealingSignalKind"
+        },
+        "setupAction" : {
+          "type" : "string"
+        },
+        "subject" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "detail",
+        "kind"
+      ],
+      "type" : "object"
+    },
+    "HealingSignalEvidence" : {
+      "enum" : [
+        "instance_stopped",
+        "runtime_missing",
+        "runtime_broken",
+        "container_system_stopped",
+        "tart_killed_on_launch",
+        "tart_broken",
+        "auth_rejected"
+      ],
+      "type" : "string"
+    },
+    "HealingSignalKind" : {
+      "enum" : [
+        "instance_gone",
+        "teardown_stuck",
+        "disk_pressure",
+        "spawn_failures",
+        "account_detached",
+        "credentials",
+        "queue_unreadable",
+        "reconcile_failing",
+        "setup_check",
+        "image_stale",
+        "host_pressure",
+        "fleet_idle"
+      ],
+      "type" : "string"
+    },
+    "HealingSnapshot" : {
+      "properties" : {
+        "advisor" : {
+          "type" : "string"
+        },
+        "automatic" : {
+          "type" : "boolean"
+        },
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "events" : {
+          "items" : {
+            "$ref" : "#/$defs/HealingEvent"
+          },
+          "type" : "array"
+        }
+      },
+      "required" : [
+        "automatic",
+        "enabled",
+        "events"
+      ],
+      "type" : "object"
+    },
+    "HostUsage" : {
+      "properties" : {
+        "cpuPercent" : {
+          "type" : "number"
+        },
+        "memoryTotalGB" : {
+          "type" : "number"
+        },
+        "memoryUsedGB" : {
+          "type" : "number"
+        }
+      },
+      "required" : [
+        "memoryTotalGB",
+        "memoryUsedGB"
+      ],
+      "type" : "object"
+    },
+    "ISO8601Date" : {
+      "description" : "UTC, whole seconds. Used only by the bench_status payload.",
+      "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "type" : "string"
+    },
+    "LogEntries" : {
+      "items" : {
+        "$ref" : "#/$defs/LogEntry"
+      },
+      "type" : "array"
+    },
+    "LogEntry" : {
+      "properties" : {
+        "component" : {
+          "type" : "string"
+        },
+        "level" : {
+          "type" : "string"
+        },
+        "message" : {
+          "type" : "string"
+        },
+        "seq" : {
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "timestamp" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        }
+      },
+      "required" : [
+        "component",
+        "level",
+        "message",
+        "seq",
+        "timestamp"
+      ],
+      "type" : "object"
+    },
+    "PingReply" : {
+      "properties" : {
+        "capabilities" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "pong" : {
+          "type" : "boolean"
+        },
+        "protocol" : {
+          "type" : "integer"
+        },
+        "version" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "pong"
+      ],
+      "type" : "object"
+    },
+    "PipelineDetail" : {
+      "properties" : {
+        "fetchedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "forge" : {
+          "$ref" : "#/$defs/ForgeID"
+        },
+        "granularity" : {
+          "$ref" : "#/$defs/PipelineGranularity"
+        },
+        "jobs" : {
+          "items" : {
+            "$ref" : "#/$defs/PipelineJob"
+          },
+          "type" : "array"
+        },
+        "ref" : {
+          "type" : "string"
+        },
+        "repository" : {
+          "type" : "string"
+        },
+        "sha" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "state" : {
+          "$ref" : "#/$defs/PipelineStepState"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "url" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "fetchedAt",
+        "forge",
+        "granularity",
+        "jobs",
+        "state",
+        "title"
+      ],
+      "type" : "object"
+    },
+    "PipelineGranularity" : {
+      "enum" : [
+        "step",
+        "job"
+      ],
+      "type" : "string"
+    },
+    "PipelineJob" : {
+      "properties" : {
+        "finishedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "isCurrent" : {
+          "type" : "boolean"
+        },
+        "logRef" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "runnerName" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "state" : {
+          "$ref" : "#/$defs/PipelineStepState"
+        },
+        "steps" : {
+          "items" : {
+            "$ref" : "#/$defs/PipelineStep"
+          },
+          "type" : "array"
+        },
+        "url" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "id",
+        "isCurrent",
+        "name",
+        "state",
+        "steps"
+      ],
+      "type" : "object"
+    },
+    "PipelineLog" : {
+      "properties" : {
+        "fetchedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "scope" : {
+          "$ref" : "#/$defs/PipelineLogScope"
+        },
+        "text" : {
+          "type" : "string"
+        },
+        "truncated" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [
+        "fetchedAt",
+        "scope",
+        "text",
+        "truncated"
+      ],
+      "type" : "object"
+    },
+    "PipelineLogRequest" : {
+      "properties" : {
+        "id" : {
+          "type" : "string"
+        },
+        "jobID" : {
+          "type" : "string"
+        },
+        "stepIndex" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [
+        "id",
+        "jobID"
+      ],
+      "type" : "object"
+    },
+    "PipelineLogScope" : {
+      "enum" : [
+        "step",
+        "job"
+      ],
+      "type" : "string"
+    },
+    "PipelineStep" : {
+      "properties" : {
+        "finishedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "logRef" : {
+          "type" : "string"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "state" : {
+          "$ref" : "#/$defs/PipelineStepState"
+        }
+      },
+      "required" : [
+        "name",
+        "state"
+      ],
+      "type" : "object"
+    },
+    "PipelineStepState" : {
+      "enum" : [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "skipped",
+        "cancelled"
+      ],
+      "type" : "string"
+    },
+    "QueuedJobRequest" : {
+      "properties" : {
+        "id" : {
+          "type" : "string"
+        },
+        "index" : {
+          "type" : "integer"
+        }
+      },
+      "required" : [
+        "id"
+      ],
+      "type" : "object"
+    },
+    "RPCMethod" : {
+      "enum" : [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "bench_start",
+        "bench_status",
+        "bench_cancel",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "telemetry_status"
+      ],
+      "type" : "string"
+    },
+    "RPCRequest" : {
+      "properties" : {
+        "id" : {
+          "type" : "integer"
+        },
+        "method" : {
+          "$ref" : "#/$defs/RPCMethod"
+        },
+        "payload" : {
+          "$ref" : "#/$defs/Base64JSON"
+        }
+      },
+      "required" : [
+        "id",
+        "method"
+      ],
+      "type" : "object"
+    },
+    "RPCResponse" : {
+      "if" : {
+        "properties" : {
+          "ok" : {
+            "const" : false
+          }
+        },
+        "required" : [
+          "ok"
+        ]
+      },
+      "properties" : {
+        "error" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "integer"
+        },
+        "ok" : {
+          "type" : "boolean"
+        },
+        "payload" : {
+          "$ref" : "#/$defs/Base64JSON"
+        }
+      },
+      "required" : [
+        "id",
+        "ok"
+      ],
+      "then" : {
+        "required" : [
+          "error"
+        ]
+      },
+      "type" : "object"
+    },
+    "ReferenceDate" : {
+      "description" : "Seconds since 2001-01-01T00:00:00Z (Foundation's reference date), as a JSON number: Swift's default date encoding.",
+      "type" : "number"
+    },
+    "Remediation" : {
+      "properties" : {
+        "kind" : {
+          "$ref" : "#/$defs/RemediationKind"
+        },
+        "subject" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "kind"
+      ],
+      "type" : "object"
+    },
+    "RemediationKind" : {
+      "enum" : [
+        "recycle_instance",
+        "retry_forge_attach",
+        "prune_toolchain_cache",
+        "prune_tart_cache",
+        "start_container_system",
+        "prune_images",
+        "repair_runtime",
+        "repair_tart",
+        "replace_token",
+        "prepare_image",
+        "inspect_instance",
+        "review_setup",
+        "update_image",
+        "reclaim_idle_instances"
+      ],
+      "type" : "string"
+    },
+    "ResourceUsage" : {
+      "properties" : {
+        "cpuPercent" : {
+          "type" : "number"
+        },
+        "diskUsedGB" : {
+          "type" : "integer"
+        },
+        "memoryLimitMB" : {
+          "type" : "integer"
+        },
+        "memoryUsedMB" : {
+          "type" : "integer"
+        }
+      },
+      "type" : "object"
+    },
+    "RunningJobStamp" : {
+      "properties" : {
+        "enqueuedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "job" : {
+          "type" : "string"
+        },
+        "repo" : {
+          "type" : "string"
+        },
+        "runner" : {
+          "type" : "string"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        }
+      },
+      "required" : [
+        "job",
+        "runner"
+      ],
+      "type" : "object"
+    },
+    "RuntimeID" : {
+      "enum" : [
+        "tart",
+        "appleContainer",
+        "docker",
+        "host"
+      ],
+      "type" : "string"
+    },
+    "StatusRequest" : {
+      "properties" : {
+        "includeUsage" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [
+        "includeUsage"
+      ],
+      "type" : "object"
+    },
+    "TelemetryStatus" : {
+      "properties" : {
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "endpoints" : {
+          "additionalProperties" : {
+            "type" : "string"
+          },
+          "type" : "object"
+        },
+        "exportFailures" : {
+          "type" : "integer"
+        },
+        "jobAttributes" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "lastFailure" : {
+          "type" : "string"
+        },
+        "lastFailureAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "otlpProtocol" : {
+          "type" : "string"
+        },
+        "persist" : {
+          "type" : "boolean"
+        },
+        "prometheus" : {
+          "type" : "string"
+        },
+        "samplingRatio" : {
+          "type" : "number"
+        },
+        "signals" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "startedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        }
+      },
+      "required" : [
+        "enabled",
+        "endpoints",
+        "exportFailures",
+        "jobAttributes",
+        "signals"
+      ],
+      "type" : "object"
+    },
+    "TokenReplaceRequest" : {
+      "properties" : {
+        "pat" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "pat"
+      ],
+      "type" : "object"
+    },
+    "ToolchainBenchRow" : {
+      "properties" : {
+        "installMs" : {
+          "type" : "number"
+        },
+        "installer" : {
+          "type" : "string"
+        },
+        "note" : {
+          "type" : "string"
+        },
+        "platform" : {
+          "type" : "string"
+        },
+        "runtime" : {
+          "type" : "string"
+        },
+        "skipReason" : {
+          "type" : "string"
+        },
+        "status" : {
+          "$ref" : "#/$defs/BenchmarkOutcome"
+        },
+        "tool" : {
+          "type" : "string"
+        },
+        "verifyMs" : {
+          "type" : "number"
+        },
+        "workload" : {
+          "type" : "string"
+        },
+        "workloadMs" : {
+          "type" : "number"
+        }
+      },
+      "required" : [
+        "installer",
+        "platform",
+        "runtime",
+        "status",
+        "tool"
+      ],
+      "type" : "object"
+    },
+    "VMDeleteRequest" : {
+      "properties" : {
+        "id" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "id"
+      ],
+      "type" : "object"
+    },
+    "VMPhase" : {
+      "enum" : [
+        "cloning",
+        "booting",
+        "registering",
+        "warm",
+        "ready",
+        "busy",
+        "deleting",
+        "failed"
+      ],
+      "type" : "string"
+    },
+    "VMRecord" : {
+      "properties" : {
+        "awaitingJob" : {
+          "type" : "boolean"
+        },
+        "cpus" : {
+          "type" : "integer"
+        },
+        "createdAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "error" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string"
+        },
+        "image" : {
+          "type" : "string"
+        },
+        "ip" : {
+          "type" : "string"
+        },
+        "isolation" : {
+          "type" : "string"
+        },
+        "job" : {
+          "type" : "string"
+        },
+        "memoryGB" : {
+          "type" : "integer"
+        },
+        "phase" : {
+          "$ref" : "#/$defs/VMPhase"
+        },
+        "platform" : {
+          "type" : "string"
+        },
+        "pool" : {
+          "type" : "string"
+        },
+        "pooled" : {
+          "type" : "boolean"
+        },
+        "repos" : {
+          "items" : {
+            "type" : "string"
+          },
+          "type" : "array"
+        },
+        "runnerName" : {
+          "type" : "string"
+        },
+        "runnerSudo" : {
+          "type" : "boolean"
+        },
+        "runners" : {
+          "type" : "integer"
+        },
+        "runningJobs" : {
+          "items" : {
+            "$ref" : "#/$defs/RunningJobStamp"
+          },
+          "type" : "array"
+        },
+        "runtime" : {
+          "type" : "string"
+        },
+        "sandbox" : {
+          "type" : "boolean"
+        },
+        "softnet" : {
+          "type" : "boolean"
+        },
+        "unattributedReason" : {
+          "type" : "string"
+        },
+        "updatedAt" : {
+          "$ref" : "#/$defs/ReferenceDate"
+        },
+        "usage" : {
+          "$ref" : "#/$defs/ResourceUsage"
+        }
+      },
+      "required" : [
+        "createdAt",
+        "id",
+        "phase",
+        "updatedAt"
+      ],
+      "type" : "object"
+    }
+  },
+  "$id" : "https://kinhin.dev/schema/rpc.schema.json",
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "description" : "Generated by RPCSchemaExport. Do not edit. The envelope (RPCRequest, RPCResponse) and every payload type of docs/rpc-protocol.md; x-methods maps each method to its request and response type. Objects are open: a reader ignores keys it does not know.",
+  "title" : "kinhin daemon RPC",
+  "x-methods" : {
+    "bench_cancel" : {
+      "gated" : false,
+      "request" : "BenchStatusRequest",
+      "requestOptional" : true
+    },
+    "bench_start" : {
+      "gated" : true,
+      "request" : "BenchmarkOptions",
+      "response" : "BenchStartReply"
+    },
+    "bench_status" : {
+      "gated" : false,
+      "request" : "BenchStatusRequest",
+      "requestOptional" : true,
+      "response" : "BenchmarkRunStatus"
+    },
+    "cancel_tasks" : {
+      "gated" : false
+    },
+    "delete_vm" : {
+      "gated" : true,
+      "request" : "VMDeleteRequest"
+    },
+    "drain" : {
+      "gated" : true
+    },
+    "healing_approve" : {
+      "gated" : true,
+      "request" : "HealingEventRequest"
+    },
+    "healing_dismiss" : {
+      "gated" : true,
+      "request" : "HealingEventRequest"
+    },
+    "healing_status" : {
+      "gated" : false,
+      "response" : "HealingSnapshot"
+    },
+    "logs" : {
+      "gated" : false,
+      "response" : "LogEntries"
+    },
+    "pause" : {
+      "gated" : true
+    },
+    "pin_queued_job" : {
+      "gated" : true,
+      "request" : "QueuedJobRequest"
+    },
+    "ping" : {
+      "gated" : false,
+      "response" : "PingReply"
+    },
+    "pipeline_detail" : {
+      "gated" : false,
+      "request" : "VMDeleteRequest",
+      "response" : "PipelineDetail",
+      "responseOptional" : true
+    },
+    "pipeline_log" : {
+      "gated" : false,
+      "request" : "PipelineLogRequest",
+      "response" : "PipelineLog",
+      "responseOptional" : true
+    },
+    "reload_config" : {
+      "gated" : true
+    },
+    "replace_account_token" : {
+      "gated" : true,
+      "request" : "AccountTokenReplaceRequest"
+    },
+    "replace_forgejo_token" : {
+      "gated" : true,
+      "request" : "ForgejoTokenReplaceRequest"
+    },
+    "replace_gitea_token" : {
+      "gated" : true,
+      "request" : "GiteaTokenReplaceRequest"
+    },
+    "replace_token" : {
+      "gated" : true,
+      "request" : "TokenReplaceRequest"
+    },
+    "requeue_queued_jobs" : {
+      "gated" : true,
+      "request" : "ForgeJobsRequest"
+    },
+    "resume" : {
+      "gated" : true
+    },
+    "skip_queued_jobs" : {
+      "gated" : true,
+      "request" : "ForgeJobsRequest"
+    },
+    "start" : {
+      "gated" : true
+    },
+    "status" : {
+      "gated" : false,
+      "request" : "StatusRequest",
+      "requestOptional" : true,
+      "response" : "FleetStatus"
+    },
+    "stop" : {
+      "gated" : true
+    },
+    "telemetry_status" : {
+      "gated" : false,
+      "response" : "TelemetryStatus"
+    },
+    "undrain" : {
+      "gated" : true
+    },
+    "unpin_queued_job" : {
+      "gated" : true,
+      "request" : "QueuedJobRequest"
+    }
+  },
+  "x-protocol" : 1
+}

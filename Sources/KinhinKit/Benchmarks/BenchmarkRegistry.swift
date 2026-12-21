@@ -3,7 +3,7 @@ import Synchronization
 
 /// Where a benchmark run stands, as `bench_status` and the app's poll see it.
 public struct BenchmarkRunStatus: Codable, Sendable, Equatable {
-    public enum State: String, Codable, Sendable {
+    public enum State: String, Codable, Sendable, CaseIterable {
         case running, finished, failed, cancelled
 
         public var isFinal: Bool { self != .running }

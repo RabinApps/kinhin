@@ -3,7 +3,7 @@ import Foundation
 /// One entry of the healing journal: a fix that ran, waits for approval, or
 /// was surfaced for the user, and how it ended.
 public struct HealingEvent: Codable, Sendable, Equatable, Identifiable {
-    public enum Outcome: String, Codable, Sendable {
+    public enum Outcome: String, Codable, Sendable, CaseIterable {
         /// Waiting for approval.
         case pending
         /// Being carried out.
@@ -21,7 +21,7 @@ public struct HealingEvent: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Who picked the fix.
-    public enum Source: String, Codable, Sendable {
+    public enum Source: String, Codable, Sendable, CaseIterable {
         case playbook
         /// The on-device model, choosing from the allowlisted candidates.
         case advisor

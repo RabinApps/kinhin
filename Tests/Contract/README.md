@@ -14,6 +14,10 @@ node --test --test-timeout=240000 Tests/Contract/*.test.mjs
 | `KINHIN_CONTRACT_CLI` | Client used for the `status --json` round-trip. Default: the daemon binary |
 | `KINHIN_CONTRACT_SKIP_SLOW=1` | Skip the 120 s handler-timeout test |
 
+Every call a test makes is also validated against [docs/schema/rpc.schema.json](../../docs/schema/rpc.schema.json) by
+`schema.mjs` (a small validator for the schema's keyword subset): a request the daemon accepts and each answer it gives must
+fit the method's types, objects closed. Pass `{ validate: false }` to `call` for a request that is deliberately off.
+
 It takes about 2.5 minutes, almost all of it that one test.
 
 ## What the daemon under test must honor (debug builds)

@@ -59,3 +59,19 @@ The schema accepts a file that breaks one of these; a loader must check them its
 
 The loader also normalises values (trimming, lowercasing `isolation:`, defaults); those are behaviour, not validation,
 and are not described here.
+
+# RPC JSON Schema
+
+[rpc.schema.json](rpc.schema.json) is the contract for the daemon's wire messages, [docs/rpc-protocol.md](../rpc-protocol.md): the
+envelope, every request and response payload as a `$defs` entry, and `x-methods`, the table from each method to its request and
+response type. It is generated from the Swift types by `RPCSchemaExport` (`Tests/KinhinKitTests/Fleet/`) and
+never edited by hand. After changing a payload type or adding a method, regenerate it:
+
+```bash
+KINHIN_UPDATE_RPC_SCHEMA=1 swift test --filter RPCSchemaTests
+```
+
+`RPCSchemaTests` fails when the file is stale, when a sample the Swift encoders write does not validate, and when a payload with
+a key removed or retyped does. `RPCSchemaSamples` holds one fully filled sample per type, and `RPCMethod`'s contract is an
+exhaustive `switch`, so a new field or method needs its sample before the tests pass. `Tests/Contract` validates every call it
+makes to a real daemon against the file.

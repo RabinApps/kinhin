@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Pipeline detail
 
 /// Where a step is in its run, normalized across forges.
-public enum PipelineStepState: String, Codable, Sendable, Equatable {
+public enum PipelineStepState: String, Codable, Sendable, Equatable, CaseIterable {
     case pending
     case running
     case succeeded
@@ -21,7 +21,7 @@ public enum PipelineStepState: String, Codable, Sendable, Equatable {
 
 /// How fine-grained a forge's detail is: real steps within a job, or whole jobs
 /// (forges whose API exposes no step list).
-public enum PipelineGranularity: String, Codable, Sendable, Equatable {
+public enum PipelineGranularity: String, Codable, Sendable, Equatable, CaseIterable {
     case step
     case job
 }
@@ -139,7 +139,7 @@ public struct PipelineDetail: Codable, Sendable, Equatable {
 // MARK: - Output
 
 /// What a log covers.
-public enum PipelineLogScope: String, Codable, Sendable, Equatable {
+public enum PipelineLogScope: String, Codable, Sendable, Equatable, CaseIterable {
     case step
     case job
 }

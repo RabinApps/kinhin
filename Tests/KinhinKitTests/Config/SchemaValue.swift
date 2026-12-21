@@ -47,6 +47,24 @@ indirect enum SchemaValue: Equatable, Encodable, Sendable {
         }
     }
 
+    /// The value of a JSON document.
+    init(json: Data) throws {
+        self = Self(foundation: try JSONSerialization.jsonObject(with: json, options: [.fragmentsAllowed]))
+    }
+
+    private init(foundation: Any) {
+        switch foundation {
+        case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID():
+            self = .bool(number.boolValue)
+        case let number as NSNumber:
+            self = CFNumberIsFloatType(number) ? .double(number.doubleValue) : .int(number.intValue)
+        case let string as String: self = .string(string)
+        case let array as [Any]: self = .array(array.map(Self.init(foundation:)))
+        case let object as [String: Any]: self = .object(object.mapValues(Self.init(foundation:)))
+        default: self = .null
+        }
+    }
+
     func json(pretty: Bool = false) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting =

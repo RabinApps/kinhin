@@ -35,7 +35,7 @@ public struct HealingSignal: Codable, Sendable, Hashable {
     }
 
     /// What the engine learned while building the signal, when it probed.
-    public enum Evidence: String, Codable, Sendable {
+    public enum Evidence: String, Codable, Sendable, CaseIterable {
         case instanceStopped = "instance_stopped"
         case runtimeMissing = "runtime_missing"
         case runtimeBroken = "runtime_broken"

@@ -50,7 +50,7 @@ public struct Remediation: Codable, Sendable, Hashable {
     }
 
     /// Who carries a fix out.
-    public enum Tier: String, Codable, Sendable {
+    public enum Tier: String, Codable, Sendable, CaseIterable {
         /// Safe and reversible: runs without asking (unless `healing.auto: none`).
         case automatic
         /// Destructive or slow: waits for `kinhin heal approve` or the app.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// How a suite (or a toolchain row) ended.
-public enum BenchmarkOutcome: String, Codable, Sendable, Equatable {
+public enum BenchmarkOutcome: String, Codable, Sendable, Equatable, CaseIterable {
     case ran, skipped, failed
 }
 

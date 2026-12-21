@@ -120,9 +120,9 @@ describe("malformed payloads", () => {
   });
 
   test("an optional payload that does not decode reads as absent", async () => {
-    const status = await daemon.call("status", { includeUsage: "no" });
+    const status = await daemon.call("status", { includeUsage: "no" }, { validate: false });
     assert.ok(status.payload.host, "usage is sampled, as with no payload");
-    const bench = await daemon.call("bench_status", { runID: 1 });
+    const bench = await daemon.call("bench_status", { runID: 1 }, { validate: false });
     assert.match(bench.error, /no benchmark run/);
   });
 });
