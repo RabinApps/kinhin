@@ -181,6 +181,24 @@ stays on the Mac. For each instance the engine starts a detached helper (`kinhin
 itself, and gives each step a fresh VM. It outlives a daemon restart. Its files are in `outside-runners/<id>` in the support
 directory. See [Isolation](isolation.md#how-strict-serves-bitbucket).
 
+The helper is split in two, so another forge or platform can reuse the half that is not specific to it
+(`KinhinKit/Runtimes/StepEnvironment/`):
+
+- A **step environment** (`StepEnvironment`) makes a fresh place for one step from kinhin's image and size, on the strict
+  network, with the step's folders mounted; runs a command in it with its output and exit code; says what system it runs;
+  and destroys it. It names no forge. `TartStepEnvironment` and `AppleContainerStepEnvironment` are the two today. To add
+  one (Docker on a Linux host, a microVM): implement the protocol, add a `StepEnvironmentKind` case and make it in
+  `StepEnvironments`, the one place that tells kinds apart.
+- A **runner front end** maps what a forge's runner asks for onto those calls. `AtlassianTartFrontEnd` parses Atlassian's
+  `tart` and `sshpass` calls (`OutsideRunnerRequest`). A forge whose runner has its own hook for "run this job elsewhere"
+  (GitLab's Custom executor, GitHub's runner container hooks, Buildkite agent hooks) would add a front end and a
+  `StepFrontEnd` case, and nothing else in this layer.
+
+`strict` serves a (front end, environment, system) pairing only once it is in `StepPairings.liveTested`, after a live run
+against the forge; the fleet's refusals and the helper's own check both read that table. Today it holds Bitbucket on macOS
+Tart VMs alone. What stays specific to Bitbucket: the helper process itself (Atlassian's Java runner, its credential,
+sandbox and relay), the shares' layout and the refusal texts.
+
 Passing fake-based unit tests does not establish live provider compatibility or prove a runtime's isolation boundary. See the [README](../README.md) and [security guide](security.md) for current test coverage, limitations, and safer settings.
 
 For provider details, see [forge support](forges.md) and [per-forge API notes](forges/README.md).
