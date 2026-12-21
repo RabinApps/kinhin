@@ -112,14 +112,15 @@ jobs:
           npm run typecheck
           npm test
 
-      # Posts not published yet are checked too, so a dead link in one is found now and not by the deploy that
-      # publishes it. The build step below writes the content again, without them.
-      - name: Check the unpublished blog posts
+      # Blog posts are checked both ways: with the unpublished ones, so a dead link in one is found now and not by the
+      # deploy that publishes it, and without them, so a published page that links to one fails here.
+      - name: Check the blog posts, published and not
         working-directory: website
         env:
-          BLOG_DRAFTS: "1"
           GITHUB_TOKEN: ${{ github.token }}
-        run: npm run content
+        run: |
+          BLOG_DRAFTS=1 npm run content
+          npm run content
 
       # The updater's feed (SUFeedURL points at https://kinhin.dev/appcast.xml). The release workflow signs it
       # into the latest release, so every site build copies that copy in. Before the first signed release there
@@ -154,6 +155,9 @@ jobs:
         env:
           SNAPSHOT_STRICT: "1"
           GITHUB_TOKEN: ${{ github.token }} # the star count is read at build time; the anonymous API limit is easy to hit on a shared runner
+          # A pull request's build is the one its preview serves, so it shows the blog posts that are not published
+          # yet, marked as such. A build that is deployed to dev or production does not.
+          BLOG_DRAFTS: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: scripts/build-site.sh
 
       - name: Check the Worker size and the JavaScript budgets
@@ -175,15 +179,16 @@ jobs:
         run: scripts/smoke.sh
 
       # The browser suite runs in the `e2e` jobs below, on this build: they download it instead of rebuilding the site
-      # (about 2 minutes on kinhin-large, and the build is 82 MB). The `cleanup` job deletes it when the shards are done;
-      # one day of retention is only for a run whose shards failed, so its failed jobs can be run again.
+      # (about 2 minutes on kinhin-large, and the build is 82 MB). The `preview` job uploads this same build. The `cleanup`
+      # job deletes it when both are done; retention covers a run that failed, so its failed jobs can be run again, and a
+      # preview that waits some days for its approval.
       - name: Upload the built site for the browser suite
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-build
           path: website/.open-next
           include-hidden-files: true
-          retention-days: 1
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 1 }}
 
       # The specs read the list of pages from it, and the build writes it outside `.open-next`.
       - name: Upload the page list for the browser suite
@@ -250,20 +255,28 @@ jobs:
   # (the `if`). The approval is the only gate: there is no exception for admins or labels.
   preview:
     # Waits for the browser shards too (a failed shard leaves no preview). Skipped shards (`e2e` = none) do not block it.
+    # !cancelled(), not always(): a newer push must be able to cancel a preview that is still waiting for approval.
     if: >-
-      always() && needs.site.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+      !cancelled() && needs.site.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
       && github.event_name == 'pull_request' && github.event.action != 'closed'
       && github.event.pull_request.head.repo.full_name == github.repository
     needs: [site, e2e]
     runs-on: kinhin-large
     environment: preview
+    outputs:
+      started: ${{ steps.started.outputs.started }}
     permissions:
       contents: read
       pull-requests: write # the preview link is posted as a comment on the pull request
     steps:
+      # Tells `cleanup` an approved preview that failed (keep the build, to run it again) from a rejected one (no step ran).
+      - name: Mark the preview as started
+        id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      # For wrangler.jsonc and the lockfile. The site itself is not built again: this is the build the `site` job
+      # smoke-tested and the browser shards ran against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # release tags are built into per-version snapshots
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -275,12 +288,11 @@ jobs:
         working-directory: website
         run: npm ci
 
-      - name: Build the site
-        working-directory: website
-        env:
-          SNAPSHOT_STRICT: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-        run: scripts/build-site.sh
+      - name: Download the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: website/.open-next
 
       - name: Upload the preview version
         id: deploy
@@ -294,11 +306,10 @@ jobs:
         run: |
           [ -n "$ACCESS_TEAM_DOMAIN" ] && [ -n "$ACCESS_AUD" ] || { echo "::error::set the environment variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD in the preview environment"; exit 1; }
           # The preview is a version of the kinhin-site Worker, uploaded with a preview alias. It does not change what
-          # kinhin.dev serves. The alias is <alias>-kinhin-site.<account subdomain>.workers.dev, so the build can name it
-          # before it starts (the account subdomain is rabinapps). The Access application covers *-kinhin-site.rabinapps.workers.dev.
+          # kinhin.dev serves. The alias is <alias>-kinhin-site.<account subdomain>.workers.dev (the account subdomain is
+          # rabinapps). The Access application covers *-kinhin-site.rabinapps.workers.dev.
           alias="pr-$PR_NUMBER"
           url="https://$alias-kinhin-site.rabinapps.workers.dev"
-          export KINHIN_SITE_URL="$url"
           set -o pipefail
           log="$RUNNER_TEMP/preview-upload.log"
           npx opennextjs-cloudflare upload --env preview -- --name kinhin-site --preview-alias "$alias" --message "pr-$PR_NUMBER-${GITHUB_SHA::7}" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
@@ -498,7 +509,7 @@ jobs:
   # and the page list (82 MB a run) and the shards' blob reports. `retention-days` on the uploads is only the fallback.
   # Kept for people: the traces of a failed shard and the merged Playwright report.
   cleanup:
-    needs: [site, e2e, e2e-report]
+    needs: [site, e2e, e2e-report, preview]
     if: always() && needs.site.result != 'skipped'
     runs-on: kinhin
     permissions:
@@ -525,10 +536,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           E2E: ${{ needs.e2e.result }}
           REPORT: ${{ needs.e2e-report.result }}
+          PREVIEW: ${{ needs.preview.result }}
+          PREVIEW_STARTED: ${{ needs.preview.outputs.started }}
         run: |
           names=()
-          # The build stays after a failed shard: running the failed jobs again downloads it, and `site` does not run again.
-          [ "$E2E" = failure ] || names+=(site-build site-manifest)
+          # The build stays after a failed shard or a preview that started and failed: running the failed jobs again downloads
+          # it, and `site` does not run again. A preview that was skipped, rejected or cancelled by a newer push keeps nothing.
+          [ "$E2E" = failure ] || { [ "$PREVIEW" = failure ] && [ "$PREVIEW_STARTED" = true ]; } || names+=(site-build site-manifest)
           # The blob reports are read only by e2e-report, which runs only after a failure.
           if [ "$E2E" != failure ] || [ "$REPORT" = success ]; then names+=(blob-report-1 blob-report-2); fi
           if [ "${#names[@]}" -eq 0 ]; then echo "a shard failed and its report was not merged: nothing deleted"; exit 0; fi

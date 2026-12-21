@@ -18,7 +18,7 @@ import { outsideFences, stripVue } from './fences.ts'
 import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
-import { BLOG_BYLINE_MARKER, BLOG_LIST_MARKER, blogDay, blogList, byline, publication, releaseDays, type BlogPost, type GitHubRelease } from './blog.ts'
+import { BLOG_BYLINE_MARKER, BLOG_LIST_MARKER, blogDay, blogList, byline, publication, releaseDays, unpublishedNotice, type BlogPost, type GitHubRelease } from './blog.ts'
 import { drawDiagram } from './diagrams/index.ts'
 import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
@@ -80,7 +80,8 @@ const releases = [...frontmatter.values()].some((d) => d.release !== undefined) 
 const today = blogDay(new Date())
 const errors: string[] = []
 const postDate = new Map<string, string>()
-const hidden = new Set<string>()
+/** Route → why the post is not published. A preview build keeps it and says so on the page. */
+const waiting = new Map<string, string>()
 for (const { src, route } of collected) {
   const data = frontmatter.get(route)
   if (!data) continue
@@ -90,12 +91,12 @@ for (const { src, route } of collected) {
     continue
   }
   if (p.date) postDate.set(route, p.date)
-  if (p.waiting && !showDrafts) {
-    hidden.add(route)
-    console.log(`blog: ${route} is not published: ${p.waiting}`)
+  if (p.waiting) {
+    waiting.set(route, p.waiting)
+    if (!showDrafts) console.log(`blog: ${route} is not published: ${p.waiting}`)
   }
 }
-const sources = collected.filter((s) => !hidden.has(s.route))
+const sources = collected.filter((s) => showDrafts || !waiting.has(s.route))
 const routes = new Map(sources.map((s) => [s.src, s.route]))
 const routeSet = new Set(sources.map((s) => '/' + s.route))
 const ctx: LinkContext = { root, routes, ref, origin: siteURL }
@@ -218,6 +219,7 @@ for (const { src, route } of sources) {
     title: String(data.title ?? ''),
     description: String(data.description ?? ''),
     date: postDate.get(route) ?? today,
+    unpublished: waiting.has(route),
   }
   if (!post.title || !post.description) errors.push(`${src}: a blog post needs a title and a description`)
   blogPosts.push(post)
@@ -239,7 +241,11 @@ for (const { src, route } of sources) {
     if (!content.includes(BLOG_LIST_MARKER)) errors.push(`${src}: no ${BLOG_LIST_MARKER} marker where the list of posts goes`)
     content = content.replace(BLOG_LIST_MARKER, blogList(blogPosts))
   }
-  if (frontmatter.has(route)) content = content.replace(BLOG_BYLINE_MARKER, byline(postDate.get(route)))
+  if (frontmatter.has(route)) {
+    const why = waiting.get(route)
+    const line = byline(postDate.get(route))
+    content = content.replace(BLOG_BYLINE_MARKER, why ? `${line}\n\n${unpublishedNotice(why)}` : line)
+  }
   if (route === '') {
     home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.

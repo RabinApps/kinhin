@@ -345,7 +345,8 @@ A post is `website/blog/<slug>.md` with a `title`, a `description` and one of th
 line under the title instead of typing the date.
 
 An unpublished post can be merged to `main` ahead of time. Nothing may link to it from a published page, or the build
-fails on the dead link. To read it first:
+fails on the dead link. A pull request's preview site shows unpublished posts, marked "Not published yet"; kinhin.dev and
+dev.kinhin.dev do not. To read one locally:
 
 ```sh
 cd website && BLOG_DRAFTS=1 npm run content && npx next dev

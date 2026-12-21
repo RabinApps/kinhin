@@ -161,3 +161,16 @@ test.describe('keyboard', () => {
     expect(seen.join('|')).toContain('kinhin')
   })
 })
+
+test('the 404 page centres its buttons under its text, on a wide screen too', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/no-such-page')
+  const middle = async (locator: ReturnType<typeof page.locator>) => {
+    const box = (await locator.boundingBox())!
+    return box.x + box.width / 2
+  }
+  const buttons = page.locator('.notfound .cta .btn')
+  const row = ((await middle(buttons.first())) + (await middle(buttons.last()))) / 2
+  // The two buttons differ in width, so the row's middle is only near the text's.
+  expect(Math.abs(row - (await middle(page.locator('.notfound h1'))))).toBeLessThan(30)
+})

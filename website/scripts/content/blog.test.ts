@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BLOG_LIST_MARKER, blogDay, blogList, byline, longDate, publication, releaseDays } from './blog.ts'
+import { BLOG_LIST_MARKER, blogDay, blogList, byline, longDate, publication, releaseDays, unpublishedNotice } from './blog.ts'
 
 test('a date reads as a long English date with no time zone shift', () => {
   assert.equal(longDate('2026-12-18'), 'December 18, 2026')
@@ -66,4 +66,10 @@ test('a post with no usable date is an error', () => {
 test('the byline carries the weekday, and says when there is no date yet', () => {
   assert.equal(byline('2026-12-04'), '_Friday, December 4, 2026 · Alex Rabin_')
   assert.equal(byline(undefined), '_Unreleased · Alex Rabin_')
+})
+
+test('a preview marks an unpublished post in the list and on its page', () => {
+  const list = blogList([{ slug: 'beta-10', title: 'Ten', description: 'Soon.', date: '2026-12-20', unpublished: true }])
+  assert.equal(list, '- **Not published yet: [Ten](/blog/beta-10)**\n  Soon.')
+  assert.match(unpublishedNotice('waiting for release v0.0.1-beta-10'), /^:::warning\[Not published yet\]\n.*v0\.0\.1-beta-10\.\n:::$/)
 })
