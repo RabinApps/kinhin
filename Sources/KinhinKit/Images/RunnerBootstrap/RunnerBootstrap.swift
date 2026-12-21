@@ -13,6 +13,12 @@ enum RunnerBootstrap {
         ("git", "git"), ("jq", "jq"), ("sudo", "sudo"), ("unzip", "unzip"),
     ]
 
+    /// The default Linux container image is also the step image for Bitbucket's
+    /// strict outside runner, which needs zsh and rsync during guest preparation.
+    static let linuxContainerStepTools: [(command: String, package: String)] = [
+        ("zsh", "zsh"), ("rsync", "rsync"),
+    ]
+
     /// Libraries every baked Linux image needs. They have no command to look for, so dpkg is asked. The pnpm
     /// binary `pnpm/action-setup` downloads does not load without libatomic1.
     static let ciPrerequisiteLibraries = ["libatomic1"]

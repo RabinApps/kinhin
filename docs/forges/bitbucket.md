@@ -187,7 +187,7 @@ by itself, and the helper gives a Linux VM once, before the step's first command
 - **zsh**, with which the runner runs every command (`/bin/zsh`, `source ~/.zprofile`), and which reads the step's
   variables from `/etc/zshenv`, where the runner writes them. Debian and Ubuntu's zsh reads `/etc/zsh/zshenv`, so the
   helper adds a line there that reads `/etc/zshenv`.
-- **git and rsync**, for the clone and the build. kinhin's Linux bake for Bitbucket installs both and zsh.
+- **git and rsync**, for the clone and the build. When baking a Bitbucket Tart Linux VM, kinhin installs both tools and zsh.
 
 A step whose image lacks one fails at once with a message naming it. The clone runs straight into the shared folder:
 the disk image that works around a macOS guest's lost files ([above](#how-strict-runs-a-step)) is macOS's own. The rest
@@ -233,9 +233,9 @@ How it works. It is the same outside runner and helper as above (`AtlassianTartF
   `docker: true` or widening flags ([why](../isolation.md#forges-strict-refuses)).
 - **The same Linux guest preparation.** `OutsideRunnerLinuxGuest` runs once before the step over `container exec`: the
   bind mounts need nothing mounted, zsh reads `/etc/zshenv`, `~/.zprofile` exists, and git and rsync are present. The
-  step image is the container pool's image. It must provide `zsh`, `git`, `rsync` and passwordless `sudo`, or the step fails
-  before anything runs with a message naming what is missing; add them with the pool's `provision_script` or use a pool
-  image that has them. Give the pool (or the account) a `linux` label so the runner registers with `linux.shell`, and ask
+  step image is the container pool's image. The default baked Linux image includes `zsh`, `git`, `rsync` and passwordless
+  `sudo`; a custom base image must provide them or add them with the pool's `provision_script`, or the step fails before
+  anything runs with a message naming what is missing. Give the pool (or the account) a `linux` label so the runner registers with `linux.shell`, and ask
   for `runs-on: [self.hosted, linux.shell]` with no `image:`.
 
 Not known before the live run:

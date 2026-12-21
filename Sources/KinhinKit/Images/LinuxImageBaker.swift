@@ -215,7 +215,8 @@ struct LinuxImageBaker: Sendable {
         lines.append(
             "set -euo pipefail\n"
                 + RunnerBootstrap.linuxPrerequisitesScript(
-                    tools: RunnerBootstrap.ciPrerequisiteTools, libraries: RunnerBootstrap.ciPrerequisiteLibraries))
+                    tools: RunnerBootstrap.ciPrerequisiteTools + RunnerBootstrap.linuxContainerStepTools,
+                    libraries: RunnerBootstrap.ciPrerequisiteLibraries))
         if options.docker {
             lines.append("set -euo pipefail\n" + RunnerBootstrap.linuxDockerInstallScript())
         }

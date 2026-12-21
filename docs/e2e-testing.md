@@ -290,7 +290,7 @@ recovery checks with the helper's Linux guest preparation in a fresh Linux Tart 
 `KINHIN_OUTSIDE_LINUX_STEPS=1` for the debug daemon.
 
 **`BitbucketStrictContainerTests`** (the same variables and Apple container; **not run**): `isolation: strict` with each
-step in a fresh Apple container. The lane layers `zsh`, `rsync`, `git` and `sudo` onto its image, sets
+step in a fresh Apple container. The lane uses the baked Linux image's `zsh`, `rsync`, `git` and `sudo`, sets
 `KINHIN_OUTSIDE_CONTAINER_STEPS=1` for the debug daemon, and checks two steps back to back in different kernels, a failing
 step and recovery, and no container left. Its hostile test checks links to a Mac canary, the mounts and shared folders a
 step can see, and a tampered `/etc/zshenv` in the next step.

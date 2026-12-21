@@ -27,28 +27,10 @@ extension Infra {
             return options
         }
 
-        /// What Atlassian's runner calls in a step that the lane's image lacks, layered onto it under the same name.
-        private static func addStepTools(to image: String) async throws {
-            let folder = FileManager.default.temporaryDirectory
-                .appendingPathComponent("ke2e-step-image-\(E2E.randomID())", isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: folder) }  // scratch; a leftover is harmless
-            let dockerfile = """
-                FROM \(image)
-                RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                  zsh rsync git sudo && rm -rf /var/lib/apt/lists/*
-
-                """
-            try Data(dockerfile.utf8).write(to: folder.appendingPathComponent("Dockerfile"))
-            let built = try await Shell.run("container", ["build", "--tag", image, folder.path], timeout: 1200)
-            try #require(built.ok, "adding the step's tools failed: \(built.output.suffix(2000))")
-        }
-
         /// The runner on the Mac, the step image, then the daemon.
         private static func start(_ lane: Lane) async throws {
             let installed = try await lane.sandbox.kinhin(["setup", "repair", "host-agent"], timeout: 900)
             try #require(installed.ok, "host agent install failed: \(installed.output)")
-            try await addStepTools(to: lane.image)
             try await lane.startDaemon()
         }
 

@@ -52,7 +52,7 @@ stays visible to other runners' jobs ([details](security.md#runner-users-in-shar
 **Jobs on a runner user have no `sudo` by default**, so a step such as `sudo apt-get install` or
 `npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
 can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
-A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: rebuild it with
+Linux images baked by an older build may lack `sudo`, `unzip` and `libatomic1`; older container images may also lack `zsh` and `rsync`. Rebuild them with
 `kinhin image prepare`
 (add `--image NAME` or `--all` for a named Tart image;
 `--container`, `--container --pool NAME` or `--docker` for a container image).
@@ -268,7 +268,7 @@ want a newer one ([Linux images](upgrading-xcode-macos-images.md#linux-images)).
 
 | Image | Base | Bakes | Use it for |
 | --- | --- | --- | --- |
-| `kinhin-ci-linux` | `ubuntu:24.04` | Nothing (the default) | Most jobs; install toolchains per job |
+| `kinhin-ci-linux` | `ubuntu:24.04` | Common CI tools (`git`, `jq`, `sudo`, `unzip`, `zsh`, `rsync`) | Most jobs; install toolchains per job, including Bitbucket Linux steps |
 | `kinhin-ci-linux-android` | `ubuntu:24.04` | JDK 17, Android SDK, NDK r26 | `./gradlew assembleDebug`, lint, unit tests |
 | `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system libraries and PostgreSQL ([`provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh)) | Browser E2E and database tests on a no-sudo runner |
 | `kinhin-ci-linux-docker` | `ubuntu:24.04` | Agents plus `docker: true` | `docker build`, `docker compose`, testcontainers |
