@@ -7,6 +7,7 @@
 #                  swift build -c release --product kinhin-app --product kinhin
 #                  swift test --build-system swiftbuild --parallel
 #                  node --test Tests/Contract/*.test.mjs
+#                  node --test scripts/golden/*.test.mjs
 #                  bash scripts/install-test.sh               (also in the linux job)
 #   npm job      : node --test npm/test/*.test.js             (Blacksmith Ubuntu runner)
 #   docs job     : bash scripts/changelog.sh check    (Blacksmith Ubuntu runner)
@@ -169,6 +170,9 @@ if [[ $swift == 1 ]]; then
 
         stage "daemon contract suite (Tests/Contract)"
         node --test --test-timeout=240000 Tests/Contract/*.test.mjs
+
+        stage "CLI goldens (scripts/golden)"
+        node --test --test-timeout=240000 scripts/golden/*.test.mjs
     else
         stage "swift test (skipped: --fast)"
     fi

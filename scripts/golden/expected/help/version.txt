@@ -1,0 +1,5 @@
+kinhin version — Print the version
+
+usage: kinhin version
+
+Run `kinhin help` for every command.

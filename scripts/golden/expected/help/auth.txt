@@ -1,0 +1,15 @@
+kinhin auth — Store, check and remove forge tokens and accounts
+
+usage: kinhin auth <command> [options]
+
+COMMANDS:
+    set          Store (or replace) a token in the Keychain
+    add NAME     Add an account to the config
+    list         List accounts and whether their tokens are stored
+    remove NAME  Remove an account and delete its token
+    repair       Restore this build's access to the Keychain tokens
+    status       Check that stored tokens exist and work
+    clear        Remove a stored token
+
+Details: docs/forges.md
+Run `kinhin help` for every command.

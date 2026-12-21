@@ -1,0 +1,5 @@
+kinhin queue clear — Clear a run-next pin
+
+usage: kinhin queue clear ID
+
+Run `kinhin help` for every command.

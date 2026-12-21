@@ -1,0 +1,38 @@
+kinhin task add — Add a task to the config
+
+usage: kinhin task add NAME [--run COMMAND] [--cron EXPR] [--timezone ZONE] [--every DURATION]
+           [--isolation TIER] [--runtime NAME] [--image IMAGE] [--profile NAME] [--timeout DURATION]
+           [--retries N] [--concurrency MODE] [--missed MODE] [--env NAME=VALUE] [--secret
+           NAME=ITEM] [--env-secret NAME=ITEM] [--network HOST] [--artifact PATH] [--no-notify]
+           [--json]
+
+A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. The edit is
+validated like the whole config before it is written.
+
+Each secret is an owner-only file the run reads: cat "$KINHIN_SECRETS_DIR/NAME". --env-secret also
+exports $NAME for the run and needs isolation strict; it is refused under isolation shared and
+isolation none.
+
+OPTIONS:
+    --run COMMAND           The command line or script to run (required)
+    --cron EXPR             Schedule as a cron expression, e.g. "0 3 * * *"
+    --timezone ZONE         IANA time zone for --cron (default: this Mac's)
+    --every DURATION        Schedule as an interval, e.g. 6h (instead of --cron)
+    --isolation TIER        strict (default), shared or none
+    --runtime NAME          tart, container, docker or sandboxed
+    --image IMAGE           The image to run in
+    --profile NAME          Sandbox profile: generic (default), node or xcode
+    --timeout DURATION      Stop a run after this long (default 1h)
+    --retries N             Extra attempts after a failed one
+    --concurrency MODE      forbid (default), queue or allow
+    --missed MODE           skip (default) or run-once
+    --env NAME=VALUE        An environment variable (repeatable)
+    --secret NAME=ITEM      A secret file NAME from a Keychain item (repeatable)
+    --env-secret NAME=ITEM  A secret file NAME, also exported as $NAME (repeatable); needs isolation
+                            strict
+    --network HOST          A host the task may reach (repeatable)
+    --artifact PATH         A file or glob to keep after the run (repeatable)
+    --no-notify             Do not alert when a run fails or is missed
+    --json                  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

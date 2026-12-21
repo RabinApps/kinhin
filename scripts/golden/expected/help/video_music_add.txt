@@ -1,0 +1,17 @@
+kinhin video music add — Download a track into the repository and use it
+
+usage: kinhin video music add <number|id|name> [--dir PATH] [--video NAME] [--volume V] [--license
+           cc0|cc-by] [--no-config]
+
+Saves the audio to .kinhin/videos/music/ with a .json file recording its source and license, then
+sets music: in the video's YAML config, keeping the rest of the file as it is. A built-in track is
+named in the config and downloads nothing.
+
+OPTIONS:
+    --dir PATH           The repository (default: the current directory)
+    --video NAME         The video to edit (default: the only one)
+    --volume V           Music volume, 0 to 1.5 (default 0.35)
+    --license cc0|cc-by  Allow CC BY tracks too; the credit line is added to the config
+    --no-config          Only download it and print the music: block
+
+Run `kinhin help` for every command.

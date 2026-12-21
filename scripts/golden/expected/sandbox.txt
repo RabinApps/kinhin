@@ -1,0 +1,54 @@
+$ kinhin sandbox
+exit: 2
+--- stderr
+kinhin: 'sandbox' needs a subcommand: setup, install, uninstall, status
+See: kinhin sandbox --help
+
+$ kinhin sandbox status
+exit: 1
+--- stdout
+sandbox users not installed: isolation: strict tasks with runtime: sandboxed are refused
+install with: sudo "$(command -v kinhin)" sandbox setup
+
+$ kinhin sandbox status --json
+exit: 1
+--- stdout
+{
+  "fix": "sudo \"$(command -v kinhin)\" sandbox setup",
+  "installed": false,
+  "ok": false,
+  "problems": [],
+  "users": []
+}
+
+$ kinhin sandbox status --quiet
+exit: 1
+
+$ kinhin sandbox install --users lots
+exit: 2
+--- stderr
+kinhin: --users takes a number, got 'lots'
+
+$ kinhin sandbox setup --users lots
+exit: 2
+--- stderr
+kinhin: --users takes a number, got 'lots'
+
+$ kinhin sandbox uninstall --dry-run
+exit: 0
+--- stdout
+note: no sandbox users are installed
+
+$ kinhin sandbox install --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'sandbox install'
+usage: kinhin sandbox install [--users N] [--dry-run]
+See: kinhin sandbox install --help
+
+$ kinhin sandbox setup --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'sandbox setup'
+usage: kinhin sandbox setup [--users N] [--dry-run]
+See: kinhin sandbox setup --help

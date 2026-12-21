@@ -1,0 +1,9 @@
+kinhin setup repair docker — Install Docker
+
+usage: kinhin setup repair docker [--method desktop|orbstack|colima]
+
+OPTIONS:
+    --method desktop|orbstack|colima
+                                    How to install (default: the first this Mac supports)
+
+Run `kinhin help` for every command.

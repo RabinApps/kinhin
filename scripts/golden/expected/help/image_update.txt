@@ -1,0 +1,15 @@
+kinhin image update — Check images for a newer version, or rebuild them
+
+usage: kinhin image update [--check] [--apply] [--image NAME] [--all]
+
+Asks the registry for the digest each image's base_image tag serves now and compares it with the
+digest the image was baked from. An image baked before digests were recorded gets a baseline first
+and is not called out of date. Images pinned to a digest are never touched.
+
+OPTIONS:
+    --check       Only report (the default)
+    --apply       Rebuild each image that has a newer version
+    --image NAME  Only this image (works whatever its update mode)
+    --all         Every image whose update mode is not off (the default)
+
+Run `kinhin help` for every command.

@@ -1,0 +1,160 @@
+$ kinhin runtimes --no-health
+exit: 0
+--- stdout
+kinhin runtimes — scope:  (single-pool fleet)
+
+Pools & capacity
+  🍎 Tart VMs (macOS) — cap 1 · default
+    labels: self-hosted, macos, arm64
+    health: (unavailable)
+
+Budget
+  tart             ████████████████████ 100% (default, remainder)
+
+Routes
+  (none — every job uses the default pool)
+
+Unmatched jobs → tart
+
+$ kinhin runtimes --no-health --json
+exit: 0
+--- stdout
+{
+  "availability": {},
+  "defaultRuntime": "tart",
+  "pools": [
+    {
+      "cap": 1,
+      "labels": [
+        "self-hosted",
+        "macos",
+        "arm64"
+      ],
+      "runtime": "tart"
+    }
+  ],
+  "repo": "",
+  "routes": [],
+  "routingConfigured": false
+}
+
+$ kinhin runtimes route
+exit: 2
+--- stderr
+kinhin: 'runtimes route' needs a subcommand: add, remove
+See: kinhin runtimes route --help
+
+$ kinhin runtimes route add owner/repo tart
+exit: 0
+--- stdout
+note: created the runtimes: section (default: tart)
+✓ routed owner/repo → tart
+  routes: 1
+
+$ kinhin runtimes route add owner/repo@Build host
+exit: 2
+--- stderr
+kinhin: host routes run repo code directly on your Mac, unisolated. Review the risk, then re-run with --consent
+
+$ kinhin runtimes route add owner/repo@Build host --consent
+exit: 0
+--- stdout
+✓ routed owner/repo@Build → host
+  routes: 2
+
+$ kinhin runtimes route add owner/repo nosuch
+exit: 2
+--- stderr
+kinhin: unknown or missing runtime 'nosuch' — expected 'tart', 'appleContainer', 'docker', or 'host'
+
+$ kinhin runtimes route add
+exit: 2
+--- stderr
+kinhin: missing pattern — e.g. owner/repo for a whole repo, or owner/repo@Workflow Name for one workflow
+
+$ kinhin runtimes --no-health
+exit: 0
+--- stdout
+kinhin runtimes — scope:  (routed fleet)
+
+Pools & capacity
+  🖥 Host (this Mac) — cap n/a
+    labels: self-hosted, macos, arm64, kinhin-host
+    health: (unavailable)
+  🍎 Tart VMs (macOS) — cap 1 · default
+    labels: self-hosted, macos, arm64
+    health: (unavailable)
+
+Budget
+  host             ░░░░░░░░░░░░░░░░░░░░ 0%
+  tart             ████████████████████ 100% (default, remainder)
+
+Routes
+  owner/repo                               → tart  [repo]
+  owner/repo@Build                         → host  [workflow]
+
+Unmatched jobs → tart
+
+$ kinhin runtimes route remove owner/repo
+exit: 0
+--- stdout
+✓ removed route owner/repo
+  routes: 1
+
+$ kinhin runtimes route remove owner/repo
+exit: 2
+--- stderr
+kinhin: no route for 'owner/repo'
+
+$ kinhin runtimes route remove
+exit: 2
+--- stderr
+kinhin: missing pattern — e.g. owner/repo for a whole repo, or owner/repo@Workflow Name for one workflow
+
+$ kinhin runtimes size
+exit: 0
+--- stdout
+  tart                             1 CPUs, 2 GB
+
+$ kinhin runtimes size --json
+exit: 0
+--- stdout
+[
+  {
+    "cpus": 1,
+    "memoryGB": 2,
+    "runtime": "tart"
+  }
+]
+
+$ kinhin runtimes size tart --cpu 2 --memory 4
+exit: 0
+--- stdout
+✓ tart: 2 CPUs, 4 GB
+  running instances keep their size; new ones use this one
+
+$ kinhin runtimes size tart --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "give the CPUs, the memory, or both"
+}
+
+$ kinhin runtimes size nosuch
+exit: 2
+--- stderr
+kinhin: unknown runtime 'nosuch' — expected tart, appleContainer or docker
+
+$ kinhin runtimes size nosuch --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "unknown runtime 'nosuch' — expected tart, appleContainer or docker"
+}
+
+$ kinhin runtimes size tart --cpu lots
+exit: 2
+--- stderr
+kinhin: --cpu takes a whole number

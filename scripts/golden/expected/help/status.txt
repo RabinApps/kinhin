@@ -1,0 +1,12 @@
+kinhin status — Show fleet status (attaches to the daemon)
+
+usage: kinhin status [--json] [--quiet]
+
+Exits 0 when a daemon is running, 1 when it is not. --json adds daemon, paused and autoResume
+fields.
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

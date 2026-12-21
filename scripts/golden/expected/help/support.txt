@@ -1,0 +1,5 @@
+kinhin support — Show ways to donate or sponsor kinhin
+
+usage: kinhin support
+
+Run `kinhin help` for every command.

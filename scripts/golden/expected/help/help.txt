@@ -1,0 +1,5 @@
+kinhin help — Show this help, or `help <command>` for one command
+
+usage: kinhin help [command]
+
+Run `kinhin help` for every command.

@@ -1,0 +1,8 @@
+kinhin daemon restart — Restart the installed daemon, draining first
+
+usage: kinhin daemon restart [--force]
+
+OPTIONS:
+    --force  Do not wait for instances that are still starting
+
+Run `kinhin help` for every command.

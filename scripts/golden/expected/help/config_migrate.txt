@@ -1,0 +1,10 @@
+kinhin config migrate — Translate removed config keys to the current schema
+
+usage: kinhin config migrate [--write]
+
+Handles repo:, gitea:, forgejo: and toolchains:. Output to stdout; notes to stderr.
+
+OPTIONS:
+    --write  Replace the config (the original is kept as config.yml.bak)
+
+Run `kinhin help` for every command.

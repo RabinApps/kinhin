@@ -1,0 +1,16 @@
+kinhin task check — Run a task once and report the tools it needs
+
+usage: kinhin task check NAME|PATH [--timeout DURATION] [--json]
+
+Runs on the task's own runner (VM, container, sandbox or this Mac) with a probe that looks for each
+tool it needs, then the task's script as written. It is a real run: side effects and all, with no
+retries.
+
+Exit 0 when every tool was found and the run succeeded, 1 otherwise. PATH analyzes a file or folder
+first; the task is not added to the config.
+
+OPTIONS:
+    --timeout DURATION  Stop the check after this long (default 10m)
+    --json              Machine-readable output on stdout
+
+Run `kinhin help` for every command.

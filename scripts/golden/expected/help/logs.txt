@@ -1,0 +1,8 @@
+kinhin logs — Show recent log lines
+
+usage: kinhin logs [-n N]
+
+OPTIONS:
+    -n N  How many lines (default 50)
+
+Run `kinhin help` for every command.

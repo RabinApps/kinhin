@@ -1,0 +1,25 @@
+$ kinhin bench nosuch
+exit: 2
+--- stderr
+kinhin: unknown suite 'nosuch': use boot, casual, xcode, large, toolchains, video
+
+$ kinhin bench nosuch --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "unknown suite 'nosuch': use boot, casual, xcode, large, toolchains, video"
+}
+
+$ kinhin bench --iterations 99
+exit: 4
+--- stderr
+kinhin: invalid benchmark option: --iterations must be 1 to 10
+
+$ kinhin bench --runtime nosuch --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "unknown runtime 'nosuch': use tart, appleContainer, docker, host or all"
+}

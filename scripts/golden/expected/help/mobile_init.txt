@@ -1,0 +1,14 @@
+kinhin mobile init — Add fastlane lanes and the CI release workflow
+
+usage: kinhin mobile init [DIR] [--framework NAME] [--ci SYSTEM] [--force] [--dry-run]
+
+OPTIONS:
+    --framework NAME  auto (default), ios, android, native, flutter, react-native, expo, capacitor,
+                      kmp or maui
+    --ci SYSTEM       auto (default: the repository's), github, gitea, forgejo, gitlab, bitbucket,
+                      azure or buildkite
+    --force           Overwrite files that already exist
+    --dry-run         Print what would be written and write nothing
+
+Details: docs/mobile-fastlane.md
+Run `kinhin help` for every command.

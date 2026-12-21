@@ -1,0 +1,18 @@
+$ kinhin update --version nosuch
+exit: 2
+--- stderr
+kinhin: 'nosuch' is not a version (expected X.Y.Z or X.Y.Z-beta-N)
+
+$ kinhin update --version
+exit: 2
+--- stderr
+kinhin: option '--version' needs a value (vX)
+usage: kinhin update [--check] [--force] [--version vX]
+See: kinhin update --help
+
+$ kinhin update --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'update'
+usage: kinhin update [--check] [--force] [--version vX]
+See: kinhin update --help

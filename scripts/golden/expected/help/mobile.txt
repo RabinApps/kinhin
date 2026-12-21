@@ -1,0 +1,10 @@
+kinhin mobile — Set up fastlane store releases for a mobile app
+
+usage: kinhin mobile
+       kinhin mobile <command> [options]
+
+COMMANDS:
+    init [DIR]  Add fastlane lanes and the CI release workflow
+
+Details: docs/mobile-fastlane.md
+Run `kinhin help` for every command.

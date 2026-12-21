@@ -1,0 +1,231 @@
+$ kinhin auth list
+env: KINHIN_TOKEN_GITEA=<unset>
+exit: 0
+--- stdout
+gitea	gitea	contract/repo @ <FORGE>	no token
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth list --json
+env: KINHIN_TOKEN_GITEA=<unset>
+exit: 0
+--- stdout
+[
+  {
+    "forge": "gitea",
+    "instance": "<FORGE>",
+    "name": "gitea",
+    "scope": "contract/repo",
+    "token": "none"
+  }
+]
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth status
+env: KINHIN_TOKEN_GITEA=<unset>
+exit: 1
+--- stdout
+no token stored
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth status --json
+env: KINHIN_TOKEN_GITEA=<unset>
+exit: 1
+--- stdout
+{
+  "accounts": [
+    {
+      "detail": "no token stored — run: kinhin auth set --account gitea",
+      "forge": "gitea",
+      "instance": "<FORGE>",
+      "name": "gitea",
+      "scope": "contract/repo",
+      "stored": false
+    }
+  ],
+  "allGood": false,
+  "forges": [
+    {
+      "configured": false,
+      "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+      "id": "github",
+      "stored": false
+    },
+    {
+      "configured": true,
+      "detail": "no token stored — run: kinhin auth set --account gitea",
+      "id": "gitea",
+      "instance": "<FORGE>",
+      "scope": "contract/repo",
+      "stored": false
+    },
+    {
+      "configured": false,
+      "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+      "id": "forgejo",
+      "stored": false
+    }
+  ]
+}
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth status --quiet
+env: KINHIN_TOKEN_GITEA=<unset>
+exit: 1
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth list
+env: KINHIN_TOKEN_GITEA=<set>
+exit: 0
+--- stdout
+gitea	gitea	contract/repo @ <FORGE>	token stored
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth list --json
+env: KINHIN_TOKEN_GITEA=<set>
+exit: 0
+--- stdout
+[
+  {
+    "forge": "gitea",
+    "instance": "<FORGE>",
+    "name": "gitea",
+    "scope": "contract/repo",
+    "token": "stored"
+  }
+]
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth status --json --account gitea
+env: KINHIN_TOKEN_GITEA=<set>
+exit: 0
+--- stdout
+{
+  "accounts": [
+    {
+      "detail": "stored in Keychain (gold…) · scope: contract/repo",
+      "forge": "gitea",
+      "instance": "<FORGE>",
+      "name": "gitea",
+      "prefix": "gold",
+      "scope": "contract/repo",
+      "stored": true
+    }
+  ],
+  "allGood": true,
+  "forges": [
+    {
+      "configured": true,
+      "detail": "stored in Keychain (gold…) · scope: contract/repo @ <FORGE>",
+      "id": "gitea",
+      "instance": "<FORGE>",
+      "prefix": "gold",
+      "scope": "contract/repo",
+      "stored": true
+    }
+  ]
+}
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth status --account nosuch --json
+env: KINHIN_TOKEN_GITEA=<set>
+exit: 5
+--- stdout
+{
+  "code": 5,
+  "error": "no account 'nosuch' in config — add it first: kinhin auth add nosuch --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket --scope SCOPE"
+}
+
+$ kinhin auth add second --gitea --scope owner/other --instance http://127.0.0.1:1
+exit: 0
+--- stdout
+account 'second' added to config (gitea: owner/other)
+next: kinhin auth set --account second
+
+$ kinhin auth add second --gitea --scope owner/other
+exit: 5
+--- stderr
+kinhin: an account named 'second' already exists
+
+$ kinhin auth add third --scope owner/other
+exit: 5
+--- stderr
+kinhin: choose exactly one of --github, --gitlab, --gitea, --forgejo, --buildkite, --azuredevops, --bitbucket
+
+$ kinhin auth add
+exit: 5
+--- stderr
+kinhin: usage: kinhin auth add NAME --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket --scope SCOPE [--instance URL] [--token-stdin]
+
+$ kinhin auth list
+exit: 0
+--- stdout
+gitea	gitea	contract/repo @ <FORGE>	token stored
+second	gitea	owner/other @ http://127.0.0.1:1	no token
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth set --account second --token-stdin
+stdin: "golden-second\n"
+exit: 0
+--- stdout
+Gitea access token for account 'second' stored in Keychain
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+<TIME> [warn] [keychain] environment token mode: tokens entered now last for this run only — set the env var to keep one
+
+$ kinhin auth set --account nosuch --token-stdin
+stdin: "golden-second\n"
+exit: 5
+--- stderr
+kinhin: no account 'nosuch' in config — add it first: kinhin auth add nosuch --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket --scope SCOPE
+
+$ kinhin auth set --account second --token-stdin
+exit: 5
+--- stderr
+kinhin: no token on stdin; pipe it in: printf %s "$TOKEN" | kinhin auth set --token-stdin
+
+$ kinhin auth clear --account second
+exit: 0
+--- stdout
+Gitea access token for account 'second' removed
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth remove second
+exit: 0
+--- stdout
+account 'second' removed (config entry and stored token)
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin auth remove nosuch
+exit: 5
+--- stderr
+kinhin: no account 'nosuch' in the accounts: list (the top-level repo:/gitea: sections are edited in config.yaml)
+
+$ kinhin auth remove
+exit: 5
+--- stderr
+kinhin: usage: kinhin auth remove NAME
+
+$ kinhin auth --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'auth'
+usage: kinhin auth <command> [options]
+See: kinhin auth --help
+
+$ kinhin auth repair --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'auth repair'
+usage: kinhin auth repair
+See: kinhin auth repair --help

@@ -1,0 +1,11 @@
+$ kinhin keychain-verify
+exit: 2
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+environment mode: no Keychain to verify
+
+$ kinhin --keychain-verify
+exit: 2
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+environment mode: no Keychain to verify

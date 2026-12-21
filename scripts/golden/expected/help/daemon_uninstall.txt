@@ -1,0 +1,5 @@
+kinhin daemon uninstall — Stop and remove the LaunchAgent
+
+usage: kinhin daemon uninstall
+
+Run `kinhin help` for every command.

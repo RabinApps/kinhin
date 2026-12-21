@@ -1,0 +1,8 @@
+kinhin toolchains helper — Print the per-job kinhin-toolchain helper script
+
+usage: kinhin toolchains helper [--linux]
+
+OPTIONS:
+    --linux  The Linux variant
+
+Run `kinhin help` for every command.

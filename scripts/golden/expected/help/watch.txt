@@ -1,0 +1,5 @@
+kinhin watch — Live status view (refreshes every 2s)
+
+usage: kinhin watch
+
+Run `kinhin help` for every command.

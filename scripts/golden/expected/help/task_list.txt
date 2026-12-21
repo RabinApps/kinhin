@@ -1,0 +1,8 @@
+kinhin task list — Tasks, their schedules and last runs
+
+usage: kinhin task list [--json]
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

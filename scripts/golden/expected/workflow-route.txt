@@ -1,0 +1,52 @@
+$ kinhin workflow route .github/workflows/golden.yml docker --dry-run
+exit: 2
+--- stderr
+kinhin: target runtime 'docker' has no configured pool — add a docker: section: kinhin image prepare --docker; see docs/runtimes.md#choosing-a-linux-runtime
+
+$ kinhin workflow route .github/workflows/golden.yml docker --dry-run --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "target runtime 'docker' has no configured pool — add a docker: section: kinhin image prepare --docker; see docs/runtimes.md#choosing-a-linux-runtime"
+}
+
+$ kinhin workflow route .github/workflows/golden.yml host
+exit: 2
+--- stderr
+kinhin: host routes run repo code directly on your Mac, unisolated. Review the risk, then re-run with --consent
+
+$ kinhin workflow route Golden tart --json
+exit: 0
+--- stdout
+{
+  "dryRun": false,
+  "file": "golden.yml",
+  "jobs": [
+    {
+      "after": [
+        "self-hosted"
+      ],
+      "before": [
+        "self-hosted"
+      ],
+      "id": "build",
+      "wrote": false
+    }
+  ],
+  "route": {
+    "action": "unchanged"
+  },
+  "runtime": "tart",
+  "workflow": "Golden"
+}
+
+$ kinhin workflow route nosuch docker
+exit: 2
+--- stderr
+kinhin: no workflow named 'nosuch' in <ROOT>/work/.github/workflows
+
+$ kinhin workflow route
+exit: 2
+--- stderr
+kinhin: missing target runtime — expected one of: tart, appleContainer, docker, host

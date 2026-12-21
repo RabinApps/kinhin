@@ -1,0 +1,9 @@
+kinhin workflow — Run or route GitHub Actions workflows
+
+usage: kinhin workflow <command> [options]
+
+COMMANDS:
+    test [FILE]                  Run a workflow locally on this Mac (host execution)
+    route <FILE|name> <runtime>  Route a workflow's jobs to a runtime
+
+Run `kinhin help` for every command.

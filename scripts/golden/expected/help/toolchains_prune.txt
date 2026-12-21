@@ -1,0 +1,8 @@
+kinhin toolchains prune — Expire stale cache entries and unused derived images
+
+usage: kinhin toolchains prune [--dry-run]
+
+OPTIONS:
+    --dry-run  Report without deleting
+
+Run `kinhin help` for every command.

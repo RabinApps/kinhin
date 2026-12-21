@@ -1,0 +1,9 @@
+kinhin sandbox status — Whether the sandbox users are usable
+
+usage: kinhin sandbox status [--json] [--quiet]
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

@@ -1,0 +1,324 @@
+$ kinhin task
+exit: 2
+--- stderr
+kinhin: 'task' needs a subcommand: add, analyze, check, list, run, logs, history, enable, disable, set-secret, secrets
+See: kinhin task --help
+
+$ kinhin task list
+exit: 0
+--- stdout
+TASK   SCHEDULE  ISOLATION  RUNS IN               NEXT  LAST
+greet  ad hoc    none       this Mac, unisolated  -     -
+
+$ kinhin task list --json
+exit: 0
+--- stdout
+[
+  {
+    "enabled": true,
+    "isolation": "none",
+    "name": "greet",
+    "run": "echo hello from the task",
+    "runsIn": "this Mac, unisolated"
+  }
+]
+
+$ kinhin task history
+exit: 0
+--- stdout
+no runs yet
+
+$ kinhin task history --json
+exit: 0
+--- stdout
+[]
+
+$ kinhin task logs greet
+exit: 1
+--- stderr
+kinhin: task 'greet' has no runs yet
+
+$ kinhin task logs greet --json
+exit: 1
+--- stdout
+{
+  "code": 1,
+  "error": "task 'greet' has no runs yet"
+}
+
+$ kinhin task run greet
+exit: 0
+--- stdout
+hello from the task
+run <RUN-ID>: succeeded
+
+$ kinhin task run greet --json
+exit: 0
+--- stdout
+{
+  "artifacts": [],
+  "attempts": 1,
+  "endedAt": "<TIME>",
+  "exitCode": 0,
+  "id": "<RUN-ID>",
+  "startedAt": "<TIME>",
+  "status": "succeeded",
+  "task": "greet",
+  "trigger": "manual"
+}
+
+$ kinhin task history greet
+exit: 0
+--- stdout
+RUN       TASK   STATUS     STARTED           TOOK  NOTE
+<RUN-ID>  greet  succeeded  <TIME>  <DURATION>
+<RUN-ID>  greet  succeeded  <TIME>  <DURATION>
+
+$ kinhin task history greet --limit 1 --json
+exit: 0
+--- stdout
+[
+  {
+    "artifacts": [],
+    "attempts": 1,
+    "endedAt": "<TIME>",
+    "exitCode": 0,
+    "id": "<RUN-ID>",
+    "startedAt": "<TIME>",
+    "status": "succeeded",
+    "task": "greet",
+    "trigger": "manual"
+  }
+]
+
+$ kinhin task logs greet
+exit: 0
+--- stdout
+hello from the task
+--- stderr
+run <RUN-ID> of greet: succeeded, started <TIME>
+
+$ kinhin task logs greet --json
+exit: 0
+--- stdout
+{
+  "log": "hello from the task\n",
+  "run": {
+    "artifacts": [],
+    "attempts": 1,
+    "endedAt": "<TIME>",
+    "exitCode": 0,
+    "id": "<RUN-ID>",
+    "startedAt": "<TIME>",
+    "status": "succeeded",
+    "task": "greet",
+    "trigger": "manual"
+  }
+}
+
+$ kinhin task logs greet --tail 1
+exit: 0
+--- stderr
+run <RUN-ID> of greet: succeeded, started <TIME>
+
+$ kinhin task run nosuch
+exit: 1
+--- stderr
+kinhin: no task named 'nosuch' (tasks: in the config)
+
+$ kinhin task run nosuch --json
+exit: 1
+--- stdout
+{
+  "code": 1,
+  "error": "no task named 'nosuch' (tasks: in the config)"
+}
+
+$ kinhin task check greet
+exit: 0
+--- stdout
+check: greet
+TOOL  STATE  VERSION
+echo  found  -
+run <RUN-ID>: succeeded
+1 tool found · the run succeeded
+
+$ kinhin task check greet --json
+exit: 0
+--- stdout
+{
+  "checkedAt": "<TIME>",
+  "logTail": "KINHIN_CHECK tool=echo state=found\nKINHIN_CHECK run=started\nhello from the task\nKINHIN_CHECK run=exit code=0",
+  "runExitCode": 0,
+  "runID": "<RUN-ID>",
+  "runStatus": "succeeded",
+  "task": "greet",
+  "tools": [
+    {
+      "command": "echo",
+      "state": "found"
+    }
+  ]
+}
+
+$ kinhin task check nosuch
+exit: 1
+--- stderr
+kinhin: no task named 'nosuch' (tasks: in the config)
+
+$ kinhin task disable greet
+exit: 0
+--- stdout
+task 'greet' disabled (it keeps its history; `task run` still works)
+
+$ kinhin task enable greet
+exit: 0
+--- stdout
+task 'greet' enabled
+
+$ kinhin task disable greet --json
+exit: 0
+--- stdout
+{
+  "enabled": false,
+  "task": "greet"
+}
+
+$ kinhin task enable greet --json
+exit: 0
+--- stdout
+{
+  "enabled": true,
+  "task": "greet"
+}
+
+$ kinhin task enable nosuch
+exit: 1
+--- stderr
+kinhin: no task named 'nosuch' (tasks: in the config)
+
+$ kinhin task analyze job.sh
+exit: 0
+--- stdout
+tasks:
+  - name: job
+    run: |
+      kinhin-toolchain install jq@latest || exit 1
+      # kinhin: copied from <ROOT>/work/job.sh
+      #!/bin/sh
+      jq . data.json
+
+    isolation: strict
+    runtime: tart
+    timeout: 30m
+--- stderr
+language: Shell
+tool: jq (jq@latest) — the script calls jq
+review the entry, then add it: kinhin task add … or paste it under tasks: in config.yaml (checked with `kinhin task check job`)
+
+$ kinhin task analyze job.sh --json
+exit: 0
+--- stdout
+{
+  "isolation": "strict",
+  "languages": [
+    "Shell"
+  ],
+  "name": "job",
+  "network": [],
+  "profile": "generic",
+  "run": "kinhin-toolchain install jq@latest || exit 1\n# kinhin: copied from <ROOT>/work/job.sh\n#!/bin/sh\njq . data.json\n",
+  "runtime": "tart",
+  "source": "<ROOT>/work/job.sh",
+  "timeout": 1800,
+  "tools": [
+    {
+      "command": "jq",
+      "source": "the script calls jq",
+      "spec": "jq@latest",
+      "verify": "jq --version"
+    }
+  ],
+  "warningReasons": [],
+  "warnings": []
+}
+
+$ kinhin task analyze nosuch
+exit: 1
+--- stderr
+kinhin: cannot read <ROOT>/work/nosuch: there is no file or folder there
+
+$ kinhin task add nightly --run true --cron "0_3_*" --json
+exit: 3
+--- stdout
+{
+  "code": 3,
+  "error": "config: task.schedule.cron: invalid cron expression: '0_3_*' needs 5 fields (minute hour day-of-month month day-of-week)"
+}
+
+$ kinhin task add nightly --run true --cron "0 3 * * *" --timezone UTC --isolation none
+exit: 0
+--- stdout
+added task 'nightly' (0 3 * * * (GMT))
+
+$ kinhin task add hourly --run true --every 1h --isolation none --json
+exit: 0
+--- stdout
+{
+  "allowRead": [],
+  "artifacts": [],
+  "concurrency": "forbid",
+  "env": {},
+  "isolation": "none",
+  "missed": "skip",
+  "name": "hourly",
+  "network": [],
+  "notify": true,
+  "profile": "generic",
+  "retries": 0,
+  "run": "true",
+  "schedule": {
+    "every": 3600
+  },
+  "secrets": {},
+  "timeout": 3600
+}
+
+$ kinhin task add nightly --run true
+exit: 1
+--- stderr
+kinhin: a task named 'nightly' already exists
+
+$ kinhin task add
+exit: 2
+--- stderr
+kinhin: usage: kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret|secrets (see kinhin task --help)
+
+$ kinhin task list --json
+exit: 0
+--- stdout
+[
+  {
+    "enabled": true,
+    "isolation": "none",
+    "name": "greet",
+    "run": "echo hello from the task",
+    "runsIn": "this Mac, unisolated"
+  },
+  {
+    "enabled": true,
+    "isolation": "none",
+    "name": "nightly",
+    "run": "true",
+    "runsIn": "this Mac, unisolated",
+    "schedule": "0 3 * * * (GMT)"
+  },
+  {
+    "enabled": true,
+    "isolation": "none",
+    "name": "hourly",
+    "run": "true",
+    "runsIn": "this Mac, unisolated",
+    "schedule": "every 1h"
+  }
+]

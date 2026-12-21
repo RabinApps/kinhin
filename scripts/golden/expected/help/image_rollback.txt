@@ -1,0 +1,11 @@
+kinhin image rollback — Rebuild an image from its previous digest
+
+usage: kinhin image rollback [--image NAME]
+
+Needs the registry to still serve the earlier digest. The image is rebuilt, so this takes as long as
+any bake.
+
+OPTIONS:
+    --image NAME  The image to roll back (default: the primary image)
+
+Run `kinhin help` for every command.

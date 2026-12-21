@@ -1,0 +1,12 @@
+kinhin video theme new — Write a starter theme file
+
+usage: kinhin video theme new <name> [--dir PATH] [--from THEME]
+
+Writes .kinhin/videos/themes/<name>.yml: it extends the built-in theme and lists the values most
+people change, commented out with that theme's own values. Never overwrites.
+
+OPTIONS:
+    --dir PATH    The repository (default: the current directory)
+    --from THEME  Built-in theme to start from (default: paper)
+
+Run `kinhin help` for every command.

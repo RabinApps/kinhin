@@ -1,0 +1,9 @@
+kinhin video theme — List themes or start one of your own
+
+usage: kinhin video theme <command> [options]
+
+COMMANDS:
+    list        List the built-in themes and yours
+    new <name>  Write a starter theme file
+
+Run `kinhin help` for every command.

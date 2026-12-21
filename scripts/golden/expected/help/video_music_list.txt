@@ -1,0 +1,9 @@
+kinhin video music list — Show the music each video uses
+
+usage: kinhin video music list [--dir PATH] [--json]
+
+OPTIONS:
+    --dir PATH  The repository (default: the current directory)
+    --json      Machine-readable output on stdout
+
+Run `kinhin help` for every command.

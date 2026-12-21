@@ -1,0 +1,11 @@
+kinhin config import — Use a config exported on another Mac
+
+usage: kinhin config import FILE [--yes]
+
+Validates FILE (- reads stdin). With no config yet it is written; an existing one is only replaced
+with --yes and kept as config.yaml.bak. Lists the tokens to store here.
+
+OPTIONS:
+    --yes  Carry it out (without it, only report what would happen)
+
+Run `kinhin help` for every command.

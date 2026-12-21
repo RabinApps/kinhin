@@ -1,0 +1,11 @@
+kinhin video music — Find music and add it to a video
+
+usage: kinhin video music <command> [options]
+
+COMMANDS:
+    search <words>        Search openly licensed music
+    preview <number|id>   Listen to a search result
+    add <number|id|name>  Download a track into the repository and use it
+    list                  Show the music each video uses
+
+Run `kinhin help` for every command.

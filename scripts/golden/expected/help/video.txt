@@ -1,0 +1,17 @@
+kinhin video — Make a narrated video of your product from a config
+
+usage: kinhin video <command> [options]
+
+A video is one YAML or JSON file in .kinhin/videos/: scenes, a voice-over, music, captions, a theme.
+
+COMMANDS:
+    init [name]            Create a starter video in .kinhin/videos/
+    list                   List the videos in .kinhin/videos/
+    build [name]           Build a video from its config
+    validate [name]        Check a video's config without rendering it
+    theme                  List themes or start one of your own
+    record <app or title>  Record one app window as a clip, no pointer
+    music                  Find music and add it to a video
+
+Details: docs/videos-for-your-project.md
+Run `kinhin help` for every command.

@@ -1,0 +1,141 @@
+$ kinhin doctor
+exit: 1
+--- stdout
+kinhin doctor
+  macOS:      Version <OS>
+  arch:       arm64 ✓
+  cores:      <N>
+  memory:     <N> GB
+  free disk:  <N> GB
+  install:    unmanaged, <VERSION>
+  clt:        NOT INSTALLED ✗ — Homebrew needs it to build from source
+  clt fix:    sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install
+  tart:       installed and launches ✓
+  token:      no accounts configured — add one: kinhin auth add NAME --github --scope OWNER/REPO
+  cache:      0.0 GB at <ROOT>/s/toolchain-cache ✓ (empty)
+  config:     <ROOT>/s/config.yaml
+  image:      tahoe-base
+--- stderr
+note: created starter config at <ROOT>/s/config.yaml — set your repo, then run `kinhin auth set`
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin doctor --json
+exit: 1
+--- stdout
+{
+  "auth": {
+    "accounts": [],
+    "allGood": false,
+    "forges": [
+      {
+        "configured": false,
+        "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+        "id": "github",
+        "stored": false
+      },
+      {
+        "configured": false,
+        "detail": "stored in Keychain (cont…) — add a gitea account to config.yaml to use it",
+        "id": "gitea",
+        "prefix": "cont",
+        "stored": true
+      },
+      {
+        "configured": false,
+        "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+        "id": "forgejo",
+        "stored": false
+      }
+    ]
+  },
+  "checks": [
+    {
+      "detail": "<N> cores · <N> GB RAM · <N> GB free disk",
+      "id": "arch",
+      "ok": true,
+      "title": "Apple Silicon Mac"
+    },
+    {
+      "action": "fix_clt",
+      "detail": "not installed — Homebrew needs it to build from source",
+      "id": "clt",
+      "ok": false,
+      "title": "Command Line Tools"
+    },
+    {
+      "detail": "installed and launches",
+      "id": "tart",
+      "ok": true,
+      "title": "Tart installed"
+    },
+    {
+      "action": "edit_config",
+      "detail": "template created — add an account in <ROOT>/s/config.yaml",
+      "id": "config",
+      "ok": false,
+      "title": "Config created"
+    },
+    {
+      "action": "prepare_image",
+      "detail": "run after tart is installed",
+      "id": "image",
+      "ok": false,
+      "title": "Runner image prepared"
+    },
+    {
+      "detail": "host cache ready — `share_cache: true` also mounts it into runners",
+      "id": "toolchain-cache",
+      "ok": true,
+      "title": "Shared toolchain cache"
+    }
+  ],
+  "clt": {
+    "fixCommand": "sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install",
+    "ok": false,
+    "state": "missing"
+  },
+  "dockerAvailability": {
+    "installed": true,
+    "supported": true
+  },
+  "host": {
+    "arm64": true,
+    "freeDiskGB": "<freeDiskGB>",
+    "logicalCores": "<logicalCores>",
+    "memoryGB": "<memoryGB>"
+  },
+  "install": {
+    "path": "<BIN>",
+    "source": "unmanaged",
+    "updateAvailable": false,
+    "version": "<VERSION>"
+  },
+  "ready": false,
+  "tart": {
+    "ok": true,
+    "repairCommands": [],
+    "state": "healthy"
+  },
+  "toolchainCache": {
+    "ecosystems": [],
+    "root": "<ROOT>/s/toolchain-cache",
+    "sharedWithRunners": false,
+    "totalBytes": 0,
+    "usable": true,
+    "warning": false
+  }
+}
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin doctor --quiet
+exit: 1
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin doctor --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'doctor'
+usage: kinhin doctor [--json] [--bundle [FILE]] [--check-tokens] [--quiet]
+See: kinhin doctor --help

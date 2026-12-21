@@ -1,0 +1,5 @@
+kinhin heal dismiss — Close a pending or surfaced entry
+
+usage: kinhin heal dismiss ID
+
+Run `kinhin help` for every command.

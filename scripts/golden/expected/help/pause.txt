@@ -1,0 +1,11 @@
+kinhin pause — Hold the fleet: no new runners start
+
+usage: kinhin pause [--json] [--quiet]
+
+Exits 1 when no daemon is running.
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

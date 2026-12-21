@@ -1,0 +1,15 @@
+kinhin cleanup — Reclaim disk: leftover VMs, the base image, the cache
+
+usage: kinhin cleanup [--vms] [--image] [--cache] [--all] [--yes] [--json]
+
+Reports only unless --yes is given. Stop the fleet first. --json reports only.
+
+OPTIONS:
+    --vms    Leftover runner VMs
+    --image  The base image
+    --cache  The toolchain cache
+    --all    All of the above (the default)
+    --yes    Carry it out (without it, only report what would happen)
+    --json   Machine-readable output on stdout
+
+Run `kinhin help` for every command.

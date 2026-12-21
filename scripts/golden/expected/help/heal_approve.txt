@@ -1,0 +1,5 @@
+kinhin heal approve — Carry out a fix that waits for approval
+
+usage: kinhin heal approve ID
+
+Run `kinhin help` for every command.

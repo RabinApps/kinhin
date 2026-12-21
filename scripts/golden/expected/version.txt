@@ -1,0 +1,14 @@
+$ kinhin version
+exit: 0
+--- stdout
+kinhin <VERSION>
+
+$ kinhin --version
+exit: 0
+--- stdout
+kinhin <VERSION>
+
+$ kinhin -v
+exit: 0
+--- stdout
+kinhin <VERSION>

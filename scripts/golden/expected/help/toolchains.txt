@@ -1,0 +1,19 @@
+kinhin toolchains — Toolchain catalog, project selections and cache state
+
+usage: kinhin toolchains [--json] [--project OWNER/NAME] [--ref REF]
+       kinhin toolchains <command> [options]
+
+COMMANDS:
+    add <id[@version]>...  Add tools to an image and its running instances, no rebake
+    detect [path]          Scan a checkout for the toolchains it needs
+    list-images            Derived per-project images: size and last used
+    prune                  Expire stale cache entries and unused derived images
+    helper                 Print the per-job kinhin-toolchain helper script
+
+OPTIONS:
+    --json                Machine-readable output on stdout
+    --project OWNER/NAME  Show what that repo's toolchains resolve to
+    --ref REF             Branch or tag whose .kinhin.yml --project reads
+
+Details: docs/toolchains.md
+Run `kinhin help` for every command.

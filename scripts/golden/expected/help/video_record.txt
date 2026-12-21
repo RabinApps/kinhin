@@ -1,0 +1,20 @@
+kinhin video record — Record one app window as a clip, no pointer
+
+usage: kinhin video record <app or title> [--window ID] [--seconds N] [--out PATH] [--pointer PATH]
+           [--list-windows] [--json]
+
+Captures only that window's pixels, so the pointer and the windows over it stay out of the clip. The
+first run asks for Screen Recording permission for the app that runs kinhin (Terminal, iTerm or
+kinhin); allow it in System Settings and run the command again. Docs:
+video-adapters.md#recording-clips.
+
+OPTIONS:
+    --window ID     Record this window id instead (see --list-windows)
+    --seconds N     How long to record (default 10, at most 600)
+    --out PATH      Where to write the .mov (default: the app's name in the current folder)
+    --pointer PATH  Also write where the pointer was and where it clicked, as JSON, for a video's
+                    autoZoom
+    --list-windows  List the windows that can be recorded, with their ids
+    --json          Machine-readable output on stdout
+
+Run `kinhin help` for every command.

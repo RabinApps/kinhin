@@ -1,0 +1,5 @@
+kinhin image digest — Print the digest a registry serves, to pin base_image
+
+usage: kinhin image digest <registry>/<repo>:<tag>
+
+Run `kinhin help` for every command.

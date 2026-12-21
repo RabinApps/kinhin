@@ -1,0 +1,9 @@
+kinhin video list — List the videos in .kinhin/videos/
+
+usage: kinhin video list [--dir PATH] [--json]
+
+OPTIONS:
+    --dir PATH  The repository (default: the current directory)
+    --json      Machine-readable output on stdout
+
+Run `kinhin help` for every command.

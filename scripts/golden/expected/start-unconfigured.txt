@@ -1,0 +1,12 @@
+$ kinhin start
+exit: 3
+--- stderr
+note: created starter config at <ROOT>/s/config.yaml — set your repo, then run `kinhin auth set`
+kinhin: config has no forge yet — set your repo (or a gitea: section) in <ROOT>/s/config.yaml first
+
+$ kinhin start --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'start'
+usage: kinhin start
+See: kinhin start --help

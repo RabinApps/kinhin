@@ -1,0 +1,8 @@
+kinhin task enable — Resume a task's schedule
+
+usage: kinhin task enable NAME [--json]
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

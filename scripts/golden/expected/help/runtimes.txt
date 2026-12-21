@@ -1,0 +1,15 @@
+kinhin runtimes — Pools, capacity, budget, health and routes
+
+usage: kinhin runtimes [--json] [--no-health]
+       kinhin runtimes <command> [options]
+
+COMMANDS:
+    route             Edit the repo and workflow routes
+    size [<runtime>]  Show or change the CPUs and memory of instances
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --no-health  Skip the runtime health probes
+
+Details: docs/runtimes.md
+Run `kinhin help` for every command.

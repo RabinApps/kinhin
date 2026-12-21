@@ -1,0 +1,31 @@
+kinhin video build — Build a video from its config
+
+usage: kinhin video build [name] [--dir PATH] [--theme NAME] [--format RATIO] [--captions
+           on|off|all] [--caption-style STYLE] [--music TRACK] [--fast] [--scene IDS] [--watch]
+           [--quality draft|standard|high] [--fps 24|30|60] [--runtime container|docker] [--image
+           REF] [--on-fleet] [--ref BRANCH] [--ci SYSTEM]
+
+Builds in a container with the video suite from a published image (pulled on first use), so there is
+nothing to copy into your repository. The repository is mounted read-only; the video and the render
+cache land in .kinhin/videos/out and .kinhin/videos/.cache. With one video in the folder the name
+may be left out.
+
+OPTIONS:
+    --dir PATH                     The repository (default: the current directory)
+    --theme NAME                   paper, clean, midnight, blueprint, chalk or your own
+    --format RATIO                 16:9, 9:16, 4:5 or 1:1
+    --captions on|off|all          Burn captions into the picture
+    --caption-style STYLE          outline, box, shadow, bold, minimal or karaoke
+    --music TRACK                  A catalog track, a file in the repository, or off
+    --fast                         A preview: quicker encode, no WebM
+    --scene IDS                    Build only these scenes (comma-separated ids) as a quick preview
+    --watch                        Rebuild whenever the video's files change (Ctrl-C to stop)
+    --quality draft|standard|high  Encode quality (draft is --fast; high is slower)
+    --fps 24|30|60                 Frames per second (default 30)
+    --runtime container|docker     Which container runtime builds it
+    --image REF                    Use this video image instead of the released one
+    --on-fleet                     Build on a runner via the repository's GitHub workflow (uses gh)
+    --ref BRANCH                   Branch to run the workflow on (default: the current one)
+    --ci SYSTEM                    With --on-fleet: the repository's CI system (default: detected)
+
+Run `kinhin help` for every command.

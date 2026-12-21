@@ -1,0 +1,5 @@
+kinhin daemon install — Install and start a LaunchAgent daemon
+
+usage: kinhin daemon install
+
+Run `kinhin help` for every command.

@@ -1,0 +1,15 @@
+kinhin alerts — Outbound alerts: send a test, store a webhook token
+
+usage: kinhin alerts
+       kinhin alerts <command> [options]
+
+The daemon sends alerts while alerts.enabled is true. test works before that, ignores a webhook's
+events filter, and exits 3 when no webhook is configured (or --webhook names none) and 4 when an
+endpoint does not accept the message.
+
+COMMANDS:
+    test            Send a test alert through the configured webhooks
+    set-token NAME  Store the webhook's bearer token in the Keychain
+
+Details: docs/alerts.md
+Run `kinhin help` for every command.

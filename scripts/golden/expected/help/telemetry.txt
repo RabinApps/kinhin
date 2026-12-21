@@ -1,0 +1,14 @@
+kinhin telemetry — OpenTelemetry export: what runs and what fails
+
+usage: kinhin telemetry [--json] [--quiet]
+
+Asks the daemon, which owns the exporters. Never prints header values or URL credentials. Exits 0
+when telemetry is off or healthy, 1 when exports are failing or the config enables telemetry but no
+daemon runs.
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Details: docs/telemetry.md
+Run `kinhin help` for every command.

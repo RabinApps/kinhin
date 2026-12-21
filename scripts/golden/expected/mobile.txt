@@ -1,0 +1,72 @@
+$ kinhin mobile
+exit: 2
+--- stderr
+kinhin: usage: kinhin mobile init [DIR] [--framework NAME] [--ci SYSTEM] [--force] [--dry-run]
+
+$ kinhin mobile init app --dry-run
+exit: 0
+--- stdout
+mobile init: framework=ios platforms=ios ci=github dir=<ROOT>/work/app
+mobile init: dry run, nothing will be written
+  would write Gemfile
+  would write fastlane/Fastfile
+  would write fastlane/Appfile
+  would write fastlane/Matchfile
+  would write fastlane/Snapfile
+  would write fastlane/Framefile.json
+  would write UITests/SnapshotHelper.swift
+  would write UITests/ScreenshotTests.swift
+  would write .github/workflows/mobile-release.yml
+mobile init: dry run complete. Nothing was written.
+
+$ kinhin mobile init app --ci github
+exit: 0
+--- stdout
+mobile init: framework=ios platforms=ios ci=github dir=<ROOT>/work/app
+  wrote   Gemfile
+  wrote   fastlane/Fastfile
+  wrote   fastlane/Appfile
+  wrote   fastlane/Matchfile
+  wrote   fastlane/Snapfile
+  wrote   fastlane/Framefile.json
+  wrote   UITests/SnapshotHelper.swift
+  wrote   UITests/ScreenshotTests.swift
+  wrote   .github/workflows/mobile-release.yml
+mobile init: done. Add the secrets listed in .github/workflows/mobile-release.yml, then run
+             'bundle install' and 'bundle exec fastlane lanes' from each platform folder.
+
+$ kinhin mobile init app --ci github
+exit: 0
+--- stdout
+mobile init: framework=ios platforms=ios ci=github dir=<ROOT>/work/app
+  keep    Gemfile (already has fastlane)
+  keep    fastlane/Fastfile (exists; use --force to overwrite)
+  keep    fastlane/Appfile (exists; use --force to overwrite)
+  keep    fastlane/Matchfile (exists; use --force to overwrite)
+  keep    fastlane/Snapfile (exists; use --force to overwrite)
+  keep    fastlane/Framefile.json (exists; use --force to overwrite)
+  keep    UITests/SnapshotHelper.swift (exists; use --force to overwrite)
+  keep    UITests/ScreenshotTests.swift (exists; use --force to overwrite)
+  keep    .github/workflows/mobile-release.yml (exists; use --force to overwrite)
+mobile init: done. Add the secrets listed in .github/workflows/mobile-release.yml, then run
+             'bundle install' and 'bundle exec fastlane lanes' from each platform folder.
+
+$ kinhin mobile init empty
+exit: 2
+--- stderr
+kinhin: no iOS or Android project in <ROOT>/work/empty; pass --framework
+
+$ kinhin mobile init nosuch
+exit: 2
+--- stderr
+kinhin: no such directory: <ROOT>/work/nosuch
+
+$ kinhin mobile init app --framework nosuch
+exit: 2
+--- stderr
+kinhin: unknown framework 'nosuch' (auto, ios, android, native, flutter, react-native, expo, capacitor, kmp, maui)
+
+$ kinhin mobile init app --ci nosuch
+exit: 2
+--- stderr
+kinhin: unknown CI system 'nosuch' (auto, github, gitea, forgejo, gitlab, bitbucket, azure, buildkite)

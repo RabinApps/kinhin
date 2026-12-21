@@ -1,0 +1,5 @@
+kinhin setup repair tart — Install tart for macOS VMs
+
+usage: kinhin setup repair tart
+
+Run `kinhin help` for every command.

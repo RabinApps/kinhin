@@ -1,0 +1,18 @@
+kinhin video init — Create a starter video in .kinhin/videos/
+
+usage: kinhin video init [name] [--dir PATH] [--workflow] [--ci SYSTEM] [--runs-on LABELS] [--image
+           REF]
+
+With --workflow and no name, only the pipeline is written. Nothing is overwritten. GitHub's goes to
+.github/workflows/kinhin-video.yml, for --on-fleet; the other systems' are started by hand.
+
+OPTIONS:
+    --dir PATH        The repository (default: the current directory)
+    --workflow        Also write the CI pipeline that builds it on a kinhin runner
+    --ci SYSTEM       auto (default: the repository's), github, gitea, forgejo, gitlab, bitbucket,
+                      azure or buildkite
+    --runs-on LABELS  Runner labels for that pipeline (default: a self-hosted Linux runner, e.g.
+                      self-hosted,linux)
+    --image REF       The video image the workflow runs
+
+Run `kinhin help` for every command.

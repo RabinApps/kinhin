@@ -1,0 +1,11 @@
+kinhin alerts set-token — Store the webhook's bearer token in the Keychain
+
+usage: kinhin alerts set-token NAME [--token-stdin]
+
+NAME is a webhook's headers_keychain value. Without --token-stdin the token is read from a hidden
+prompt.
+
+OPTIONS:
+    --token-stdin  Read the token from stdin (for scripts and password managers)
+
+Run `kinhin help` for every command.

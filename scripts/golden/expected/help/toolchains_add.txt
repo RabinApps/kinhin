@@ -1,0 +1,12 @@
+kinhin toolchains add — Add tools to an image and its running instances, no rebake
+
+usage: kinhin toolchains add <id[@version]>... [--pool NAME]
+
+Writes toolchains: in config.yaml and installs on the running instances as the guest's own user.
+
+Then adds them on top of the prepared image, so new instances have them without a rebake.
+
+OPTIONS:
+    --pool NAME  An images: entry, a container.pools: entry, container or docker
+
+Run `kinhin help` for every command.

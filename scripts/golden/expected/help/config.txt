@@ -1,0 +1,14 @@
+kinhin config — Create and validate the config file
+
+usage: kinhin config <command> [options]
+
+COMMANDS:
+    init             Write a starter config file
+    validate [FILE]  Check the config without starting anything
+    reload           Make the running daemon re-read the config
+    migrate          Translate removed config keys to the current schema
+    export [FILE]    Write the config for another Mac (no tokens)
+    import FILE      Use a config exported on another Mac
+
+Details: website/guide/config.md
+Run `kinhin help` for every command.

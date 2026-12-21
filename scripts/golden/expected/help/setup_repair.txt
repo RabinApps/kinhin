@@ -1,0 +1,11 @@
+kinhin setup repair — Install a missing prerequisite
+
+usage: kinhin setup repair <command> [options]
+
+COMMANDS:
+    host-agent  Install the runner agents for host runs
+    docker      Install Docker
+    container   Install Apple container and its service
+    tart        Install tart for macOS VMs
+
+Run `kinhin help` for every command.

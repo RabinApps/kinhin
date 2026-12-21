@@ -1,0 +1,5 @@
+kinhin runtimes route remove — Delete a route
+
+usage: kinhin runtimes route remove <pattern>
+
+Run `kinhin help` for every command.

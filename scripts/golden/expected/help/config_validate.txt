@@ -1,0 +1,12 @@
+kinhin config validate — Check the config without starting anything
+
+usage: kinhin config validate [FILE] [--json]
+
+With FILE, validates that config instead of this Mac's default file.
+
+Exits 3 when the config is invalid.
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

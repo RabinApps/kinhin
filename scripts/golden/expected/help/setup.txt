@@ -1,0 +1,9 @@
+kinhin setup — First-run checklist and prerequisite installers
+
+usage: kinhin setup <command> [options]
+
+COMMANDS:
+    status  Show the first-run checklist
+    repair  Install a missing prerequisite
+
+Run `kinhin help` for every command.

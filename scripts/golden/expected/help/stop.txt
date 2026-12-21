@@ -1,0 +1,11 @@
+kinhin stop — Stop the fleet (works on a daemon)
+
+usage: kinhin stop [--json] [--quiet]
+
+Exits 1 when no daemon is running (there was nothing to stop).
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

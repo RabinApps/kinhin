@@ -1,0 +1,19 @@
+kinhin workflow test — Run a workflow locally on this Mac (host execution)
+
+usage: kinhin workflow test [FILE] [--job NAME] [--list] [--lenient] [--json]
+
+No VM, token or config: the YAML is parsed and jobs run sequentially in `needs` order, each script
+step through bash directly on this Mac (not isolated). FILE defaults to the only workflow in
+.github/workflows.
+
+Matrix jobs, other `uses:` actions and unsupported `if:` conditions are skipped and make the result
+partial: exit 1 unless --lenient. A failed job always exits 1.
+
+OPTIONS:
+    --job NAME  Run one job (its needs are not run)
+    --list      Print the jobs and exit
+    --lenient   Exit 0 on a partial result (skipped unsupported work)
+    --json      Machine-readable output on stdout
+
+Details: docs/workflow-testing.md
+Run `kinhin help` for every command.

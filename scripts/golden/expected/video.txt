@@ -1,0 +1,255 @@
+$ kinhin video list
+exit: 0
+--- stdout
+no videos in .kinhin/videos/. Create one with `kinhin video init`.
+
+$ kinhin video list --json
+exit: 0
+--- stdout
+{
+  "directory": "<ROOT>/work/.kinhin/videos",
+  "videos": []
+}
+
+$ kinhin video init demo
+exit: 0
+--- stdout
+wrote .kinhin/videos/demo.yml
+wrote .kinhin/videos/.gitignore
+Next: edit it, then run `kinhin video build demo`.
+
+$ kinhin video init demo
+exit: 2
+--- stderr
+kinhin: <ROOT>/work/.kinhin/videos/demo.yml already exists; kinhin will not overwrite it
+
+$ kinhin video list
+exit: 0
+--- stdout
+demo
+
+$ kinhin video list --json
+exit: 0
+--- stdout
+{
+  "directory": "<ROOT>/work/.kinhin/videos",
+  "videos": [
+    "demo"
+  ]
+}
+
+$ kinhin video theme
+exit: 2
+--- stderr
+kinhin: 'video theme' needs a subcommand: list, new
+See: kinhin video theme --help
+
+$ kinhin video theme list
+exit: 0
+--- stdout
+paper      Soft white to pale blue, black ink. The kinhin launch look.
+clean      Flat near-white with one blue accent.
+midnight   Deep navy with a periwinkle accent.
+blueprint  White line work on blueprint blue, monospaced.
+chalk      Chalk on a green board, handwritten.
+
+$ kinhin video theme list --json
+exit: 0
+--- stdout
+{
+  "themes": [
+    {
+      "builtIn": true,
+      "name": "paper",
+      "summary": "Soft white to pale blue, black ink. The kinhin launch look."
+    },
+    {
+      "builtIn": true,
+      "name": "clean",
+      "summary": "Flat near-white with one blue accent."
+    },
+    {
+      "builtIn": true,
+      "name": "midnight",
+      "summary": "Deep navy with a periwinkle accent."
+    },
+    {
+      "builtIn": true,
+      "name": "blueprint",
+      "summary": "White line work on blueprint blue, monospaced."
+    },
+    {
+      "builtIn": true,
+      "name": "chalk",
+      "summary": "Chalk on a green board, handwritten."
+    }
+  ]
+}
+
+$ kinhin video theme new mine
+exit: 0
+--- stdout
+wrote .kinhin/videos/themes/mine.yml
+Edit it, then use it with `theme: mine` in a video or `kinhin video build <video> --theme mine`.
+
+$ kinhin video theme new mine
+exit: 2
+--- stderr
+kinhin: <ROOT>/work/.kinhin/videos/themes/mine.yml already exists; kinhin will not overwrite it
+
+$ kinhin video theme new
+exit: 2
+--- stderr
+kinhin: what should the theme be called? For example: kinhin video theme new brand --from midnight
+
+$ kinhin video theme list --json
+exit: 0
+--- stdout
+{
+  "themes": [
+    {
+      "builtIn": true,
+      "name": "paper",
+      "summary": "Soft white to pale blue, black ink. The kinhin launch look."
+    },
+    {
+      "builtIn": true,
+      "name": "clean",
+      "summary": "Flat near-white with one blue accent."
+    },
+    {
+      "builtIn": true,
+      "name": "midnight",
+      "summary": "Deep navy with a periwinkle accent."
+    },
+    {
+      "builtIn": true,
+      "name": "blueprint",
+      "summary": "White line work on blueprint blue, monospaced."
+    },
+    {
+      "builtIn": true,
+      "name": "chalk",
+      "summary": "Chalk on a green board, handwritten."
+    },
+    {
+      "builtIn": false,
+      "name": "mine",
+      "summary": "yours (.kinhin/videos/themes/)"
+    }
+  ]
+}
+
+$ kinhin video validate demo
+exit: 4
+--- stderr
+kinhin: videos build in a container, and neither Apple's `container` nor Docker is running. Install one (brew install container && container system start, or Docker) and try again
+
+$ kinhin video validate --all
+exit: 4
+--- stderr
+kinhin: videos build in a container, and neither Apple's `container` nor Docker is running. Install one (brew install container && container system start, or Docker) and try again
+
+$ kinhin video build demo
+exit: 4
+--- stderr
+kinhin: videos build in a container, and neither Apple's `container` nor Docker is running. Install one (brew install container && container system start, or Docker) and try again
+
+$ kinhin video build nosuch
+exit: 2
+--- stderr
+kinhin: no video "nosuch" in .kinhin/videos/ (have: demo)
+
+$ kinhin video build demo --theme
+exit: 2
+--- stderr
+kinhin: option '--theme' needs a value (NAME)
+usage: kinhin video build [name] [--dir PATH] [--theme NAME] [--format RATIO] [--captions
+           on|off|all] [--caption-style STYLE] [--music TRACK] [--fast] [--scene IDS] [--watch]
+           [--quality draft|standard|high] [--fps 24|30|60] [--runtime container|docker] [--image
+           REF] [--on-fleet] [--ref BRANCH] [--ci SYSTEM]
+See: kinhin video build --help
+
+$ kinhin video record --seconds 0
+exit: 2
+--- stderr
+kinhin: --seconds takes a number from 1 to 600
+
+$ kinhin video record --seconds 0 --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "--seconds takes a number from 1 to 600"
+}
+
+$ kinhin video record --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'video record'
+usage: kinhin video record <app or title> [--window ID] [--seconds N] [--out PATH] [--pointer PATH]
+           [--list-windows] [--json]
+See: kinhin video record --help
+
+$ kinhin video
+exit: 4
+--- stderr
+kinhin: videos build in a container, and neither Apple's `container` nor Docker is running. Install one (brew install container && container system start, or Docker) and try again
+
+$ kinhin video music
+exit: 2
+--- stderr
+kinhin: 'video music' needs a subcommand: search, preview, add, list
+See: kinhin video music --help
+
+$ kinhin video music list
+exit: 0
+--- stdout
+VIDEOS
+  demo: none
+
+$ kinhin video music list --json
+exit: 0
+--- stdout
+{
+  "saved": [],
+  "videos": [
+    {
+      "track": "none",
+      "video": "demo"
+    }
+  ]
+}
+
+$ kinhin video music search calm --limit 0
+exit: 2
+--- stderr
+kinhin: --limit takes 1 to 50
+
+$ kinhin video music search calm --limit 0 --json
+exit: 2
+--- stdout
+{
+  "code": 2,
+  "error": "--limit takes 1 to 50"
+}
+
+$ kinhin video music preview
+exit: 2
+--- stderr
+kinhin: preview which track? Use a number from `kinhin video music search`
+
+$ kinhin video music add
+exit: 2
+--- stderr
+kinhin: add which track? Use a number from `kinhin video music search`
+
+$ kinhin video music add nosuch-track
+exit: 2
+--- stderr
+kinhin: no track "nosuch-track": use a number from the last search, a built-in name, or an Openverse id
+
+$ kinhin video music add 1 --volume 9
+exit: 2
+--- stderr
+kinhin: --volume takes a number from 0 to 1.5

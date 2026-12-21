@@ -1,0 +1,8 @@
+kinhin task disable — Pause a task's schedule (keeps its history)
+
+usage: kinhin task disable NAME [--json]
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

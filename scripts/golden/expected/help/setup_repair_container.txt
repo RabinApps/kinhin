@@ -1,0 +1,7 @@
+kinhin setup repair container — Install Apple container and its service
+
+usage: kinhin setup repair container
+
+Needs Apple silicon and macOS 26 or later.
+
+Run `kinhin help` for every command.

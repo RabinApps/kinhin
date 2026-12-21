@@ -1,0 +1,470 @@
+$ kinhin status
+exit: 0
+--- stdout
+engine:    running
+queue age:  <AGE>
+host:      RAM <N>/<N> GB
+repo:      (see config)   queue: 2   desired: 1   capacity cap: 1
+job slots: 1 concurrent jobs (VM cap × runners_per_vm)
+VMs:
+  kct-busy  busy [gitea]  up=<AGE>  job=job-7
+
+$ kinhin status --json
+exit: 0
+--- stdout
+{
+  "autoResume": false,
+  "daemonRunning": true,
+  "draining": false,
+  "fleet": {
+    "autoResume": false,
+    "capacityCap": 1,
+    "currentPollInterval": 5,
+    "desired": 1,
+    "draining": false,
+    "forges": [
+      {
+        "account": "gitea",
+        "attributesByRepo": false,
+        "forge": "gitea"
+      }
+    ],
+    "healing": {
+      "automatic": false,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": "<TIME>",
+          "detail": "Runner image prepared: image 'tahoe-base' not local yet — prepare it with `kinhin image prepare`",
+          "id": "h-<ID>",
+          "outcome": "surfaced",
+          "remediation": {
+            "kind": "prepare_image",
+            "subject": "image"
+          },
+          "signal": {
+            "detail": "Runner image prepared: image 'tahoe-base' not local yet",
+            "kind": "setup_check",
+            "setupAction": "prepare_image",
+            "subject": "image"
+          },
+          "source": "playbook",
+          "updatedAt": "<TIME>"
+        }
+      ]
+    },
+    "host": {
+      "memoryTotalGB": 64,
+      "memoryUsedGB": "<memoryUsedGB>"
+    },
+    "jobCapacity": 1,
+    "paused": false,
+    "pollInterval": 5,
+    "queueByForge": {
+      "gitea": 2
+    },
+    "queueDepth": 2,
+    "queuePolledAt": "<TIME>",
+    "queuedJobs": [
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-11[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-11",
+        "pool": "tart",
+        "position": 1,
+        "repo": "contract/repo"
+      },
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-12[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-12",
+        "pool": "tart",
+        "position": 2,
+        "repo": "contract/repo"
+      }
+    ],
+    "records": [
+      {
+        "createdAt": "<TIME>",
+        "id": "kct-busy",
+        "job": "job-7",
+        "phase": "busy",
+        "platform": "gitea",
+        "runnerName": "kct-busy",
+        "runningJobs": [
+          {
+            "job": "job-7",
+            "runner": "kct-busy",
+            "startedAt": "<TIME>"
+          }
+        ],
+        "runtime": "tart",
+        "updatedAt": "<TIME>"
+      }
+    ],
+    "running": true,
+    "runningTasks": 0,
+    "runtime": "tart",
+    "updatedAt": "<TIME>"
+  },
+  "paused": false,
+  "pollInterval": 5,
+  "queueAgeSeconds": "<queueAgeSeconds>",
+  "running": true,
+  "runningTasks": 0
+}
+
+$ kinhin status --quiet
+exit: 0
+
+$ kinhin jobs
+exit: 0
+--- stdout
+running (1)
+  JOB    REPO  FORGE  ON        RUNNING
+  job-7  -     gitea  kct-busy  <AGE>
+
+queued (2) · oldest first
+  #   JOB     REPO           FORGE  IMAGE       WAITING  ID
+  #1  job-11  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-11[kinhin]
+  #2  job-12  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-12[kinhin]
+
+$ kinhin jobs --running
+exit: 0
+--- stdout
+running (1)
+  JOB    REPO  FORGE  ON        RUNNING
+  job-7  -     gitea  kct-busy  <AGE>
+
+$ kinhin jobs --queued
+exit: 0
+--- stdout
+queued (2) · oldest first
+  #   JOB     REPO           FORGE  IMAGE       WAITING  ID
+  #1  job-11  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-11[kinhin]
+  #2  job-12  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-12[kinhin]
+
+$ kinhin jobs --json
+exit: 0
+--- stdout
+{
+  "daemonRunning": true,
+  "jobs": {
+    "polled": true,
+    "queueByForge": {
+      "gitea": 2
+    },
+    "queueDepth": 2,
+    "queued": [
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-11[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-11",
+        "pool": "tart",
+        "position": 1,
+        "repo": "contract/repo"
+      },
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-12[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-12",
+        "pool": "tart",
+        "position": 2,
+        "repo": "contract/repo"
+      }
+    ],
+    "running": [
+      {
+        "forge": "gitea",
+        "name": "job-7",
+        "runner": "kct-busy",
+        "startedAt": "<TIME>",
+        "vm": "kct-busy"
+      }
+    ],
+    "unattributedBusy": []
+  }
+}
+
+$ kinhin jobs --forge gitea --json
+exit: 0
+--- stdout
+{
+  "daemonRunning": true,
+  "jobs": {
+    "polled": true,
+    "queueByForge": {
+      "gitea": 2
+    },
+    "queueDepth": 2,
+    "queued": [
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-11[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-11",
+        "pool": "tart",
+        "position": 1,
+        "repo": "contract/repo"
+      },
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-12[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-12",
+        "pool": "tart",
+        "position": 2,
+        "repo": "contract/repo"
+      }
+    ],
+    "running": [
+      {
+        "forge": "gitea",
+        "name": "job-7",
+        "runner": "kct-busy",
+        "startedAt": "<TIME>",
+        "vm": "kct-busy"
+      }
+    ],
+    "unattributedBusy": []
+  }
+}
+
+$ kinhin jobs --forge nosuch
+exit: 0
+--- stdout
+running (0)
+  none
+
+queued (0)
+  none
+
+$ kinhin queue
+exit: 0
+--- stdout
+queued (2) · oldest first
+  #   JOB     REPO           FORGE  IMAGE       WAITING  ID
+  #1  job-11  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-11[kinhin]
+  #2  job-12  contract/repo  gitea  tahoe-base  -        gitea/contract/repo/job-12[kinhin]
+
+$ kinhin queue --json
+exit: 0
+--- stdout
+{
+  "daemonRunning": true,
+  "jobs": {
+    "polled": true,
+    "queueByForge": {
+      "gitea": 2
+    },
+    "queueDepth": 2,
+    "queued": [
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-11[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-11",
+        "pool": "tart",
+        "position": 1,
+        "repo": "contract/repo"
+      },
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-12[kinhin]",
+        "image": "tahoe-base",
+        "name": "job-12",
+        "pool": "tart",
+        "position": 2,
+        "repo": "contract/repo"
+      }
+    ],
+    "running": [],
+    "unattributedBusy": []
+  }
+}
+
+$ kinhin pipeline
+exit: 0
+--- stdout
+Gitea · Run #7  (kct-busy)
+state: running
+note: Gitea reports jobs, not individual steps.
+
+◐ job-7  [Running · <AGE> · started <AGE> · this VM]
+
+$ kinhin pipeline --json
+exit: 0
+--- stdout
+[
+  {
+    "pipeline": {
+      "fetchedAt": "<TIME>",
+      "forge": "gitea",
+      "granularity": "job",
+      "jobs": [
+        {
+          "id": "7",
+          "isCurrent": true,
+          "name": "job-7",
+          "startedAt": "<TIME>",
+          "state": "running",
+          "steps": []
+        }
+      ],
+      "startedAt": "<TIME>",
+      "state": "running",
+      "title": "Run #7"
+    },
+    "vm": "kct-busy"
+  }
+]
+
+$ kinhin pipeline kct-busy
+exit: 0
+--- stdout
+Gitea · Run #7  (kct-busy)
+state: running
+note: Gitea reports jobs, not individual steps.
+
+◐ job-7  [Running · <AGE> · started <AGE> · this VM]
+
+$ kinhin pipeline kct-busy --json
+exit: 0
+--- stdout
+[
+  {
+    "pipeline": {
+      "fetchedAt": "<TIME>",
+      "forge": "gitea",
+      "granularity": "job",
+      "jobs": [
+        {
+          "id": "7",
+          "isCurrent": true,
+          "name": "job-7",
+          "startedAt": "<TIME>",
+          "state": "running",
+          "steps": []
+        }
+      ],
+      "startedAt": "<TIME>",
+      "state": "running",
+      "title": "Run #7"
+    },
+    "vm": "kct-busy"
+  }
+]
+
+$ kinhin pipeline nosuch --json
+exit: 1
+--- stdout
+{
+  "code": 1,
+  "error": "no VM 'nosuch' (see: kinhin status)"
+}
+
+$ kinhin heal
+exit: 1
+--- stdout
+healing: every fix waits for approval; rules only
+
+needs you (kinhin heal dismiss ID once handled):
+  h-<ID>  Runner image prepared: image 'tahoe-base' not local yet — prepare it with `kinhin image prepare`
+
+$ kinhin heal --json
+exit: 1
+--- stdout
+{
+  "automatic": false,
+  "daemon": true,
+  "enabled": true,
+  "events": [
+    {
+      "createdAt": "<TIME>",
+      "detail": "Runner image prepared: image 'tahoe-base' not local yet — prepare it with `kinhin image prepare`",
+      "id": "h-<ID>",
+      "outcome": "surfaced",
+      "remediation": {
+        "kind": "prepare_image",
+        "subject": "image"
+      },
+      "signal": {
+        "detail": "Runner image prepared: image 'tahoe-base' not local yet",
+        "kind": "setup_check",
+        "setupAction": "prepare_image",
+        "subject": "image"
+      },
+      "source": "playbook",
+      "updatedAt": "<TIME>"
+    }
+  ],
+  "pending": [],
+  "surfaced": [
+    {
+      "createdAt": "<TIME>",
+      "detail": "Runner image prepared: image 'tahoe-base' not local yet — prepare it with `kinhin image prepare`",
+      "id": "h-<ID>",
+      "outcome": "surfaced",
+      "remediation": {
+        "kind": "prepare_image",
+        "subject": "image"
+      },
+      "signal": {
+        "detail": "Runner image prepared: image 'tahoe-base' not local yet",
+        "kind": "setup_check",
+        "setupAction": "prepare_image",
+        "subject": "image"
+      },
+      "source": "playbook",
+      "updatedAt": "<TIME>"
+    }
+  ]
+}
+
+$ kinhin heal approve nosuch
+exit: 2
+--- stderr
+kinhin: daemon rejected the request: 'nosuch' is not a healing event — see `kinhin heal` for the open ones
+
+$ kinhin heal dismiss nosuch
+exit: 2
+--- stderr
+kinhin: daemon rejected the request: 'nosuch' is not a healing event — see `kinhin heal` for the open ones
+
+$ kinhin telemetry
+exit: 0
+--- stdout
+telemetry is off (telemetry.enabled is false, or OTEL_SDK_DISABLED is set)
+
+$ kinhin telemetry --json
+exit: 0
+--- stdout
+{
+  "daemon": true,
+  "status": {
+    "enabled": false,
+    "endpoints": {},
+    "exportFailures": 0,
+    "jobAttributes": [],
+    "signals": []
+  }
+}
+
+$ kinhin requeue gitea
+exit: 2
+--- stderr
+kinhin: usage: kinhin requeue <forge> [--yes]
+
+$ kinhin skip gitea
+exit: 2
+--- stderr
+kinhin: usage: kinhin skip <forge> [--yes]
+
+$ kinhin requeue nosuch
+exit: 2
+--- stderr
+kinhin: usage: kinhin requeue <forge> [--yes]

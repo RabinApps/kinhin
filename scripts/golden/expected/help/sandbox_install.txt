@@ -1,0 +1,12 @@
+kinhin sandbox install — Create the sandbox users (run with sudo)
+
+usage: kinhin sandbox install [--users N] [--dry-run]
+
+Creates hidden users with no password, their own group, and a sudoers rule that lets you run a shell
+as them and as nobody else. --dry-run needs no sudo.
+
+OPTIONS:
+    --users N  How many tasks can run at once (default 2, at most 8)
+    --dry-run  Print what it would do as root, and change nothing
+
+Run `kinhin help` for every command.

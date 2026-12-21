@@ -1,0 +1,11 @@
+kinhin resume — Let a paused fleet scale again
+
+usage: kinhin resume [--json] [--quiet]
+
+Exits 1 when no daemon is running.
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

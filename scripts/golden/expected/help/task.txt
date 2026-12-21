@@ -1,0 +1,22 @@
+kinhin task — Scheduled and ad-hoc tasks: add, check, run, logs
+
+usage: kinhin task <command> [options]
+
+The daemon runs scheduled tasks and keeps the last 50 runs of each, with their logs. Failed and
+missed runs go through the configured alert webhooks.
+
+COMMANDS:
+    add NAME                        Add a task to the config
+    analyze PATH                    Suggest a task from a file or folder
+    check NAME|PATH                 Run a task once and report the tools it needs
+    list                            Tasks, their schedules and last runs
+    run NAME                        Run a task now
+    logs NAME                       The log of a task's latest (or chosen) run
+    history [NAME]                  Recent runs of a task (or of every task)
+    enable NAME                     Resume a task's schedule
+    disable NAME                    Pause a task's schedule (keeps its history)
+    set-secret ITEM                 Store a task secret in the Keychain
+    secrets list|delete ITEM|check ITEM|rotate ITEM
+                                    List, check, rotate or delete stored task secrets (names only)
+
+Run `kinhin help` for every command.

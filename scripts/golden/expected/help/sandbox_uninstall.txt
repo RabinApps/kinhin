@@ -1,0 +1,8 @@
+kinhin sandbox uninstall — Remove what install created (run with sudo)
+
+usage: kinhin sandbox uninstall [--dry-run]
+
+OPTIONS:
+    --dry-run  Print what it would do as root, and change nothing
+
+Run `kinhin help` for every command.

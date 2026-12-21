@@ -1,0 +1,11 @@
+kinhin runtimes route — Edit the repo and workflow routes
+
+usage: kinhin runtimes route <command> [options]
+
+A running daemon reloads route changes live.
+
+COMMANDS:
+    add <pattern> <runtime>  Route a repo or workflow to a runtime
+    remove <pattern>         Delete a route
+
+Run `kinhin help` for every command.

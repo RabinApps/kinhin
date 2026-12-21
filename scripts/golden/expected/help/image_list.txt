@@ -1,0 +1,10 @@
+kinhin image list — Show installed images, their size and who uses them
+
+usage: kinhin image list [--json] [--runtime tart|container|docker]
+
+OPTIONS:
+    --json                          Machine-readable output on stdout
+    --runtime tart|container|docker
+                                    Only that runtime (repeatable)
+
+Run `kinhin help` for every command.

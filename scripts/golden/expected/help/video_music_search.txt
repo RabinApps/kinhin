@@ -1,0 +1,17 @@
+kinhin video music search — Search openly licensed music
+
+usage: kinhin video music search <words> [--limit N] [--min-seconds N] [--max-seconds N] [--license
+           cc0|cc-by] [--json]
+
+Searches Openverse (Freesound, Wikimedia Commons and others) and the tracks built into the video
+image. No account is needed (200 searches a day). The results are numbered for `add` and `preview`.
+Licenses are as declared by each source; you are responsible for how you use a track.
+
+OPTIONS:
+    --limit N            How many results (default 10, at most 50)
+    --min-seconds N      Shortest result (default 20; shorter ones are mostly sound effects)
+    --max-seconds N      Longest result
+    --license cc0|cc-by  cc0 (default: CC0 and public domain) or cc-by (also CC BY, with credit)
+    --json               Machine-readable output on stdout
+
+Run `kinhin help` for every command.

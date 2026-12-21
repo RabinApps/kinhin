@@ -1,0 +1,28 @@
+$ kinhin alerts test --webhook nosuch
+exit: 3
+--- stderr
+kinhin: no alert webhook named 'nosuch' (configured: local)
+
+$ kinhin alerts test
+exit: 4
+--- stderr
+kinhin: local: the alert endpoint answered HTTP 404
+
+$ kinhin alerts test --webhook local
+exit: 4
+--- stderr
+kinhin: local: the alert endpoint answered HTTP 404
+
+$ kinhin alerts set-token local --token-stdin
+stdin: "golden-alert\n"
+exit: 0
+--- stdout
+alert token 'local' stored in Keychain; point the webhook's headers_keychain at it
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+<TIME> [warn] [keychain] environment token mode: tokens entered now last for this run only — set the env var to keep one
+
+$ kinhin alerts set-token local --token-stdin
+exit: 5
+--- stderr
+kinhin: no token entered

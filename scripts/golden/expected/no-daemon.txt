@@ -1,0 +1,191 @@
+$ kinhin status
+exit: 1
+--- stdout
+daemon: not running
+capacity: 1 concurrent VM(s) available (binding: <HOST-BINDING>)
+job slots:  1 concurrent jobs (1 VM(s) × runners_per_vm 1)
+
+$ kinhin status --json
+exit: 1
+--- stdout
+{
+  "daemonRunning": false
+}
+
+$ kinhin status --quiet
+exit: 1
+
+$ kinhin pause
+exit: 1
+--- stdout
+no daemon running; pause/resume works while a daemon is active
+
+$ kinhin pause --json
+exit: 1
+--- stdout
+{
+  "action": "pause",
+  "message": "no daemon running; pause/resume works while a daemon is active",
+  "ok": false
+}
+
+$ kinhin resume
+exit: 1
+--- stdout
+no daemon running; pause/resume works while a daemon is active
+
+$ kinhin resume --json
+exit: 1
+--- stdout
+{
+  "action": "resume",
+  "message": "no daemon running; pause/resume works while a daemon is active",
+  "ok": false
+}
+
+$ kinhin stop
+exit: 1
+--- stdout
+no daemon running; nothing to stop (if `kinhin start` runs elsewhere, Ctrl-C it there)
+
+$ kinhin stop --json
+exit: 1
+--- stdout
+{
+  "action": "stop",
+  "message": "no daemon running; nothing to stop (if `kinhin start` runs elsewhere, Ctrl-C it there)",
+  "ok": false
+}
+
+$ kinhin stop --quiet
+exit: 1
+
+$ kinhin jobs
+exit: 1
+--- stdout
+daemon: not running
+
+$ kinhin jobs --json
+exit: 1
+--- stdout
+{
+  "daemonRunning": false
+}
+
+$ kinhin queue
+exit: 1
+--- stdout
+daemon: not running
+
+$ kinhin queue --json
+exit: 1
+--- stdout
+{
+  "daemonRunning": false
+}
+
+$ kinhin queue next 11
+exit: 4
+--- stderr
+kinhin: no daemon running; pinning works through the daemon (kinhin daemon install)
+
+$ kinhin queue clear 11
+exit: 4
+--- stderr
+kinhin: no daemon running; pinning works through the daemon (kinhin daemon install)
+
+$ kinhin pipeline
+exit: 4
+--- stderr
+kinhin: no daemon running; pipelines are read from a running daemon (kinhin daemon install)
+
+$ kinhin pipeline --json
+exit: 4
+--- stdout
+{
+  "code": 4,
+  "error": "no daemon running; pipelines are read from a running daemon (kinhin daemon install)"
+}
+
+$ kinhin pipelines
+exit: 4
+--- stderr
+kinhin: no daemon running; pipelines are read from a running daemon (kinhin daemon install)
+
+$ kinhin heal
+exit: 1
+--- stdout
+no daemon running; the healing agent runs with the daemon (kinhin daemon install)
+
+$ kinhin heal --json
+exit: 1
+--- stdout
+{
+  "automatic": false,
+  "daemon": false,
+  "enabled": true,
+  "events": [],
+  "message": "no daemon running; the healing agent runs with the daemon (kinhin daemon install)",
+  "pending": [],
+  "surfaced": []
+}
+
+$ kinhin heal --quiet
+exit: 1
+
+$ kinhin heal approve x
+exit: 1
+--- stdout
+no daemon running; the healing agent runs with the daemon (kinhin daemon install)
+
+$ kinhin heal dismiss x
+exit: 1
+--- stdout
+no daemon running; the healing agent runs with the daemon (kinhin daemon install)
+
+$ kinhin telemetry
+exit: 0
+--- stdout
+no daemon is running; telemetry is off in the config
+
+$ kinhin telemetry --json
+exit: 0
+--- stdout
+{
+  "daemon": false,
+  "message": "no daemon is running; telemetry is off in the config",
+  "status": {
+    "enabled": false,
+    "endpoints": {},
+    "exportFailures": 0,
+    "jobAttributes": [],
+    "signals": [
+      "logs",
+      "metrics",
+      "traces"
+    ]
+  }
+}
+
+$ kinhin telemetry --quiet
+exit: 0
+
+$ kinhin requeue
+exit: 2
+--- stderr
+kinhin: usage: kinhin requeue <forge> [--yes]
+
+$ kinhin requeue gitea
+exit: 2
+--- stderr
+kinhin: usage: kinhin requeue <forge> [--yes]
+
+$ kinhin skip
+exit: 2
+--- stderr
+kinhin: usage: kinhin skip <forge> [--yes]
+
+$ kinhin skip gitea
+exit: 2
+--- stderr
+kinhin: usage: kinhin skip <forge> [--yes]

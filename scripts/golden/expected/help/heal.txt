@@ -1,0 +1,19 @@
+kinhin heal — What the healing agent fixed, and what waits on you
+
+usage: kinhin heal [--json] [--quiet]
+       kinhin heal <command>
+
+Safe fixes (a vanished warm VM, a full cache, a detached account) run on their own; destructive ones
+(pruning images, reinstalling a runtime) wait for heal approve. Exits 0 when nothing waits on you, 1
+when something does or no daemon runs.
+
+COMMANDS:
+    approve ID  Carry out a fix that waits for approval
+    dismiss ID  Close a pending or surfaced entry
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Details: docs/healing.md
+Run `kinhin help` for every command.

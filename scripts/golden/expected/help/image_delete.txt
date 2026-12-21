@@ -1,0 +1,10 @@
+kinhin image delete — Delete installed images by name
+
+usage: kinhin image delete <name>… [--yes]
+
+Refuses images runners are using; stop the fleet first.
+
+OPTIONS:
+    --yes  Carry it out (without it, only report what would happen)
+
+Run `kinhin help` for every command.

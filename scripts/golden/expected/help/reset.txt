@@ -1,0 +1,11 @@
+kinhin reset — Reset config, the daemon install, or everything
+
+usage: kinhin reset [--scope config|daemon|all] [--yes]
+
+Asks twice. There is no undo.
+
+OPTIONS:
+    --scope config|daemon|all  What to reset (asked interactively if omitted)
+    --yes                      Skip the confirmation prompts
+
+Run `kinhin help` for every command.

@@ -1,0 +1,15 @@
+kinhin pipeline — Live jobs and steps of the VMs that are busy
+
+usage: kinhin pipeline [VM] [--job NAME|ID] [--step N|NAME] [--log] [--follow] [--watch] [--json]
+
+Needs a running daemon. With no VM, every busy VM is shown.
+
+OPTIONS:
+    --job NAME|ID  Just that job
+    --step N|NAME  Print one step's output
+    --log          Print the whole job's output
+    --follow, -f   Keep streaming output until it finishes
+    --watch        Refresh the pipeline view
+    --json         Machine-readable output on stdout
+
+Run `kinhin help` for every command.

@@ -1,0 +1,5 @@
+kinhin start — Start the daemon's fleet, or run one here when no daemon is up
+
+usage: kinhin start
+
+Run `kinhin help` for every command.

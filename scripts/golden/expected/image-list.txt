@@ -1,0 +1,127 @@
+$ kinhin image list
+exit: 0
+--- stdout
+tart images (macOS/Linux VM images):
+  tahoe-base  base     not built  not built — run: kinhin image prepare
+
+$ kinhin image list --json
+exit: 0
+--- stdout
+{
+  "images": [
+    {
+      "name": "tahoe-base",
+      "present": false,
+      "required": false,
+      "role": "base",
+      "runtime": "tart",
+      "stale": false,
+      "usedBy": []
+    }
+  ],
+  "totalGB": {},
+  "unavailable": {},
+  "usageUnknown": {}
+}
+
+$ kinhin image ls --json
+exit: 0
+--- stdout
+{
+  "images": [
+    {
+      "name": "tahoe-base",
+      "present": false,
+      "required": false,
+      "role": "base",
+      "runtime": "tart",
+      "stale": false,
+      "usedBy": []
+    }
+  ],
+  "totalGB": {},
+  "unavailable": {},
+  "usageUnknown": {}
+}
+
+$ kinhin image list --runtime tart --json
+exit: 0
+--- stdout
+{
+  "images": [
+    {
+      "name": "tahoe-base",
+      "present": false,
+      "required": false,
+      "role": "base",
+      "runtime": "tart",
+      "stale": false,
+      "usedBy": []
+    }
+  ],
+  "totalGB": {},
+  "unavailable": {},
+  "usageUnknown": {}
+}
+
+$ kinhin image list --runtime nosuch
+exit: 2
+--- stderr
+kinhin: --runtime must be tart, container or docker, got 'nosuch'
+
+$ kinhin image delete
+exit: 2
+--- stderr
+kinhin: image delete needs at least one image name — see: kinhin image list
+
+$ kinhin image delete nosuch
+exit: 2
+--- stderr
+kinhin: no installed image named 'nosuch' — run `kinhin image list` to see what is installed
+
+$ kinhin image rm nosuch
+exit: 2
+--- stderr
+kinhin: no installed image named 'nosuch' — run `kinhin image list` to see what is installed
+
+$ kinhin image delete nosuch --yes
+exit: 2
+--- stderr
+kinhin: no installed image named 'nosuch' — run `kinhin image list` to see what is installed
+
+$ kinhin image prune
+exit: 0
+--- stdout
+nothing to prune
+
+$ kinhin image digest
+exit: 2
+--- stderr
+kinhin: image digest needs a reference: kinhin image digest <registry>/<repo>:<tag>
+
+$ kinhin image digest 127.0.0.1:1/golden/image:1
+exit: 4
+--- stderr
+kinhin: could not resolve a digest for 127.0.0.1:1/golden/image:1: token endpoint unreachable: <OS error>
+
+$ kinhin image rollback
+exit: 2
+--- stderr
+kinhin: no bake of 'tahoe-base' was recorded, so there is nothing to roll back to
+
+$ kinhin image rollback --image nosuch
+exit: 2
+--- stderr
+kinhin: no bake of 'nosuch' was recorded, so there is nothing to roll back to
+
+$ kinhin image update --image nosuch
+exit: 2
+--- stderr
+kinhin: 'nosuch' has nothing to check: it is not a configured image, its base_image is pinned to a digest, or it is a local VM
+
+$ kinhin image update --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'image update'
+usage: kinhin image update [--check] [--apply] [--image NAME] [--all]
+See: kinhin image update --help

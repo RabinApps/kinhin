@@ -1,0 +1,14 @@
+kinhin auth set — Store (or replace) a token in the Keychain
+
+usage: kinhin auth set [--FORGE] [--account NAME] [--token-stdin]
+
+With no forge flag this is the GitHub PAT. Without --token-stdin the token is read from a hidden
+prompt, after a list of the permissions it needs.
+
+OPTIONS:
+    --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket
+                                    Which forge's token (default: GitHub)
+    --account NAME                  Target a named account from the config
+    --token-stdin                   Read the token from stdin (for scripts and password managers)
+
+Run `kinhin help` for every command.

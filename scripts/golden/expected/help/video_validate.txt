@@ -1,0 +1,15 @@
+kinhin video validate — Check a video's config without rendering it
+
+usage: kinhin video validate [name] [--dir PATH] [--all] [--runtime container|docker] [--image REF]
+
+Runs the build's own checks (the config, theme, captions, music, text limits and claims) and that
+each device or terminal scene's clip is in its adapter. It renders nothing, so it is quick once the
+image is there. Exit 3 when a video has a problem.
+
+OPTIONS:
+    --dir PATH                  The repository (default: the current directory)
+    --all                       Check every video in the repository
+    --runtime container|docker  Which container runtime runs the check
+    --image REF                 Use this video image instead of the released one
+
+Run `kinhin help` for every command.

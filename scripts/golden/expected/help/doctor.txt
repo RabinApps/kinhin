@@ -1,0 +1,15 @@
+kinhin doctor — Check prerequisites and the computed capacity
+
+usage: kinhin doctor [--json] [--bundle [FILE]] [--check-tokens] [--quiet]
+
+Offline by default: tokens are only checked as stored. --check-tokens probes each one.
+
+Exits 0 when everything is ready, 1 when something needs attention.
+
+OPTIONS:
+    --json           One merged machine-readable diagnostics document
+    --bundle [FILE]  Write a redacted support bundle to attach to a bug report
+    --check-tokens   Verify every account's token against its forge (network)
+    --quiet, -q      Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

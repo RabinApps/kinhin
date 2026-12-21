@@ -1,0 +1,36 @@
+kinhin image prepare — Build the runner base image (slow, once)
+
+usage: kinhin image prepare [--provision-script FILE] [--image NAME] [--all] [--project OWNER/NAME]
+           [--ref REF] [--container] [--pool NAME] [--clean-builder] [--docker] [--platform P]
+           [--container-image REF] [--docker-image REF] [--linux] [--target NAME] [--iso FILE]
+           [--from [REF]] [--runner-version V]
+
+Bakes the runner agents plus your provision script into the base image once, using the shared host
+download cache.
+
+An image's `toolchains:` are baked in too; per-repo sets are separate (see --project). Jobs can also
+install their own with `kinhin-toolchain install`.
+
+OPTIONS:
+    --provision-script FILE  Run this script in the image after the agents install (VM, docker,
+                             container)
+    --image NAME             Build one named image from the config's images: list
+    --all                    Build image: and every images: entry (--container: every pool)
+    --project OWNER/NAME     Bake that repo's toolchains into a derived image now
+    --ref REF                Branch or tag whose .kinhin.yml --project reads
+    --container              Build the Linux image for apple container
+    --pool NAME              With --container: build that container.pools: entry's image
+    --clean-builder          With --container: delete the container builder (and its cache) after
+    --docker                 Build the Linux image for Docker
+    --platform P             Platform for --docker or --container, e.g. linux/amd64 (emulated;
+                             default: the config's)
+    --container-image REF    Base OCI image for --container
+    --docker-image REF       Base OCI image for --docker
+    --linux                  Create a Linux tart VM from scratch (needs --target)
+    --target NAME            Name of the image or VM to write
+    --iso FILE               arm64 install ISO to attach with --linux
+    --from [REF]             Start --linux from a pre-configured image (bare: menu)
+    --runner-version V       Pin the runner agent version
+
+Details: docs/toolchains.md
+Run `kinhin help` for every command.

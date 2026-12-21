@@ -1,0 +1,8 @@
+kinhin config init — Write a starter config file
+
+usage: kinhin config init [--force]
+
+OPTIONS:
+    --force  Overwrite an existing config
+
+Run `kinhin help` for every command.

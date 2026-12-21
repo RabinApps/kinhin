@@ -1,0 +1,9 @@
+kinhin mcp — Serve MCP over stdio for AI agents
+
+usage: kinhin mcp
+
+Exposes status, doctor, setup status, auth status, runtimes, pipeline, logs and pause/resume/stop as
+JSON tools. stdout carries the protocol only; reset, `cleanup --yes` and token entry are never
+exposed.
+
+Run `kinhin help` for every command.

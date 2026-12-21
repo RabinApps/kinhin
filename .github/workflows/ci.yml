@@ -157,6 +157,12 @@ jobs:
           swift build --build-system swiftbuild --product kinhin
           node --test --test-timeout=240000 Tests/Contract/*.test.mjs
 
+      - name: CLI goldens
+        # Every command and --json shape of the debug binary against scripts/golden/expected, inside sandbox-exec
+        # (scripts/golden/README.md).
+        timeout-minutes: 5
+        run: node --test --test-timeout=240000 scripts/golden/*.test.mjs
+
       - name: Installer tests (fake signed release, with the macOS app path)
         # Everything goes to temp folders, with launchctl, osascript and open stubbed. The signature cases need
         # OpenSSL 3 or newer, which macOS does not ship (the runner image gets it from Homebrew). The script finds it

@@ -1,0 +1,8 @@
+kinhin auth list — List accounts and whether their tokens are stored
+
+usage: kinhin auth list [--json]
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

@@ -1,0 +1,117 @@
+$ kinhin queue next job-nosuch
+exit: 2
+--- stderr
+kinhin: daemon rejected the request: no queued job 'job-nosuch': it may have already started (run `kinhin queue` for the current list)
+
+$ kinhin queue next "gitea/contract/repo/job-12[kinhin]"
+exit: 0
+--- stdout
+pinned gitea/contract/repo/job-12[kinhin]: its runtime gets priority for the next VM when it can take one, pinned jobs in order. The forge still picks which job a runner takes.
+
+$ kinhin queue next "gitea/contract/repo/job-11[kinhin]" --at 1
+exit: 0
+--- stdout
+pinned gitea/contract/repo/job-11[kinhin] at place 1: its runtime gets priority for the next VM when it can take one, pinned jobs in order. The forge still picks which job a runner takes.
+
+$ kinhin queue --json
+exit: 0
+--- stdout
+{
+  "daemonRunning": true,
+  "jobs": {
+    "polled": true,
+    "queueByForge": {
+      "gitea": 2
+    },
+    "queueDepth": 2,
+    "queued": [
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-11[kinhin]",
+        "name": "job-11",
+        "pinned": true,
+        "pool": "tart",
+        "position": 1,
+        "repo": "contract/repo",
+        "unservable": "no configured image or base runner provides kinhin"
+      },
+      {
+        "forge": "gitea",
+        "id": "gitea/contract/repo/job-12[kinhin]",
+        "name": "job-12",
+        "pinned": true,
+        "pool": "tart",
+        "position": 2,
+        "repo": "contract/repo",
+        "unservable": "no configured image or base runner provides kinhin"
+      }
+    ],
+    "running": [],
+    "unattributedBusy": []
+  }
+}
+
+$ kinhin queue clear "gitea/contract/repo/job-12[kinhin]"
+exit: 0
+--- stdout
+cleared the pin on gitea/contract/repo/job-12[kinhin]
+
+$ kinhin queue clear job-nosuch
+exit: 0
+--- stdout
+cleared the pin on job-nosuch
+
+$ kinhin pause
+exit: 0
+--- stdout
+fleet paused
+
+$ kinhin pause --json
+exit: 0
+--- stdout
+{
+  "action": "pause",
+  "message": "fleet paused",
+  "ok": true
+}
+
+$ kinhin resume
+exit: 0
+--- stdout
+fleet resumed
+
+$ kinhin resume --json
+exit: 0
+--- stdout
+{
+  "action": "resume",
+  "message": "fleet resumed",
+  "ok": true
+}
+
+$ kinhin start
+exit: 0
+--- stdout
+daemon fleet started
+
+$ kinhin stop --json
+exit: 0
+--- stdout
+{
+  "action": "stop",
+  "message": "daemon fleet stopped",
+  "ok": true
+}
+
+$ kinhin start
+exit: 0
+--- stdout
+daemon fleet started
+
+$ kinhin stop
+exit: 0
+--- stdout
+daemon fleet stopped
+
+$ kinhin stop --quiet
+exit: 0

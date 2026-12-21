@@ -1,0 +1,8 @@
+kinhin queue next — Start the next VM for this job's runtime
+
+usage: kinhin queue next ID [--at N]
+
+OPTIONS:
+    --at N  Its place among the pinned jobs (1 = first); also moves a pinned job
+
+Run `kinhin help` for every command.

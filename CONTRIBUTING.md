@@ -119,6 +119,13 @@ releases and pull requests ([docs/ci-video.md](docs/ci-video.md)). See [docs/mak
 with a fake tart and forge; `scripts/check.sh` and CI run it (about 2.5 minutes). Change the protocol, the document and
 the suite together. See [Tests/Contract/README.md](Tests/Contract/README.md).
 
+### CLI goldens (scripts/golden)
+
+`node --test scripts/golden/*.test.mjs` runs the debug binary inside macOS `sandbox-exec` and compares every command's
+and `--json` shape's output and exit code with `scripts/golden/expected/`; `scripts/check.sh` and CI run it. A new
+command or `--json` flag fails it until it has a case. After a deliberate output change, rerun with
+`KINHIN_UPDATE_GOLDEN=1` and review the diff. See [scripts/golden/README.md](scripts/golden/README.md).
+
 ### End-to-end tests (scripts/e2e.sh)
 
 `swift test` proves kinhin agrees with its fakes; `Tests/E2E` proves the fakes agree with reality. It is a **separate

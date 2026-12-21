@@ -1,0 +1,28 @@
+$ kinhin logs
+exit: 0
+--- stdout
+<TIME> [info] [fleet] first line
+<TIME> [warn] [forge] second line
+<TIME> [error] [tart] third line
+--- stderr
+note: created starter config at <ROOT>/s/config.yaml — set your repo, then run `kinhin auth set`
+
+$ kinhin logs -n 2
+exit: 0
+--- stdout
+<TIME> [warn] [forge] second line
+<TIME> [error] [tart] third line
+
+$ kinhin logs -n lots
+exit: 0
+--- stdout
+<TIME> [info] [fleet] first line
+<TIME> [warn] [forge] second line
+<TIME> [error] [tart] third line
+
+$ kinhin logs --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'logs'
+usage: kinhin logs [-n N]
+See: kinhin logs --help

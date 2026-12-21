@@ -1,0 +1,9 @@
+kinhin skip — Mark the fleet's queued jobs as skipped on a forge
+
+usage: kinhin skip <forge> [--yes]
+
+OPTIONS:
+    --yes  Carry it out (without it, only report what would happen)
+
+Details: docs/requeue-skip.md
+Run `kinhin help` for every command.

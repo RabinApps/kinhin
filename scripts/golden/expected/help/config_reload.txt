@@ -1,0 +1,9 @@
+kinhin config reload — Make the running daemon re-read the config
+
+usage: kinhin config reload
+
+Validates the file first (exit 3 when invalid, so a bad edit never reaches the daemon). Telemetry
+and routing changes apply in place; other changes rebuild the engine without touching running
+instances. Exits 1 when no daemon is running.
+
+Run `kinhin help` for every command.

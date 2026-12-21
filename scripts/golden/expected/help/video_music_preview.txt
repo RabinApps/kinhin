@@ -1,0 +1,5 @@
+kinhin video music preview — Listen to a search result
+
+usage: kinhin video music preview <number|id>
+
+Run `kinhin help` for every command.

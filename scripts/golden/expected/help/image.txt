@@ -1,0 +1,15 @@
+kinhin image — Build and manage runner images
+
+usage: kinhin image <command> [options]
+
+COMMANDS:
+    prepare                         Build the runner base image (slow, once)
+    list                            Show installed images, their size and who uses them
+    delete <name>…                  Delete installed images by name
+    prune                           Sweep stale records and delete unused local images
+    digest <registry>/<repo>:<tag>  Print the digest a registry serves, to pin base_image
+    update                          Check images for a newer version, or rebuild them
+    rollback                        Rebuild an image from its previous digest
+
+Details: docs/toolchains.md
+Run `kinhin help` for every command.

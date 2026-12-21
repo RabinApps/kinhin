@@ -1,0 +1,19 @@
+kinhin jobs — Running and queued jobs, and where each came from
+
+usage: kinhin jobs [--running] [--queued] [--forge NAME] [--watch] [--json]
+
+Queued jobs are listed first in, first out: the job the forge created first is #1.
+
+`kinhin queue` is the same as --queued.
+
+Exits 0 when a daemon answers, 1 when none is running.
+
+OPTIONS:
+    --running     Only the running jobs
+    --queued      Only the queued jobs
+    --forge NAME  Only jobs from this forge account
+    --watch       Refresh every 2s
+    --json        Machine-readable output on stdout
+
+Details: docs/requeue-skip.md
+Run `kinhin help` for every command.

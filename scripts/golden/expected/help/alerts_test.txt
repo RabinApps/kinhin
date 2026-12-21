@@ -1,0 +1,8 @@
+kinhin alerts test — Send a test alert through the configured webhooks
+
+usage: kinhin alerts test [--webhook NAME]
+
+OPTIONS:
+    --webhook NAME  Only this webhook (default: every one)
+
+Run `kinhin help` for every command.

@@ -1,0 +1,15 @@
+kinhin auth status — Check that stored tokens exist and work
+
+usage: kinhin auth status [--FORGE] [--account NAME] [--json] [--quiet]
+
+With --json: the static report for every forge (no network probe), or just the one account with
+--account. Exits 0 when every reported account has a token, 1 until then.
+
+OPTIONS:
+    --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket
+                                    Which forge's token (default: GitHub)
+    --account NAME                  Target a named account from the config
+    --json                          Machine-readable output on stdout
+    --quiet, -q                     Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

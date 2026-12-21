@@ -1,0 +1,167 @@
+$ kinhin setup
+exit: 2
+--- stderr
+kinhin: 'setup' needs a subcommand: status, repair
+See: kinhin setup --help
+
+$ kinhin setup status
+exit: 1
+--- stdout
+  [✓] Apple Silicon Mac: <N> cores · <N> GB RAM · <N> GB free disk
+  [✗] Command Line Tools: not installed — Homebrew needs it to build from source  → Reinstall Command Line Tools
+  [✓] Tart installed: installed and launches
+  [✗] Config created: template created — add an account in <ROOT>/s/config.yaml  → Edit Config
+  [✗] Runner image prepared: run after tart is installed  → Prepare Image (kinhin image prepare)
+  [✓] Shared toolchain cache: host cache ready — `share_cache: true` also mounts it into runners
+ready: no
+--- stderr
+note: created starter config at <ROOT>/s/config.yaml — set your repo, then run `kinhin auth set`
+
+$ kinhin setup status --json
+exit: 1
+--- stdout
+{
+  "checks": [
+    {
+      "detail": "<N> cores · <N> GB RAM · <N> GB free disk",
+      "id": "arch",
+      "ok": true,
+      "title": "Apple Silicon Mac"
+    },
+    {
+      "action": "fix_clt",
+      "detail": "not installed — Homebrew needs it to build from source",
+      "id": "clt",
+      "ok": false,
+      "title": "Command Line Tools"
+    },
+    {
+      "detail": "installed and launches",
+      "id": "tart",
+      "ok": true,
+      "title": "Tart installed"
+    },
+    {
+      "action": "edit_config",
+      "detail": "template created — add an account in <ROOT>/s/config.yaml",
+      "id": "config",
+      "ok": false,
+      "title": "Config created"
+    },
+    {
+      "action": "prepare_image",
+      "detail": "run after tart is installed",
+      "id": "image",
+      "ok": false,
+      "title": "Runner image prepared"
+    },
+    {
+      "detail": "host cache ready — `share_cache: true` also mounts it into runners",
+      "id": "toolchain-cache",
+      "ok": true,
+      "title": "Shared toolchain cache"
+    }
+  ],
+  "ready": false
+}
+
+$ kinhin setup status --quiet
+exit: 1
+
+$ kinhin setup-status
+exit: 1
+--- stdout
+  [✓] Apple Silicon Mac: <N> cores · <N> GB RAM · <N> GB free disk
+  [✗] Command Line Tools: not installed — Homebrew needs it to build from source  → Reinstall Command Line Tools
+  [✓] Tart installed: installed and launches
+  [✗] Config created: template created — add an account in <ROOT>/s/config.yaml  → Edit Config
+  [✗] Runner image prepared: run after tart is installed  → Prepare Image (kinhin image prepare)
+  [✓] Shared toolchain cache: host cache ready — `share_cache: true` also mounts it into runners
+ready: no
+
+$ kinhin setup-status --json
+exit: 1
+--- stdout
+{
+  "checks": [
+    {
+      "detail": "<N> cores · <N> GB RAM · <N> GB free disk",
+      "id": "arch",
+      "ok": true,
+      "title": "Apple Silicon Mac"
+    },
+    {
+      "action": "fix_clt",
+      "detail": "not installed — Homebrew needs it to build from source",
+      "id": "clt",
+      "ok": false,
+      "title": "Command Line Tools"
+    },
+    {
+      "detail": "installed and launches",
+      "id": "tart",
+      "ok": true,
+      "title": "Tart installed"
+    },
+    {
+      "action": "edit_config",
+      "detail": "template created — add an account in <ROOT>/s/config.yaml",
+      "id": "config",
+      "ok": false,
+      "title": "Config created"
+    },
+    {
+      "action": "prepare_image",
+      "detail": "run after tart is installed",
+      "id": "image",
+      "ok": false,
+      "title": "Runner image prepared"
+    },
+    {
+      "detail": "host cache ready — `share_cache: true` also mounts it into runners",
+      "id": "toolchain-cache",
+      "ok": true,
+      "title": "Shared toolchain cache"
+    }
+  ],
+  "ready": false
+}
+
+$ kinhin setup repair
+exit: 2
+--- stderr
+kinhin: 'setup repair' needs a subcommand: host-agent, docker, container, tart
+See: kinhin setup repair --help
+
+$ kinhin setup repair nosuch
+exit: 2
+--- stderr
+kinhin: unknown subcommand 'nosuch' for 'setup repair'
+available: host-agent, docker, container, tart
+See: kinhin setup repair --help
+
+$ kinhin setup repair host-agent --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'setup repair host-agent'
+usage: kinhin setup repair host-agent
+See: kinhin setup repair host-agent --help
+
+$ kinhin setup repair docker --method nosuch
+exit: 2
+--- stderr
+kinhin: 'nosuch' is not a way to install Docker. Use one of: desktop, orbstack, colima
+
+$ kinhin setup repair container --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'setup repair container'
+usage: kinhin setup repair container
+See: kinhin setup repair container --help
+
+$ kinhin setup repair tart --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'setup repair tart'
+usage: kinhin setup repair tart
+See: kinhin setup repair tart --help

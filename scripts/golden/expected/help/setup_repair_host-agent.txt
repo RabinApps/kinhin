@@ -1,0 +1,8 @@
+kinhin setup repair host-agent — Install the runner agents for host runs
+
+usage: kinhin setup repair host-agent
+
+Host runs are unisolated, on this Mac. The GitLab, Buildkite, Azure Pipelines and Bitbucket agents
+are added only when such an account is configured.
+
+Run `kinhin help` for every command.

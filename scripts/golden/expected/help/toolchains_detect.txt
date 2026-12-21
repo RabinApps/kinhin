@@ -1,0 +1,10 @@
+kinhin toolchains detect — Scan a checkout for the toolchains it needs
+
+usage: kinhin toolchains detect [path] [--json] [--write] [--force]
+
+OPTIONS:
+    --json   Machine-readable output on stdout
+    --write  Save the result as .kinhin/config.yml
+    --force  Overwrite an existing .kinhin/config.yml (or .kinhin.yml)
+
+Run `kinhin help` for every command.

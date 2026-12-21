@@ -1,0 +1,16 @@
+$ kinhin config validate bad.yaml
+exit: 3
+--- stderr
+kinhin: config: max_runners must be Int
+
+$ kinhin config validate bad.yaml --json
+exit: 3
+--- stdout
+{
+  "accounts": [],
+  "error": "config: max_runners must be Int",
+  "labels": [],
+  "path": "<ROOT>/work/bad.yaml",
+  "runtimeRoutes": 0,
+  "valid": false
+}

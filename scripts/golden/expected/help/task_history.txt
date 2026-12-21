@@ -1,0 +1,9 @@
+kinhin task history — Recent runs of a task (or of every task)
+
+usage: kinhin task history [NAME] [--limit N] [--json]
+
+OPTIONS:
+    --limit N  How many runs (default 20)
+    --json     Machine-readable output on stdout
+
+Run `kinhin help` for every command.

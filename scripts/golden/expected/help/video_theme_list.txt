@@ -1,0 +1,9 @@
+kinhin video theme list — List the built-in themes and yours
+
+usage: kinhin video theme list [--dir PATH] [--json]
+
+OPTIONS:
+    --dir PATH  The repository (default: the current directory)
+    --json      Machine-readable output on stdout
+
+Run `kinhin help` for every command.

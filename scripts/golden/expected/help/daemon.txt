@@ -1,0 +1,11 @@
+kinhin daemon — Run the headless daemon in this terminal
+
+usage: kinhin daemon
+       kinhin daemon <command> [options]
+
+COMMANDS:
+    install    Install and start a LaunchAgent daemon
+    restart    Restart the installed daemon, draining first
+    uninstall  Stop and remove the LaunchAgent
+
+Run `kinhin help` for every command.

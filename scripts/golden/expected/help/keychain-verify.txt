@@ -1,0 +1,5 @@
+kinhin keychain-verify — Verify Keychain access in a fresh process
+
+usage: kinhin keychain-verify
+
+Run `kinhin help` for every command.

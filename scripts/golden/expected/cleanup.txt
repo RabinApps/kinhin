@@ -1,0 +1,56 @@
+$ kinhin cleanup
+exit: 0
+--- stdout
+would remove 1 runner VM(s): kct-leftover
+
+nothing was deleted; re-run with --yes to remove the above (stop the fleet first: kinhin stop)
+
+$ kinhin cleanup --json
+exit: 0
+--- stdout
+{
+  "empty": false,
+  "images": [],
+  "scratchVMs": [],
+  "summary": "would remove 1 runner VM(s): kct-leftover",
+  "targets": {
+    "cache": true,
+    "image": true,
+    "vms": true
+  },
+  "vms": [
+    "kct-leftover"
+  ],
+  "willDelete": false
+}
+
+$ kinhin cleanup --vms --json
+exit: 0
+--- stdout
+{
+  "empty": false,
+  "images": [],
+  "scratchVMs": [],
+  "summary": "would remove 1 runner VM(s): kct-leftover",
+  "targets": {
+    "cache": false,
+    "image": false,
+    "vms": true
+  },
+  "vms": [
+    "kct-leftover"
+  ],
+  "willDelete": false
+}
+
+$ kinhin cleanup --image --cache
+exit: 0
+--- stdout
+nothing to clean up
+
+$ kinhin cleanup --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'cleanup'
+usage: kinhin cleanup [--vms] [--image] [--cache] [--all] [--yes] [--json]
+See: kinhin cleanup --help

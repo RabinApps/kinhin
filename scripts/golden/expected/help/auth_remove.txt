@@ -1,0 +1,5 @@
+kinhin auth remove — Remove an account and delete its token
+
+usage: kinhin auth remove NAME
+
+Run `kinhin help` for every command.

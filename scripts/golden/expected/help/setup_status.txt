@@ -1,0 +1,11 @@
+kinhin setup status — Show the first-run checklist
+
+usage: kinhin setup status [--json] [--quiet]
+
+Exits 0 when ready, 1 while something needs attention.
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

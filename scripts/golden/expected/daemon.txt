@@ -1,0 +1,39 @@
+$ kinhin daemon --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'daemon'
+usage: kinhin daemon
+       kinhin daemon <command> [options]
+See: kinhin daemon --help
+
+$ kinhin daemon nosuch
+exit: 2
+--- stderr
+kinhin: unknown subcommand 'nosuch' for 'daemon'
+available: install, restart, uninstall
+See: kinhin daemon --help
+
+$ kinhin daemon restart
+exit: 1
+--- stderr
+note: created starter config at <ROOT>/s/config.yaml — set your repo, then run `kinhin auth set`
+kinhin: no daemon is installed — run `kinhin daemon install`
+
+$ kinhin daemon restart --force
+exit: 1
+--- stderr
+kinhin: no daemon is installed — run `kinhin daemon install`
+
+$ kinhin daemon install --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'daemon install'
+usage: kinhin daemon install
+See: kinhin daemon install --help
+
+$ kinhin daemon uninstall --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'daemon uninstall'
+usage: kinhin daemon uninstall
+See: kinhin daemon uninstall --help

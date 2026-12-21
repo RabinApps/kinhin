@@ -1,0 +1,11 @@
+kinhin runtimes route add — Route a repo or workflow to a runtime
+
+usage: kinhin runtimes route add <pattern> <runtime> [--consent]
+
+<pattern> is a repo (owner/repo) or a workflow (owner/repo@Name); <runtime> is tart, appleContainer,
+docker or host.
+
+OPTIONS:
+    --consent  Required for host (jobs run unisolated on this Mac)
+
+Run `kinhin help` for every command.

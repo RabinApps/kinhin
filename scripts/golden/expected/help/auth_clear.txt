@@ -1,0 +1,10 @@
+kinhin auth clear — Remove a stored token
+
+usage: kinhin auth clear [--FORGE] [--account NAME]
+
+OPTIONS:
+    --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket
+                                    Which forge's token (default: GitHub)
+    --account NAME                  Target a named account from the config
+
+Run `kinhin help` for every command.

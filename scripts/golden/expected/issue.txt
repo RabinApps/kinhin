@@ -1,0 +1,11 @@
+$ kinhin issue --print
+exit: 0
+--- stdout
+https://github.com/RabinApps/kinhin/issues/new/choose
+
+$ kinhin issue --json
+exit: 0
+--- stdout
+{
+  "url": "https://github.com/RabinApps/kinhin/issues/new/choose"
+}

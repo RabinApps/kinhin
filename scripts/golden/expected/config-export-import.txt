@@ -1,0 +1,125 @@
+$ kinhin config export
+exit: 0
+--- stdout
+# kinhin export: from <HOSTNAME> at <TIME>.
+# kinhin export: tokens are not included; they stay in that Mac's Keychain.
+# kinhin export: on the other Mac run: kinhin config import <this file>
+{
+  "accounts": [
+    {
+      "name": "gitea",
+      "forge": "gitea",
+      "scope": "contract/repo",
+      "instance": "<FORGE>",
+      "labels": [
+        "kinhin"
+      ]
+    }
+  ],
+  "tart_path": "<ROOT>/bin/tart",
+  "min_runners": 0,
+  "max_runners": 1,
+  "warm_pool": 0,
+  "poll_interval": 5,
+  "isolation": "shared",
+  "healing": {
+    "auto": "none",
+    "ai": "off",
+    "idle_reclaim": "off"
+  },
+  "vm": {
+    "cpu": 1,
+    "memory_gb": 2
+  }
+}
+
+$ kinhin config export out.yaml
+exit: 0
+--- stdout
+wrote <ROOT>/work/out.yaml — tokens are not included
+next: on the other Mac run `kinhin config import out.yaml`
+
+$ kinhin config export out.yaml
+exit: 2
+--- stderr
+kinhin: <ROOT>/work/out.yaml already exists (use --force to overwrite)
+
+$ kinhin config export out.yaml --force
+exit: 0
+--- stdout
+wrote <ROOT>/work/out.yaml — tokens are not included
+next: on the other Mac run `kinhin config import out.yaml`
+
+$ cat out.yaml
+# kinhin export: from <HOSTNAME> at <TIME>.
+# kinhin export: tokens are not included; they stay in that Mac's Keychain.
+# kinhin export: on the other Mac run: kinhin config import <this file>
+{
+  "accounts": [
+    {
+      "name": "gitea",
+      "forge": "gitea",
+      "scope": "contract/repo",
+      "instance": "<FORGE>",
+      "labels": [
+        "kinhin"
+      ]
+    }
+  ],
+  "tart_path": "<ROOT>/bin/tart",
+  "min_runners": 0,
+  "max_runners": 1,
+  "warm_pool": 0,
+  "poll_interval": 5,
+  "isolation": "shared",
+  "healing": {
+    "auto": "none",
+    "ai": "off",
+    "idle_reclaim": "off"
+  },
+  "vm": {
+    "cpu": 1,
+    "memory_gb": 2
+  }
+}
+
+$ kinhin config import out.yaml
+exit: 0
+--- stdout
+<ROOT>/s/config.yaml already matches; nothing to import
+review: this config sets keys that run code or choose what runs on this Mac:
+  tart_path = <ROOT>/bin/tart
+next: `kinhin setup status` shows the images to prepare on this Mac
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin config import -
+stdin: "max_runners: 3\n"
+exit: 0
+--- stdout
+valid config; it would replace <ROOT>/s/config.yaml
+run again with --yes to replace it (the current one is kept as config.yaml.bak)
+
+$ kinhin config import - --yes
+stdin: "max_runners: 3\n"
+exit: 0
+--- stdout
+imported into <ROOT>/s/config.yaml
+previous config kept at <ROOT>/s/config.yaml.bak
+next: `kinhin setup status` shows the images to prepare on this Mac
+
+$ kinhin config import nosuch.yaml
+exit: 2
+--- stderr
+kinhin: cannot read <ROOT>/work/nosuch.yaml
+
+$ kinhin config import
+exit: 2
+--- stderr
+kinhin: usage: kinhin config import FILE [--yes] (FILE - reads stdin)
+
+$ kinhin config import -
+stdin: "max_runners: lots\n"
+exit: 3
+--- stderr
+kinhin: config: max_runners must be Int

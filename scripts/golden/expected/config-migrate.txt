@@ -1,0 +1,35 @@
+$ kinhin config migrate
+exit: 0
+--- stdout
+# Migrated from the old repo:/gitea:/forgejo: keys.
+accounts:
+  - name: "github"
+    forge: github
+    scope: "owner/name"
+toolchain_cache:
+  max_gb: 20
+--- stderr
+migrated: repo: owner/name -> accounts: {name: github, forge: github, scope: owner/name}
+migrated: toolchains.cache -> toolchain_cache:
+
+$ kinhin config migrate --write
+exit: 0
+--- stdout
+wrote <ROOT>/s/config.yaml (original kept at <ROOT>/s/config.yaml.bak)
+--- stderr
+migrated: repo: owner/name -> accounts: {name: github, forge: github, scope: owner/name}
+migrated: toolchains.cache -> toolchain_cache:
+
+$ cat ../s/config.yaml
+# Migrated from the old repo:/gitea:/forgejo: keys.
+accounts:
+  - name: "github"
+    forge: github
+    scope: "owner/name"
+toolchain_cache:
+  max_gb: 20
+
+$ kinhin config migrate
+exit: 0
+--- stderr
+config already uses the current schema; nothing to migrate

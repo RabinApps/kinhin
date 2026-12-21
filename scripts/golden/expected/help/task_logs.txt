@@ -1,0 +1,10 @@
+kinhin task logs — The log of a task's latest (or chosen) run
+
+usage: kinhin task logs NAME [--run ID] [--tail N] [--json]
+
+OPTIONS:
+    --run ID  A run id from task history (default: the latest)
+    --tail N  Only the last N lines
+    --json    Machine-readable output on stdout
+
+Run `kinhin help` for every command.

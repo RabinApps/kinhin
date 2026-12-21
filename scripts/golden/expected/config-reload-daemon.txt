@@ -1,0 +1,4 @@
+$ kinhin config reload
+exit: 0
+--- stdout
+daemon reloaded the config

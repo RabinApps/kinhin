@@ -1,0 +1,11 @@
+kinhin task run — Run a task now
+
+usage: kinhin task run NAME [--json]
+
+With a daemon running, the request is queued and the daemon applies the task's concurrency policy.
+Without one, the task runs in this process and its output streams here.
+
+OPTIONS:
+    --json  Machine-readable output on stdout
+
+Run `kinhin help` for every command.

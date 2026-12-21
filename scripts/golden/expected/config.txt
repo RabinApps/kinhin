@@ -1,0 +1,77 @@
+$ kinhin config validate
+exit: 3
+--- stderr
+kinhin: config not found at <ROOT>/s/config.yaml — run `kinhin config init` to create one
+
+$ kinhin config validate --json
+exit: 3
+--- stdout
+{
+  "accounts": [],
+  "error": "config not found at <ROOT>/s/config.yaml — run `kinhin config init` to create one",
+  "labels": [],
+  "path": "<ROOT>/s/config.yaml",
+  "runtimeRoutes": 0,
+  "valid": false
+}
+
+$ kinhin config reload
+exit: 3
+--- stderr
+kinhin: config not found at <ROOT>/s/config.yaml — run `kinhin config init` to create one
+
+$ kinhin config init
+exit: 0
+--- stdout
+wrote <ROOT>/s/config.yaml
+next: set your repo in <ROOT>/s/config.yaml, then `kinhin auth set`
+
+$ kinhin config init
+exit: 0
+--- stdout
+config already exists at <ROOT>/s/config.yaml (use --force to overwrite)
+
+$ kinhin config init --force
+exit: 0
+--- stdout
+wrote <ROOT>/s/config.yaml
+next: set your repo in <ROOT>/s/config.yaml, then `kinhin auth set`
+
+$ kinhin config
+exit: 0
+--- stdout
+config already exists at <ROOT>/s/config.yaml (use --force to overwrite)
+
+$ kinhin config validate
+exit: 3
+--- stderr
+kinhin: config: <ROOT>/s/config.yaml has no accounts yet; add one (accounts: [{name: github, forge: github, scope: owner/name}]) or run `kinhin auth add`
+
+$ kinhin config validate --json
+exit: 3
+--- stdout
+{
+  "accounts": [],
+  "error": "config: <ROOT>/s/config.yaml has no accounts yet; add one (accounts: [{name: github, forge: github, scope: owner/name}]) or run `kinhin auth add`",
+  "labels": [],
+  "path": "<ROOT>/s/config.yaml",
+  "runtimeRoutes": 0,
+  "valid": false
+}
+
+$ kinhin config validate nosuch.yaml
+exit: 3
+--- stderr
+kinhin: config not found at <ROOT>/work/nosuch.yaml — run `kinhin config init` to create one
+
+$ kinhin config validate nosuch.yaml --json
+exit: 3
+--- stdout
+{
+  "accounts": [],
+  "error": "config not found at <ROOT>/work/nosuch.yaml — run `kinhin config init` to create one",
+  "labels": [],
+  "path": "<ROOT>/work/nosuch.yaml",
+  "runtimeRoutes": 0,
+  "valid": false
+}

@@ -1,0 +1,21 @@
+$ kinhin image prepare --all --target x
+exit: 2
+--- stderr
+kinhin: --all bakes every configured image, so --target (which names one image) cannot be combined with it; run one bake per image instead
+
+$ kinhin image prepare --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'image prepare'
+usage: kinhin image prepare [--provision-script FILE] [--image NAME] [--all] [--project OWNER/NAME]
+           [--ref REF] [--container] [--pool NAME] [--clean-builder] [--docker] [--platform P]
+           [--container-image REF] [--docker-image REF] [--linux] [--target NAME] [--iso FILE]
+           [--from [REF]] [--runner-version V]
+See: kinhin image prepare --help
+
+$ kinhin image --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'image'
+usage: kinhin image <command> [options]
+See: kinhin image --help

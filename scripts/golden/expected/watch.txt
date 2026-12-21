@@ -1,0 +1,6 @@
+$ kinhin watch --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'watch'
+usage: kinhin watch
+See: kinhin watch --help

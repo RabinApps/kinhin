@@ -1,6 +1,6 @@
 # 01 Contracts: freeze the interfaces before porting
 
-> **Phase:** P0 · **Status:** In progress (steps 1 and 2 done) · **Blocked by:** none · **Blocks:** 02 to 14 · **Gate:** G0
+> **Phase:** P0 · **Status:** In progress (step 3 partly open) · **Blocked by:** none · **Blocks:** 02 to 14 · **Gate:** G0
 > **Primary sources:** `Sources/KinhinKit/Fleet/RPC/` (~0.8k lines), `Fleet/Daemon/Daemon+Requests.swift`, `Config/ConfigModel.swift`, `Config/ConfigSchema.swift`,
 > `Fleet/FleetStore.swift`, `Fleet/VMRecord.swift`, `Core/StateFile.swift`, `scripts/golden/`, `Sources/kinhin-app/AppState/`
 > **Destination:** `docs/` (wire spec, schema, state formats), `Tests/` contract suite. Swift-only; shippable on its own.
@@ -31,7 +31,8 @@ Make every interface a second implementation must match explicit, versioned and 
    [docs/schema/](../../schema/README.md) has the schema, the YAML-to-JSON rules and the rules it cannot express; `ConfigSchemaParityTests` covers `Tests/`, `templates/`, the test sources' inline configs and mutations of them (`examples/` holds no kinhin config yet).
 3. **Done except token files, scale-set sessions and markers** (`Tests/Fixtures/state`). Document on-disk state formats in [docs/state-format.md](../../state-format.md) (first draft written), with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
 4. **Done** (`Tests/Contract`; the CI step has not run yet). Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
-5. Extend `scripts/golden` to every CLI command and every `--json` shape. Exit: `golden` check lists no uncovered command. Test: golden diff in CI.
+5. **Done** (the CI step has not run yet). Extend `scripts/golden` to every CLI command and every `--json` shape. Exit: `golden` check lists no uncovered command. Test: golden diff in CI.
+   [scripts/golden](../../../scripts/golden/README.md) runs the binary; `exceptions.json` lists the commands pinned only by help and refusals.
 6. **Done.** Replace the in-process `FleetEngine` uses in `Sources/kinhin-app` with `FleetBackend`/RPC calls. Exit: `grep FleetEngine Sources/kinhin-app` is empty. Test: existing `KinhinAppTests` plus a launch smoke test.
 7. **Done.** Add the protocol version and a capability list to `ping`. Exit: old clients still work. Test: contract suite with a pinned old client fixture.
 
@@ -50,7 +51,7 @@ No cutover: pure additive Swift work. Rollback is reverting a PR.
 ## Definition of done
 - [ ] `docs/rpc-protocol.md`, `docs/state-format.md` and the config JSON Schema exist and are linked from `docs/architecture.md`.
 - [ ] Contract suite green against the Swift daemon in CI.
-- [ ] `scripts/golden` covers every command.
+- [x] `scripts/golden` covers every command.
 - [x] No `FleetEngine` reference in `Sources/kinhin-app`.
 - [ ] G0 criteria in [README.md](README.md#7-gates) shown in CI.
 

@@ -1,0 +1,82 @@
+$ kinhin workflow
+exit: 2
+--- stderr
+kinhin: 'workflow' needs a subcommand: test, route
+See: kinhin workflow --help
+
+$ kinhin workflow test --list
+exit: 0
+--- stdout
+jobs:
+  build — build · 1 step(s) · runs-on: self-hosted
+
+$ kinhin workflow test --list --json
+exit: 0
+--- stdout
+<NOT JSON>
+jobs:
+  build — build · 1 step(s) · runs-on: self-hosted
+
+$ kinhin workflow test
+exit: 0
+--- stdout
+▸ job 'build'
+  ▸ Say hello
+hello from the workflow
+
+    ✓ Say hello
+  job 'build': succeeded
+summary: succeeded · 1 job(s)
+--- stderr
+note: steps run directly on this Mac with your privileges (not isolated like a runner VM or container)
+
+$ kinhin workflow test --json
+exit: 0
+--- stdout
+{
+  "finishedAt": "<TIME>",
+  "jobs": [
+    {
+      "duration": "<duration>",
+      "finishedAt": "<TIME>",
+      "id": "build",
+      "name": "build",
+      "notices": [],
+      "skippedAsUnsupported": false,
+      "startedAt": "<TIME>",
+      "state": "succeeded",
+      "steps": [
+        {
+          "duration": "<duration>",
+          "finishedAt": "<TIME>",
+          "name": "Say hello",
+          "notices": [],
+          "output": "hello from the workflow\n",
+          "skippedAsUnsupported": false,
+          "startedAt": "<TIME>",
+          "state": "succeeded"
+        }
+      ]
+    }
+  ],
+  "notices": [
+    "steps run directly on this Mac with your privileges (not isolated like a runner VM or container)"
+  ],
+  "outcome": "succeeded",
+  "startedAt": "<TIME>",
+  "unsupportedSkips": [],
+  "workflowName": "Golden",
+  "workflowPath": "file://<ROOT>/work/.github/workflows/golden.yml",
+  "workingDirectory": "<ROOT>/work/.github/workflows"
+}
+
+$ kinhin workflow test --job nosuch
+exit: 3
+--- stderr
+note: steps run directly on this Mac with your privileges (not isolated like a runner VM or container)
+kinhin: no job named or keyed 'nosuch'; jobs: build
+
+$ kinhin workflow test nosuch.yml
+exit: 3
+--- stderr
+kinhin: could not read nosuch.yml: The file “nosuch.yml” couldn’t be opened because there is no such file.

@@ -1,0 +1,14 @@
+kinhin auth add — Add an account to the config
+
+usage: kinhin auth add NAME --FORGE --scope S [--instance URL] [--token-stdin]
+
+Pick exactly one forge flag. Store the token afterwards with `kinhin auth set --account NAME`.
+
+OPTIONS:
+    --github|--gitlab|--gitea|--forgejo|--buildkite|--azuredevops|--bitbucket
+                                    Which forge the account is for (exactly one)
+    --scope S                       Org or owner/name (required); the forge decides the form
+    --instance URL                  Server URL for self-hosted forges
+    --token-stdin                   Read the token from stdin (for scripts and password managers)
+
+Run `kinhin help` for every command.

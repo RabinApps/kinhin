@@ -1,0 +1,233 @@
+$ kinhin doctor --check-tokens --json
+env: KINHIN_TOKEN_GITEA=<set>
+exit: 1
+--- stdout
+{
+  "auth": {
+    "accounts": [
+      {
+        "detail": "stored in Keychain (gold…) · scope: contract/repo",
+        "forge": "gitea",
+        "instance": "<FORGE>",
+        "name": "gitea",
+        "prefix": "gold",
+        "scope": "contract/repo",
+        "stored": true
+      }
+    ],
+    "allGood": true,
+    "forges": [
+      {
+        "configured": false,
+        "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+        "id": "github",
+        "stored": false
+      },
+      {
+        "configured": true,
+        "detail": "stored in Keychain (gold…) · scope: contract/repo @ <FORGE>",
+        "id": "gitea",
+        "instance": "<FORGE>",
+        "prefix": "gold",
+        "scope": "contract/repo",
+        "stored": true
+      },
+      {
+        "configured": false,
+        "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+        "id": "forgejo",
+        "stored": false
+      }
+    ]
+  },
+  "capacity": {
+    "bindingConstraint": "<bindingConstraint>",
+    "fits": true,
+    "jobSlots": 1,
+    "maxConcurrent": 1,
+    "runnersPerVMIgnored": false
+  },
+  "checks": [
+    {
+      "detail": "<N> cores · <N> GB RAM · <N> GB free disk",
+      "id": "arch",
+      "ok": true,
+      "title": "Apple Silicon Mac"
+    },
+    {
+      "action": "fix_clt",
+      "detail": "not installed — Homebrew needs it to build from source",
+      "id": "clt",
+      "ok": false,
+      "title": "Command Line Tools"
+    },
+    {
+      "detail": "installed and launches",
+      "id": "tart",
+      "ok": true,
+      "title": "Tart installed"
+    },
+    {
+      "detail": "gitea: contract/repo @ <FORGE> · labels: self-hosted,macos,arm64",
+      "id": "config",
+      "ok": true,
+      "title": "Config created"
+    },
+    {
+      "action": "replace_account_token",
+      "detail": "stored in Keychain",
+      "id": "account-token-gitea",
+      "ok": true,
+      "title": "Gitea token stored (gitea)"
+    },
+    {
+      "action": "prepare_image",
+      "detail": "image 'tahoe-base' not local yet",
+      "id": "image",
+      "ok": false,
+      "title": "Runner image prepared"
+    },
+    {
+      "detail": "host cache ready — `share_cache: true` also mounts it into runners",
+      "id": "toolchain-cache",
+      "ok": true,
+      "title": "Shared toolchain cache"
+    }
+  ],
+  "clt": {
+    "fixCommand": "sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install",
+    "ok": false,
+    "state": "missing"
+  },
+  "dockerAvailability": {
+    "installed": true,
+    "supported": true
+  },
+  "host": {
+    "arm64": true,
+    "freeDiskGB": "<freeDiskGB>",
+    "logicalCores": "<logicalCores>",
+    "memoryGB": "<memoryGB>"
+  },
+  "install": {
+    "path": "<BIN>",
+    "source": "unmanaged",
+    "updateAvailable": false,
+    "version": "<VERSION>"
+  },
+  "ready": false,
+  "security": {
+    "insecureHTTPAccounts": [],
+    "isolation": {
+      "fleetMode": "shared",
+      "overrides": {},
+      "runnerSandbox": false,
+      "runnersPerVM": 1,
+      "sharedGuestsWithoutRunnerUsers": [],
+      "strictNeedsSoftnet": false,
+      "strictRunnersPerVM": 1,
+      "strictRunnersPerVMInForce": 1,
+      "strictSharedGuestHeldBy": [],
+      "unisolated": [],
+      "untrustedDefault": "strict"
+    },
+    "ok": true,
+    "sharedCacheWritable": false,
+    "softnetEnabled": false,
+    "softnetInstalled": false,
+    "softnetRequired": false,
+    "warnings": [
+      "runner VMs share one virtual network (tart_softnet is off): a job can reach other runner VMs and your LAN. Fine for trusted code; for outside PRs set tart_softnet: true (docs/security.md)"
+    ]
+  },
+  "tart": {
+    "ok": true,
+    "repairCommands": [],
+    "state": "healthy"
+  },
+  "tokenChecks": [
+    {
+      "account": "gitea",
+      "forge": "gitea",
+      "message": "Token works against contract/repo @ <FORGE>",
+      "ok": true
+    }
+  ],
+  "toolchainCache": {
+    "ecosystems": [],
+    "root": "<ROOT>/s/toolchain-cache",
+    "sharedWithRunners": false,
+    "totalBytes": 0,
+    "usable": true,
+    "warning": false
+  }
+}
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin doctor --bundle bundle.txt
+exit: 0
+--- stdout
+wrote <ROOT>/work/bundle.txt — review it, then attach it to your issue (tokens are redacted)
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ cat bundle.txt
+===== kinhin =====
+version <VERSION>
+macOS Version <OS>
+created <TIME>
+
+===== doctor =====
+kinhin doctor
+  macOS:      Version <OS>
+  arch:       arm64 ✓
+  cores:      <N>
+  memory:     <N> GB
+  free disk:  <N> GB
+  clt:        NOT INSTALLED ✗ — Homebrew needs it to build from source
+  clt fix:    sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install
+  tart:       installed and launches ✓
+  tok gitea:  stored ✓
+  tok check:  not checked — run with --check-tokens to verify each token against its forge
+  cache:      0.0 GB at <ROOT>/s/toolchain-cache ✓ (empty)
+  capacity:   up to 1 concurrent VM(s) (binding: <HOST-BINDING>)
+  job slots:  up to 1 concurrent jobs
+  softnet:    off (runner VMs share one network)
+  isolation:  shared fleet-wide, runners_per_vm 1
+  security:   ⚠ runner VMs share one virtual network (tart_softnet is off): a job can reach other runner VMs and your LAN. Fine for trusted code; for outside PRs set tart_softnet: true (docs/security.md)
+  config:     <ROOT>/s/config.yaml
+  image:      tahoe-base
+
+===== config.yaml =====
+{
+  "accounts": [
+    {
+      "name": "gitea",
+      "forge": "gitea",
+      "scope": "contract/repo",
+      "instance": "<FORGE>",
+      "labels": [
+        "kinhin"
+      ]
+    }
+  ],
+  "tart_path": "<ROOT>/bin/tart",
+  "min_runners": 0,
+  "max_runners": 1,
+  "warm_pool": 0,
+  "poll_interval": 5,
+  "isolation": "shared",
+  "healing": {
+    "auto": "none",
+    "ai": "off",
+    "idle_reclaim": "off"
+  },
+  "vm": {
+    "cpu": 1,
+    "memory_gb": 2
+  }
+}
+
+===== log (last 300 lines) =====
+(no log file yet)

@@ -1,0 +1,12 @@
+kinhin sandbox setup — Install the sandbox users and their tools (run with sudo)
+
+usage: kinhin sandbox setup [--users N] [--dry-run]
+
+Provisions Node, ripgrep and srt into a system-wide location the sandbox users can read, then
+creates the users. One command for the whole setup.
+
+OPTIONS:
+    --users N  How many tasks can run at once (default 2, at most 8)
+    --dry-run  Print what it would do as root, and change nothing
+
+Run `kinhin help` for every command.

@@ -1,0 +1,15 @@
+kinhin runtimes size — Show or change the CPUs and memory of instances
+
+usage: kinhin runtimes size [<runtime>] [--pool <name>] [--cpu <n>] [--memory <GB>] [--json]
+
+<runtime> is tart, appleContainer or docker; without it, every size is listed.
+
+Running instances keep their size; a running daemon applies it to new ones.
+
+OPTIONS:
+    --pool <name>  An Apple container pool
+    --cpu <n>      CPUs per instance
+    --memory <GB>  Memory per instance
+    --json         Machine-readable output on stdout
+
+Run `kinhin help` for every command.

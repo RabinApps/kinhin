@@ -1,0 +1,14 @@
+$ kinhin alerts
+exit: 2
+--- stderr
+kinhin: usage: kinhin alerts test [--webhook NAME] | alerts set-token NAME [--token-stdin]
+
+$ kinhin alerts test
+exit: 3
+--- stderr
+kinhin: no alert webhook is configured (alerts.webhooks in the config; see docs/alerts.md)
+
+$ kinhin alerts set-token
+exit: 2
+--- stderr
+kinhin: usage: kinhin alerts test [--webhook NAME] | alerts set-token NAME [--token-stdin]
