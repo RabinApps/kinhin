@@ -1,24 +1,40 @@
 // The community page (/community) and a blog post's comments section. Desktop 1440, tablet 768 and mobile 390.
-// Both sit in the plain shell: one 880px column, centred. Ideas and private support are in SupDesk (two link cards); developer
-// threads are GitHub Discussions (a card listing recent threads read at build time), then the embedded General thread.
-const DEVS = [["Help wanted: Forgejo runner labels on 11.x", "4"], ["Show and tell: a 3-Mac fleet in a closet", "11"], ["How we cache DerivedData across VMs", "5"]];
+// Both sit in the plain shell: one 880px column, centred. The community page opens with a "where to post" guide, then a card
+// per GitHub Discussions category (recent threads read at build time), the SupDesk link cards (ideas, private support), and
+// the embedded General thread.
+const TOPICS = {
+  announcements: { kicker: "ANNOUNCEMENTS", title: "Announcements", sub: "Releases and news from the team. Comment on any post.", rows: [["kinhin beta 6: strict isolation on Linux", "18"], ["What's next: forges, fleets and the Mac app", "9"]], links: ["All announcements  \u2192"] },
+  qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? Ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
+  showAndTell: { kicker: "SHOW AND TELL", title: "Show and tell", sub: "Fleets, setups and workflows people run on kinhin.", rows: [["A 3-Mac fleet in a closet", "11"], ["Self-hosted CI for a game studio, 40 jobs a day", "7"]], links: ["All posts  \u2192", "Share yours  \u2192"] },
+  developers: { kicker: "DEVELOPERS", title: "Developers", sub: "Building on kinhin or contributing: forges, the CLI, help wanted.", rows: [["Help wanted: Forgejo runner labels on 11.x", "4"], ["How we cache DerivedData across VMs", "5"]], links: ["All threads  \u2192", "Start one  \u2192"] },
+  polls: { kicker: "POLLS", title: "Polls", sub: "Quick votes on what to build next.", rows: [["Which forge should come next?", "23"]], links: ["All polls  \u2192", "Start one  \u2192"] },
+};
+const GUIDE = [
+  ["A question about using kinhin", "Q&A"],
+  ["Something you built with it", "Show and tell"],
+  ["Building on or contributing to kinhin", "Developers"],
+  ["A feature idea", "Feedback board"],
+  ["A bug", "GitHub Issues"],
+  ["A private or account question", "Support"],
+  ["Anything else", "General, below"],
+];
 
-function threadRow(c, [t, votes, n], x, y, w) {
+function threadRow(c, [t, n], x, y, w) {
   const tt = text(c, t, x, y, { size: 15, weight: 500, w, lh: 21 });
-  const meta = votes ? `${votes}  ·  ${n} replies` : `${n} replies`;
-  mono(c, meta, x, y + tt.height + 6, { size: 12, color: K.dim });
+  mono(c, `${n} replies`, x, y + tt.height + 6, { size: 12, color: K.dim });
   return tt.height + 36;
 }
-// A category card: title, what it is for, recent threads, and the link out. rows are [title, votes?, replies].
+// A category card: kicker, title, what it is for, recent threads, then its links (all threads, start one).
 function categoryCard(f, name, x, y, w, o) {
   const c = panel(f, name, x, y, w, 400, { r: 16 });
   mono(c, o.kicker, 24, 24, { size: 12, color: K.a1, weight: 500, ls: 8 });
   text(c, o.title, 24, 50, { size: 24, weight: 700, ls: -2, w: w - 48 });
-  text(c, o.sub, 24, 86, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
-  line(c, 24, 136, w - 48, 1, BORDER(), "sep");
-  let ry = 152;
-  for (const r of o.rows) { ry += threadRow(c, o.votes ? r : [r[0], null, r[1]], 24, ry, w - 48); }
-  mono(c, o.link, 24, ry + 4, { size: 13, color: K.a1, weight: 500 });
+  const sub = text(c, o.sub, 24, 86, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
+  let ry = 86 + sub.height + 18;
+  line(c, 24, ry, w - 48, 1, BORDER(), "sep");
+  ry += 16;
+  for (const r of o.rows) ry += threadRow(c, r, 24, ry, w - 48);
+  o.links.forEach((l, i) => mono(c, l, 24 + i * 170, ry + 4, { size: 13, color: K.a1, weight: 500 }));
   c.resize(w, ry + 44);
   return c;
 }
@@ -32,10 +48,29 @@ function linkCard(f, name, x, y, w, o) {
   c.resize(w, 86 + t.height + 60);
   return c;
 }
+// "Where to post": one row per kind of post, and where it goes. Two columns, stacked on a phone.
+function guide(f, x, y, w, narrow) {
+  const c = panel(f, "Where to post", x, y, w, 400, { r: 16 });
+  let ry = 8;
+  GUIDE.forEach(([what, where], i) => {
+    if (i) line(c, 24, ry, w - 48, 1, BORDER(), "sep");
+    if (narrow) {
+      text(c, what, 24, ry + 14, { size: 15, weight: 500, w: w - 48 });
+      mono(c, `${where}  \u2192`, 24, ry + 40, { size: 13, color: K.a1, weight: 500 });
+      ry += 70;
+    } else {
+      text(c, what, 24, ry + 16, { size: 15, weight: 500, w: w * 0.55 });
+      mono(c, `${where}  \u2192`, 24 + w * 0.6, ry + 18, { size: 13, color: K.a1, weight: 500 });
+      ry += 54;
+    }
+  });
+  c.resize(w, ry + 8);
+  return c;
+}
 // The giscus thread as it renders once loaded: sign-in box on top, then comments. Drawn as a stand-in, not a copy of its UI.
 function thread(f, x, y, w, o = {}) {
   const c = panel(f, "Giscus thread", x, y, w, o.h || 300, { r: 12 });
-  mono(c, o.count || "4 COMMENTS  ·  12 REACTIONS", 20, 20, { size: 12, color: K.dim, weight: 500, ls: 4 });
+  mono(c, o.count || "4 COMMENTS  \u00b7  12 REACTIONS", 20, 20, { size: 12, color: K.dim, weight: 500, ls: 4 });
   const box = frame(c, "Comment box", 20, 52, w - 40, 96, { r: 10, fill: P(K.bg2), stroke: BORDER() });
   text(box, "Write a comment", 16, 14, { size: 14.5, color: K.dim });
   const b = frame(box, "Sign in", w - 40 - 166, 50, 150, 34, { r: 8, fill: ACC() });
@@ -46,26 +81,50 @@ function thread(f, x, y, w, o = {}) {
   });
   return c;
 }
+function heading(f, s, sub, x, y, w) {
+  text(f, s, x, y, { size: 28, weight: 700, ls: -2 });
+  const t = text(f, sub, x, y + 40, { size: 15.5, color: K.mut, w, lh: 24 });
+  return 40 + t.height + 24;
+}
 function communityAt(W, themeName, label) {
   const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
-  const f = pageFrame(`Community / ${label} / ${themeName}`, W, narrow ? 1960 : W < 1000 ? 1640 : 1240, { gridH: 900 });
+  const f = pageFrame(`Community / ${label} / ${themeName}`, W, 4000, { gridH: 900 });
   nav(f, W, { active: 3 });
   let y = narrow ? 100 : 124;
   mono(f, "// COMMUNITY", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   const h = text(f, "Talk to the people running kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
   y += 28 + h.height + 16;
-  const s = text(f, "Ideas, help, and the fleets people built. Threads are GitHub Discussions: sign in with GitHub to post.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
-  y += s.height + 36;
+  const s = text(f, "Questions, ideas, and the fleets people built. Threads are GitHub Discussions: sign in with GitHub to post or vote.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 28;
+  button(f, "Start a discussion", x0, y, { primary: true, w: narrow ? col : 200, h: 48 });
+  button(f, "Browse on GitHub", narrow ? x0 : x0 + 216, narrow ? y + 60 : y, { w: narrow ? col : 190, h: 48 });
+  y += (narrow ? 108 : 48) + 64;
+
+  y += heading(f, "Where to post", "Pick the place that fits, so the right people see it.", x0, y, col);
+  const g = guide(f, x0, y, col, narrow);
+  y += g.height + 64;
+
+  y += heading(f, "Topics", "The newest threads in each category on GitHub Discussions.", x0, y, col);
+  const an = categoryCard(f, "Announcements", x0, y, col, TOPICS.announcements);
+  y += an.height + 20;
   const two = !narrow, cw = two ? (col - 20) / 2 : col;
-  const a = linkCard(f, "Ideas", x0, y, cw, { kicker: "IDEAS", title: "Suggest a feature", sub: "Post an idea or vote on others, and follow it on the roadmap.", link: "Open the feedback board  →" });
-  const b = linkCard(f, "Support", two ? x0 + cw + 20 : x0, two ? y : y + a.height + 20, cw, { kicker: "SUPPORT", title: "Get help", sub: "A private question about your fleet or your account. We reply by email.", link: "Contact support  →" });
-  y = (two ? y + Math.max(a.height, b.height) : b.y + b.height) + 20;
-  const d = categoryCard(f, "Developers", x0, y, col, { kicker: "DEVELOPERS  ·  GITHUB DISCUSSIONS", title: "Developers", sub: "Help wanted, and show and tell.", rows: DEVS, link: "All threads on GitHub  →" });
-  y = d.y + d.height + 56;
-  text(f, "General", x0, y, { size: 28, weight: 700, ls: -2 });
-  text(f, "Say hello, or ask anything that doesn't fit above.", x0, y + 40, { size: 15.5, color: K.mut, w: col });
-  thread(f, x0, y + 84, col, { h: 310 });
-  f.resize(W, y + 84 + 310 + 96);
+  const keys = ["qa", "showAndTell", "developers", "polls"];
+  for (let i = 0; i < keys.length; i += two ? 2 : 1) {
+    const a = categoryCard(f, TOPICS[keys[i]].title, x0, y, cw, TOPICS[keys[i]]);
+    let rowH = a.height;
+    if (two) { const b = categoryCard(f, TOPICS[keys[i + 1]].title, x0 + cw + 20, y, cw, TOPICS[keys[i + 1]]); rowH = Math.max(rowH, b.height); }
+    y += rowH + 20;
+  }
+  y += 44;
+
+  y += heading(f, "Ideas and private help", "Feature requests and private questions live on our help desk, not on GitHub.", x0, y, col);
+  const a = linkCard(f, "Ideas", x0, y, cw, { kicker: "IDEAS", title: "Suggest a feature", sub: "Post an idea or vote on others, and follow it on the roadmap.", link: "Open the feedback board  \u2192" });
+  const b = linkCard(f, "Support", two ? x0 + cw + 20 : x0, two ? y : y + a.height + 20, cw, { kicker: "SUPPORT", title: "Get help", sub: "A private question about your fleet or your account. We reply by email.", link: "Contact support  \u2192" });
+  y = (two ? y + Math.max(a.height, b.height) : b.y + b.height) + 64;
+
+  y += heading(f, "General", "Say hello, or ask anything that doesn't fit above.", x0, y, col);
+  thread(f, x0, y, col, { h: 310 });
+  f.resize(W, y + 310 + 96);
   return f;
 }
 const communityDesktop = (t) => communityAt(1440, t, "Desktop");
