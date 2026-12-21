@@ -6,13 +6,13 @@ import { embedsGiscus } from './route.ts'
  */
 // Scripts: the theme bootstrap and Next's own payload are inline, hence 'unsafe-inline' (pages are prerendered, so there is no
 // per-request nonce); markdown is sanitised at build time. Everything else is same-origin: the page makes no third-party calls.
-// The one exception is giscus (GitHub Discussions comments): /community and blog posts may load its script and iframe from
-// giscus.app, and only after the reader asks for them (src/components/Giscus.tsx). Every other page keeps the strict policy.
-const directives = (extra: { script?: string; frame?: string } = {}) =>
+// The one exception is giscus (GitHub Discussions comments): /community and blog posts may load its script, its stylesheet
+// (which sizes and un-borders the iframe) and its iframe from giscus.app, and only after the reader asks for them (src/components/Giscus.tsx). Every other page keeps the strict policy.
+const directives = (extra: { script?: string; style?: string; frame?: string } = {}) =>
   [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${extra.script ? ' ' + extra.script : ''}`,
-    "style-src 'self' 'unsafe-inline'",
+    `style-src 'self' 'unsafe-inline'${extra.style ? ' ' + extra.style : ''}`,
     "img-src 'self' data:",
     "media-src 'self'",
     "font-src 'self' data:",
@@ -26,8 +26,8 @@ const directives = (extra: { script?: string; frame?: string } = {}) =>
 
 const CSP = directives()
 export const GISCUS_ORIGIN = 'https://giscus.app'
-/** The policy on pages that embed giscus: its script and its iframe, nothing else. */
-export const giscusCSP = directives({ script: GISCUS_ORIGIN, frame: GISCUS_ORIGIN })
+/** The policy on pages that embed giscus: its script, stylesheet and iframe, nothing else. */
+export const giscusCSP = directives({ script: GISCUS_ORIGIN, style: GISCUS_ORIGIN, frame: GISCUS_ORIGIN })
 
 export const securityHeaders: Record<string, string> = {
   'content-security-policy': CSP,

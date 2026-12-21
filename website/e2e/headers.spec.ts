@@ -68,10 +68,11 @@ test.describe('security headers', () => {
 })
 
 test.describe('giscus (GitHub Discussions)', () => {
-  // Only /community and blog posts may load giscus.app, and only its script and iframe; everything else stays as strict as above.
+  // Only /community and blog posts may load giscus.app, and only its script, stylesheet and iframe; everything else stays as strict as above.
   const expectGiscus = (h: Record<string, string>, where: string) => {
     const csp = h['content-security-policy'] ?? ''
     expect(csp, where).toMatch(/script-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/)
+    expect(csp, where).toMatch(/style-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/)
     expect(csp, where).toMatch(/frame-src https:\/\/giscus\.app(;|$)/)
     expect(csp, `${where}: no third-party fetches`).toMatch(/connect-src 'self'(;|$)/)
     expect(csp, `${where}: images are same-origin only`).toMatch(/img-src 'self' data:(;|$)/)

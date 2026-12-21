@@ -29,6 +29,7 @@ test('giscus is allowed on /community and blog posts only', () => {
   for (const p of ['/community', '/community/', '/blog/beta-6', '/blog/beta-6/']) {
     const csp = headersFor(p)['content-security-policy']
     assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
+    assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
     assert.match(csp, /frame-src https:\/\/giscus\.app;/, p)
     assert.match(csp, /connect-src 'self';/, p)
   }
