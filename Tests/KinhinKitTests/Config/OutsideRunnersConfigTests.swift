@@ -55,6 +55,48 @@ final class OutsideRunnersConfigTests: XCTestCase {
         XCTAssertNotNil(config().outsideRunnerRefusal(account: "bb", linuxImages: [""]), "as Tart said")
     }
 
+    /// The gate is off until kinhin's Linux step VMs have passed a live run: the default still refuses every Linux image.
+    func testLinuxStepsAreOffAndTheRefusalSaysWhy() throws {
+        XCTAssertFalse(OutsideRunner.linuxStepsLiveTested)
+        try XCTSkipIf(OutsideRunner.servesLinuxSteps, "\(OutsideRunner.linuxStepsTrial) is set")
+        var strict = config()
+        strict.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
+        strict.labels = ["linux"]
+        XCTAssertEqual(strict.outsideRefusedImages(account: "bb"), [""])
+        let refusal = StrictRefusal.outsideRunnerOnLinuxVM
+        XCTAssertEqual(refusal, .outsideImageRefusal(linuxSteps: false))
+        XCTAssertTrue(refusal.reasons[0].contains("live run"), refusal.reasons[0])
+        XCTAssertTrue(refusal.remedy.contains("macOS Tart VM"), refusal.remedy)
+    }
+
+    /// Once on, an image is refused only where its system and the label its runner is created with disagree.
+    func testWithLinuxStepsALinuxImageNeedsALinuxLabel() {
+        var strict = config()
+        strict.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
+        strict.images = [
+            .init(name: "mac", baseImage: nil, labels: ["xcode"], warmPool: 0),
+            .init(name: "noble", baseImage: "ghcr.io/cirruslabs/ubuntu:24.04", labels: ["linux"], warmPool: 0),
+            .init(name: "mislabelled", baseImage: nil, labels: ["linux"], warmPool: 0),
+        ]
+        XCTAssertEqual(strict.outsideRefusedImages(account: "bb", linuxSteps: true), ["", "mislabelled"])
+        XCTAssertEqual(
+            strict.outsideRefusedImages(account: "bb", linuxImages: ["mac"], linuxSteps: true),
+            ["", "mac", "mislabelled"], "Linux as Tart said, without the label")
+        XCTAssertEqual(
+            strict.outsideRefusedImages(account: "bb", linuxSteps: false), ["", "noble", "mislabelled"])
+
+        var linuxOnly = config()
+        linuxOnly.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
+        XCTAssertEqual(
+            linuxOnly.outsideRunnerRefusal(account: "bb", linuxSteps: true), .outsideImageRefusal(linuxSteps: true))
+        linuxOnly.accounts[0].labels = ["linux"]
+        XCTAssertNil(linuxOnly.outsideRunnerRefusal(account: "bb", linuxSteps: true))
+        XCTAssertNotNil(linuxOnly.outsideRunnerRefusal(account: "bb", linuxSteps: false))
+        XCTAssertTrue(
+            StrictRefusal.outsideImageRefusal(linuxSteps: true).remedy.contains("linux label"),
+            StrictRefusal.outsideImageRefusal(linuxSteps: true).remedy)
+    }
+
     func testOtherRuntimesAreNamedWithoutFailingTheDoctor() throws {
         var strict = config()
         strict.container = .init(image: "kinhin-ci")

@@ -144,6 +144,7 @@ extension OutsideRunner {
             ]
             let kept = [
                 "PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "TART_HOME", "KINHIN_SUPPORT_DIR",
+                OutsideRunner.linuxStepsTrial,
             ]
             process.environment = ProcessInfo.processInfo.environment.filter { kept.contains($0.key) }
             process.currentDirectoryURL = layout.root

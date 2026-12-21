@@ -18,6 +18,8 @@ actor OutsideRunnerVM {
         var imageWindow: Duration = .seconds(120)
         var sshWindow: Duration = .seconds(120)
         var interval: Duration = .seconds(1)
+        /// `OutsideRunner.servesLinuxSteps`; a test's own.
+        var linuxSteps = OutsideRunner.servesLinuxSteps
     }
 
     /// Longer than any step: Bitbucket ends those itself.
@@ -25,7 +27,14 @@ actor OutsideRunnerVM {
 
     private struct Boot {
         let name: String
-        let task: Task<String, any Error>
+        let task: Task<Booted, any Error>
+    }
+
+    /// A VM that can be used.
+    private struct Booted {
+        let ip: String
+        /// Its guest runs Linux (`OutsideRunnerLinuxGuest`).
+        let linux: Bool
     }
 
     /// A step that was ended for its use of this Mac's disk.
@@ -165,7 +174,7 @@ actor OutsideRunnerVM {
         live = Boot(name: name, task: enqueue { [self] in try await boot(wanted) })
     }
 
-    private func boot(_ wanted: [OutsideRunnerRequest.Share]) async throws -> String {
+    private func boot(_ wanted: [OutsideRunnerRequest.Share]) async throws -> Booted {
         let id = spec.id
         let tart = tools.tart
         let ssh = tools.ssh(nil)
@@ -193,8 +202,26 @@ actor OutsideRunnerVM {
         try await GuestHostKeyPinning.pin(
             vm: id, tart: tart, ssh: ssh, softnet: true, window: min(GuestHostKeyPinning.defaultWindow, timeout),
             interval: tools.interval, required: true)
-        try await waitForSSH(ssh, ip: ip)
-        return ip
+        let linux = OutsideRunnerLinuxGuest.isLinux(try await waitForSSH(ssh, ip: ip))
+        if linux { try await prepareLinux(ssh, ip: ip) }
+        return Booted(ip: ip, linux: linux)
+    }
+
+    /// Before anything of the step runs in it, so the guest's answers are still the image's.
+    private func prepareLinux(_ ssh: any SSHExecuting, ip: String) async throws {
+        guard tools.linuxSteps else {
+            throw TartError.outsideRunnerUnavailable(
+                vm: spec.id,
+                reason:
+                    "the step's VM is Linux, and kinhin runs strict Bitbucket steps in Linux VMs only once that has "
+                    + "passed a live run against Bitbucket")
+        }
+        let result = try await ssh.execPinned(
+            vm: spec.id, user: "admin", ip: ip, script: OutsideRunnerLinuxGuest.script, shell: .plain, timeout: 120)
+        guard result.succeeded else {
+            throw TartError.outsideRunnerUnavailable(
+                vm: spec.id, reason: "preparing the Linux VM failed: \(result.failureExcerpt)")
+        }
     }
 
     /// A registry reference is pulled by the clone.
@@ -210,13 +237,13 @@ actor OutsideRunnerVM {
         }
     }
 
-    /// An address is known well before sshd answers.
-    private func waitForSSH(_ ssh: any SSHExecuting, ip: String) async throws {
+    /// An address is known well before sshd answers. The result is what the guest says its system is.
+    private func waitForSSH(_ ssh: any SSHExecuting, ip: String) async throws -> String {
         let deadline = ContinuousClock.now.advanced(by: tools.sshWindow)
         while true {
             let result = try await ssh.execPinned(
-                vm: spec.id, user: "admin", ip: ip, script: "exit 0\n", shell: .plain, timeout: 20)
-            if result.succeeded { return }
+                vm: spec.id, user: "admin", ip: ip, script: "uname -s\n", shell: .plain, timeout: 20)
+            if result.succeeded { return result.stdout }
             guard ContinuousClock.now < deadline else {
                 throw TartError.commandFailed(what: "ssh to \(spec.id)", stderr: result.failureExcerpt)
             }
@@ -252,17 +279,18 @@ actor OutsideRunnerVM {
             try await Task.sleep(for: .milliseconds(50))
         }
         guard let boot = live else { throw CancellationError() }
-        return try await boot.task.value
+        return try await boot.task.value.ip
     }
 
     private func run(_ command: String, at ip: String, output: OutsideRunnerOutput) async throws -> Int32 {
-        guard let boot = live, try await boot.task.value == ip else {
-            throw OutsideRunnerRequest.Refused(what: "ssh to an address that is not this runner's VM")
-        }
+        let refused = OutsideRunnerRequest.Refused(what: "ssh to an address that is not this runner's VM")
+        guard let boot = live else { throw refused }
+        let booted = try await boot.task.value
+        guard booted.ip == ip else { throw refused }
         // As sshd would run it, in the user's login shell. The script itself comes over stdin, which the command must
-        // not read.
+        // not read. Only a macOS guest loses sight of the clone's files (`OutsideRunnerClone`).
         let script =
-            boot.name == cloning && sharedInodes["build"] != nil
+            !booted.linux && boot.name == cloning && sharedInodes["build"] != nil
             ? OutsideRunnerClone.script(command: command)
             : "exec /bin/zsh -c \(RunnerBootstrap.shellQuote(command)) </dev/null\n"
         // Its own task, so that ending the step ends it too: a VM that is gone does not hang up.

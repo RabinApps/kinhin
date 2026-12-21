@@ -9,6 +9,22 @@ import Foundation
 /// image and size. It outlives a daemon restart. Its VM carries the instance's own id, one at a time, so the fleet's
 /// slots, listings and clean-up already cover it.
 enum OutsideRunner {
+    /// Whether `strict` serves Bitbucket steps in Linux Tart VMs (`OutsideRunnerLinuxGuest`). Built, but off until kinhin's
+    /// own path has passed a live run against Bitbucket: until then the fleet refuses Linux images for such accounts
+    /// (`StrictRefusal.outsideRunnerOnLinuxVM`) and the helper refuses a step whose VM turns out to be Linux.
+    static var servesLinuxSteps: Bool {
+        #if DEBUG
+            if ProcessInfo.processInfo.environment[linuxStepsTrial] == "1" { return true }
+        #endif
+        return linuxStepsLiveTested
+    }
+
+    /// Set to true once a live run of Linux steps against Bitbucket has passed (docs/forges/bitbucket.md).
+    static let linuxStepsLiveTested = false
+
+    /// Turns Linux steps on in a debug build, for that live run. A release build ignores it.
+    static let linuxStepsTrial = "KINHIN_OUTSIDE_LINUX_STEPS"
+
     /// What the helper needs, written to `spec.json` in the instance's directory. No secret.
     struct Spec: Codable, Equatable, Sendable {
         let id: String

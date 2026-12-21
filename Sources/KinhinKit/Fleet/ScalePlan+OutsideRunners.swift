@@ -1,6 +1,7 @@
 import Foundation
 
-// ScalePlan — accounts whose runners stay outside the guest (`OutsideRunner`): only a macOS Tart image serves them.
+// ScalePlan — accounts whose runners stay outside the guest (`OutsideRunner`): only the Tart images `strict` does not
+// refuse them (`KinhinConfig.outsideRefusedImages`) serve them.
 extension ScalePlan.Input {
     /// The attached accounts a new instance of `runtime` (and, for Tart, of `image`) may be registered with. All of
     /// them when none may: the spawn then drops the slot.

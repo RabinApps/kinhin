@@ -3,9 +3,13 @@ import Foundation
 // Which accounts `strict` serves with a runner outside the guest (`OutsideRunner`), and where that cannot work.
 
 extension StrictRefusal {
-    private static let outsideRemedy =
-        "Route its jobs to a macOS Tart VM, or set isolation: shared to use this one (at the top level for an account "
-        + "with many repositories)"
+    /// Which Tart VMs keep a Bitbucket runner apart from its steps (`OutsideRunner.servesLinuxSteps`).
+    private static var stepVMs: String { OutsideRunner.servesLinuxSteps ? "Tart VMs" : "macOS Tart VMs" }
+
+    private static var outsideRemedy: String {
+        "Route its jobs to a \(OutsideRunner.servesLinuxSteps ? "" : "macOS ")Tart VM, or set isolation: shared to use "
+            + "this one (at the top level for an account with many repositories)"
+    }
 
     /// Why a Bitbucket account's `strict` jobs cannot run on `runtime`. nil for Tart, where its image decides.
     static func outsideRunner(on runtime: RuntimeID) -> StrictRefusal? {
@@ -15,26 +19,38 @@ extension StrictRefusal {
         case .appleContainer, .docker:
             reason =
                 "a Bitbucket runner in a container shares it with its steps, which can read its OAuth secret there; only "
-                + "macOS Tart VMs keep the runner apart"
+                + "\(stepVMs) keep the runner apart"
         case .host:
             reason =
                 "a Bitbucket step on the host runs as the same user as its runner and can read its OAuth secret; only "
-                + "macOS Tart VMs keep the runner apart"
+                + "\(stepVMs) keep the runner apart"
         }
         return StrictRefusal(reasons: [reason], remedy: outsideRemedy)
     }
 
-    static var outsideRunnerOnLinuxVM: StrictRefusal {
-        StrictRefusal(
+    static var outsideRunnerOnLinuxVM: StrictRefusal { outsideImageRefusal(linuxSteps: OutsideRunner.servesLinuxSteps) }
+
+    /// Why a Tart image cannot serve such an account. With Linux steps served, an image is refused only when its system
+    /// and its labels disagree: the runner is created with the labels, and Bitbucket sends it the steps they ask for.
+    static func outsideImageRefusal(linuxSteps: Bool) -> StrictRefusal {
+        guard linuxSteps else {
+            return StrictRefusal(
+                reasons: [
+                    "kinhin runs strict Bitbucket steps in Linux Tart VMs only once that has passed a live run against "
+                        + "Bitbucket, which it has not yet, and this Tart image (or its labels) is Linux"
+                ], remedy: outsideRemedy)
+        }
+        return StrictRefusal(
             reasons: [
-                "Bitbucket's runner starts a fresh VM for each step only with a macOS guest, and this Tart image (or its "
-                    + "labels) is Linux"
-            ], remedy: outsideRemedy)
+                "this Tart image is Linux without a linux label, or macOS with one, so its Bitbucket runner would take "
+                    + "steps meant for the other system"
+            ],
+            remedy: "Give a Linux image (or its pool) a linux label and a macOS one none, or set isolation: shared")
     }
 
     static var outsideRunnerWithoutTart: StrictRefusal {
         StrictRefusal(
-            reasons: ["strict Bitbucket jobs run only in macOS Tart VMs, and this fleet has no Tart pool"],
+            reasons: ["strict Bitbucket jobs run only in \(stepVMs), and this fleet has no Tart pool"],
             remedy: "Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, "
                 + "or set isolation: shared to use it")
     }
@@ -52,31 +68,49 @@ extension KinhinConfig {
         Set(accounts.map(\.name).filter { needsOutsideRunner(account: $0) })
     }
 
-    /// The Tart images ("" = the base image) whose runners would register as Linux ones, by their base or name, the
-    /// labels they carry, or what Tart said about them (`linuxImages`).
-    func outsideRefusedImages(account: String, linuxImages: Set<String> = []) -> Set<String> {
+    /// The Tart images ("" = the base image) such an account gets no runner on. A guest is Linux by its base or name,
+    /// or by what Tart said about it (`linuxImages`); its runner registers as a Linux one by the labels it carries.
+    /// Without `linuxSteps` either refuses the image. With it, only a disagreement does: a Linux guest without the
+    /// label, or a guest known to be macOS (the default base or a curated macOS one) with it. Of any other image the
+    /// label is believed, and the helper checks each VM (`OutsideRunnerLinuxGuest`).
+    func outsideRefusedImages(
+        account: String, linuxImages: Set<String> = [], linuxSteps: Bool = OutsideRunner.servesLinuxSteps
+    ) -> Set<String> {
         let accountLabels = accounts.first { $0.name == account }?.labels ?? []
         let table = effectiveImages()
-        return Set(
+        let refused = Set(
             ([""] + images.map(\.name)).filter { key in
                 let name = key.isEmpty ? image : key
                 let entry = table.first { $0.name == name }
                 let base = key.isEmpty ? baseImage : entry?.baseImage
-                return linuxImages.contains(key) || TartBaseImage.isLinux(name) || TartBaseImage.isLinux(base)
-                    || BitbucketForge.platformMarker(forPoolLabels: labels + (entry?.labels ?? []) + accountLabels)
-                        != "macos"
-            }
-        ).union(linuxImages)
+                let linuxGuest = linuxImages.contains(key) || TartBaseImage.isLinux(name) || TartBaseImage.isLinux(base)
+                let linuxRunner =
+                    BitbucketForge.platformMarker(forPoolLabels: labels + (entry?.labels ?? []) + accountLabels)
+                    != "macos"
+                guard linuxSteps else { return linuxGuest || linuxRunner }
+                let macOSGuest = base.map(Self.isCuratedMacOS) ?? true
+                return linuxGuest ? !linuxRunner : linuxRunner && macOSGuest
+            })
+        return linuxSteps ? refused : refused.union(linuxImages)
+    }
+
+    /// A base kinhin knows to be macOS: a curated one that is not Linux. nil, the default base, is one too.
+    private static func isCuratedMacOS(_ reference: String) -> Bool {
+        let unpinned = TartBaseImage.pinnedDigestSuffix(reference)
+        return !TartBaseImage.isLinux(reference) && TartBaseImage.curated.contains { $0.reference == unpinned }
     }
 
     /// Why such an account gets no runner at all; nil when some Tart image can serve it.
-    func outsideRunnerRefusal(account: String, linuxImages: Set<String> = []) -> StrictRefusal? {
+    func outsideRunnerRefusal(
+        account: String, linuxImages: Set<String> = [], linuxSteps: Bool = OutsideRunner.servesLinuxSteps
+    ) -> StrictRefusal? {
         // Without `runtimes:` a fleet has one pool, which is the container one when `container:` is set.
         guard tartEnabled, RuntimeConfigModel(config: self).pools[.tart] != nil else {
             return .outsideRunnerWithoutTart
         }
-        let refused = outsideRefusedImages(account: account, linuxImages: linuxImages)
-        return ([""] + images.map(\.name)).allSatisfy(refused.contains) ? .outsideRunnerOnLinuxVM : nil
+        let refused = outsideRefusedImages(account: account, linuxImages: linuxImages, linuxSteps: linuxSteps)
+        return ([""] + images.map(\.name)).allSatisfy(refused.contains)
+            ? .outsideImageRefusal(linuxSteps: linuxSteps) : nil
     }
 
     /// The runtimes and images such accounts get no runner on, though their macOS Tart VMs work.
