@@ -33,8 +33,8 @@ export const nav = [
 
 /**
  * GitHub Discussions, embedded with giscus (https://giscus.app). Blog posts get a comment thread each (mapped by pathname, in
- * Announcements, where only maintainers can open threads); /community embeds the General thread and lists recent Developers
- * threads read at build time (scripts/content/discussions.ts). The IDs come from giscus.app once the giscus app is installed
+ * Announcements, where only maintainers can open threads); /community embeds the General thread and lists the newest threads
+ * of each category, read at build time (scripts/content/discussions.ts). The IDs come from giscus.app once the giscus app is installed
  * on the repo. While `repoId` is empty, pages show a plain link to Discussions instead of the embed.
  *
  * Feature ideas and private support live in SupDesk (https://supdesk.app): /community links to its feedback board and help
@@ -56,13 +56,23 @@ export const community = {
     announcements: { id: 'DIC_kwDOUmrjZs4DOAgm', slug: 'announcements', name: 'Announcements' },
     general: { id: 'DIC_kwDOUmrjZs4DOAgn', slug: 'general', name: 'General' },
     developers: { id: 'DIC_kwDOUmrjZs4DOAjG', slug: 'developers', name: 'Developers' },
+    qa: { id: 'DIC_kwDOUmrjZs4DOAgo', slug: 'q-a', name: 'Q&A' },
+    showAndTell: { id: 'DIC_kwDOUmrjZs4DOAgq', slug: 'show-and-tell', name: 'Show and tell' },
+    polls: { id: 'DIC_kwDOUmrjZs4DOAgr', slug: 'polls', name: 'Polls' },
+    /** Where "A feature idea" points while `feedbackURL` (SupDesk) is unset. */
+    ideas: { id: 'DIC_kwDOUmrjZs4DOAgp', slug: 'ideas', name: 'Ideas' },
   } satisfies Record<string, DiscussionCategory>,
+  /** Bug reports: the issue chooser, not Discussions. */
+  issuesURL: `${repoURL}/issues/new/choose`,
   /** The SupDesk feedback board (ideas, votes, roadmap). */
   feedbackURL: '',
   /** The SupDesk help center / contact page (private support). */
   supportURL: '',
 }
+export type CategoryKey = keyof typeof community.categories
 export const categoryURL = (c: DiscussionCategory) => `${community.discussionsURL}/categories/${c.slug}`
+/** GitHub's "new discussion" form with the category already picked. */
+export const newDiscussionURL = (c: DiscussionCategory) => `${community.discussionsURL}/new?category=${c.slug}`
 
 export const sidebar: SidebarItem[] = [
   {

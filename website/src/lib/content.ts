@@ -29,7 +29,7 @@ export interface Manifest {
   pages: PageMeta[]
   home: HomeData
   /** Recent GitHub Discussions threads, read at build time; null without GITHUB_TOKEN or on error. */
-  community: { developers: DiscussionSummary[] | null }
+  community: { threads: Record<string, DiscussionSummary[]> | null }
 }
 export interface DiscussionSummary {
   title: string

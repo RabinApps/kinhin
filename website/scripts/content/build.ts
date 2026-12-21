@@ -313,9 +313,9 @@ async function stargazers(): Promise<number | null> {
   }
 }
 const stars = await stargazers()
-// Recent Developers threads for /community (a snapshot is old docs: it lists none).
-const developers = snapshot ? null : await recentDiscussions(community.repo, community.categories.developers.id)
-writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { developers } }, null, 1))
+// The newest threads per category for /community (a snapshot is old docs: it lists none).
+const threads = snapshot ? null : await recentDiscussions(community.repo, community.categories)
+writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { threads } }, null, 1))
 
 for (const [from, to] of assetsCopied) {
   mkdirSync(path.dirname(to), { recursive: true })
