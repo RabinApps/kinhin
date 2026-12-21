@@ -15,6 +15,13 @@ export const WEIGHT = theme.font.weight ?? 600;
 export const TYPE = {display: 96, statement: 92, headline: 72, caption: 60, label: 46, note: 34} as const;
 
 /**
+ * One beat of the music, in seconds (120 bpm). Scenes time their motion in beats, so every new thing on screen arrives on
+ * the beat: `beats(1)` is half a second, `beats(2)` a whole one. Scene lengths are whole seconds, so a cut is on the beat too.
+ */
+export const BEAT = 0.5;
+export const beats = (n: number): number => n * BEAT;
+
+/**
  * Paints the theme's backdrop and returns the node scenes add their content to. Content is laid out in a
  * 1920x1080 design space and scaled to fit whatever format is being rendered.
  */
