@@ -13,7 +13,7 @@ The team sees a broken change within minutes, before it reaches anyone who uses 
 ## Where the work happens
 
 CI needs a computer to do the building and testing. Most teams rent one from a cloud service. kinhin lets you use **your own
-computer** for that instead. In kinhin's words: *your Mac is your CI.*
+computer** for that instead. In kinhin's words: *your machine is your CI.*
 
 Here are the words the rest of this site uses:
 
