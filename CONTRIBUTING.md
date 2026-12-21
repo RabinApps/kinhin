@@ -415,8 +415,8 @@ one component, `website/src/components/Diagram.tsx`. The homepage uses the same 
 
 ## Design first (website)
 
-The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, search,
-404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
+The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, calculator,
+search, 404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
 `design/exports/site/`. It is generated headlessly by `design/src/site/` (`node design/src/site/build.mjs [frame]`,
 which needs the CLI: `npm i -g @open-pencil/cli`; it only bundles Inter, so register Geist and Geist Mono as the
 script's header explains). Rules: one blue accent for the interface, one colour per role in diagrams (the DIAGRAM ROLES tokens; every part also has a

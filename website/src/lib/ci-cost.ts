@@ -8,8 +8,38 @@
 export const SETTINGS = {
   // Assumption to confirm: this is the right page to cite for GitHub's list prices.
   pricesSource: 'https://docs.github.com/en/billing/reference/actions-runner-pricing',
-  // Assumption to confirm: the date the prices below were checked.
+  // Assumption to confirm: the date the GitHub prices below were checked.
   pricesChecked: '2026-12-15',
+  // Assumption to confirm: Blacksmith's list prices, checked on the date below.
+  blacksmith: {
+    source: 'https://www.blacksmith.sh/pricing',
+    checked: '2026-12-21',
+    // Assumption to confirm: 3,000 free x64 2-vCPU minutes a month per organization, not deducted here.
+    freeMinutes: 3000,
+    // Assumption to confirm: Blacksmith list prices in USD per minute for the closest runner size.
+    perMinute: {
+      // Assumption to confirm: Ubuntu x64 2 vCPU, $0.004 per minute.
+      'linux-2': 0.004,
+      // Assumption to confirm: Ubuntu x64 4 vCPU, $0.008 per minute.
+      'linux-4': 0.008,
+      // Assumption to confirm: Ubuntu x64 8 vCPU, $0.016 per minute.
+      'linux-8': 0.016,
+      // Assumption to confirm: Ubuntu x64 16 vCPU, $0.032 per minute.
+      'linux-16': 0.032,
+      // Assumption to confirm: Windows x64 2 vCPU, $0.008 per minute.
+      'windows-2': 0.008,
+      // Assumption to confirm: Windows x64 4 vCPU, $0.016 per minute.
+      'windows-4': 0.016,
+      // Assumption to confirm: Windows x64 8 vCPU, $0.032 per minute.
+      'windows-8': 0.032,
+      // Assumption to confirm: macOS M4 6 vCPU, $0.08 per minute (closest to the 3-4 core GitHub runner).
+      macos: 0.08,
+      // Assumption to confirm: macOS M4 12 vCPU, $0.16 per minute.
+      'macos-12': 0.16,
+      // Assumption to confirm: macOS M4 6 vCPU, $0.08 per minute (closest to the 5-core M2 Pro GitHub runner).
+      'macos-m2pro': 0.08,
+    },
+  },
   // Assumption to confirm: an average month has 730 hours (365 × 24 ÷ 12).
   hoursPerMonth: 730,
   // Assumption to confirm: the runner search stops at 100,000 runners.
@@ -209,6 +239,8 @@ export interface ScenarioInput {
 export interface ScenarioResult {
   rate: number
   hosted: number
+  blacksmith: number
+  bestHosted: number
   jobs: number
   arrivals: number
   sizing: Sizing | null
@@ -297,9 +329,12 @@ export function selfHostedCost({ runners, runnersPerMachine, machineMonthly }: {
  * or multiplies with is 0, so the page never shows "0 runners, save 100%".
  */
 export function scenario(input: ScenarioInput): ScenarioResult {
-  const runner = SETTINGS.runners[input.runner as RunnerID] ?? SETTINGS.runners['linux-4']
+  const runnerId = input.runner as RunnerID
+  const runner = SETTINGS.runners[runnerId] ?? SETTINGS.runners['linux-4']
   const rate = runner.perMinute
   const hosted = input.minutes * rate
+  const blacksmith = input.minutes * (SETTINGS.blacksmith.perMinute[runnerId] ?? SETTINGS.blacksmith.perMinute['linux-4'])
+  const bestHosted = Math.min(hosted, blacksmith)
   const jobs = input.jobsPerMonth ?? (input.duration > 0 ? input.minutes / input.duration : 0)
   const arrivals = peakArrivalsPerMinute({
     jobsPerMonth: jobs,
@@ -310,7 +345,7 @@ export function scenario(input: ScenarioInput): ScenarioResult {
   })
   const hasLoad = input.minutes > 0 || jobs > 0
   if (hasLoad && !(jobs > 0 && input.duration > 0 && arrivals > 0 && input.maxWaitProb > 0 && input.maxMeanWait > 0)) {
-    return { rate, hosted, jobs, arrivals, sizing: null, invalid: true }
+    return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing: null, invalid: true }
   }
   const sizing = sizeRunners({
     arrivalsPerMinute: arrivals,
@@ -318,13 +353,13 @@ export function scenario(input: ScenarioInput): ScenarioResult {
     maxWaitProb: input.maxWaitProb,
     maxMeanWait: input.maxMeanWait,
   })
-  if (!sizing) return { rate, hosted, jobs, arrivals, sizing: null, invalid: false }
+  if (!sizing) return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing: null, invalid: false }
   const { machines, monthly } = selfHostedCost({
     runners: sizing.runners,
     runnersPerMachine: input.runnersPerMachine,
     machineMonthly: input.machineMonthly,
   })
-  return { rate, hosted, jobs, arrivals, sizing, invalid: false, machines, selfHosted: monthly, savings: hosted - monthly }
+  return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing, invalid: false, machines, selfHosted: monthly, savings: bestHosted - monthly }
 }
 
 /** The scenario a preset describes, with the preset queue targets and its machine. */

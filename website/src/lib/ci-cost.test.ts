@@ -42,6 +42,35 @@ test('hosted cost is minutes times the runner list price', () => {
   close(scenario({ ...base, minutes: 1000, runner: 'macos-m2pro' }).hosted, 102)
 })
 
+test('blacksmith cost is minutes times its list price for the closest runner', () => {
+  const blacksmith = (runner: string, minutes = 1000) => scenario({ ...base, minutes, runner }).blacksmith
+  close(blacksmith('linux-2'), 4)
+  close(blacksmith('linux-4'), 8)
+  close(blacksmith('linux-8'), 16)
+  close(blacksmith('linux-16'), 32)
+  close(blacksmith('windows-2'), 8)
+  close(blacksmith('windows-4'), 16)
+  close(blacksmith('windows-8'), 32)
+  close(blacksmith('macos'), 80)
+  close(blacksmith('macos-12'), 160)
+  close(blacksmith('macos-m2pro'), 80)
+})
+
+test('savings compare own machines with the cheaper hosted option', () => {
+  const linux = scenario({ ...base })
+  close(linux.hosted, 120)
+  close(linux.blacksmith, 80)
+  close(linux.bestHosted, 80)
+  assert.equal(linux.selfHosted, 75)
+  assert.equal(linux.savings, 5)
+
+  const mac = scenario({ ...base, runner: 'macos' })
+  close(mac.hosted, 620)
+  close(mac.blacksmith, 800)
+  close(mac.bestHosted, 620)
+  assert.equal(mac.savings, 545)
+})
+
 // MARK: - Peak arrivals
 
 test('peak arrival rate uses the busy share and peak factor', () => {
@@ -141,9 +170,11 @@ test('each machine choice sets the cost and count for Mac minis or Linux compute
 test('hosted can be cheaper than own machines', () => {
   const s = scenario({ ...base, minutes: 1000, runner: 'linux-4', machineMonthly: 75 })
   close(s.hosted, 12)
+  close(s.blacksmith, 8)
+  assert.equal(s.bestHosted, 8)
   assert.equal(s.machines, 1)
   assert.equal(s.selfHosted, 75)
-  assert.equal(s.savings, -63)
+  assert.equal(s.savings, -67)
   assert.ok(s.savings < 0)
 })
 

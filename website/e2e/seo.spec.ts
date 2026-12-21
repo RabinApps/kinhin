@@ -75,7 +75,9 @@ test.describe('sitemap', () => {
 
 test.describe('on-page SEO, every page', () => {
   const titles = new Map<string, string>()
-  for (const p of pages) {
+  const seoPages: { route: string; date?: string }[] = [...pages, ...staticRoutes.map((route) => ({ route }))]
+  for (const p of seoPages) {
+    const isDoc = pages.some((x) => x.route === p.route)
     test(`${p.route || 'home'}: title, description, canonical, social cards, structured data, headings`, async ({ page }) => {
       await page.goto(p.route === '' ? '/' : `/${p.route}`)
       const meta = (sel: string) => page.locator(sel).first().getAttribute('content')
@@ -121,6 +123,9 @@ test.describe('on-page SEO, every page', () => {
       const types = ld.map((x) => x['@type'])
       if (p.route === '') {
         expect(types).toEqual(expect.arrayContaining(['WebSite', 'SoftwareApplication']))
+      } else if (!isDoc) {
+        // Static app pages such as the calculator are not docs articles and carry no article or breadcrumb schema.
+        expect(types).toEqual([])
       } else {
         const post = /^blog\/.+/.test(p.route)
         expect(types).toContain(post ? 'BlogPosting' : 'TechArticle')

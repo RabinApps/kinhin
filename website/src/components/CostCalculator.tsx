@@ -103,11 +103,13 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
   const isMac = form.machine === 'macmini'
   const machineWord = isMac ? 'Mac mini' : 'Linux computer'
   const hostedName = `GitHub-hosted ${OS_LABELS[form.os]}`
+  const blacksmithName = `Blacksmith ${OS_LABELS[form.os]}`
   const selfName = s.sizing ? `${plural(s.machines ?? 0, machineWord, `${machineWord}s`)} of your own` : 'Your own machines'
   const assume = `Assumes ${duration}-minute jobs, short queues, and ${isMac ? 'Mac minis' : 'Linux computers'} at ${usd(machineMonthly)}/month financed with ${runnersPerMachine} runners each. Change any of it under Customise.`
 
-  const top = s.sizing ? Math.max(s.hosted, s.selfHosted ?? 0) : 0
+  const top = s.sizing ? Math.max(s.hosted, s.blacksmith, s.selfHosted ?? 0) : 0
   const hostedShare = s.sizing ? (top > 0 ? s.hosted / top : 0) : s.hosted > 0 ? 1 : 0
+  const blacksmithShare = s.sizing ? (top > 0 ? s.blacksmith / top : 0) : s.blacksmith > 0 ? 1 : 0
   const selfShare = s.sizing && top > 0 ? (s.selfHosted ?? 0) / top : 0
   const neutral = !s.sizing || (s.savings ?? 0) < 0
   const savings = s.savings ?? 0
@@ -117,7 +119,7 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
       ? 'Check Customise: job length, busy days and hours, and both queue targets must be above 0.'
       : 'More than 100,000 runners: check Customise.'
     : savings >= 0
-      ? `${usd(savings * 12)} a year${s.hosted > 0 ? `, ${pct(savings / s.hosted)} off your CI bill` : ''}.`
+      ? `${usd(savings * 12)} a year${s.bestHosted > 0 ? `, ${pct(savings / s.bestHosted)} off your CI bill` : ''}.`
       : 'at these inputs.'
   const stats = s.sizing
     ? `${plural(s.sizing.runners, 'runner', 'runners')}: ${pct(s.sizing.waitProb)} of jobs wait, ${mins(s.sizing.meanWait)} on average, runners ${pct(s.sizing.utilisation)} busy at the peak.`
@@ -194,6 +196,13 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
             <span className="cc-bar-value">{`${usd(s.hosted)}/mo`}</span>
             <span className="cc-bar-track" aria-hidden="true">
               <span className="cc-bar cc-bar-hosted" style={{ width: `${Math.max(0, Math.min(1, hostedShare)) * 100}%` }} />
+            </span>
+          </div>
+          <div className="cc-bar-row">
+            <span className="cc-bar-name">{blacksmithName}</span>
+            <span className="cc-bar-value">{`${usd(s.blacksmith)}/mo`}</span>
+            <span className="cc-bar-track" aria-hidden="true">
+              <span className="cc-bar cc-bar-blacksmith" style={{ width: `${Math.max(0, Math.min(1, blacksmithShare)) * 100}%` }} />
             </span>
           </div>
           <div className="cc-bar-row">
