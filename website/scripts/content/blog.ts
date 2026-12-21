@@ -57,12 +57,19 @@ export function byline(iso: string | undefined): string {
   return `_${weekday}, ${longDate(iso)} · Alex Rabin_`
 }
 
+/** The notice on an unpublished post in a build that shows it. */
+export function unpublishedNotice(waiting: string): string {
+  return `:::warning[Not published yet]\nkinhin.dev does not show this post: ${waiting}.\n:::`
+}
+
 /** One published post, read from its own frontmatter. `date` is "YYYY-MM-DD". */
 export interface BlogPost {
   slug: string
   title: string
   description: string
   date: string
+  /** Only listed by a build that shows unpublished posts (BLOG_DRAFTS), and marked there. */
+  unpublished?: boolean
 }
 
 /** "2026-12-18" → "December 18, 2026". */
@@ -75,6 +82,6 @@ export function longDate(iso: string): string {
 export function blogList(posts: BlogPost[]): string {
   return [...posts]
     .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug))
-    .map((p) => `- **${longDate(p.date)}: [${p.title}](/blog/${p.slug})**\n  ${p.description}`)
+    .map((p) => `- **${p.unpublished ? 'Not published yet' : longDate(p.date)}: [${p.title}](/blog/${p.slug})**\n  ${p.description}`)
     .join('\n\n')
 }

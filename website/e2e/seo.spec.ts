@@ -118,7 +118,8 @@ test.describe('on-page SEO, every page', () => {
         const crumbs = ld.find((x) => x['@type'] === 'BreadcrumbList').itemListElement
         expect(crumbs.at(-1).item.replace(/\/$/, '')).toBe(canonical.replace(/\/$/, ''))
         expect(crumbs[0].item).toBe(`${ORIGIN}/`)
-        if (post) expect(ld.find((x) => x['@type'] === 'BlogPosting').datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        // A preview also builds posts still waiting on their release, which have no date yet.
+        if (post && p.date) expect(ld.find((x) => x['@type'] === 'BlogPosting').datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       }
 
       // One h1, and the outline never skips a level.

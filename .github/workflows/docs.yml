@@ -275,11 +275,14 @@ jobs:
         working-directory: website
         run: npm ci
 
+      # Unlike the other builds, a preview shows the blog posts that are not published yet, marked as such, so they can
+      # be read before they go live. It is closed to the public and carries noindex.
       - name: Build the site
         working-directory: website
         env:
           SNAPSHOT_STRICT: "1"
           GITHUB_TOKEN: ${{ github.token }}
+          BLOG_DRAFTS: "1"
         run: scripts/build-site.sh
 
       - name: Upload the preview version
