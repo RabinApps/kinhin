@@ -1,7 +1,7 @@
 import { expect, hydrated, test } from './support/fixtures'
 
 test.describe('CI cost calculator (/calculator)', () => {
-  test('default view shows 10,000 minutes, Linux and the saving', async ({ page }) => {
+  test('default view shows 10,000 minutes, Linux, the M6 Mac mini setup and the saving', async ({ page }) => {
     await page.goto('/calculator')
     await expect(page.getByRole('heading', { name: 'What would your CI cost?' })).toBeVisible()
     const calc = page.locator('form.cc')
@@ -12,7 +12,7 @@ test.describe('CI cost calculator (/calculator)', () => {
     const hero = calc.locator('.cc-hero')
     await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
     await expect(hero.locator('.cc-hero-value output')).toHaveText('$5')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('$60 a year, 6.3% off your CI bill.')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('$61 a year, 6.4% off your CI bill.')
     const rows = hero.locator('.cc-bar-row')
     await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted Linux')
     await expect(rows.nth(0).locator('.cc-bar-value')).toHaveText('$120/mo')
@@ -21,13 +21,15 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Mac mini of your own')
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$75/mo')
     await expect(calc.locator('.cc-assume')).toHaveText(
-      'Assumes 5-minute jobs, short queues, and Mac minis at $75/month financed with 3 runners each. Change any of it under Customise.',
+      'Assumes 5-minute jobs, short queues, and Mac minis at $75/month over 12 months (0% APR), with 3 runners per machine. Change any of it under Customise.',
     )
     await expect(calc.locator('details.cc-custom')).toHaveJSProperty('open', false)
     await expect(page.locator('details.cc-how')).toHaveJSProperty('open', false)
+    await expect(page.locator('.cc-fine')).toContainText('Apple Mac mini store')
+    await expect(page.locator('.cc-fine')).toContainText('checked December 22, 2026')
   })
 
-  test('the OS toggle changes the runner, hosted bill and saving', async ({ page }) => {
+  test('the OS toggle changes the runner, hosted bill and available saving', async ({ page }) => {
     await page.goto('/calculator')
     await hydrated(page)
     const calc = page.locator('form.cc')
@@ -39,20 +41,36 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(rows.nth(0).locator('.cc-bar-value')).toHaveText('$220/mo')
     await expect(rows.nth(1).locator('.cc-bar-name')).toHaveText('Blacksmith Windows')
     await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$160/mo')
-    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
-    await expect(hero.locator('.cc-hero-value output')).toHaveText('$85')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('$1,020 a year, 53% off your CI bill.')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Cheapest hosted bill')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$160')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('Windows needs hosted runners. Kinhin runs macOS and Linux CI only.')
+    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('Your own machines')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('–')
+    await expect(hero).toHaveClass(/cc-neutral/)
 
     await calc.getByRole('radio', { name: 'macOS' }).check()
     await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted macOS')
     await expect(rows.nth(0).locator('.cc-bar-value')).toHaveText('$620/mo')
     await expect(rows.nth(1).locator('.cc-bar-name')).toHaveText('Blacksmith macOS')
     await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$800/mo')
-    await expect(hero.locator('.cc-hero-value output')).toHaveText('$545')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('$6,540 a year, 88% off your CI bill.')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Cheapest hosted bill')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$620')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('This setup has no macOS Tart VMs. Add one under Customise.')
+
+    // Choosing the macOS-only setup adds the Tart VMs and brings the saving back.
+    await calc.locator('details.cc-custom summary').click()
+    await calc.getByLabel('Setup preset').selectOption('macosOnly')
+    await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted macOS')
+    await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$800/mo')
+    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Mac mini of your own')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$267/mo')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$353')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('$4,241 a year, 57% off your CI bill.')
+    await expect(hero).not.toHaveClass(/cc-neutral/)
   })
 
-  test('Customise has the four groups, defaults, stats line and linked minute fields', async ({ page }) => {
+  test('Customise has the five groups, defaults, stats line and linked minute fields', async ({ page }) => {
     await page.goto('/calculator')
     await hydrated(page)
     const calc = page.locator('form.cc')
@@ -63,7 +81,8 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(calc.getByRole('group', { name: 'Hosted CI', exact: true })).toBeVisible()
     await expect(calc.getByRole('group', { name: 'Jobs', exact: true })).toBeVisible()
     await expect(calc.getByRole('group', { name: 'Queue', exact: true })).toBeVisible()
-    await expect(calc.getByRole('group', { name: 'Machines', exact: true })).toBeVisible()
+    await expect(calc.getByRole('group', { name: 'Machine', exact: true })).toBeVisible()
+    await expect(calc.getByRole('group', { name: 'Runner setup', exact: true })).toBeVisible()
 
     await expect(calc.getByLabel('Exact minutes per month')).toHaveValue('10,000')
     await expect(calc.getByLabel('Runner size')).toHaveValue('linux-4')
@@ -75,7 +94,33 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(calc.getByLabel('Busiest hour ÷ average')).toHaveValue('1.5')
     await expect(calc.getByLabel('% of jobs that wait, max')).toHaveValue('10')
     await expect(calc.getByLabel('Mean wait, max (min)')).toHaveValue('1')
-    await expect(calc.locator('.cc-stats')).toHaveText('3 runners: 7.2% of jobs wait, 10 s on average, runners 30% busy at the peak.')
+    const queue = calc.getByRole('group', { name: 'Queue', exact: true })
+    await expect(queue.locator('.cc-stats')).toHaveText('3 runners: 7.2% of jobs wait, 10 s on average, runners 30% busy at the peak.')
+
+    const machine = calc.getByRole('group', { name: 'Machine', exact: true })
+    await expect(machine.getByLabel('Machine preset')).toHaveValue('macMiniM6Base')
+    await expect(machine.getByLabel('Host OS')).toHaveValue('macos')
+    await expect(machine.getByLabel('CPU cores')).toHaveValue('12')
+    await expect(machine.getByLabel('RAM (GB)', { exact: true })).toHaveValue('16')
+    await expect(machine.getByLabel('SSD (GB)')).toHaveValue('256')
+    await expect(machine.getByLabel('Upfront price ($)')).toHaveValue('899')
+    await expect(machine.getByLabel('Finance term (months)')).toHaveValue('12')
+    await expect(machine.getByLabel('Reserved CPU')).toHaveValue('2')
+    await expect(machine.getByLabel('Reserved RAM (GB)')).toHaveValue('4')
+    await expect(machine.locator('.cc-note').first()).toHaveText('$899 upfront, about $75 a month over 12 months at 0% APR.')
+    await expect(machine.locator('.cc-note').nth(1)).toContainText('Apple list price. Source: Apple Mac mini store, checked December 22, 2026.')
+
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('linuxContainers')
+    await expect(setup.getByLabel('Apple container count')).toHaveValue('3')
+    await expect(setup.getByLabel('Apple container vCPU each')).toHaveValue('2')
+    await expect(setup.getByLabel('Apple container RAM each (GB)')).toHaveValue('4')
+    await expect(setup.getByLabel('Tart macOS VM count')).toHaveValue('0')
+    await expect(setup.getByLabel('Docker count')).toHaveValue('0')
+    await expect(setup.locator('.cc-room')).toHaveCount(4)
+    await expect(setup.locator('.cc-room').first()).toHaveText('No room at this size.')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 6 of 10 vCPU and 12 of 12 GB RAM.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Per machine: no macOS runners, 3 Linux runners.')
 
     // The runner select updates the OS toggle.
     await calc.getByLabel('Runner size').selectOption('macos-12')
@@ -93,46 +138,123 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(calc.locator('.cc-slider-head output')).toHaveText('500,000')
   })
 
-  test('machine choice resets its price and runners and updates the result', async ({ page }) => {
+  test('mixed 18-core setup shows the 3 vCPU overflow and the corrected setup fits', async ({ page }) => {
     await page.goto('/calculator')
     await hydrated(page)
     const calc = page.locator('form.cc')
+    const hero = calc.locator('.cc-hero')
+    const selfRow = hero.locator('.cc-bar-row').nth(2)
     await calc.locator('details.cc-custom summary').click()
-    const machine = calc.locator('select').nth(1)
-    await expect(machine).toHaveValue('macmini')
 
-    await machine.selectOption('linux')
-    await expect(calc.getByLabel('$ per machine a month')).toHaveValue('60')
-    await expect(calc.getByLabel('Runners per machine')).toHaveValue('3')
-    await expect(calc.locator('.cc-assume')).toHaveText(
-      'Assumes 5-minute jobs, short queues, and Linux computers at $60/month financed with 3 runners each. Change any of it under Customise.',
-    )
+    await calc.getByLabel('Setup preset').selectOption('mixed18')
+    const machine = calc.getByRole('group', { name: 'Machine', exact: true })
+    await expect(machine.getByLabel('Upfront price ($)')).toHaveValue('2899')
+    await expect(machine.getByLabel('Host OS')).toHaveValue('macos')
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
+    await expect(setup.getByLabel('Tart macOS VM count')).toHaveValue('2')
+    await expect(setup.getByLabel('Tart macOS VM vCPU each')).toHaveValue('6')
+    await expect(setup.getByLabel('Tart macOS VM RAM each (GB)')).toHaveValue('16')
+    await expect(setup.getByLabel('Tart macOS VM runners per VM')).toHaveValue('1')
+    await expect(setup.getByLabel('Apple container count')).toHaveValue('1')
+    await expect(setup.getByLabel('Apple container vCPU each')).toHaveValue('3')
+    await expect(setup.getByLabel('Apple container RAM each (GB)')).toHaveValue('16')
+    await expect(setup.getByLabel('Docker count')).toHaveValue('1')
+    await expect(setup.getByLabel('Docker vCPU each')).toHaveValue('1')
+    await expect(setup.getByLabel('Docker RAM each (GB)')).toHaveValue('2')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 16 of 16 vCPU and 50 of 60 GB RAM.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Per machine: 2 macOS runners, 2 Linux runners.')
+    await expect(setup.locator('.cc-room').first()).toHaveText('At the 2-VM macOS limit.')
+    await expect(hero).toHaveClass(/cc-neutral/)
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Hosted is cheaper by')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$403')
+    await expect(selfRow.locator('.cc-bar-name')).toHaveText('2 Mac minis of your own')
+    await expect(selfRow.locator('.cc-bar-value')).toHaveText('$483/mo')
+
+    // The user's original 6 vCPU Apple container is 19 vCPU in total: 3 over the 16 usable.
+    await setup.getByLabel('Apple container vCPU each').fill('6')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Does not fit: over by 3 vCPU. Uses 19 of 16 vCPU and 50 of 60 GB RAM.')
+    await expect(hero).toHaveClass(/cc-neutral/)
+    await expect(hero).toHaveClass(/cc-fit-error/)
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Setup does not fit')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('Over by 3 vCPU')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('Reduce a runner size, the runner count, or pick a bigger machine under Customise.')
+    await expect(selfRow.locator('.cc-bar-name')).toHaveText('Your own machines')
+    await expect(selfRow.locator('.cc-bar-value')).toHaveText('–')
+
+    await setup.getByLabel('Apple container vCPU each').fill('3')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 16 of 16 vCPU and 50 of 60 GB RAM.')
+    await expect(selfRow.locator('.cc-bar-value')).toHaveText('$483/mo')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Hosted is cheaper by')
+  })
+
+  test('a Linux mini PC needs Docker rows and then updates the result', async ({ page }) => {
+    await page.goto('/calculator')
+    await hydrated(page)
+    const calc = page.locator('form.cc')
     const hero = calc.locator('.cc-hero')
     const rows = hero.locator('.cc-bar-row')
-    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
-    await expect(hero.locator('.cc-hero-value output')).toHaveText('$20')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('$240 a year, 25% off your CI bill.')
-    await expect(hero).not.toHaveClass(/cc-neutral/)
-    await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted Linux')
-    await expect(rows.nth(0).locator('.cc-bar-value')).toHaveText('$120/mo')
-    await expect(rows.nth(1).locator('.cc-bar-name')).toHaveText('Blacksmith Linux')
-    await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$80/mo')
-    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Linux computer of your own')
-    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$60/mo')
+    await calc.locator('details.cc-custom summary').click()
+    const machine = calc.getByRole('group', { name: 'Machine', exact: true })
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
 
-    await machine.selectOption('macmini')
-    await expect(calc.getByLabel('$ per machine a month')).toHaveValue('75')
-    await expect(calc.getByLabel('Runners per machine')).toHaveValue('3')
-    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Mac mini of your own')
-    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
-    await expect(hero).not.toHaveClass(/cc-neutral/)
+    await machine.getByLabel('Machine preset').selectOption('linuxMs01')
+    await expect(machine.getByLabel('Host OS')).toHaveValue('linux')
+    await expect(machine.getByLabel('Upfront price ($)')).toHaveValue('775')
+    await expect(machine.getByLabel('CPU cores')).toHaveValue('12')
+    await expect(machine.getByLabel('RAM (GB)', { exact: true })).toHaveValue('32')
+    await expect(machine.getByLabel('SSD (GB)')).toHaveValue('1024')
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('custom')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Does not fit: Apple container needs a Mac host. Uses 6 of 10 vCPU and 12 of 28 GB RAM.')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('Setup does not fit')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('Linux host: Docker only')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('Tart VMs and Apple container need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('–')
 
-    // A higher monthly price turns the result into the neutral "Hosted is cheaper by" state.
-    await calc.getByLabel('$ per machine a month').fill('160')
+    await setup.getByLabel('Apple container count').fill('0')
+    await setup.getByLabel('Docker count').fill('5')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 10 of 10 vCPU and 20 of 28 GB RAM.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Per machine: no macOS runners, 5 Linux runners.')
+    await expect(setup.getByRole('group', { name: 'Tart Linux VM', exact: true }).locator('.cc-room')).toHaveText('Not supported on a Linux host.')
+    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Linux mini PC of your own')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$65/mo')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$15')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('$185 a year, 19% off your CI bill.')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Linux mini PCs at $65/month over 12 months (0% APR), with 5 runners per machine. Change any of it under Customise.',
+    )
+  })
+
+  test('machine preset and upfront price edit the machine and turn the result neutral', async ({ page }) => {
+    await page.goto('/calculator')
+    await hydrated(page)
+    const calc = page.locator('form.cc')
+    const hero = calc.locator('.cc-hero')
+    const rows = hero.locator('.cc-bar-row')
+    await calc.locator('details.cc-custom summary').click()
+    const machine = calc.getByRole('group', { name: 'Machine', exact: true })
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
+
+    await machine.getByLabel('Machine preset').selectOption('macMiniM6_32')
+    await expect(machine.getByLabel('Upfront price ($)')).toHaveValue('1799')
+    await expect(machine.getByLabel('CPU cores')).toHaveValue('12')
+    await expect(machine.getByLabel('RAM (GB)', { exact: true })).toHaveValue('32')
+    await expect(machine.getByLabel('SSD (GB)')).toHaveValue('1024')
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('custom')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 6 of 10 vCPU and 12 of 28 GB RAM.')
+    await expect(setup.getByRole('group', { name: 'Tart macOS VM', exact: true }).locator('.cc-room')).toHaveText('Room for 1 more VM (1 runner).')
+    await expect(setup.getByRole('group', { name: 'Apple container', exact: true }).locator('.cc-room')).toHaveText('Room for 2 more at this size.')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Mac minis at $150/month over 12 months (0% APR), with 3 runners per machine. Change any of it under Customise.',
+    )
+
+    // Paying $1,920 upfront over 12 months is $160 a month: hosted CI is cheaper by $80.
+    await machine.getByLabel('Upfront price ($)').fill('1920')
     await expect(hero.locator('.cc-hero-label')).toHaveText('Hosted is cheaper by')
     await expect(hero.locator('.cc-hero-value output')).toHaveText('$80')
     await expect(hero.locator('.cc-hero-line')).toHaveText('at these inputs.')
     await expect(hero).toHaveClass(/cc-neutral/)
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$160/mo')
   })
 
   test('invalid inputs show the check message and never zero runners at 100% saving', async ({ page }) => {
@@ -142,12 +264,13 @@ test.describe('CI cost calculator (/calculator)', () => {
     await calc.locator('details.cc-custom summary').click()
     const hero = calc.locator('.cc-hero')
     const rows = hero.locator('.cc-bar-row')
+    const queue = calc.getByRole('group', { name: 'Queue', exact: true })
     const message = 'Check Customise: job length, busy days and hours, and both queue targets must be above 0.'
 
     await calc.getByLabel('Average job (min)').fill('0')
     await expect(hero.locator('.cc-hero-line')).toHaveText(message)
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('–')
-    await expect(calc.locator('.cc-stats')).toHaveText('')
+    await expect(queue.locator('.cc-stats')).toHaveText('')
     await expect(hero).not.toContainText('0 runners')
     await expect(hero).not.toContainText('100%')
 

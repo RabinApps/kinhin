@@ -2,7 +2,7 @@
 // so src/lib/ci-cost.test.ts can check them under node --test.
 
 /**
- * One place for every price, machine and default. Each value is an assumption
+ * One place for every hosted price, runner and default. Each value is an assumption
  * to confirm: change it here and the page and its tests follow.
  */
 export const SETTINGS = {
@@ -69,15 +69,6 @@ export const SETTINGS = {
     // Assumption to confirm: $0.102 per minute.
     'macos-m2pro': { label: 'macOS, 5-core M2 Pro', perMinute: 0.102 },
   },
-  // Assumption to confirm: each machine's monthly price in USD and how many runners it hosts.
-  machines: {
-    // Assumption to confirm: a financed Mac mini costs $75 a month and runs 3 runners.
-    macmini: { label: 'Mac mini, financed', monthly: 75, runners: 3 },
-    // Assumption to confirm: a Linux desktop or mini PC (8 cores, 32 GB RAM, 1 TB SSD) costs about $720,
-    // financed over 12 months at 0% APR (about $60 a month; similar 32 GB/1 TB boxes list for $530-$880 in December 2026),
-    // and runs 3 runners (for example three Docker containers of 2 CPU / 4 GB).
-    linux: { label: 'Linux computer, financed', monthly: 60, runners: 3 },
-  },
   // Assumption to confirm: the simple view's defaults (queue targets are percentages in the UI).
   defaults: {
     // Assumption to confirm: 10,000 CI minutes a month.
@@ -98,8 +89,6 @@ export const SETTINGS = {
     maxWaitProb: 10,
     // Assumption to confirm: mean wait is at most 1 minute.
     maxMeanWait: 1,
-    // Assumption to confirm: Mac minis are the default machine.
-    machine: 'macmini',
   },
   // Assumption to confirm: the queue targets the presets use (percent and minutes).
   presetQueue: {
@@ -108,7 +97,7 @@ export const SETTINGS = {
     // Assumption to confirm: mean wait is at most 1 minute.
     maxMeanWait: 1,
   },
-  // Assumption to confirm: one-click scenarios; busyShare is a percentage and machine is a key in machines.
+  // Assumption to confirm: one-click hosted scenarios; busyShare is a percentage.
   presets: {
     smallTeam: {
       // Assumption to confirm: a small team's label.
@@ -127,8 +116,6 @@ export const SETTINGS = {
       busyShare: 80,
       // Assumption to confirm: the busiest hour is 1.5× the average.
       peakFactor: 1.5,
-      // Assumption to confirm: Mac minis.
-      machine: 'macmini',
     },
     agentHeavy: {
       // Assumption to confirm: an agent-heavy fleet's label.
@@ -147,8 +134,6 @@ export const SETTINGS = {
       busyShare: 100,
       // Assumption to confirm: the busiest hour is 2.25× the average.
       peakFactor: 2.25,
-      // Assumption to confirm: Mac minis.
-      machine: 'macmini',
     },
     macos: {
       // Assumption to confirm: a macOS build fleet's label.
@@ -167,8 +152,6 @@ export const SETTINGS = {
       busyShare: 80,
       // Assumption to confirm: the busiest hour is 1.5× the average.
       peakFactor: 1.5,
-      // Assumption to confirm: Mac minis.
-      machine: 'macmini',
     },
   },
   // Assumption to confirm: which preset the page names as the default.
@@ -194,7 +177,6 @@ export const SETTINGS = {
 } as const
 
 export type RunnerID = keyof typeof SETTINGS.runners
-export type MachineID = keyof typeof SETTINGS.machines
 export type Os = keyof typeof SETTINGS.osRunners
 export type PresetID = keyof typeof SETTINGS.presets
 
@@ -232,8 +214,6 @@ export interface ScenarioInput {
   peakFactor: number
   maxWaitProb: number
   maxMeanWait: number
-  machineMonthly: number
-  runnersPerMachine: number
 }
 
 export interface ScenarioResult {
@@ -245,9 +225,6 @@ export interface ScenarioResult {
   arrivals: number
   sizing: Sizing | null
   invalid: boolean
-  machines?: number
-  selfHosted?: number
-  savings?: number
 }
 
 /**
@@ -316,12 +293,6 @@ export function sizeRunners({ arrivalsPerMinute, durationMinutes, maxWaitProb, m
   return null
 }
 
-/** Machines and monthly cost for a number of runners. */
-export function selfHostedCost({ runners, runnersPerMachine, machineMonthly }: { runners: number; runnersPerMachine: number; machineMonthly: number }): { machines: number; monthly: number } {
-  const machines = runners > 0 ? Math.ceil(runners / Math.max(1, Math.floor(runnersPerMachine))) : 0
-  return { machines, monthly: machines * machineMonthly }
-}
-
 /**
  * The whole calculation for one set of inputs. jobsPerMonth null means "auto":
  * minutes ÷ duration. Shares and probabilities are fractions.
@@ -354,18 +325,12 @@ export function scenario(input: ScenarioInput): ScenarioResult {
     maxMeanWait: input.maxMeanWait,
   })
   if (!sizing) return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing: null, invalid: false }
-  const { machines, monthly } = selfHostedCost({
-    runners: sizing.runners,
-    runnersPerMachine: input.runnersPerMachine,
-    machineMonthly: input.machineMonthly,
-  })
-  return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing, invalid: false, machines, selfHosted: monthly, savings: bestHosted - monthly }
+  return { rate, hosted, blacksmith, bestHosted, jobs, arrivals, sizing, invalid: false }
 }
 
-/** The scenario a preset describes, with the preset queue targets and its machine. */
+/** The hosted scenario a preset describes, with the preset queue targets. */
 export function presetScenario(id: PresetID): ScenarioResult {
   const p = SETTINGS.presets[id]
-  const m = SETTINGS.machines[p.machine]
   return scenario({
     minutes: p.minutes,
     runner: p.runner,
@@ -376,8 +341,6 @@ export function presetScenario(id: PresetID): ScenarioResult {
     peakFactor: p.peakFactor,
     maxWaitProb: SETTINGS.presetQueue.maxWaitProb / 100,
     maxMeanWait: SETTINGS.presetQueue.maxMeanWait,
-    machineMonthly: m.monthly,
-    runnersPerMachine: m.runners,
   })
 }
 
