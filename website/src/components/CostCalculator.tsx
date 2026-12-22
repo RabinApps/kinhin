@@ -46,7 +46,7 @@ function fitProblemLine(fit: FitResult): string {
   if (fit.overCpu > 0 || fit.overRamGb > 0) return 'Reduce a runner size, the runner count, or pick a bigger machine under Customise.'
   if (fit.macosVms > fit.macosVmCap) return `Apple allows ${fit.macosVmCap} macOS Tart VMs per Mac. Lower the VM count under Customise.`
   if (fit.dockerSlots > fit.dockerSlotCap) return `Docker allows ${fit.dockerSlotCap} slots per machine (docker.max_slots). Lower the count under Customise.`
-  if (fit.incompatible.length > 0) return 'Tart VMs and Apple container need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.'
+  if (fit.incompatible.length > 0) return 'Tart VMs and Apple containers need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.'
   return 'Fix the runner setup under Customise.'
 }
 
@@ -144,8 +144,8 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
         ? s.plan.reason === 'windows'
           ? 'Windows needs hosted runners. Kinhin runs macOS and Linux CI only.'
           : form.os === 'macos'
-            ? 'This setup has no macOS Tart VMs. Add one under Customise.'
-            : 'This setup has no Linux runners. Add one under Customise.'
+            ? 'This setup has no macOS runners. Under Customise, set Setup preset to macOS only.'
+            : 'This setup has no Linux runners. Under Customise, set Setup preset to Linux containers.'
         : savings >= 0
           ? `${usd(savings * 12)} a year${s.bestHosted > 0 ? `, ${pct(savings / s.bestHosted)} off your CI bill` : ''}.`
           : 'at these inputs.'
@@ -157,8 +157,8 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
 
   const months = s.financeMonths
   const hostPlural = form.hostOs === 'macos' ? 'Mac minis' : 'Linux mini PCs'
-  const runnerPhrase = s.plan.runnersPerMachine > 0 ? `, with ${plural(s.plan.runnersPerMachine, 'runner', 'runners')} per machine` : ''
-  const assume = `Assumes ${duration}-minute jobs, short queues, and ${hostPlural} at ${usd(s.hostMonthly)}/month over ${months} months (0% APR)${runnerPhrase}. Change any of it under Customise.`
+  const runnerPhrase = available && s.plan.runnersPerMachine > 0 ? `, with ${plural(s.plan.runnersPerMachine, 'runner', 'runners')} per machine` : ''
+  const assume = `Assumes ${duration}-minute jobs, short queues, and ${hostPlural} at ${usd(s.hostMonthly)}/month over ${plural(months, 'month', 'months')} (0% APR)${runnerPhrase}. Change any of it under Customise.`
 
   const stats = s.sizing
     ? `${plural(s.sizing.runners, 'runner', 'runners')}: ${pct(s.sizing.waitProb)} of jobs wait, ${mins(s.sizing.meanWait)} on average, runners ${pct(s.sizing.utilisation)} busy at the peak.`

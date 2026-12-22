@@ -15,7 +15,7 @@ import {
   type RuntimeID,
   type SetupPresetID,
 } from '../lib/ci-cost-machines'
-import { hostPresetPatch, osOf, setupPresetPatch, type FormState, type RunnerForm } from '../lib/ci-cost-form'
+import { hostOsPatch, hostPresetPatch, osOf, setupPresetPatch, type FormState, type RunnerForm } from '../lib/ci-cost-form'
 import { dateLabel, int, num, plural, usd } from '../lib/ci-cost-format'
 
 function runtimeHint(runtime: RuntimeID, hostOs: HostOS): string {
@@ -23,6 +23,12 @@ function runtimeHint(runtime: RuntimeID, hostOs: HostOS): string {
   return hostOs === 'macos'
     ? 'Linux containers. On a Mac, set isolation: shared. Up to 8 slots.'
     : 'Linux containers on this host. Up to 8 slots (docker.max_slots).'
+}
+
+function clampInt(value: string, min: number, max?: number): string {
+  let v = Math.max(min, Math.floor(num(value)))
+  if (max !== undefined) v = Math.min(max, v)
+  return String(v)
 }
 
 function roomLabel(runtime: RuntimeID, room: number, fit: FitResult, form: FormState): string {
@@ -36,7 +42,8 @@ function roomLabel(runtime: RuntimeID, room: number, fit: FitResult, form: FormS
     const rpv = Math.min(MACHINE_SETTINGS.runnersPerVmMax, Math.max(1, Math.floor(num(form.runners[runtime].runnersPerVm))))
     return `Room for ${int(room)} more ${room === 1 ? 'VM' : 'VMs'} (${plural(room * rpv, 'runner', 'runners')}).`
   }
-  return `Room for ${int(room)} more at this size.`
+  const unit = runtime === 'tart-linux' ? ['VM', 'VMs'] : runtime === 'appleContainer' ? ['container', 'containers'] : ['Docker slot', 'Docker slots']
+  return `Room for ${int(room)} more ${room === 1 ? unit[0] : unit[1]}.`
 }
 
 function fitStatus(fit: FitResult): string {
@@ -60,7 +67,7 @@ function fitStatus(fit: FitResult): string {
 function runnerStatus(fit: FitResult): string {
   const mac = fit.runners.macos > 0 ? plural(fit.runners.macos, 'macOS runner', 'macOS runners') : 'no macOS runners'
   const lin = fit.runners.linux > 0 ? plural(fit.runners.linux, 'Linux runner', 'Linux runners') : 'no Linux runners'
-  return `Per machine: ${mac}, ${lin}.`
+  return `${fit.valid ? 'Per machine' : 'Configured'}: ${mac}, ${lin}.`
 }
 
 /** The collapsed Customise panel, loaded only when it is opened. */
@@ -82,6 +89,18 @@ export function CostCalculatorCustomise({
       setupPreset: 'custom',
       runners: { ...form.runners, [runtime]: { ...form.runners[runtime], [key]: value } },
     })
+  }
+  const blurRunner = (runtime: RuntimeID, key: keyof RunnerForm, value: string) => {
+    const def = RUNTIMES[runtime]
+    const next =
+      key === 'count'
+        ? clampInt(value, 0)
+        : key === 'vcpu'
+          ? clampInt(value, 1)
+          : key === 'ramGb'
+            ? clampInt(value, def.minRamGb)
+            : clampInt(value, 1, MACHINE_SETTINGS.runnersPerVmMax)
+    if (next !== form.runners[runtime][key]) patchRunner(runtime, key, next)
   }
 
   const host = form.hostPreset === 'custom' ? null : hostPreset(form.hostPreset)
@@ -174,7 +193,7 @@ export function CostCalculatorCustomise({
           Machine preset
           <select
             value={form.hostPreset}
-            onChange={(e) => onChange(hostPresetPatch(e.target.value as HostPresetID | 'custom'))}
+            onChange={(e) => onChange(hostPresetPatch(e.target.value as HostPresetID | 'custom', form))}
           >
             <option value="custom">Custom machine</option>
             <optgroup label="Mac mini">
@@ -196,44 +215,124 @@ export function CostCalculatorCustomise({
         <div className="cc-pair">
           <label>
             Host OS
-            <select value={form.hostOs} onChange={(e) => setHost({ hostOs: e.target.value as HostOS })}>
+            <select value={form.hostOs} onChange={(e) => onChange(hostOsPatch(e.target.value as HostOS, form))}>
               <option value="macos">macOS</option>
               <option value="linux">Linux</option>
             </select>
           </label>
           <label>
             Upfront price ($)
-            <input type="number" inputMode="decimal" min="0" step="10" value={form.upfront} onChange={(e) => setHost({ upfront: e.target.value })} />
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="1"
+              value={form.upfront}
+              onChange={(e) => setHost({ upfront: e.target.value })}
+              onBlur={(e) => {
+                const next = String(Math.max(0, num(e.target.value)))
+                if (next !== form.upfront) setHost({ upfront: next })
+              }}
+            />
           </label>
         </div>
         <div className="cc-triple">
           <label>
             CPU cores
-            <input type="number" inputMode="numeric" min="1" step="1" value={form.hostCpu} onChange={(e) => setHost({ hostCpu: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={form.hostCpu}
+              onChange={(e) => setHost({ hostCpu: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 1)
+                if (next !== form.hostCpu) setHost({ hostCpu: next })
+              }}
+            />
           </label>
           <label>
             RAM (GB)
-            <input type="number" inputMode="numeric" min="1" step="1" value={form.hostRamGb} onChange={(e) => setHost({ hostRamGb: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={form.hostRamGb}
+              onChange={(e) => setHost({ hostRamGb: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 1)
+                if (next !== form.hostRamGb) setHost({ hostRamGb: next })
+              }}
+            />
           </label>
           <label>
             SSD (GB)
-            <input type="number" inputMode="numeric" min="1" step="1" value={form.hostStorageGb} onChange={(e) => setHost({ hostStorageGb: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={form.hostStorageGb}
+              onChange={(e) => setHost({ hostStorageGb: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 1)
+                if (next !== form.hostStorageGb) setHost({ hostStorageGb: next })
+              }}
+            />
           </label>
         </div>
         <div className="cc-triple">
           <label>
             Finance term (months)
-            <input type="number" inputMode="numeric" min="1" step="1" value={form.financeMonths} onChange={(e) => setReserve({ financeMonths: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={form.financeMonths}
+              onChange={(e) => onChange({ financeMonths: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 1)
+                if (next !== form.financeMonths) onChange({ financeMonths: next })
+              }}
+            />
           </label>
           <label>
             Reserved CPU
-            <input type="number" inputMode="numeric" min="0" step="1" value={form.reserveCpu} onChange={(e) => setReserve({ reserveCpu: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              value={form.reserveCpu}
+              onChange={(e) => setReserve({ reserveCpu: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 0)
+                if (next !== form.reserveCpu) setReserve({ reserveCpu: next })
+              }}
+            />
           </label>
           <label>
             Reserved RAM (GB)
-            <input type="number" inputMode="numeric" min="0" step="1" value={form.reserveRamGb} onChange={(e) => setReserve({ reserveRamGb: e.target.value })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              value={form.reserveRamGb}
+              onChange={(e) => setReserve({ reserveRamGb: e.target.value })}
+              onBlur={(e) => {
+                const next = clampInt(e.target.value, 0)
+                if (next !== form.reserveRamGb) setReserve({ reserveRamGb: next })
+              }}
+            />
           </label>
         </div>
+        <p className="cc-note">
+          {`Reserved CPU and RAM stay free for the host. Runners can use ${int(fit.usableCpu)} vCPU and ${int(fit.usableRamGb)} GB of RAM.`}
+        </p>
         <p className="cc-note">
           {`${usd(num(form.upfront))} upfront, about ${usd(monthly)} a month over ${plural(months, 'month', 'months')} at 0% APR.`}
         </p>
@@ -253,7 +352,7 @@ export function CostCalculatorCustomise({
       <fieldset className="cc-wide">
         <legend>Runner setup</legend>
         <label>
-          Setup preset
+          Setup preset (also sets machine and job OS)
           <select
             value={form.setupPreset}
             onChange={(e) => onChange(setupPresetPatch(e.target.value as SetupPresetID | 'custom', form.os))}
@@ -290,6 +389,7 @@ export function CostCalculatorCustomise({
                       aria-label={`${def.label} count`}
                       value={row.count}
                       onChange={(e) => patchRunner(runtime, 'count', e.target.value)}
+                      onBlur={(e) => blurRunner(runtime, 'count', e.target.value)}
                     />
                   </label>
                   <label>
@@ -302,6 +402,7 @@ export function CostCalculatorCustomise({
                       aria-label={`${def.label} vCPU each`}
                       value={row.vcpu}
                       onChange={(e) => patchRunner(runtime, 'vcpu', e.target.value)}
+                      onBlur={(e) => blurRunner(runtime, 'vcpu', e.target.value)}
                     />
                   </label>
                   <label>
@@ -314,6 +415,7 @@ export function CostCalculatorCustomise({
                       aria-label={`${def.label} RAM each (GB)`}
                       value={row.ramGb}
                       onChange={(e) => patchRunner(runtime, 'ramGb', e.target.value)}
+                      onBlur={(e) => blurRunner(runtime, 'ramGb', e.target.value)}
                     />
                   </label>
                   {runtime === 'tart-macos' && (
@@ -328,6 +430,7 @@ export function CostCalculatorCustomise({
                         aria-label={`${def.label} runners per VM`}
                         value={row.runnersPerVm}
                         onChange={(e) => patchRunner(runtime, 'runnersPerVm', e.target.value)}
+                        onBlur={(e) => blurRunner(runtime, 'runnersPerVm', e.target.value)}
                       />
                     </label>
                   )}

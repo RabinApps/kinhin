@@ -72,7 +72,7 @@ function ccRunRow(fs, y, w, name, hint, fields, room, first) {
 }
 function ccOpenCustomise(parent, x, y, w) {
   const gap = 20, pad = 18, iw = w - 2 * pad, col = (iw - gap) / 2;
-  const h = 1206, p = panel(parent, "Customise open", x, y, w, h, { r: 12 });
+  const h = 1230, p = panel(parent, "Customise open", x, y, w, h, { r: 12 });
   const v = figma.createVector(); v.name = "Disclosure triangle"; v.vectorPaths = [{ windingRule: "NONZERO", data: "M 0 0 L 7 9 L 14 0 Z" }];
   v.fills = [P(K.tx)]; v.strokes = []; p.appendChild(v); v.x = 19; v.y = 22;
   text(p, "Customise", 38, 14, { size: 16, weight: 500, color: K.tx, lh: 25.6 });
@@ -96,7 +96,7 @@ function ccOpenCustomise(parent, x, y, w) {
   ccField(queue, "% of jobs that wait, max", "10", 14, 38, jw, true);
   ccField(queue, "Mean wait, max (min)", "1", 14 + jw + 12, 38, jw, true);
   text(queue, "3 runners: 7.2% of jobs wait, 10 s on average, runners 30% busy at the peak.", 14, 104, { size: 10.5, color: K.mut, lh: 15, w: col - 28 });
-  const machine = ccFieldset(p, "Machine", pad + col + gap, y2, col, 380);
+  const machine = ccFieldset(p, "Machine", pad + col + gap, y2, col, 404);
   const mw = col - 28, third = (mw - 24) / 3;
   ccField(machine, "Machine preset", "Mac mini M6, 12-core, 16 GB / 256 GB", 14, 38, mw);
   ccField(machine, "Host OS", "macOS", 14, 100, jw);
@@ -107,19 +107,20 @@ function ccOpenCustomise(parent, x, y, w) {
   ccField(machine, "Finance term (months)", "12", 14, 224, third, true, 10.5);
   ccField(machine, "Reserved CPU", "2", 14 + third + 12, 224, third, true, 10.5);
   ccField(machine, "Reserved RAM (GB)", "4", 14 + 2 * (third + 12), 224, third, true, 10.5);
-  text(machine, "$899 upfront, about $75 a month over 12 months at 0% APR.", 14, 294, { size: 11.5, color: K.mut, lh: 17 });
-  rich(machine, "Apple list price from [Apple Mac mini store], checked December 22, 2026.", 14, 316, { size: 11.5, color: K.mut, lh: 17, w: mw });
+  rich(machine, "Reserved CPU and RAM stay free for the host. Runners can use 10 vCPU and 12 GB of RAM.", 14, 292, { size: 11.5, color: K.mut, lh: 17, w: mw });
+  text(machine, "$899 upfront, about $75 a month over 12 months at 0% APR.", 14, 334, { size: 11.5, color: K.mut, lh: 17 });
+  rich(machine, "Apple list price. Source: [Apple Mac mini store], checked December 22, 2026.", 14, 356, { size: 11.5, color: K.mut, lh: 17, w: mw });
 
   // Row 3: Runner setup and capacity
-  const y3 = y2 + 380 + gap;
+  const y3 = y2 + 404 + gap;
   const setup = ccFieldset(p, "Runner setup", pad, y3, iw, 464);
   const sw = iw - 28;
-  ccField(setup, "Setup preset", "Linux containers", 14, 38, sw);
+  ccField(setup, "Setup preset (also sets machine and job OS)", "Linux containers", 14, 38, sw);
   const rmY = 104;
-  ccRunRow(setup, rmY, iw, "Tart macOS VM", "macOS jobs only. Up to 2 VMs per Mac.", [["COUNT", "0"], ["VCPU", "4"], ["RAM GB", "8"], ["RUNNERS/VM", "1"]], "No room at this size.", true);
+  ccRunRow(setup, rmY, iw, "Tart macOS VM", "macOS jobs only. Up to 2 VMs per Mac, and up to 8 runners per VM.", [["COUNT", "0"], ["VCPU", "4"], ["RAM GB", "8"], ["RUNNERS/VM", "1"]], "No room at this size.", true);
   ccRunRow(setup, rmY + 58, iw, "Tart Linux VM", "Linux VM on Tart. One runner per VM.", [["COUNT", "0"], ["VCPU", "4"], ["RAM GB", "8"]], "No room at this size.", false);
   ccRunRow(setup, rmY + 116, iw, "Apple container", "Linux containers on a Mac. At least 2 GB RAM.", [["COUNT", "3"], ["VCPU", "2"], ["RAM GB", "4"]], "No room at this size.", false);
-  ccRunRow(setup, rmY + 174, iw, "Docker", "On a Mac, set isolation: shared. Up to 8 slots.", [["COUNT", "0"], ["VCPU", "2"], ["RAM GB", "4"]], "No room at this size.", false);
+  ccRunRow(setup, rmY + 174, iw, "Docker", "Linux containers. On a Mac, set isolation: shared. Up to 8 slots.", [["COUNT", "0"], ["VCPU", "2"], ["RAM GB", "4"]], "No room at this size.", false);
   const fit = frame(setup, "Capacity summary", 14, 346, sw, 58, { r: 8, fill: P(K.bg), stroke: BORDER() });
   text(fit, "Fits. Uses 6 of 10 vCPU and 12 of 12 GB RAM.", 12, 10, { size: 12.5, weight: 500, color: K.tx });
   mono(fit, "Per machine: no macOS runners, 3 Linux runners.", 12, 31, { size: 11, color: K.mut });
@@ -188,7 +189,7 @@ function calculator(themeName, mode, open) {
     ccDisclosure(f, "Customise", x, customY, cw);
   }
   const fineY = panelBottom + 24;
-  const fine = rich(f, "GitHub list prices from [Actions runner pricing], checked December 15, 2026, and Blacksmith list prices from [Blacksmith pricing], checked December 21, 2026. Both are before included usage, such as Blacksmith's 3,000 free minutes a month. Apple prices from [Apple Mac mini store], checked December 22, 2026, and Linux mini PC prices are examples from [Minisforum MS-01 SE], [GMKtec K8 Plus] and [Minisforum UM890 Pro], checked December 22, 2026; they change often. Machines only, not power or your time. Financing assumes 12 months at 0% APR. Nothing you enter leaves this page. Check the source links before you rely on the number.", x, fineY, { size: 13.5, color: K.mut, lh: 20.925, w: cw });
+  const fine = rich(f, "GitHub list prices from [Actions runner pricing], checked December 15, 2026, and Blacksmith list prices from [Blacksmith pricing], checked December 21, 2026. Both are before included usage, such as Blacksmith's 3,000 free minutes a month. Apple prices from [Apple Mac mini store], checked December 22, 2026, and Linux mini PC prices are examples from [Minisforum MS-01 SE], [GMKtec K8 Plus] and [Minisforum UM890 Pro], checked December 22, 2026; they change often. Machines only, not power or your time. Financing assumes 0% APR. Nothing you enter leaves this page. Check the source links before you rely on the number.", x, fineY, { size: 13.5, color: K.mut, lh: 20.925, w: cw });
   const howY = fineY + fine.height + 24;
   ccDisclosure(f, "How we calculate this", x, howY, cw);
   const footerY = howY + 248;

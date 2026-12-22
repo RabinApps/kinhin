@@ -86,10 +86,28 @@ export function rowsForm(rows: RunnerRow[]): RunnersForm {
   return form
 }
 
-export function hostPresetPatch(id: HostPresetID | 'custom'): Partial<FormState> {
+/** Move active Apple containers to Docker slots when Docker is empty and the host is Linux. */
+export function moveAppleContainersToDocker(runners: RunnersForm): RunnersForm {
+  const apple = runners.appleContainer
+  const docker = runners.docker
+  if (Math.floor(num(apple.count)) <= 0 || Math.floor(num(docker.count)) > 0) return runners
+  return {
+    ...runners,
+    appleContainer: { ...apple, count: '0' },
+    docker: { ...docker, count: apple.count, vcpu: apple.vcpu, ramGb: apple.ramGb, runnersPerVm: '1' },
+  }
+}
+
+export function hostOsPatch(hostOs: HostOS, current: FormState): Partial<FormState> {
+  const patch: Partial<FormState> = { hostOs, hostPreset: 'custom', setupPreset: 'custom' }
+  if (hostOs === 'linux' && current.hostOs !== 'linux') patch.runners = moveAppleContainersToDocker(current.runners)
+  return patch
+}
+
+export function hostPresetPatch(id: HostPresetID | 'custom', current?: FormState): Partial<FormState> {
   if (id === 'custom') return { hostPreset: 'custom', setupPreset: 'custom' }
   const preset = hostPreset(id)
-  return {
+  const patch: Partial<FormState> = {
     setupPreset: 'custom',
     hostPreset: preset.id,
     hostOs: preset.os,
@@ -98,6 +116,8 @@ export function hostPresetPatch(id: HostPresetID | 'custom'): Partial<FormState>
     hostStorageGb: String(preset.storageGb),
     upfront: String(preset.upfront),
   }
+  if (current && preset.os === 'linux') patch.runners = moveAppleContainersToDocker(current.runners)
+  return patch
 }
 
 export function setupPresetPatch(id: SetupPresetID | 'custom', currentOs: Os = 'linux'): Partial<FormState> {
@@ -113,6 +133,8 @@ export function setupPresetPatch(id: SetupPresetID | 'custom', currentOs: Os = '
     hostRamGb: String(host.ramGb),
     hostStorageGb: String(host.storageGb),
     upfront: String(host.upfront),
+    reserveCpu: String(MACHINE_SETTINGS.defaultReserve.cpu),
+    reserveRamGb: String(MACHINE_SETTINGS.defaultReserve.ramGb),
     runners: rowsForm(preset.rows),
     os,
     runner: SETTINGS.osRunners[os],

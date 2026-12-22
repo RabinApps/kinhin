@@ -25,7 +25,7 @@ export const RUNTIMES: Record<RuntimeID, RuntimeDef> = {
     minRamGb: 2,
     defaultVcpu: 4,
     defaultRamGb: 8,
-    hint: 'macOS jobs only. Up to 2 VMs per Mac.',
+    hint: 'macOS jobs only. Up to 2 VMs per Mac, and up to 8 runners per VM.',
   },
   'tart-linux': {
     label: 'Tart Linux VM',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SETTINGS } from './ci-cost.ts'
-import { hostPresetPatch, initialForm, scenarioFromForm, setupInputFromForm, setupPresetPatch } from './ci-cost-form.ts'
+import { hostOsPatch, hostPresetPatch, initialForm, scenarioFromForm, setupInputFromForm, setupPresetPatch } from './ci-cost-form.ts'
 import {
   DEFAULT_SETUP_PRESET,
   defaultRunnerRow,
@@ -359,7 +359,7 @@ test('default form uses the M6 16 GB Mac mini, three Apple containers and $899 o
 
 test('host and setup preset patches update the form and reset to custom', () => {
   const form = initialForm()
-  const linux = { ...form, ...hostPresetPatch('linuxMs01') }
+  const linux = { ...form, ...hostPresetPatch('linuxMs01', form) }
   assert.equal(linux.hostPreset, 'linuxMs01')
   assert.equal(linux.setupPreset, 'custom')
   assert.equal(linux.hostOs, 'linux')
@@ -376,28 +376,64 @@ test('host and setup preset patches update the form and reset to custom', () => 
   assert.equal(setupPresetPatch('mixed', 'windows').os, 'linux')
 })
 
-test('a Linux mini PC needs Docker rows; Mac runner rows are marked incompatible', () => {
-  let form = { ...initialForm(), ...hostPresetPatch('linuxMs01') }
-  let result = scenarioFromForm(form)
-  assert.equal(result.fit.valid, false)
-  assert.deepEqual(result.fit.incompatible, ['appleContainer'])
-  assert.equal(result.plan.reason, 'not-fit')
+test('setup presets reset the host reserve so their capacity claims always hold', () => {
+  const changed = { ...initialForm(), reserveCpu: '8', reserveRamGb: '24', financeMonths: '3' }
+  const form = { ...changed, ...setupPresetPatch('mixed18', changed.os) }
+  assert.equal(form.reserveCpu, '2')
+  assert.equal(form.reserveRamGb, '4')
+  assert.equal(form.financeMonths, '3')
+  const result = scenarioFromForm(form)
+  assert.equal(result.fit.valid, true)
+  assert.equal(result.fit.usedCpu, 16)
+  assert.equal(result.fit.usedRamGb, 50)
+})
 
+test('choosing a Linux host moves active Apple containers to Docker slots', () => {
+  const form = initialForm()
+  for (const [patch, upfront] of [[hostPresetPatch('linuxMs01', form), 775], [hostOsPatch('linux', form), 899]] as const) {
+    const linux = { ...form, ...patch }
+    assert.equal(linux.hostOs, 'linux')
+    assert.equal(linux.runners.appleContainer.count, '0')
+    assert.equal(linux.runners.docker.count, '3')
+    assert.equal(linux.runners.docker.vcpu, '2')
+    assert.equal(linux.runners.docker.ramGb, '4')
+    const result = scenarioFromForm(linux)
+    assert.equal(result.fit.valid, true)
+    assert.equal(result.fit.incompatible.length, 0)
+    assert.equal(result.fit.runners.linux, 3)
+    assert.equal(result.plan.available, true)
+    assert.equal(result.plan.runnersPerMachine, 3)
+    assert.equal(result.plan.machines, 1)
+    close(result.plan.monthly, upfront / 12)
+  }
+
+  // Existing Docker rows stay untouched so a mixed shape is not silently merged.
+  const withDocker = {
+    ...form,
+    runners: { ...form.runners, docker: { ...form.runners.docker, count: '1' } },
+  }
+  const kept = { ...form, ...hostPresetPatch('linuxMs01', withDocker) }
+  assert.equal(kept.runners.appleContainer.count, '3')
+  assert.equal(kept.runners.docker.count, '1')
+  assert.equal(scenarioFromForm(kept).fit.valid, false)
+})
+
+test('a Linux host still marks Tart and Apple runner rows incompatible', () => {
+  let form = { ...initialForm(), ...hostPresetPatch('linuxMs01', initialForm()) }
   form = {
     ...form,
     runners: {
       ...form.runners,
-      appleContainer: { ...form.runners.appleContainer, count: '0' },
+      'tart-macos': { ...form.runners['tart-macos'], count: '1', vcpu: '4', ramGb: '8' },
       docker: { ...form.runners.docker, count: '5' },
     },
   }
-  result = scenarioFromForm(form)
-  assert.equal(result.fit.valid, true)
+  const result = scenarioFromForm(form)
+  assert.equal(result.fit.valid, false)
+  assert.deepEqual(result.fit.incompatible, ['tart-macos'])
+  assert.equal(result.plan.reason, 'not-fit')
+  assert.equal(result.fit.runners.macos, 0)
   assert.equal(result.fit.runners.linux, 5)
-  assert.equal(result.plan.available, true)
-  assert.equal(result.plan.runnersPerMachine, 5)
-  assert.equal(result.plan.machines, 1)
-  close(result.plan.monthly, 775 / 12)
 })
 
 test('Windows jobs have no self-hosted plan', () => {

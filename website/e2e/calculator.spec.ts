@@ -55,7 +55,7 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$800/mo')
     await expect(hero.locator('.cc-hero-label')).toHaveText('Cheapest hosted bill')
     await expect(hero.locator('.cc-hero-value output')).toHaveText('$620')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('This setup has no macOS Tart VMs. Add one under Customise.')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('This setup has no macOS runners. Under Customise, set Setup preset to macOS only.')
 
     // Choosing the macOS-only setup adds the Tart VMs and brings the saving back.
     await calc.locator('details.cc-custom summary').click()
@@ -107,8 +107,9 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(machine.getByLabel('Finance term (months)')).toHaveValue('12')
     await expect(machine.getByLabel('Reserved CPU')).toHaveValue('2')
     await expect(machine.getByLabel('Reserved RAM (GB)')).toHaveValue('4')
-    await expect(machine.locator('.cc-note').first()).toHaveText('$899 upfront, about $75 a month over 12 months at 0% APR.')
-    await expect(machine.locator('.cc-note').nth(1)).toContainText('Apple list price. Source: Apple Mac mini store, checked December 22, 2026.')
+    await expect(machine.locator('.cc-note').nth(0)).toHaveText('Reserved CPU and RAM stay free for the host. Runners can use 10 vCPU and 12 GB of RAM.')
+    await expect(machine.locator('.cc-note').nth(1)).toHaveText('$899 upfront, about $75 a month over 12 months at 0% APR.')
+    await expect(machine.locator('.cc-note').nth(2)).toContainText('Apple list price. Source: Apple Mac mini store, checked December 22, 2026.')
 
     const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
     await expect(setup.getByLabel('Setup preset')).toHaveValue('linuxContainers')
@@ -178,6 +179,10 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(hero.locator('.cc-hero-label')).toHaveText('Setup does not fit')
     await expect(hero.locator('.cc-hero-value output')).toHaveText('Over by 3 vCPU')
     await expect(hero.locator('.cc-hero-line')).toHaveText('Reduce a runner size, the runner count, or pick a bigger machine under Customise.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Configured: 2 macOS runners, 2 Linux runners.')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Mac minis at $242/month over 12 months (0% APR). Change any of it under Customise.',
+    )
     await expect(selfRow.locator('.cc-bar-name')).toHaveText('Your own machines')
     await expect(selfRow.locator('.cc-bar-value')).toHaveText('–')
 
@@ -187,7 +192,7 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(hero.locator('.cc-hero-label')).toHaveText('Hosted is cheaper by')
   })
 
-  test('a Linux mini PC needs Docker rows and then updates the result', async ({ page }) => {
+  test('a Linux mini PC converts Apple containers to Docker and then updates the result', async ({ page }) => {
     await page.goto('/calculator')
     await hydrated(page)
     const calc = page.locator('form.cc')
@@ -203,14 +208,38 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(machine.getByLabel('CPU cores')).toHaveValue('12')
     await expect(machine.getByLabel('RAM (GB)', { exact: true })).toHaveValue('32')
     await expect(machine.getByLabel('SSD (GB)')).toHaveValue('1024')
+    await expect(machine.locator('.cc-note').nth(0)).toHaveText('Reserved CPU and RAM stay free for the host. Runners can use 10 vCPU and 28 GB of RAM.')
     await expect(setup.getByLabel('Setup preset')).toHaveValue('custom')
-    await expect(setup.locator('.cc-fit-status')).toHaveText('Does not fit: Apple container needs a Mac host. Uses 6 of 10 vCPU and 12 of 28 GB RAM.')
+    await expect(setup.getByLabel('Apple container count')).toHaveValue('0')
+    await expect(setup.getByLabel('Docker count')).toHaveValue('3')
+    await expect(setup.getByLabel('Docker vCPU each')).toHaveValue('2')
+    await expect(setup.getByLabel('Docker RAM each (GB)')).toHaveValue('4')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 6 of 10 vCPU and 12 of 28 GB RAM.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Per machine: no macOS runners, 3 Linux runners.')
+    await expect(setup.getByRole('group', { name: 'Apple container', exact: true }).locator('.cc-room')).toHaveText('Not supported on a Linux host.')
+    await expect(setup.getByRole('group', { name: 'Docker', exact: true }).locator('.cc-room')).toHaveText('Room for 2 more Docker slots.')
+    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Linux mini PC of your own')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$65/mo')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$15')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('$185 a year, 19% off your CI bill.')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Linux mini PCs at $65/month over 12 months (0% APR), with 3 runners per machine. Change any of it under Customise.',
+    )
+
+    // A Mac-only row still needs a manual fix on a Linux host.
+    await setup.getByLabel('Tart macOS VM count').fill('1')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Does not fit: Tart macOS VM needs a Mac host. Uses 10 of 10 vCPU and 20 of 28 GB RAM.')
+    await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Configured: no macOS runners, 3 Linux runners.')
     await expect(hero.locator('.cc-hero-label')).toHaveText('Setup does not fit')
     await expect(hero.locator('.cc-hero-value output')).toHaveText('Linux host: Docker only')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('Tart VMs and Apple container need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.')
+    await expect(hero.locator('.cc-hero-line')).toHaveText('Tart VMs and Apple containers need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.')
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('–')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Linux mini PCs at $65/month over 12 months (0% APR). Change any of it under Customise.',
+    )
 
-    await setup.getByLabel('Apple container count').fill('0')
+    await setup.getByLabel('Tart macOS VM count').fill('0')
     await setup.getByLabel('Docker count').fill('5')
     await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 10 of 10 vCPU and 20 of 28 GB RAM.')
     await expect(setup.locator('.cc-fit .cc-stats')).toHaveText('Per machine: no macOS runners, 5 Linux runners.')
@@ -243,7 +272,7 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(setup.getByLabel('Setup preset')).toHaveValue('custom')
     await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 6 of 10 vCPU and 12 of 28 GB RAM.')
     await expect(setup.getByRole('group', { name: 'Tart macOS VM', exact: true }).locator('.cc-room')).toHaveText('Room for 1 more VM (1 runner).')
-    await expect(setup.getByRole('group', { name: 'Apple container', exact: true }).locator('.cc-room')).toHaveText('Room for 2 more at this size.')
+    await expect(setup.getByRole('group', { name: 'Apple container', exact: true }).locator('.cc-room')).toHaveText('Room for 2 more containers.')
     await expect(calc.locator('.cc-assume')).toHaveText(
       'Assumes 5-minute jobs, short queues, and Mac minis at $150/month over 12 months (0% APR), with 3 runners per machine. Change any of it under Customise.',
     )
@@ -255,6 +284,56 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(hero.locator('.cc-hero-line')).toHaveText('at these inputs.')
     await expect(hero).toHaveClass(/cc-neutral/)
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$160/mo')
+  })
+
+  test('reserve, finance and blurred values stay clear and consistent', async ({ page }) => {
+    await page.goto('/calculator')
+    await hydrated(page)
+    const calc = page.locator('form.cc')
+    await calc.locator('details.cc-custom summary').click()
+    const machine = calc.getByRole('group', { name: 'Machine', exact: true })
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
+
+    // The reserve note explains the usable capacity and updates with the fields.
+    await machine.getByLabel('Reserved CPU').fill('4')
+    await expect(machine.locator('.cc-note').nth(0)).toHaveText('Reserved CPU and RAM stay free for the host. Runners can use 8 vCPU and 12 GB of RAM.')
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('custom')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 6 of 8 vCPU and 12 of 12 GB RAM.')
+
+    // A setup preset restores the default reserve so its known setup fits.
+    await setup.getByLabel('Setup preset').selectOption('mixed18')
+    await expect(machine.getByLabel('Reserved CPU')).toHaveValue('2')
+    await expect(machine.getByLabel('Reserved RAM (GB)')).toHaveValue('4')
+    await expect(machine.locator('.cc-note').nth(0)).toHaveText('Reserved CPU and RAM stay free for the host. Runners can use 16 vCPU and 60 GB of RAM.')
+    await expect(setup.locator('.cc-fit-status')).toHaveText('Fits. Uses 16 of 16 vCPU and 50 of 60 GB RAM.')
+
+    // Changing the finance term does not mark the runner setup as custom.
+    await machine.getByLabel('Finance term (months)').fill('3')
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('mixed18')
+    await expect(machine.locator('.cc-note').nth(1)).toHaveText('$2,899 upfront, about $966 a month over 3 months at 0% APR.')
+
+    // A zero term snaps to one month and uses singular copy in both places.
+    await machine.getByLabel('Finance term (months)').fill('0')
+    await machine.getByLabel('Finance term (months)').blur()
+    await expect(machine.getByLabel('Finance term (months)')).toHaveValue('1')
+    await expect(machine.locator('.cc-note').nth(1)).toHaveText('$2,899 upfront, about $2,899 a month over 1 month at 0% APR.')
+    await expect(calc.locator('.cc-assume')).toHaveText(
+      'Assumes 5-minute jobs, short queues, and Mac minis at $2,899/month over 1 month (0% APR), with 2 runners per machine. Change any of it under Customise.',
+    )
+
+    // Cleared or out-of-range runner fields snap to the value used in the capacity check.
+    await setup.getByLabel('Apple container vCPU each').fill('')
+    await setup.getByLabel('Apple container vCPU each').blur()
+    await expect(setup.getByLabel('Apple container vCPU each')).toHaveValue('1')
+    await setup.getByLabel('Apple container RAM each (GB)').fill('0')
+    await setup.getByLabel('Apple container RAM each (GB)').blur()
+    await expect(setup.getByLabel('Apple container RAM each (GB)')).toHaveValue('2')
+    await setup.getByLabel('Docker count').fill('')
+    await setup.getByLabel('Docker count').blur()
+    await expect(setup.getByLabel('Docker count')).toHaveValue('0')
+    await setup.getByLabel('Tart macOS VM runners per VM').fill('12')
+    await setup.getByLabel('Tart macOS VM runners per VM').blur()
+    await expect(setup.getByLabel('Tart macOS VM runners per VM')).toHaveValue('8')
   })
 
   test('invalid inputs show the check message and never zero runners at 100% saving', async ({ page }) => {
