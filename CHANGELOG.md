@@ -26,6 +26,7 @@
 
 **Added**
 
+- `image_bake_timeout` in the config, and `kinhin image prepare --timeout`, set how long each install step of an image bake, and for Docker the start and the commit, may take (such as `45m` or `2h`, from 1 minute to 1 day), on every runtime. Both are optional; without them each step keeps its default. See [Time limits](docs/runner-images.md#time-limits) ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Bitbucket under `strict` also serves steps in fresh Linux Tart VMs and in fresh Apple containers, as it does in macOS Tart VMs: the runner and its credential stay on the Mac, and each step gets a guest of its own, deleted afterwards. Give the Linux image or the container pool a `linux` label and ask for `runs-on: [self.hosted, linux.shell]`; a container pool must not have `docker: true` or widening `flags:`. Both passed live runs against Bitbucket Cloud, including a hostile step ([Linux steps](docs/forges/bitbucket.md#linux-steps), [Apple container steps](docs/forges/bitbucket.md#apple-container-steps)).
 - The baked Linux container image now includes `zsh` and `rsync`, as well as `git`, `jq`, `sudo` and `unzip`, so the default pool satisfies Bitbucket's non-interactive Linux guest preparation. Existing images need a re-bake with `kinhin image prepare --container` (or `--docker` for Docker pools).
 - `inspect_tls: true` on a sandboxed [task](docs/tasks.md#inspecting-https): the sandbox's proxy decrypts HTTPS to the hosts in `network:` and refuses a request meant for another site the same server hosts. It is off by default, because programs that pin certificates stop working. `kinhin task add --inspect-tls` sets it, and the New Task sheet gains an **Inspect HTTPS** checkbox under the network hosts.
@@ -123,6 +124,7 @@
 
 **Fixed**
 
+- `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Telemetry reports an Azure DevOps job's result (success, failure) instead of unknown. Azure's pool lists no finished job, so kinhin now reads the result from the agent's last job just before it deletes the agent. A failed read is now a warning in the log.
 - A Tart VM that boots with Softnet (every VM under `strict`) no longer waits 5 minutes and fails when macOS refuses its network. Softnet picks a random address range, which another VM or container network may hold; kinhin now starts the VM again with another range, up to 6 times in all, then says why.
 - The config editors now work on a `config.yaml` with CRLF line endings, and keep them. An edit could fail as "not valid YAML", report success without changing anything (switching alerts off) or leave mixed endings.

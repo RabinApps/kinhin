@@ -209,7 +209,7 @@ final class ContainerPoolsConfigTests: XCTestCase {
         XCTAssertEqual(container.provisionScript(forImage: "plain"), "/tmp/all.sh")
         XCTAssertEqual(container.provisionScript(forImage: "android"), "/tmp/android.sh")
         XCTAssertEqual(
-            ImageBuildService.containerOptions(container, target: "android", base: "ubuntu:24.04")
+            ImageBuildService.containerOptions(container, target: "android", base: "ubuntu:24.04", stepTimeout: nil)
                 .provisionScriptPath, "/tmp/android.sh")
         XCTAssertEqual(container.provisionScripts.map(\.path), ["/tmp/all.sh", "/tmp/android.sh"])
         XCTAssertEqual(container.provisionScripts.map(\.pool), [nil, "android"])

@@ -6,6 +6,9 @@ public struct ShellResult: Sendable {
     let exitCode: Int32
     public let stdout: String
     public let stderr: String
+    /// Whether `Shell` stopped the command at its time limit. The exit code alone (124) cannot tell: a script's own
+    /// `timeout` ends with the same one.
+    let timedOut: Bool
 
     public var succeeded: Bool { exitCode == 0 }
 
@@ -29,7 +32,8 @@ public struct ShellResult: Sendable {
             .filter { !$0.isEmpty }
     }
 
-    public init(exitCode: Int32, stdout: String, stderr: String) {
+    public init(exitCode: Int32, stdout: String, stderr: String, timedOut: Bool = false) {
+        self.timedOut = timedOut
         self.exitCode = exitCode
         self.stdout = stdout
         self.stderr = stderr
@@ -308,7 +312,8 @@ public struct Shell: ShellRunning {
         return ShellResult(
             exitCode: actual,
             stdout: outData.text,
-            stderr: errData.text
+            stderr: errData.text,
+            timedOut: timedOut
         )
     }
 

@@ -28,6 +28,97 @@ final class LinuxImageBakerTests: XCTestCase {
         XCTAssertFalse(shell.calls.contains { $0.contains("exec") }, "never got as far as exec")
     }
 
+    // MARK: - Time limits (#321)
+
+    /// A full Docker bake (toolchains and a provision script) on a recording shell: the limit of each step by name.
+    private func dockerStepLimits(stepTimeout: TimeInterval?) async throws -> [String: TimeInterval] {
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("bake-\(UUID().uuidString).sh")
+        try "echo hi".write(to: script, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: script) }
+        let shell = FakeShell()
+        let opts = LinuxImageOptions(
+            image: "ubuntu:24.04", target: "out", toolchains: .init(specs: ["go@1.23.4"]), storedTokens: [.github],
+            provisionScriptPath: script.path, stepTimeout: stepTimeout)
+        _ = try await DockerImagePreparer(shell: shell).prepare(opts, versions: .init(github: "1", gitea: "1"))
+
+        var limits: [String: TimeInterval] = [:]
+        for (argv, timeout) in zip(shell.calls, shell.timeouts) {
+            switch argv.dropFirst().first {
+            case "run": limits["start"] = timeout
+            case "commit": limits["commit"] = timeout
+            case "exec" where argv.contains("-s"): limits["provision"] = timeout
+            case "exec" where argv.contains("-lc"):
+                limits[argv.last?.contains("/opt/actions-runner") == true ? "agents" : "toolchains"] = timeout
+            default: break
+            }
+        }
+        return limits
+    }
+
+    func testDockerBakeStepsGetTheLongLimitNotTheShellDefault() async throws {
+        let limits = try await dockerStepLimits(stepTimeout: nil)
+        XCTAssertEqual(
+            limits, ["start": 1800, "agents": 1800, "toolchains": 1800, "provision": 1800, "commit": 1800])
+    }
+
+    func testStepTimeoutReplacesTheLimitOfEveryDockerStep() async throws {
+        let limits = try await dockerStepLimits(stepTimeout: 5400)
+        XCTAssertEqual(
+            limits, ["start": 5400, "agents": 5400, "toolchains": 5400, "provision": 5400, "commit": 5400])
+    }
+
+    func testStepTimeoutAppliesToTheAppleContainerBuild() async throws {
+        for (stepTimeout, expected) in [(nil, 3600.0), (5400, 10_800)] as [(TimeInterval?, TimeInterval)] {
+            let shell = FakeShell()
+            let opts = LinuxImageOptions(
+                image: "ubuntu:24.04", target: "out", toolchains: .init(specs: ["go@1.23.4"]),
+                storedTokens: [.github], stepTimeout: stepTimeout)
+            _ = try await ContainerImagePreparer(shell: shell).prepare(opts, versions: .init(github: "1", gitea: "1"))
+            let build = try XCTUnwrap(shell.calls.firstIndex { $0.dropFirst().first == "build" })
+            XCTAssertEqual(shell.timeouts[build], expected, "one build: the install and toolchain limits together")
+        }
+    }
+
+    func testStepStoppedAtItsLimitSaysSoAndRemovesTheScratchContainer() async throws {
+        for step in ["run", "-lc", "commit"] {
+            let shell = FakeShell()
+            shell.scriptedResponses = [
+                ScriptedResponse(whenContains: "command -v apt-get", ShellResult(exitCode: 0, stdout: "", stderr: "")),
+                ScriptedResponse(
+                    whenContainsAll: ["docker", step],
+                    ShellResult(exitCode: 124, stdout: "", stderr: "context canceled", timedOut: true)),
+            ]
+            var opts = options()
+            opts.stepTimeout = 2700
+            do {
+                _ = try await DockerImagePreparer(shell: shell).prepare(opts, versions: .init(github: "1", gitea: "1"))
+                XCTFail("expected the bake to fail at \(step)")
+            } catch let error as ImageError {
+                guard case .containerProvisioningFailed(let why) = error else {
+                    return XCTFail("wrong error: \(error)")
+                }
+                XCTAssertTrue(why.contains("timed out after 45m"), why)
+                XCTAssertTrue(why.contains("image_bake_timeout"), why)
+            }
+            XCTAssertEqual(shell.calls.last?.dropFirst().first, "rm", "\(step): the scratch container is removed")
+        }
+    }
+
+    func testAScriptsOwnExit124IsNotReportedAsTheBakeLimit() {
+        let own = ShellResult(exitCode: 124, stdout: "", stderr: "curl gave up")
+        XCTAssertEqual(own.bakeFailure(limit: 1800), "curl gave up")
+    }
+
+    func testCancelDuringTheStartRemovesTheScratchContainer() async throws {
+        let shell = CancelledStartShell()
+        do {
+            _ = try await DockerImagePreparer(shell: shell).prepare(
+                options(), versions: .init(github: "1", gitea: "1"))
+            XCTFail("expected the cancellation")
+        } catch is CancellationError {}
+        XCTAssertEqual(shell.inner.calls.last?.dropFirst().first, "rm")
+    }
+
     func testBaseImageIsTheConfiguredOneOnlyWhenItExistsLocally() {
         XCTAssertEqual(
             LinuxImageOptions.baseImage(configured: "kinhin-ci-linux", localImages: ["kinhin-ci-linux:latest"]),
@@ -123,5 +214,16 @@ final class LinuxImageBakerTests: XCTestCase {
         XCTAssertTrue(result.succeeded, result.stderr)
         XCTAssertTrue(result.stdout.contains("Docker version 99"), result.stdout)
         XCTAssertFalse(FileManager.default.fileExists(atPath: calls.path), "apt-get must not run")
+    }
+}
+
+/// `docker run` ends as it does when the caller is cancelled; everything else succeeds.
+private struct CancelledStartShell: ShellRunning {
+    let inner = FakeShell()
+
+    func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
+        let result = try await inner.run(argv, cwd: cwd, timeout: timeout)
+        if argv.dropFirst().first == "run" { throw CancellationError() }
+        return result
     }
 }
