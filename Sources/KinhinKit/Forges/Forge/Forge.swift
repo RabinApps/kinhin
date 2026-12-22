@@ -123,6 +123,9 @@ public protocol Forge: Sendable {
     /// False when the server cannot hold a `strict` runner to one job, so `strict` starts none for this account; nil
     /// when the forge always can, or nobody knows yet.
     var runnersLimitedToOneJob: Bool? { get }
+    /// Whether the server's release decides that (Gitea, Forgejo): such a forge's nil means its release was not read, and
+    /// `strict` then treats it as a server that cannot (`FleetEngine.oneJobUnconfirmed`).
+    var oneJobDependsOnRelease: Bool { get }
     /// A registration showed that the server cannot.
     func markRunnersNotLimitedToOneJob()
     /// Whether queued jobs carry a useful per-repo breakdown (org/group
@@ -219,6 +222,7 @@ public protocol ForgeWithQueuedJobs: Forge {
 extension Forge {
     var removesOneJobRunners: Bool { false }
     var runnersLimitedToOneJob: Bool? { nil }
+    var oneJobDependsOnRelease: Bool { false }
     func markRunnersNotLimitedToOneJob() {}
 
     func mintRegistrationTokenExpiring() async throws -> (token: String, expiresAt: Date?) {
