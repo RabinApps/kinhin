@@ -64,7 +64,7 @@ public struct TaskTemplate: Sendable, Identifiable {
 public enum TaskTemplateCatalog {
     public static let all: [TaskTemplate] = [
         dependencyAudit, staleBranches, outdatedDependencies, endpointUptime, certificateExpiry, apiReport,
-        repositoryMirror,
+        repositoryMirror, aiReview,
     ]
 
     // MARK: - Input checks
@@ -303,6 +303,76 @@ public enum TaskTemplateCatalog {
             return draft
         },
         check: { values in repositoryProblem(values["repository", default: ""]) })
+
+    /// Runs the Rust program in `examples/ai-review` of a repository (a `rustc` build, no crates), against an Ollama
+    /// server on this Mac. The sandbox may reach only the program's host, the reviewed repository's host, and the
+    /// Ollama address, which must be loopback: a VM could not reach the host's Ollama, so this stays sandboxed.
+    static let aiReview = TaskTemplate(
+        id: "ai-review", name: "AI review",
+        purpose:
+            "Builds the ai-review program from a repository, asks a local Ollama model for a verdict on the latest commit of another repository (decision.json), and writes a written review (review.md). Run it by hand.",
+        schedule: "By hand",
+        inputs: [
+            TaskTemplateInput(
+                key: "program", label: "Program repository (HTTPS)",
+                defaultValue: "https://github.com/RabinApps/kinhin.git"),
+            TaskTemplateInput(key: "program_ref", label: "Program branch or tag", defaultValue: "develop"),
+            TaskTemplateInput(
+                key: "repository", label: "Repository to review (HTTPS)",
+                defaultValue: "https://github.com/acme/web.git"),
+            TaskTemplateInput(key: "ollama", label: "Ollama address (loopback)", defaultValue: "127.0.0.1:11434"),
+            TaskTemplateInput(key: "decision_model", label: "Decision model", defaultValue: "clef-flash"),
+            TaskTemplateInput(key: "review_model", label: "Review model", defaultValue: "qwen3:8b"),
+        ],
+        build: { values in
+            let program = values["program", default: ""]
+            let repo = values["repository", default: ""]
+            let ollama = values["ollama", default: ""]
+            var draft = TaskDraft()
+            draft.name = "ai-review"
+            // The program is built with rustc, which the sandbox reads from its PATH. The review runs in the run folder,
+            // so decision.json and review.md land where the artifacts are collected.
+            draft.run =
+                "git clone --depth 1 --branch \(word(values["program_ref", default: ""])) \(word(program)) kinhin && git clone --depth 2 \(word(repo)) repo && git -C repo diff HEAD~1 HEAD > change.diff && rustc --edition 2021 -O kinhin/examples/ai-review/src/main.rs -o ai-review && ./ai-review --diff change.diff --ollama \(word(ollama)) --decision-model \(word(values["decision_model", default: ""])) --review-model \(word(values["review_model", default: ""]))"
+            draft.runtime = TaskRuntimeKind.sandboxed.rawValue
+            draft.profile = SandboxProfile.node.rawValue
+            // Each host once: the program and the reviewed repository are often on the same forge.
+            var hosts: [String] = []
+            for name in [host(of: program) ?? "", host(of: repo) ?? "", ollama] where !name.isEmpty {
+                if !hosts.contains(name) { hosts.append(name) }
+            }
+            draft.network = hosts
+            draft.artifacts = ["decision.json", "review.md"]
+            draft.timeout = "30m"
+            return draft
+        },
+        check: { values in
+            if let problem = repositoryProblem(values["program", default: ""]) {
+                return problem.replacingOccurrences(of: "repository URL", with: "program repository URL")
+            }
+            if let problem = repositoryProblem(values["repository", default: ""]) { return problem }
+            let ref = values["program_ref", default: ""]
+            if ref.isEmpty || ref.hasPrefix("-") || ref.contains(where: \.isWhitespace) {
+                return "The program branch or tag must be a name without spaces, and not start with a dash."
+            }
+            if !isLoopbackAddress(values["ollama", default: ""]) {
+                return "The Ollama address must be 127.0.0.1 or localhost with a port, such as 127.0.0.1:11434."
+            }
+            if !isSafeName(values["decision_model", default: ""]) || !isSafeName(values["review_model", default: ""]) {
+                return "Model names can use letters, digits, . _ + : and -."
+            }
+            return nil
+        })
+
+    /// `host:port` on the loopback address, which is the only Ollama the review may reach.
+    static func isLoopbackAddress(_ text: String) -> Bool {
+        guard let colon = text.lastIndex(of: ":") else { return false }
+        let name = text[..<colon]
+        guard name == "127.0.0.1" || name == "localhost", let port = Int(text[text.index(after: colon)...]) else {
+            return false
+        }
+        return (1...65535).contains(port)
+    }
 
     /// A name a shell word can hold without quoting: letters, digits and . _ + : -.
     static func isSafeName(_ text: String) -> Bool {
