@@ -32,7 +32,7 @@ public struct LinuxImageOptions {
     public init(
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,
         toolchainTimeout: TimeInterval = 1800, storedTokens: Set<ForgeID>? = nil,
-        platform: LinuxPlatform = .arm64, docker: Bool = false, provisionScriptPath: String? = nil,
+        platform: LinuxPlatform = .native, docker: Bool = false, provisionScriptPath: String? = nil,
         provisionTimeout: TimeInterval = 1800
     ) {
         self.provisionScriptPath = provisionScriptPath
@@ -121,7 +121,7 @@ struct LinuxImageBaker: Sendable {
         var startArgv = [bin, "run", "--detach"]
         // Native arm64 keeps the argv unchanged; anything else is pinned
         // explicitly so the scratch container (and the committed image) match.
-        if options.platform != .arm64 {
+        if options.platform != .native {
             Log.warn(tag, backend.emulationNotice)
             startArgv += ["--platform", options.platform.rawValue]
         }
@@ -137,7 +137,7 @@ struct LinuxImageBaker: Sendable {
         // auth, ...), instead of polling exec for two minutes.
         guard started.succeeded else {
             // CLIs print progress before the error; the last line is the reason.
-            let lines = started.stderr.split(whereSeparator: \.isNewline)
+            let lines = LogRedactor.maskedEnd(started.stderr).split(whereSeparator: \.isNewline)
             let reason = String((lines.last ?? "no error output").suffix(500))
             throw ImageError.containerProvisioningFailed(
                 "could not start a container from '\(options.image)': \(reason)")
@@ -209,13 +209,14 @@ struct LinuxImageBaker: Sendable {
         _ options: LinuxImageOptions, selection: AgentSelection, versions: RunnerVersionResolver.Versions, tag: String
     ) throws -> String {
         var lines: [String] = []
-        // git and jq every CI job needs — `actions/checkout`, `git ls-files`,
-        // workflow scripts that pipe through jq — even though no agent
-        // download installs them. First, under its own `set -e`, so a failed
+        // What every CI job needs (`ciPrerequisiteTools`) even though no agent
+        // download installs it. First, under its own `set -e`, so a failed
         // apt breaks the bake instead of shipping an image without them.
         lines.append(
             "set -euo pipefail\n"
-                + RunnerBootstrap.linuxPrerequisitesScript(tools: RunnerBootstrap.ciPrerequisiteTools))
+                + RunnerBootstrap.linuxPrerequisitesScript(
+                    tools: RunnerBootstrap.ciPrerequisiteTools + RunnerBootstrap.linuxContainerStepTools,
+                    libraries: RunnerBootstrap.ciPrerequisiteLibraries))
         if options.docker {
             lines.append("set -euo pipefail\n" + RunnerBootstrap.linuxDockerInstallScript())
         }
@@ -248,7 +249,7 @@ struct LinuxImageBaker: Sendable {
             throw ImageError.containerProvisioningFailed(
                 "managed toolchain install failed: \(provisioned.failureExcerpt)")
         }
-        let tail = String(provisioned.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        let tail = LogRedactor.tail(provisioned.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty {
             Log.info(tag, "managed toolchain output (tail): \(tail)")
         }
@@ -283,7 +284,7 @@ struct LinuxImageBaker: Sendable {
         guard result.succeeded else {
             throw ImageError.containerProvisioningFailed("user provision script failed: \(result.failureExcerpt)")
         }
-        let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        let tail = LogRedactor.tail(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty { Log.info(tag, "provision script output (tail): \(tail)") }
         Log.info(tag, "user provision script baked into the image")
     }

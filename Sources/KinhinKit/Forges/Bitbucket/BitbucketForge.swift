@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Bitbucket adapter
 
 /// Forge implementation for Bitbucket Cloud Pipelines self-hosted runners
@@ -25,9 +29,9 @@ import Synchronization
 /// active pipeline's `bitbucket-pipelines.yml` is read at the pipeline's
 /// commit (`BitbucketPipelinesFile`) and only steps that run on
 /// `self.hosted` count as this fleet's demand; cloud steps and steps still
-/// waiting behind a running one do not. Demand filters by no label, and the
-/// runners' labels are the account's own plus the spawning pool's, so a hot
-/// reload leaves the forge as it is (`relabeled` keeps the default).
+/// waiting behind a running one do not. Demand filters by no label, but a
+/// step's labels are translated back to the pools' (`routingLabels`), so a
+/// hot reload swaps `poolLabels`.
 
 struct BitbucketForge: Forge {
     let id: ForgeID = .bitbucket
@@ -37,6 +41,9 @@ struct BitbucketForge: Forge {
     /// The labels the runners register with (they include `self.hosted` and
     /// the platform marker; see `BitbucketForge.runnerLabels`).
     let labels: [String]
+    /// Every label some pool of the fleet registers runners with
+    /// (`ForgeBuild.poolLabels`), to read a step's labels back.
+    var poolLabels: [String] = []
     let registration: ForgeRegistration = .perRunner
     let exitSemantics: ForgeExitSemantics = .idleGrace
     let client: BitbucketClient
@@ -80,37 +87,73 @@ struct BitbucketForge: Forge {
     /// Builds the forge, resolving the scope and the agent start command's
     /// UUIDs up front (fails fast on a bad token, workspace or repository).
     static func make(
-        credentials: BitbucketCredentials, labels: [String], account: String = "bitbucket",
-        session: URLSession? = nil
+        credentials: BitbucketCredentials, labels: [String], poolLabels: [String] = [],
+        account: String = "bitbucket", session: URLSession? = nil
     ) async throws -> BitbucketForge {
         let client = BitbucketClient(credentials: credentials, session: session)
         let scope = BitbucketScope(credentials: credentials)
         try await client.verifyScope()
         let workspaceUUID = try await client.workspaceUUID(scope: scope)
         let repositoryUUID = try await client.repositoryUUID(scope: scope)
-        return BitbucketForge(
+        var forge = BitbucketForge(
             credentials: ForgeCredentials(forge: .bitbucket, token: credentials.token, scope: credentials.scope),
             labels: labels, client: client, scope: scope, workspaceUUID: workspaceUUID,
             repositoryUUID: repositoryUUID, account: account)
+        forge.poolLabels = poolLabels
+        return forge
+    }
+
+    /// Steps are routed by what the pools advertise, so the served labels replace the pool labels.
+    func relabeled(fleetLabels: [String], servedLabels: [String]) -> any Forge {
+        var copy = self
+        copy.poolLabels = servedLabels
+        return copy
+    }
+
+    /// `label` as Bitbucket spells it: a custom label is lowercase letters,
+    /// digits and dots only, or creating the runner fails. `kinhin-docker`
+    /// becomes `kinhin.docker`. nil when nothing usable is left.
+    static func labelName(_ label: String) -> String? {
+        let words = label.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        return words.isEmpty ? nil : words.joined(separator: ".")
+    }
+
+    /// A step's `runs-on` in the fleet's own spelling, which is what routing
+    /// compares: `kinhin.docker` is `kinhin-docker` when a pool has that
+    /// label, and `linux.shell` is `linux`. A label no pool has stays.
+    static func routingLabels(_ runsOn: [String], known: [String]) -> [String] {
+        var seen: Set<String> = []
+        return runsOn.flatMap { label -> [String] in
+            let name = labelName(label)
+            let names = name == "linux.shell" ? ["linux.shell", "linux"] : [name]
+            let matches = known.filter { names.contains(labelName($0)) }
+            return matches.isEmpty ? [label] : matches
+        }.filter { seen.insert($0.lowercased()).inserted }
     }
 
     /// The labels a runner registers with: the self-hosted and platform
     /// markers every `runs-on:` needs, plus the account's own labels.
     /// The pool's own labels (its runtime marker, image labels, the
     /// architecture) join the account's, so a pool's routing labels reach the
-    /// forge-side runner; labels naming the other platform are dropped so a
-    /// runner never advertises both `macos` and `linux.shell`.
+    /// forge-side runner. Bitbucket refuses a runner with two platform labels
+    /// ("Only one platform label must be provided"), and counts `linux` (its
+    /// Docker runner) as one beside `linux.shell`, so every other platform
+    /// label is dropped, the fleet's own default `linux` included.
     static func runnerLabels(accountLabels: [String], poolLabels: [String] = [], platform: String) -> [String] {
-        let conflicting: Set<String> = platform == "macos" ? ["linux.shell", "linux"] : ["macos"]
+        let conflicting = platformLabels.subtracting([platform])
         var seen: Set<String> = []
         var labels: [String] = []
-        for label in ["self.hosted", platform] + accountLabels + poolLabels {
-            let key = label.lowercased()
-            guard !conflicting.contains(key), seen.insert(key).inserted else { continue }
+        for label in (["self.hosted", platform] + accountLabels + poolLabels).compactMap(labelName) {
+            guard !conflicting.contains(label), seen.insert(label).inserted else { continue }
             labels.append(label)
         }
         return labels
     }
+
+    /// The labels that name a runner's platform on Bitbucket.
+    static let platformLabels: Set<String> = [
+        "linux", "linux.shell", "linux.arm64", "linux.arm64.shell", "macos", "macos.tart", "windows",
+    ]
 
     /// The Bitbucket platform label for a pool, from the labels the pool's
     /// runners register with: a Linux runtime marker (`kinhin-container`,
@@ -253,7 +296,9 @@ struct BitbucketForge: Forge {
     /// repository.
     func queuedJobs() async throws -> [ForgeJob] {
         try await jobs().filter { $0.isQueued && $0.isSelfHosted }.map {
-            ForgeJob(name: $0.name, runnerName: nil, repository: $0.repository, labels: $0.runsOn)
+            ForgeJob(
+                name: $0.name, runnerName: nil, repository: $0.repository,
+                labels: Self.routingLabels($0.runsOn, known: poolLabels + labels))
         }
     }
 
@@ -261,7 +306,9 @@ struct BitbucketForge: Forge {
     /// scope busy — see `runners()`).
     func runningJobs() async throws -> [ForgeJob] {
         try await jobs().filter { $0.isRunning && $0.isSelfHosted }.map {
-            ForgeJob(name: $0.name, runnerName: nil, repository: $0.repository, labels: $0.runsOn)
+            ForgeJob(
+                name: $0.name, runnerName: nil, repository: $0.repository,
+                labels: Self.routingLabels($0.runsOn, known: poolLabels + labels))
         }
     }
 

@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - ForgeRetryPolicy
 
 /// The one retry policy every forge HTTP path follows (`ForgeTransport`,

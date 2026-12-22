@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Forgejo accounts: parsing, validation, the wire-compatible forge adapter,
 /// and engine attach.
 final class ForgejoConfigTests: XCTestCase {
@@ -19,7 +23,7 @@ final class ForgejoConfigTests: XCTestCase {
                 scope: "acme/api"
                 labels: [macos:host]
             labels: [self-hosted]
-            """)
+            """, host: .macOS())
         let forgejo = try XCTUnwrap(cfg.forgejo)
         XCTAssertEqual(forgejo.instance, "https://code.example.com")
         XCTAssertEqual(forgejo.scope, "acme/api")
@@ -30,7 +34,8 @@ final class ForgejoConfigTests: XCTestCase {
 
     func testForgejoSectionIsOptional() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n",
+            host: .macOS())
         XCTAssertNil(cfg.forgejo)
     }
 
@@ -45,7 +50,7 @@ final class ForgejoConfigTests: XCTestCase {
         ]
         for (entry, expected) in cases {
             XCTAssertThrowsError(
-                try ConfigLoader.parse("labels: [x]\naccounts:\n  \(entry)\n"), entry
+                try ConfigLoader.parse("labels: [x]\naccounts:\n  \(entry)\n", host: .macOS()), entry
             ) { error in
                 XCTAssertTrue("\(error.localizedDescription)".contains(expected), "\(entry): \(error)")
             }
@@ -61,7 +66,7 @@ final class ForgejoConfigTests: XCTestCase {
                 scope: "acme/api"
                 instance: "https://code.example.com"
             labels: [x]
-            """)
+            """, host: .macOS())
         let account = try XCTUnwrap(cfg.accounts.first)
         XCTAssertEqual(account.forge, .forgejo)
         XCTAssertEqual(account.instance, "https://code.example.com")
@@ -76,7 +81,7 @@ final class ForgejoConfigTests: XCTestCase {
                 instance: "https://code.example.com"
                 scope: "acme/api"
             labels: [x]
-            """)
+            """, host: .macOS())
         XCTAssertNil(try ConfigLoader.engineToken(for: cfg, loadAccount: { _, _ in nil }))
         XCTAssertNotNil(
             try ConfigLoader.engineToken(for: cfg, loadAccount: { forge, _ in forge == .forgejo ? "fj" : nil }),

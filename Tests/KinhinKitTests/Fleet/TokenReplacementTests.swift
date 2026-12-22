@@ -1,9 +1,12 @@
-import Security
 import Synchronization
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(Security)
+    import Security
+#endif
 
 /// Replacing the stored PAT: the Keychain upsert, the engine's live
 /// credential swap (new API client + invalidated registration-token cache),
@@ -23,6 +26,7 @@ final class TokenReplacementTests: XCTestCase {
     }
 
     func testSaveOverwritesExistingToken() throws {
+        try KeychainAvailability.skipUnlessDefaultKeychainExists()
         try withScratchKeychain {
             do {
                 try saveOverwritesExistingToken()
@@ -81,6 +85,7 @@ final class TokenReplacementTests: XCTestCase {
         func runningJobs(matching labels: Set<String>) async throws -> [RunningJob] { [] }
         func cancelWorkflowRun(ids: [Int]) async throws -> Bool { true }
         func skipWorkflowRun(ids: [Int]) async throws -> Bool { true }
+        func requeueWorkflowRun(ids: [Int]) async throws -> Bool { true }
     }
 
     /// The client serving an account's attached GitHub forge.
@@ -193,7 +198,8 @@ final class TokenReplacementTests: XCTestCase {
         let engine = makeEngine(pat: "ghp_old", github: SwapProbeClient(token: "ghp_old"), factory: recording.asFactory)
 
         let payload = try JSONEncoder().encode(TokenReplaceRequest(pat: "ghp_via_rpc"))
-        let response = await Daemon.handle(RPCRequest(id: 11, method: .replaceToken, payload: payload), engine: engine)
+        let response = await Daemon.handle(
+            RPCRequest(id: 11, method: .replaceToken, payload: payload), engine: engine, host: .macOS())
 
         XCTAssertTrue(response.ok)
         XCTAssertEqual(client(engine)?.token, "ghp_via_rpc")
@@ -205,7 +211,7 @@ final class TokenReplacementTests: XCTestCase {
             factory: GitHubClientFactory { _ in SwapProbeClient(token: "ghp_old") })
         let badPayload = try JSONEncoder().encode(["nope": true])
         let response = await Daemon.handle(
-            RPCRequest(id: 12, method: .replaceToken, payload: badPayload), engine: engine)
+            RPCRequest(id: 12, method: .replaceToken, payload: badPayload), engine: engine, host: .macOS())
         XCTAssertFalse(response.ok)
         XCTAssertTrue(response.error?.contains("pat") ?? false)
     }

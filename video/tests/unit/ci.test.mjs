@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -94,6 +94,43 @@ test('video.yml is opt-in, least-privilege and pinned', () => {
   for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, `${u} is pinned to a commit`);
   for (const job of ['publish-release', 'publish-site']) assert.match(yml, new RegExp(`${job}:[\\s\\S]*?environment: marketing`), `${job} is behind the marketing environment`);
   assert.doesNotMatch(yml.replace(/\$\{\{ matrix\.name \}\}/g, ''), /run: [^\n]*\$\{\{ (inputs|github\.event\.pull_request|matrix)\./, 'no untrusted input inlined into a run line');
+});
+
+// A fork can name a workflow "Release" and run it, so a job that checks out the triggering run's commit or branch must
+// require that run to be a push to this repository. Every workflow, not only video.yml.
+test('a job that checks out a workflow_run head requires a push to this repository', () => {
+  const unguarded = (text) => text.slice(text.search(/^jobs:/m)).split(/^(?=  [\w-]+:\s*$)/m).filter((job) => {
+    if (!/^\s+(- )?ref:.*github\.event\.workflow_run\.head_/m.test(job)) return false;
+    const condition = job.match(/^    if:([\s\S]*?)^    [\w-]+:/m)?.[1] ?? '';
+    return !(/github\.event\.workflow_run\.event == 'push'/.test(condition)
+      && /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/.test(condition));
+  }).map((job) => job.trim().split(':')[0]);
+  const dir = join(repo, '.github/workflows');
+  for (const f of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) assert.deepEqual(unguarded(readFileSync(join(dir, f), 'utf8')), [], f);
+  // The check sees the checkouts it is meant to see.
+  const bare = yml.replaceAll("github.event.workflow_run.event == 'push'", 'true');
+  assert.deepEqual(unguarded(bare), ['claims', 'mobile-capture', 'build']);
+});
+
+// The same for a job with secrets that starts on a finished run, whatever it checks out: docs.yml deploys the site.
+test('every workflow_run trigger runs jobs only for a push to this repository', () => {
+  const open = (text) => {
+    if (!/^  workflow_run:/m.test(text.slice(0, text.search(/^jobs:/m)))) return [];
+    return text.slice(text.search(/^jobs:/m)).split(/^(?=  [\w-]+:\s*$)/m).slice(1).filter((job) => {
+      if (/^    needs:/m.test(job)) return false; // runs only after a job checked here
+      const condition = (job.match(/^    if:([\s\S]*?)^    [\w-]+:/m)?.[1] ?? '').replace(/\s+/g, ' ');
+      if (/^ ?github\.event_name == 'push' &&[^|]*$/.test(condition)) return false; // never for a workflow_run
+      if (/^ ?(>- )?github\.event_name == 'pull_request' &&[^|]*$/.test(condition)) return false; // only ever for a pull_request
+      return !(/github\.event\.workflow_run\.conclusion == 'success'/.test(condition)
+        && /github\.event\.workflow_run\.event == 'push'/.test(condition)
+        && /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/.test(condition));
+    }).map((job) => job.trim().split(':')[0]);
+  };
+  const dir = join(repo, '.github/workflows');
+  for (const f of readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) assert.deepEqual(open(readFileSync(join(dir, f), 'utf8')), [], f);
+  // The check sees the jobs it is meant to see.
+  const docs = readFileSync(join(dir, 'docs.yml'), 'utf8');
+  assert.deepEqual(open(docs.replace("github.event.workflow_run.event == 'push'", 'true')), ['site']);
 });
 
 test('video.yml is not a dependency of the other workflows', () => {

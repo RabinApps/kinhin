@@ -10,6 +10,11 @@ extension GitLabClient {
         return nil
     }
 
+    /// Any file of `repository` at `ref`, for the repo inspection; nil when the file is absent.
+    public func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data? {
+        try await projectFile(repository: repository, ref: ref, path: path)
+    }
+
     private func projectFile(repository: String, ref: String?, path filePath: String) async throws -> Data? {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
@@ -22,8 +27,12 @@ extension GitLabClient {
         // The default branch is `HEAD`: the files API requires a ref.
         let query = [URLQueryItem(name: "ref", value: ref ?? "HEAD")]
         do {
-            let (data, _) = try await send("GET", "/projects/\(project)/repository/files/\(file)/raw", query)
+            let (data, _) = try await send(
+                "GET", "/projects/\(project)/repository/files/\(file)/raw", query,
+                maxBytes: ProjectFileLoader.fetchLimit)
             return data
+        } catch is ResponseTooLarge {
+            throw ProjectFileLoader.tooLargeError
         } catch ForgeAPIError.notFound {
             return nil  // no file at this path and ref
         }

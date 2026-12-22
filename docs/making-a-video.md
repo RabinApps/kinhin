@@ -90,11 +90,71 @@ A script is a looping timeline. Copy `video/adapters/kinhin/demos/example.json` 
 
 Built-in scripts live in `DemoTimeline.builtIn`; add one there when a script should ship with the debug app.
 
+## Review the scenes before you add them
+
+Before you add or keep a scene in the launch video's `video/script/launch.json`, ask whether it can be part of a scene
+that already exists. A second scene that shows what the first one showed is noise, and on a 60-second cut it costs
+seconds the other features need.
+
+1. **List each scene's one claim.** Write one line per scene: what it tells the viewer. Two scenes with the same line
+   are one scene.
+2. **Check the neighbours.** Watch the frames before and after each scene. A scene that repeats the one before it, or
+   a tab or panel that flashes a fact a later scene shows in full, is a merge candidate.
+3. **Merge before you add.** Put both facts in one picture, not a sequence of slides. The launch cut's forges and
+   platforms were one scene's worth of facts; they are one shot now, the homepage's own fleet diagram. Capacity, tasks
+   and toolchains were three diagrams; they are three rows of one list.
+4. **Check the merged layout.** For a drawn diagram, lay the nodes on a grid and check for overlaps and lines that cross
+   cards before you build (a build takes about seven minutes). Fixed-size cards with text that shrinks to fit keep the
+   layout stable.
+5. **Recount the length.** After a merge, check the timeline total still fits the target (the launch cut: 45 seconds)
+   with `node scripts/video-ci.mjs verify out`.
+
+## The launch cut
+
+`video/script/launch.json` is 45 seconds in seven scenes, each with one claim:
+
+| Scene | Type | Its one claim |
+|---|---|---|
+| `hook` | `iso` | CI jobs wait in line for one runner; kinhin starts a fresh VM for every job |
+| `title` | `title` | The name and the promise: your machine is your CI |
+| `app` | `device` | It is a real app: the Fleet screen with jobs running |
+| `forges` | `device` | Seven forges in, macOS and Linux out: the homepage's fleet diagram, recorded |
+| `more` | `steps` | Capacity, scheduled tasks and toolchains are handled |
+| `install` | `code` | One line installs it, the same on macOS and Linux |
+| `outro` | `outro` | Where to get it |
+
+- **It is cut to the music.** The track is 120 bpm, so a beat is half a second. Every scene's `minLength` is a whole
+  number of seconds, every cue's `at` is a multiple of 0.5, and the drawn scenes time their motion with `beats()`
+  (`video/src/stage.ts`). A unit test checks the script's side of this. Keep each scene's narration short enough to end
+  0.8 seconds (`tail`) before the scene does, or the scene grows past its whole second.
+- **The narration adds to the slide.** It does not read the slide's text aloud.
+- **A blue dot is a CI job.** The `hook` scene labels the dots; keep that label if you change the scene.
+- **The `forges` scene is the site itself.** `video/adapters/kinhin/scenarios/fleet-diagram.json` records the homepage's
+  hero in the dark look and clicks the Linux tab. To record it again after the homepage changes:
+
+  ```bash
+  (cd website && npm ci && npm run build && npx next start -p 4173) &
+  BASE_URL=http://host.docker.internal:4173 video/scripts/record-web.sh --scenario adapters/kinhin/scenarios/fleet-diagram.json --out raw/kinhin/fleet-diagram.webm --runner docker
+  ffmpeg -ss 3.867 -t 10 -i video/raw/kinhin/fleet-diagram.webm -vf "crop=758:795:962:210,drawbox=x=0:y=678:w=758:h=117:color=0x070b13:t=fill:enable='gte(t,3.99)',scale=1030:1080:flags=lanczos,fps=30" -an -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -movflags +faststart video/adapters/kinhin/reference/fleet-diagram.mp4
+  rm video/raw/kinhin/fleet-diagram.webm
+  mv video/adapters/kinhin/reference/fleet-diagram.mp4 /tmp/fleet-hard.mp4
+  ffmpeg -i /tmp/fleet-hard.mp4 -filter_complex "[0:v]split[a][b];[a]trim=0:4,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=0.25[a1];[b]trim=start=4,setpts=PTS-STARTPTS[b1];[a1][b1]xfade=transition=fade:duration=0.5:offset=3.75,fps=30[v]" -map "[v]" -an -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -movflags +faststart video/adapters/kinhin/reference/fleet-diagram.mp4
+  ```
+
+  The `crop` keeps only the diagram, and the `drawbox` covers the site's text that moves up under the shorter Linux
+  drawing, so nothing else of the page is in shot. Check both against a frame of your take if the page's layout changed.
+  The last command turns the tab's hard switch into a half-second crossfade centred on 4 seconds.
+  The scenario parks the pointer on the tabs row, above the crop, so it never crosses the drawing.
+  The `-ss` value cuts the page load off and puts the tab click 4 seconds into the clip, on the beat with the
+  narration's second cue: find the click in your take and subtract 4. Remove the raw take afterwards, because a build
+  prefers a recording in `raw/` to the trimmed reference clip.
+
 ## Record
 
 On a Mac with a desktop: `video/adapters/kinhin/record-app.sh` (needs Screen Recording permission for your terminal once, and
 Accessibility if you want it to resize the window). Run it directly in a terminal: piping its output (`| tail`) removes the
-TTY that `scripts/dev-run.sh` insists on. The debug app's process and window are named `kinhin-app`.
+TTY that `scripts/dev-run.sh` insists on. The debug app's process and window are named `kinhin-app`. It is recorded in the light appearance
+whatever the system uses. Leave the window alone during a take: a click changes what is recorded.
 
 No spare desktop, or you want a clean repeatable one? `video/adapters/kinhin/record-app-in-tart.sh` records inside a throwaway
 Tart VM. The guest runs the same `record-app.sh`, which captures the window with `kinhin video record`, so the pointer is left out
@@ -120,7 +180,7 @@ video/scripts/build.sh --project examples/kinhin-30s --container   # the 30-seco
 
 `launch` and `examples/kinhin-30s` use the `kinhin` adapter (`video/adapters/kinhin/adapter.json`), which sets two things
 for every kinhin video: captions are **never burned into the picture**, in any format (the `.srt` is
-still written, for a player), and the music is **First Light Particles**. This is a rule for kinhin's own videos: do not set
+still written, for a player), and the music is **The Arplands**. This is a rule for kinhin's own videos: do not set
 `"captions": {"burn": true}` in a kinhin project, do not pass `--captions on` or `--captions all` when building one, and do not
 publish a build made that way. Text that is part of a slide (a `caption` prop) is slide content, not a burned-in caption. A project can
 still override the music (`"music": false`). How the build
@@ -144,9 +204,11 @@ suite. `scripts/build.sh --container` resolves the path for you. The image is pu
 docker build -t kinhin-video:local video/ && video/scripts/image-smoke.sh kinhin-video:local
 ```
 
-The kinhin launch video's music is [First Light Particles](https://opengameart.org/node/182244) by Yoiyami (CC0: no credit
-needed, anyone may reuse it), baked into the image from `video/music/catalog.json`. Use only CC0 tracks in kinhin's own
-videos, and do not commit tracks under licences that forbid redistributing the file on its own (Pixabay's does).
+The kinhin launch video's music is [The Arplands](https://opengameart.org/content/the-arplands) by LordZintick (CC0: no
+credit needed, anyone may reuse it), committed as `video/music/arplands-loop.mp3`: a 55-second loop at 120 bpm whose beat
+starts at 0 s (its source and how it was derived are in `video/music/arplands-loop.json`). The other kinhin videos can use
+the tracks baked into the image from `video/music/catalog.json`. Use only CC0 tracks in kinhin's own videos, and do not
+commit tracks under licences that forbid redistributing the file on its own (Pixabay's does).
 
 ## Recording the app
 
@@ -214,6 +276,13 @@ Copy the built `<project>.mp4`, `<project>.webm` and `<project>-poster.png` from
 `launch.mp4`, `launch.webm` and `launch-poster.png`. The home page shows the player only when `launch.mp4` exists, so
 the site never renders a broken video. Keep the files small (under about 10 MB) or host them elsewhere. The player
 can use `<project>.srt` for captions.
+
+The home page shows the poster until someone presses play, so for the launch video use a frame with the app in it, not the
+one the build picks. With jobs running and none failed, 19 seconds in for the current cut:
+
+```bash
+ffmpeg -y -ss 19 -i website/public/launch.mp4 -frames:v 1 -vf scale=1200:-2 website/public/launch-poster.png
+```
 
 ## Keep it honest
 

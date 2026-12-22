@@ -69,9 +69,10 @@ differ: use them to see the shape of the report, not as a promise.
 | Apple container | `start` / `exec-ready`       | 2.1 s / 112 ms |
 | Docker          | `start` / `exec-ready`       | 268 ms / 102 ms |
 
-The Tart `IP-to-SSH-ready` figure includes the 30 s window kinhin spends trying to pin the guest's SSH host key
-through the guest agent; the near-identical 31 s in both iterations suggests this test image's guest agent did not answer, so the
-full window elapsed before the connection was made (see [Security](security.md)).
+The Tart `IP-to-SSH-ready` figure includes the window kinhin spends trying to pin the guest's SSH host key
+through the guest agent, 30 s when these were measured and 90 s now; the near-identical 31 s in both iterations suggests this
+test image's guest agent did not answer, so the full window elapsed before the connection was made (see
+[Security](security.md)).
 
 **Casual, Xcode and Large** (Tart macOS VM versus a Docker container; `swift build` and Xcode need the macOS guest):
 

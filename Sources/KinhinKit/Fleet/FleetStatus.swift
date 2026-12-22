@@ -8,6 +8,10 @@ public struct FleetStatus: Codable, Sendable, Equatable {
 
     public var running: Bool
     public var paused: Bool
+    /// No new instances are started while a restart is waited for. Nil from a daemon predating the field.
+    public var draining: Bool?
+    /// Task runs in flight in the daemon. Nil without a task scheduler or from a daemon predating the field.
+    public var runningTasks: Int?
     /// The engine's `auto_resume` policy. Nil from a daemon predating the
     /// field (treated as off) — same compat convention as `runtime`.
     public var autoResume: Bool?
@@ -32,7 +36,7 @@ public struct FleetStatus: Codable, Sendable, Equatable {
     public var queueDepth: Int
     public var desired: Int
     public var capacityCap: Int
-    /// Total concurrent job slots: VM cap × runners_per_vm (many-to-one).
+    /// Total concurrent job slots: VM cap × runners_per_vm, where isolation lets runners share.
     public var jobCapacity: Int
     /// Queued jobs grouped by repository (org scope only; empty for a
     /// single-repo fleet where the breakdown carries no information).

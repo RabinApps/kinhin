@@ -18,7 +18,9 @@ extension RunnerBootstrap {
     /// when available (the curated images' `admin` user has it) and plain
     /// apt otherwise (root shells). Idempotent: a no-op once everything is
     /// present.
-    static func tartLinuxPrerequisitesScript(tools: [(command: String, package: String)]) -> String {
+    static func tartLinuxPrerequisitesScript(
+        tools: [(command: String, package: String)], libraries: [String] = []
+    ) -> String {
         let checks = tools.map { "command -v \($0.command) >/dev/null 2>&1 || need=\"$need \($0.package)\"" }
         return
             ([
@@ -28,7 +30,7 @@ extension RunnerBootstrap {
                 "if [ \"$(id -u)\" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then",
                 "  SUDO=\"sudo\"",
                 "fi",
-            ] + checks + [
+            ] + checks + libraryPrerequisiteChecks(libraries) + [
                 "[ -e /etc/ssl/certs/ca-certificates.crt ] || need=\"$need ca-certificates\"",
                 "if [ -n \"$need\" ]; then",
                 "  export DEBIAN_FRONTEND=noninteractive",
@@ -219,11 +221,12 @@ extension RunnerBootstrap {
     /// universal archive) and the Temurin 25 JDK for aarch64 Linux into a
     /// tart Linux base image, same `$HOME/bitbucket-runner` layout as the
     /// macOS bake — wrapper, package and JDK land exactly where the macOS
-    /// registration script expects them.
+    /// registration script expects them. zsh and rsync are for a `strict` step in such a VM, which Atlassian's runner
+    /// drives from this Mac with both (`OutsideRunnerLinuxGuest`).
     static func tartLinuxBitbucketRunnerInstallScript(version: String, jdkVersion: String) -> String {
         """
         set -euo pipefail
-        \(tartLinuxPrerequisitesScript(tools: [("curl", "curl"), ("git", "git")]))
+        \(tartLinuxPrerequisitesScript(tools: [("curl", "curl"), ("git", "git"), ("zsh", "zsh"), ("rsync", "rsync")]))
 
         # Bitbucket Pipelines runner (Java-based shell runner; needs a JDK 25).
         if [ ! -x "$HOME/bitbucket-runner/bin/start.sh" ]; then

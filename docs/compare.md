@@ -4,7 +4,7 @@ What other tools do, what kinhin does, and what kinhin is missing.
 
 [← Back to README](../README.md) · [Why kinhin](why.md)
 
-kinhin is a runner autoscaler: it keeps your existing CI (GitHub Actions, GitLab, Gitea, Forgejo) and feeds it fresh,
+kinhin is a runner manager: it keeps your existing CI (GitHub Actions, GitLab, Gitea, Forgejo) and feeds it fresh,
 isolated Mac capacity. Plenty of other tools solve a neighbouring problem, and
 several solve this exact one. This page is a guide to the landscape, not a leaderboard. Most of these tools are good, and
 the right pick depends on what you already run and how many machines you have.
@@ -16,8 +16,8 @@ the right pick depends on what you already run and how many machines you have.
   [open an issue](https://github.com/RabinApps/kinhin/issues/new/choose) and it will be fixed.
 - Where a tool's docs did not mention something, this page says "no documented ..." rather than claiming the tool cannot do it.
 - kinhin's own claims use the same words as [Forge support](forges.md#what-has-been-tested). **Live-tested** means run against
-  a real server. **Unit-tested only** means automated tests against fakes, never a real instance. GitHub Actions, Gitea, Forgejo and
-  GitLab CE are live-tested; Buildkite, Azure Pipelines and Bitbucket Pipelines are experimental.
+  a real server. **Unit-tested only** means automated tests against fakes, never a real instance. GitHub Actions, Gitea, Forgejo,
+  GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are live-tested.
 - No prices or benchmark numbers appear here. Hosted services change pricing often, so use each vendor's own pricing page.
 
 ## At a glance
@@ -26,7 +26,7 @@ the right pick depends on what you already run and how many machines you have.
 
 | Tool                              | What it is                                                                | Forges                                                                                                         | Autoscaling                                                  | Hosts                                   | License        |
 | --------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------- | -------------- |
-| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo (Buildkite, Azure DevOps, Bitbucket experimental, not tested by the project) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
+| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo, Azure DevOps Services, Buildkite, Bitbucket Pipelines (needs `isolation: shared` except in macOS VMs) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
 | **runscaler**                     | Command line autoscaler for Docker containers or Tart macOS VMs           | GitHub                                                                                                         | Yes, on GitHub's runner scale set API, scales from zero      | One host                                | MIT            |
 | **Cilicon**                       | macOS app that runs ephemeral Tart-format VMs                             | GitHub Actions, Buildkite, GitLab Runner, custom scripts                                                       | No documented queue-based scaling                            | One Mac                                 | MIT            |
 | **Tartelet**                      | macOS app that runs ephemeral Tart VMs as runners                         | GitHub                                                                                                         | Runs up to two runners                                       | One Mac                                 | MIT            |
@@ -52,6 +52,18 @@ the right pick depends on what you already run and how many machines you have.
 | **Namespace**             | Hosted runners including macOS on Apple Silicon                              |
 | **Depot**                 | Hosted GitHub Actions runners including macOS on some plans                  |
 
+### Scheduled and ad-hoc tasks
+
+kinhin's [tasks](tasks.md) are new in v0.0.1-beta-10. This is how the neighbouring options handle the same job,
+from their own docs.
+
+| Tool                      | How it schedules                                                                         | Isolation of the run                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **launchd**               | `StartCalendarInterval` fires like cron; a run missed during sleep starts on wake        | None of its own: the job runs as the launchd user                            |
+| **GitHub-hosted runners** | `on: schedule` with a cron expression, UTC unless a timezone is set, at most every 5 min | A fresh VM per job; the workflow file must be on the default branch           |
+| **Orchard**               | No documented cron or schedule; it schedules VMs on request                              | A Tart VM per workload on a cluster of Macs                                  |
+| **Tartelet**              | No documented scheduling; it launches GitHub Actions runners                             | A fresh Tart VM per job, up to two at a time                                 |
+
 ## Closest tools: self-hosted Mac runners
 
 ### runscaler
@@ -61,15 +73,16 @@ out jobs, and starts either a Docker container or a Tart macOS VM for each one u
 It scales from zero, needs no Kubernetes, can keep a warm pool of pre-booted macOS VMs for fast pickup, and has a
 `doctor --fix` command that cleans up orphans.
 
-**What kinhin does.** kinhin also uses GitHub's scale set API with just-in-time registration for GitHub accounts, and it also
-runs one ephemeral instance per job. It adds six more forges, four runtimes (Tart, apple/container, Docker, host), a menu
+**What kinhin does.** kinhin polls GitHub for queued jobs by default, and can use the same scale set API when an account sets
+[`scale_set:`](forges/github.md). It also runs one ephemeral instance per job by default. It adds six more supported forges
+four runtimes (Tart, apple/container, Docker, host), a menu
 bar app and LaunchAgent daemon, a capacity cap computed from your Mac, per-repo and per-workflow routing, and baked or
 per-project toolchains. It also has an opt-in [warm pool](scaling.md#warm-pool): set `warm_pool` and kinhin keeps Tart
 VMs booted and waiting, so a job skips the clone and boot.
 
 **What kinhin lacks.** The warm pool is off by default and covers only base-image Tart jobs; jobs routed to a per-project
-image, and the other runtimes, still pay the clone and boot time. kinhin is also much newer in some of its paths: outside
-GitHub Actions, nothing has been run against a real server yet.
+image, and the other runtimes, still pay the clone and boot time. kinhin has run
+GitHub Actions by hand only, without an automated end-to-end test ([what has been tested](forges.md#what-has-been-tested)).
 
 **Pick runscaler when** you only use GitHub and want a small command line tool.
 
@@ -94,6 +107,33 @@ and places them on one Mac.
 
 **What kinhin lacks.** **Multi-Mac clustering.** kinhin manages the Mac it runs on and does not schedule across machines. If
 you have a rack of Macs, an orchestrator like Orchard, Anka or Orka is the better foundation.
+
+### launchd
+
+**What it does.** launchd is macOS's own job scheduler. A property list can start a job at calendar intervals with
+`StartCalendarInterval`, whose semantics are similar to crontab. Unlike cron, launchd starts a job missed while the
+Mac slept the next time it wakes (`man launchd.plist`).
+
+**What kinhin does.** A task has a cron schedule or interval, retries, a timeout, a concurrency rule, and its own
+isolation tier: on a Mac, by default a fresh VM, so the run does not share your home folder or Keychain. A sandbox and a Docker
+container are the lighter choices. You choose whether a missed run is skipped or run once.
+
+**What kinhin lacks.** launchd is already on every Mac, has no extra daemon to maintain and is the right tool for a
+trusted script that should run as you. kinhin's tasks are new.
+
+**Pick launchd when** the job is yours, trusted and needs your real environment.
+
+### GitHub-hosted runners (scheduled workflows)
+
+**What they do.** A workflow with `on: schedule` runs on a cron expression, in UTC unless you set a timezone, with a
+shortest interval of once every five minutes; the workflow file must exist on the default branch. Each job gets a fresh
+GitHub-hosted VM ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)).
+
+**What kinhin does.** Runs the schedule on your own Mac or Linux machine, with no minutes meter and no GitHub workflow needed,
+and keeps the task and its output local.
+
+**What kinhin lacks.** Hosted runners need no hardware and no maintenance. kinhin's
+tasks are new, and your machine must be awake and the daemon running for a task to start.
 
 ### GitLab Runner with the Tart executor
 
@@ -142,12 +182,12 @@ a separate autoscaler project, which its docs call not feature-complete, and its
 documented autoscaling for Apple hardware.
 
 **What kinhin does.** Ephemeral Tart VMs (and Linux containers or microVMs) per job with the capacity cap, plus
-queue-driven scaling for the CI you already have. GitHub Actions (Tart macOS VMs, apple/container) and Gitea Actions (Docker) are live-tested;
-the other forges are not yet.
+queue-driven scaling for the CI you already have. GitHub Actions, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite are live-tested
+([where each has run](forges.md#what-has-been-tested)).
 
 **What kinhin lacks.** Everything a CI system itself provides: no server, UI, pipeline language or plugins of its own.
 Woodpecker also has Windows agents and Windows container support, and runs on Linux, FreeBSD and Windows servers. kinhin
-runs on an Apple Silicon Mac only and has no Windows runners.
+runs on an Apple Silicon Mac or, command line only, on Linux, and has no Windows runners.
 
 **Pick Woodpecker when** you want a small, self-hosted CI server that you fully control, mostly for Linux or container
 workloads. **Pick kinhin when** you already use GitHub Actions or another supported forge and want parallel, clean Mac jobs
@@ -194,20 +234,25 @@ use is unusual. Apple's own terms also limit a Mac to two macOS VMs at once, whi
 An honest summary, with the roadmap for what is planned:
 
 - **No multi-Mac clustering or cloud burst.** One Mac is one fleet.
-- **Apple Silicon Mac hosts only.** No Intel Macs, Linux or Windows hosts.
+- **Apple Silicon Mac hosts first.** [Linux hosts](install.md#linux) are command line only, with jobs in
+  Docker. No Intel Macs, and no Windows hosts except, untested, [through WSL](install.md#windows-through-wsl).
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
+- **Tasks and isolation tiers are new in v0.0.1-beta-10** ([Tasks](tasks.md), [Isolation](isolation.md)). The tiers
+  were attacked live with hostile jobs: some attacks succeed, and some setups were not attacked
+  ([what is verified](isolation.md#what-is-verified), [known limits](security.md#known-limits)).
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).
-- **Four forges** GitHub, Gitea, Forgejo and GitLab CE are supported and live-tested; Buildkite, Azure
-  Pipelines and Bitbucket Pipelines are experimental. GitHub has run on Tart macOS VMs and apple/container only. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
+- **Seven forges** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are supported
+  and live-tested. GitHub has run on Tart macOS VMs and apple/container only. Azure DevOps and Buildkite have had far
+  fewer runs, on apple/container and Tart macOS and Linux VMs, and Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
 - **The in-app updater is not exercised yet**, and there is no soak-test result.
 - **No commercial support or SLA.** One maintainer.
 
 ## What kinhin has
 
 - **An opt-in warm pool** of pre-booted Tart macOS VMs, so a job skips clone and boot ([Warm pool](scaling.md#warm-pool)).
-- **One engine for four forges and four runtimes**, with routing per repo, workflow or `runs-on:` label
+- **One engine for seven forges and four runtimes**, with routing per repo, workflow or `runs-on:` label
   ([Runtimes](runtimes.md)).
 - **Fresh, isolated, ephemeral instances** by default, with the runner deregistered and the instance deleted after each job.
 - **A capacity cap computed from your Mac,** with host headroom reserved ([How scaling works](scaling.md)).
@@ -218,6 +263,7 @@ An honest summary, with the roadmap for what is planned:
 ## Which should I choose?
 
 - **One Mac, you keep GitHub Actions or GitLab, and you want parallel clean jobs:** kinhin.
+- **A trusted script on a schedule, as you:** launchd.
 - **A small, self-hosted CI server you control, mostly Linux:** Woodpecker CI.
 - **Linux jobs on a Kubernetes cluster you already run:** Actions Runner Controller.
 - **Many Macs in a rack or cloud:** Orchard, Anka Build or Orka.
@@ -228,7 +274,7 @@ the most useful thing you can send.
 
 ## Sources
 
-Checked on 2026-10-08.
+Checked on 2026-10-08. The launchd, GitHub schedule, Orchard and Tartelet rows were checked on 2026-12-09.
 
 - Woodpecker CI: [intro](https://woodpecker-ci.org/docs/intro),
   [supported platforms](https://woodpecker-ci.org/docs/administration/installation/supported-platforms),
@@ -240,6 +286,9 @@ Checked on 2026-10-08.
 - [Actions Runner Controller](https://github.com/actions/actions-runner-controller)
 - [runscaler](https://github.com/ysya/runscaler), [Cilicon](https://github.com/traderepublic/Cilicon),
   [Tartelet](https://github.com/shapehq/tartelet)
+- launchd: `man launchd.plist` on macOS (`StartCalendarInterval`, behaviour when the Mac is asleep)
+- GitHub scheduled workflows: [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- [Orchard README](https://github.com/cirruslabs/orchard) (no scheduling described), [Tartelet README](https://github.com/shapehq/tartelet)
 - [Orchard](https://github.com/openai/orchard), [Tart](https://github.com/openai/tart) and its
   [license](https://github.com/openai/tart/blob/main/LICENSE), [Tart with GitLab Runner](https://tart.run/integrations/gitlab-runner/)
 - [Anka Build](https://veertu.com/), [Orka](https://www.macstadium.com/orka)

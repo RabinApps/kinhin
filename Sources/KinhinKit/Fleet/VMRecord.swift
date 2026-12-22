@@ -15,7 +15,7 @@ public enum InstanceNaming {
         #if DEBUG
             guard let override = environment["KINHIN_INSTANCE_PREFIX"], !override.isEmpty else { return defaultPrefix }
             precondition(
-                override.range(of: #"^[a-z][a-z0-9]{1,15}-$"#, options: .regularExpression) != nil,
+                override.range(of: #"^[a-z][a-z0-9]{1,15}-\z"#, options: .regularExpression) != nil,
                 "KINHIN_INSTANCE_PREFIX must be 2-16 lowercase letters or digits ending in '-', got '\(override)'")
             return override
         #else
@@ -78,6 +78,12 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Spawned into the warm pool: the lifecycle stops at `warm` after boot instead of registering.
     /// Cleared when a job claims the instance.
     public var pooled: Bool?
+    /// A booted instance whose runner waits for a job to register for (`ForgeWithJobAcquisition`): it is `ready` and
+    /// idle but not registered, so a restart registers it rather than watching for its runner.
+    public var awaitingJob: Bool?
+    /// Its job is done and it stays online only until its replacement is (`FleetEngine.awaitsReplacement`). The scale
+    /// plan counts the room it takes, but not as a runner. Nil on every other record.
+    public var retiring: Bool?
     /// The derived per-project image this instance was cloned from (nil =
     /// the fleet's base image). Recovery re-derives the route from it.
     public var image: String?
@@ -90,6 +96,19 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Nil on older records and adopted instances, which count at the current configured size.
     public var cpus: Int?
     public var memoryGB: Int?
+    /// The `isolation:` mode the instance was built with (see `FleetEngine+Isolation`). Nil on older records.
+    public var isolation: String?
+    /// Its runner stays on this Mac and gets a fresh VM, under this id, for each step (`OutsideRunner`): between steps no
+    /// such VM exists. Nil on every other record.
+    public var outsideRunner: Bool?
+    /// How many runners the instance registers. Nil on older records and adopted instances.
+    public var runners: Int?
+    /// What `tart_softnet`, `runner_sandbox` and `runner_user_sudo` came to for this instance: booted behind Softnet,
+    /// runners sandboxed, runner users given sudo. Nil on older records and adopted instances, which count as having
+    /// neither Softnet nor the sandbox, and as having sudo (`FleetEngine.meetsSettings`).
+    public var softnet: Bool?
+    public var sandbox: Bool?
+    public var runnerSudo: Bool?
     /// Repositories with a job currently executing on this VM (org scope
     /// attribution, stamped by the reconcile loop from in-progress jobs;
     /// nil when nothing is running or the scope is a single repo).
@@ -97,6 +116,10 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Every job currently executing on this VM, one per busy runner, ordered by runner name. `job` is the first
     /// one's name, kept for surfaces and daemons that predate this field. Nil when nothing is running.
     public var runningJobs: [RunningJobStamp]?
+    /// Why a busy VM has no job name: its runners report busy, but the forge's in-progress runs in the polled set
+    /// carry none of their jobs (the job's repository may be outside the polled set, or the forge has not listed it
+    /// yet). Names the runner(s). Nil when the VM is attributed, or not busy.
+    public var unattributedReason: String?
     /// Live CPU/RAM, stamped onto status reads only (never persisted). Nil
     /// when not measurable or from a daemon predating the field.
     public var usage: ResourceUsage?
@@ -105,6 +128,11 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     public var error: String? {
         didSet { if let error, LogRedactor.redact(error) != error { self.error = LogRedactor.redact(error) } }
     }
+
+    /// Whether several runners share this instance's guest. In a shared macOS Tart VM kinhin stops the guest agent
+    /// (`RunnerBootstrap.stopGuestAgentScript`), so `tart exec` fails and kinhin works over SSH. The same rule serves
+    /// a shared Linux guest, which keeps its agent but answers on SSH as well.
+    var sharesGuest: Bool { (runners ?? 1) > 1 }
 
     public init(id: String, phase: VMPhase = .cloning, createdAt: Date = Date()) {
         self.id = id
@@ -116,7 +144,7 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Ids kinhin generates are `kinhin-<ts>-<hex>`; anything else (a stray
     /// runner name, `..` segments) is never an instance of ours.
     static func isValidID(_ id: String) -> Bool {
-        id.range(of: #"^\#(InstanceNaming.prefix)[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil
+        id.range(of: #"^\#(InstanceNaming.prefix)[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil
             && !id.contains("..")
     }
 

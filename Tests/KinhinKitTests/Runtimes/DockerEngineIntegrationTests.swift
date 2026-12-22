@@ -20,7 +20,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
               cpus: 2
               memory_gb: 4
               max_slots: 6
-            """)
+            """, host: .macOS())
         let docker = try XCTUnwrap(cfg.docker)
         XCTAssertEqual(docker.image, "ghcr.io/acme/kinhin-ci-linux")
         XCTAssertEqual(docker.cpus, 2)
@@ -37,7 +37,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 labels: ["kinhin"]
                 docker:
                   image: ""
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.image must not be empty"), "\(error)")
         }
@@ -51,7 +51,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 labels: ["kinhin"]
                 docker:
                   cpus: 0
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.image must not be empty"), "\(error)")
         }
@@ -66,7 +66,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 docker:
                   image: "img"
                   max_slots: 0
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.max_slots must be >= 1"), "\(error)")
         }
@@ -89,10 +89,9 @@ final class DockerEngineIntegrationTests: XCTestCase {
 
         // Spawn: a record appears stamped with the docker runtime.
         try await engine.reconcileOnce()
+        // The phase flips to .registering before registration's exec is issued, so wait for that call.
         try await waitUntil(timeout: 10) {
-            let status = await engine.status()
-            let phase = status.records.first?.phase
-            return phase == .registering || phase == .ready
+            shell.argvSnapshot().contains { $0.contains("exec") && $0.contains("/bin/bash") }
         }
         let status = await engine.status()
         let record = try XCTUnwrap(status.records.first)
@@ -119,10 +118,8 @@ final class DockerEngineIntegrationTests: XCTestCase {
             store: makeTestStore(), ssh: ssh, host: testHost
         )
         try await engine.reconcileOnce()
-        try await waitUntil(timeout: 10) {
-            let status = await engine.status()
-            return status.records.first?.phase == .registering || status.records.first?.phase == .ready
-        }
+        // The phase flips to .registering before registration's SSH exec is issued, so wait for that call.
+        try await waitUntil(timeout: 10) { !ssh.scripts.isEmpty }
         let status = await engine.status()
         XCTAssertEqual(status.runtimeID, .tart)
         XCTAssertTrue(!ssh.scripts.isEmpty, "tart lifecycle registers over SSH")

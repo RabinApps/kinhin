@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Widths that make up the main window. The window's minimum width is derived from them so a form card is never
-/// clipped, even with the sidebar open.
+/// Sizes of the main window. Two classes (see "Design first (desktop app)" in CONTRIBUTING.md): Regular, 860pt and up,
+/// shows the expanded sidebar (or the icon rail when the user folds it); Compact, 650-859pt, forces the icon rail.
+/// Every screen works at any width from `minWindowWidth` up.
 enum ShellLayout {
     static let sidebarExpanded: CGFloat = 200
     /// The icon rail the sidebar folds to (Cmd-Opt-S).
@@ -13,12 +14,23 @@ enum ShellLayout {
     static let titlebarClearance: CGFloat = 40
     /// The widest a page's content column grows; the existing forms are laid out for `FormMetrics.width`.
     static let contentMaxWidth: CGFloat = FormMetrics.width + 24 + 2 * Spacing.page
-    /// Narrowest window that shows the expanded sidebar and a whole form column.
-    static let minWindowWidth: CGFloat = sidebarExpanded + 1 + contentMaxWidth
+    /// The narrowest and shortest the window can be dragged.
+    static let minWindowWidth: CGFloat = 650
+    static let minWindowHeight: CGFloat = 480
+    /// Below this width the sidebar is forced to the icon rail.
+    static let compactBreakpoint: CGFloat = 860
     static let defaultWindowSize = CGSize(width: 1000, height: 680)
+
+    /// The default size, clamped to the screen's visible frame (but never below the minimum).
+    static func defaultWindowSize(fitting visibleFrame: CGRect?) -> CGSize {
+        guard let visibleFrame else { return defaultWindowSize }
+        return CGSize(
+            width: max(minWindowWidth, min(defaultWindowSize.width, visibleFrame.width)),
+            height: max(minWindowHeight, min(defaultWindowSize.height, visibleFrame.height)))
+    }
 }
 
-/// The window's sidebar: the six sections, then the footer with the update badge (only when Sparkle found a newer
+/// The window's sidebar: the sections, then the footer with the update badge (only when Sparkle found a newer
 /// release) and "Support kinhin". Folds to an icon rail with Cmd-Opt-S. Hidden while first-run setup gates the window.
 struct SidebarView: View {
     let model: MainTabsModel
@@ -60,13 +72,16 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help(collapsed ? "Show sidebar" : "Hide sidebar")
-            .accessibilityLabel(collapsed ? "Show sidebar" : "Hide sidebar")
+            .disabled(model.isCompact)
+            .help(model.isCompact ? Text("Widen the window to show the sidebar") : toggleTitle)
+            .accessibilityLabel(toggleTitle)
             .accessibilityIdentifier("advanced-sidebar-toggle")
             .keyboardShortcut("s", modifiers: [.command, .option])
         }
         .padding(.bottom, Spacing.xs)
     }
+
+    private var toggleTitle: Text { collapsed ? Text("Show sidebar") : Text("Hide sidebar") }
 
     // MARK: - Rows
 

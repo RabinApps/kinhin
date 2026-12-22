@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The release-feed resolver: a feed that answers with an unusable payload
 /// (undecodable JSON, malformed tag) must be distinguishable from "no data" —
 /// the `latest*` lookups throw `ImageError.malformedVersionFeed` while

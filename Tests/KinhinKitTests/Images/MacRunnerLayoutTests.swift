@@ -29,7 +29,7 @@ final class MacRunnerLayoutTests: XCTestCase {
     func testRunnerOneRegistersInTheTemplateAndTheRestInNumberedCopies() {
         let script = RunnerBootstrap.registrationScript(
             configureURL: "https://github.com/acme/widgets", token: "TOKEN", labels: ["x"], ephemeral: true,
-            name: "kinhin-1", runnerCount: 3)
+            name: "kinhin-1", runnerCount: 3, isolatedUsers: false)
         XCTAssertTrue(script.contains("cd ~/actions-runner\n"), "runner 1 registers in the baked template")
         XCTAssertFalse(script.contains("cd ~/actions-runner-1"), "`~/actions-runner-1` never exists")
         XCTAssertTrue(script.contains("cd ~/actions-runner-2"), script)
@@ -43,7 +43,7 @@ final class MacRunnerLayoutTests: XCTestCase {
     func testEachNumberedDirectoryIsMaterializedBeforeTheCd() throws {
         let script = RunnerBootstrap.registrationScript(
             configureURL: "https://github.com/acme/widgets", token: "TOKEN", labels: ["x"], ephemeral: true,
-            name: "kinhin-1", runnerCount: 3)
+            name: "kinhin-1", runnerCount: 3, isolatedUsers: false)
         let lines = script.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         for index in 2...3 {
             let cd = try XCTUnwrap(lines.firstIndex { $0 == "cd ~/actions-runner-\(index)" }, "no cd for \(index)")

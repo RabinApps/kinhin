@@ -1,4 +1,5 @@
 import Foundation
+import KinhinTestSupport
 import XCTest
 import Yams
 
@@ -443,7 +444,7 @@ final class MobileScaffoldTests: XCTestCase {
     func testEveryCISystemGetsAPipelineThatCallsTheReleaseScript() throws {
         let runner: [CISystem: String] = [
             .gitea: "runs-on: [kinhin-xcode]", .forgejo: "runs-on: [kinhin-xcode]", .gitlab: "tags: [kinhin-xcode]",
-            .bitbucket: "runs-on: [self.hosted, macos, kinhin-xcode]", .azure: "demands: [kinhin_xcode]",
+            .bitbucket: "runs-on: [self.hosted, macos, kinhin.xcode]", .azure: "demands: [kinhin_xcode]",
             .buildkite: "queue: kinhin",
         ]
         for ci in CISystem.allCases {
@@ -483,9 +484,9 @@ final class MobileScaffoldTests: XCTestCase {
             process.arguments = args
             process.standardOutput = out
             process.standardError = out
-            try process.run()
+            try process.runWithClearSignalMask()
             let data = out.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            process.waitForExit()
             return (process.terminationStatus, String(decoding: data, as: UTF8.self))
         }
         XCTAssertEqual(try bash(["-n", script]).0, 0)

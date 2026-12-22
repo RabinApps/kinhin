@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class AccountsConfigTests: XCTestCase {
     private let base = """
@@ -25,7 +26,7 @@ final class AccountsConfigTests: XCTestCase {
                 instance: https://git.home.lan
                 labels: [macos:host]
             labels: [self-hosted]
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.accounts.count, 2)
         XCTAssertEqual(
             cfg.accounts.first { $0.name == "work" }, AccountConfig(name: "work", forge: .github, scope: "bigco"))
@@ -40,7 +41,7 @@ final class AccountsConfigTests: XCTestCase {
             accounts:
               - {name: work, forge: github, scope: bigco}
 
-            """)
+            """, host: .macOS())
         XCTAssertTrue(cfg.githubEnabled)
         XCTAssertTrue(ConfigLoader.hasAnyForge(cfg))
     }
@@ -48,7 +49,7 @@ final class AccountsConfigTests: XCTestCase {
     func testEmptyAccountsIsTheTemplateState() throws {
         // The starter template parses (the checklist classifies it) but no
         // forge is configured yet.
-        let cfg = try ConfigLoader.parse("labels: [x]\n")
+        let cfg = try ConfigLoader.parse("labels: [x]\n", host: .macOS())
         XCTAssertTrue(cfg.accounts.isEmpty)
         XCTAssertFalse(ConfigLoader.hasAnyForge(cfg))
     }
@@ -65,7 +66,7 @@ final class AccountsConfigTests: XCTestCase {
         ]
         for (entry, expected) in cases {
             let yaml = "labels: [self-hosted]\naccounts:\n  \(entry)\n"
-            XCTAssertThrowsError(try ConfigLoader.parse(yaml), entry) { error in
+            XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()), entry) { error in
                 XCTAssertTrue("\(error.localizedDescription)".contains(expected), "\(entry): \(error)")
             }
         }
@@ -80,16 +81,24 @@ final class AccountsConfigTests: XCTestCase {
                 instance: https://github.example.com
             labels: [self-hosted]
             """
-        XCTAssertEqual(try ConfigLoader.parse(yaml).accounts.first?.instance, "https://github.example.com")
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                yaml,
+                host: .macOS()
+            ).accounts.first?.instance, "https://github.example.com")
 
         // GHEC data residency uses the sub.ghe.com form too.
         let residency = yaml.replacingOccurrences(of: "https://github.example.com", with: "https://acme.ghe.com")
-        XCTAssertEqual(try ConfigLoader.parse(residency).accounts.first?.instance, "https://acme.ghe.com")
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                residency,
+                host: .macOS()
+            ).accounts.first?.instance, "https://acme.ghe.com")
 
         // An /api path is still rejected…
         let apiPath = yaml.replacingOccurrences(
             of: "https://github.example.com", with: "https://github.example.com/api")
-        XCTAssertThrowsError(try ConfigLoader.parse(apiPath)) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(apiPath, host: .macOS())) { error in
             XCTAssertTrue("\(error.localizedDescription)".contains("instance must be a base URL"), "\(error)")
         }
 
@@ -99,7 +108,7 @@ final class AccountsConfigTests: XCTestCase {
               - {name: ghes, forge: github, scope: acme/widgets, labels: [macos:host]}
             labels: [self-hosted]
             """
-        XCTAssertThrowsError(try ConfigLoader.parse(labelled)) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(labelled, host: .macOS())) { error in
             XCTAssertTrue(
                 "\(error.localizedDescription)".contains("labels select runners with `runs-on:`"), "\(error)")
         }
@@ -116,7 +125,7 @@ final class AccountsConfigTests: XCTestCase {
                   name: kinhin
                   runner_group: default
             labels: [kinhin]
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.accounts.first?.scaleSet, .init(name: "kinhin", runnerGroup: "default"))
 
         XCTAssertThrowsError(
@@ -129,9 +138,26 @@ final class AccountsConfigTests: XCTestCase {
                     instance: https://git.example.com
                     scale_set: {name: kinhin}
                 labels: [kinhin]
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error.localizedDescription)".contains("scale_set is github-only"), "\(error)")
+        }
+    }
+
+    func testAScaleSetValueWithANewlineCannotInjectKeys() throws {
+        // `name` carries a newline then a `runner_group:` line. Re-parsed as "key: value" text this would have set
+        // runner_group to "injected" and left name valid.
+        let injected = "kinhin\\nrunner_group: injected"
+        let yaml = base.replacingOccurrences(
+            of: "scope: acme/widgets\n", with: "scope: acme/widgets\n    scale_set:\n      name: \"\(injected)\"\n")
+        do {
+            let cfg = try ConfigLoader.parse(yaml, host: .macOS())
+            XCTAssertNil(cfg.accounts.first?.scaleSet?.runnerGroup, "the injected key must not take effect")
+            XCTFail(
+                "a name with a newline is not a valid runs-on label, got \(String(describing: cfg.accounts.first?.scaleSet))"
+            )
+        } catch {
+            XCTAssertTrue("\(error)".contains("scale_set.name"), "\(error)")
         }
     }
 
@@ -142,7 +168,7 @@ final class AccountsConfigTests: XCTestCase {
             accounts:
               - {name: work, forge: github, scope: bigco}
 
-            """)
+            """, host: .macOS())
         XCTAssertNil(try ConfigLoader.engineToken(for: cfg, loadAccount: { _, _ in nil }))
         XCTAssertEqual(
             try ConfigLoader.engineToken(

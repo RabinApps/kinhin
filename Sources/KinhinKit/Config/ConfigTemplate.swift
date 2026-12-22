@@ -2,7 +2,11 @@ import Foundation
 
 extension ConfigLoader {
     /// The commented default template written by `kinhin config init`.
-    public static func template() -> String {
+    public static func template(host: HostFacts = .current()) -> String {
+        RuntimeID.tart.isAvailable(on: host) ? macTemplate() : linuxTemplate()
+    }
+
+    private static func macTemplate() -> String {
         """
         # kinhin configuration
         # Location: ~/Library/Application Support/Kinhin/config.yaml
@@ -54,6 +58,8 @@ extension ConfigLoader {
         # Runner processes per VM (many-to-one): each VM serves this many jobs
         # at once. 1 = one job per VM (default, most isolated). 2-3 works for
         # Xcode jobs on an 8 GB VM; higher densities suit lightweight jobs.
+        # Under isolation: strict, above 1 shares only macOS Tart VMs, as separate
+        # guest users without sudo.
         runners_per_vm: 1
 
         # How often to ask GitHub about queued jobs (seconds, >= 5).
@@ -69,6 +75,7 @@ extension ConfigLoader {
         vm:
           cpu: 4          # vCPUs per runner VM
           memory_gb: 8    # RAM per runner VM
+          # disk_gb: 120  # Tart: grow each VM's virtual disk to this size (grow only)
           ephemeral: true # fresh VM per job (recommended)
 
         # Tart image to clone. Prepare it first with: kinhin image prepare
@@ -124,6 +131,9 @@ extension ConfigLoader {
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).
+        # runner_sandbox: true    # sandbox each runner in a shared Linux guest (needs isolation: shared)
+        # runner_user_sudo: true  # give kinhin-rN users in shared guests passwordless sudo (default off; docs/security.md)
+        # isolation: strict   # strict | shared | none; also per project and per runtimes.routes entry. Unset: strict (one job per runner, Softnet required, no shared cache)
         # token_ttl: 3000      # seconds to cache the runner registration token
 
         # Optional: keep the large trees on another volume (an external disk).
@@ -181,6 +191,8 @@ extension ConfigLoader {
         #   ai: auto                 # auto = on-device Apple Intelligence advises (macOS 26+); off = rules only
         #                            # ollama = a local Ollama decision model, then your LLM (see docs/healing.md)
         #   max_attempts: 3          # tries of one fix for one problem before it escalates
+        #   idle_reclaim: auto       # auto = delete idle and warm instances once the fleet is idle; approval = ask first; off = never
+        #   idle_grace: 600          # seconds the fleet must stay idle (no busy runner, no queued job) before that
         #   ollama:                  # only with ai: ollama
         #     host: http://127.0.0.1:11434   # https required for any host other than this Mac
         #     model: my-llm          # the LLM, asked when the fast model is unsure or picks nothing
@@ -280,6 +292,7 @@ extension ConfigLoader {
         #   labels: [docker, small]      # extra pool labels (optional)
         #   fleet_labels: false          # replace-not-add: drop the fleet labels entirely
         #   min_idle: 1                  # idle registered runners kept for this pool
+        #   disk_gb: 40                  # disk each runner is expected to use, for planning only (sizes nothing; default 8)
         #   docker: true                 # Docker inside each runner (dockerd starts before it registers),
         #                                # pulling through kinhin's Docker Hub cache; docker: { cache: false } skips it;
         #                                # docker: { build_cache: true } keeps each runner's images and build cache
@@ -287,7 +300,9 @@ extension ConfigLoader {
         #   flags: ["--shm-size", "2g"]  # extra `container run` arguments, one list element each
         #   platform: "linux/arm64"      # default; "linux/amd64" runs x86_64 under Rosetta (label x64, not arm64)
         #   pools:                       # optional: several named pools; the keys above are their defaults
-        #     linux: { labels: [linux], min_idle: 1 }
+        #                                # default: true on one pool marks it as the pool that takes the jobs no
+        #                                # pool's labels claim (without it, the pool with the fewest labels does)
+        #     linux: { labels: [linux], min_idle: 1, default: true }
         #     big: { labels: [linux, big], cpus: 8, memory_gb: 16, max: 2 }   # runs-on: [..., linux, big]
         #     linux-x64: { image: kinhin-ci-linux-x64, labels: [linux], platform: linux/amd64, min_idle: 0 }   # [self-hosted, x64, linux]
 

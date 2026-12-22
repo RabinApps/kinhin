@@ -73,7 +73,7 @@ enum ContainerManagerError: LocalizedError, Equatable {
                 "'\(name)' is not a valid name. Use letters, numbers, '.', '_' or '-', starting with a letter or number."
         case .commandFailed(let what, let stderr):
             let detail = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return detail.isEmpty ? "\(what) failed." : "\(what) failed: \(detail.prefix(400))"
+            return detail.isEmpty ? "\(what) failed." : "\(what) failed: \(LogRedactor.head(detail, limit: 400))"
         case .registryCache(let why):
             return "The Docker Hub cache \(DockerRegistryCache.containerName) is not usable: \(why)"
         }
@@ -98,7 +98,7 @@ public struct ContainerManager: Sendable {
     // MARK: - Validation
 
     static func isValidName(_ name: String) -> Bool {
-        name.range(of: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$", options: .regularExpression) != nil
+        name.range(of: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\z", options: .regularExpression) != nil
     }
 
     // MARK: - Reading

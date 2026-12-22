@@ -20,19 +20,43 @@ struct BuildkiteDescriptor: ForgeDescriptor {
         let forge = request.forge
         let tags = RunnerBootstrap.buildkiteTags(accountLabels: forge.labels, poolLabels: request.labels)
         let runnerNames = FleetEngine.runnerNames(for: request.name, count: request.runnerCount)
+        // With a job acquisition token in `token`, the one runner is told which job to take.
+        let acquireJob = runnerNames.first.flatMap { request.runnerTokens[$0] }
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(
+                vm: "\"$HOME/buildkite-agent/buildkite-agent\"", container: "/opt/buildkite-agent/buildkite-agent")
+        {
+            return RunnerBootstrap.sandboxedBuildkiteScript(
+                token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
+                binary: template, acquireJob: acquireJob)
+        }
+        // Several runners in one shared guest each run as their own Unix user.
+        let isolated = { (agentSource: String) in
+            RunnerBootstrap.isolatedBuildkiteRegistrationScript(
+                token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
+                agentSource: agentSource, runnerUserSudo: request.route.runnerUserSudo)
+        }
+        if let acquireJob, request.runnerCount > 1 {
+            throw EngineError.registrationFailed(
+                vm: request.name, stderr: "a token for job \(acquireJob) registers one runner, not several")
+        }
         switch guest {
         case .tartVM:
+            if request.runnerCount > 1 { return isolated("~/buildkite-agent/buildkite-agent") }
             return RunnerBootstrap.buildkiteRegistrationScript(
                 token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
-                binary: "\"$HOME/buildkite-agent/buildkite-agent\"", baseDir: "\"$HOME/buildkite-agent\"")
+                binary: "\"$HOME/buildkite-agent/buildkite-agent\"", baseDir: "\"$HOME/buildkite-agent\"",
+                acquireJob: acquireJob)
         case .linuxContainer:
+            if request.runnerCount > 1 { return isolated("/opt/buildkite-agent/buildkite-agent") }
             return RunnerBootstrap.buildkiteRegistrationScript(
                 token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
-                binary: "/opt/buildkite-agent/buildkite-agent", baseDir: "/opt/buildkite-agent")
+                binary: "/opt/buildkite-agent/buildkite-agent", baseDir: "/opt/buildkite-agent",
+                acquireJob: acquireJob)
         case .host(let host):
             return host.buildkiteRegistrationScript(
                 forge: forge, token: request.token, name: request.name, runnerCount: request.runnerCount,
-                labels: request.labels)
+                labels: request.labels, acquireJob: acquireJob)
         }
     }
 

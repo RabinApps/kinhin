@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // GitHubClient — workflow runs and their jobs. Reads only documented
 // endpoints: org scope fans out per repository, bounded per poll.
 extension GitHubClient {
@@ -11,6 +15,15 @@ extension GitHubClient {
             all = Array(all.prefix(maxRunsPerPoll))
         }
         return all
+    }
+
+    /// The runs that can hold an executing job: `in_progress` ones plus `queued` ones, because GitHub can report a
+    /// run `queued` while one of its jobs is already `in_progress` (#237). Bounded like `queuedJobs`.
+    func activeRuns() async throws -> [RunRef] {
+        async let queuedRuns = fetchRuns(status: "queued")
+        async let inProgressRuns = fetchRuns(status: "in_progress")
+        let (queued, active) = try await (queuedRuns, inProgressRuns)
+        return Self.selectRuns(queued: queued, active: active, limit: maxRunsPerPoll)
     }
 
     /// All runs in the scope with the given status, following pagination.
@@ -31,8 +44,7 @@ extension GitHubClient {
     /// attaches attribution for per-repository reads.
     func pagedRuns(path: String, status: String, repository: String?) async throws -> [RunRef] {
         var runs: [RunRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let req = try request(method: "GET", path: "\(path)?status=\(status)&per_page=100&page=\(page)")
             let (data, _) = try await send(req)
             let decoded: RunsResponse
@@ -42,9 +54,8 @@ extension GitHubClient {
                 throw GitHubError.decoding("runs: \(error.localizedDescription)")
             }
             runs.append(contentsOf: decoded.workflow_runs.map { RunRef(summary: $0, repository: repository) })
-            let totalPages = (decoded.total_count + 99) / 100
-            if page >= max(totalPages, 1) || decoded.workflow_runs.isEmpty { break }
-            page += 1
+            let totalPages = ForgePagination.pageCount(total: decoded.total_count, perPage: 100)
+            if page >= totalPages || decoded.workflow_runs.isEmpty { break }
         }
         return runs
     }
@@ -100,8 +111,7 @@ extension GitHubClient {
     /// Names ("owner/repo") from a paginated repositories list.
     func pagedRepoNames(path: String) async throws -> [String] {
         var names: [String] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let separator = path.contains("?") ? "&" : "?"
             let req = try request(method: "GET", path: "\(path)\(separator)per_page=100&page=\(page)")
             let (data, _) = try await send(req)
@@ -112,9 +122,9 @@ extension GitHubClient {
             } catch {
                 throw GitHubError.decoding("repos: \(error.localizedDescription)")
             }
-            names.append(contentsOf: batch.map(\.full_name))
+            // `full_name` is spliced into later request paths: a hostile server's value must not steer them.
+            names.append(contentsOf: batch.map(\.full_name).filter(Self.isValidRepositoryName))
             if batch.count < 100 { break }
-            page += 1
         }
         return names
     }
@@ -122,6 +132,10 @@ extension GitHubClient {
     /// All jobs of one workflow run, following pagination (a large matrix has more than one page). In org scope the
     /// run's scoped repository supplies the repo-scoped jobs path.
     func fetchJobs(runID: Int, repository: String?) async throws -> [GHJob] {
+        // The repository can come from a run payload, so it is checked like the repo-list names.
+        if let repository, !Self.isValidRepositoryName(repository) {
+            throw GitHubError.http(0, "invalid repository \(repository)")
+        }
         let jobsPath =
             repository.map { "/repos/\($0)/actions/runs/\(runID)/jobs" }
             ?? "\(credentials.actionsBase)/runs/\(runID)/jobs"
@@ -152,7 +166,7 @@ extension GitHubClient {
     /// `steps[]`, so this costs no request beyond the runs/jobs reads the
     /// running-attribution poll makes.
     public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
-        let runs = try await runs(status: "in_progress")
+        let runs = try await activeRuns()
         // Look at a few runs at a time, in order: the first run holding the
         // runner wins (as before) without fetching every run's jobs.
         var offset = 0
@@ -195,6 +209,28 @@ extension GitHubClient {
     }
 
     /// One job as GitHub reports it now: the conclusion, its times and its steps. A single read.
+    /// The names among `names` whose job completed in one of the newest in-progress or completed runs. Stops as
+    /// soon as every name is found, and scans at most `recentRunsScanned` runs.
+    public func runnersFinished(among names: [String]) async throws -> Set<String> {
+        let wanted = Set(names)
+        guard !wanted.isEmpty else { return [] }
+        let inProgress = try await runs(status: "in_progress")
+        let completed = try await runs(status: "completed")
+        let candidates = Array((inProgress + completed).prefix(Self.recentRunsScanned))
+        var found = Set<String>()
+        for run in candidates {
+            let repository = run.repository?.full_name ?? run.scopedRepository
+            let jobs = try await fetchJobs(runID: run.id, repository: repository)
+            for job in jobs where job.status == "completed" {
+                if let runner = job.runnerName, wanted.contains(runner) { found.insert(runner) }
+            }
+            if found == wanted { break }
+        }
+        return found
+    }
+
+    static var recentRunsScanned: Int { 20 }
+
     public func jobOutcome(repository: String?, jobID: Int) async throws -> JobOutcome? {
         guard let repository = repository ?? (credentials.isOrgScope ? nil : credentials.scope) else { return nil }
         let segments = repository.split(separator: "/")
@@ -218,6 +254,10 @@ extension GitHubClient {
             completedAt: PipelineParsing.date(job.completedAt), steps: steps)
     }
 
+    /// The most of one job's log kinhin reads: 64 MB, well past what a real job writes (GitHub caps a log far below
+    /// that) and enough that a hostile blob host cannot make the app buffer an endless stream.
+    static let defaultMaxLogBytes = 64 * 1_048_576
+
     /// One job's log so far. The endpoint answers with a redirect to a signed
     /// URL on another host, which the session refuses to follow with
     /// credentials; the signed URL is fetched by hand, without them.
@@ -227,7 +267,7 @@ extension GitHubClient {
             throw GitHubError.http(0, "invalid repository \(repository)")
         }
         let req = try request(method: "GET", path: "/repos/\(repository)/actions/jobs/\(jobID)/logs")
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await session.boundedData(for: req, maxBytes: maxLogBytes)
         guard let http = response as? HTTPURLResponse else { throw GitHubError.http(0, "non-HTTP response") }
         switch http.statusCode {
         case 200: return String(decoding: data, as: UTF8.self)
@@ -243,7 +283,7 @@ extension GitHubClient {
             // Authorization header, so no credential rides along. Every other
             // endpoint still goes through the shared session, whose
             // RedirectGuard refuses cross-host redirects.
-            let (body, bodyResponse) = try await session.data(for: signed)
+            let (body, bodyResponse) = try await session.boundedData(for: signed, maxBytes: maxLogBytes)
             switch (bodyResponse as? HTTPURLResponse)?.statusCode {
             case 200: break
             case 404, 410: return nil  // not available yet, or expired (e.g. a live job whose log blob is not written)
@@ -253,7 +293,7 @@ extension GitHubClient {
             return String(decoding: body, as: UTF8.self)
         case 401: throw GitHubError.unauthorized
         case 404, 410: return nil  // not available yet, or expired
-        default: throw GitHubError.http(http.statusCode, String(decoding: data.prefix(300), as: UTF8.self))
+        default: throw GitHubError.http(http.statusCode, LogRedactor.excerpt(data, limit: 300))
         }
     }
 

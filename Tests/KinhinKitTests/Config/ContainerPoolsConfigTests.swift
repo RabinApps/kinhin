@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `container.pools` (#75, step 2): parsing with the section's keys as defaults, the single-pool shape it leaves
 /// alone, what the loader rejects, and the editors that rewrite `container:` keeping every pool.
@@ -34,7 +35,7 @@ final class ContainerPoolsConfigTests: XCTestCase {
         """
 
     private func parse(_ container: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + container)
+        try ConfigLoader.parse(Self.head + container, host: .macOS())
     }
 
     private func invalidMessage(_ container: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -235,7 +236,7 @@ final class ContainerPoolsConfigTests: XCTestCase {
         var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let section = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        let section = try XCTUnwrap(ConfigLoader.parse(rewritten, host: .macOS()).container)
         XCTAssertEqual(section.provisionScript(forImage: "a"), "/tmp/all.sh", rewritten)
         XCTAssertEqual(section.provisionScript(forImage: "b"), "/tmp/b.sh", rewritten)
     }
@@ -259,8 +260,8 @@ final class ContainerPoolsConfigTests: XCTestCase {
     }
 
     func testTheStarterTemplateShowsPools() throws {
-        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template()).container)
-        XCTAssertTrue(ConfigLoader.template().contains("#   pools:"))
+        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).container)
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("#   pools:"))
     }
 
     // MARK: - Editors keep the pools
@@ -291,9 +292,9 @@ final class ContainerPoolsConfigTests: XCTestCase {
 
     func testContainerSectionRewritesKeepEveryPool() throws {
         let url = try file(Self.head + Self.twoPools)
-        let before = try XCTUnwrap(ConfigLoader.load(from: url).container)
-        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url)
-        let after = try XCTUnwrap(ConfigLoader.load(from: url).container)
+        let before = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
+        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url, host: .macOS())
+        let after = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertEqual(after.baseImage, "ubuntu:24.04")
         XCTAssertEqual(after.pools.map(\.name), before.pools.map(\.name))
         for pool in before.pools {
@@ -312,7 +313,7 @@ final class ContainerPoolsConfigTests: XCTestCase {
         var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         edited.cpus = 3
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let container = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        let container = try XCTUnwrap(ConfigLoader.parse(rewritten, host: .macOS()).container)
         XCTAssertEqual(container.pool(named: "linux").cpus, 3, "a pool without cpus follows the section")
         XCTAssertEqual(container.pool(named: "big").cpus, 4, "a pool with its own keeps it")
         XCTAssertEqual(container.pool(named: "big").flags, ["--shm-size", "2g"], rewritten)
@@ -325,15 +326,19 @@ final class ContainerPoolsConfigTests: XCTestCase {
         let yaml = Self.head + "container:\n  image: i\n  pools:\n    a: { labels: [a] }\n    b: {}\n"
         let edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        XCTAssertEqual(try ConfigLoader.parse(rewritten).container?.pools.map(\.name), ["a", "b"], rewritten)
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                rewritten,
+                host: .macOS()
+            ).container?.pools.map(\.name), ["a", "b"], rewritten)
     }
 
     func testEditingTheSectionLabelsKeepsEveryPool() throws {
         let url = try file(
             Self.head + "container:\n  image: i\n  labels: [linux]\n" + "  pools:\n    a: {}\n"
                 + "    b:\n      labels: [linux, big]\n      cpus: 4\n")
-        _ = try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url)
-        let container = try XCTUnwrap(ConfigLoader.load(from: url).container)
+        _ = try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url, host: .macOS())
+        let container = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertEqual(container.labels, ["linux", "arm"])
         XCTAssertEqual(container.pool(named: "a").labels, ["linux", "arm"], "a pool without labels inherits them")
         XCTAssertEqual(container.pool(named: "b").labels, ["linux", "big"])

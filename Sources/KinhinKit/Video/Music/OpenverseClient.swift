@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Searches Openverse (openverse.org), one index of openly licensed audio from Freesound, Wikimedia Commons and others.
 /// No account or key is needed; anonymous use is limited to 20 requests a minute and 200 a day. A registered Openverse
 /// application (`KINHIN_OPENVERSE_CLIENT_ID` and `KINHIN_OPENVERSE_CLIENT_SECRET` in the environment) gets a higher allowance:
@@ -134,18 +138,23 @@ public struct OpenverseClient: Sendable {
         // the else branch reports an undecodable token reply as MusicError.network
         guard let body = try? JSONDecoder().decode(TokenBody.self, from: data), !body.access_token.isEmpty else {
             throw MusicError.network(
-                "unexpected answer from the Openverse sign-in: \(String(decoding: data.prefix(120), as: UTF8.self))")
+                "unexpected answer from the Openverse sign-in: \(LogRedactor.excerpt(data, limit: 120))")
         }
         // Renew a minute early.
         tokens.store(body.access_token, expires: Date().addingTimeInterval(max(60, (body.expires_in ?? 3600) - 60)))
         return body.access_token
     }
 
-    public static func makeSession() -> URLSession {
+    /// Refuses redirects to another host or port and https-to-http downgrades (`ForgeHTTP.RedirectGuard`): the sign-in
+    /// POSTs the client secret, and a 307 would resend it. `protocolClasses` lets a test stand in for the network.
+    public static func makeSession() -> URLSession { makeSession(protocolClasses: nil) }
+
+    static func makeSession(protocolClasses: [AnyClass]?) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 60
-        return URLSession(configuration: config)
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     static var userAgent: String { "kinhin/\(kinhinVersion.current) (+https://github.com/RabinApps/kinhin)" }

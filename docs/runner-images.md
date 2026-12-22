@@ -43,6 +43,42 @@ Which key applies where:
   one more, so keep each script to what its image needs. If it overruns, start from a base that already carries the
   toolchain instead of installing it.
 
+## Runner users in shared VMs
+
+On Tart and Linux container images with `runners_per_vm` above 1, one guest runs several runners, and each runner runs
+as its own Unix user (`kinhin-r1`, `kinhin-r2`, …), on every forge. Bitbucket is only partly isolated: its OAuth secret
+stays visible to other runners' jobs ([details](security.md#runner-users-in-shared-guests)).
+
+**Jobs on a runner user have no `sudo` by default**, so a step such as `sudo apt-get install` or
+`npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
+can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
+Linux images baked by an older build may lack `sudo`, `unzip` and `libatomic1`; older container images may also lack `zsh` and `rsync`. Rebuild them with
+`kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
+
+Each runner user's agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`; GitLab: `/opt/gitlab-runner/run-N`;
+Buildkite: `/opt/buildkite-agent/run-N`; Azure DevOps: under `/opt/azure-agents`; Bitbucket: `/opt/bitbucket-runners/run-N`), and its work directory
+and credential files belong to that user only. In a macOS guest each runner starts in its user's own launchd context
+(`launchctl asuser`), so `nohup` works in job steps. The image is still baked once, so the provision script does not change:
+
+- Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
+  state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, RubyGems' user directories (`~/.gem`,
+  `~/.local/share/gem`, whose `gem install --user-install` executables, fastlane among them, go on the runner's
+  `PATH`), `~/fvm`, and the `kinhin` buildx builder and context (`~/.docker/buildx/instances/kinhin` and the `kinhin`
+  context's entries in `~/.docker/contexts`; other contexts, their TLS keys and registry credentials are never copied).
+  On Linux, `/opt/flutter` is copied to `~/.kinhin-flutter` for each runner. With the shared cache mounted, fvm's SDKs
+  and global version are copied from the cache into each runner's own subdirectory of it. Mise's cache and cargo's
+  registry are not copied;
+  each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
+  ([Storage](hardware.md#storage)).
+- Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner. Runner users
+  can run them but not change them, and have no sudo unless `runner_user_sudo: true`, so install what jobs need at
+  bake time. On a Linux guest with Docker, runner users can use the Docker socket, which gives root without sudo, so a
+  job there can change shared installs and read sibling runners' credentials even with `runner_user_sudo: false`
+  ([Runner users in shared guests](security.md#runner-users-in-shared-guests)).
+- A single-runner guest and a host-mode runner have no runner user and keep the shared layout.
+
 ## macOS with iOS simulators and an Android emulator
 
 A named `xcode` image on a local Tart VM, plus the macOS branch of a shared provision script. The image itself stays
@@ -232,10 +268,11 @@ want a newer one ([Linux images](upgrading-xcode-macos-images.md#linux-images)).
 
 | Image | Base | Bakes | Use it for |
 | --- | --- | --- | --- |
-| `kinhin-ci-linux` | `ubuntu:24.04` | Nothing (the default) | Most jobs; install toolchains per job |
+| `kinhin-ci-linux` | `ubuntu:24.04` | Common CI tools (`git`, `jq`, `sudo`, `unzip`, `zsh`, `rsync`) | Most jobs; install toolchains per job, including Bitbucket Linux steps |
 | `kinhin-ci-linux-android` | `ubuntu:24.04` | JDK 17, Android SDK, NDK r26 | `./gradlew assembleDebug`, lint, unit tests |
-| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system dependencies and browsers (pinned `playwright@1.65.2`) | Browser E2E without a per-job download, when the project uses that Playwright version |
+| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system libraries and PostgreSQL ([`provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh)) | Browser E2E and database tests on a no-sudo runner |
 | `kinhin-ci-linux-docker` | `ubuntu:24.04` | Agents plus `docker: true` | `docker build`, `docker compose`, testcontainers |
+| `kinhin-ci-linux-ios` | `ubuntu:24.04` | SweetPad CLI, its Swift toolchain and your Apple SDK ([`provision-ios-build.sh`](../examples/linux-ios-build/provision-ios-build.sh)) | Compiling an Xcode project for iOS without a macOS VM ([experimental](ios-on-linux-builds.md)) |
 | `kinhin-ci-linux-x64` | `ubuntu:24.04`, `platform: linux/amd64` | Agents as x64 | x86_64-only toolchains, under Rosetta |
 
 The Android pool is the worked example: the script is
@@ -257,15 +294,11 @@ container:
 kinhin image prepare --container --pool linux-large-android
 ```
 
-A browser pool, baked once so no job downloads Chromium:
-
-```bash
-#!/bin/bash
-# container.provision_script — runs as root in a Debian/Ubuntu image
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends ca-certificates curl nodejs npm
-npx --yes playwright@1.65.2 install --with-deps chromium firefox webkit
-```
+A web CI pool, baked once so no-sudo jobs need no `apt-get`: PostgreSQL (server binaries and `psql`), `unzip`, and the
+system libraries Playwright's Chromium, Firefox and WebKit need, from
+[`examples/linux-web-ci/provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh). The browsers themselves
+still download at job time into the runner user's cache; only the libraries need root. A missing WebKit library shows up
+in a job as `browserType.launch: Host system is missing dependencies to run browsers`.
 
 A Docker-in-Docker pool (testcontainers, `docker compose up`), which needs no script at all:
 

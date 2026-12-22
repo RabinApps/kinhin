@@ -105,7 +105,7 @@ final class HealCommandTests: XCTestCase {
     }
 
     func testTheHealCommandIsInTheCatalog() throws {
-        let heal = try XCTUnwrap(CommandCatalog.all.first { $0.name == "heal" })
+        let heal = try XCTUnwrap(CommandCatalog.all().first { $0.name == "heal" })
         XCTAssertEqual(heal.subcommands.map(\.name), ["approve", "dismiss"])
         XCTAssertEqual(CLICommand.parse(["heal", "approve", "h-1"]), .heal)
     }

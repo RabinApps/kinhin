@@ -6,13 +6,16 @@ import XCTest
 /// `bench_start` and `bench_status` through `Daemon.handle`.
 final class BenchmarkRPCTests: XCTestCase {
     private func makeEngine() -> FleetEngine {
-        FleetEngine(
+        var dependencies = FleetEngine.Dependencies(tokenLoader: { _, _ in "test-token" })
+        // The benchmark's tart health check runs `tart --version`: answer it here, never the Mac's own tart.
+        dependencies.benchmarkShell = FakeShell()
+        return FleetEngine(
             config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
-            host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+            host: testHost, dependencies: dependencies)
     }
 
     private func handle(_ request: RPCRequest, registry: BenchmarkRegistry) async -> RPCResponse {
-        await Daemon.handle(request, engineRef: Daemon.EngineRef(makeEngine()), benchmarks: registry)
+        await Daemon.handle(request, engineRef: Daemon.EngineRef(makeEngine()), benchmarks: registry, host: .macOS())
     }
 
     func testStartAnswersWithARunIDAndStatusFollowsIt() async throws {

@@ -53,11 +53,14 @@ enum AlertsCommand {
         guard let token = read()?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty else {
             fail("no token entered", exit: .auth)
         }
+        offerTokenEncryption()
         do {
             try save(token, name)
         } catch {
             fail(error.localizedDescription, exit: .auth)
         }
-        print("alert token '\(name)' stored in Keychain; point the webhook's headers_keychain at it")
+        print(
+            "alert token '\(name)' stored in \(KeychainTokenStore.savedPlace); point the webhook's headers_keychain at it"
+        )
     }
 }

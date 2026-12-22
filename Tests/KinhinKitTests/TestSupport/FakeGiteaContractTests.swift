@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitea` as a `Forge`: for the cases the engine tests
 /// rely on it must answer like the real `GiteaForge` over `GiteaClient` —
 /// the same identity and behavior (one long-lived registration token, the
@@ -55,6 +59,7 @@ final class FakeGiteaContractTests: XCTestCase {
         XCTAssertEqual(fake.labels, real.labels, "the fleet's labels the fake queues demand for")
         XCTAssertEqual(fake.registration, real.registration, "one long-lived token, captured up front")
         XCTAssertEqual(fake.exitSemantics, real.exitSemantics, "runner daemons stay: busy, then a grace period")
+        XCTAssertEqual(fake.removesOneJobRunners, real.removesOneJobRunners, "a strict runner goes after its job")
         XCTAssertEqual(
             fake.attributesByRepo, real.attributesByRepo,
             "a single-repository scope has no per-repo breakdown to show")

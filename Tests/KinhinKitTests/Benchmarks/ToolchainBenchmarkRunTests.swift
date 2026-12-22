@@ -207,7 +207,7 @@ final class ToolchainBenchmarkRunTests: XCTestCase {
             ToolchainBenchPlan.plans(platform: .linux, ids: ["lua"]).first?.guestPackages.first, "build-essential")
         XCTAssertEqual(ToolchainBenchPlan.plans(platform: .macOS, ids: ["lua"]).first?.guestPackages, [])
         XCTAssertEqual(ToolchainBenchPlan.plans(platform: .linux, ids: ["elixir"]).first?.requires, ["erlang"])
-        XCTAssertEqual(ToolchainBenchPlan.plans(platform: .macOS, ids: ["elixir"]).first?.requires, [])
+        XCTAssertEqual(ToolchainBenchPlan.plans(platform: .macOS, ids: ["elixir"]).first?.requires, ["erlang"])
     }
 
     func testAnInstallThatDiedForWantOfDiskIsSkippedNotFailed() async throws {

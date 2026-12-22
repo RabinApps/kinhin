@@ -17,7 +17,8 @@ So a design that runs one VM per runner tops out at two parallel macOS jobs on o
 ## How kinhin gets past two
 
 - **Several runners in one VM.** `runners_per_vm` runs more than one runner process inside a single Tart VM, so one VM can
-  take several jobs. Size `vm.cpu` and `vm.memory_gb` for the sum of the jobs it will run. See
+  take several jobs. Those jobs are separate users in one VM, which is weaker than a VM each
+  ([what they share](/guide/isolation/overview#strict-runners-per-vm)). Size `vm.cpu` and `vm.memory_gb` for the sum of the jobs it will run. See
   [Job density](/guide/scaling#job-density).
 - **Linux jobs in containers or Linux VMs.** Linux jobs run in apple/container microVMs, Docker containers, or Tart Linux VMs.
   The two-VM limit applies to macOS guests only. See [Runtimes](/guide/runtimes).

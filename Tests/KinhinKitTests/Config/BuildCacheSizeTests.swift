@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class BuildCacheSizeTests: XCTestCase {
     private static let head = """
@@ -22,14 +23,14 @@ final class BuildCacheSizeTests: XCTestCase {
                     a: { labels: [a] }
                     b: { labels: [b], docker: { build_cache: true, build_cache_gb: 32 } }
                     c: { labels: [c], docker: true }
-                """)
+                """, host: .macOS())
         let sizes = config.container?.pools.map(\.dockerBuildCacheGB)
         XCTAssertEqual(sizes, [128, 32, nil])
     }
 
     func testSizeBelowOneIsRejected() {
         let yaml = Self.head + "container:\n  image: ci\n  docker: { build_cache: true, build_cache_gb: 0 }\n"
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml)) {
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS())) {
             XCTAssertTrue($0.localizedDescription.contains("build_cache_gb"))
         }
     }

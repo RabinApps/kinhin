@@ -1,5 +1,11 @@
 import Foundation
 
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
+
 /// One isolated kinhin install: its own support directory (config, state, logs, daemon socket) and its own tokens,
 /// so a run never reads or writes the developer's real setup. Tokens travel as `KINHIN_TOKEN_<NAME>` environment
 /// variables (a debug-build feature), so the Keychain is never involved.
@@ -20,7 +26,7 @@ public final class Sandbox: @unchecked Sendable {
 
     public init() throws {
         id = E2E.randomID()
-        supportDirectory = URL(fileURLWithPath: "/tmp/ke2e-\(id)", isDirectory: true)
+        supportDirectory = URL(fileURLWithPath: "\(E2E.supportRoot)/\(E2E.namePrefix)-\(id)", isDirectory: true)
         try FileManager.default.createDirectory(
             at: supportDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard FileManager.default.isExecutableFile(atPath: E2E.kinhinBinary) else {
@@ -129,7 +135,7 @@ public final class Daemon: @unchecked Sendable {
     /// SIGKILL: no cleanup runs, the way a crash or power loss leaves things.
     public func kill() {
         guard let process, process.isRunning else { return }
-        Darwin.kill(process.processIdentifier, SIGKILL)
+        sendSigkill(process.processIdentifier)
         process.waitUntilExit()
     }
 
@@ -145,4 +151,9 @@ public final class Daemon: @unchecked Sendable {
         }
         if process.isRunning { kill() }
     }
+}
+
+/// `kill(2)` from file scope: inside a type with its own `kill()`, the bare name would be the method.
+private func sendSigkill(_ pid: pid_t) {
+    _ = kill(pid, SIGKILL)
 }

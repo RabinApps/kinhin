@@ -14,6 +14,9 @@ Before saying any change is done, run:
 scripts/check.sh          # build + test (--parallel) + format lint + docs lint + docs sync + skills lint
 scripts/check.sh --fast   # same, skips the ~5 min test run (iterate with this, finish with the full run)
 scripts/check.sh --serial # tests serially (rules out a parallel-only failure)
+scripts/check.sh --changed # path-aware: skip Swift gates for doc/website/skills/video/design-only changes;
+                          # narrow the test filter for CLI-only or app-only changes (uses scripts/ci-changes.sh)
+scripts/check.sh --stdin  # read changed paths (one per line) from stdin and gate on those
 ```
 
 It runs exactly what CI runs (`.github/workflows/ci.yml`), failing fast with
@@ -26,6 +29,10 @@ file/line annotations. Additional gates, run when they apply:
   content pipeline (fails on dead links), typecheck, tests and a Next.js build. After
   changing how pages render, route, or negotiate markdown, also run
   `scripts/website-check.sh --e2e` (the Playwright suite in `website/e2e`).
+
+- Clean up after use: delete the temporary files, VMs, containers and logs you
+  created, and nothing you did not. The rule is "Clean up after use" in
+  `CONTRIBUTING.md`.
 
 Single-suite iteration during development:
 
@@ -60,6 +67,21 @@ swift format lint --strict -r Sources Tests   # or: swift format format -i -r So
   generated from Swift source by `scripts/docs-sync.sh`.
 - Never run `scripts/dev-run.sh` under launchd or a process supervisor (the
   script refuses without a TTY); never `swift test --parallel` under TSan.
+- Check which host you are on (`uname -s`) before running a script or command made for one system. Run Linux-only
+  ones, such as `scripts/linux-test.sh`, in the container shown under "Linux" in `CONTRIBUTING.md`, never
+  directly on a Mac. macOS-only ones, such as `scripts/dev-run.sh` or anything that needs Tart, Apple `container` or
+  `codesign`, need a Mac.
+- On a Mac with a release of kinhin installed (`kinhin --version` says `0.0.1-beta-10` or newer), you can use it for a
+  small ad hoc Linux job instead of writing a `docker run` command:
+  - **One-off:** put the commands in a script file and run `kinhin task check ./script.sh --json`. It runs the script once
+    in a fresh container, deletes the container, and leaves the config alone. The output is in `logTail`, and the run
+    stops after 10 minutes unless you pass `--timeout`. First run `kinhin task analyze ./script.sh` and check that it
+    says `runtime: container`: without a container pool in the config, or for a script that uses Swift or Xcode, the
+    task goes to a macOS VM.
+  - **To run again by name:** `kinhin task add NAME --runtime container --run '…'`, then `kinhin task run NAME`. This
+    edits the user's own `config.yaml`, and no command removes a task, so ask first and delete the entry when done.
+  - The container sees no folder on the Mac, so a script has to fetch what it needs, such as with `git clone`, and
+    uncommitted changes are not there. Run kinhin's own Linux tests with the `docker run` command above.
 - `swift build` and `swift test` must pass on **every** commit; keep
   mechanical changes (moves, renames, formatting) in separate commits from
   behavior changes.

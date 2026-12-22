@@ -51,22 +51,36 @@ as the Stop/Pause row.
 
 ## What they do
 
-`FleetController.requeueQueuedJobs(for:)` and `FleetController.skipQueuedJobs(for:)`
-are the throwing app-facing actions. Both:
+Requeue and skip work the same way in the app. Both:
 
-1. Guard against a command already running (`pendingFleetAction`).
+1. Refuse to start while another fleet command is running.
 2. Dispatch through whichever backend is live — the in-process engine or the
-   daemon — via `FleetBackend`.
+   daemon.
 3. Run the engine operation, then **refresh the status** so the UI shows the
    re-queued/dropped work coming back or draining.
 
-The engine operation itself lives on each queue-capable forge. GitHub (the only
-queue-capable forge today) is implemented through the GitHub client's
-`cancelWorkflowRun(ids:)` / `skipWorkflowRun(ids:)`. `EngineError.forgeNotFound`
-is raised when the requested forge has no queue implementation.
+Each queue-capable forge implements the engine operation. GitHub (the only
+queue-capable forge today) works on whole workflow runs. A forge with no queue
+implementation returns a "not found" error.
 
-The in-VM work is unchanged — these operations only touch the forge's queue of
-queued jobs, never a running job or instance.
+On GitHub:
+
+- **Requeue** cancels each run holding queued jobs (`POST /repos/{repo}/actions/runs/{id}/cancel`), waits until GitHub
+  reports the run `completed` (a run that is still cancelling cannot be rerun; the wait is bounded, about a minute), then
+  reruns it (`POST /repos/{repo}/actions/runs/{id}/rerun`). The rerun queues the jobs again as a new attempt.
+- **Skip** cancels the run. GitHub has no call that skips a queued run (a run cannot be disabled, only a workflow can),
+  so cancelling is the closest real equivalent: the jobs never run, and the run ends as cancelled.
+- **A run with a job in progress is never touched.** GitHub can report a run `queued` while one of its jobs is already
+  `in_progress`, and a run listed `in_progress` can have queued sibling jobs. Cancelling either would kill the running
+  job, so before cancelling kinhin reads the run's jobs and leaves the run alone if any is in progress. Those runs are
+  neither requeued nor skipped; their waiting jobs stay in the queue. A job can still start in the moment between that
+  check and the cancel call, because GitHub has no atomic "cancel only if nothing started".
+- **A failure is reported, not swallowed.** A rejected cancel or rerun (no permission, run not found) or a run that
+  does not stop in time fails the operation with GitHub's error. The CLI exits non-zero and the app shows the alert
+  below; neither reports success.
+
+The in-VM work is unchanged: these operations only touch workflow runs that have not started, never a running job or
+instance.
 
 ## Adding a queue-capable forge
 
@@ -85,12 +99,14 @@ the concrete forge type; no fleet-controller change is needed. The requirements
 are:
 
 - `userRequeueQueuedJobs()` cancels the queued jobs matching the fleet's labels
-  and re-queues them downstream.
-- `userSkipQueuedJobs()` drops those jobs as skipped.
+  and queues them again.
+- `userSkipQueuedJobs()` drops those jobs (on GitHub by cancelling their run).
+- Both throw when the forge rejects the call, so the CLI and the app can report the failure.
 
-Only the client of that forge needs to answer `cancelWorkflowRun(ids:)` /
-`skipWorkflowRun(ids:)` (which accepts a run id — work with fine-grained
-granularity, not the job's numeric id) and return whether each was dropped.
+Only the client of that forge needs to answer `requeueWorkflowRun(ids:)` /
+`skipWorkflowRun(ids:)` (which accept a run id — work with fine-grained
+granularity, not the job's numeric id) and return whether every run was acted on (false when one was left alone
+because a job in it is running).
 
 ## UI and failure handling
 
@@ -110,14 +126,14 @@ in-process engine) the same way the Fleet tab does.
 
 | Command | What it does |
 | ------- | ------------ |
-| `kinhin start` | Starts the fleet in the current terminal (Ctrl-C to stop). Runs the engine in-process and opens no control socket, so `status`, `stop`, `pause` and `watch` cannot see it (`status` reports `daemonRunning: false`); use `kinhin daemon` when you need them. |
+| `kinhin start` | With a daemon running, starts its fleet (after `kinhin stop`, say) and returns. With no daemon, runs the fleet in the current terminal (Ctrl-C to stop): the engine runs in-process and opens no control socket, so `status`, `stop`, `pause` and `watch` cannot see it (`status` reports `daemonRunning: false`); use `kinhin daemon` when you need them. |
 | `kinhin stop` | Stops the fleet through the daemon (it prints that no daemon is running otherwise; a fleet started with `kinhin start` stops with Ctrl-C). It is not a drain: it deletes every active VM, ending any job running on one. `kinhin pause` first lets running jobs finish. |
 | `kinhin pause` / `kinhin resume` | Hold the fleet / let it scale again. Requires a running daemon. |
 | `kinhin status [--json]` | Show fleet status (queue depth, VMs, jobs). Attach to the daemon if running. |
 | `kinhin watch` | Live status view, refreshes every 2s. |
 | `kinhin daemon` | Run the headless daemon in the current terminal. |
-| `kinhin requeue <forge> [--yes]` | Cancel the fleet's queued jobs on a forge and re-queue them. Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
-| `kinhin skip <forge> [--yes]` | Mark the fleet's queued jobs on a forge as skipped. Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
+| `kinhin requeue <forge> [--yes]` | Cancel the fleet's queued jobs on a forge and queue them again (on GitHub: cancel, wait, rerun). Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
+| `kinhin skip <forge> [--yes]` | Drop the fleet's queued jobs on a forge (on GitHub: cancel their runs). Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
 | `kinhin logs [-n N]` / `kinhin cleanup` | Logs and disk-reclamation commands. |
 
 ### Requeue and skip
@@ -126,45 +142,18 @@ in-process engine) the same way the Fleet tab does.
 same `requeue_queued_jobs` / `skip_queued_jobs` RPC methods the app uses; the CLI
 has no in-process backend of its own. Before dispatching, each command:
 
-1. Parses `<forge>` as a `ForgeID` (unknown values list the forges already in
+1. Parses `<forge>` (unknown values list the forges already in
    config or the known forges and suggest adding the forge first).
 2. Prints the dry-run intent (`would requeue …` / `would skip …`) unless
    `--yes` is given, so headless scripts can preview without side effects.
 3. Fails with `no daemon running; requeue/skip works while a daemon is active`
    when the daemon is absent.
 
-Pending-state backstop, the in-app `AlertKit` failure alert, and the
-refresh-after-command path live in the app's `FleetController` and its App Intent
-bridge, so the Fleet tab buttons and status-bar menu keep their UX. The CLI path
+In the app, the Fleet tab buttons and status-bar menu share the same pending-state
+guard, failure alert and refresh after each command. The CLI path
 is the unattended / remote complement: run the daemon on the Mac, then
 `kinhin requeue github --yes` or `kinhin skip github --yes` from another terminal
 or script.
-
-## Tests
-
-`Tests/KinhinAppTests/FleetRequeueSkipTests.swift` covers pending state, backend
-dispatch, refresh after success, failure surfacing, and the no-backend throw.
-
-## Verification and CI
-
-The fleet requeue/skip path is covered by two suites: `Tests/KinhinAppTests/FleetRequeueSkipTests`
-(controller actions, pending state, refresh, AlertKit failure surfacing, no-backend throw) and
-`Tests/KinhinAppTests/FleetDetailModelTests` (filter behavior, breakdown rendering, drill-down).
-Both use the `FakeFleetServing` test double, which records `requeueQueuedJobs(for:)` and
-`skipQueuedJobs(for:)` calls so CI can assert pending-state and backend dispatch precisely.
-
-The CI build and test sequence is:
-
-```bash
-swift build
-swift test
-swift format lint --strict -r Sources Tests
-bash scripts/docs-refs.sh check
-```
-
-`swift test` runs the full `KinhinAppTests`, `KinhinKitTests`, and `KinhinCLITests` trees
-including the new `FleetRequeueSkipTests` and `FleetDetailModelTests`. The CI gate is green
-when the build compiles, the suites pass, and the strict formatter reports no new deviations.
 
 ## See also
 

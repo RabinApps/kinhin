@@ -87,6 +87,8 @@ extension FleetEngine {
             runState.withLock { $0.running = false }
             return false
         }
+        // An earlier failed start is over; `Daemon.restart` reads this alert to tell it from a stop.
+        await statusBox.modify { $0.setAlert("startup", nil) }
         return true
     }
 
@@ -95,6 +97,7 @@ extension FleetEngine {
     /// config rebuild, only after the previous engine detached, so no
     /// instance is ever driven by two engines at once.
     func launch() async {
+        for note in config.strictSharingNotes { Log.warn("engine", note) }
         let served = forgeState.withLock { $0.byPlatform.keys.sorted().joined(separator: " + ") }
         Log.info("engine", "starting fleet engine for \(served) (capacity cap: \(capacity.maxConcurrent))")
         // The store was read at construction. On a hand-over the previous engine kept writing until it
@@ -119,6 +122,7 @@ extension FleetEngine {
         Log.info("engine", "stopping fleet engine")
         healing.stopLoop()
         stopAlerting()
+        await statusBox.modify { $0.setAlert("startup", nil) }
         reconcileTask?.cancel()
         reconcileTask = nil
         cachePruneTask?.cancel()
@@ -130,7 +134,15 @@ extension FleetEngine {
         await stopAttachedListeners()
         // An engine the host lock refused never owned the fleet: the store's instances are the owner's.
         guard !hostClaimRefused.withLock({ $0 }) else { return }
+        // Nor may one that never started delete them while another process holds the lock.
+        do {
+            try claimHost?()
+        } catch {
+            Log.info("engine", "leaving instances alone: \(error.localizedDescription)")
+            return
+        }
         await deleteAllActiveVMs()
+        instanceLedger?.withdrawFleetTickets()
     }
 
     // MARK: - Cache maintenance
@@ -145,11 +157,7 @@ extension FleetEngine {
     /// disturb scaling. The pruner's grace window keeps it from racing any
     /// in-flight download or install.
     func startCachePruneSweepIfNeeded() {
-        // Telemetry measures the cache too (`kinhin.cache.size`), so it counts as a reason to sweep.
-        guard
-            ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
-                || telemetry.isEnabled
-        else { return }
+        guard Self.needsCacheSweep(config: config, telemetryEnabled: telemetry.isEnabled) else { return }
         cachePruneTask = Task { [weak self] () -> Void in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -171,10 +179,21 @@ extension FleetEngine {
         }
     }
 
+    /// Whether the daily sweep has anything to do: the toolchain cache to prune, project images to prune, Tart's
+    /// pull cache bounded by `tart_cache:`, or telemetry, which measures the cache too (`kinhin.cache.size`).
+    static func needsCacheSweep(config: KinhinConfig, telemetryEnabled: Bool) -> Bool {
+        ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
+            || (config.tartCache?.isBounded ?? false) || telemetryEnabled
+    }
+
     /// One sweep, skipped when the marker says the last one was recent. The
     /// tree walk is synchronous file I/O, so it runs detached at utility
-    /// priority instead of holding a cooperative-pool thread.
-    func runCacheSweep(pruner: ToolchainCachePruner = ToolchainCachePruner()) async {
+    /// priority instead of holding a cooperative-pool thread. `tartPrune`
+    /// applies `tart_cache:` (tests pass one with a fake tart and pull guard).
+    func runCacheSweep(
+        pruner: ToolchainCachePruner = ToolchainCachePruner(),
+        tartPrune: @Sendable (KinhinConfig) async throws -> String? = { try await TartCachePrune.run(config: $0) }
+    ) async {
         guard pruner.isSweepDue(minInterval: Self.cacheSweepInterval) else { return }
         await pruneProjectImages()
         let policy = ToolchainCachePolicy(from: config.toolchainCache)
@@ -188,6 +207,14 @@ extension FleetEngine {
             return (report, report.remainingBytes)
         }.value
         noteCacheSweep(report: report, totalBytes: size)
+        // Tart's own pull cache, on the same daily cadence: bounded by `tart_cache:` only, never by default.
+        do {
+            if let detail = try await tartPrune(config) { Log.info("engine", detail) }
+        } catch let deferred as TartCachePrune.Deferred {
+            Log.info("engine", "Tart's OCI cache prune \(deferred.localizedDescription)")
+        } catch {
+            Log.warn("engine", "could not prune Tart's OCI cache: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Pause and status
@@ -197,6 +224,24 @@ extension FleetEngine {
         // A resume acts on the queue right away, not after an idle backoff.
         if !value { pollSoon() }
         Log.info("engine", value ? "paused (no new VMs will be started)" : "resumed")
+    }
+
+    /// Holds back new instances (draining) or lifts that hold. A hold with a `lease` lifts itself unless this is
+    /// called again within it.
+    public func setDraining(_ value: Bool) async {
+        await setDraining(value, lease: nil)
+    }
+
+    func setDraining(_ value: Bool, lease: Duration?) async {
+        let hold = value ? DrainHold(expires: lease.map { SuspendingClock.now + $0 }) : nil
+        let was = runState.withLock { state in
+            defer { state.drainHold = hold }
+            return state.draining
+        }
+        if !value { pollSoon() }
+        // A renewal says nothing new.
+        guard was != value else { return }
+        Log.info("engine", value ? "draining (no new VMs while a restart is due)" : "drain lifted")
     }
 
     /// `includeUsage: false` skips the CPU/RAM sampling (a caller that shows
@@ -216,6 +261,7 @@ extension FleetEngine {
         let state = runState.withLock { $0 }
         status.running = state.running
         status.paused = state.paused
+        status.draining = state.draining
         status.runtime = runtime.id.rawValue
         // The UI surfaces this while paused so a deliberate pause doesn't
         // read as stuck — including when the queue gets re-checked.

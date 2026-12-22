@@ -49,6 +49,10 @@ struct ConfigSchema {
                     ["ollama": .object(.init(PartialConfig.PartialHealing.PartialOllama.CodingKeys.self))])),
             "telemetry": .object(.init(PartialConfig.PartialTelemetry.CodingKeys.self)),
             "image_updates": .object(.init(PartialConfig.PartialImageUpdates.CodingKeys.self)),
+            "tasks": .list(
+                .init(
+                    PartialConfig.PartialTask.CodingKeys.self,
+                    ["schedule": .object(.init(PartialConfig.PartialTaskSchedule.CodingKeys.self))])),
             "placement": .object(
                 .init(
                     PartialConfig.PartialPlacement.CodingKeys.self,
@@ -74,6 +78,7 @@ struct ConfigSchema {
             "docker": .object(
                 .init(PartialConfig.PartialDocker.CodingKeys.self, ["toolchains": toolchains])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
+            "tart_cache": .object(.init(PartialConfig.PartialTartCache.CodingKeys.self)),
             "runtimes": .object(
                 .init(
                     PartialConfig.PartialRuntimes.CodingKeys.self,

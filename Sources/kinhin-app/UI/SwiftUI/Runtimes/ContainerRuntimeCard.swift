@@ -35,7 +35,7 @@ struct ContainerRuntimeCard: View {
 
     private var baseImageRow: some View {
         LabeledControl("Base image") {
-            HStack(spacing: Spacing.sm) {
+            FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm, alignment: .center) {
                 BaseImagePicker(
                     value: mac.containerBaseImage, onChange: { mac.saveBaseImage($0, for: .appleContainer) },
                     catalog: .linuxContainer)
@@ -81,12 +81,27 @@ struct ContainerRuntimeCard: View {
 
     private func poolRow(_ row: RuntimesModel.ContainerPoolRow) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            HStack(spacing: Spacing.sm) {
-                Text(verbatim: row.id).typeStyle(.emphasis).monospaced()
-                if let chip = RuntimesModel.builtChip(row.built) {
-                    Chip(verbatim: chip.text, style: chip.style)
+            AdaptiveRow { _ in
+                HStack(spacing: Spacing.sm) {
+                    Text(verbatim: row.id).typeStyle(.emphasis).monospaced().lineLimit(1).truncationMode(.middle)
+                    if !row.isEnabled { Chip("Off", tone: .neutral) }
+                    if let chip = RuntimesModel.builtChip(row.built) {
+                        Chip(verbatim: chip.text, style: chip.style)
+                    }
                 }
-                Spacer(minLength: Spacing.sm)
+            } trailing: {
+                Toggle(
+                    "Default",
+                    isOn: Binding(
+                        get: { row.isMarked },
+                        set: { runtimes.setContainerPoolDefault(name: row.id, on: $0) })
+                )
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(
+                    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead"
+                )
+                .accessibilityLabel("Default pool \(row.id)")
                 Button("Edit…") { runtimes.editContainerPoolClicked(name: row.id) }
                     .controlSize(.small)
                     .accessibilityLabel("Edit container pool \(row.id)")

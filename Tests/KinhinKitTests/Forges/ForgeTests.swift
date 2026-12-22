@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Multi-forge support: the Gitea client, the unified Forge surface, demand
 /// merging / per-VM platform assignment, the Gitea bootstrap script, and the
 /// token-gated image provisioning rule (an agent is baked only when that
@@ -367,14 +371,14 @@ final class ForgeTests: XCTestCase {
 
     /// A GiteaForge whose client rides StubProtocol (make() builds its own
     /// session, which would escape the stub and hit the network).
-    private func makeStubbedGiteaForge(demandFloor: Int = 0) -> GiteaForge {
+    private func makeStubbedGiteaForge(demandFloor: Int = 0, scope: String = "acme") -> GiteaForge {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let client = GiteaClient(
-            credentials: GiteaCredentials(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: GiteaCredentials(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             session: URLSession(configuration: config))
         return GiteaForge(
-            credentials: .gitea(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: .gitea(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             labels: ["macos:host"], client: client, demandFloor: demandFloor, registrationToken: "reg")
     }
 
@@ -455,8 +459,11 @@ final class ForgeTests: XCTestCase {
     /// `status` itself is never "busy". Reading only `status` made kinhin treat a working runner as idle and delete
     /// it after the idle grace, in the middle of any job longer than about half a minute.
     func testGiteaRunnerIsBusyWhenTheBusyFlagIsSetEvenThoughStatusIsOnline() async throws {
-        StubProtocol.handler = { _ in
-            (
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/jobs") == true {
+                return (200, Data(#"{"total_count":0,"jobs":[]}"#.utf8), [:])
+            }
+            return (
                 200,
                 Data(
                     #"""
@@ -470,6 +477,28 @@ final class ForgeTests: XCTestCase {
         let runners = try await makeStubbedGiteaForge().runners()
         XCTAssertEqual(runners.map(\.name), ["kinhin-a", "kinhin-b"])
         XCTAssertEqual(runners.map(\.busy), [true, false])
+    }
+
+    /// Both servers call a runner busy only if it reported in the last few seconds, so a quiet job's runner reads idle
+    /// now and then (probed live on Gitea 1.26 and Forgejo 15: a scale-down deleted it mid-job). Its task stays
+    /// running all along.
+    func testGiteaRunnerThatReadsIdleIsBusyWhileATaskRuns() async throws {
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/tasks") == true {
+                return (200, Data(#"{"total_count":1,"workflow_runs":[{"id":1,"status":"running"}]}"#.utf8), [:])
+            }
+            return (
+                200,
+                Data(
+                    #"""
+                    [{"id":1,"name":"kinhin-a","status":"online","busy":false},
+                     {"id":2,"name":"kinhin-b","status":"idle"},{"id":3,"name":"kinhin-c","status":"offline"}]
+                    """#.utf8), [:]
+            )
+        }
+        defer { StubProtocol.handler = nil }
+        let runners = try await makeStubbedGiteaForge(scope: "acme/api").runners()
+        XCTAssertEqual(runners.map(\.busy), [true, true, false])
     }
 
     func testGiteaRunningJobsFallBackToBusyRunners() async throws {
@@ -498,7 +527,9 @@ final class ForgeTests: XCTestCase {
             instance: "https://gitea.example.com", token: "T", labels: ["macos:host"], name: "kinhin-1"
         )
         XCTAssertTrue(script.contains("--instance 'https://gitea.example.com'"))
-        XCTAssertTrue(script.contains("--token 'T'"))
+        XCTAssertTrue(script.contains("--token-file .kinhin-token"), "the token reaches register by file, not argv")
+        XCTAssertTrue(script.contains("(umask 077; printf '%s' 'T' > .kinhin-token)"))
+        XCTAssertFalse(script.contains("--token 'T'"))
         XCTAssertTrue(script.contains("--name 'kinhin-1'"))
         XCTAssertTrue(script.contains("--labels 'macos:host'"))
         XCTAssertTrue(script.contains("\"$HOME/gitea-runner/gitea-runner\" register --no-interactive"))
@@ -511,8 +542,8 @@ final class ForgeTests: XCTestCase {
     func testGiteaRegistrationScriptMultipleRunners() {
         // One working directory (and so one `.runner` file) and one daemon per runner.
         let script = RunnerBootstrap.giteaRegistrationScript(
-            instance: "https://g.example.com", token: "T", labels: ["macos:host"], name: "vm", runnerCount: 3
-        )
+            instance: "https://g.example.com", token: "T", labels: ["macos:host"], name: "vm", runnerCount: 3,
+            isolatedUsers: false)
         XCTAssertTrue(script.contains("--name 'vm-r1'"))
         XCTAssertTrue(script.contains("--name 'vm-r3'"))
         XCTAssertEqual(script.components(separatedBy: "gitea-runner\" daemon").count - 1, 3)
@@ -601,7 +632,7 @@ final class ForgeTests: XCTestCase {
                 labels: ["macos:host"]
             labels: ["self-hosted"]
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(cfg.gitea?.instance, "https://gitea.example.com")
         XCTAssertEqual(cfg.gitea?.scope, "acme")
         XCTAssertEqual(cfg.gitea?.labels, ["macos:host"])
@@ -616,7 +647,7 @@ final class ForgeTests: XCTestCase {
                     forge: gitea
                     scope: "acme"
                 labels: ["self-hosted"]
-                """), "missing instance must be rejected")
+                """, host: .macOS()), "missing instance must be rejected")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -626,7 +657,7 @@ final class ForgeTests: XCTestCase {
                     instance: "not a url"
                     scope: "acme"
                 labels: ["self-hosted"]
-                """), "non-URL instance must be rejected")
+                """, host: .macOS()), "non-URL instance must be rejected")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -636,12 +667,13 @@ final class ForgeTests: XCTestCase {
                     instance: "https://gitea.example.com"
                     scope: "a/b/c"
                 labels: ["self-hosted"]
-                """), "invalid scope must be rejected")
+                """, host: .macOS()), "invalid scope must be rejected")
     }
 
     func testConfigWithoutGiteaSectionParsesCleanly() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"self-hosted\"]")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"self-hosted\"]",
+            host: .macOS())
         XCTAssertNil(cfg.gitea)
     }
 

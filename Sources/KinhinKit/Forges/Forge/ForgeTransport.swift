@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - ForgeAPIError
 
 /// The API failures every forge's REST surface can return, in one type, so
@@ -129,6 +133,8 @@ struct ForgeTransport: Sendable {
     enum Authorization: Sendable {
         /// `Authorization: Bearer <token>` (Buildkite, Bitbucket).
         case bearer(String)
+        /// `Authorization: Token <token>` (Buildkite's agent API).
+        case agentToken(String)
         /// `PRIVATE-TOKEN: <token>` (GitLab).
         case privateToken(String)
         /// `Authorization: token <token>` (Gitea, Forgejo).
@@ -140,6 +146,7 @@ struct ForgeTransport: Sendable {
         var header: (field: String, value: String) {
             switch self {
             case .bearer(let token): return ("Authorization", "Bearer \(token)")
+            case .agentToken(let token): return ("Authorization", "Token \(token)")
             case .privateToken(let token): return ("PRIVATE-TOKEN", token)
             case .giteaToken(let token): return ("Authorization", "token \(token)")
             case .basicPassword(let token):
@@ -157,6 +164,8 @@ struct ForgeTransport: Sendable {
     var baseDelay: TimeInterval = 1
     /// How the retry loop waits (tests record the delays instead of sleeping).
     var sleep: ForgeRetryPolicy.Sleep = ForgeRetryPolicy().sleep
+    /// The default ceiling on a response body (`ForgeHTTP.maxResponseBytes`); a call may pass a tighter one.
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     var policy: ForgeRetryPolicy {
         ForgeRetryPolicy(retries: retries, baseDelay: baseDelay, sleep: sleep)
@@ -171,11 +180,13 @@ struct ForgeTransport: Sendable {
     /// with a JSON content type; `accept` overrides the Accept header.
     func send(
         _ method: String, _ url: URL, body: Data? = nil, accept: String = "application/json",
-        classify: Classifier? = nil
+        classify: Classifier? = nil, maxBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         let policy = policy
+        let limit = min(maxBytes ?? maxResponseBytes, maxResponseBytes)
         return try await policy.run {
-            try await sendOnce(method, url, body: body, accept: accept, classify: classify, policy: policy)
+            try await sendOnce(
+                method, url, body: body, accept: accept, classify: classify, policy: policy, maxBytes: limit)
         }
     }
 
@@ -197,7 +208,8 @@ struct ForgeTransport: Sendable {
     }
 
     private func sendOnce(
-        _ method: String, _ url: URL, body: Data?, accept: String, classify: Classifier?, policy: ForgeRetryPolicy
+        _ method: String, _ url: URL, body: Data?, accept: String, classify: Classifier?, policy: ForgeRetryPolicy,
+        maxBytes: Int
     ) async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> {
         var req = URLRequest(url: url)
         req.httpMethod = method
@@ -211,7 +223,7 @@ struct ForgeTransport: Sendable {
         }
         let (data, response): (Data, URLResponse)
         do {
-            (data, response) = try await session.data(for: req)
+            (data, response) = try await session.boundedData(for: req, maxBytes: maxBytes)
         } catch {
             ForgeRequestMetrics.record(forge: forge, status: nil)
             throw error
@@ -223,10 +235,10 @@ struct ForgeTransport: Sendable {
         if let classify, let error = classify(http, data) {
             throw error
         }
-        // Error bodies are truncated: a full HTML error page is not a message.
-        let bodyText = { String(decoding: data.prefix(300), as: UTF8.self) }
         if (200...299).contains(http.statusCode) { return .done((data, http)) }
-        let failure = Self.error(for: http, body: bodyText(), url: url, forge: forge)
+        // Error bodies are truncated: a full HTML error page is not a message.
+        let failure = Self.error(
+            for: http, body: LogRedactor.excerpt(data, limit: 300), url: url, forge: forge)
         if case .retry(let after) = policy.verdict(for: http) { return .retry(failure, after: after) }
         throw failure
     }

@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Covers the Apple `container` execution runtime (github.com/apple/container):
 /// health probing, provision argv/idempotency, exec-based registration, boot
 /// wait, teardown, the config section, and the engine switching its whole
@@ -122,9 +126,15 @@ final class AppleContainerRuntimeTests: XCTestCase {
         )
         XCTAssertTrue(script.contains("/opt/actions-runner"))
         XCTAssertTrue(script.contains("/opt/actions-runner-2"))
-        XCTAssertTrue(script.contains("--name 'kinhin-1-r1'"))
-        XCTAssertTrue(script.contains("nohup ./run.sh > run-1.log"))
-        XCTAssertTrue(script.contains("nohup ./run.sh > run-2.log"))
+        // Multi-runner guests use one Unix user per runner (`isolatedUsers`, the default). The name and work
+        // directory reach `config.sh` as quoted positional arguments of `sh -c`, and each runner starts as its own
+        // user through `kinhin_as`, so assert those facts rather than the shared layout's literal command text.
+        XCTAssertTrue(script.contains("'kinhin-1-r1'"), "runner 1 registers under its indexed name")
+        XCTAssertTrue(script.contains("'kinhin-1-r2'"), "runner 2 registers under its indexed name")
+        XCTAssertTrue(script.contains("'/opt/work-1'"), "runner 1 gets its own work directory")
+        XCTAssertTrue(script.contains("'/opt/work-2'"), "runner 2 gets its own work directory")
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r1 sh -c 'trap \"\" HUP; ./run.sh > run-1.log"))
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r2 sh -c 'trap \"\" HUP; ./run.sh > run-2.log"))
 
         let gitea = GiteaForge(
             credentials: .gitea(token: "t", scope: "acme/widgets", instance: "https://gitea.example.com"),
@@ -188,9 +198,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains("run-single --description \"$2\" --executor shell"))
         XCTAssertTrue(script.contains("--max-builds 1"))
         XCTAssertTrue(script.contains("-X DELETE \"$1/api/v4/runners\""), "the runner deregisters itself")
-        XCTAssertTrue(script.contains("printf '%s' 'glrt-1' | nohup"), "each runner gets its own token, on a pipe")
-        XCTAssertTrue(script.contains("printf '%s' 'glrt-2' | nohup"))
-        XCTAssertFalse(script.contains("> token"), "no token file is written")
+        XCTAssertTrue(script.contains("printf '%s' 'glrt-1' >"), "each runner gets its own token, by file")
+        XCTAssertTrue(script.contains("printf '%s' 'glrt-2' >"))
         XCTAssertTrue(script.contains("export NPM_CONFIG_CACHE=\"/var/kinhin-cache/npm\""), script)
         XCTAssertTrue(
             script.range(of: "export NPM_CONFIG_CACHE")!.lowerBound < script.range(of: "run-single")!.lowerBound,
@@ -306,7 +315,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
               cpus: 2
               memory_gb: 4
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         let container = try XCTUnwrap(cfg.container)
         XCTAssertEqual(container.image, "kinhin-ci-linux")
         XCTAssertEqual(container.cpus, 2)
@@ -322,7 +331,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
                 labels: ["kinhin"]
                 container:
                   image: ""
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("container.image must not be empty"))
         }
@@ -337,7 +346,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
                 container:
                   image: "x"
                   memory_gb: 1
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("container.memory_gb must be >= 2"))
         }
@@ -345,7 +354,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
 
     func testConfigWithoutContainerSectionIsNil() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"kinhin\"]")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"kinhin\"]",
+            host: .macOS())
         XCTAssertNil(cfg.container)
     }
 
@@ -398,10 +408,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
             store: makeTestStore(), ssh: ssh, host: testHost
         )
         try await engine.reconcileOnce()
-        try await waitUntil(timeout: 10) {
-            let status = await engine.status()
-            return status.records.first?.phase == .registering || status.records.first?.phase == .ready
-        }
+        // The phase flips to .registering before registration's SSH exec is issued, so wait for that call.
+        try await waitUntil(timeout: 10) { !ssh.scripts.isEmpty }
         let status = await engine.status()
         XCTAssertEqual(status.runtimeID, .tart)
         XCTAssertEqual(status.records.first?.runtimeID, .tart)

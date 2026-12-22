@@ -30,6 +30,7 @@ final class FakeGitea: Forge, Sendable {
     var labels: [String] { state.withLock { $0.labels } }
     var registration: ForgeRegistration { .sharedLongLived }
     var exitSemantics: ForgeExitSemantics { .idleGrace }
+    var removesOneJobRunners: Bool { true }
     /// Per-repo attribution only when the scope spans repos: the real Gitea
     /// forge takes the protocol default (`!scope.contains("/")`), so the fake
     /// derives it from its scope too instead of hardcoding a flag.
@@ -64,6 +65,11 @@ final class FakeGitea: Forge, Sendable {
     }
 
     var projectFileCalls: [String] { state.withLock { $0.projectFileCalls } }
+
+    var runnerList: [ForgeRunner] {
+        get { state.withLock { $0.runnerList } }
+        set { state.withLock { $0.runnerList = newValue } }
+    }
 
     func registrationURL() -> String { "https://gitea.example.com" }
 

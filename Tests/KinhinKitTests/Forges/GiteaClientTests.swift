@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class GiteaClientTests: XCTestCase {
     private func makeClient(instance: String = "https://gitea.example.com", scope: String = "acme/api") -> GiteaClient {
         let config = URLSessionConfiguration.ephemeral
@@ -212,6 +216,18 @@ final class GiteaClientTests: XCTestCase {
         let count = try await makeClient(scope: "e2e/demo").activeTaskCount()
         XCTAssertEqual(count, 1)
         XCTAssertEqual(requested.value, ["1", "2"])
+    }
+
+    /// Forgejo 15 sends no `busy`; its `status` is `active` while the runner works.
+    func testRunnerStatusNamesForgejoBusyRunners() throws {
+        let runners = try JSONDecoder().decode(
+            [GiteaRunner].self,
+            from: Data(
+                #"""
+                [{"id":1,"name":"a","status":"active"},{"id":2,"name":"b","status":"idle"},
+                 {"id":3,"name":"c","status":"offline"},{"id":4,"name":"d","status":"online","busy":true}]
+                """#.utf8))
+        XCTAssertEqual(runners.map(\.isBusy), [true, false, false, true])
     }
 }
 

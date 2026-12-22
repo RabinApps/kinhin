@@ -55,11 +55,27 @@ public struct RepoRoute: Sendable, Equatable {
     let toolchains: KinhinConfig.ToolchainsConfig?
     /// The project image key scoping the cache share (nil = the whole cache).
     let cacheScope: String?
+    /// `runner_user_sudo`: in a guest with several runners, each runner user (`kinhin-rN`) gets passwordless sudo.
+    /// Off by default: job users in shared guests have no sudo.
+    let runnerUserSudo: Bool
+    /// `runner_sandbox`, never under `strict` (one job per instance there). See `RunnerBootstrap+Sandbox.swift`.
+    let runnerSandbox: Bool
+    /// How isolated this route's runners must be (`isolation:` resolved for the job's origin). `.standard` = the
+    /// pre-isolation behaviour for trusted code.
+    public let isolation: IsolationPolicy
+    /// Its runner stays on this Mac and gets a fresh VM per step (`OutsideRunner`).
+    let outsideRunner: Bool
+
+    /// What the runner gets of the toolchain cache: nothing unless `cacheMount` asks and the policy allows.
+    var cacheAccess: CacheAccess { cacheMount ? isolation.cache : .off }
 
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
-        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil
+        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false,
+        runnerSandbox: Bool = false, isolation: IsolationPolicy = .standard, outsideRunner: Bool = false
     ) {
+        self.outsideRunner = outsideRunner
+        self.isolation = isolation
         self.repo = repo
         self.image = image
         self.ephemeral = ephemeral
@@ -67,22 +83,30 @@ public struct RepoRoute: Sendable, Equatable {
         self.cacheMount = cacheMount
         self.toolchains = toolchains
         self.cacheScope = cacheScope
+        self.runnerUserSudo = runnerUserSudo
+        self.runnerSandbox = runnerSandbox
     }
 
     /// The route for a runner: the fleet's base image, or the derived
     /// per-project `image` (baked with `toolchains`) its record was bound to.
     public static func from(
         config: KinhinConfig, image: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
-        cacheMount: Bool = false, cacheScope: String? = nil
+        cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard,
+        ephemeral: Bool? = nil, outsideRunner: Bool = false
     ) -> RepoRoute {
-        RepoRoute(
+        let sandbox = config.runnerSandbox == true && isolation.mode != .strict
+        return RepoRoute(
             repo: config.repo,
             image: image ?? config.image,
-            ephemeral: config.vm.ephemeral,
+            ephemeral: ephemeral ?? config.vm.ephemeral,
             bootTimeout: config.vmBootTimeout,
             cacheMount: cacheMount,
             toolchains: toolchains,
-            cacheScope: cacheScope
+            cacheScope: cacheScope,
+            runnerUserSudo: config.runnerUserSudo == true && isolation.runnerUserSudo && !sandbox,
+            runnerSandbox: sandbox,
+            isolation: isolation,
+            outsideRunner: outsideRunner
         )
     }
 }
@@ -111,6 +135,10 @@ public protocol Runtime: Sendable {
     /// (apple container, docker, host) return nil — registration goes
     /// through `execRegistration` with no address.
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String?
+
+    /// Never connect to `id` without verifying it (`isolation: strict`). Said again for an instance an earlier process
+    /// provisioned, before anything runs in it. The default does nothing: only Tart guests are reached over a network.
+    func requireVerifiedConnections(to id: String)
 
     /// Execute the registration script inside the instance. Runtimes whose
     /// `awaitReady` returned an address dial it (SSH); the rest exec locally
@@ -163,6 +191,8 @@ public protocol Runtime: Sendable {
 }
 
 extension Runtime {
+    public func requireVerifiedConnections(to id: String) {}
+
     func state(id: String) async throws -> InstanceState {
         try await existingInstanceIDs().contains(id) ? .running : .gone
     }

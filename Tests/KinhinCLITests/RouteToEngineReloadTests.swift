@@ -17,7 +17,6 @@ final class RouteToEngineReloadTests: XCTestCase {
     private let host = HostResources(logicalCores: 12, memoryGB: 32, freeDiskGB: 200, arm64: true)
 
     override func setUp() async throws {
-        try await super.setUp()
         scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("kinhin-route-e2e-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -25,7 +24,6 @@ final class RouteToEngineReloadTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: scratch)
-        try await super.tearDown()
     }
 
     private var scratch: URL!
@@ -72,7 +70,7 @@ final class RouteToEngineReloadTests: XCTestCase {
     }
 
     private func loadConfig() throws -> KinhinConfig {
-        try ConfigLoader.parse(String(contentsOf: configURL, encoding: .utf8))
+        try ConfigLoader.parse(String(contentsOf: configURL, encoding: .utf8), host: .macOS())
     }
 
     private func makeEngine(_ config: KinhinConfig) -> FleetEngine {
@@ -113,7 +111,7 @@ final class RouteToEngineReloadTests: XCTestCase {
         try await RuntimesCommand.route(
             ["add", "acme/api", "appleContainer"],
             configURL: configURL,
-            notifyDaemon: false
+            host: .macOS(), notifyDaemon: false
         )
 
         // 2. The on-disk result is what the reload path reads: route present,
@@ -154,16 +152,17 @@ final class RouteToEngineReloadTests: XCTestCase {
     func testCLIRouteRemoveFallsBackToDefaultPool() async throws {
         try installConfig(mixedYAML)
         try await RuntimesCommand.route(
-            ["add", "acme/api", "appleContainer"], configURL: configURL, notifyDaemon: false)
+            ["add", "acme/api", "appleContainer"], configURL: configURL, host: .macOS(), notifyDaemon: false)
         let engine = try makeEngine(loadConfig())
 
         // Remove through the CLI, then the running engine picks the file up.
-        try await RuntimesCommand.route(["remove", "acme/api"], configURL: configURL, notifyDaemon: false)
+        try await RuntimesCommand.route(
+            ["remove", "acme/api"], configURL: configURL, host: .macOS(), notifyDaemon: false)
         engine.applyReloaded(config: try loadConfig(), host: host)
 
         // Route gone on disk…
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
-        XCTAssertTrue(try RuntimesConfigEditor.parsed(from: yaml)!.routes.isEmpty)
+        XCTAssertTrue(try RuntimesConfigEditor.parsed(from: yaml, host: .macOS())!.routes.isEmpty)
 
         // …and demand for the same repo now buckets to tart again.
         let config = try loadConfig()
@@ -180,7 +179,7 @@ final class RouteToEngineReloadTests: XCTestCase {
     func testCLIWorkflowRouteBucketsOnlyThatWorkflow() async throws {
         try installConfig(mixedYAML)
         try await RuntimesCommand.route(
-            ["add", "acme/api@Nightly", "appleContainer"], configURL: configURL, notifyDaemon: false)
+            ["add", "acme/api@Nightly", "appleContainer"], configURL: configURL, host: .macOS(), notifyDaemon: false)
 
         let config = try loadConfig()
         let buckets = bucket(
@@ -202,7 +201,7 @@ final class RouteToEngineReloadTests: XCTestCase {
     func testRouteOnlyReloadCapsTheDefaultAndStillRoutes() async throws {
         try installConfig(baseYAML + "\n" + containerYAML)
         try await RuntimesCommand.route(
-            ["add", "acme/api", "appleContainer"], configURL: configURL, notifyDaemon: false)
+            ["add", "acme/api", "appleContainer"], configURL: configURL, host: .macOS(), notifyDaemon: false)
 
         let engine = try makeEngine(loadConfig())
         engine.applyReloaded(config: try loadConfig(), host: host)
@@ -230,7 +229,7 @@ final class RouteToEngineReloadTests: XCTestCase {
 
         do {
             try await RuntimesCommand.route(
-                ["add", "acme/api", "appleContainer"], configURL: configURL, notifyDaemon: false)
+                ["add", "acme/api", "appleContainer"], configURL: configURL, host: .macOS(), notifyDaemon: false)
             XCTFail("engine validation must reject a container route without a container section")
         } catch let error as RuntimesCommand.RouteError {
             XCTAssertTrue(error.message.contains("container"), "got: \(error.message)")

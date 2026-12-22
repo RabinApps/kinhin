@@ -20,6 +20,13 @@ final class DiagnosticsModel {
     }
 
     fileprivate(set) var rows: [Row] = []
+    /// Diagnostics → Isolation.
+    private(set) var isolationRows: [Row] = []
+    /// Tasks with `isolation: none`, which the doctor's posture does not list.
+    @ObservationIgnored var unisolatedTasks: () -> [String] = {
+        // An unreadable config is reported by the Health rows.
+        ((try? ConfigLoader.load(from: Paths.config))?.tasks ?? []).filter { $0.runMode == .unisolated }.map(\.name)
+    }
     /// The fleet's current image-bake notice, when one is showing.
     @ObservationIgnored var fleetImageNotice: () -> String? = { nil }
     var status = String(
@@ -34,10 +41,33 @@ final class DiagnosticsModel {
     /// Runs the doctor probe set (the same builder `kinhin doctor --json`
     /// uses) and renders the result. Injectable so tests can render a
     /// fixture report instead of subprocess-probing the host.
-    @ObservationIgnored var loadReport: () async -> DoctorReport = { await DoctorReportBuilder().build() }
+    @ObservationIgnored var loadReport: () async -> DoctorReport = { await DoctorReportBuilder.forApp().build() }
 
     /// A probe is running: the Re-check button disables.
     private(set) var isChecking = false
+
+    /// A Keychain repair is running: its button disables.
+    private(set) var isRepairing = false
+    /// The outcome of the last repair, shown under the button.
+    private(set) var repairResult: String? = nil
+
+    /// Repairs this build's Keychain access. Injectable so tests never touch
+    /// the real Keychain or spawn a helper process.
+    @ObservationIgnored var repairKeychainAccessImpl: @Sendable () async -> String = {
+        await DiagnosticsModel.defaultRepairKeychainAccess()
+    }
+
+    func repairKeychainAccess() async {
+        guard !isRepairing else { return }
+        isRepairing = true
+        repairResult = String(
+            localized: "Restoring Keychain access…", bundle: .l10n,
+            comment: "Diagnostics Keychain repair status while running")
+        let impl = repairKeychainAccessImpl
+        let result = await Task.detached { await impl() }.value
+        repairResult = result
+        isRepairing = false
+    }
 
     func load() async {
         guard !isChecking else { return }
@@ -53,6 +83,7 @@ final class DiagnosticsModel {
     }
 
     func render(_ report: DoctorReport) {
+        isolationRows = Self.isolationRows(report, unisolatedTasks: unisolatedTasks())
         var rows: [Row] = []
 
         rows.append(
@@ -213,23 +244,7 @@ final class DiagnosticsModel {
         }
 
         if let security = report.security {
-            let detail: String
-            if security.softnetEnabled {
-                detail =
-                    security.softnetInstalled
-                    ? String(
-                        localized: "Softnet on — runner VMs are isolated from each other and the LAN", bundle: .l10n,
-                        comment: "Diagnostics security row")
-                    : String(
-                        localized:
-                            "Softnet is on but not installed — \(security.fix ?? "install softnet"). The fleet will not start.",
-                        bundle: .l10n, comment: "Diagnostics security row; %@ is the fix command")
-
-            } else {
-                detail = String(
-                    localized: "Softnet off — runner VMs share one network", bundle: .l10n,
-                    comment: "Diagnostics security row")
-            }
+            let detail = Self.softnetSummary(security)
             rows.append(
                 Row(
                     title: String(localized: "Isolation & transport", bundle: .l10n, comment: "Diagnostics row title"),
@@ -294,9 +309,6 @@ final class DiagnosticsModel {
             busyHealingIDs.remove(id)
         }
     }
-}
-
-extension DiagnosticsModel {
     /// A model holding fixed rows, for a `#Preview`; no probe runs.
     static func previewModel() -> DiagnosticsModel {
         let model = DiagnosticsModel()

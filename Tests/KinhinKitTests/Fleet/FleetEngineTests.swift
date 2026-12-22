@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class FleetEngineTests: XCTestCase {
     func makeEngine(
         config: KinhinConfig? = nil,
@@ -214,8 +218,10 @@ final class FleetEngineTests: XCTestCase {
         // One registration script per VM; each mentions both indexed runners.
         XCTAssertEqual(ssh.scripts.count, 2)
         for script in ssh.scripts {
-            XCTAssertTrue(script.contains("--name '") && script.contains("-r1"))
-            XCTAssertTrue(script.contains("-r2"))
+            // Isolated per-runner users (the multi-runner default): each indexed name is a quoted argument to
+            // `config.sh` (`'<vm>-rN'`), and each runner starts as its own user (`kinhin_as <vm>-rN`).
+            XCTAssertTrue(script.contains("-r1'") && script.contains("kinhin_as kinhin-r1 "))
+            XCTAssertTrue(script.contains("-r2'") && script.contains("kinhin_as kinhin-r2 "))
         }
 
         // r1 goes busy while r2 sits idle-registered; r1 finishing and
@@ -612,22 +618,23 @@ final class FleetEngineTests: XCTestCase {
 
     func testScaleSetJitBootstrapUsesJitConfigWithoutSharedTokenFlags() {
         let script = RunnerBootstrap.jitRegistrationScript(encodedJitConfig: "secret'$(bad)", name: "vm")
-        XCTAssertTrue(script.contains("--jitconfig 'secret'\\''$(bad)'"))
+        XCTAssertTrue(script.contains("printf '%s' 'secret'\\''$(bad)' > .kinhin-jitconfig"), script)
+        XCTAssertFalse(script.contains("--jitconfig"), "the JIT config must not be passed as an argument")
         XCTAssertFalse(script.contains("--token"))
         XCTAssertFalse(script.contains("--labels"))
         XCTAssertFalse(script.contains("--url"))
     }
 
-    /// JIT runners start through `run.sh --jitconfig` (config.sh has no such option),
-    /// keep their output, and fail registration at once if the runner dies.
+    /// JIT runners start through `run.sh` (config.sh has no JIT option), with the config in
+    /// `ACTIONS_RUNNER_INPUT_JITCONFIG`, keep their output, and fail registration at once if the runner dies.
     func testJitBootstrapStartsRunShAndChecksTheRunnerStayedUp() {
         for script in [
             RunnerBootstrap.jitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
             RunnerBootstrap.linuxJitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
         ] {
-            XCTAssertTrue(script.contains("./run.sh --jitconfig 'abc'"), script)
+            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote(RunnerBootstrap.jitConfigFileRunBody)), script)
             XCTAssertFalse(script.contains("./config.sh --"), "JIT runners are already registered by the API")
-            XCTAssertTrue(script.contains("> run.log 2>&1 &"), "the runner's output must be kept for diagnosis")
+            XCTAssertTrue(script.contains("exec ./run.sh > run.log 2>&1"), "the runner's output must be kept")
             XCTAssertTrue(script.contains("kill -0 \"$runner_pid\""), script)
             XCTAssertTrue(script.contains("tail -n 20 run.log"), script)
         }
@@ -816,4 +823,5 @@ private final class CancellationCheckingGitHub: GitHubServing, Sendable {
     }
     func cancelWorkflowRun(ids: [Int]) async throws -> Bool { true }
     func skipWorkflowRun(ids: [Int]) async throws -> Bool { true }
+    func requeueWorkflowRun(ids: [Int]) async throws -> Bool { true }
 }

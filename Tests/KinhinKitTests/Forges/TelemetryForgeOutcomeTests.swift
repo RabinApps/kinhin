@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// GitLab and Buildkite supply job identifiers, queue and start times, and a finished job's verdict, so telemetry
 /// reports a real `cicd.pipeline.result` there and not just on GitHub.
 final class TelemetryForgeOutcomeTests: XCTestCase {

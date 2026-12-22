@@ -3,7 +3,8 @@ import Foundation
 // MARK: - Host runtime
 
 /// Direct execution on the host Mac — the third execution backend, for
-/// explicitly trusted repos. No isolation whatsoever: jobs run with the
+/// explicitly trusted repos. Runner agents are not sandboxed (`HostSandboxMode`
+/// says what happens when the config asks for it): jobs run with the
 /// user's privileges, so every route into this pool must carry an explicit
 /// `consent: true` (enforced by config validation) and registers with the
 /// `kinhin-host` label so only opted-in workflows can land here.
@@ -16,11 +17,13 @@ final class HostRuntime: Runtime {
     let id: RuntimeID = .host
     let shell: ShellRunning
     let agentDir: URL
+    let sandboxMode: HostSandboxMode
 
     /// Creates the runtime. `agentDir` is where the GitHub actions-runner
     /// agent lives (~/Library/Application Support/Kinhin/host-runner);
     /// injectable so tests run hermetically.
-    init(shell: ShellRunning = Shell(), agentDir: URL? = nil) {
+    init(shell: ShellRunning = Shell(), agentDir: URL? = nil, sandboxMode: HostSandboxMode = .unisolated) {
+        self.sandboxMode = sandboxMode
         self.shell = shell
         self.agentDir = agentDir ?? Self.defaultAgentDir
     }
@@ -43,6 +46,16 @@ final class HostRuntime: Runtime {
 
     /// Nothing to provision — the "instance" is a work directory on the host.
     func provision(id: String, route: RepoRoute) async throws {
+        switch sandboxMode {
+        case .unisolated: break
+        case .warn(let routes):
+            Log.warn(
+                id,
+                "host routes \(routes.joined(separator: ", ")) run unisolated for now; the sandbox becomes the default "
+                    + "in the next release and would block: \(HostSandboxMode.wouldBlock.joined(separator: "; ")). "
+                    + "Set isolation: none on the route to keep running unisolated")
+        case .refuse(let scope): throw SandboxError.hostRunnersUnsupported(scope)
+        }
         let workDir = workDirectory(for: id)
         try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
         Log.info(id, "host work directory ready at \(workDir.path)")

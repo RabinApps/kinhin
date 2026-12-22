@@ -21,7 +21,8 @@ struct RegistrationRequest {
     let forge: Forge
     /// The shared registration token (`sharedShortLived`/`sharedLongLived`).
     let token: String
-    /// Per-runner credentials (`perRunner`/`jitConfig`), keyed by runner name.
+    /// Per-runner credentials (`perRunner`/`jitConfig`), keyed by runner name. With a one-job credential in `token`
+    /// (`ForgeWithJobAcquisition`), the job each runner is to take.
     let runnerTokens: [String: String]
     /// The instance name.
     let name: String
@@ -29,4 +30,16 @@ struct RegistrationRequest {
     let route: RepoRoute
     /// The pool's labels, when it overrides the forge's own.
     let labels: [String]?
+}
+
+extension RegistrationGuest {
+    /// Where the baked agent that `runner_sandbox` copies per runner lives in this guest (a shell word); nil for the
+    /// host runtime, which the setting does not cover.
+    func sandboxTemplate(vm: String, container: String) -> String? {
+        switch self {
+        case .tartVM: return vm
+        case .linuxContainer: return container
+        case .host: return nil
+        }
+    }
 }

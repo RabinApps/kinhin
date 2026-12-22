@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Each forge's step/job output lookup behind `StubProtocol`: the requests it
 /// makes, and the cleaned (and, for GitHub, step-sliced) text it returns.
 final class PipelineLogFetchTests: XCTestCase {

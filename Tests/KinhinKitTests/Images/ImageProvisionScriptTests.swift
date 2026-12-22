@@ -213,7 +213,7 @@ final class ImageProvisionScriptTests: XCTestCase {
                 scope: "acme/widgets"
             labels: ["self-hosted"]
             provision_script: "~/kinhin/provision.sh"
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.provisionScript, "~/kinhin/provision.sh")
     }
 
@@ -227,7 +227,7 @@ final class ImageProvisionScriptTests: XCTestCase {
                     scope: "acme/widgets"
                 labels: ["self-hosted"]
                 provision_script: ""
-                """), "an empty path must be rejected")
+                """, host: .macOS()), "an empty path must be rejected")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -237,11 +237,11 @@ final class ImageProvisionScriptTests: XCTestCase {
                     scope: "acme/widgets"
                 labels: ["self-hosted"]
                 provision_script: "   "
-                """), "a whitespace path must be rejected")
+                """, host: .macOS()), "a whitespace path must be rejected")
     }
 
     func testTemplateHasNoProvisionScript() throws {
-        let cfg = try ConfigLoader.parse(ConfigLoader.template())
+        let cfg = try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS())
         XCTAssertNil(cfg.provisionScript, "the starter config must not bake a user script by default")
     }
 }

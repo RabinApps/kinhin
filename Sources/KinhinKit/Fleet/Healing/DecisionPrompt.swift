@@ -26,6 +26,8 @@ enum DecisionPrompt {
             return "the forge gave a transient error such as a timeout, a reset or a 5xx"
         case .pruneToolchainCache:
             return "the toolchain cache is the large, unused thing filling the disk"
+        case .pruneTartCache:
+            return "Tart's OCI pull cache is bounded by tart_cache and is the large, unused thing filling the disk"
         case .pruneImages:
             return "unused images or the image store are what fill the disk or run out of space"
         case .repairTart:

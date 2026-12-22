@@ -75,6 +75,7 @@ someone can still open a pull request from a branch of your own repository once 
 dependencies can be compromised.
 
 ```yaml
+isolation: strict    # the default when unset
 tart_softnet: true   # runner VMs reach the internet, not each other or your LAN
 runners_per_vm: 1    # one job per VM: jobs never share a filesystem
 vm:
@@ -90,7 +91,7 @@ projects:
 | `tart_softnet: true` | Without it a job can reach other runner VMs and your local network ([setup](runtimes.md#isolating-runner-vms-from-each-other)). |
 | `runners_per_vm: 1` | With more than one runner per VM, concurrent jobs share the guest's disk and processes, so one job can tamper with another. |
 | `vm.ephemeral: true` | A persistent VM keeps whatever one job left behind for the next. |
-| Tart VMs, not Docker or host | Docker containers share one kernel and keep Docker's default capabilities; host mode has no isolation at all. Never add a `host` route for a public repository. |
+| Tart VMs, not Docker or host | Docker containers share one Linux kernel (`strict` refuses the Docker runtime on macOS); host mode has no isolation at all. Never add a `host` route for a public repository. |
 | `share_cache: false` | The shared toolchain cache is writable and trusted by later jobs. |
 | `repo_file: false` | `.kinhin/config.yml` (or `.kinhin.yml`) lets the repository decide which catalog tools are installed. |
 | A repository-scoped account | Scope the account to `owner/name`, not the whole organization, so its token can manage only that repository's runners. Give the token only the permissions in [Forge support](forges.md). |

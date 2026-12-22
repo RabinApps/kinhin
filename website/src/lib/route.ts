@@ -38,3 +38,23 @@ export function removedSnapshotRedirect(pathname: string, versions: readonly str
   const rest = pathname.slice(m[0].length).replace(/\/+$/, '').replace(/^[/\\]+/, '')
   return rest === '' ? '/' : `/${rest}`
 }
+
+/**
+ * `/cdn-cgi/…` belongs to Cloudflare's edge and nothing here serves it. When a request for it does reach the Worker,
+ * OpenNext's stand-in for the image service fetches whatever URL the path names, and the assets layer hands out the cached
+ * pages in `/cdn-cgi/_next_cache/` without the Access check, so worker.ts answers 404 first. `pathname` is a `URL`'s, which
+ * has already resolved `..` and backslashes.
+ */
+export const isPlatformPath = (pathname: string): boolean => /^\/cdn-cgi(\/|$)/i.test(pathname)
+
+/** A blog post's route (`blog/…`, no leading slash), not the blog index. */
+export const isBlogPost = (route: string): boolean => /^blog\/./.test(route.replace(/\/+$/, ''))
+
+/** /community and its thread pages (/community/<number>): app pages with no markdown copy. */
+export const isCommunityPage = (pathname: string): boolean => /^\/community(\/\d+)?$/.test(pathname.replace(/\/+$/, ''))
+
+/** Pages that embed a GitHub Discussions thread with giscus: /community, its thread pages and each blog post (src/components/Giscus.tsx). */
+export const embedsGiscus = (pathname: string): boolean => {
+  const p = pathname.replace(/\/+$/, '')
+  return isCommunityPage(p) || isBlogPost(p.replace(/^\//, ''))
+}

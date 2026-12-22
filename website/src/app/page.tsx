@@ -2,10 +2,10 @@ import type { Metadata } from 'next'
 import { siteDescription } from '../../site.config.ts'
 import { Home } from '../components/Home'
 import { JsonLd } from '../components/JsonLd'
-import { getManifest } from '../lib/content'
+import { getManifest, readGenerated } from '../lib/content'
 import { DOCS_VERSION, canonical, homeLd, metaDescription, ogImage } from '../lib/seo'
 
-const title = 'kinhin: Your Mac is your CI'
+const title = 'kinhin: Your machine is your CI'
 const description = metaDescription(siteDescription, 200)
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <>
       <JsonLd data={homeLd()} />
-      <Home data={getManifest().home} />
+      <Home data={getManifest().home} isolation={JSON.parse(readGenerated('isolation-diagram.json'))} fleet={JSON.parse(readGenerated('fleet-diagram.json'))} fleetLinux={JSON.parse(readGenerated('fleet-linux-diagram.json'))} fleetWindows={JSON.parse(readGenerated('fleet-windows-diagram.json'))} />
     </>
   )
 }

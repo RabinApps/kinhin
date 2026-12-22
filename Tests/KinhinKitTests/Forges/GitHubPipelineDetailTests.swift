@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's GitHub lookup: the run's jobs with their steps,
 /// the runner's own job flagged.
 final class GitHubPipelineDetailTests: XCTestCase {

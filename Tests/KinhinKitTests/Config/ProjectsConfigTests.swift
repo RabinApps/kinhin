@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class ProjectsConfigTests: XCTestCase {
     private func parse(_ projects: String) throws -> KinhinConfig {
@@ -10,7 +11,7 @@ final class ProjectsConfigTests: XCTestCase {
               - {name: github, forge: github, scope: acme/api}
             projects:
             \(projects)
-            """)
+            """, host: .macOS())
     }
 
     func testParsesEntries() throws {
@@ -31,7 +32,10 @@ final class ProjectsConfigTests: XCTestCase {
 
     func testAbsentSectionIsEmpty() throws {
         XCTAssertTrue(
-            try ConfigLoader.parse("accounts:\n  - {name: github, forge: github, scope: a/b}\n").projects.isEmpty)
+            try ConfigLoader.parse(
+                "accounts:\n  - {name: github, forge: github, scope: a/b}\n",
+                host: .macOS()
+            ).projects.isEmpty)
     }
 
     func testBadPatternsAreRejected() {

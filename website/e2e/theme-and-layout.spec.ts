@@ -2,7 +2,7 @@ import { expect, hydrated, mobileOnly, test } from './support/fixtures'
 import { latestPostRoute } from './support/site'
 
 const latestPost = latestPostRoute
-const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac']
+const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac', 'guide/tasks', 'community', 'contact', 'no-such-page']
 
 test.describe('theme', () => {
   test('follows the system colour scheme until you choose', async ({ page }) => {
@@ -43,7 +43,7 @@ test.describe('theme', () => {
 })
 
 const BASE_WIDTHS = [390, 768, 1440]
-// The breakpoints (900 and 901 for the menu, 1000 for the header, 1180 and 1181 for the table of contents) and the extremes.
+// The breakpoints (900 and 901 for the docs menu, 1000 for the header, 1180 and 1181 for the header links and the table of contents) and the extremes.
 const EDGE_WIDTHS = [320, 900, 901, 1000, 1024, 1180, 1181, 1920, 2560]
 const EDGE_ROUTES = ['', 'guide/quick-start', 'cli/commands']
 
@@ -92,6 +92,21 @@ test.describe('responsive layout', () => {
     const border = await page.locator('header .chip-btn').first().evaluate((e) => getComputedStyle(e).borderTopWidth)
     expect(border).not.toBe('0px')
   })
+})
+
+test('Support is in the header, or in the menu where the header has no room', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'sets its own widths')
+  for (const width of [360, 390, 768, 900, 901, 950, 1000, 1001, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await hydrated(page)
+    const menu = page.getByRole('button', { name: 'Menu' })
+    if (await menu.isVisible()) await menu.click()
+    const support = page.locator('.site-header').getByRole('link', { name: /^Support/ })
+    await expect(support, `${width}px`).toHaveCount(1)
+    await expect(support).toHaveAttribute('href', /\/guide\/support$/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+  }
 })
 
 test.describe('phone menu', () => {
@@ -145,4 +160,17 @@ test.describe('keyboard', () => {
     expect(seen.join('|')).toContain('Guide')
     expect(seen.join('|')).toContain('kinhin')
   })
+})
+
+test('the 404 page centres its buttons under its text, on a wide screen too', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/no-such-page')
+  const middle = async (locator: ReturnType<typeof page.locator>) => {
+    const box = (await locator.boundingBox())!
+    return box.x + box.width / 2
+  }
+  const buttons = page.locator('.notfound .cta .btn')
+  const row = ((await middle(buttons.first())) + (await middle(buttons.last()))) / 2
+  // The two buttons differ in width, so the row's middle is only near the text's.
+  expect(Math.abs(row - (await middle(page.locator('.notfound h1'))))).toBeLessThan(30)
 })

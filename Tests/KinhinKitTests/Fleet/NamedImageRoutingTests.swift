@@ -24,16 +24,41 @@ final class NamedImageRoutingTests: XCTestCase {
         XCTAssertEqual(ImageRouting.image(for: ["xcode"], in: [plain, pinned])?.name, "a")
     }
 
+    // MARK: - Unservable labels
+
+    func testAJobNoImageOrBasePoolCanRunIsUnservable() {
+        let fleet = ["self-hosted", "macos", "arm64"]
+        let reason = ImageRouting.unservableReason(
+            labels: ["self-hosted", "kinhin-xcode"], images: [], poolLabels: fleet)
+        XCTAssertEqual(reason?.contains("kinhin-xcode"), true, reason ?? "nil")
+        XCTAssertNotNil(
+            ImageRouting.unservableReason(labels: ["kinhin-xcode"], images: [xcode], poolLabels: fleet),
+            "the xcode image's labels do not include kinhin-xcode")
+    }
+
+    func testAJobAnImageOrTheBasePoolCanRunIsServable() {
+        let fleet = ["self-hosted", "macos", "arm64"]
+        let kinhinXcode = KinhinConfig.ImageConfig(name: "xcode", labels: ["kinhin-xcode"])
+        XCTAssertNil(ImageRouting.unservableReason(labels: ["kinhin-xcode"], images: [kinhinXcode], poolLabels: fleet))
+        XCTAssertNil(ImageRouting.unservableReason(labels: ["self-hosted", "macOS"], images: [], poolLabels: fleet))
+        XCTAssertNil(ImageRouting.unservableReason(labels: nil, images: [], poolLabels: fleet))
+    }
+
     // MARK: - Config validation
 
     func testImageLabelsMustAddSomethingBeyondTheFleetLabels() {
         let head = "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\nlabels: [self-hosted, macos]\n"
         XCTAssertThrowsError(
-            try ConfigLoader.parse(head + "images:\n  - name: x\n    labels: [macos]\n"), "every job would match")
+            try ConfigLoader.parse(
+                head + "images:\n  - name: x\n    labels: [macos]\n",
+                host: .macOS()), "every job would match")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
-                head + "images:\n  - name: x\n    labels: [xcode]\n  - name: y\n    labels: [XCODE]\n"))
-        XCTAssertNoThrow(try ConfigLoader.parse(head + "images:\n  - name: x\n    labels: [macos, xcode]\n"))
+                head + "images:\n  - name: x\n    labels: [xcode]\n  - name: y\n    labels: [XCODE]\n", host: .macOS()))
+        XCTAssertNoThrow(
+            try ConfigLoader.parse(
+                head + "images:\n  - name: x\n    labels: [macos, xcode]\n",
+                host: .macOS()))
     }
 
     /// A curated Linux base cannot advertise `macos` — runner registration
@@ -46,14 +71,14 @@ final class NamedImageRoutingTests: XCTestCase {
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 head + "images:\n  - name: linux\n    base_image: ghcr.io/cirruslabs/ubuntu:latest\n"
-                    + "    labels: [macos, xcode]\n"),
+                    + "    labels: [macos, xcode]\n", host: .macOS()),
             "a Linux runner never advertises macos")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
-                head + "base_image: ghcr.io/cirruslabs/ubuntu:latest\nimage_labels: [macos, xcode]\n"),
+                head + "base_image: ghcr.io/cirruslabs/ubuntu:latest\nimage_labels: [macos, xcode]\n", host: .macOS()),
             "a Linux default base never advertises macos either")
         XCTAssertNoThrow(
-            try ConfigLoader.parse(head + "images:\n  - name: linux\n    labels: [linux, macos]\n"),
+            try ConfigLoader.parse(head + "images:\n  - name: linux\n    labels: [linux, macos]\n", host: .macOS()),
             "a macOS-based entry (no base_image) keeps macos")
     }
 
@@ -212,28 +237,34 @@ final class NamedImageRoutingTests: XCTestCase {
             "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\n"
             + "labels: [self-hosted, macos, arm64]\n"
         XCTAssertThrowsError(
-            try ConfigLoader.parse(head + "image_labels: [self-hosted, macos, arm64]\n"),
+            try ConfigLoader.parse(head + "image_labels: [self-hosted, macos, arm64]\n", host: .macOS()),
             "every job would match the default image")
         XCTAssertThrowsError(
-            try ConfigLoader.parse(head + "image_labels: [linux]\nimages:\n  - name: x\n    labels: [LINUX]\n"),
+            try ConfigLoader.parse(
+                head + "image_labels: [linux]\nimages:\n  - name: x\n    labels: [LINUX]\n",
+                host: .macOS()),
             "jobs could not tell a named image and the default image apart")
         XCTAssertThrowsError(
-            try ConfigLoader.parse(head + "image_labels: [linux, \"\"]\n"), "empty label")
-        XCTAssertNoThrow(try ConfigLoader.parse(head + "image_labels: [linux]\n"))
+            try ConfigLoader.parse(head + "image_labels: [linux, \"\"]\n", host: .macOS()), "empty label")
+        XCTAssertNoThrow(try ConfigLoader.parse(head + "image_labels: [linux]\n", host: .macOS()))
         XCTAssertNoThrow(
-            try ConfigLoader.parse(head + "image_labels: [linux]\nimages:\n  - name: x\n    labels: [xcode]\n"))
+            try ConfigLoader.parse(
+                head + "image_labels: [linux]\nimages:\n  - name: x\n    labels: [xcode]\n",
+                host: .macOS()))
     }
 
     func testFleetLabelsToggleParses() throws {
         let head =
             "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\n"
             + "labels: [self-hosted, macos, arm64]\n"
-        let container = try ConfigLoader.parse(head + "container:\n  image: kinhin-ci-linux\n  fleet_labels: false\n")
+        let container = try ConfigLoader.parse(
+            head + "container:\n  image: kinhin-ci-linux\n  fleet_labels: false\n",
+            host: .macOS())
         XCTAssertEqual(container.container?.fleetLabels, false)
         let docker = try ConfigLoader.parse(
-            head + "docker:\n  image: kinhin-ci-linux\n  fleet_labels: false\n")
+            head + "docker:\n  image: kinhin-ci-linux\n  fleet_labels: false\n", host: .macOS())
         XCTAssertEqual(docker.docker?.fleetLabels, false)
-        let defaults = try ConfigLoader.parse(head + "container:\n  image: kinhin-ci-linux\n")
+        let defaults = try ConfigLoader.parse(head + "container:\n  image: kinhin-ci-linux\n", host: .macOS())
         XCTAssertNil(defaults.container?.fleetLabels)
     }
 

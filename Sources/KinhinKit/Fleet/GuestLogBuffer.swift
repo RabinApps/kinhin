@@ -16,8 +16,11 @@ import Synchronization
 /// host files them into `GuestLogBuffer`. The runner flushes a page in chunks and deletes it after upload, so the
 /// stream is near-live for chatty steps and a step's final chunk can be missed: the forge's log covers a finished job.
 enum StepLogTail {
-    /// Introduces a new page file in the stream: `RS`, `KINHIN-STEP <ordinal>`, newline. RS (0x1E) never occurs in
-    /// ordinary output, so job output cannot forge a header.
+    /// Introduces a new page file in the stream: `RS`, `KINHIN-STEP <ordinal>`, newline. Only the script writes RS
+    /// (0x1E) into the stream: it deletes the byte from everything it copies out of a page file and keeps the
+    /// header's fields to digits and letters, so a job that prints RS (or names a file with one) cannot forge a
+    /// header. The job runs as the same user as the script and could still write a genuine page file of its own;
+    /// what it cannot do is reach into a stream it does not write.
     static let marker: Character = "\u{1E}"
     static let markerWord = "KINHIN-STEP "
     /// How long the script runs before it exits on its own, in seconds.
@@ -35,14 +38,39 @@ enum StepLogTail {
     private static let body = #"""
         d="$(mktemp -d "${TMPDIR:-/tmp}/kinhin-steptail.XXXXXX")" || exit 0
         trap 'rm -rf "$d"' EXIT
+        # `DEVICE:INODE:LINKS` of a name in this directory, not following a link, and of the file open as stdin.
+        if stat -c %i / >/dev/null 2>&1; then
+          named() { stat -c %d:%i:%h "./$1"; }
+          opened() { stat -L -c %d:%i:%h /dev/fd/0; }
+        else
+          named() { stat -f %d:%i:%l "./$1"; }
+          opened() { stat -f %d:%i:%l; }
+        fi
+        # Copies the bytes of page $1 from $2 to $3, after the header $4. The job can write in its agent's directory, and
+        # this user can read more than the job can (another runner's directory, say), so a page must be a plain file of
+        # that very directory. Both are held open before they are checked, so swapping in a link later gains nothing.
+        page() (
+          dir="${1%/*}"; name="${1##*/}"
+          case "$dir" in */_diag/pages) sub=_diag/pages ;; *) sub=joblogs ;; esac
+          agent="$(cd -P "${dir%/"$sub"}" && /bin/pwd -P)" || exit 1
+          cd -P "$dir" && [ "$(/bin/pwd -P)" = "$agent/$sub" ] || exit 1
+          exec < "./$name" || exit 1
+          id="$(named "$name")"
+          case "$id" in *:1) ;; *) exit 1 ;; esac
+          [ "$id" = "$(opened)" ] || exit 1
+          [ -z "$4" ] || printf '\036%s\n' "$4"
+          tail -c +$(($2 + 1)) | head -c $(($3 - $2)) | LC_ALL=C tr -d '\036'
+        ) 2>/dev/null
         n=0
         last=""
         pass=0
         while [ "$SECONDS" -lt 21600 ]; do
           for f in "$HOME"/actions-runner*/_diag/pages/*.log /opt/actions-runner*/_diag/pages/*.log \
                    "$HOME"/azure-agent/*/_diag/pages/*.log /opt/azure-agent/*/_diag/pages/*.log \
-                   "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log; do
-            [ -f "$f" ] || continue
+                   "$HOME"/azure-agents/*/_diag/pages/*.log /opt/azure-agents/*/_diag/pages/*.log \
+                   "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log \
+                   /opt/kinhin-runners/*/_diag/pages/*.log; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
             k="$(printf '%s' "$f" | tr '/ ' '__')"
             if [ ! -f "$d/$k.ord" ]; then
               n=$((n + 1))
@@ -56,22 +84,31 @@ enum StepLogTail {
             off="$(cat "$d/$k.off")"
             size="$(wc -c < "$f" | tr -d ' ')"
             if [ "$size" -gt "$off" ]; then
+              header=""
               # A header only when the file changes: one file's bytes stay contiguous, so a multi-byte
               # character split across two chunks is not cut by a header.
               if [ "$last" != "$f" ]; then
-                # The runner (actions-runner is 1, actions-runner-N is N; anything else 1) and the job the page
-                # belongs to (the page's name up to the first underscore: the job's timeline id), so several
+                # The runner (actions-runner is 1, actions-runner-N is N, an Azure agent <name>-rN is N; anything
+                # else 1) and the job the page belongs to (the page's name up to the first underscore: the job's timeline id), so several
                 # runners on one VM, and the successive jobs of a non-ephemeral runner, stay apart.
                 case "$f" in
                   */actions-runner-[0-9]*/*) r="${f#*/actions-runner-}"; r="${r%%/*}" ;;
+                  */azure-agent*/*-r[0-9]*/_diag/*)
+                    r="${f%/_diag/*}"; r="${r##*-r}" ;;
                   *) r=1 ;;
                 esac
+                # A directory or file name is the job's to choose: only digits (and letters, dashes, dots for the
+                # job id) go into the header, never a space, newline or RS that could start another header.
+                case "$r" in ""|*[!0-9]*) r=1 ;; esac
                 b="${f##*/}"; b="${b%.log}"; b="${b%%_*}"
-                printf '\036KINHIN-STEP %s %s %s\n' "$(cat "$d/$k.ord")" "$r" "$b"
-                last="$f"
+                b="$(printf '%s' "$b" | LC_ALL=C tr -cd 'A-Za-z0-9.-' | LC_ALL=C cut -c1-64)"
+                [ -n "$b" ] || b=x
+                header="$(printf 'KINHIN-STEP %s %s %s' "$(cat "$d/$k.ord")" "$r" "$b")"
               fi
-              tail -c +$((off + 1)) "$f" | head -c $((size - off))
-              echo "$size" > "$d/$k.off"
+              if page "$f" "$off" "$size" "$header"; then
+                last="$f"
+                echo "$size" > "$d/$k.off"
+              fi
             fi
           done
           pass=1
@@ -152,6 +189,13 @@ final class GuestLogBuffer: Sendable {
         var partial = ""
     }
 
+    /// The longest header the script writes (`KINHIN-STEP <ordinal> <runner> <job>`) is under a hundred characters.
+    /// An RS followed by more than this with no newline is not a header, so it is output, not something to wait on.
+    static let maxHeader = 256
+    /// The longest unfinished line held. A line past it is filed as it stands, so a job printing a never-ending
+    /// line (no newline) cannot grow the buffer without bound.
+    static let maxLine = 16 * 1024
+
     private struct State {
         var sections: [Section] = []
         var stream = 0
@@ -191,8 +235,14 @@ final class GuestLogBuffer: Sendable {
                 let before = String(state.pending[..<marker])
                 let afterMarker = state.pending.index(after: marker)
                 guard let newline = state.pending[afterMarker...].firstIndex(of: "\n") else {
-                    // Header cut by the read boundary: keep it (and what follows) for the next chunk.
                     Self.file(before, at: stamp, into: &state)
+                    guard state.pending.distance(from: afterMarker, to: state.pending.endIndex) <= Self.maxHeader
+                    else {
+                        // Too long to be a header (the script never sends one): the byte is output, not a marker.
+                        state.pending = String(state.pending[afterMarker...])
+                        continue
+                    }
+                    // Header cut by the read boundary: keep it (and what follows) for the next chunk.
                     state.pending = String(state.pending[marker...])
                     break
                 }
@@ -239,6 +289,12 @@ final class GuestLogBuffer: Sendable {
         for line in lines {
             state.sections[last].text += Self.clean(line) + "\n"
         }
+        // A line that never ends is filed in pieces rather than held whole.
+        while state.sections[last].partial.count > maxLine {
+            let piece = String(state.sections[last].partial.prefix(maxLine))
+            state.sections[last].partial = String(state.sections[last].partial.dropFirst(maxLine))
+            state.sections[last].text += Self.clean(piece) + "\n"
+        }
         state.sections[last].updated = now
     }
 
@@ -248,6 +304,13 @@ final class GuestLogBuffer: Sendable {
         if line.hasSuffix("\r") { line.removeLast() }
         if let range = line.range(of: #"^\d{4}-\d{2}-\d{2}T[\d:.]+Z "#, options: .regularExpression) {
             line.removeSubrange(range)
+        }
+        // NUL, the other C0 controls (bar tab, CR and ESC, which the display's escape cleaning handles) and the C1
+        // controls (one of which, 0x9B, is a CSI on its own) mean nothing in a log and can confuse a terminal. A carriage return stays: progress bars rewrite their line with it.
+        line.unicodeScalars.removeAll { scalar in
+            let value = scalar.value
+            return (value < 0x20 && value != 0x09 && value != 0x0D && value != 0x1B) || value == 0x7F
+                || (0x80...0x9F).contains(value)
         }
         return LogRedactor.redact(line)
     }

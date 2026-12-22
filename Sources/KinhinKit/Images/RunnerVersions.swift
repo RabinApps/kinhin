@@ -78,17 +78,27 @@ public struct RunnerVersionResolver: Sendable {
     /// no network. Only the default (production) resolver shares one; a
     /// resolver built with its own session (tests) never caches.
     let cache: Cache?
+    /// The ceiling on one feed's answer (tests lower it).
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     public init(session: URLSession? = nil) {
         if let session {
             self.session = session
             self.cache = nil
         } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            self.session = URLSession(configuration: config)
+            self.session = Self.makeSession()
             self.cache = .shared
         }
+    }
+
+    /// The production session: refuses redirects to another host or port and https-to-http downgrades
+    /// (`ForgeHTTP.RedirectGuard`), so a feed cannot send the lookup somewhere else. `protocolClasses` lets a test
+    /// stand in for the network.
+    static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     /// In-memory feed results, keyed by feed name, valid for `ttl`.
@@ -230,7 +240,7 @@ public struct RunnerVersionResolver: Sendable {
         var req = URLRequest(url: url)
         req.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await session.boundedData(for: req, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes</title>
+  </head>
+  <body>
+    <h1>Notes</h1>
+    <form id="add">
+      <label>Note <input name="body" id="body" autocomplete="off" /></label>
+      <button type="submit">Add note</button>
+    </form>
+    <ul id="notes"></ul>
+    <script>
+      const list = document.getElementById('notes')
+      async function load() {
+        const notes = await (await fetch('/api/notes')).json()
+        list.replaceChildren(
+          ...notes.map((n) => {
+            const li = document.createElement('li')
+            li.textContent = n.body
+            return li
+          }),
+        )
+      }
+      document.getElementById('add').addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const input = document.getElementById('body')
+        await fetch('/api/notes', { method: 'POST', body: JSON.stringify({ body: input.value }) })
+        input.value = ''
+        await load()
+      })
+      load()
+    </script>
+  </body>
+</html>

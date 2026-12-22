@@ -57,6 +57,8 @@ struct LifecycleCase: Sendable, CustomTestStringConvertible {
             if !forge.isConfigured { continue }
             for runtime in RuntimeKind.allCases {
                 guard runtime.isAvailable, E2E.selected("KINHIN_E2E_RUNTIMES", runtime.rawValue) else { continue }
+                // kinhin refuses a host route for an account that covers many repositories (docs/security.md).
+                if runtime == .host, forge.coversManyRepositories { continue }
                 cases.append(LifecycleCase(forge: forge, runtime: runtime))
             }
         }

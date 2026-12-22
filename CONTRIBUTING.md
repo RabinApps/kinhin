@@ -31,13 +31,15 @@ fails fast with this hint.
 
 ```bash
 scripts/check.sh                  # everything CI runs, in one command, failing fast (build, test,
-                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint)
+                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint,
+                                  # installer tests, npm package tests)
 scripts/check.sh --fast           # same, skips the ~2 min test run — iterate with this
 swift build
 swift test                        # ~3100 XCTest tests, ~5 min with --parallel; no VMs or network needed
 scripts/tsan.sh                   # ThreadSanitizer run (serial); recipe below
 scripts/e2e.sh                    # end-to-end suite against real forges and runners; see docs/e2e-testing.md
 scripts/e2e-forges-setup.sh all   # create the Buildkite, Bitbucket and Azure DevOps e2e fixtures and their CI secrets; see docs/e2e-hosted-forges.md
+scripts/e2e-mac-setup.sh check    # set up the dedicated e2e Mac (check, create-user, prepare, register; --dry-run); see docs/e2e-runner-mac.md
 scripts/e2e-token-expiry.sh        # open an issue for any hosted-lane e2e token expiring soon; runs weekly in CI with the repo's
                                   # KINHIN_E2E_*_TOKEN_EXPIRES variables. Locally, export them first and add --dry-run, or run the workflow
 scripts/l10n-lint.sh              # String Catalog vs. the app's sources; --sync adds/drops entries
@@ -70,17 +72,37 @@ swift format format -i -r Sources Tests
 bash scripts/skills-lint.sh       # skills/*/SKILL.md frontmatter + command drift (in check.sh too)
 bash scripts/warnings-check.sh     # clean build of Sources/Tests; fails on any compiler warning (in check.sh and CI too)
 bash scripts/rules-lint.sh        # try!, as!, force unwraps, locks, uncommented try?, files over 450 lines (in check.sh too)
+bash scripts/install-test.sh      # install.sh against a fake signed release in temp folders; needs OpenSSL 3 or newer
+node --test npm/test/*.test.js    # builds the npm packages from a fake release and runs them
 ```
 
 **Which CI jobs a PR runs.** `scripts/ci-changes.sh` (table-tested by `scripts/ci-changes-test.sh`, which `check.sh` runs)
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
-`Tests/E2E` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
-+ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`); anything else (KinhinKit, `KinhinTestSupport`,
-`Package.swift`, `scripts/`, `.github/`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
-manual dispatches always run everything. The `gate` job is the one to require in branch protection: it passes when jobs are
+`npm/`, `packaging/`,
+`Tests/E2E`, a workflow other than `ci.yml` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
++ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`), and an app-only one skips the Linux jobs; anything else (KinhinKit, `KinhinTestSupport`,
+`Package.swift`, `scripts/`, `.github/workflows/ci.yml`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
+manual dispatches always run everything. The same script also gates the non-Swift work: the `npm` job runs only for `npm/`,
+`packaging/` or an unrecognized path, and the docs job's rules lint, video suite and script tests run only when Swift, `video/`/`docs/`
+or `scripts/`/`.github/` changed, so a `website/`-only PR runs the cheap lints and `website-check.sh`. The `gate` job is the one to require in branch protection: it passes when jobs are
 skipped and fails when any job fails. When you add a test target, a new top-level directory, or a test that reads a file from the repo, update the mapping and its test.
 
 Formatting is configured in `.swift-format` (4 spaces, 120 columns). Run the formatter before committing; CI lints with `--strict`.
+
+### Clean up after use
+
+Always remove what you create once you are done with it. This is a gate: a change is not done while its files are still
+lying around.
+
+- **Tests** delete their temporary files, folders, VMs, containers, users, Keychain items and launchd jobs in `tearDown`,
+  `defer` or `addTeardownBlock`, also when the test fails. Use a unique name, so a run never removes another's files.
+- **Scripts** make temporary files with `mktemp` and remove them in `trap ... EXIT`.
+- **kinhin itself** removes what a job or task leaves, and checks that it is gone. If something is left, fail or log it;
+  do not discard the error.
+- **By hand or as an agent**, delete scratch scripts, logs, test VMs (`tart list`), containers and images you made. Before
+  you finish, `git status` shows only files that belong to the change.
+
+Delete only what you made. Leave anything you do not recognize, and ask its owner.
 
 ### ThreadSanitizer testing (scripts/tsan.sh)
 
@@ -123,6 +145,9 @@ and your Docker setup. The quick tier needs no Docker, but it still runs in CI. 
 - **Adding a forge or a CLI command** fails `CoverageTests` until you classify it there. That is the point.
 - The e2e suite sandboxes itself with `KINHIN_SUPPORT_DIR` (support files, daemon socket) and the debug-only
   `KINHIN_TOKEN_STORE=env`; it never touches your real config or Keychain.
+- The e2e Mac is set up with `scripts/e2e-mac-setup.sh` (a standard macOS account, the tools, the runner and its login
+  item, with `--dry-run` on every step); [docs/e2e-runner-mac.md](docs/e2e-runner-mac.md) has the steps and the
+  security settings the repository needs before a runner may live on it.
 
 ### Mobile release tooling (scripts/mobile-e2e.sh)
 
@@ -139,11 +164,45 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 (`kinhin mobile init --force examples/<app>`), or the drift stage fails. The reference is
 [docs/mobile-fastlane.md](docs/mobile-fastlane.md).
 
+## Linux
+
+The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
+`container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
+Release binaries (arm64 and x86_64) start with v0.0.1-beta-10; the user guide is
+[Install](docs/install.md#linux). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
+on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64. The unit tests also pass on x86_64
+(Ubuntu 24.04, Swift 6.3), except the three `RPCHostile*` suites, which were not part of that run.
+
+Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
+from your Mac's `.build`):
+
+```bash
+docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src \
+  swift:6.3-noble \
+  bash -c 'apt-get update -qq && apt-get install -y -qq curl && scripts/linux-test.sh'
+```
+
+- A test names the host it describes (`host: .macOS()` or `.linux`, from `KinhinTestSupport`), so the same suite runs
+  on either OS without an environment variable. Code that reads the machine itself takes `HostFacts.current()`.
+- CI runs `scripts/linux-test.sh --linux-host`: a few suites as a real Linux host. A test about one platform must name
+  it (`isMacOS`, `isMacOSHost`, `SandboxHost.mac()`) rather than take the host's. What kinhin decides by itself on Linux
+  goes in `LinuxHostDefaultsTests`.
+- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.isAvailable(on: host)` with the host you were given
+  before offering a runtime.
+- Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
+- `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.
+- XCTest on Linux can lose the timer it waits on and stop for good; `Tests/CLinuxTestWake` wakes the main run loop so it
+  doesn't. It rides along with `KinhinTestSupport`, so a new test target must depend on that.
+- On a socket, read with `availableChunk()`, not `availableData`, which crashes on Linux when the peer resets.
+- In tests, wait for a child with `waitForExit()`, not `waitUntilExit()`, which on Linux can never return.
+- Launch children with `runWithClearSignalMask()`, not `run()`: on Linux a child otherwise ignores SIGTERM.
+- Read subprocess pipes with `readPipe`, never `readabilityHandler`: on Linux it can miss end-of-file.
+
 ## Layout
 
 - One primary type per file, named after the file. Small, tightly related types (an error enum, a DTO) may share it. Extensions that add a concern go in `Type+Concern.swift`.
 - Files over ~400 lines are a smell: split by responsibility (model / parsing / IO / UI), not by line count.
-- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
+- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Sandbox`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
 - Docs: `docs/` is the single source for the guides and for the website. The site (`website/`, a Next.js app served by a Cloudflare Worker through OpenNext) reads `docs/` in place at build time (`website/scripts/content/`; the route table is `routes.ts`) and rewrites GitHub-style relative links (`links.ts`). Edit a guide once, in `docs/`. `website/` holds only site-only pages (quick start, config, troubleshooting, CLI, home). A new `docs/` page is published by default (add it to the sidebar), or add it to `unpublished` in `website/scripts/content/routes.ts` to keep it GitHub-only. The sidebar lives in `website/site.config.ts`. Check with `scripts/website-check.sh`, which fails on dead links. The content step also writes a markdown copy of every page plus `llms.txt` and `llms-full.txt` (into `website/.generated/`, never committed). They are served as `<page>.md`, as `Accept: text/markdown` on the page URL, and at `/llms.txt`, and follow the sidebar, so a new page shows up once it is listed there. Per-forge API notes live in `docs/forges/`. Adding a forge? Follow [docs/adding-a-forge.md](docs/adding-a-forge.md).
 - Kit tests mirror the source folders (`Tests/KinhinKitTests/Config/…`); one test class per file, named after its subject (no grab-bag `MiscTests`).
 - Shared doubles live in the `KinhinTestSupport` target (`Tests/KinhinTestSupport`): `FakeShell` (queued responses, `failOn`/`failAll`, records `calls`), `FakeTart`, `FakeGitHub`, `FakeGitea`, `FakeGitLab`, `FakeSSH`, `DockerFakingShell` (stateful `docker ps/run/start/rm`, queued `ps`/`exec` answers), `StubProtocol`, `makeTestStore()`/`makeTestConfig()`. Import it with `@testable import KinhinTestSupport`. Only keep a private double in a test file when it models behavior specific to that test (e.g. `KeygenShell`, the recording shell `GuestSSHKeyTests` needs).
@@ -199,6 +258,7 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
 - Access control defaults to `internal`. Mark `public` only what `kinhin` or `kinhin-app` actually imports. Tests use `@testable import`.
 - Classes are `final` unless subclassing is required. Prefer composition over subclassing view controllers.
 - Concurrency: `async/await`. UI classes are `@MainActor` at the class level (no per-method repeats, no `MainActor.run` inside them). Sleep with `Task.sleep(for:)`. Do not add new `DispatchQueue`, semaphores, or raw `NSLock`; use `Mutex` or an actor.
+- Never make a closure the value of a `Mutex` or `Locked` (`Mutex<(@Sendable () -> Void)?>`); put it in a small `struct` and guard that. Every `withLock` on a bare closure, even a plain read, stores it back with one more wrapper around it, so calls go ever deeper until the stack overflows.
 - **Build with CI's compiler in mind.** CI uses Xcode 26.5 (Swift 6.3.x); a newer Xcode here accepts code that CI's compiler rejects or crashes on. Two patterns have bitten: a local `let x = Mutex(...)` that a `Task` or `addTask` closure captures while the enclosing task also uses it (`SendingClosureRisksDataRace`: use `Locked` from `KinhinKit` instead, it has the same `withLock`), and handing a main-actor method to a SwiftUI `Binding(set:)` or similar as a function value, which crashes IR generation (write `{ method($0) }`). Swift 6.3's default (native) build system only copies a String Catalog instead of compiling it, so plural forms are missing and the localization tests fail; every build and test command here passes `--build-system swiftbuild` (Swift 6.4 already defaults to it). Run the CI `test` job on your branch (Actions → CI → Run workflow) before assuming a green local build is green. The causes and fixes of each CI failure we have hit are in [Troubleshooting](website/guide/troubleshooting.md#building-kinhin-and-ci-failures-for-contributors).
 - Logging goes through `Log` (`Log.info/warn/error`) with a subsystem tag. No `print` in `KinhinKit` or the app; the CLI uses `print` only for command output on stdout.
 - Dependencies (shell, HTTP session, keychain, paths) are injected through protocols with a production default, so they can be faked in tests.
@@ -216,8 +276,10 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
     `BitbucketError` for each forge's non-HTTP problems (bad instance URL or scope, missing token scopes, unknown pool).
   - Fleet: `EngineError` (also the app's fleet-access errors), `RPCError`, `Daemon.DaemonError` (nested in `Daemon`,
     declared in `Daemon+Error.swift`), `BenchmarkError`.
+  - Sandbox: `SandboxError`.
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured
-    storage path whose volume is not ready, `Core/StoragePreflight.swift`).
+    storage path whose volume is not ready, `Core/StoragePreflight.swift`), `SelfUpdate.UpdateError` (`kinhin update`,
+    declared in `Core/SelfUpdate.swift`).
   - Workflows: `WorkflowError`, `WorkflowRouteEditor.EditError`.
   - Video and mobile: `VideoError`, `MusicError`, `MobileScaffoldError`.
   - CLI (`Sources/kinhin`): `CLIError` (a failure with its exit code); the usage and route errors
@@ -270,6 +332,26 @@ Test it yourself: `E2E_BASE_URL=https://dev.kinhin.dev E2E_EXPECT_ACCESS=1 CF_AC
 runs the whole browser suite through Access (the access spec checks that anonymous requests are refused). To exercise the Worker's own check
 locally: `npx wrangler dev --env dev --var ACCESS_TEAM_DOMAIN:team.example.com --var ACCESS_AUD:test` should answer 403 to every page.
 
+## Blog posts
+
+A post is `website/blog/<slug>.md` with a `title`, a `description` and one of these in its frontmatter:
+
+- `release: v0.0.1-beta-10`: the post is left out of the site until GitHub publishes that release, and is dated the day
+  it was published.
+- `date: "2026-12-21"`: the post is left out until that day. `.github/workflows/blog-schedule.yml` deploys the site on
+  the morning it comes due.
+
+`draft: true` leaves a post out whatever its date. Days are counted in America/Denver. Write `<!-- byline -->` on the
+line under the title instead of typing the date.
+
+An unpublished post can be merged to `main` ahead of time. Nothing may link to it from a published page, or the build
+fails on the dead link. A pull request's preview site shows unpublished posts, marked "Not published yet"; kinhin.dev and
+dev.kinhin.dev do not. To read one locally:
+
+```sh
+cd website && BLOG_DRAFTS=1 npm run content && npx next dev
+```
+
 ## Website tests
 
 `website/e2e/` is a Playwright suite that drives the built site as a user, a search engine and an agent meet it. It serves
@@ -277,7 +359,7 @@ the real Cloudflare Worker (`wrangler dev`), so the middleware, the static-asset
 ones that ship. It covers every published page (renders, title, canonical, no console errors), the markdown copies and
 `Accept: text/markdown` negotiation, `llms.txt` / the sitemap / `robots.txt` (including sitemap continuity with the old VitePress
 site and the redirects from its `.html` URLs), SEO metadata and structured data, the Cmd+K search, the sidebar, table of contents and pager,
-the audience tabs, Mermaid, copy buttons, the theme toggle, the phone layout, accessibility (axe) in both themes, a crawl of every
+the audience tabs, diagrams, copy buttons, the theme toggle, the phone layout, accessibility (axe) in both themes, a crawl of every
 internal link, and release snapshots when the build has them.
 
 ```sh
@@ -304,15 +386,46 @@ Screenshot comparisons are opt-in (`E2E_VISUAL=1 npm run e2e -- visual`; `npm ru
 CI image, they are not committed from a laptop). CI runs the suite (narrowed as above) on every `docs/` or `website/` pull request and all of it on every `develop`
 push, and uploads the HTML report on failure. `scripts/smoke.sh` stays as the fast post-build check the deploy job runs.
 
+## Diagrams
+
+A diagram is a ```` ```mermaid ```` flowchart in the page, so GitHub draws it and the `.md` copies carry it. The site draws its own
+version from the same fence at build time (`website/scripts/content/diagrams/`), as SVG that needs no JavaScript, and shows it with
+one component, `website/src/components/Diagram.tsx`. The homepage uses the same component with
+`website/diagrams/isolation.mmd` and `fleet.mmd`.
+
+- To show a diagram from `website/diagrams/` on a page in `website/`, put `<!-- diagram: fleet -->` alone on its line; the build swaps in
+  the file as a fence. Not in `docs/`: GitHub would show nothing there.
+- Give every fence a title. Mermaid ignores these comments, the site reads them: `%% kinhin: title="What it shows"`, and per node or
+  subgraph `%% kinhin: <id> role=macos shape=room`. Roles, shapes and the other settings are in `diagrams/types.ts`.
+- `view=iso` (isometric) is for "what is inside what". Leave it out for steps and decisions, which read better flat.
+- `jobs=<id>` on the diagram (isometric only) sends small blocks along the links into that part and shares them out evenly over the
+  links out of it. The reader can pause them, and they are gone with reduced motion.
+- Keep labels short and break them with `<br>`. `open=true` draws a part as an outline: use it for what is **not** separated.
+- A diagram states facts. Check a security diagram against the source, and never draw a wall the code does not build.
+- The parser accepts only the flowchart syntax in `diagrams/parse.ts`; the build fails, with the file and line, on anything else.
+
+## Platform labels
+
+"Runs on: macOS" on a docs page or section says which machine kinhin itself has to run on, not the jobs. The facts are in
+`website/platforms.ts`, keyed by route or `route#heading-id`; the page, the heading and the `.md` copy all read them from there.
+
+- Add an entry only for what the source proves. "It compiles on Linux" is not enough. If you can't prove it, leave it out.
+- A section needs an entry only where its answer, or its note, differs from what it sits under.
+- The build fails on a key that names no page or heading, so renaming a heading means updating its key. Release snapshots show no labels.
+
 ## Design first (website)
 
-The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, search,
-404, version banner, mobile and light variants, plus a tokens and components sheet), with PNG exports in
+The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, calculator,
+search, 404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
 `design/exports/site/`. It is generated headlessly by `design/src/site/` (`node design/src/site/build.mjs [frame]`,
 which needs the CLI: `npm i -g @open-pencil/cli`; it only bundles Inter, so register Geist and Geist Mono as the
-script's header explains). Rules: one blue accent, solid fills only (no gradients, no glows), Geist and Geist Mono.
+script's header explains). Rules: one blue accent for the interface, one colour per role in diagrams (the DIAGRAM ROLES tokens; every part also has a
+label), solid fills only (no gradients, no glows), Geist and Geist Mono.
 The tokens sheet maps 1:1 to the CSS variables in `website/src/app/globals.css`. Change the design first, then
 implement from the export and compare a screenshot of the built page against it.
+
+Draw every page at phone (390), tablet (768) and desktop (1440) widths, and compare at each. The widths and breakpoints
+the built site is checked at, for overflow and a one-line header, are in `website/e2e/theme-and-layout.spec.ts`.
 
 ## Design first (desktop app)
 
@@ -330,20 +443,42 @@ controls, switches, checkboxes, sheets, alerts). Don't introduce a new color, fo
 it to the tokens first. In Swift, use the matching system colors and fonts (`Color.accentColor`, semantic
 `NSColor`s, system text styles), never raw hex values.
 
+### Window sizes
+
+The main window resizes from 650pt wide, so no screen may assume one width.
+
+| Window class | Window width | Sidebar | Content width |
+| ------------ | ------------ | ------- | ------------- |
+| Regular      | 860 and up   | Expanded, unless folded | About 610–704 |
+| Compact      | 650–859      | Always the 52pt icon rail | About 550–704 |
+
+- The numbers are `ShellLayout` in `SidebarView.swift`. The minimum height is 480; the default size, 1000×680, is
+  clamped to the screen. The minimum is set with `.frame(minWidth:minHeight:)` on the SwiftUI root and
+  `sizingOptions = [.minSize]`: the hosting view resets `NSWindow.minSize`.
+- Sheets are at most 600pt wide, so they fit inside the smallest window.
+- Text never wraps letter by letter. A name is one line with middle truncation, a control keeps its natural size, and a
+  row that doesn't fit moves its trailing items to a second line.
+- Use the helpers in `DesignSystem/Reflow.swift`: `AdaptiveRow` for one row, `Reflow` for a whole list so its rows stay
+  alike, `FlowLayout` for groups of fields and steppers, and `isCompactWindow` only for columns of prose. Don't give a
+  page view a fixed width that a compact window can't hold.
+- Compact disables the sidebar toggle and never overwrites the saved choice.
+
 **Every change to `Sources/kinhin-app` that adds, moves, removes or restyles a screen, control, state, message or
 layout follows these steps, in this order:**
 
 1. **Update the design first.** Change the matching page in `design/kinhin-app.fig` before writing Swift. Design every
    state the code can reach, not just the happy path: empty, loading, busy, disabled, error and validation, and the long
-   (German) and right-to-left (Arabic, Hebrew) cases. Use the shared tokens and components (colors, type scale, spacing
+   (German) and right-to-left (Arabic, Hebrew) cases. Draw each screen at both 1000pt and 650pt (`design/src/compact.py`
+   adds the 650pt frames). Use the shared tokens and components (colors, type scale, spacing
    2/4/8/12/16/20/24, radii 2/4/6/8/12) instead of one-off values, and keep each piece of information in one place.
 2. **Check the design.** `openpencil lint design/kinhin-app.fig` must report no errors (text contrast, minimum text
    size) and no new warnings. Re-export the changed pages to `design/exports/`.
 3. **Implement from the design.** Build the Swift views to match the design: same layout, grouping, copy, states and
    tokens. If the design is missing something the code needs, go back to step 1; do not invent it in code.
 4. **Compare against the design.** Run `scripts/capture-ui.sh`: it renders every sidebar section, every Diagnostics
-   pane and the setup wizard offscreen, in light, dark and right-to-left, against a throwaway config (no Keychain,
-   daemon or forge), and writes PNGs to `shots/out/`. Check each against its export in `design/exports/`. For states it
+   pane and the setup wizard offscreen, in light, dark and right-to-left, at 1000pt and at 650pt (`compact-*`), against
+   a throwaway config (no Keychain, daemon or forge), and writes PNGs to `shots/out/`. Check each against its export in
+   `design/exports/`. For states it
    doesn't cover, run the app (`scripts/dev-run.sh`, or `KINHIN_DEMO` for scripted fleet states). If the
    implementation has to differ, update the design in the same change so the two never drift. When you add a screen or
    a Diagnostics pane, add it to `UICaptureTests` too.
@@ -360,12 +495,14 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
 
 **Without the app (headless).** The CLI also edits a `.fig` file directly. Run everything from the repository root:
 
-1. Delete the page's old frames, because a headless redraw does not clear them (ids renumber after every write, so
-   re-read the tree between deletes):
-   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`.
+1. A page script's `clear()` deletes the page's old frames. To delete one by hand, use
+   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`. Ids renumber after every
+   write and headless `get_page_tree` only reads the first page, so to delete several, remove them all in one
+   `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
-3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.
+3. Bind the tokens: `openpencil eval design/kinhin-app.fig --stdin --write < design/src/bind.js`. The script walks
+   every page, and `openpencil.bindVariable` is what keeps a binding through a headless save.
 4. Apply the lint fixes and adopt the result:
    `openpencil lint design/kinhin-app.fig --fix -o /tmp/kinhin-fixed.fig && cp /tmp/kinhin-fixed.fig design/kinhin-app.fig`.
 5. Export. A headless export has no fonts: run `python3 design/src/headless-fonts.py` once. It cuts static SF Pro Text
@@ -445,9 +582,21 @@ ready-made English `String`s and is shown as is, and the CLI is English only; bo
 
 ## Brand assets
 
-The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon.icns` and the website favicons,
-touch icon and social image are generated: edit the geometry in `scripts/make-icons.swift`, run
-`swift scripts/make-icons.swift`, and commit the output. Don't hand-edit generated files.
+The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon.icns` and the website favicons and
+touch icon are generated: edit the geometry in `scripts/make-icons.swift`, run `swift scripts/make-icons.swift`, and
+commit the output. The social image (`website/public/og.png`, 1200 x 630) is the "Open Graph / dark" frame of
+`design/kinhin-site.fig`, drawn by `design/src/site/og.js` in the site's theme: change it there and run
+`node design/src/site/build.mjs "Open Graph"`, which redraws the frame, exports it to `design/exports/site/` and copies
+it to `website/public/og.png`. Keep what matters inside the central 1080 x 560, as some platforms crop the edges. Don't
+hand-edit generated files.
+
+## Quality gates
+
+Never commit or push a fix without verifying it first. Run the gate that covers the change (`scripts/check.sh` for code
+and docs, `scripts/website-check.sh` for `docs/` or `website/`, `scripts/tsan.sh` for shared state), on the exact tree you
+are about to commit, and see it pass. Verify the fix itself too, not only the suite: a regression test, a rebuilt page or a
+reproduced failure now passing. If a gate was skipped or could not run, say so in the commit message or your report; do
+not present it as verified. Only then commit, and push only when the user asks.
 
 ## Commits
 
@@ -456,6 +605,16 @@ Keep mechanical changes (moves, renames, formatting) in separate commits from be
 Before opening a PR, run `scripts/check.sh`; it includes `bash scripts/docs-lint.sh` and `bash scripts/docs-sync.sh
 --check`, which you must also run if you touched docs or any code they are generated from. When you edit `docs/` or
 `website/`, verify the site with `scripts/website-check.sh` (fails on dead links).
+
+## Pull requests
+
+A pull request that changes what someone sees (the website, the desktop app, CLI or TUI output, a design frame) has
+screenshots in its description before it is ready for review: each changed page or screen, at the widths it was designed
+for (390, 768 and 1440 for the site), in dark and light where both exist, and the state the change is about (a menu
+open, a section loaded). Take them from the built change, not the design export. `gh` cannot upload images, so host them
+on the `pr-assets` branch with `scripts/pr-screenshots.sh <pr-number> <image>...`, which prints the Markdown to paste.
+Say what a screenshot cannot show (data you faked, a state you could not reach). A PR with no visible change says so
+instead.
 
 ## Cutting a release
 
@@ -470,7 +629,7 @@ User-visible changes go under `## Unreleased` in `CHANGELOG.md` in the same PR (
 
 ## Generated doc blocks
 
-Some docs are derived from code, so they are generated instead of hand-copied: the forge IDs (`docs/forges/README.md`), the daemon RPC methods (`docs/architecture.md`), and the CLI exit codes and `kinhin help` screen (`website/cli/commands.md`), and the current release named in the README banner, the roadmap and the home banner (`website/src/data/release.ts`), which all follow `Version.swift`. Each sits between `<!-- docs-sync:begin NAME -->` and `<!-- docs-sync:end NAME -->` markers. Never edit between the markers; change the Swift source (`ForgeID`, `RPCMethod`, `CLIExit`, `CommandCatalog`, `Version.swift`; for the help screen also refresh `scripts/golden/cli-help.txt`, see "CLI commands"), then run:
+Some docs are derived from code, so they are generated instead of hand-copied: the forge IDs (`docs/forges/README.md`), the daemon RPC methods (`docs/architecture.md`), and the CLI exit codes and `kinhin help` screen (`website/cli/commands.md`), and the current release named in the README banner, the roadmap and the home banner (`website/src/data/release.ts`), which all follow `Version.swift`. The test count in `docs/architecture.md` and `docs/e2e-testing.md` is counted from the `func test` and `@Test` methods under `Tests/`; a change that adds or removes tests fails the docs-sync check until the blocks are regenerated. Each sits between `<!-- docs-sync:begin NAME -->` and `<!-- docs-sync:end NAME -->` markers. Never edit between the markers; change the Swift source (`ForgeID`, `RPCMethod`, `CLIExit`, `CommandCatalog`, `Version.swift`; for the help screen also refresh `scripts/golden/cli-help.txt`, see "CLI commands"), then run:
 
 ```sh
 scripts/docs-sync.sh           # rewrite stale blocks in place
@@ -490,4 +649,4 @@ The site at `/` is built from `main`. A release is snapshotted under `/<tag>/` (
 after tagging a release, add its tag (for example `"v0.1.0"`) to the top of `website/versions.json` and push. Only list a tag
 that exists: the docs workflow runs `git worktree add` on each listed tag and skips (with a warning) a missing one. The
 workflow renders each listed tag's own `docs/` and `website/` with the *current* site (`website/scripts/build-snapshot.sh`: a static
-export under `/<tag>/`, with `DOCS_VERSION=<tag>`), so a snapshot's content never changes when `main` does; its look follows the site. To retire old releases (for example the beta tags once 0.1.0 ships), delete their entries from `website/versions.json`: they are no longer built or listed in the picker, and their `/<tag>/…` URLs answer with a permanent redirect to the same page on the latest site (`website/worker.ts`). The BETA badge and the home banner follow the version in `website/src/data/release.ts` (a prerelease shows its stage; a stable version shows none), so shipping 0.1.0 needs no site code change. The Worker entry is `website/worker.ts` (OpenNext plus snapshot handling: `Accept: text/markdown` under `/<tag>/` returns that snapshot's `.md`); security headers come from `website/src/middleware.ts` for pages and `website/public/_headers` for static files, and `website/scripts/check-worker-size.sh` guards the Worker's size against Cloudflare's limit (about 1.2 MB gzipped; the diagram libraries are kept out of it), and `website/scripts/check-bundle.mjs` (part of `website-check.sh`) holds each page's first-load JavaScript under 182 KB gzipped and fails if mermaid, cytoscape, katex or dagre reach the server bundle. Mermaid loads only when a diagram nears the viewport, and the search palette loads on first use (`Search.tsx` is the small launcher).
+export under `/<tag>/`, with `DOCS_VERSION=<tag>`), so a snapshot's content never changes when `main` does; its look follows the site. To retire old releases (for example the beta tags once 0.1.0 ships), delete their entries from `website/versions.json`: they are no longer built or listed in the picker, and their `/<tag>/…` URLs answer with a permanent redirect to the same page on the latest site (`website/worker.ts`). The BETA badge and the home banner follow the version in `website/src/data/release.ts` (a prerelease shows its stage; a stable version shows none), so shipping 0.1.0 needs no site code change. The Worker entry is `website/worker.ts` (OpenNext plus snapshot handling: `Accept: text/markdown` under `/<tag>/` returns that snapshot's `.md`); security headers come from `website/src/middleware.ts` for pages and `website/public/_headers` for static files, and `website/scripts/check-worker-size.sh` guards the Worker's size against Cloudflare's limit (about 1.2 MB gzipped; the diagram libraries are kept out of it), and `website/scripts/check-bundle.mjs` (part of `website-check.sh`) holds each page's first-load JavaScript under 182 KB gzipped and fails if mermaid, cytoscape, katex or dagre reach the server bundle. Diagrams are drawn at build time, their enlarged view loads on first use, and so does the search palette (`Search.tsx` is the small launcher).

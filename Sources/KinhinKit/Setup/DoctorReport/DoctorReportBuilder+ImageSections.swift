@@ -81,14 +81,15 @@ extension DoctorReportBuilder {
     {
         guard let cfg else { return nil }
         let primary = Capacity.primaryRuntime(of: cfg)
-        let instanceDisk = ResourceProbe.effectiveDiskPerVMGB(diskGB: cfg.diskGB, runtime: primary)
+        let instanceDisk = Capacity.diskPerVMGB(of: cfg, runtime: primary)
         guard host.freeDiskGB < instanceDisk + cfg.reserve.diskGB else { return nil }
         return DoctorReport.DiskPressureSection(
             freeGB: host.freeDiskGB, runtime: primary.rawValue,
             instanceDiskGB: instanceDisk, reserveGB: cfg.reserve.diskGB)
     }
 
-    /// Capacity — the same math the human doctor prints, plus job slots. The
+    /// Capacity — the same math the human doctor prints, plus job slots (with the isolation
+    /// cap on `runners_per_vm` applied, as `status` does). The
     /// disk estimate matches the engine's scaler (explicit disk_gb or the
     /// runtime default), so doctor's cap is the cap the fleet enforces.
     static func capacitySection(config cfg: KinhinConfig?, host: HostResources) -> DoctorReport.CapacitySection? {
@@ -98,7 +99,8 @@ extension DoctorReportBuilder {
             maxConcurrent: plan.maxConcurrent,
             bindingConstraint: plan.bindingConstraint,
             fits: plan.fits,
-            jobSlots: plan.maxConcurrent * max(1, cfg.runnersPerVM)
+            jobSlots: cfg.jobSlots(instances: plan.maxConcurrent, host: host),
+            runnersPerVMIgnored: cfg.runnersPerVM > 1 && cfg.runnersPerVMInForce == 1
         )
     }
 }

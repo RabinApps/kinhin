@@ -31,9 +31,24 @@ healing=card("Healing","Safe fixes run automatically; the rest wait for your app
  +T("Recent",11,600,TX2)+hitem("Fixed",OK,"yesterday","Rebuilt a stale derived image for acme/web.")+hitem("Fix failed",ERR,"2 days ago","Could not restart tart: permission denied.")
  +T("Nothing to fix so far.",11,400,TX2)
  +status("Off — kinhin does not fix problems on its own (healing.enabled is false).","warn"))
-diag=head("Diagnostics","Health, logs, benchmarks and tools in one place.")+tabs("Health")+health+healing
+def keychain_card(button,result=""):
+    return card("Keychain access","",
+      vcol(T("Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt.",12,400,TX2,fill=True),
+           hrow(button,fill=False),
+           T(result,12,400,TX2,fill=True) if result else "",
+           gap=8))
+keychain=keychain_card(sbtn("Restore Keychain access"))
+keychain_running=keychain_card(f'<Frame flex="row" opacity={{0.45}}>{sbtn("Restoring…")}</Frame>',"Restoring Keychain access…")
+keychain_result=keychain_card(sbtn("Restore Keychain access"),"Restored access to 1 of 1 item(s). Verified in a new process: access restored.")
+keychain_blocked=keychain_card(sbtn("Restore Keychain access"),"Restored 0 of 1; still blocked: github-pat. Click Always Allow on each prompt.")
+def kc_state(name,body):
+    return f'<Frame name="{name}" flex="col" w={{760}} gap={{12}}>{body}</Frame>'
+diag=head("Diagnostics","Health, logs, benchmarks and tools in one place.")+tabs("Health")+health+healing+keychain
 page("Diagnostics");clear("Diagnostics")
-render(window(4,"Diagnostics · Health",diag,h=2750),0,0,"health")
+render(window(4,"Diagnostics · Health",diag,h=2900),0,0,"health")
+render(kc_state("Keychain access · restoring",keychain_running),1100,4150,"kc-running")
+render(kc_state("Keychain access · restored",keychain_result),1100,4380,"kc-ok")
+render(kc_state("Keychain access · blocked",keychain_blocked),1100,4630,"kc-blocked")
 # logs
 def logline(t,lvl,m,c): return hrow(T(t,11,400,TX2),T(lvl,11,700,c),T(m,12,400,c if c!=TX2 else TX),gap=10)
 logs=head("Diagnostics","")+tabs("Logs")+card("Logs","",hrow(field("","Search logs (message, component, level)",ph=True,w=240),seg(["All","Info+","Warnings+","Errors"],"All"),chk(True,"Follow"),sp(),T("1,204 lines",11,400,TX2))

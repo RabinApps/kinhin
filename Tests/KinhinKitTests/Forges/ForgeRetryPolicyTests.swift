@@ -5,6 +5,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The waits a retry loop asked for, recorded instead of slept.
 private final class SleepLog: Sendable {
     let values = Mutex<[TimeInterval]>([])
@@ -246,7 +250,7 @@ final class ForgeRetryPolicyTests: XCTestCase {
 
     private var queueSession: GitHubScaleSetSession {
         GitHubScaleSetSession(
-            sessionId: "s", messageQueueUrl: URL(string: "https://queue.example.invalid/messages")!,
+            sessionId: "s", messageQueueUrl: URL(string: "https://pipelines.actions.githubusercontent.com/messages")!,
             messageQueueAccessToken: "q")
     }
 

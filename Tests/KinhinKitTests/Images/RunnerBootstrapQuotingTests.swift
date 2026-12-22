@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -22,9 +23,9 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
             process.arguments = ["-c", "printf %s \(RunnerBootstrap.shellQuote(value))"]
             let pipe = Pipe()
             process.standardOutput = pipe
-            try process.run()
+            try process.runWithClearSignalMask()
             let output = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            process.waitForExit()
             XCTAssertEqual(String(decoding: output, as: UTF8.self), value, "value: \(value)")
         }
     }
@@ -71,8 +72,8 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-c", "set -euo pipefail\n" + script]
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
@@ -82,7 +83,7 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/sleep")
         child.arguments = [String(Int.random(in: 100_000_000...999_999_999))]
-        try child.run()
+        try child.runWithClearSignalMask()
         defer { if child.isRunning { child.terminate() } }
 
         let script = RunnerBootstrap.stopLeftoverAgentScript(executable: "sleep", arguments: ["not-its-argument"])
@@ -90,7 +91,7 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         helper.executableURL = URL(fileURLWithPath: "/bin/bash")
         helper.arguments = ["-c", "set -euo pipefail\n" + script]
         try helper.run()
-        helper.waitUntilExit()
+        helper.waitForExit()
 
         XCTAssertEqual(helper.terminationStatus, 0)
         XCTAssertTrue(child.isRunning, "a different invocation of the same executable is not stopped")
@@ -103,7 +104,7 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/sleep")
         child.arguments = [marker]
-        try child.run()
+        try child.runWithClearSignalMask()
         defer { if child.isRunning { child.terminate() } }
 
         let script = RunnerBootstrap.stopLeftoverAgentScript(executable: "sleep", arguments: [marker])
@@ -111,7 +112,7 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         helper.executableURL = URL(fileURLWithPath: "/bin/bash")
         helper.arguments = ["-c", "set -euo pipefail\n" + script]
         try helper.run()
-        helper.waitUntilExit()
+        helper.waitForExit()
 
         XCTAssertEqual(helper.terminationStatus, 0)
         // Bounded: a helper that failed to stop the child must fail here, not hang for the length of its sleep.
@@ -143,8 +144,8 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         process.environment = ["HOME": "/home/ci"]
         let pipe = Pipe()
         process.standardOutput = pipe
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         XCTAssertEqual(output, "/home/ci/runner $(echo pwned)")
         XCTAssertEqual(RunnerBootstrap.guestPathWord("/opt/runner"), "'/opt/runner'")

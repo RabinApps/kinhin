@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import Synchronization
 import XCTest
 import Yams
@@ -421,8 +422,8 @@ final class VideoTests: XCTestCase {
             "VIDEO_THEME": "midnight", "VIDEO_MUSIC": "a track; rm -rf /", "VIDEO_QUALITY": "high", "VIDEO_FPS": "60",
             "VIDEO_FAST": "true",
         ]
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
         let args = try String(contentsOf: dir.appendingPathComponent("args"), encoding: .utf8)
             .split(separator: "\n").map(String.init)

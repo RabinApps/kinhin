@@ -2,6 +2,7 @@ import Synchronization
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 /// `auth add|list|remove` and `--account` flows, driven through an injected
@@ -42,7 +43,7 @@ final class AuthAccountsCommandTests: XCTestCase {
         try await AuthCommand.run(
             ["auth", "add", "work", "--github", "--scope", "bigco", "--token", "ghp_x"],
             environment: environment(recorder))
-        XCTAssertEqual(try ConfigLoader.load(from: configURL).accounts.map(\.name), ["work"])
+        XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).accounts.map(\.name), ["work"])
         XCTAssertEqual(recorder.savedAccounts.count, 1)
         XCTAssertEqual(recorder.savedAccounts.first?.name, "work")
         XCTAssertEqual(recorder.notifiedAccounts.first?.account, "work")
@@ -50,7 +51,7 @@ final class AuthAccountsCommandTests: XCTestCase {
 
     func testOnlyExperimentalForgesAreWarnedAbout() {
         let warned = ForgeID.allCases.filter { AuthCommand.maturityWarning(for: $0) != nil }
-        XCTAssertEqual(Set(warned), [.azuredevops, .buildkite, .bitbucket])
+        XCTAssertEqual(warned, MaturityTable.experimentalForges)
     }
 
     func testAddRequiresExactlyOneForgeAndAScope() async throws {
@@ -129,7 +130,7 @@ final class AuthAccountsCommandTests: XCTestCase {
         let recorder = AuthRecorder()
         try await addWork(recorder)
         try await AuthCommand.run(["auth", "remove", "work"], environment: environment(recorder))
-        XCTAssertTrue(try ConfigLoader.load(from: configURL).accounts.isEmpty)
+        XCTAssertTrue(try ConfigLoader.load(from: configURL, host: .macOS()).accounts.isEmpty)
         XCTAssertEqual(recorder.deletedAccounts.first?.1, "work")
     }
 
@@ -200,7 +201,7 @@ final class AuthAccountsCommandTests: XCTestCase {
         let recorder = AuthRecorder()
         try await AuthCommand.run(
             ["auth", "add", "gitlab", "--gitlab", "--scope", "acme/platform/api"], environment: environment(recorder))
-        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL).accounts.first)
+        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL, host: .macOS()).accounts.first)
         XCTAssertEqual(account.forge, .gitlab)
         XCTAssertEqual(account.scope, "acme/platform/api")
         XCTAssertNil(account.instance, "gitlab.com by default")
@@ -233,7 +234,7 @@ final class AuthAccountsCommandTests: XCTestCase {
         let recorder = AuthRecorder()
         try await AuthCommand.run(
             ["auth", "add", "ci", "--buildkite", "--scope", "acme/Mac Fleet"], environment: environment(recorder))
-        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL).accounts.first)
+        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL, host: .macOS()).accounts.first)
         XCTAssertEqual(account.forge, .buildkite)
         XCTAssertEqual(account.scope, "acme/Mac Fleet")
 
@@ -257,7 +258,7 @@ final class AuthAccountsCommandTests: XCTestCase {
                 "https://dev.azure.com/acme",
             ],
             environment: environment(recorder))
-        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL).accounts.first)
+        let account = try XCTUnwrap(try ConfigLoader.load(from: configURL, host: .macOS()).accounts.first)
         XCTAssertEqual(account.forge, .azuredevops)
         XCTAssertEqual(account.instance, "https://dev.azure.com/acme")
 

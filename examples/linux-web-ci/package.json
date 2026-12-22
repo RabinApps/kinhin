@@ -1,0 +1,16 @@
+{
+  "name": "linux-web-ci-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny notes app and an end-to-end harness that runs on a kinhin Linux runner.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0"
+  }
+}

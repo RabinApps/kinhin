@@ -34,7 +34,7 @@ extension KinhinConfig {
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, maxSlots: Int = defaultMaxSlots,
             baseImage: String? = nil,
-            platform: LinuxPlatform = .arm64, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
+            platform: LinuxPlatform = .native, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
             provisionScript: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil
         ) {
             self.provisionScript = provisionScript

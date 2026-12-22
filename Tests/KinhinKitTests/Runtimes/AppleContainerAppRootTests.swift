@@ -18,7 +18,8 @@ final class AppleContainerAppRootTests: XCTestCase {
             ["/bin/container", "system", "start", "--enable-kernel-install"])
     }
 
-    func testKernelsLiveUnderTheConfiguredAppRoot() {
+    func testKernelsLiveUnderTheConfiguredAppRoot() throws {
+        try XCTSkipIf(hostIsLinux, "Apple container's own support directory")
         XCTAssertEqual(
             AppleContainerRuntime.kernels(underAppRoot: "/Volumes/Storage/container").path,
             "/Volumes/Storage/container/kernels")

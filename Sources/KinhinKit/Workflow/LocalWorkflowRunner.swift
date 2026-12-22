@@ -6,7 +6,7 @@ import Foundation
 public actor LocalWorkflowRunner {
     /// Reported once per run: nothing here is sandboxed.
     public static let isolationNotice =
-        "steps run directly on this Mac with your privileges (not isolated like a runner VM or container)"
+        "steps run directly on this \(HostPlatform.noun) with your privileges (not isolated like a runner VM or container)"
 
     private let shell: ShellRunning
     private let onEvent: @Sendable (LocalRunEvent) -> Void
@@ -274,7 +274,7 @@ public actor LocalWorkflowRunner {
     }
 
     private func isValidEnvironmentName(_ name: String) -> Bool {
-        name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil
+        name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*\z"#, options: .regularExpression) != nil
     }
 
     private func shellQuote(_ value: String) -> String { value.replacingOccurrences(of: "'", with: "'\\''") }

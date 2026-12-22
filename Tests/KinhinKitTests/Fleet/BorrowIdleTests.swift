@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Several instances of one container image side by side, and `runtimes.borrow_idle`: containers using the share of
 /// the host other runtimes leave idle.
@@ -34,7 +35,7 @@ final class BorrowIdleTests: XCTestCase {
             \(section)
             \(extra)
             """
-        return try ConfigLoader.parse(yaml)
+        return try ConfigLoader.parse(yaml, host: .macOS())
     }
 
     private func input(

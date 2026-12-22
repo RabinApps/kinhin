@@ -1,8 +1,13 @@
-import CryptoKit
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// The Docker Hub cache's data directory checked from the host: a link whose blob the proxy TTL expired (the
 /// `unexpected EOF` of #107), an empty blob, a corrupt blob and a tag whose manifest is gone are found, and a repair
@@ -109,6 +114,15 @@ final class DockerRegistryCacheStorageTests: XCTestCase {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try "garbage".write(to: url, atomically: true, encoding: .utf8)
         XCTAssertEqual(DockerRegistryCacheStorage.scan(dataDirectory).danglingLinks.count, 1)
+    }
+
+    func testALinkNamingAPathOutsideTheStorageDangles() throws {
+        let url = root.appendingPathComponent("repositories/library/evil/_layers/sha256/x/link")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "sha256:../../../../../../../../etc/passwd".write(to: url, atomically: true, encoding: .utf8)
+        let report = DockerRegistryCacheStorage.scan(dataDirectory)
+        XCTAssertEqual(report.links, 1)
+        XCTAssertEqual(report.danglingLinks.count, 1)
     }
 
     func testASymlinkedDataDirectoryIsFollowed() throws {

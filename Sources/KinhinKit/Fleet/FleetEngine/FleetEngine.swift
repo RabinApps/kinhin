@@ -73,6 +73,8 @@ public final class FleetEngine: Sendable {
     let runnerDirectory: RunnerDirectory
     /// Timings of the liveness check and the orphan sweep.
     let watchdog: Watchdog
+    /// See `Dependencies.benchmarkShell`.
+    let benchmarkShell: ShellRunning
     /// First-seen times of instances with no record (see `sweepOrphans`).
     let orphanState = Mutex(OrphanState())
     /// Recovered instances held until their forge answers, and when each was first held (`FleetAdoption.swift`).
@@ -93,6 +95,18 @@ public final class FleetEngine: Sendable {
     let healingCounted = Mutex(HealingCounted())
     /// The loop that forwards the fleet's problems to the alert webhook (`FleetEngine+Alerting.swift`).
     let alertTask = Mutex<Task<Void, Never>?>(nil)
+    /// The instance limits shared with tasks and their processes (`FleetEngine+SharedSlots.swift`); nil in tests.
+    let instanceLedger: InstanceLedger?
+    /// Where `OneJobEnforcement` records for the doctor; nil → not recorded (tests).
+    let oneJobDirectory: URL?
+    /// The step pairings `strict` serves (`StepPairings.served`), read once.
+    let servedPairings: Set<StepPairing>
+    /// Whether a Tart VM or image runs macOS.
+    let isMacOSGuest: @Sendable (String) async -> Bool
+    /// The same, but nil when it cannot be read: sharing a `strict` VM needs a known macOS guest.
+    let knownMacOSGuest: @Sendable (String) async -> Bool?
+    /// The last answers of `knownMacOSGuest`, by Tart image ("" = the base image). See `refreshGuestKinds`.
+    let guestKinds = Mutex<[String: Bool]>([:])
     /// The daemon process's own CPU and memory.
     let processUsage = ProcessUsage()
     /// When this engine was built, and when its last reconcile pass completed (for `kinhin.reconcile.last_success`).
@@ -158,6 +172,14 @@ public final class FleetEngine: Sendable {
     let router: Router
     /// Runtimes whose instances keep failing to register are held back (see `SpawnBackoff`).
     let spawnBackoff = Mutex(SpawnBackoff())
+    /// Host CPU and RAM over the healing window (`hostPressureSignals`), and the sampler feeding it.
+    let hostPressure = Mutex(HostPressureWindow())
+    /// When the fleet last became idle (nil while it is not), for the `healing.idle_grace` period.
+    let idleSince = Mutex<Date?>(nil)
+    /// Whether the idle reclaim removed instances in the current idle episode. While it holds, the warm pool is not
+    /// refilled (that would undo the reclaim); it clears the moment work returns.
+    let idleReclaimed = Mutex(false)
+    let hostUsage: any HostUsageSampling
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.
     let tartListing = Mutex(TartListing())
@@ -199,6 +221,7 @@ public final class FleetEngine: Sendable {
         self.spawnPacer = SpawnPacer(interval: dependencies.spawnStagger)
         self.exitWatchInterval = dependencies.exitWatchInterval
         self.watchdog = dependencies.watchdog
+        self.benchmarkShell = dependencies.benchmarkShell
         self.runnerDirectory = RunnerDirectory(ttl: dependencies.runnerCacheTTL ?? dependencies.exitWatchInterval * 5)
         // The primary GitHub account attaches immediately under its account
         // name as an unverified placeholder: demand polling and the reconcile
@@ -215,9 +238,23 @@ public final class FleetEngine: Sendable {
         }
         self.forgeState = Mutex(ForgeState(byPlatform: initial))
         let shell = containerShell ?? Shell()
+        self.instanceLedger = dependencies.instanceLedger
+        self.oneJobDirectory = dependencies.oneJobDirectory
+        let served = dependencies.servedPairings ?? StepPairings.served
+        self.servedPairings = served
+        let tartPath = config.tartPath
+        self.isMacOSGuest =
+            dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
+        let injectedGuestKind = dependencies.isMacOSGuest
+        self.knownMacOSGuest = {
+            if let injectedGuestKind { return await injectedGuestKind($0) }
+            return await TartGuestKind.knownMacOS($0, tartPath: tartPath, shell: shell)
+        }
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
-            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 })
+            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
+            diskGB: { [config] in config.vm.diskGB }, reserveDiskGB: { [config] in config.reserve.diskGB },
+            outside: dependencies.outsideRunners)
         var runtimes: [RuntimeID: any Runtime] = [.tart: tartRuntime]
         var containerPoolRuntimes: [String: any Runtime] = [:]
         if let container = config.container {
@@ -233,26 +270,34 @@ public final class FleetEngine: Sendable {
             let buildCacheVolumes =
                 container.effectivePools.contains(where: \.usesDockerBuildCache)
                 ? DockerBuildCacheVolumes(shell: shell) : nil
-            runtimes[.appleContainer] = AppleContainerRuntime(
-                shell: shell, pool: container.defaultPool, registryCache: registryCache,
-                buildCacheVolumes: buildCacheVolumes)
+            func runtime(_ pool: KinhinConfig.ContainerConfig.Pool) -> AppleContainerRuntime {
+                var runtime = AppleContainerRuntime(
+                    shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes,
+                    exists: dependencies.containerCLIExists)
+                runtime.outside = dependencies.outsideRunners
+                runtime.servesOutsideSteps = served.contains(.bitbucketAppleContainer)
+                runtime.reserveDiskGB = config.reserve.diskGB
+                return runtime
+            }
+            runtimes[.appleContainer] = runtime(container.defaultPool)
             for pool in container.pools {
-                containerPoolRuntimes[pool.name] = AppleContainerRuntime(
-                    shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
+                containerPoolRuntimes[pool.name] = runtime(pool)
             }
         }
+        // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
+        // their containers. New work never routes there (see `activeDocker`).
         if let docker = config.docker {
             runtimes[.docker] = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
                 platform: docker.platform)
         }
         if config.hostRoutesConfigured {
-            runtimes[.host] = HostRuntime(shell: shell)
+            runtimes[.host] = HostRuntime(shell: shell, sandboxMode: config.hostSandboxMode)
         }
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes
         self.usageSampler = UsageSampler(
-            tart: tart, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
+            tart: tart, ssh: ssh, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
             tartCPUCount: { [config] in config.vm.cpuCount })
         self.runtime = runtimes[Capacity.primaryRuntime(of: config)] ?? tartRuntime
         self.config = config
@@ -270,6 +315,7 @@ public final class FleetEngine: Sendable {
         self.capacity = Capacity.plan(for: config, host: host)
         self.router = Router(Router.Snapshot.make(config: config, host: host))
         self.healingHost = dependencies.healingHost
+        self.hostUsage = dependencies.hostUsageSampler
         self.imageUpdates = dependencies.imageUpdates.map(ImageUpdateRuntime.init)
         self.telemetry = dependencies.telemetry
         self.healing = HealingAgent(
@@ -299,91 +345,5 @@ public final class FleetEngine: Sendable {
                     allowInsecureHTTP: primary?.allowInsecureHTTP ?? false)),
             tart: tart, store: store, ssh: ssh, host: host,
             dependencies: resolved, primaryToken: pat)
-    }
-}
-
-// MARK: - Dependencies
-
-extension FleetEngine {
-    /// The collaborators an engine is built with, fixed for its lifetime.
-    /// The defaults are production's (Keychain tokens); tests inject
-    /// hermetic ones.
-    public struct Dependencies: Sendable {
-        /// Builds each account's GitHub client; nil → the `github` client
-        /// handed to the designated initializer serves every account.
-        public var githubFactory: GitHubClientFactory?
-        /// Resolves an account's token (forge, account name).
-        public var tokenLoader: @Sendable (ForgeID, String) throws -> String?
-        /// Host snapshot for the pre-spawn disk guard; nil → the
-        /// construction-time `host` (hermetic).
-        public var hostProbe: (@Sendable () -> HostResources)?
-        /// How long a detach waits for cancelled lifecycle tasks.
-        public var lifecycleDrainTimeout: Duration
-        /// Pause between consecutive instance spawns in one reconcile pass,
-        /// so disk I/O does not stampede. Not applied after the last spawn.
-        public var spawnStagger: Duration
-        /// Interval of the ephemeral runner exit watch (tests shorten it).
-        public var exitWatchInterval: Duration
-        /// Liveness and orphan-sweep timings (tests shorten them).
-        public var watchdog: Watchdog
-        /// How long the exit watchers share one runner list per account;
-        /// nil → five exit-watch intervals (5 s in production).
-        public var runnerCacheTTL: Duration?
-        /// Index of derived per-project images; nil → the state directory's.
-        var projectImageStore: ProjectImageStore?
-        /// Replaces the real image bake (tests); nil → `ImagePreparer`.
-        var projectBake: ProjectImageBuilder.Bake?
-        /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
-        public var healingHost: HealingHostActions = .inert
-        /// Registry access for image updates; nil → the engine never checks (tests).
-        var imageUpdates: ImageUpdateDependencies?
-        /// Healing cadences (tests shorten them).
-        var healingTimings = HealingAgent.Timings()
-        /// The advisor for problems no rule covers; nil → none.
-        public var healingAdvisor: (any HealingAdvisor)?
-        /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
-        public var telemetry: Telemetry = .noop
-        /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it
-        /// at a temporary directory).
-        var registryCacheDirectory: URL?
-        /// Claims the host's single-engine lock before the engine starts; throws when another process owns the
-        /// fleet. nil → no claim (tests, which build many engines).
-        public var claimHost: (@Sendable () throws -> Void)?
-
-        public init(
-            githubFactory: GitHubClientFactory? = nil,
-            tokenLoader: @escaping @Sendable (ForgeID, String) throws -> String? = {
-                try KeychainTokenStore.load(forge: $0, name: $1)
-            },
-            hostProbe: (@Sendable () -> HostResources)? = nil,
-            lifecycleDrainTimeout: Duration = .seconds(15),
-            spawnStagger: Duration = .milliseconds(1500),
-            exitWatchInterval: Duration = .seconds(1),
-            watchdog: Watchdog = Watchdog(),
-            runnerCacheTTL: Duration? = nil
-        ) {
-            self.githubFactory = githubFactory
-            self.tokenLoader = tokenLoader
-            self.hostProbe = hostProbe
-            self.lifecycleDrainTimeout = lifecycleDrainTimeout
-            self.spawnStagger = spawnStagger
-            self.exitWatchInterval = exitWatchInterval
-            self.watchdog = watchdog
-            self.runnerCacheTTL = runnerCacheTTL
-        }
-
-        /// Production: the Keychain and a live disk probe (the GitHub
-        /// client factory comes from the convenience initializer). The healing
-        /// advisor is the one `healing` names.
-        public static func live(healing: KinhinConfig.HealingConfig = .default) -> Dependencies {
-            var live = Dependencies(hostProbe: { ResourceProbe().snapshot() })
-            live.healingHost = .live
-            live.imageUpdates = .live()
-            live.claimHost = { try DaemonLock.holdForProcess() }
-            live.telemetry = TelemetryService.shared.telemetry
-            live.healingAdvisor = HealingAdvisors.production(config: healing)
-            live.healingTimings = HealingAdvisors.productionTimings()
-            return live
-        }
     }
 }

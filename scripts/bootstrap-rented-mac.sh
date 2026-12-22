@@ -6,7 +6,8 @@
 #
 # What it does (idempotent; safe to re-run):
 #   1. Checks the host: Apple Silicon, macOS 15+, Homebrew present
-#   2. Installs Tart (brew) if missing
+#   2. Installs Tart (brew) if missing, on macOS 26+ only (Tart's Softnet dependency needs it);
+#      an older macOS skips Tart with a warning
 #   3. Installs kinhin with the official installer if `kinhin` is not on PATH
 #   4. Creates a starter config with `kinhin config init` if none exists
 #   5. Prints the remaining steps
@@ -17,6 +18,7 @@
 set -euo pipefail
 
 say() { printf '==> %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [[ "$(uname -s)" == "Darwin" ]] || die "this script prepares a Mac; run it on the rented Mac"
@@ -31,7 +33,9 @@ for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew; do
 done
 command -v brew >/dev/null || die "Homebrew not found; install it first (https://brew.sh), then re-run"
 
-if command -v tart >/dev/null; then
+if (( macos_major < 26 )); then
+    warn "skipping Tart: it needs macOS 26 (its Softnet dependency requires it); this host runs $(sw_vers -productVersion)"
+elif command -v tart >/dev/null; then
     say "tart already installed ($(tart --version))"
 else
     say "installing tart"

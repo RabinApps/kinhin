@@ -9,7 +9,7 @@ final class ReleaseInstallTests: XCTestCase {
     private let versions = RunnerVersionResolver.Versions(github: "1", gitea: "1")
 
     private func release(
-        version: String = "v1.2.3", checksum: String? = nil, baseURL: String? = nil
+        version: String = "v0.1.6", checksum: String? = nil, baseURL: String? = nil
     ) -> ResolvedRelease {
         ResolvedRelease(
             id: "trimtest", version: version, checksum: checksum, repository: "RabinApps/trimtest", baseURL: baseURL)
@@ -17,7 +17,7 @@ final class ReleaseInstallTests: XCTestCase {
 
     func testAPinnedReleaseIsDownloadedByTagAndVerified() {
         let script = ReleaseInstaller.script(for: release(checksum: checksum))
-        XCTAssertTrue(script.contains("releases/download/v1.2.3'/${asset}"), script)
+        XCTAssertTrue(script.contains("releases/download/v0.1.6'/${asset}"), script)
         XCTAssertTrue(script.contains("asset=\"trimtest-${arch}-${platform}.tar.gz\""), script)
         XCTAssertTrue(script.contains("tar -xzf"), script)
         XCTAssertTrue(script.contains(String(repeating: "ab", count: 32)), script)
@@ -33,7 +33,7 @@ final class ReleaseInstallTests: XCTestCase {
 
     func testTheCatalogResolvesTrimtestIntoARelease() {
         let selection = ToolchainCatalog.selection(
-            from: .init(specs: ["trimtest@v1.2.3"], releases: ["trimtest": .init(checksum: checksum)]),
+            from: .init(specs: ["trimtest@v0.1.6"], releases: ["trimtest": .init(checksum: checksum)]),
             platform: .linux)
         XCTAssertEqual(selection.releases, [release(checksum: checksum)])
         XCTAssertTrue(selection.verifications.contains("trimtest --version"))

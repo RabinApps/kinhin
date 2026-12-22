@@ -45,6 +45,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public var registryCache: RegistryCacheStatus? = nil
         /// Where `container` came from, its signature and where its data lives; nil when not probed (#106).
         public var install: AppleContainerInstall? = nil
+        /// The Linux kernel its VMs boot and how old it is; nil when not probed.
+        public var kernel: AppleContainerKernel? = nil
     }
 
     /// kinhin's Docker Hub pull-through cache (`registry-cache-kinhin`). Not running is not a failure: the first
@@ -128,6 +130,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let imageArchitecture: String?
         /// Emulation disclosure, present only for `linux/amd64`.
         public let note: String?
+        /// The daemon's Docker Desktop and runc versions; nil when not probed or unreadable.
+        public var versions: DockerVersions? = nil
     }
 
     /// Whether Docker is installed and can run on this Mac, reported whether
@@ -168,8 +172,34 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let bindingConstraint: String
         /// Whether the configured single-VM shape fits at all.
         public let fits: Bool
-        /// maxConcurrent × runners_per_vm — concurrent jobs.
+        /// maxConcurrent × the effective runners per VM (`runners_per_vm` after the isolation cap) — concurrent jobs.
         public let jobSlots: Int
+        /// `runners_per_vm` is above 1 but strict isolation holds every instance to 1, so the setting changes nothing.
+        public let runnersPerVMIgnored: Bool
+
+        public init(maxConcurrent: Int, bindingConstraint: String, fits: Bool, jobSlots: Int, runnersPerVMIgnored: Bool)
+        {
+            self.maxConcurrent = maxConcurrent
+            self.bindingConstraint = bindingConstraint
+            self.fits = fits
+            self.jobSlots = jobSlots
+            self.runnersPerVMIgnored = runnersPerVMIgnored
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case maxConcurrent, bindingConstraint, fits, jobSlots, runnersPerVMIgnored
+        }
+
+        /// `runnersPerVMIgnored` arrived after the first reports, so a report without it (an older daemon's, or a saved
+        /// one) still decodes, as "nothing ignored".
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            maxConcurrent = try c.decode(Int.self, forKey: .maxConcurrent)
+            bindingConstraint = try c.decode(String.self, forKey: .bindingConstraint)
+            fits = try c.decode(Bool.self, forKey: .fits)
+            jobSlots = try c.decode(Int.self, forKey: .jobSlots)
+            runnersPerVMIgnored = try c.decodeIfPresent(Bool.self, forKey: .runnersPerVMIgnored) ?? false
+        }
     }
 
     /// The configured top-level `base_image:` — what `image prepare` starts
@@ -244,45 +274,6 @@ public struct DoctorReport: Codable, Equatable, Sendable {
             self.warning = warning
             self.totalBytes = totalBytes
             self.ecosystems = ecosystems
-        }
-    }
-
-    /// Isolation and transport settings that decide how far a hostile job
-    /// can reach: Softnet, plain-http accounts, the shared toolchain cache.
-    /// Advisories (`warnings`) never make the report not-ready; only a
-    /// Softnet setting the fleet cannot honour does (`ok` false).
-    public struct SecuritySection: Codable, Equatable, Sendable {
-        /// `tart_softnet: true` in the config.
-        public let softnetEnabled: Bool
-        /// Whether the `softnet` binary was found.
-        public let softnetInstalled: Bool
-        /// False only when Softnet is enabled but not installed: the fleet
-        /// refuses to start rather than boot VMs on the shared network.
-        public let ok: Bool
-        /// Repair command for the not-ok state, null otherwise.
-        public let fix: String?
-        /// Accounts that opted in to a non-loopback `http://` instance.
-        public let insecureHTTPAccounts: [String]
-        /// `toolchains.share_cache` is on: the cache is writable by every job.
-        public let sharedCacheWritable: Bool
-        /// Human-readable advisories, ready to print.
-        public let warnings: [String]
-        /// Why the guest's SSH host key could not be pinned on the last VM boot
-        /// (connections then skip host key verification); null when pinning works.
-        public let hostKeyUnpinned: String?
-
-        public init(
-            softnetEnabled: Bool, softnetInstalled: Bool, ok: Bool, fix: String?, insecureHTTPAccounts: [String],
-            sharedCacheWritable: Bool, warnings: [String], hostKeyUnpinned: String? = nil
-        ) {
-            self.hostKeyUnpinned = hostKeyUnpinned
-            self.softnetEnabled = softnetEnabled
-            self.softnetInstalled = softnetInstalled
-            self.ok = ok
-            self.fix = fix
-            self.insecureHTTPAccounts = insecureHTTPAccounts
-            self.sharedCacheWritable = sharedCacheWritable
-            self.warnings = warnings
         }
     }
 
@@ -368,6 +359,10 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     public let dockerAvailability: DockerAvailabilitySection?
     /// Host runtime — present only when a route targets `host`.
     public let hostRuntime: HostSection?
+    /// Sandbox prerequisites; null when nothing in the config would use the sandbox.
+    public var sandbox: SandboxSection? = nil
+    /// The separate sandbox user; null when it is neither installed nor needed.
+    public var sandboxUser: SandboxUserSection? = nil
     /// Shared toolchain cache state.
     public let toolchainCache: ToolchainCacheSection
     /// Stored-token state for every forge (static, no network probes).
@@ -406,6 +401,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     /// Configured storage paths and their mount/ownership preflight — present only when a path is configured. A
     /// failed path makes `ready` false.
     public let storage: StorageSection?
+    /// Install source, version and newer release; present only where the caller asked for it (the CLI's doctor).
+    public var install: InstallSection? = nil
 
     public init(
         host: HostResources, clt: CLTSection, tart: TartSection, container: ContainerSection?,

@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class BuildkiteClientTests: XCTestCase {
     private func makeClient(scope: String = "acme/Mac Fleet") -> BuildkiteClient {
         let config = URLSessionConfiguration.ephemeral

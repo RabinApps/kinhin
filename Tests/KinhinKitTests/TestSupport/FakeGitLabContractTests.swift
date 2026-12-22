@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitLab` as a `Forge`: for the cases the engine tests
 /// rely on it must answer like the real `GitLabForge` over `GitLabClient` —
 /// the same identity and behavior (registration created per runner, exit by

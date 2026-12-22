@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class AzureDevOpsForgeTests: XCTestCase {
     private let pool = AzureDevOpsPool(id: 12, name: "Mac Fleet")
 
@@ -138,7 +142,92 @@ final class AzureDevOpsForgeTests: XCTestCase {
             return (204, Data(), [:])
         }
         try await makeForge().deleteRunner(id: "7")
-        XCTAssertEqual(calls.withLock { $0 }, ["DELETE /acme/_apis/distributedtask/pools/12/agents/7"])
+        // The agent list is read first, for the deleted agent's last job (telemetry); an empty answer still deletes.
+        XCTAssertEqual(
+            calls.withLock { $0 },
+            ["GET /acme/_apis/distributedtask/pools/12/agents", "DELETE /acme/_apis/distributedtask/pools/12/agents/7"])
+    }
+
+    // MARK: - Single-job agents
+
+    /// One pool agent as the server reports it, and the writes made to it.
+    private func serveAgent(_ extra: Locked<String>) -> Locked<[String]> {
+        let calls = Locked<[String]>([])
+        StubProtocol.handler = { request in
+            let method = request.httpMethod ?? "GET"
+            if method != "GET" {
+                var body = request.httpBody ?? Data()
+                if let stream = request.httpBodyStream {
+                    stream.open()
+                    defer { stream.close() }
+                    var buffer = [UInt8](repeating: 0, count: 1024)
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    body = Data(buffer.prefix(max(0, count)))
+                }
+                calls.withLock {
+                    $0.append("\(method) \(request.url?.path ?? "") \(String(decoding: body, as: UTF8.self))")
+                }
+                return (200, Data("{}".utf8), [:])
+            }
+            let fields = extra.withLock { $0 }
+            let json = #"{"count":1,"value":[{"id":7,"name":"kinhin-1","status":"online"\#(fields)}]}"#
+            return (200, Data(json.utf8), [:])
+        }
+        return calls
+    }
+
+    private let agentPath = "/acme/_apis/distributedtask/pools/12/agents/7"
+
+    func testAStrictAgentIsDisabledWhileItRunsAndDeletedOnlyAfter() async throws {
+        let extra = Locked("")
+        let calls = serveAgent(extra)
+        let forge = makeForge()
+        let runners = try await forge.runners()
+
+        var retired = await forge.retireSingleJobRunners(runners)
+        XCTAssertEqual(retired, [], "registered, no job yet")
+        XCTAssertEqual(calls.withLock { $0 }, [])
+
+        extra.withLock { $0 = #","enabled":true,"assignedRequest":{"requestId":5}"# }
+        retired = await forge.retireSingleJobRunners(runners)
+        XCTAssertEqual(retired, [])
+        XCTAssertEqual(calls.withLock { $0 }, [#"PATCH \#(agentPath) {"enabled":false,"id":7}"#])
+
+        extra.withLock { $0 = #","enabled":false,"assignedRequest":{"requestId":5}"# }
+        retired = await forge.retireSingleJobRunners(runners)
+        XCTAssertEqual(retired, [], "never deleted mid-job")
+        XCTAssertEqual(calls.withLock { $0 }.count, 1)
+
+        extra.withLock { $0 = #","enabled":false"# }
+        retired = await forge.retireSingleJobRunners(runners)
+        XCTAssertEqual(retired, ["7"], "deleted although a second listener may keep it online")
+        XCTAssertEqual(calls.withLock { $0 }.last, "DELETE \(agentPath) ")
+        let finished = await forge.runnersReportedFinished(["kinhin-1", "kinhin-2"])
+        XCTAssertEqual(finished, ["kinhin-1"])
+    }
+
+    /// A job over before any poll saw it running left the agent enabled; its last completed request says so.
+    func testAStrictAgentWhoseJobNoPollSawIsDeleted() async throws {
+        let extra = Locked(#","enabled":true,"lastCompletedRequest":{"requestId":5}"#)
+        let calls = serveAgent(extra)
+        let forge = makeForge()
+        let runners = try await forge.runners()
+
+        let retired = await forge.retireSingleJobRunners(runners)
+
+        XCTAssertEqual(retired, ["7"])
+        XCTAssertEqual(calls.withLock { $0 }, ["DELETE \(agentPath) "])
+    }
+
+    func testOtherAgentsInThePoolAreLeftAlone() async throws {
+        let calls = serveAgent(Locked(#","assignedRequest":{"requestId":5}"#))
+
+        let retired = await makeForge().retireSingleJobRunners([
+            ForgeRunner(id: "8", name: "kinhin-2", busy: true)
+        ])
+
+        XCTAssertEqual(retired, [])
+        XCTAssertEqual(calls.withLock { $0 }, [])
     }
 
     // MARK: - Demand

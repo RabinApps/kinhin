@@ -1,11 +1,74 @@
 import Foundation
-import Security
 import Synchronization
+
+#if canImport(Security)
+    import Security
+#endif
+
+#if !canImport(Security)
+    public typealias OSStatus = Int32
+    /// The statuses shared code compares, with the values Security gives them.
+    let errSecSuccess: OSStatus = 0
+    let errSecItemNotFound: OSStatus = -25300
+    let errSecIO: OSStatus = -36
+#endif
 
 /// Stores forge tokens (GitHub PAT, Gitea access token) in the login Keychain
 /// so neither the config file nor logs ever contain the secret.
 public enum KeychainTokenStore {
+    #if canImport(Security)
+        @_silgen_name("kSecUseAuthenticationUIFail")
+        nonisolated(unsafe) private static var _authenticationUIFailStorage: AnyObject?
+
+        static var authenticationUIFailValue: AnyObject {
+            guard let value = _authenticationUIFailStorage else {
+                preconditionFailure("kSecUseAuthenticationUIFail is unavailable")
+            }
+            return value
+        }
+    #endif
     public static let account = "github-pat"
+
+    /// What messages call the place tokens are kept.
+    public static var storeName: String {
+        #if canImport(Security)
+            return "Keychain"
+        #else
+            return "the token file"
+        #endif
+    }
+
+    /// `storeName` inside a sentence: "stored in the Keychain". Judged like the rest of the host's wording.
+    public static var place: String { place(on: .current()) }
+
+    /// `place` on a host with these facts, for messages about a host other than this one.
+    public static func place(on host: HostFacts) -> String { place(os: host.os) }
+
+    /// `place` on a host of this OS.
+    public static func place(os: HostOS) -> String { os == .macOS ? "the Keychain" : "the token file" }
+
+    /// One entry of the store: "no Keychain item 'x'".
+    public static var itemNoun: String { itemNoun(on: .current()) }
+
+    /// `itemNoun` on a host with these facts.
+    public static func itemNoun(on host: HostFacts) -> String { itemNoun(os: host.os) }
+
+    /// `itemNoun` on a host of this OS.
+    public static func itemNoun(os: HostOS) -> String { os == .macOS ? "Keychain item" : "stored item" }
+
+    /// `place` after a save, which on Linux also says whether the file is encrypted: it is only with a key.
+    public static var savedPlace: String {
+        guard !HostPlatform.hasMacRuntimes, mode == .keychain else { return place }
+        return savedPlace(in: TokenFile.forService(service))
+    }
+
+    static func savedPlace(in file: TokenFile) -> String {
+        file.hasEnvelope
+            ? "the token file (encrypted)"
+            : "the token file (only you can read it; it is not encrypted, set \(TokenFile.keyFileEnvironmentName) to "
+                + "encrypt it)"
+    }
+
     /// Account name for a forge's token ("github-pat", "gitea-pat", …).
     public static func account(for forge: ForgeID) -> String {
         "\(forge.rawValue)-pat"
@@ -36,7 +99,10 @@ public enum KeychainTokenStore {
 
     /// Belt and braces for `serviceOverride`: inside a test process the real
     /// services are never touched, even by a test that forgot the override.
-    static let isTestProcess = NSClassFromString("XCTestCase") != nil
+    static let isTestProcess =
+        NSClassFromString("XCTestCase") != nil
+        // Linux has no Objective-C class lookup; the test bundle is the executable there.
+        || ProcessInfo.processInfo.arguments.first?.hasSuffix(".xctest") == true
     static let testFallbackService = "com.kinhin.runner.tests.unscoped"
 
     /// True only in a real kinhin process with no test override: the one case
@@ -75,29 +141,34 @@ public enum KeychainTokenStore {
             saveForSession(token, name: name)
             return
         }
-        let data = Data(token.utf8)
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account(for: forge, name: name),
-        ]
-        // Re-stating the accessibility class on update moves items stored by
-        // older builds (plain AfterFirstUnlock, included in backups) to the
-        // this-device-only class.
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            var add = query
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = SecItemAdd(add as CFDictionary, nil)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        #if canImport(Security)
+            let data = Data(token.utf8)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account(for: forge, name: name),
+                kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
+            ]
+            // Re-stating the accessibility class on update moves items stored by
+            // older builds (plain AfterFirstUnlock, included in backups) to the
+            // this-device-only class.
+            let attributes: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            if update == errSecItemNotFound {
+                var add = query
+                add[kSecValueData as String] = data
+                add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                let status = secItemAdd(add as CFDictionary)
+                guard status == errSecSuccess else { throw TokenError.unhandled(status) }
+            } else if update != errSecSuccess {
+                throw TokenError.unhandled(update)
+            }
+        #else
+            try TokenFile.forService(service).set(token, account: account(for: forge, name: name))
+        #endif
     }
 
     /// Legacy GitHub-only overload (existing call sites).
@@ -119,6 +190,9 @@ public enum KeychainTokenStore {
 
     private static func loadStored(forge: ForgeID, name: String) throws -> String? {
         if mode == .environment { return environmentToken(name: name) }
+        #if !canImport(Security)
+            if let token = injectedToken(name: name) { return token }
+        #endif
         let account = account(for: forge, name: name)
         if let token = try load(from: service, account: account) {
             return token
@@ -138,25 +212,6 @@ public enum KeychainTokenStore {
         return legacy
     }
 
-    private static func load(from service: String, account: String) throws -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else {
-            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            Log.warn("keychain", "couldn't read \(account) token from the Keychain: \(reason) (OSStatus \(status))")
-            throw TokenError.unreadable(account: account, reason: "\(reason) (OSStatus \(status))")
-        }
-        return String(decoding: data, as: UTF8.self)
-    }
-
     public static func delete(forge: ForgeID = .github) {
         delete(forge: forge, name: legacyAccountName(for: forge))
     }
@@ -169,13 +224,25 @@ public enum KeychainTokenStore {
         delete(from: service, account: account(for: forge, name: name))
     }
 
-    private static func delete(from service: String, account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        SecItemDelete(query as CFDictionary)
+    @discardableResult
+    private static func delete(from service: String, account: String) -> OSStatus {
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
+            ]
+            return secItemDelete(query as CFDictionary)
+        #else
+            do {
+                try TokenFile.forService(service).set(nil, account: account)
+                return errSecSuccess
+            } catch {
+                Log.warn("tokens", "couldn't remove the \(account) token: \(error.localizedDescription)")
+                return errSecIO
+            }
+        #endif
     }
 
     // MARK: - Reset (bulk delete)
@@ -185,31 +252,44 @@ public enum KeychainTokenStore {
     /// `accounts(service:)` with a nil argument reads the store's own service
     /// (and honors `serviceOverride`, so tests never enumerate the real one).
     public static func accounts(service: String? = nil) throws -> [String] {
-        let target = service ?? self.service
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: target,
-            kSecMatchLimit as String: kSecMatchLimitAll,
-            kSecReturnAttributes as String: true,
-        ]
-        var items: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &items)
-        if status == errSecItemNotFound { return [] }
-        guard status == errSecSuccess else {
-            throw TokenError.unhandled(status)
-        }
-        let list = items as? [[String: Any]] ?? []
-        return list.compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
+        #if canImport(Security)
+            let target = service ?? self.service
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: target,
+                kSecMatchLimit as String: kSecMatchLimitAll,
+                kSecReturnAttributes as String: true,
+                kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
+            ]
+            var items: CFTypeRef?
+            let (status, matchedItems) = secItemCopyMatching(query as CFDictionary)
+            items = matchedItems
+            if status == errSecItemNotFound { return [] }
+            guard status == errSecSuccess else {
+                throw TokenError.unhandled(status)
+            }
+            let list = items as? [[String: Any]] ?? []
+            return list.compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
+        #else
+            let target = service ?? self.service
+            return try TokenFile.forService(target).entries().keys.sorted()
+        #endif
     }
 
     /// Deletes every item stored under one service. Returns the accounts that
     /// were removed (an enumeration-and-delete race just deletes nothing).
+    /// Throws when a deletion cannot be confirmed (e.g. a locked keychain that
+    /// never answered the prompt), so callers do not report a wipe that did not
+    /// happen.
     @discardableResult
     public static func deleteAll(service: String? = nil) throws -> [String] {
         let target = service ?? self.service
         let accounts = try accounts(service: target)
         for account in accounts {
-            delete(from: target, account: account)
+            let status = delete(from: target, account: account)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                throw TokenError.unhandled(status)
+            }
         }
         return accounts
     }
@@ -231,103 +311,6 @@ public enum KeychainTokenStore {
     }
 }
 
-// MARK: - Dev-only environment token source
-
-extension KeychainTokenStore {
-    /// Where tokens live. `environment` exists only in DEBUG builds: it lets a
-    /// developer run without ever touching (or being prompted by) the Keychain.
-    enum Mode: Equatable {
-        case keychain
-        case environment
-    }
-
-    /// The env var that turns the environment source on (DEBUG builds only).
-    static let modeVariable = "KINHIN_TOKEN_STORE"
-
-    /// The variable an account's token is read from: `KINHIN_TOKEN_<NAME>`,
-    /// upper-cased with every non-alphanumeric character as `_`
-    /// (`github` → `KINHIN_TOKEN_GITHUB`, `ci-bot` → `KINHIN_TOKEN_CI_BOT`).
-    public static func environmentVariableName(for accountName: String) -> String {
-        let normalized = accountName.uppercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }
-        return "KINHIN_TOKEN_" + String(normalized)
-    }
-
-    #if DEBUG
-        /// Test seam: the process environment the environment source reads.
-        static var environmentProvider: @Sendable () -> [String: String] {
-            get { environmentProviderStorage.withLock { $0 } }
-            set { environmentProviderStorage.withLock { $0 = newValue } }
-        }
-        private static let environmentProviderStorage = Mutex<@Sendable () -> [String: String]>({
-            ProcessInfo.processInfo.environment
-        })
-        /// Tokens entered in the UI/CLI this process; never persisted.
-        private static let sessionTokens = Mutex<[String: String]>([:])
-        private static let announcedMode = Mutex(false)
-        private static let warnedAboutSave = Mutex(false)
-
-        static var mode: Mode {
-            // Tests that point the store at a throwaway Keychain service keep
-            // using it, even when a developer exports the variable globally.
-            guard serviceOverride == nil, environmentProvider()[modeVariable] == "env" else { return .keychain }
-            let first = announcedMode.withLock { announced -> Bool in
-                defer { announced = true }
-                return !announced
-            }
-            if first {
-                Log.info(
-                    "keychain",
-                    "token store: environment (\(modeVariable)=env, debug build) — the Keychain is not used")
-            }
-            return .environment
-        }
-
-        static func environmentToken(name: String) -> String? {
-            let variable = environmentVariableName(for: name)
-            if let session = sessionTokens.withLock({ $0[variable] }) { return session }
-            let value = environmentProvider()[variable]?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (value?.isEmpty ?? true) ? nil : value
-        }
-
-        static func saveForSession(_ token: String, name: String) {
-            sessionTokens.withLock { $0[environmentVariableName(for: name)] = token }
-            let first = warnedAboutSave.withLock { warned -> Bool in
-                defer { warned = true }
-                return !warned
-            }
-            if first {
-                Log.warn(
-                    "keychain",
-                    "environment token mode: tokens entered now last for this run only — set the env var to keep one")
-            }
-        }
-
-        static func forgetSessionToken(name: String) {
-            _ = sessionTokens.withLock { $0.removeValue(forKey: environmentVariableName(for: name)) }
-        }
-
-        /// Clears every session token (reset's bulk wipe; environment mode only).
-        static func forgetSessionTokens() {
-            sessionTokens.withLock { $0.removeAll() }
-        }
-
-        /// Clears per-process state (tests).
-        static func resetEnvironmentModeForTesting() {
-            sessionTokens.withLock { $0.removeAll() }
-            announcedMode.withLock { $0 = false }
-            warnedAboutSave.withLock { $0 = false }
-            environmentProvider = { ProcessInfo.processInfo.environment }
-        }
-    #else
-        /// Release builds always use the Keychain.
-        static var mode: Mode { .keychain }
-        static func environmentToken(name: String) -> String? { nil }
-        static func saveForSession(_ token: String, name: String) {}
-        static func forgetSessionToken(name: String) {}
-        static func forgetSessionTokens() {}
-    #endif
-}
-
 // MARK: - Alert endpoint token
 
 extension KeychainTokenStore {
@@ -341,7 +324,13 @@ extension KeychainTokenStore {
         if mode == .environment {
             token = environmentToken(name: "alerts-\(name)")
         } else {
-            token = try load(from: service, account: alertsAccount(name))
+            #if canImport(Security)
+                token = try load(from: service, account: alertsAccount(name))
+            #else
+                token =
+                    try injectedToken(name: "alerts-\(name)")
+                    ?? load(from: service, account: alertsAccount(name))
+            #endif
         }
         if let token { LogRedactor.registerSecret(token) }
         return token
@@ -354,22 +343,27 @@ extension KeychainTokenStore {
             saveForSession(token, name: "alerts-\(name)")
             return
         }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: alertsAccount(name),
-        ]
-        let attributes: [String: Any] = [
-            kSecValueData as String: Data(token.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: alertsAccount(name),
+                kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
+            ]
+            let attributes: [String: Any] = [
+                kSecValueData as String: Data(token.utf8),
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            if update == errSecItemNotFound {
+                let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
+                guard status == errSecSuccess else { throw TokenError.unhandled(status) }
+            } else if update != errSecSuccess {
+                throw TokenError.unhandled(update)
+            }
+        #else
+            try TokenFile.forService(service).set(token, account: alertsAccount(name))
+        #endif
     }
 
     /// Whether a token is stored under `name`, without exposing it. Throws when the Keychain refuses to answer, so
@@ -393,7 +387,13 @@ extension KeychainTokenStore {
         if mode == .environment {
             token = environmentToken(name: "telemetry-\(name)")
         } else {
-            token = try load(from: service, account: telemetryAccount(name))
+            #if canImport(Security)
+                token = try load(from: service, account: telemetryAccount(name))
+            #else
+                token =
+                    try injectedToken(name: "telemetry-\(name)")
+                    ?? load(from: service, account: telemetryAccount(name))
+            #endif
         }
         if let token { LogRedactor.registerSecret(token) }
         return token
@@ -406,21 +406,26 @@ extension KeychainTokenStore {
             saveForSession(token, name: "telemetry-\(name)")
             return
         }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: telemetryAccount(name),
-        ]
-        let attributes: [String: Any] = [
-            kSecValueData as String: Data(token.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: telemetryAccount(name),
+                kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
+            ]
+            let attributes: [String: Any] = [
+                kSecValueData as String: Data(token.utf8),
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            if update == errSecItemNotFound {
+                let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
+                guard status == errSecSuccess else { throw TokenError.unhandled(status) }
+            } else if update != errSecSuccess {
+                throw TokenError.unhandled(update)
+            }
+        #else
+            try TokenFile.forService(service).set(token, account: telemetryAccount(name))
+        #endif
     }
 }

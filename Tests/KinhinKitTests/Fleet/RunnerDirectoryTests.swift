@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class RunnerDirectoryTests: XCTestCase {
     /// A clock the test advances by hand.
     private final class ManualClock: Sendable {

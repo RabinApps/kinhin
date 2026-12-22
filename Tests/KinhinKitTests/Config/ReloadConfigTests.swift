@@ -135,7 +135,7 @@ final class ReloadConfigTests: XCTestCase {
                 FleetEngine(
                     config: cfg, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
                     host: host)
-            }
+            }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "reload RPC should succeed: \(response.error ?? "")")
         let replaced = try XCTUnwrap(ref.engine, "the ref serves the rebuilt engine")
@@ -160,7 +160,7 @@ final class ReloadConfigTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
 
         let response = await Daemon.handle(
-            .init(id: 2, method: .reloadConfig), engineRef: .init(engine), configURL: url)
+            .init(id: 2, method: .reloadConfig), engineRef: .init(engine), configURL: url, host: .macOS())
         XCTAssertFalse(response.ok, "invalid config must fail the reload, not apply partially")
         // Engine keeps its previous (default) routing state — still usable.
         let status = await engine.status()

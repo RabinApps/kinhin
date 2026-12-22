@@ -67,7 +67,7 @@ final class DockerLifecycleTests: XCTestCase {
             "exec'd script registers the runner: \(deliveredScript)"
         )
         XCTAssertTrue(
-            deliveredScript.contains("--token 'RT-1'"),
+            deliveredScript.contains("ACTIONS_RUNNER_INPUT_TOKEN='RT-1' ./config.sh --url"),
             "exec'd script carries the minted token: \(deliveredScript)"
         )
         // `record.id` is the full instance name ("kinhin-<ts>-<hex>"), which
@@ -421,11 +421,11 @@ final class DockerLifecycleTests: XCTestCase {
 
         XCTAssertTrue(script.contains("/opt/actions-runner"), "runner 1 dir: \(script)")
         XCTAssertTrue(script.contains("/opt/actions-runner-2"), "runner 2 dir: \(script)")
-        XCTAssertTrue(script.contains("--name '\(id)-r1'"), "runner 1 name: \(script)")
-        XCTAssertTrue(script.contains("--name '\(id)-r2'"), "runner 2 name: \(script)")
-        XCTAssertTrue(script.contains("nohup ./run.sh > run-1.log"), "runner 1 start: \(script)")
+        XCTAssertTrue(script.contains("'\(id)-r1'"), "runner 1 name: \(script)")
+        XCTAssertTrue(script.contains("'\(id)-r2'"), "runner 2 name: \(script)")
+        XCTAssertTrue(script.contains("HUP; ./run.sh > run-1.log"), "runner 1 start: \(script)")
         XCTAssertTrue(
-            script.contains("nohup ./run.sh > run-2.log"),
+            script.contains("HUP; ./run.sh > run-2.log"),
             "runner 2 start: \(script)"
         )
     }

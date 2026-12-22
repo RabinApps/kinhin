@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// A hot config reload hands every forge the reloaded label sets; each forge
 /// swaps in whichever set its demand or running query filters by, and forges
 /// that filter by neither stay as they are (`Forge.relabeled`).

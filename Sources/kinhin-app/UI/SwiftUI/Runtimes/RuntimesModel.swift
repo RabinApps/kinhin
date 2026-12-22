@@ -20,6 +20,8 @@ final class RuntimesModel: ConfigFormModel {
 
     /// The config file this pane reads and edits (tests point it at a scratch file).
     @ObservationIgnored var configURL: URL = Paths.config
+    /// The host the config is judged on (the Mac this app runs on; tests name one).
+    @ObservationIgnored var host: HostFacts = .current()
     /// Fired after any successful config write.
     @ObservationIgnored var onChanged: (() -> Void)?
     /// Where routing problems and "nothing to do" explanations are shown.
@@ -29,6 +31,9 @@ final class RuntimesModel: ConfigFormModel {
     /// Host facts the budget previews partition (tests pin them so cap
     /// assertions are exact instead of machine-dependent).
     @ObservationIgnored var hostSnapshot: () -> HostResources = { ResourceProbe().snapshot() }
+
+    /// What the health pass and the container image listing run on.
+    let probeShell: any ShellRunning = RuntimeProbes.shell
 
     // MARK: - Read state
 
@@ -137,7 +142,7 @@ final class RuntimesModel: ConfigFormModel {
         let parsed: KinhinConfig
         do {
             yaml = try ConfigStore.text(at: configURL)
-            parsed = try ConfigLoader.parse(yaml)
+            parsed = try ConfigLoader.parse(yaml, host: host)
         } catch {
             loadFailed = true
             emptyMessage = String(
@@ -177,7 +182,7 @@ final class RuntimesModel: ConfigFormModel {
 
         // Health pass: probe each enabled pool's runtime concurrently.
         let withHealth = await RuntimesPaneViewModel.load(
-            configYAML: yaml, host: host, reserve: parsed.reserve, loadHealth: true)
+            configYAML: yaml, host: host, reserve: parsed.reserve, loadHealth: true, shell: probeShell)
         guard withHealth != fast else { return }  // nothing changed; no flicker
         viewModel = withHealth
         refreshBudgetPreviews(budget: currentRuntimeConfig?.budget ?? [:])
@@ -249,8 +254,8 @@ final class RuntimesModel: ConfigFormModel {
     @ObservationIgnored var containerPoolImageListing: Task<Void, Never>?
     @ObservationIgnored var containerPoolImageGeneration = 0
     /// The local Apple container image names (tests inject a listing). Throws when the CLI cannot list them.
-    @ObservationIgnored var listContainerImages: () async throws -> [String] = {
-        try await AppleContainerRuntime().listedImageNames()
+    @ObservationIgnored lazy var listContainerImages: () async throws -> [String] = { [probeShell] in
+        try await AppleContainerRuntime(shell: probeShell).listedImageNames()
     }
     /// Confirms removing a container pool. Real UI shows an alert; tests answer for it.
     @ObservationIgnored var confirmRemoval: (_ title: String, _ message: String, _ button: String) -> Bool = {

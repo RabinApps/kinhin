@@ -57,7 +57,7 @@ extension ToolchainCatalog {
             id: "erlang", summary: "Erlang/OTP", installer: .mise, verify: "erl -noshell -eval 'halt().'",
             defaultSpec: "erlang@latest", category: .languages),
         ToolchainEntry(
-            id: "elixir", summary: "Elixir (mise installs Erlang alongside it)", installer: .mise,
+            id: "elixir", summary: "Elixir (needs Erlang)", installer: .mise, requires: [.erlang],
             verify: "elixir --version", defaultSpec: "elixir@latest", category: .languages),
         ToolchainEntry(
             id: "kotlin", summary: "Kotlin compiler", installer: .mise, requires: [.java], verify: "kotlin -version",

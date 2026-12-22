@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class BuildkiteForgeTests: XCTestCase {
     private let cluster = BuildkiteCluster(id: "c-1", name: "Mac Fleet")
 
@@ -268,5 +272,22 @@ final class BuildkiteForgeTests: XCTestCase {
         }
         try await makeForge().deleteRunner(id: "a-1")
         XCTAssertEqual(stopped.withLock { $0 }, ["PUT /v2/organizations/acme/agents/a-1/stop"])
+    }
+
+    func testAJobWithNoQueueGoesToTheClustersDefaultQueueWhateverItsName() {
+        XCTAssertEqual(BuildkiteForge.queueKey(labels: [], default: "mac"), "mac")
+        XCTAssertEqual(BuildkiteForge.queueKey(labels: ["queue=kinhin"], default: "mac"), "kinhin")
+        XCTAssertTrue(BuildkiteForge.tags([], satisfy: [], defaultQueue: "mac"))
+        XCTAssertTrue(BuildkiteForge.tags(["queue=mac"], satisfy: [], defaultQueue: "mac"))
+        XCTAssertFalse(BuildkiteForge.tags(["queue=kinhin"], satisfy: [], defaultQueue: "mac"))
+    }
+
+    func testAStackKeyFitsTheLimitAndStaysDistinct() {
+        let account = String(repeating: "a", count: 90)
+        let first = BuildkiteJobClaims.stackKey(["kinhin", account, "one"])
+        let second = BuildkiteJobClaims.stackKey(["kinhin", account, "two"])
+        XCTAssertEqual(first.count, 80)
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(BuildkiteJobClaims.stackKey(["kinhin", "a.b", "q"]), "kinhin-a-b-q")
     }
 }

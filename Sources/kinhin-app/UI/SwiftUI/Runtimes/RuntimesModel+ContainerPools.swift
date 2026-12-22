@@ -16,8 +16,14 @@ extension RuntimesModel {
         let detail: String
         /// Whether the pool's image is built; nil when the images could not be listed.
         let built: Bool?
-        /// The pool that takes container jobs no pool's labels claim.
+        /// Whether this is the pool that takes container jobs no pool's labels claim (the marked pool, else the
+        /// fewest-labels one). False while the pool is off: a pool that takes no jobs takes none of these either.
         let isDefault: Bool
+        /// The pool's own `default: true` mark: what the card's checkbox sets and clears. False when no pool is marked.
+        let isMarked: Bool
+        /// Whether the pool takes jobs (`enabled:`). A pool that is off keeps its settings, its mark and its card, but
+        /// takes none; the card says so, since the jobs then go to another pool.
+        let isEnabled: Bool
     }
 
     /// The Container pools section shows only when Apple container is configured.
@@ -28,8 +34,10 @@ extension RuntimesModel {
         guard let container = parsedConfig?.container else { return [] }
         let defaultName = container.pools.isEmpty ? nil : container.defaultPool.name
         return container.pools.map { pool in
+            // Section resolution still names a pool while every pool is off; no card may claim the jobs then.
             Self.containerPoolRow(
-                pool, built: builtContainerImages?[pool.image], isDefault: pool.name == defaultName)
+                pool, built: builtContainerImages?[pool.image],
+                isDefault: pool.enabled && pool.name == defaultName)
         }
     }
 
@@ -61,11 +69,20 @@ extension RuntimesModel {
                 : String(localized: "Docker off", bundle: .l10n, comment: "Container pool card: docker: false"))
         // An amd64 pool says so (it runs under Rosetta); arm64, the native default, adds nothing.
         if pool.platform != .arm64 { shape.append(pool.platform.rawValue) }
+        // A pool marked `default: true` takes them by choice; without a mark the fewest-labels rule does, and the
+        // card says which, so the two are not confused. A disabled pool takes none, whatever its mark.
         if isDefault {
             shape.append(
-                String(
-                    localized: "takes unmatched jobs", bundle: .l10n,
-                    comment: "Container pool card: this is the default pool, for jobs no pool's labels claim"))
+                pool.isDefault
+                    ? String(
+                        localized: "takes unmatched jobs", bundle: .l10n,
+                        comment:
+                            "Container pool card: this pool is marked default: true, for jobs no pool's labels claim")
+                    : String(
+                        localized: "takes unmatched jobs (fewest labels)", bundle: .l10n,
+                        comment:
+                            "Container pool card: no pool is marked default: true, so this pool takes the jobs no pool's labels claim by having the fewest labels"
+                    ))
         }
         var lines = [
             String(
@@ -76,7 +93,21 @@ extension RuntimesModel {
                 localized: "image: \(pool.image)", bundle: .l10n,
                 comment: "Container pool card: the pool's image; %@ is an image name"),
         ]
-        if built == false {
+        if !pool.enabled {
+            // The Off chip names the state, so the line says what the pool does and what its mark does; its jobs do
+            // not wait for it (they go to another pool), so this replaces the unbuilt sentence.
+            lines.append(
+                pool.isDefault
+                    ? String(
+                        localized: "takes no jobs, and the Default mark applies again when it is back on.",
+                        bundle: .l10n,
+                        comment:
+                            "Container pool card: the pool is turned off and marked Default; the Default mark is the card's checkbox"
+                    )
+                    : String(
+                        localized: "takes no jobs, and its runners drain.", bundle: .l10n,
+                        comment: "Container pool card: the pool is turned off"))
+        } else if built == false {
             lines.append(
                 String(
                     localized:
@@ -85,7 +116,8 @@ extension RuntimesModel {
                     comment: "Container pool card; %@ is the pool name, inside a command that stays verbatim"))
         }
         return ContainerPoolRow(
-            id: pool.name, detail: lines.joined(separator: "\n"), built: built, isDefault: isDefault)
+            id: pool.name, detail: lines.joined(separator: "\n"), built: built, isDefault: isDefault,
+            isMarked: pool.isDefault, isEnabled: pool.enabled)
     }
 
     /// The card's chip: built (green) or not built (orange); nothing while unknown.
@@ -183,6 +215,20 @@ extension RuntimesModel {
     func cancelContainerPool() {
         containerPoolOffer = nil
         sheetProblem = ""
+    }
+
+    /// The card's Default checkbox: mark this pool as the one that takes the jobs no pool's labels claim, or clear
+    /// its mark. One pool is the default, so marking one clears another's mark (`ContainerPoolsConfigEditor`); with
+    /// no mark the fewest-labels rule decides, as before.
+    func setContainerPoolDefault(name: String, on: Bool) {
+        do {
+            try ContainerPoolsConfigEditor.setDefault(named: name, on: on, at: configURL)
+            reload()
+            onChanged?()
+        } catch {
+            presentError(error)
+            reload()  // the checkbox goes back to what the file says
+        }
     }
 
     /// Remove pressed on a card: confirm, then drop the pool from the config.

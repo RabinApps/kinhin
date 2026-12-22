@@ -251,4 +251,55 @@ import XCTest
             }
         }
     }
+
+    // MARK: - Repo inspection
+
+    private func inspected(_ repository: String, specs: [String], declared: [String] = []) -> RepoInspection {
+        RepoInspection(
+            repository: repository, account: "github", pattern: "acme/*", status: .inspected,
+            detection: ToolchainDetection(
+                specs: specs, stacks: [], evidence: [], unmatched: [], recommendations: [],
+                xcodeRecommendation: nil),
+            hasRepoFile: false, declaredSpecs: declared, declaredStacks: [])
+    }
+
+    /// Runs the injected inspection and waits for the page to take its result.
+    private func runInspection(_ model: ToolchainsModel, _ report: RepoInspectionReport) async throws {
+        model.inspectRepos = { _ in report }
+        model.inspect()
+        while model.inspection == nil { try await Task.sleep(nanoseconds: 1_000_000) }
+    }
+
+    func testInspectionFillsTheListAndFilters() async throws {
+        let model = try makeModel()
+        try await runInspection(
+            model,
+            RepoInspectionReport(repos: [
+                inspected("acme/api", specs: ["node@20"], declared: ["node@20"]),
+                inspected("acme/web", specs: ["pnpm@9"]),
+            ]))
+        XCTAssertEqual(model.filteredRepos.map(\.repository), ["acme/api", "acme/web"])
+        XCTAssertEqual(model.inspection?.summary.covered, 1)
+        XCTAssertEqual(model.inspection?.summary.missing, 1)
+
+        model.repoFilter = "WEB"
+        XCTAssertEqual(model.filteredRepos.map(\.repository), ["acme/web"])
+    }
+
+    func testSelectingARepoOpensItsDetailAndBackClearsIt() async throws {
+        let model = try makeModel()
+        try await runInspection(model, RepoInspectionReport(repos: [inspected("acme/api", specs: ["node@20"])]))
+        XCTAssertNil(model.selectedInspection)
+
+        model.select("acme/api")
+        XCTAssertEqual(model.selectedInspection?.repository, "acme/api")
+
+        model.select(nil)
+        XCTAssertNil(model.selectedInspection)
+    }
+
+    func testSummaryLineNamesTheMissingToolsOnly() {
+        let repo = inspected("acme/web", specs: ["node@20", "pnpm@9"], declared: ["pnpm@9"])
+        XCTAssertEqual(ToolchainsModel.summaryLine(repo), "Recommends node@20, pnpm@9 · missing node@20")
+    }
 }

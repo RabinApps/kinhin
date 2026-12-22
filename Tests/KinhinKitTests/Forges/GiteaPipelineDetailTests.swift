@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's Gitea/Forgejo lookup: the running task as one job.
 final class GiteaPipelineDetailTests: XCTestCase {
     override func tearDown() {

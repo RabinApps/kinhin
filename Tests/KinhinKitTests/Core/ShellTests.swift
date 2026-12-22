@@ -40,6 +40,19 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(lost, 0, "stderr was missing from \(lost) of 4000 runs")
     }
 
+    /// Regression: on Linux each run left its pipes' read ends open, until a long-lived process ran out.
+    func testShellRunsDoNotLeakDescriptors() async throws {
+        let shell = Shell()
+        let before = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
+        for _ in 0..<100 {
+            _ = try await shell.run(
+                ["/bin/sh", "-c", "cat; echo err >&2"], input: Data("in".utf8), cwd: nil, timeout: 30)
+        }
+        let after = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
+        // Other work in this process may open a few of its own; a leak adds at least one per run.
+        XCTAssertLessThan(after - before, 50, "\(after - before) descriptors left open by 100 runs")
+    }
+
     func testShellTimeoutReturns124() async throws {
         let result = try await Shell().run(["/bin/sleep", "5"], cwd: nil, timeout: 0.5)
         XCTAssertEqual(result.exitCode, 124, "watchdog must mark timed-out processes")
@@ -102,5 +115,38 @@ final class ShellTests: XCTestCase {
         } catch {
             XCTFail("wrong error type: \(error)")
         }
+    }
+
+    /// A background child holds the pipes open after its parent is gone, or while the parent waits for it: cancelling
+    /// reaches the whole group.
+    func testCancellingAProcessGroupShellStopsTheChildsChildren() async throws {
+        for script in ["sleep 60 & wait", "sleep 60 &"] {
+            let started = Date()
+            let task = Task {
+                try await Shell.processGroup.run(["/bin/sh", "-c", script], cwd: nil, timeout: 120)
+            }
+            try await Task.sleep(for: .milliseconds(300))
+            task.cancel()
+            do {
+                _ = try await task.value
+                XCTFail("expected CancellationError: \(script)")
+            } catch is CancellationError {
+                // expected
+            }
+            XCTAssertLessThan(Date().timeIntervalSince(started), 10, script)
+        }
+    }
+
+    func testOutputPastTheLimitStopsTheChild() async throws {
+        let started = Date()
+        do {
+            _ = try await Shell.$outputLimit.withValue(100_000) {
+                try await Shell().run(["/bin/sh", "-c", "exec yes"], cwd: nil, timeout: 60)
+            }
+            XCTFail("expected the limit to be enforced")
+        } catch ShellError.outputLimitExceeded(let limit) {
+            XCTAssertEqual(limit, 100_000)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }
 }

@@ -2,16 +2,18 @@
 
 # kinhin ○
 
-**Commit it. Screenshot it. Ship it.**
+**Every job on your Mac, in its own clean room.**
 
-Ephemeral, autoscaling runners for GitHub Actions, Gitea and Forgejo Actions and GitLab CI/CD, plus store screenshots and
-narrated launch videos built from files in your repo. No cloud bill, no watermark.
+Run parallel, isolated CI jobs on your own Mac or Linux host, without paying for hosted runner minutes. kinhin is a
+runner manager: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and
+Bitbucket, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your
+repo. No cloud bill, no watermark.
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
-[Beta 9](https://kinhin.dev/blog/beta-9)
+[Why kinhin](docs/why.md) · [Compare](docs/compare.md) · [Beta 10](https://kinhin.dev/blog/beta-10)
 
 <!-- docs-sync:begin release-banner -->
-> **Beta (`v0.0.1-beta-9`).** Supported: GitHub, Gitea, Forgejo and GitLab CE. See
+> **Beta (`v0.0.1-beta-10`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. See
 > [what has been tested](docs/forges.md#what-has-been-tested) and the [roadmap](docs/beta-roadmap.md), and
 > [report what you find](https://github.com/RabinApps/kinhin/issues/new/choose). Telemetry is off unless you turn it on.
 <!-- docs-sync:end release-banner -->
@@ -25,13 +27,29 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 
 ## What it does
 
-- **CI that scales to your queue.** Self-hosted runners appear for one job and are gone when it ends.
+- **CI that scales to your queue.** Self-hosted runners appear for one job and are gone when it ends, each in a fresh VM
+  or container ([Isolation](docs/isolation.md)).
+- **Scheduled and ad-hoc tasks.** Cron jobs and one-off commands on your machine. On a Mac, each gets its own fresh VM
+  by default, or a sandbox or Docker container if you choose one; on Linux, it is Docker or the sandbox
+  ([Tasks](docs/tasks.md)).
+- **Isolation you can choose (unreleased).** A VM per job by default, a sandbox or a Docker container for tasks, or
+  none, with the limits of each written down ([Isolation](docs/isolation.md)). Attacked live with hostile jobs: some
+  attacks succeed, and the results and what was not attacked are written down.
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
 
+## Mac and Linux
+
+- **Mac (Apple Silicon).** Tart VMs, one per job by default, with several runners per VM if you choose
+  (`runners_per_vm`). Apple allows two macOS VMs per Mac at a time, so kinhin also runs several jobs inside shared
+  VMs, each as its own user ([How to run more jobs](https://kinhin.dev/how-many-macos-vms-can-run-at-once)).
+- **Linux host.** Linux jobs run in Docker containers, apple/container microVMs or Tart Linux VMs. Scheduled and ad-hoc
+  tasks run in Docker or in the sandbox, which uses bubblewrap. The install script sets up Docker on Ubuntu. See
+  [Runtimes](docs/runtimes.md) and [Install](docs/install.md).
+
 ## Requirements
 
-- Apple Silicon Mac, macOS 15+, ~60 GB free disk ([sizing](docs/hardware.md))
+- Apple Silicon Mac, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
 - An access token for your [forge](docs/forges.md), such as a GitHub PAT with `repo` scope
 
 ## Install
@@ -41,6 +59,9 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
 ```
 
 Pinned versions, uninstall and updates: [Install](docs/install.md).
+
+kinhin also installs with `npx` or Homebrew, or as the command line alone, and updates itself
+with `kinhin update`. See [Ways to install](docs/install.md#ways-to-install).
 
 ## Quick start
 
@@ -66,7 +87,7 @@ Prefer a GUI? Launch **kinhin** from Applications. Full walkthrough: [Quick star
 | | |
 | --- | --- |
 | **Get started** | [Why kinhin](docs/why.md) · [Install](docs/install.md) · [Configuration](website/guide/config.md) · [The app](docs/app.md) |
-| **Run your fleet** | [Runtimes](docs/runtimes.md) · [Scaling](docs/scaling.md) · [Toolchains](docs/toolchains.md) · [Runner image recipes](docs/runner-images.md) · [Healing](docs/healing.md) · [Telemetry](docs/telemetry.md) · [Hardware](docs/hardware.md) |
+| **Run your fleet** | [Runtimes](docs/runtimes.md) · [Isolation](docs/isolation.md) · [Tasks](docs/tasks.md) · [Scaling](docs/scaling.md) · [Toolchains](docs/toolchains.md) · [Runner image recipes](docs/runner-images.md) · [Healing](docs/healing.md) · [Telemetry](docs/telemetry.md) · [Monitoring](docs/monitoring.md) · [Hardware](docs/hardware.md) |
 | **Mobile releases** | [fastlane](docs/mobile-fastlane.md) · [Store screenshots](docs/mobile-screenshots.md) · [Credentials](docs/mobile-credentials.md) |
 | **Product videos** | [Add videos to your project](docs/videos-for-your-project.md) · [Video config](docs/video-config.md) · [Gallery](docs/video-gallery.md) |
 | **Reference** | [CLI commands](https://kinhin.dev/cli/commands) · [Forges](docs/forges.md) · [Agents & MCP](docs/agents.md) · [Architecture](docs/architecture.md) |

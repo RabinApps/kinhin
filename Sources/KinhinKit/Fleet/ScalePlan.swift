@@ -38,9 +38,13 @@ struct ScalePlan: Equatable {
         var attached: Set<String>
         /// Each account's queued jobs' created dates, oldest first, for first-in, first-out account choice.
         var queueDatesByAccount: [String: [RuntimeID: [Date]]] = [:]
+        /// The same queue per account and named container pool or Tart image (`ScalePlan+Account`).
+        var perAccount = PerAccount()
         /// Accounts whose queue could not be read this pass.
         var failedForges: Set<String> = []
         var runnersPerVM = 1
+        /// Where an instance takes one job whatever `runnersPerVM` says.
+        var singleRunner = SingleRunnerTargets()
         var minRunners = 0
         var maxRunners: Int
         /// Host-resource ceiling on concurrent instances.
@@ -79,9 +83,18 @@ struct ScalePlan: Equatable {
         var borrow: Borrow?
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
+        /// The accounts whose runners stay outside the guest (`OutsideRunner`), each with the Tart images ("" = the base
+        /// image) it may not use: they claim no warm instance, and start on Tart alone, or also in Apple containers
+        /// (`ScalePlan+OutsideRunners`).
+        var outsideRunners: [String: Set<String>] = [:]
+        /// Whether those accounts' steps may also run in Apple containers (`KinhinConfig.outsideRunnersInContainers`).
+        var outsideRunnersInContainers = false
         /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
         /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
         var priorityPools: [RuntimeID] = []
+        /// The Tart images the pinned jobs need, in pin order ("" = the base image). A new Tart instance clones the
+        /// first one that still has unmet demand, so a pinned job's image is not outbid by a larger image's queue.
+        var priorityImages: [String] = []
         var now = Date()
     }
 
@@ -106,12 +119,8 @@ struct ScalePlan: Equatable {
     var scaleDownHeld: Bool
 
     static func make(_ input: Input) -> ScalePlan {
-        let rpv = max(1, input.runnersPerVM)
         let cap = min(input.maxRunners, input.capacityCap)
-        let queueDepth = input.demand.values.reduce(0) { $0 + $1.values.reduce(0, +) }
-        let desired = Autoscaler.desiredCount(
-            queueDepth: queueDepth, minRunners: input.minRunners, maxRunners: input.maxRunners,
-            capacityCap: input.capacityCap, runnersPerVM: rpv)
+        let desired = desiredCount(input)
         // Warm instances serve no demand by themselves (they have no account and are not
         // registered) and are evictable, so every demand figure below counts only live ones.
         let all = input.records.filter { $0.phase.isActive }
@@ -138,7 +147,9 @@ struct ScalePlan: Equatable {
             spawnable += min(count, headroom(pool, records: active, input: input, reserved: reservedByPool[pool] ?? 0))
         }
         let reserved = reservedByPool.values.reduce(0, +)
-        let target = min(cap - reserved, max(desired, active.count + spawnable))
+        // A retiring instance fills none of `min_runners`: its replacement starts beside it.
+        let retiring = active.count { $0.retiring == true }
+        let target = min(cap - reserved, max(desired + retiring, active.count + spawnable))
 
         var plan = ScalePlan(
             desired: desired, target: target, active: active.count, unmetByPool: unmet, slots: [], scaleDown: [],
@@ -152,9 +163,9 @@ struct ScalePlan: Equatable {
         plan.target += idle.count
         applyWarm(warm, to: &plan, live: active.count, inFlight: pooledInFlight, cap: cap, input: input)
 
-        if active.count > desired {
+        if active.count > desired + retiring {
             if input.failedForges.isEmpty {
-                plan.scaleDown = scaleDown(active: active, surplus: active.count - desired, input: input)
+                plan.scaleDown = scaleDown(active: active, surplus: active.count - desired - retiring, input: input)
             } else {
                 plan.scaleDownHeld = true
             }
@@ -175,7 +186,8 @@ struct ScalePlan: Equatable {
         let fresh = warm.filter { !stale.contains($0.id) }
         // A Tart slot binds the oldest fresh warm instance of its own image, if there is one.
         var claimed = Set<String>()
-        for index in plan.slots.indices where plan.slots[index].runtime == .tart {
+        for index in plan.slots.indices
+        where plan.slots[index].runtime == .tart && input.outsideRunners[plan.slots[index].account] == nil {
             let image = plan.slots[index].image ?? ""
             guard let match = fresh.first(where: { ($0.image ?? "") == image && !claimed.contains($0.id) })
             else { continue }
@@ -231,34 +243,12 @@ struct ScalePlan: Equatable {
         }
     }
 
-    /// The image a new Tart instance clones: the named or derived image with the most unmet queued
-    /// jobs, else the base image (nil). Ties go to a derived image. `active` counts the instances
-    /// that serve demand per image ("" = the base image).
-    /// The empty key is never a candidate image — the synthesized default entry (from `image_labels:`
-    /// or a Linux base) is base demand, not a cloneable name; its records already count under "",
-    /// and a "" clone source would break `tart clone` and queue the job forever.
-    static func chooseImage(queuedTart: Int, byImage: [String: Int], active: [String: Int]) -> String? {
-        guard !byImage.isEmpty else { return nil }
-        let derived = byImage.filter { !$0.key.isEmpty }
-        let derivedTotal = derived.values.reduce(0, +)
-        // Base demand: jobs on tart not matched to a named image, but never
-        // fewer than what the synthesized default entry counted (it is a
-        // subset of the same jobs, so the larger value is the honest one).
-        let baseDemand = max(queuedTart - derivedTotal, byImage[""] ?? 0)
-        var best: (image: String?, unmet: Int) = (nil, baseDemand - (active[""] ?? 0))
-        for (image, count) in derived.sorted(by: { $0.key < $1.key }) {
-            let unmet = count - (active[image] ?? 0)
-            if unmet > 0, unmet >= best.unmet { best = (image, unmet) }
-        }
-        return best.unmet > 0 ? best.image : nil
-    }
-
     // MARK: - Coverage
 
     /// Whether `record` covers queued demand of its account. Busy instances
-    /// cover only demand that counts running jobs.
+    /// cover only demand that counts running jobs, and retiring ones none.
     static func covers(_ record: VMRecord, includesRunning: Set<String>) -> Bool {
-        record.phase != .busy || includesRunning.contains(record.platform ?? "")
+        record.retiring != true && (record.phase != .busy || includesRunning.contains(record.platform ?? ""))
     }
 
     static func pool(of record: VMRecord, input: Input) -> RuntimeID {
@@ -269,7 +259,6 @@ struct ScalePlan: Equatable {
     /// including running) the instances its jobs need minus the instances of
     /// that kind that can serve them.
     static func unmetByPool(records: [VMRecord], input: Input) -> [RuntimeID: Int] {
-        let rpv = max(1, input.runnersPerVM)
         var jobs: [RuntimeID: [Bool: Int]] = [:]  // pool → includesRunning → jobs
         for (account, pools) in input.demand {
             let kind = input.includesRunning.contains(account)
@@ -284,13 +273,14 @@ struct ScalePlan: Equatable {
         var result: [RuntimeID: Int] = [:]
         for (pool, byKind) in jobs {
             var unmet = 0
+            let rpv = input.jobsPerInstance(pool)
             for (kind, count) in byKind {
                 let wanted = Int(ceil(Double(count) / Double(rpv)))
                 unmet += max(0, wanted - (supply[pool]?[kind] ?? 0))
             }
             if unmet > 0 { result[pool] = unmet }
         }
-        // With a Tart `min_idle`, an idle runner of one image is no supply for another image's jobs.
+        // With a Tart `min_idle` (or images that differ in runners per VM), an idle runner of one image is no supply for another image's jobs.
         if let byImage = tartUnmetByImage(records: records, input: input), byImage > (result[.tart] ?? 0) {
             result[.tart] = byImage
         }
@@ -346,21 +336,15 @@ struct ScalePlan: Equatable {
             if exhausted.contains(chosen) { break }  // the fallback runtime is out of room
             // A `min_runners` top-up ignores the count caps, but must not overfill the host.
             if topUpOverfills(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) { break }
-
-            // The account for the instance: the one whose queued jobs it can serve, oldest job first (the most
-            // unmet demand without queue dates), counting the instances that already cover each account's jobs.
-            let account = account(for: chosen, totals: totals, records: sim, input: input)
-
-            // The image for a Tart slot, counting only instances that serve demand (warm ones do not).
-            var image: String?
-            if chosen == .tart {
-                var served: [String: Int] = [:]
-                for record in sim
-                where pool(of: record, input: input) == .tart && servesImageDemand(record, input: input) {
-                    served[record.image ?? "", default: 0] += 1
-                }
-                image = chooseImage(queuedTart: queuedTart, byImage: input.imageDemand, active: served)
+            // Beside a retiring instance it keeps to them too: `min_runners` may already fill the runtime's share.
+            if unmet.isEmpty, sim.contains(where: { $0.retiring == true }),
+                headroom(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) == 0
+            {
+                break
             }
+
+            // The image for a Tart slot.
+            let image = chosen == .tart ? slotImage(records: sim, queuedTart: queuedTart, input: input) : nil
             // The named container pool for an Apple container slot; none fits: try the other runtimes.
             var pool: String?
             if chosen == .appleContainer, !input.containerPools.isEmpty {
@@ -371,6 +355,9 @@ struct ScalePlan: Equatable {
                 pool = picked
             }
 
+            // The account comes last: the one whose queued jobs this pool or image can serve (`account(for:)`).
+            let member = slotMember(chosen, image: image, pool: pool)
+            let account = account(for: chosen, member: member, totals: totals, records: sim, input: input)
             out.append(Slot(account: account, runtime: chosen, image: image, pool: pool))
             sim.append(simulated(out[out.count - 1], id: "plan-\(out.count)"))
         }
@@ -425,12 +412,12 @@ struct ScalePlan: Equatable {
 
     /// Idle (ready) instances beyond `desired`, oldest first, never one whose
     /// removal would leave its pool short of its queued jobs or its pool or
-    /// image short of its `min_idle` floor.
-    private static func scaleDown(active: [VMRecord], surplus: Int, input: Input) -> [String] {
+    /// image short of its `min_idle` floor, nor a retiring one (its own watch deletes it). The idle reclaim uses it too (`idleReclaimable`).
+    static func scaleDown(active: [VMRecord], surplus: Int, input: Input) -> [String] {
         var remaining = active
         var surplus = surplus
         var doomed: [String] = []
-        let idle = active.filter { $0.phase == .ready }.sorted { $0.createdAt < $1.createdAt }
+        let idle = active.filter { $0.phase == .ready && $0.retiring != true }.sorted { $0.createdAt < $1.createdAt }
         for record in idle where surplus > 0 {
             let without = remaining.filter { $0.id != record.id }
             let poolID = pool(of: record, input: input)

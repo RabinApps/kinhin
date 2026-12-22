@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// What the two Ollama advisors share: one model on one server, the name the
 /// journal shows for it, and the readiness check that gates it.
 struct OllamaTier: Sendable {

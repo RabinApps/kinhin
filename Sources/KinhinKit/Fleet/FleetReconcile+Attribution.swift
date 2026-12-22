@@ -84,11 +84,20 @@ extension FleetEngine {
                 return repos.isEmpty ? nil : repos.sorted()
             }
             let job = stamps?.first?.job
-            if record.repos != repos || record.job != job || record.runningJobs != stamps {
+            // A busy runner with no job in the polled runs: say so, naming the runner, instead of leaving the VM
+            // busy with no name and no explanation.
+            let reason: String? =
+                stamps == nil && record.phase == .busy
+                ? "no in-progress job for runner \(runnerNames(of: record).joined(separator: ", ")) in the polled repos"
+                : nil
+            if record.repos != repos || record.job != job || record.runningJobs != stamps
+                || record.unattributedReason != reason
+            {
                 updateRecord(record.id) {
                     $0.repos = repos
                     $0.job = job
                     $0.runningJobs = stamps
+                    $0.unattributedReason = reason
                 }
             }
         }
@@ -116,11 +125,13 @@ extension FleetEngine {
     /// Drop the attribution stamp from every record (pause path).
     func clearRunningAttribution() async {
         for record in store.all {
-            if record.repos != nil || record.job != nil || record.runningJobs != nil {
+            if record.repos != nil || record.job != nil || record.runningJobs != nil || record.unattributedReason != nil
+            {
                 updateRecord(record.id) {
                     $0.repos = nil
                     $0.job = nil
                     $0.runningJobs = nil
+                    $0.unattributedReason = nil
                 }
             }
         }

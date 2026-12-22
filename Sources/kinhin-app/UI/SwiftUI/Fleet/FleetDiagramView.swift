@@ -1,3 +1,4 @@
+import KinhinKit
 import SwiftUI
 
 /// The Fleet page's runtime cards: one `Card` per execution runtime (its identity mark and name, a dot in its color,
@@ -55,7 +56,11 @@ struct FleetDiagramView: View {
             content: {
                 if !lane.isIdle {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        ForEach(lane.instances) { instanceRow($0) }
+                        ForEach(lane.instances) { instanceRow($0, on: lane.id) }
+                        if lane.id == .host {
+                            StatusText(
+                                text: "These run unisolated on this Mac. Open Isolation for details.", style: .warn)
+                        }
                     }
                 }
             }
@@ -67,10 +72,11 @@ struct FleetDiagramView: View {
 
     /// One instance: glyph, name, phase word, detail, then Pipeline (only when it holds a job) and Delete. Tapping the
     /// text opens the pipeline when the instance can hold a job.
-    private func instanceRow(_ instance: FleetDiagramModel.Instance) -> some View {
-        HStack(spacing: Spacing.md - 2) {
-            rowLead(instance)
-            Spacer(minLength: Spacing.md)
+    private func instanceRow(_ instance: FleetDiagramModel.Instance, on runtime: RuntimeID) -> some View {
+        AdaptiveRow(spacing: Spacing.md - 2) { stacked in
+            rowLead(instance, stacked: stacked)
+        } trailing: {
+            boundaryBadge(runtime)
             if instance.opensPipeline {
                 Button("Pipeline") { onOpenPipeline(instance.id) }
                     .accessibilityLabel("Show pipeline of \(instance.id)")
@@ -85,24 +91,48 @@ struct FleetDiagramView: View {
         .accessibilityIdentifier("fleet-diagram-row-\(instance.id)")
     }
 
+    /// What separates an instance on this runtime from this Mac.
+    private func boundaryBadge(_ runtime: RuntimeID) -> Chip {
+        switch runtime {
+        case .tart, .appleContainer: return Chip("VM", tone: .ok)
+        case .docker: return Chip("Container", tone: .accent)
+        case .host: return Chip("Unisolated", tone: .error)
+        }
+    }
+
     /// The head of a row, announced as one element (tooltip text) and, when there is a pipeline to show, activatable
     /// like a button.
     @ViewBuilder
-    private func rowLead(_ instance: FleetDiagramModel.Instance) -> some View {
+    private func rowLead(_ instance: FleetDiagramModel.Instance, stacked: Bool) -> some View {
         let color = instance.tone.text
-        let lead = HStack(spacing: Spacing.md - 2) {
+        let head = HStack(spacing: Spacing.md - 2) {
             Image(systemName: instance.symbol)
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
             Text(verbatim: instance.name).typeStyle(.body).fontWeight(.medium)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Text(verbatim: instance.phaseWord)
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(color)
-            if !instance.detail.isEmpty {
-                Text(verbatim: instance.detail)
-                    .typeStyle(.caption)
-                    .foregroundStyle(instance.hasError ? StatusStyle.error.color : StatusStyle.secondary.color)
-                    .lineLimit(2)
+                .fixedSize()
+        }
+        let detail = Text(verbatim: instance.detail)
+            .typeStyle(.caption)
+            .foregroundStyle(instance.hasError ? StatusStyle.error.color : StatusStyle.secondary.color)
+            .lineLimit(2)
+        let lead = Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    head
+                    if !instance.detail.isEmpty { detail }
+                }
+            } else {
+                HStack(spacing: Spacing.md - 2) {
+                    // The name is given its room first, so the detail is what gives way.
+                    head.layoutPriority(1)
+                    if !instance.detail.isEmpty { detail }
+                }
             }
         }
         .contentShape(Rectangle())

@@ -39,12 +39,14 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
     /// Commands run after a successful install (e.g. start the service).
     let postInstall: [[String]]
     public let needsBrew: Bool
+    /// Needs `sudo`, so only `kinhin setup repair` in the user's terminal may carry it out.
+    public let needsSudo: Bool
     /// Where to download it by hand when Homebrew is not available.
     public let manualURL: URL?
 
     public init(
         id: String, title: String, detail: String, commands: [[String]], postInstall: [[String]] = [],
-        needsBrew: Bool = true, manualURL: URL? = nil
+        needsBrew: Bool = true, needsSudo: Bool = false, manualURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -52,6 +54,7 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
         self.commands = commands
         self.postInstall = postInstall
         self.needsBrew = needsBrew
+        self.needsSudo = needsSudo
         self.manualURL = manualURL
     }
 
@@ -66,9 +69,9 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
 }
 
 /// Tool output is mostly noise (Homebrew prints auto-update chatter first and
-/// the real error last). Keep the lines that say what went wrong.
+/// the real error last). Keep the lines that say what went wrong, masked before they are cut.
 func summarize(_ output: String) -> String {
-    let lines = output.split(whereSeparator: \.isNewline)
+    let lines = LogRedactor.redact(output).split(whereSeparator: \.isNewline)
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { !$0.isEmpty }
     let errors = lines.filter { $0.lowercased().hasPrefix("error") || $0.lowercased().contains("error:") }
@@ -81,6 +84,8 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
     case commandFailed(command: String, output: String)
     case notInstalledAfterwards(InstallableTool)
     case unsupportedHost(String)
+    case needsTerminal(InstallableTool)
+    case unknownUser
     case unknownMethod(method: String, tool: InstallableTool, valid: [String])
 
     var errorDescription: String? {
@@ -95,6 +100,11 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
                 "The install finished but \(tool.binaryName) still isn't on this Mac's PATH. Open a new Terminal or restart kinhin."
         case .unsupportedHost(let reason):
             return reason
+        case .needsTerminal(let tool):
+            return
+                "Installing \(tool.title) here needs sudo. Run `kinhin setup repair \(tool.binaryName)` in a terminal."
+        case .unknownUser:
+            return "Could not read your user name or groups (`id` failed or is missing)."
         case .unknownMethod(let method, let tool, let valid):
             return "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))."
         }
@@ -105,7 +115,7 @@ public enum RuntimeInstaller {
     public static var brewPath: String? { Paths.findExecutable(named: "brew") }
 
     /// Install options for a tool, best first.
-    public static func options(for tool: InstallableTool) -> [InstallOption] {
+    public static func options(for tool: InstallableTool, host: HostFacts = .current()) -> [InstallOption] {
         switch tool {
         case .tart:
             let repair = TartHealthProbe.repairs(for: .missing)[0]
@@ -114,8 +124,10 @@ public enum RuntimeInstaller {
                     id: "tart-brew",
                     title: "tart via Homebrew",
                     detail:
-                        "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart. Takes a minute or two.",
-                    commands: repair.commands,
+                        "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart and Softnet "
+                        + "(the default isolation: strict boots every VM behind Softnet, so VMs won't start without it). "
+                        + "One more one-time step, which needs sudo, lets Tart run Softnet as root: \(TartHealthProbe.softnetRootSetup)",
+                    commands: repair.commands + [["brew", "install", "openai/tools/softnet"]],
                     manualURL: URL(string: "https://tart.run/")
                 )
             ]
@@ -133,13 +145,27 @@ public enum RuntimeInstaller {
                     manualURL: URL(string: "https://github.com/apple/container/releases")
                 )
             ]
+        case .docker where !RuntimeID.tart.isAvailable(on: host):
+            return [
+                InstallOption(
+                    id: "docker-engine",
+                    title: "Docker Engine",
+                    detail:
+                        "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; "
+                        + "elsewhere, follow Docker's instructions, then add your user to the docker group.",
+                    commands: [], needsBrew: false, needsSudo: true,
+                    manualURL: URL(string: "https://docs.docker.com/engine/install/")
+                )
+            ]
         case .docker:
             return [
                 InstallOption(
                     id: "docker-desktop",
                     title: "Docker Desktop",
                     detail:
-                        "The standard choice (large download). Open Docker once after installing to finish its setup.",
+                        "The standard choice (large download). Open Docker once after installing to finish its setup. "
+                        + "Free for companies with fewer than 250 employees and less than $10 million in yearly revenue; "
+                        + "larger ones and government bodies need a paid subscription.",
                     commands: [["brew", "install", "--cask", "docker-desktop"]],
                     manualURL: URL(string: "https://www.docker.com/products/docker-desktop/")
                 ),
@@ -175,7 +201,7 @@ public enum RuntimeInstaller {
             }
             return first
         }
-        let all = options(for: tool)
+        let all = options(for: tool, host: host)
         guard let known = all.first(where: { $0.method == method }) else {
             throw RuntimeInstallerError.unknownMethod(method: method, tool: tool, valid: all.map(\.method))
         }
@@ -209,6 +235,7 @@ public enum RuntimeInstaller {
         if case .unsupported(let reason) = HostRequirements.verdict(for: option, on: host) {
             throw RuntimeInstallerError.unsupportedHost(reason)
         }
+        if option.needsSudo { throw RuntimeInstallerError.needsTerminal(tool) }
         if option.needsBrew, brew == nil { throw RuntimeInstallerError.brewMissing }
         for command in option.commands + option.postInstall {
             guard let argv = resolve(command, brew: brew) else {
@@ -223,5 +250,28 @@ public enum RuntimeInstaller {
             }
         }
         guard isInstalled(tool) else { throw RuntimeInstallerError.notInstalledAfterwards(tool) }
+    }
+
+    /// Installs the Softnet binary that Tart needs for `isolation: strict`.
+    /// A fresh tart install brings it in (it is a Homebrew dependency, and the
+    /// tart install option installs it explicitly), so this is for the case
+    /// where tart is already present but Softnet is not. It never performs the
+    /// privileged set-user-ID-root step — that needs `sudo` and is left to the
+    /// user (see `TartHealthProbe.softnetRootSetup`).
+    public static func installSoftnet(
+        shell: ShellRunning = Shell(), brew: String? = RuntimeInstaller.brewPath
+    ) async throws {
+        guard let brew else { throw RuntimeInstallerError.brewMissing }
+        let command = ["brew", "install", "openai/tools/softnet"]
+        guard let argv = resolve(command, brew: brew) else {
+            throw RuntimeInstallerError.commandFailed(
+                command: command.joined(separator: " "), output: "brew was not found")
+        }
+        let result = try await shell.run(argv, cwd: nil, timeout: 1800)
+        guard result.succeeded else {
+            throw RuntimeInstallerError.commandFailed(
+                command: command.joined(separator: " "),
+                output: result.stderr.isEmpty ? result.stdout : result.stderr)
+        }
     }
 }

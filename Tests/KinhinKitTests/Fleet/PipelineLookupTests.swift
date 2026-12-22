@@ -65,18 +65,20 @@ final class PipelineLookupTests: XCTestCase {
         engine.store.upsert(busyRecord())
         let payload = try JSONEncoder().encode(Daemon.VMDeleteRequest(id: "kinhin-vm-1"))
 
-        let none = await Daemon.handle(RPCRequest(id: 1, method: .pipelineDetail, payload: payload), engine: engine)
+        let none = await Daemon.handle(
+            RPCRequest(id: 1, method: .pipelineDetail, payload: payload), engine: engine, host: .macOS())
         XCTAssertTrue(none.ok)
         XCTAssertNil(none.payload, "no running job is an ok response with no payload")
 
         github.pipeline = sample
         engine.pipelineCache.store(nil, for: "kinhin-vm-1", now: .distantPast)  // let the cached miss expire
-        let some = await Daemon.handle(RPCRequest(id: 2, method: .pipelineDetail, payload: payload), engine: engine)
+        let some = await Daemon.handle(
+            RPCRequest(id: 2, method: .pipelineDetail, payload: payload), engine: engine, host: .macOS())
         let decoded = try JSONDecoder().decode(PipelineDetail.self, from: XCTUnwrap(some.payload))
         XCTAssertEqual(decoded.title, "CI")
 
         let bad = await Daemon.handle(
-            RPCRequest(id: 3, method: .pipelineDetail, payload: Data("{}".utf8)), engine: engine)
+            RPCRequest(id: 3, method: .pipelineDetail, payload: Data("{}".utf8)), engine: engine, host: .macOS())
         XCTAssertFalse(bad.ok)
     }
 }
@@ -140,13 +142,15 @@ final class PipelineLogLookupTests: XCTestCase {
     func testRPCRoundTrip() async throws {
         let engine = setUpBusyVM(FakeGitHub())
         let ask = try JSONEncoder().encode(Daemon.PipelineLogRequest(id: "kinhin-vm-1", jobID: "11", stepIndex: 0))
-        let response = await Daemon.handle(RPCRequest(id: 1, method: .pipelineLog, payload: ask), engine: engine)
+        let response = await Daemon.handle(
+            RPCRequest(id: 1, method: .pipelineLog, payload: ask), engine: engine, host: .macOS())
         XCTAssertTrue(response.ok)
         let log = try JSONDecoder().decode(PipelineLog.self, from: XCTUnwrap(response.payload))
         XCTAssertTrue(log.text.contains("checkout output"))
         XCTAssertFalse(log.text.contains("test output"))
 
-        let bad = await Daemon.handle(RPCRequest(id: 2, method: .pipelineLog, payload: Data("{}".utf8)), engine: engine)
+        let bad = await Daemon.handle(
+            RPCRequest(id: 2, method: .pipelineLog, payload: Data("{}".utf8)), engine: engine, host: .macOS())
         XCTAssertFalse(bad.ok)
     }
 }

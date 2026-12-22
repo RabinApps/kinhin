@@ -2,7 +2,7 @@
   "voice": {
     "engine": "kokoro",
     "name": "af_heart",
-    "speed": 1
+    "speed": 1.1
   },
   "pronounce": {
     "kinhin": "kin-hin"
@@ -12,71 +12,45 @@
   "tail": 0.8,
   "scenes": [
     {
-      "id": "intro",
-      "type": "title",
+      "id": "hook",
+      "type": "iso",
       "props": {
-        "title": "Your Mac is your CI.",
-        "subtitle": "kinhin",
-        "mark": "ring"
-      },
-      "minLength": 5.4,
-      "lead": 1.0,
-      "narration": "Meet kinhin. Your Mac is your CI."
-    },
-    {
-      "id": "problem",
-      "type": "queue",
-      "props": {
+        "count": 5,
+        "turn": 4,
         "runner": "1 runner",
-        "count": 7,
-        "caption": "Your jobs wait in line.",
-        "caption2": "By default, one job at a time."
-      },
-      "minLength": 6,
-      "cues": [
-        {
-          "text": "A runner is the machine that runs your CI jobs."
-        },
-        {
-          "text": "By default, a self-hosted runner only runs one job at a time."
-        },
-        {
-          "text": "Each job leaves things behind."
-        }
-      ]
-    },
-    {
-      "id": "solution",
-      "type": "statement",
-      "props": {
-        "text": "kinhin scales the fleet to your queue.",
-        "sub": "One engine for every forge."
-      },
-      "minLength": 4.6,
-      "cues": [
-        {
-          "text": "kinhin fixes that."
-        },
-        {
-          "text": "It scales a fleet of runners to your queue, for every forge."
-        }
-      ]
-    },
-    {
-      "id": "fresh",
-      "type": "parallel",
-      "props": {
+        "jobLabel": "CI jobs",
+        "caption": "Your CI jobs wait in line.",
+        "sub": "One runner, one job at a time.",
         "items": [
           "acme/api",
           "acme/web",
           "lab/infra"
         ],
-        "card": "fresh VM",
-        "caption": "A fresh VM for every job.",
-        "done": "Deleted when the job is done."
+        "freshCaption": "kinhin starts a fresh VM for every job.",
+        "freshSub": "Deleted when the job is done."
       },
-      "minLength": 4.6,
-      "narration": "Each job gets a fresh VM or container, deleted when the job is done. Nothing carries over."
+      "minLength": 9,
+      "cues": [
+        {
+          "at": 0.5,
+          "text": "Every push, another CI job waits its turn."
+        },
+        {
+          "at": 4.0,
+          "text": "kinhin gives each job its own clean machine, all at once."
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "type": "title",
+      "props": {
+        "title": "Your machine is your CI.",
+        "subtitle": "kinhin · an autoscaling CI fleet on hardware you own",
+        "mark": "ring"
+      },
+      "minLength": 4,
+      "narration": "Meet kinhin."
     },
     {
       "id": "app",
@@ -84,160 +58,74 @@
       "props": {
         "clip": "app",
         "frame": "macbook",
-        "speed": 2.1
+        "speed": 4,
+        "camera": [
+          {
+            "at": 2,
+            "target": "runtimes",
+            "move": 0.5
+          }
+        ]
       },
-      "minLength": 19,
+      "minLength": 9,
       "cues": [
         {
           "at": 0.5,
-          "text": "This is the Fleet screen: jobs, VMs and the cap."
-        },
-        {
-          "at": 6.0,
-          "text": "Each job runs in its own instance."
-        },
-        {
-          "at": 12.4,
-          "text": "When one fails, the next job still gets a new one."
+          "text": "This is the real app. Jobs arrive, machines start, and each one is deleted when its job ends."
         }
       ]
     },
     {
       "id": "forges",
-      "type": "map",
+      "type": "device",
       "props": {
-        "left": [
-          "GitHub",
-          "GitLab",
-          "Gitea",
-          "Forgejo"
-        ],
-        "logos": [
-          "github",
-          "gitlab",
-          "gitea",
-          "forgejo"
-        ],
-        "right": [
-          "Tart macOS & Linux VMs",
-          "apple/container",
-          "Docker"
-        ],
-        "caption": "Four forges. Three runtimes. One fleet.",
-        "note": "Routed per repo, workflow or runs-on label.",
-        "soon": {
-          "logos": [
-            "buildkite",
-            "azuredevops",
-            "bitbucket"
-          ],
-          "caption": "Experimental: Buildkite, Azure DevOps and Bitbucket."
-        }
+        "clip": "fleet-diagram",
+        "frame": "none"
       },
-      "minLength": 6,
-      "cues": [
-        {
-          "text": "A forge is where your code and CI live."
-        },
-        {
-          "text": "kinhin works with GitHub, GitLab, Gitea and Forgejo."
-        },
-        {
-          "text": "Buildkite, Azure DevOps and Bitbucket are experimental."
-        }
-      ]
-    },
-    {
-      "id": "limit",
-      "type": "statement",
-      "props": {
-        "text": "Two macOS jobs per Mac, Apple's limit.",
-        "sub": "Linux jobs can run more."
-      },
-      "minLength": 6,
-      "narration": "Apple allows two macOS virtual machines per Mac at a time, so two macOS jobs run at once."
-    },
-    {
-      "id": "config",
-      "type": "code",
-      "props": {
-        "label": "config.yaml",
-        "lines": [
-          "accounts:",
-          "  - name: github",
-          "    forge: github",
-          "    scope: acme/api",
-          "max_runners: 2",
-          "runners_per_vm: 1"
-        ],
-        "caption": "max_runners: VMs at once. runners_per_vm: jobs per VM."
-      },
-      "minLength": 9,
-      "narration": "In one config file, max_runners is how many VMs run at once, and runners_per_vm is how many jobs share one VM."
-    },
-    {
-      "id": "trust",
-      "type": "statement",
-      "props": {
-        "text": "Runs on Apple silicon, macOS 15 or later.",
-        "sub": "Free and open source, Apache-2.0."
-      },
-      "minLength": 5,
-      "narration": "Apple silicon, macOS 15 or later. Free and open source."
-    },
-    {
-      "id": "telemetry",
-      "type": "code",
-      "props": {
-        "label": "config.yaml",
-        "lines": [
-          "telemetry:",
-          "  enabled: true",
-          "  endpoint: http://localhost:4318"
-        ],
-        "caption": "Off by default. Bring your own OpenTelemetry server."
-      },
-      "minLength": 9,
-      "narration": "Telemetry is optional, and off by default. Until you turn it on, kinhin sends nothing anywhere. Turn it on, point it at your own OpenTelemetry collector, and you get metrics, traces and logs for your fleet. The data goes to your server, never to us."
-    },
-    {
-      "id": "bonus",
-      "type": "statement",
-      "props": {
-        "text": "Your repo can make its launch video too.",
-        "sub": "kinhin video build"
-      },
-      "minLength": 4.4,
-      "narration": "Your repo can make its launch video too."
-    },
-    {
-      "id": "build",
-      "type": "terminal",
-      "props": {
-        "clip": "video-build",
-        "frame": "window"
-      },
-      "minLength": 11,
+      "minLength": 8,
       "cues": [
         {
           "at": 0.5,
-          "text": "One command builds it, in a container on your Mac."
+          "text": "It takes jobs from the CI you already use."
         },
         {
-          "at": 6.0,
-          "text": "The voice, the music and the checks are all included."
+          "at": 4.0,
+          "text": "On a Mac, or on Linux."
         }
       ]
     },
     {
-      "id": "reveal",
-      "type": "statement",
+      "id": "more",
+      "type": "steps",
       "props": {
-        "text": "This video was built that way.",
-        "sub": "kinhin video build launch"
+        "title": "It handles the rest",
+        "steps": [
+          "Scales to your queue, within your machine's capacity",
+          "Scheduled tasks, isolated like CI jobs",
+          "Toolchains ready before the job starts"
+        ]
       },
-      "minLength": 4.4,
-      "narration": "This video was built exactly that way."
+      "minLength": 5,
+      "narration": "Capacity, tasks and toolchains: handled."
+    },
+    {
+      "id": "install",
+      "type": "code",
+      "props": {
+        "label": "Terminal",
+        "lines": [
+          "$ curl -fsSL https://github.com/RabinApps/kinhin/",
+          "    releases/latest/download/install.sh | bash"
+        ],
+        "caption": "The same line on macOS and Linux."
+      },
+      "minLength": 5,
+      "cues": [
+        {
+          "at": 0.5,
+          "text": "One line installs it."
+        }
+      ]
     },
     {
       "id": "outro",
@@ -248,25 +136,22 @@
         "facts": [
           "Free",
           "Apache-2.0",
-          "Telemetry optional",
+          "macOS, Linux, WSL (preview)",
           "In beta"
         ]
       },
       "minLength": 5,
       "cues": [
         {
-          "text": "Your jobs stop waiting in line."
-        },
-        {
-          "text": "kinhin.dev. Free, open source, in beta.",
-          "say": "kinhin dot dev. Free, open source, in beta."
+          "text": "kinhin.dev. Free and open source.",
+          "say": "kinhin dot dev. Free and open source."
         }
       ]
     }
   ],
   "name": "kinhin launch video",
   "adapter": "kinhin",
-  "theme": "paper",
+  "theme": "kinhin-site",
   "format": "16:9",
   "overrides": {}
 }

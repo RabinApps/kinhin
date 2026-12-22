@@ -26,12 +26,12 @@ tart=rcard("macOS (Tart)",TART,[chip("ready",OK)],toggle(True),"labels: self-hos
  +chk(False,"Also serve Linux jobs with tart (Linux VM)")+status("Tart Linux serves jobs with the macos label removed.")
  +hrow(maturity("Untested"),fill=False))
 # --- apple container
-pool=lambda n,built,det,img: f'<Frame flex="col" w="fill" p={{12}} gap={{4}} rounded={{8}} bg="{BG}">{hrow(T(n,13,600),chip("built" if built else "not built",OK if built else WARN),sp(),sbtn("Edit…"),sbtn("Remove"))}{T(det,11,400,TX2)}{T(img,11,400,TX2)}{"" if built else status("Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool "+n,"warn")}</Frame>'
+pool=lambda n,built,det,img,default=False,enabled=True: f'<Frame flex="col" w="fill" p={{12}} gap={{4}} rounded={{8}} bg="{BG}">{hrow(T(n,13,600),"" if enabled else chip("Off",TX2),chip("built" if built else "not built",OK if built else WARN),sp(),chk(default,"Default"),sbtn("Edit…"),sbtn("Remove"),gap=8)}{T(det,11,400,TX2)}{T(img,11,400,TX2)}{(status("takes no jobs, and its runners drain.","warn") if not enabled else ("" if built else status("Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool "+n,"warn")))}</Frame>'
 cont=rcard("Linux (Apple container)",CONT,[chip("ready",OK),chip("default",ACC),maturity("Untested")],toggle(True,True),"labels: self-hosted, linux, arm64 · kinhin-container",
   row("Container service","installed ✓ · service running")
  +hrow(combo("Base image","kinhin-linux:latest",w=300),sbtn("Build image…"),status("Built ✓","ok"),gap=10,items="end")
  +hrow(stepper("Keep idle",1,"Used by the default pool"),stepper("CPU / memory per instance","4 · 8 GB"),gap=28,items="start")
- +T("Pools",12,600,TX2)+pool("big",True,"4 vCPU · 16 GB · at most 2 at once · min idle 1 · Docker on · takes unmatched jobs","image: kinhin-big:latest")+pool("small",False,"2 vCPU · 4 GB · at most 4 at once · min idle 0 · Docker off","image: kinhin-small:latest")+sbtn("Add Container Pool…")
+ +T("Pools",12,600,TX2)+pool("big",True,"4 vCPU · 16 GB · at most 2 at once · min idle 1 · Docker on · takes unmatched jobs","image: kinhin-big:latest",default=True)+pool("small",False,"2 vCPU · 4 GB · at most 4 at once · min idle 0 · Docker off","image: kinhin-small:latest",enabled=False)+sbtn("Add Container Pool…")
  +T("The default pool and any pool a route names stay on.",11,400,TX2))
 # --- docker
 dock=rcard("Docker",DOCK,[chip("needs attention",WARN),maturity("Untested")],toggle(True),"labels: self-hosted, linux, arm64 · kinhin-docker",

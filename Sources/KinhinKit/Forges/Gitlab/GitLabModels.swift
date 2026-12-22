@@ -31,7 +31,7 @@ public struct GitLabCredentials: Sendable {
     static func validate(instance: String, allowInsecureHTTP: Bool = false) throws -> URL {
         guard let url = URL(string: instance),
             ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP),
-            let host = url.host, !host.isEmpty,
+            let host = url.host, !host.isEmpty, ForgeInstanceURL.isPlainBase(url),
             !url.path.split(separator: "/").contains("api")
         else {
             throw GitLabError.invalidInstance(instance)
@@ -102,6 +102,9 @@ public struct GitLabJob: Sendable, Equatable {
     /// `refs/merge-requests/N/…`). Such a ref can carry a fork's code, so the
     /// job is treated like a fork pull request: no repo file, no cache trust.
     let fromMergeRequest: Bool
+    /// The payload named the pipeline's source or a ref, so `fromMergeRequest` is a fact. Without either the job may be
+    /// a fork's.
+    let originKnown: Bool
     /// When GitLab created the job (it waits for a runner from then) and when it started, when the payload says.
     let createdAt: Date?
     let startedAt: Date?
@@ -109,13 +112,14 @@ public struct GitLabJob: Sendable, Equatable {
     public init(
         id: Int, name: String, tags: [String], project: String, runnerDescription: String?, ref: String? = nil,
         sha: String? = nil, projectID: Int? = nil, pipelineID: Int? = nil, fromMergeRequest: Bool = false,
-        createdAt: Date? = nil, startedAt: Date? = nil
+        originKnown: Bool = false, createdAt: Date? = nil, startedAt: Date? = nil
     ) {
         self.createdAt = createdAt
         self.startedAt = startedAt
         self.projectID = projectID
         self.pipelineID = pipelineID
         self.fromMergeRequest = fromMergeRequest
+        self.originKnown = originKnown
         self.id = id
         self.name = name
         self.tags = tags

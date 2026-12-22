@@ -62,7 +62,7 @@ enum ToolchainNormalizer {
         return ToolchainDetection(
             specs: specs.values.sorted(), stacks: stacks.values.sorted(),
             evidence: evidence.sorted { ($0.spec, $0.source) < ($1.spec, $1.source) },
-            unmatched: unmatched.sorted(), recommendations: [])
+            unmatched: unmatched.sorted(), recommendations: [], xcodeRecommendation: nil)
     }
 
     // MARK: - Specs
@@ -115,7 +115,9 @@ enum ToolchainNormalizer {
         }
         let cleaned = parts.joined(separator: ".")
         // Same alphabet the loader's safety check allows for a version.
-        guard cleaned.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil else { return nil }
+        guard cleaned.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*\\z", options: .regularExpression) != nil else {
+            return nil
+        }
         return cleaned
     }
 }

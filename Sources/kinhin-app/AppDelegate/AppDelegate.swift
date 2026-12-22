@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // that no longer exists (app removed without `kinhin daemon uninstall`).
         Task { @MainActor in fleet.detectStaleDaemonPlist() }
         // Sparkle's background checks (once a day, per SUScheduledCheckInterval).
+        wireUpdates()
         updates.startScheduledChecks()
         observeControllers()
         // Launch-mode surface selection: the main window opens unless the user
@@ -306,6 +307,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = fleet.problems
         _ = updates.pendingVersion
         _ = updates.updateCardState
+        _ = updates.wait
+        _ = fleet.daemonMismatch
         renderFleetState()
         refreshUpdateItems()
     }

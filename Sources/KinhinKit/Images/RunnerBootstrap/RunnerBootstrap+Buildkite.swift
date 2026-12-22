@@ -66,7 +66,9 @@ extension RunnerBootstrap {
     /// Residual exposure (not changed, cannot be verified without a real
     /// agent): the agent needs its token for its whole life, so it stays in
     /// the agent process's environment, which a job running as the same user can
-    /// read with `ps eww`. Use a cluster token scoped to this pool.
+    /// read with `ps eww`. That is why a `strict` runner's `token` is a job
+    /// acquisition token, good for `acquireJob` only (`BUILDKITE_AGENT_ACQUIRE_JOB`):
+    /// its job can read it and still cannot take another.
     ///
     /// Each agent is given `settleSeconds` to register; one that has exited by
     /// then (bad token, unknown queue, bad flags) fails the script with its
@@ -78,7 +80,7 @@ extension RunnerBootstrap {
     /// the pid of its background job.
     static func buildkiteRegistrationScript(
         token: String, tags: [String], runnerNames: [String], ephemeral: Bool = true, binary: String,
-        baseDir: String, settleSeconds: Int = 5
+        baseDir: String, acquireJob: String? = nil, settleSeconds: Int = 5
     ) -> String {
         let tagList = tags.joined(separator: ",")
         let lifetime = ephemeral ? " --disconnect-after-job" : ""
@@ -93,9 +95,11 @@ extension RunnerBootstrap {
                   BUILDKITE_AGENT_TOKEN="$(cat token)"
                   rm -f token
                   export BUILDKITE_AGENT_TOKEN
+                  if [ -n "$3" ]; then export BUILDKITE_AGENT_ACQUIRE_JOB="$3"; fi
                   exec "$0" start --name "$1" --tags "$2"\(lifetime) \\
                     --build-path "$PWD/builds" --plugins-path "$PWD/plugins"
-                ' \(binary) \(shellQuote(runner)) \(shellQuote(tagList)) > agent.log 2>&1 < /dev/null &
+                ' \(binary) \(shellQuote(runner)) \(shellQuote(tagList)) \(shellQuote(acquireJob ?? "")) \
+                  > agent.log 2>&1 < /dev/null &
                 pid_\(index)=$!
                 echo "$pid_\(index)" > agent.pid
 
@@ -109,7 +113,7 @@ extension RunnerBootstrap {
                   status=0
                   wait "$pid_\(index)" || status=$?
                   if [ "$status" -ne 0 ]; then
-                    echo "buildkite agent '\(runner)' exited immediately (status $status):"
+                    echo "buildkite agent '\(doubleQuoteSafe(runner))' exited immediately (status $status):"
                     tail -n 20 \(baseDir)/\(shellQuote(runner))/agent.log
                     kill \(pids) 2>/dev/null || true
                     exit 1
@@ -125,6 +129,54 @@ extension RunnerBootstrap {
             sleep \(settleSeconds)
             \(checks)echo "\(runnerNames.count) buildkite agent(s) started"
             """
+    }
+
+    /// `buildkiteRegistrationScript` for a shared guest with several runners:
+    /// agent N runs as `kinhin-rN` (see `RunnerBootstrap+RunnerUser.swift`),
+    /// with its builds, plugins, log and pid in `installDirectory/run-N`, so
+    /// one runner's job cannot read another's checkout or the token in another
+    /// agent's environment. `agentSource` is the baked binary (it may start
+    /// with `~/`); it is copied to `installDirectory` when it lies elsewhere,
+    /// since runner users cannot enter the SSH user's home. The token reaches
+    /// each user through a file (`RunnerUserSecret`), never in argv. Every
+    /// user and directory is prepared before any agent starts, because a
+    /// started agent already runs job code.
+    static func isolatedBuildkiteRegistrationScript(
+        token: String, tags: [String], runnerNames: [String], ephemeral: Bool = true, agentSource: String,
+        installDirectory: String = "/opt/buildkite-agent", runnerUserSudo: Bool = false, settleSeconds: Int = 5
+    ) -> String {
+        let tagList = tags.joined(separator: ",")
+        let lifetime = ephemeral ? " --disconnect-after-job" : ""
+        let binary = installDirectory + "/buildkite-agent"
+        let command = """
+            exec "$1" start --name "$2" --tags "$3"\(lifetime) \\
+              --build-path "$PWD/builds" --plugins-path "$PWD/plugins"
+            """
+        var setups: [String] = []
+        var starts: [String] = []
+        var agents: [StartedRunnerUserAgent] = []
+        for (offset, runner) in runnerNames.enumerated() {
+            let user = RunnerUser(index: offset + 1)
+            let directory = "\(installDirectory)/run-\(user.index)"
+            setups.append(
+                runnerDirectorySetupScript(user: user, directory: directory, template: nil, sudo: runnerUserSudo))
+            starts.append(
+                runnerUserStartScript(
+                    user: user, directory: directory, command: command, arguments: [binary, runner, tagList],
+                    secret: RunnerUserSecret(variable: "BUILDKITE_AGENT_TOKEN", value: token), log: "agent.log",
+                    pidFile: "agent.pid"))
+            agents.append(
+                StartedRunnerUserAgent(
+                    user: user, label: "buildkite agent '\(runner)'", directory: directory, log: "agent.log"))
+        }
+        let prepare = [
+            "set -euo pipefail", runnerUserPrelude, runnerUserSharedCopyScript(from: agentSource, to: binary),
+        ]
+        let finish = [
+            runnerUserStartCheckScript(agents, settleSeconds: settleSeconds, cleanExitIsSuccess: true),
+            "echo \"\(runnerNames.count) buildkite agent(s) started\"",
+        ]
+        return (prepare + setups + starts + finish).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     /// The agents' tags: the account's labels, plus the pool's `key=value`

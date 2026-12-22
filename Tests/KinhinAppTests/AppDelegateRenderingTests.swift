@@ -146,7 +146,9 @@ final class AppDelegateRenderingTests: XCTestCase {
     }
 
     private func launchConfig() throws -> KinhinConfig {
-        try ConfigLoader.parse("accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\n")
+        try ConfigLoader.parse(
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\n",
+            host: .macOS())
     }
 
     func testEngineBuildFailureAtLaunchIsShownInsteadOfOnlyLogged() async throws {

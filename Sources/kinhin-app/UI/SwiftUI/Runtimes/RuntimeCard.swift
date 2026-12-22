@@ -88,7 +88,7 @@ struct RuntimeCard<Content: View>: View {
         .disabled(locked || blocked)
         .help(
             locked
-                ? Text("The default pool, or a pool a route uses, stays on.")
+                ? Text("The default runtime, or a runtime a route uses, stays on.")
                 : (blocked ? (cannotEnableReason ?? Text(verbatim: "")) : Text(verbatim: ""))
         )
         .accessibilityLabel("Enable \(runtime.rawValue) pool")

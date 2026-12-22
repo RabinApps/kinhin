@@ -1,10 +1,13 @@
 import Foundation
-import Network
 import Synchronization
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(Network)
+    import Network
+#endif
 
 /// Regression tests for the code-review findings on the telemetry work.
 final class TelemetryReviewFixesTests: XCTestCase {
@@ -152,42 +155,46 @@ final class TelemetryReviewFixesTests: XCTestCase {
         XCTAssertEqual(recorder.spans(named: "queue_wait").count, 2)
     }
 
-    // MARK: - Prometheus listener hardening
+    #if canImport(Network)
+        // MARK: - Prometheus listener hardening
 
-    private func exchange(port: Int, parts: [String], pause: Duration = .milliseconds(150)) async -> String {
-        let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .tcp)
-        let queue = DispatchQueue(label: "test.client")  // rules-lint only covers Sources
-        connection.start(queue: queue)
-        for part in parts {
-            connection.send(content: Data(part.utf8), completion: .contentProcessed { _ in })
-            try? await Task.sleep(for: pause)
-        }
-        return await withCheckedContinuation { continuation in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
-                connection.cancel()
-                continuation.resume(returning: data.map { String(decoding: $0, as: UTF8.self) } ?? "")
+        private func exchange(port: Int, parts: [String], pause: Duration = .milliseconds(150)) async -> String {
+            let connection = NWConnection(
+                host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .tcp)
+            let queue = DispatchQueue(label: "test.client")  // rules-lint only covers Sources
+            connection.start(queue: queue)
+            for part in parts {
+                connection.send(content: Data(part.utf8), completion: .contentProcessed { _ in })
+                try? await Task.sleep(for: pause)
+            }
+            return await withCheckedContinuation { continuation in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
+                    connection.cancel()
+                    continuation.resume(returning: data.map { String(decoding: $0, as: UTF8.self) } ?? "")
+                }
             }
         }
-    }
 
-    func testRequestSplitAcrossSegmentsIsServed() async throws {
-        let listener = try PrometheusListener(address: TelemetryListenAddress(host: "127.0.0.1", port: 0)) { "ok" }
-        defer { listener.stop() }
-        let reply = await exchange(port: listener.port, parts: ["GET /met", "rics HTTP/1.1\r\nHost: a\r\n", "\r\n"])
-        XCTAssertTrue(reply.hasPrefix("HTTP/1.1 200"), reply)
-    }
-
-    func testIdleConnectionIsDropped() async throws {
-        let listener = try PrometheusListener(
-            address: TelemetryListenAddress(host: "127.0.0.1", port: 0), idleTimeout: 0.3
-        ) {
-            "ok"
+        func testRequestSplitAcrossSegmentsIsServed() async throws {
+            let listener = try PrometheusListener(address: TelemetryListenAddress(host: "127.0.0.1", port: 0)) { "ok" }
+            defer { listener.stop() }
+            let reply = await exchange(
+                port: listener.port, parts: ["GET /met", "rics HTTP/1.1\r\nHost: a\r\n", "\r\n"])
+            XCTAssertTrue(reply.hasPrefix("HTTP/1.1 200"), reply)
         }
-        defer { listener.stop() }
-        // A client that connects and says nothing is closed by the server, so the read returns empty.
-        let started = ContinuousClock.now
-        let reply = await exchange(port: listener.port, parts: [])
-        XCTAssertEqual(reply, "")
-        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
-    }
+
+        func testIdleConnectionIsDropped() async throws {
+            let listener = try PrometheusListener(
+                address: TelemetryListenAddress(host: "127.0.0.1", port: 0), idleTimeout: 0.3
+            ) {
+                "ok"
+            }
+            defer { listener.stop() }
+            // A client that connects and says nothing is closed by the server, so the read returns empty.
+            let started = ContinuousClock.now
+            let reply = await exchange(port: listener.port, parts: [])
+            XCTAssertEqual(reply, "")
+            XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
+        }
+    #endif
 }

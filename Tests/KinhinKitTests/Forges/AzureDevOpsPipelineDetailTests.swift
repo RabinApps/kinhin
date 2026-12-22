@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's Azure DevOps lookup: the build timeline's jobs and
 /// their tasks.
 final class AzureDevOpsPipelineDetailTests: XCTestCase {

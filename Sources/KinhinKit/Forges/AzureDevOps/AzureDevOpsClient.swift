@@ -63,7 +63,10 @@ public struct AzureDevOpsClient: Sendable {
     func listAgents(pool: AzureDevOpsPool) async throws -> [AzureDevOpsAgent] {
         try await list(
             "/_apis/distributedtask/pools/\(pool.id)/agents",
-            [URLQueryItem(name: "includeAssignedRequest", value: "true")], what: "agents")
+            [
+                URLQueryItem(name: "includeAssignedRequest", value: "true"),
+                URLQueryItem(name: "includeLastCompletedRequest", value: "true"),
+            ], what: "agents")
     }
 
     /// The pool's agents with their capabilities (a larger answer; used for the start-up check only).
@@ -83,6 +86,12 @@ public struct AzureDevOpsClient: Sendable {
         }
     }
 
+    /// Stops Azure giving the agent further jobs; a job it is running carries on.
+    func disableAgent(pool: AzureDevOpsPool, id: Int) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["id": id, "enabled": false], options: [.sortedKeys])
+        _ = try await send("PATCH", "/_apis/distributedtask/pools/\(pool.id)/agents/\(id)", body: body)
+    }
+
     // MARK: - Jobs
 
     /// The pool's outstanding job requests (queued and running); finished
@@ -94,30 +103,38 @@ public struct AzureDevOpsClient: Sendable {
         return requests.filter { $0.isQueued || $0.isRunning }
     }
 
-    /// The pool's most recent job requests, finished ones included, for telemetry's single read of a job's verdict.
+    /// The pool's most recent job requests, finished ones included, for telemetry's single read of a job's verdict. A
+    /// request that does not decode is skipped (and logged), so one old record cannot hide every verdict.
     func recentJobRequests(pool: AzureDevOpsPool) async throws -> [AzureDevOpsJobRequest] {
-        try await list(
-            "/_apis/distributedtask/pools/\(pool.id)/jobrequests",
-            [URLQueryItem(name: "completedRequestCount", value: "100")], what: "job requests")
+        let (data, _) = try await send(
+            "GET", "/_apis/distributedtask/pools/\(pool.id)/jobrequests",
+            [URLQueryItem(name: "completedRequestCount", value: "100")])
+        let list: AzureDevOpsLossyList<AzureDevOpsJobRequest> = try decode(data, "recent job requests")
+        if list.skipped > 0 { Log.warn("azuredevops", "skipped \(list.skipped) job request(s) kinhin could not read") }
+        return list.value
     }
 
     /// The build's timeline (stages, jobs, tasks) and its summary. `project`
     /// is the project id the job request reports.
     func timeline(project: String, buildID: Int) async throws -> AzureDevOpsTimeline {
-        let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)/timeline")
+        let (data, _) = try await send("GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)/timeline")
         return try decode(data, "build timeline")
     }
 
     /// One log of a build (a job's or a task's), as text.
     func buildLog(project: String, buildID: Int, logID: Int) async throws -> String {
         let (data, _) = try await send(
-            "GET", "/\(project)/_apis/build/builds/\(buildID)/logs/\(logID)", accept: "text/plain")
+            "GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)/logs/\(logID)", accept: "text/plain")
         return String(decoding: data, as: UTF8.self)
     }
 
     func build(project: String, buildID: Int) async throws -> AzureDevOpsBuildInfo {
-        let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)")
+        let (data, _) = try await send("GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)")
         return try decode(data, "build")
+    }
+
+    private func projectPath(_ project: String) throws -> String {
+        "/\(try ForgePathID.checked(project, "project", forge: .azuredevops))"
     }
 
     // MARK: - Plumbing
@@ -155,10 +172,12 @@ public struct AzureDevOpsClient: Sendable {
     /// quirk — a rejected PAT coming back as a sign-in page instead of a 401 —
     /// rides the transport's `classify` hook.
     func send(
-        _ method: String, _ path: String, _ query: [URLQueryItem] = [], accept: String = "application/json"
+        _ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
+        accept: String = "application/json"
     ) async throws -> (Data, HTTPURLResponse) {
         let target = try url(path, query)
-        return try await transport.send(method, target, accept: accept, classify: Self.rejectSignInPage)
+        return try await transport.send(
+            method, target, body: body, accept: accept, classify: Self.rejectSignInPage)
     }
 
     /// A rejected PAT can come back as a sign-in page (203, an HTML 200 after

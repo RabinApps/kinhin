@@ -3,6 +3,12 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// The user provision script on the Linux bakes: Docker runs it in the scratch container after the agents and
 /// toolchains, Apple container adds it as a last `RUN` layer. Both validate it before any slow work, and a failure
 /// leaves the previous image intact.
@@ -183,10 +189,12 @@ final class LinuxProvisionScriptTests: XCTestCase {
         process.arguments = ["-s"]
         let stdin = Pipe()
         process.standardInput = stdin
-        try process.run()
-        stdin.fileHandleForWriting.write(Data(wrapper.utf8))
+        try process.runWithClearSignalMask()
+        // A bash that exits before reading gives EPIPE; the test then checks its status and cleanup, not the write.
+        _ = signal(SIGPIPE, SIG_IGN)
+        try? stdin.fileHandleForWriting.write(contentsOf: Data(wrapper.utf8))
         try stdin.fileHandleForWriting.close()
-        process.waitUntilExit()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: scriptPath), "cleanup ran")
     }
@@ -207,7 +215,7 @@ final class LinuxProvisionScriptTests: XCTestCase {
             docker:
               image: kinhin-ci-docker
               provision_script: "~/docker.sh"
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.provisionScript, "~/mac.sh")
         XCTAssertEqual(cfg.container?.provisionScript, "~/container.sh")
         XCTAssertEqual(cfg.docker?.provisionScript, "~/docker.sh")
@@ -224,7 +232,7 @@ final class LinuxProvisionScriptTests: XCTestCase {
                 docker:
                   image: kinhin-ci-docker
                   provision_script: "  "
-                """))
+                """, host: .macOS()))
     }
 
     // MARK: - ImageBuildService wiring

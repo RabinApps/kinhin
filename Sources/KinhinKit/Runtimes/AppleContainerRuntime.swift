@@ -48,7 +48,7 @@ public struct AppleContainerRuntime: Runtime {
         memoryGB: Int = 8,
         docker: Bool = false,
         flags: [String] = [],
-        platform: LinuxPlatform = .arm64,
+        platform: LinuxPlatform = .native,
         binPath: String? = nil,
         exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {
@@ -73,6 +73,17 @@ public struct AppleContainerRuntime: Runtime {
     /// Resolved path of the `container` CLI.
     var bin: String { binPath ?? Self.resolvedBinaryPath }
 
+    /// Private cache layers; nil = live ones (tests inject).
+    var cacheLayers: ToolchainCacheLayers?
+    /// The instances whose runner stays on this Mac, each step in a fresh container (`AppleContainerRuntime+OutsideRunner`).
+    var outside: any OutsideRunning = LiveOutsideRunners()
+    /// `reserve.disk_gb`, which such an instance's steps keep free on this Mac; nil = the default.
+    var reserveDiskGB: Int?
+    /// The pool's `disk_gb`: what a step of such an instance may write to its folders on this Mac; nil = the default.
+    var diskGB: Int?
+    /// `OutsideRunner.servesContainerSteps`; the engine's own (tests turn it on).
+    var servesOutsideSteps = OutsideRunner.servesContainerSteps
+
     /// The shared container-CLI driver in Apple `container`'s dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -81,25 +92,47 @@ public struct AppleContainerRuntime: Runtime {
                 tag: "container", listVerb: "list", removeVerb: "delete",
                 listNameArguments: ["--quiet"], imageListArguments: ["image", "list", "--quiet"],
                 imageRemoveArguments: ["image", "delete"], runFlags: Self.platformRunFlags(platform),
-                shapeNote: platform == .arm64 ? nil : platform.rawValue),
+                shapeNote: platform == .arm64 ? nil : platform.rawValue, sandboxFlags: ["--cap-add", "SYS_ADMIN"]),
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
-            buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil)
+            buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,
+            strictRefusal: strictRefusal, networks: networks, firewall: firewall, cacheLayerStore: cacheLayers)
+    }
+
+    /// Why this pool starts no `strict` container; nil when it can.
+    var strictRefusal: StrictRefusal? { StrictRefusal.containerPool(docker: docker, flags: flags) }
+
+    /// The private networks `strict` containers run on.
+    var networks: ContainerNetworks { ContainerNetworks(shell: shell, bin: bin) }
+
+    /// The firewall of `strict` containers: an init image.
+    var firewall: GuestFirewall {
+        GuestFirewall(method: .initImage, shell: shell, bin: bin, addresses: hostAddresses)
+    }
+
+    /// This Mac's addresses, which a `strict` container must not reach (tests inject).
+    var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
+
+    /// Removes the networks left by instances that no longer exist (`ContainerNetworks.sweep`).
+    func sweepOrphanNetworks(grace: TimeInterval, now: Date = Date(), owns: (String) -> Bool) async throws {
+        try await networks.sweep(grace: grace, now: now, owns: owns) { try await existingInstanceIDs() }
     }
 
     /// The runtime for one Apple container pool: its image, shape, Docker, flags and platform, the engine's shared
     /// Docker Hub cache when the pool uses it, and the engine's build cache volumes when the pool keeps Docker state.
     init(
         shell: ShellRunning, pool: KinhinConfig.ContainerConfig.Pool, registryCache: DockerRegistryCache? = nil,
-        buildCacheVolumes: DockerBuildCacheVolumes? = nil
+        buildCacheVolumes: DockerBuildCacheVolumes? = nil,
+        exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {
         self.init(
             shell: shell, image: pool.image, cpus: pool.cpus, memoryGB: pool.memoryGB, docker: pool.docker,
-            flags: pool.flags, platform: pool.platform)
+            flags: pool.flags, platform: pool.platform, exists: exists)
         self.registryCache = pool.usesDockerCache ? registryCache : nil
         self.buildCacheVolumes = pool.usesDockerBuildCache ? buildCacheVolumes : nil
         self.poolName = pool.name
         self.buildCacheGB = pool.dockerBuildCacheGB
+        self.diskGB = pool.diskGB
     }
 
     /// The `container run` flags that pick the architecture: none on native arm64 (the argv is exactly as before
@@ -137,6 +170,7 @@ public struct AppleContainerRuntime: Runtime {
     // MARK: - Lifecycle (the shared container CLI)
 
     public func provision(id: String, route: RepoRoute) async throws {
+        if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
         guard let buildCacheVolumes else { return try await cli.provision(id: id, route: route) }
         try await provisionWithBuildCache(id: id, route: route, volumes: buildCacheVolumes)
     }
@@ -149,6 +183,9 @@ public struct AppleContainerRuntime: Runtime {
         forge: Forge, token: String, runnerTokens: [String: String], name: String,
         runnerCount: Int, route: RepoRoute, labels: [String]?
     ) async throws -> String {
+        if route.outsideRunner {
+            throw TartError.outsideRunnerUnavailable(vm: name, reason: "no script registers it")
+        }
         let daemonJSON = try await dockerDaemonJSON(for: name)
         return try cli.registrationScript(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
@@ -156,6 +193,7 @@ public struct AppleContainerRuntime: Runtime {
     }
 
     public func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {
+        if isOutsideInstance(id) { return nil }
         try await cli.awaitRunning(id, timeout: timeout)
         return nil  // exec transport: no address to dial
     }
@@ -163,17 +201,23 @@ public struct AppleContainerRuntime: Runtime {
     public func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
-        try await cli.exec(id, script, timeout: timeout)
+        // Never a guest script on this Mac, nor in a container that belongs to the helper.
+        if isOutsideInstance(id) {
+            throw TartError.outsideRunnerUnavailable(vm: id, reason: "no script can run in it")
+        }
+        return try await cli.exec(id, script, timeout: timeout)
     }
 
     public func streamExec(
         _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws {
+        if isOutsideInstance(id) { throw StepLogStreamError.unsupported }
         try await cli.stream(id, script, timeout: timeout, onOutput: onOutput)
     }
 
     public func teardown(id: String) async throws {
+        if isOutsideInstance(id) { return try await teardownOutside(id: id) }
         if buildCacheVolumes != nil { await stopDockerCleanly(id) }
         try await cli.teardown(id: id)
     }
@@ -181,11 +225,14 @@ public struct AppleContainerRuntime: Runtime {
     /// Ids of all known containers (running + stopped) — the recovery path
     /// enumerates instances through the runtime, no per-runtime branch.
     public func existingInstanceIDs() async throws -> [String] {
-        try await cli.containerIDs(all: true)
+        let outsideIDs = try outsideInstanceIDs()
+        let listed = try await cli.containerIDs(all: true)
+        return listed + Set(outsideIDs).subtracting(listed).sorted()
     }
 
     public func state(id: String) async throws -> InstanceState {
-        try await cli.state(id: id)
+        if isOutsideInstance(id) { return outsideState(id) }
+        return try await cli.state(id: id)
     }
 
     /// Local list of image references (for the checklist's image-present
@@ -204,6 +251,42 @@ public struct AppleContainerRuntime: Runtime {
     /// rows then read "—", never a wrong number.
     public func localImageSizes() async -> [String: Int] {
         await cli.localImageSizes(arguments: ["image", "list", "--format", "json"], parse: Self.parseImageSizes)
+    }
+
+    /// The init image (vminit) the installed `container` release boots its VMs with; nil when it cannot be read.
+    public func initImageReference() async -> String? {
+        // A failed read only means the current init image is unknown, and the caller then keeps every firewall tag.
+        guard let result = try? await run([bin, "system", "property", "list", "--format", "json"], timeout: 60),
+            result.succeeded
+        else { return nil }
+        return GuestFirewallImages.vminitReference(in: result.stdout)
+    }
+
+    /// Image reference → ids of every container (any owner, any state) that runs from it. Throws when the CLI cannot
+    /// list its containers.
+    public func imageUsers() async throws -> [String: [String]] {
+        try await cli.containerImageUsers(
+            arguments: ["list", "--all", "--format", "json"], parse: Self.parseContainerImages)
+    }
+
+    /// `container list --format json` as `(id, image reference)` pairs. Pure so tests pin it.
+    static func parseContainerImages(_ text: String) throws -> [(container: String, image: String)] {
+        // Unreadable output is an error, not "no containers": the caller would then call every image unused.
+        guard let data = text.data(using: .utf8),
+            // Unreadable output falls to the throw below, never to "no containers".
+            let containers = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        else {
+            throw ContainerManagerError.commandFailed(
+                what: "container: listing containers", stderr: "could not read the output")
+        }
+        return containers.compactMap { container in
+            guard let configuration = container["configuration"] as? [String: Any],
+                let id = configuration["id"] as? String,
+                let image = configuration["image"] as? [String: Any],
+                let reference = image["reference"] as? String
+            else { return nil }
+            return (id, reference)
+        }
     }
 
     /// `container image list --format json` as whole GB: each entry's
@@ -268,7 +351,7 @@ enum RuntimeWatchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .registrationFailed(let vm, let stderr):
-            return "runner registration failed in \(vm): \(stderr.prefix(300))"
+            return "runner registration failed in \(vm): \(LogRedactor.head(stderr, limit: 300))"
         case .registrationTimeout(let vm):
             return "runner in \(vm) did not start/register within the boot timeout"
         }

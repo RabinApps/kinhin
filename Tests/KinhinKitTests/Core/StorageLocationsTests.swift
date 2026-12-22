@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Applying the config's storage settings moves the toolchain cache and the Docker Hub cache, and exports
 /// `TART_HOME` for every `tart` the process starts; dropping them hands everything back.
@@ -51,7 +52,7 @@ final class StorageLocationsTests: XCTestCase {
             "toolchain_cache_path: /Volumes/S/toolchains",
         ].joined(separator: "\n")
         try yaml.write(to: file, atomically: true, encoding: .utf8)
-        let cfg = try ConfigLoader.load(from: file)
+        let cfg = try ConfigLoader.load(from: file, host: .macOS())
         XCTAssertEqual(cfg.storage.toolchainCachePath, "/Volumes/S/toolchains")
         XCTAssertNil(StorageLocations.current.toolchainCachePath, "an imported or validated file changes nothing")
     }

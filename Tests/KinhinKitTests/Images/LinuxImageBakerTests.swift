@@ -43,10 +43,9 @@ final class LinuxImageBakerTests: XCTestCase {
             LinuxImageOptions.baseImage(configured: "x", localImages: [], fallback: "debian:12"), "debian:12")
     }
 
-    func testBakeInstallsGitAndJqBeforeAnyAgentInstall() async throws {
-        // CI jobs baked on this image (docs lint's `git ls-files`, checkout,
-        // jq in workflow scripts) need git and jq; no agent download does, so
-        // the common block must lead the composed script.
+    func testBakeInstallsCommonAndBitbucketStepToolsBeforeAnyAgent() async throws {
+        // The baked default image must include CI tools plus the zsh and rsync
+        // Bitbucket needs for Linux steps; install them before any agent.
         let shell = BuildContextCapturingShell()
         let opts = LinuxImageOptions(
             image: "ubuntu:24.04", target: "out", storedTokens: [.github])
@@ -56,6 +55,13 @@ final class LinuxImageBakerTests: XCTestCase {
         XCTAssertTrue(script.hasPrefix("set -euo pipefail"), "the common block runs with errexit")
         XCTAssertTrue(script.contains("command -v git"), "git must be checked for")
         XCTAssertTrue(script.contains("command -v jq"), "jq must be checked for")
+        XCTAssertTrue(script.contains("command -v sudo"), "runner_user_sudo needs sudo in the image")
+        XCTAssertTrue(script.contains("command -v unzip"), "unzip must be checked for")
+        XCTAssertTrue(script.contains("command -v zsh"), "Bitbucket Linux steps need zsh in the baked image")
+        XCTAssertTrue(script.contains("command -v rsync"), "Bitbucket Linux steps need rsync in the baked image")
+        XCTAssertTrue(script.contains("need=\"$need zsh\""), "install zsh when the base image lacks it")
+        XCTAssertTrue(script.contains("need=\"$need rsync\""), "install rsync when the base image lacks it")
+        XCTAssertTrue(script.contains("need=\"$need libatomic1\""), "libatomic1 has no command to check")
         let common = try XCTUnwrap(script.range(of: "command -v git"), "no git prerequisite")
         let agent = try XCTUnwrap(script.range(of: "mkdir -p /opt/actions-runner"), "no GitHub agent install")
         XCTAssertLessThan(common.upperBound, agent.lowerBound, "git installs before the agent does")

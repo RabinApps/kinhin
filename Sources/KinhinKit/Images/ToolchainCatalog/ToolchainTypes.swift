@@ -3,8 +3,10 @@ import Foundation
 // MARK: - Shared cache mount
 
 /// Where the shared toolchain cache lives on the host and inside guests.
-/// `image prepare` always mounts it (faster re-prepares); runner VMs mount
-/// it when the project sets `share_cache`.
+/// `image prepare` always mounts it (faster re-prepares, and the only writer of
+/// the cache); runner VMs and containers get a private copy-on-write clone of it
+/// when the project sets `share_cache` (`ToolchainCacheLayers`), the cache itself
+/// only under `isolation: none`.
 public enum ToolchainCacheMount {
     /// tart auto-mounts virtiofs shares under this path inside macOS guests.
     static let guestSharesRoot = "/Volumes/My Shared Files"
@@ -19,26 +21,58 @@ public enum ToolchainCacheMount {
     /// where `guestPath` points, and under the virtiofs automount tag in Linux guests.
     public static var tartDirectorySpec: String { tartDirectorySpec(scope: nil) }
 
-    /// The `--dir` spec sharing the host cache, or, with a `scope` (a
-    /// project image key), only that project's own subdirectory, so repos
+    /// The `--dir` spec sharing the host cache, or, with a `scope`
+    /// (`ProjectImageRecord.cacheScope`), only that repository's own subdirectory, so repos
     /// that opt into the cache never see each other's downloads. The
     /// directory is created on demand.
     public static func tartDirectorySpec(scope: String?) -> String {
         guestDirectoryName + ":" + hostDirectory(scope: scope).path
     }
 
+    /// The `--dir` spec sharing `host`, a directory the runner owns outright (its private cache layer,
+    /// `ToolchainCacheLayers`), under the same guest name as the shared cache so the guest side is unchanged.
+    static func tartDirectorySpec(host: URL) -> String {
+        guestDirectoryName + ":" + host.path
+    }
+
     /// The host cache directory a runner gets: the whole cache, or with a
-    /// `scope` (a project image key) only that project's subdirectory. Every
-    /// runtime mounts through this, so a scoped project never sees another
-    /// project's downloads whichever runtime it runs on. Best-effort: the
+    /// `scope` (`ProjectImageRecord.cacheScope`) only that repository's subdirectory. Every
+    /// runtime mounts through this, so a scoped repository never sees another
+    /// one's downloads whichever runtime it runs on. Best-effort: the
     /// directory is created on demand so a fresh install cannot fail the run.
     static func hostDirectory(scope: String?) -> URL {
-        let directory =
-            scope.map { Paths.toolchainCache.appendingPathComponent($0, isDirectory: true) } ?? Paths.toolchainCache
+        hostDirectory(scope: scope, in: Paths.toolchainCache)
+    }
+
+    /// `hostDirectory(scope:)` under an explicit cache `root` (tests).
+    static func hostDirectory(scope: String?, in root: URL) -> URL {
+        let directory = scope.map { root.appendingPathComponent(safeScopeName($0), isDirectory: true) } ?? root
         bestEffort("cache", "creating the cache directory \(directory.path)") {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         return directory
+    }
+
+    /// A scope as exactly one safe directory name. Real scopes are image keys (letters, digits, `-`), but the value is
+    /// joined onto a host path that a guest-writable tree sits under and that goes into a `name:path` mount spec, so
+    /// anything else is escaped, never trusted: `/` or `..` would climb out of the cache, an empty scope would be the
+    /// whole cache, and `:` would split the spec. Every byte outside `[A-Za-z0-9._-]` becomes `%XX` (and `%` itself, so
+    /// two different scopes never share a directory); `.` and `..` and the empty scope are escaped too; a name too long
+    /// for a file name is cut and given a hash of the full value.
+    static func safeScopeName(_ scope: String) -> String {
+        let safe = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".utf8)
+        var name = ""
+        for byte in scope.utf8 {
+            name += safe.contains(byte) ? String(UnicodeScalar(byte)) : "%" + String(format: "%02X", byte)
+        }
+        if name.isEmpty { return "%" }
+        if name == "." || name == ".." { name = name.replacingOccurrences(of: ".", with: "%2E") }
+        if name.utf8.count > 128 {
+            var hash: UInt64 = 0xcbf2_9ce4_8422_2325  // FNV-1a
+            for byte in scope.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+            name = String(name.prefix(100)) + "%" + String(hash, radix: 16)
+        }
+        return name
     }
 
     /// Absolute guest-side path of the shared cache in macOS guests.
@@ -79,9 +113,13 @@ public enum ToolchainRequirement: String, Sendable, CaseIterable {
     case node
     case dotnet
     case java
+    case erlang
 
     /// The catalog tool id that satisfies this requirement.
     public var toolID: String { rawValue }
+
+    /// The command that shows the requirement is already installed.
+    var command: String { self == .erlang ? "erl" : rawValue }
 
     /// A `toolchains.specs` entry that satisfies it, for error messages.
     public var example: String {
@@ -89,6 +127,7 @@ public enum ToolchainRequirement: String, Sendable, CaseIterable {
         case .node: return "node@22"
         case .dotnet: return "dotnet"
         case .java: return "java@temurin-21"
+        case .erlang: return "erlang"
         }
     }
 }

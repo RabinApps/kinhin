@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -72,7 +73,7 @@ final class TartLinuxBakeScriptTests: XCTestCase {
         tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
         tar.arguments = ["czf", tarball.path, "-C", root.appendingPathComponent("payload").path, "."]
         try tar.run()
-        tar.waitUntilExit()
+        tar.waitForExit()
         XCTAssertEqual(tar.terminationStatus, 0)
         let digest = Process()
         digest.executableURL = URL(fileURLWithPath: "/usr/bin/shasum")
@@ -83,7 +84,7 @@ final class TartLinuxBakeScriptTests: XCTestCase {
         let sum =
             String(decoding: digestOut.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             .split(separator: " ").first.map(String.init) ?? ""
-        digest.waitUntilExit()
+        digest.waitForExit()
         XCTAssertEqual(sum.count, 64)
         // curl serves the release notes row for the digest query and the tarball for the download.
         try write(
@@ -117,9 +118,9 @@ final class TartLinuxBakeScriptTests: XCTestCase {
             let err = Pipe()
             process.standardError = err
             process.standardOutput = Pipe()
-            try process.run()
+            try process.runWithClearSignalMask()
             let stderr = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
+            process.waitForExit()
             return (
                 process.terminationStatus, stderr, (try? String(contentsOf: log, encoding: .utf8)) ?? ""
             )
@@ -187,8 +188,8 @@ final class TartLinuxBakeScriptTests: XCTestCase {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = ["-n", "-c", script]
-            try process.run()
-            process.waitUntilExit()
+            try process.runWithClearSignalMask()
+            process.waitForExit()
             XCTAssertEqual(process.terminationStatus, 0, "\(label) script must be valid bash: \(script)")
         }
     }

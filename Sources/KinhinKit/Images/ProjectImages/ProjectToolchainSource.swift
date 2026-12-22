@@ -41,10 +41,11 @@ actor ProjectToolchainSource {
             }
         }
         let resolution = ProjectToolchainResolver.resolve(
-            repository: repository, projects: projects, repoFile: file, isFork: job.isUntrusted)
+            repository: repository, server: CacheRepository.server(of: forge.credentials), projects: projects,
+            repoFile: file, isFork: job.isUntrusted)
         guard let fetchWarning else { return resolution }
         return ProjectResolution(
-            toolchains: resolution.toolchains, source: resolution.source, shareCache: resolution.shareCache,
+            toolchains: resolution.toolchains, source: resolution.source, cacheRepository: resolution.cacheRepository,
             warning: resolution.warning ?? fetchWarning)
     }
 
@@ -63,6 +64,8 @@ actor ProjectToolchainSource {
         inFlight[key] = task
         defer { inFlight[key] = nil }
         let data = try await task.value
+        // The forge clients stop reading at `fetchLimit`; a forge that hands back more anyway is not cached.
+        if let data, data.count > ProjectFileLoader.fetchLimit { throw ProjectFileLoader.tooLargeError }
         if cache.count >= Self.maxEntries { cache.removeAll(keepingCapacity: true) }
         cache[key] = Entry(data: data, at: stamp, permanent: sha != nil)
         return data

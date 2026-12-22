@@ -22,7 +22,7 @@ permissions:
 jobs:
   changes:
     name: Find changed languages
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       any: ${{ steps.detect.outputs.any }}
       matrix: ${{ steps.detect.outputs.matrix }}
@@ -37,8 +37,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-          # The shared kinhin-xcode Mac never runs code from fork PRs (see ci.yml), so those use hosted macOS.
-          # Trying kinhin-xcode again: see the Swift build step for how the tracer is kept out of arm64e's way.
+          # The fleet: `kinhin` is any container or VM, and CodeQL 2.27.0 and up ship a native linux-arm64 bundle, so an
+          # arm64 Linux container scans fine. Fork PRs stay on Blacksmith.
+          SCAN_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+          # Swift needs macOS, so the traced build takes the Xcode image. The shared Mac never runs fork code (see ci.yml).
           SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
         run: |
           # Scheduled and manual runs analyze everything. So does any diff git cannot compute (a new branch's
@@ -67,16 +69,18 @@ jobs:
               include+=("{\"language\":\"$1\",\"os\":\"$3\",\"build-mode\":\"$4\"}")
             fi
           }
-          # Linux analysis runs on Blacksmith; 2 vCPU covers CodeQL's none build modes.
-          add actions '^\.github/workflows/' blacksmith-2vcpu-ubuntu-2404 none
-          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' blacksmith-2vcpu-ubuntu-2404 none
-          add python '\.py$' blacksmith-2vcpu-ubuntu-2404 none
-          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' blacksmith-2vcpu-ubuntu-2404 none
+          # Scans run on the fleet (Linux or macOS); fork PRs use Blacksmith Ubuntu.
+          add actions '^\.github/workflows/' "$SCAN_RUNNER" none
+          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' "$SCAN_RUNNER" none
+          add python '\.py$' "$SCAN_RUNNER" none
+          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' "$SCAN_RUNNER" none
           # none analyzes Java only; Kotlin needs a build, which none does not run.
-          add java-kotlin '\.(java|kt|kts)$' blacksmith-2vcpu-ubuntu-2404 none
+          add java-kotlin '\.(java|kt|kts)$' "$SCAN_RUNNER" none
           # Swift needs macOS, and a traced build (none is not supported for Swift). Autobuild would also try every
-          # example project, so the build is a manual step in the analyze job.
-          add swift '\.swift$' "$SWIFT_RUNNER" manual
+          # example project, so the build is a manual step in the analyze job. That `swift build` compiles the package's
+          # non-test targets only (Sources/ and Tests/KinhinTestSupport), so test targets, examples/, shots/ and the other
+          # standalone .swift files are never extracted and do not re-run the scan. The manifest and its pins still do.
+          add swift '^((Sources|Tests/KinhinTestSupport|Plugins)/.*\.swift|Package\.(swift|resolved))$' "$SWIFT_RUNNER" manual
 
           matrix="{\"include\":[$(IFS=,; echo "${include[*]}")]}"
           if [[ ${#include[@]} -gt 0 ]]; then any=true; else any=false; fi
@@ -100,24 +104,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Java
+        if: matrix.language == 'java-kotlin'
+        # The fleet's macOS images ship no JDK (`java -version` exits 1), so CodeQL's Java extractor finds no source.
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
       - name: Build Swift package
         if: matrix.language == 'swift'
-        # CodeQL's tracer is an x86_64 binary (Rosetta on Apple Silicon) with no arm64e slice, so it cannot follow arm64
-        # children: an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes
-        # with SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64. The x86_64 run then fails
-        # on SwiftPM's manifest sandbox, `/usr/bin/sandbox-exec`, which has no x86_64 slice ("Bad CPU type in
-        # executable"), so the sandbox is off; the runner is a throwaway build host for this repository's own code.
-        # If this still fails on kinhin-xcode, set SWIFT_RUNNER back to macos-latest and drop `arch -x86_64`.
+        # On Apple Silicon, CodeQL's tracer is an x86_64 binary with no arm64e slice, so it needs the build to run as
+        # x86_64 under Rosetta; an arm64 build compiles untraced ("no source code seen"). The x86_64 run then fails on
+        # SwiftPM's manifest sandbox, `/usr/bin/sandbox-exec`, which has no x86_64 slice, so the sandbox is off; the
+        # runner is a throwaway build host for this repository's own code.
         run: arch -x86_64 swift build --disable-sandbox
 
       - name: Analyze
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           # The category default setup uses, so alerts keep their history after the switch.
           category: "/language:${{ matrix.language }}"

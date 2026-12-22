@@ -3,7 +3,7 @@ import KinhinKit
 
 /// The container pool sheet's fields as typed, and the `container.pools:` entry they make. A blank field leaves its
 /// key out, so the pool inherits the `container:` section's value; keys the sheet does not show (`fleet_labels`,
-/// `platform`, the Docker Hub cache's `docker: { cache: false }`) are carried over from the pool being edited.
+/// `platform`, `disk_gb`, the Docker Hub cache's `docker: { cache: false }`) are carried over from the pool being edited.
 struct ContainerPoolDraft: Equatable {
     typealias Pool = ContainerPoolsConfigEditor.Pool
 
@@ -24,6 +24,8 @@ struct ContainerPoolDraft: Equatable {
     var baseImage = ""
     /// Extra `container run` arguments, one per line (so an argument may hold spaces).
     var flags = ""
+    /// `default: true`: this pool takes the container jobs no pool's labels claim (one pool is the default).
+    var isDefault = false
 
     init() {}
 
@@ -43,6 +45,7 @@ struct ContainerPoolDraft: Equatable {
         image = pool.image ?? ""
         baseImage = pool.baseImage ?? ""
         flags = (pool.flags ?? []).joined(separator: "\n")
+        isDefault = pool.isDefault == true
     }
 
     // MARK: - Checking
@@ -95,7 +98,8 @@ struct ContainerPoolDraft: Equatable {
 
     /// The entry to write (check `problem` first: a field that is not a number is left out). `original` is the pool
     /// being edited, whose `fleet_labels`, `platform` and Docker cache setting the sheet does not show and so keeps
-    /// (the cache setting only while Docker stays on for the pool).
+    /// (the cache setting only while Docker stays on for the pool). The `default:` mark is written only while it is
+    /// ticked: clearing it leaves the key out, so no pool is marked.
     func pool(keeping original: Pool?) -> Pool {
         func text(_ value: String) -> String? {
             let trimmed = value.trimmingCharacters(in: .whitespaces)
@@ -119,7 +123,8 @@ struct ContainerPoolDraft: Equatable {
             dockerCache: docker == .on ? original?.dockerCache : nil,
             flags: flagList.isEmpty ? nil : flagList, max: number(max), platform: original?.platform,
             enabled: original?.enabled, dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil,
+            isDefault: isDefault ? true : nil,
             provisionScript: original?.provisionScript, toolchains: original?.toolchains,
-            dockerBuildCacheGB: docker == .on ? original?.dockerBuildCacheGB : nil)
+            dockerBuildCacheGB: docker == .on ? original?.dockerBuildCacheGB : nil, diskGB: original?.diskGB)
     }
 }

@@ -13,9 +13,13 @@ struct HealingJournal: Sendable, Equatable {
         self.events = Array(events.suffix(Self.capacity))
     }
 
+    /// Adds `event`, then drops the oldest closed events until the journal is within capacity. Open events (pending,
+    /// running or surfaced) are kept, so a problem still waiting on someone stays visible however much history follows.
     mutating func append(_ event: HealingEvent) {
         events.append(event)
-        if events.count > Self.capacity { events.removeFirst(events.count - Self.capacity) }
+        while events.count > Self.capacity, let index = events.firstIndex(where: { !$0.isOpen }) {
+            events.remove(at: index)
+        }
     }
 
     /// Applies `change` to the event `id`, stamping `updatedAt`. False when it is gone.
@@ -58,7 +62,7 @@ struct HealingJournal: Sendable, Equatable {
         if readOnly {
             guard FileManager.default.fileExists(atPath: url.path) else { return HealingJournal() }
             do {
-                events = try decode(Data(contentsOf: url))
+                events = try decode(StateFile.readBounded(url))
             } catch {
                 Log.warn("healing", "could not read \(url.path) (\(error.localizedDescription)); showing nothing")
                 return HealingJournal()

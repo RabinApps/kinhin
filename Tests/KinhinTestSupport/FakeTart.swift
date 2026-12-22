@@ -9,14 +9,21 @@ final class FakeTart: TartControlling, Sendable {
         var vms: [String: TartVM] = [:]
         var cloneCalls: [(source: String, name: String)] = []
         var setCalls: [(name: String, cpu: Int, memoryMB: Int)] = []
+        var growCalls: [(name: String, diskGB: Int)] = []
+        /// The virtual disk a clone inherits from its image (`tart list` Disk), nil = unknown.
+        var cloneDiskGB: Int?
         var deleteCalls: [String] = []
         /// How many times `list()` was asked (sweeps must list once, not per record).
         var listCalls = 0
         var pullCalls: [String] = []
+        var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] = []
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
+        var runSoftnetRequired: [Bool] = []
+        var runNetworks: [TartNetwork] = []
         var stopCalls: [String] = []
+        var forceStopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
         var hardenCalls: [String] = []
@@ -26,7 +33,10 @@ final class FakeTart: TartControlling, Sendable {
         /// Provisioning order for clone → set → run assertions, separate from guest-agent events.
         var provisionEvents: [String] = []
         /// What `rotateGuestHostKey` returns; nil models a controller without guest-agent support.
-        var hostKey: String?
+        /// A well-formed key by default: a strict instance does not boot without one.
+        var hostKey: String? = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey"
+        /// Models a controller built with `tart_softnet: true`.
+        var bootsWithSoftnet = false
         var runWithDiskCalls: [(name: String, isoPath: String)] = []
         var failNextClone = false
         /// Makes every `list()` throw, like `tart list` failing to launch.
@@ -70,19 +80,36 @@ final class FakeTart: TartControlling, Sendable {
         set { state.withLock { $0.vms = newValue } }
     }
 
+    var bootsWithSoftnet: Bool {
+        get { state.withLock { $0.bootsWithSoftnet } }
+        set { state.withLock { $0.bootsWithSoftnet = newValue } }
+    }
+
     var cloneCalls: [(source: String, name: String)] {
         state.withLock { $0.cloneCalls }
     }
 
     var deleteCalls: [String] { state.withLock { $0.deleteCalls } }
     var setCalls: [(name: String, cpu: Int, memoryMB: Int)] { state.withLock { $0.setCalls } }
+    var growCalls: [(name: String, diskGB: Int)] { state.withLock { $0.growCalls } }
+    /// Adds a VM as if it already existed (recovery tests), with its listed status and disk.
+    func seed(_ vm: TartVM) { state.withLock { $0.vms[vm.name] = vm } }
+    /// Sets the disk a clone inherits; clones created afterwards list it.
+    func setCloneDiskGB(_ gb: Int?) { state.withLock { $0.cloneDiskGB = gb } }
     var listCallCount: Int { state.withLock { $0.listCalls } }
     var pullCalls: [String] { state.withLock { $0.pullCalls } }
+    var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] { state.withLock { $0.pruneCalls } }
     var runCalls: [String] { state.withLock { $0.runCalls } }
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
+    /// `requireSoftnet` of each `run`, in order (false for the plain `run(name:mounts:)`).
+    var runSoftnetRequired: [Bool] { state.withLock { $0.runSoftnetRequired } }
+    /// The network each `run` asked for, in order.
+    var runNetworks: [TartNetwork] { state.withLock { $0.runNetworks } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
+    /// Those of `stopCalls` that gave the guest no time.
+    var forceStopCalls: [String] { state.withLock { $0.forceStopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
     var rotateCalls: [String] { state.withLock { $0.rotateCalls } }
@@ -250,7 +277,7 @@ final class FakeTart: TartControlling, Sendable {
             }
             state.cloneCalls.append((source, name))
             state.provisionEvents.append("clone:\(name)")
-            state.vms[name] = TartVM(name: name, source: source, status: "running")
+            state.vms[name] = TartVM(name: name, source: source, status: "running", diskGB: state.cloneDiskGB)
         }
         while state.withLock({ $0.parkClones }) {
             // Cancellation ends the clone here: a cancelled provision must not
@@ -260,8 +287,25 @@ final class FakeTart: TartControlling, Sendable {
         }
     }
 
+    func grow(name: String, diskGB: Int) async throws {
+        try state.withLock { state in
+            if let stderr = state.failNext.removeValue(forKey: "grow") {
+                throw TartError.commandFailed(what: "grow", stderr: stderr)
+            }
+            state.growCalls.append((name, diskGB))
+            state.events.append("grow:\(name)")
+            state.provisionEvents.append("grow:\(name)")
+            if let vm = state.vms[name] {
+                state.vms[name] = TartVM(
+                    name: vm.name, source: vm.source, status: vm.status, cpu: vm.cpu, memoryMB: vm.memoryMB,
+                    diskGB: diskGB)
+            }
+        }
+    }
+
     func set(name: String, cpu: Int, memoryMB: Int) async throws {
         try state.withLock { state in
+
             if let stderr = state.failNext.removeValue(forKey: "set") {
                 throw TartError.commandFailed(what: "set", stderr: stderr)
             }
@@ -292,6 +336,10 @@ final class FakeTart: TartControlling, Sendable {
     }
 
     func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, network: .configured)
+    }
+
+    func run(name: String, mounts: [String], network: TartNetwork) async throws {
         try state.withLock { state in
             if let stderr = state.failNext.removeValue(forKey: "run") {
                 throw TartError.commandFailed(what: "run", stderr: stderr)
@@ -300,6 +348,8 @@ final class FakeTart: TartControlling, Sendable {
             state.events.append("run:\(name)")
             state.provisionEvents.append("run:\(name)")
             state.runMounts.append(mounts)
+            state.runSoftnetRequired.append(network != .configured)
+            state.runNetworks.append(network)
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,
@@ -353,6 +403,11 @@ final class FakeTart: TartControlling, Sendable {
         }
     }
 
+    func forceStop(name: String) async throws {
+        state.withLock { $0.forceStopCalls.append(name) }
+        try await stop(name: name)
+    }
+
     func stop(name: String) async throws {
         // Park (one-shot) before acting: the cancellation-during-commit hook.
         let shouldPark = state.withLock { state -> Bool in
@@ -396,6 +451,10 @@ final class FakeTart: TartControlling, Sendable {
             }
             state.pullCalls.append(image)
         }
+    }
+
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {
+        state.withLock { $0.pruneCalls.append((spaceBudgetGB, olderThanDays)) }
     }
 
     func createLinux(name: String) async throws {

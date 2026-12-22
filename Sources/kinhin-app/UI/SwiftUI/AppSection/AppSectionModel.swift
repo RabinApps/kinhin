@@ -41,6 +41,38 @@ final class AppSectionModel {
         launchMode = AppPreferences.launchMode(in: prefs)
         launchAtLogin = AppPreferences.launchAtLogin(in: prefs)
         autoStartFleet = AppPreferences.autoStartFleet(in: prefs)
+        commandLineState = commandLineTool.state()
+    }
+
+    // MARK: - Command line tool
+
+    /// Replaceable so tests work in scratch folders, never the real PATH ones.
+    @ObservationIgnored var commandLineTool = CommandLineTool() {
+        didSet { refreshCommandLineTool() }
+    }
+    private(set) var commandLineState = CommandLineTool.State.notBundled
+    private(set) var commandLineError: String?
+
+    /// Reads the folders again; also clears the last failure.
+    func refreshCommandLineTool() {
+        commandLineError = nil
+        commandLineState = commandLineTool.state()
+    }
+
+    func installCommandLineTool() {
+        var failure: String?
+        do {
+            try commandLineTool.install()
+        } catch CommandLineTool.InstallError.notInstallable {
+            Log.info("app", "command line tool not installed: what is on disk changed")
+        } catch {
+            Log.error("app", "could not install the command line tool: \(error.localizedDescription)")
+            failure = String(
+                localized: "Couldn't create the link: \(error.localizedDescription)", bundle: .l10n,
+                comment: "Settings → Command line tool error; %@ is the reason")
+        }
+        refreshCommandLineTool()
+        commandLineError = failure
     }
 
     // MARK: - Launch
@@ -146,7 +178,10 @@ final class AppSectionModel {
         guard !Task.isCancelled else { return }
         let shell = daemonShell
         do {
-            guard let kinhin = Paths.findExecutable(named: "kinhin") else {
+            let kinhin = BundledCLI.daemonInstaller(
+                bundled: BundledCLI.url, isBundledApp: LaunchAtLoginService.isBundled,
+                search: { Paths.findExecutable(named: "kinhin") })
+            guard let kinhin else {
                 daemonLine = StatusLine(
                     text:
                         String(
@@ -243,15 +278,43 @@ final class AppSectionModel {
     /// A reset is in flight (the button disables).
     private(set) var resetBusy = false
     /// The last thing the reset said (progress, success, failure).
-    private(set) var resetLine = StatusLine(text: "")
+    var resetLine = StatusLine(text: "")
+    /// Settings → Sandbox card: probe, confirmation and progress.
+    @ObservationIgnored let sandboxCard = SandboxCardModel()
 
     /// The card's entry point: pick a scope, then confirm twice. The busy
     /// state is set synchronously (before the Task), so a fast second click
     /// is ignored and observers never see a window where a reset is running
     /// but the card still looks idle.
+    /// On macOS, confirms that the "everything" scope also removes the
+    /// sandbox users. Returns true when the user agrees (or on non-macOS
+    /// where there is nothing to remove).
+    @ObservationIgnored var confirmSandboxForAll: () -> Bool = {
+        #if os(macOS)
+            return AlertKit.confirm(
+                title: String(
+                    localized: "Remove sandbox users too?", bundle: .l10n, comment: "Reset sandbox confirmation title"),
+                message: String(
+                    localized:
+                        "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.",
+                    bundle: .l10n, comment: "Reset sandbox confirmation body"),
+                confirmTitle: String(
+                    localized: "Remove them", bundle: .l10n, comment: "Reset sandbox confirmation button"),
+                style: .warning,
+                destructive: true)
+        #else
+            return true
+        #endif
+    }
+
     func resetClicked() {
         guard !resetBusy else { return }
         guard let scope = chooseResetScope() else { return }
+        // On macOS, the "everything" scope also removes the sandbox users;
+        // confirm that explicitly before proceeding.
+        if scope == .all && !confirmSandboxForAll() {
+            return
+        }
         resetBusy = true
         resetLine = StatusLine(
             text: String(
@@ -298,6 +361,7 @@ final class AppSectionModel {
             // Even with leftovers the reset ran (the config may be gone), so
             // the app still re-bootstraps.
             onResetFinished(scope)
+            if scope == .sandbox || scope == .all { await sandboxCard.refresh() }
         } catch {
             resetLine = StatusLine(
                 text: String(

@@ -13,7 +13,7 @@ extension DoctorReportBuilder {
     static func containerSection(
         config cfg: KinhinConfig?, health: RuntimeHealth?, images: ImageInventory.RuntimeImages?,
         host: HostResources? = nil, registryCache: DoctorReport.RegistryCacheStatus? = nil,
-        install: AppleContainerInstall? = nil
+        install: AppleContainerInstall? = nil, kernel: AppleContainerKernel? = nil
     ) -> DoctorReport.ContainerSection? {
         guard let cfg, let container = cfg.activeContainer else { return nil }
         let verdict = RuntimeSectionVerdict.from(health: health ?? .broken("container health was not probed"))
@@ -52,7 +52,7 @@ extension DoctorReportBuilder {
         }
         return DoctorReport.ContainerSection(
             state: verdict.state, ok: verdict.ok, fix: fix, image: wanted, imageFound: imageFound, pools: pools,
-            registryCache: container.usesDockerCache ? registryCache : nil, install: install
+            registryCache: container.usesDockerCache ? registryCache : nil, install: install, kernel: kernel
         )
     }
 
@@ -60,7 +60,7 @@ extension DoctorReportBuilder {
     /// and prepare-command advice as the container section.
     static func dockerSection(
         config cfg: KinhinConfig?, health: RuntimeHealth?, images: ImageInventory.RuntimeImages?,
-        imageArchitecture imageArch: String?
+        imageArchitecture imageArch: String?, versions: DockerVersions? = nil
     ) -> DoctorReport.DockerSection? {
         guard let cfg, let docker = cfg.activeDocker else { return nil }
         let verdict = RuntimeSectionVerdict.from(health: health ?? .broken("docker health was not probed"))
@@ -81,7 +81,8 @@ extension DoctorReportBuilder {
         return DoctorReport.DockerSection(
             state: verdict.state, ok: verdict.ok, fix: fix, image: wanted, imageFound: imageFound,
             platform: docker.platform.rawValue, imageArchitecture: imageArch,
-            note: docker.platform.isEmulated ? LinuxPlatform.emulationNotice : nil
+            note: docker.platform.isEmulated ? LinuxPlatform.emulationNotice : nil,
+            versions: versions
         )
     }
 
@@ -111,7 +112,38 @@ extension DoctorReportBuilder {
         return DoctorReport.HostSection(
             state: verdict.state, ok: verdict.ok, fix: verdict.fix,
             routes: (config.runtimes?.routes ?? []).filter { $0.runtime == .host }.map(\.pattern),
-            warning: "host routes run repo code directly on this Mac with your privileges, unisolated"
+            warning: hostWarning(config.hostSandboxMode)
         )
+    }
+
+    private static func hostWarning(_ mode: HostSandboxMode) -> String {
+        let base = "host routes run repo code directly on this Mac with your privileges, unisolated"
+        switch mode {
+        case .unisolated: return base
+        case .warn: return base + "; the sandbox becomes the default in the next release (isolation: none opts out)"
+        case .refuse(let scope):
+            return SandboxError.hostRunnersUnsupported(scope).localizedDescription
+        }
+    }
+
+    static func sandboxSection(config: KinhinConfig?, checks: [SandboxRequirements.Check]?)
+        -> DoctorReport.SandboxSection?
+    {
+        guard let config, let checks else { return nil }
+        let ok = checks.allSatisfy(\.ok)
+        var wouldBlock: [String] = []
+        if case .warn = config.hostSandboxMode, config.hostRoutesConfigured { wouldBlock = HostSandboxMode.wouldBlock }
+        return DoctorReport.SandboxSection(
+            ok: ok, required: config.tasks.contains(where: \.runsSandboxed), checks: checks,
+            fix: ok ? nil : SandboxRequirements.installCommand, hostWouldBlock: wouldBlock)
+    }
+
+    static func sandboxUserSection(config: KinhinConfig?, status: SandboxUserStatus?)
+        -> DoctorReport.SandboxUserSection?
+    {
+        guard let status else { return nil }
+        let required = config?.tasks.contains { $0.sandboxAccount == .separate } ?? false
+        guard required || status.installed else { return nil }
+        return DoctorReport.SandboxUserSection(required: required, status: status)
     }
 }

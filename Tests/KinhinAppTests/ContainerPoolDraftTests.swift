@@ -9,7 +9,7 @@ import XCTest
 final class ContainerPoolDraftTests: XCTestCase {
     private let full = ContainerPoolsConfigEditor.Pool(
         name: "big", image: "kinhin-ci-big", baseImage: "debian:12", cpus: 4, memoryGB: 12, labels: ["linux", "big"],
-        fleetLabels: false, minIdle: 1, docker: true, flags: ["--shm-size", "2g", "--env=A B"], max: 2)
+        fleetLabels: false, minIdle: 1, docker: true, flags: ["--shm-size", "2g", "--env=A B"], max: 2, diskGB: 40)
 
     func testAPoolRoundTripsThroughTheFields() {
         let draft = ContainerPoolDraft(pool: full)
@@ -96,6 +96,17 @@ final class ContainerPoolDraftTests: XCTestCase {
         XCTAssertEqual(draft.problem, "Idle runners must be a whole number, 0 or more.")
         draft.minIdle = "0"
         XCTAssertNil(draft.problem)
+    }
+
+    func testTheDefaultMarkIsWrittenWhenTickedAndLeftOutWhenCleared() {
+        var marked = full
+        marked.isDefault = true
+        var draft = ContainerPoolDraft(pool: marked)
+        XCTAssertTrue(draft.isDefault, "the sheet opens on the pool's mark")
+        XCTAssertEqual(draft.pool(keeping: marked).isDefault, true, "ticked: default: true is written")
+        draft.isDefault = false
+        XCTAssertNil(draft.pool(keeping: marked).isDefault, "cleared: the key is left out, not written as false")
+        XCTAssertFalse(ContainerPoolDraft(pool: full).isDefault, "an unmarked pool starts unticked")
     }
 
     func testPlaceholdersShowWhatABlankFieldInherits() {

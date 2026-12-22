@@ -120,7 +120,9 @@ extension SetupStatusComputer {
                     title: "Docker",
                     ok: false,
                     detail: blocked
-                        ?? "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)",
+                        ?? (facts.os == .macOS
+                            ? "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)"
+                            : "jobs on this Linux host run in Docker, which is not installed"),
                     action: blocked == nil ? "install_docker" : nil
                 ))
         case .broken(let why):
@@ -152,7 +154,7 @@ extension SetupStatusComputer {
             } ?? false
         // The image must match docker.platform: a stale arm64 image under
         // a linux/amd64 config (or the reverse) would run the wrong agent.
-        let platform = cfg.docker?.platform ?? .arm64
+        let platform = cfg.docker?.platform ?? .native
         var imageArch = dockerImageArchitecture
         if imageArch == nil, dockerImages == nil, imageFound {
             imageArch = await docker.imageArchitecture(of: wanted)

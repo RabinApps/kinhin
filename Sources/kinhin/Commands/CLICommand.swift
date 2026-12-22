@@ -38,9 +38,13 @@ enum CLICommand: Equatable, Hashable {
     case heal
     case telemetry
     case alerts
+    case task
+    case sandbox
     case support
     case issue
     case version
+    case update
+    case keychainVerify
     case help
     case workflow
     case video
@@ -63,10 +67,12 @@ enum CLICommand: Equatable, Hashable {
         // `toolchains detect` and `workflow test` only read a repo; `video` and `mobile init` only write files into one.
         // None of them needs a config. `workflow route` needs an *existing* config (it refuses with the setup
         // command rather than auto-creating a starter the route couldn't use).
-        if command == .toolchains, args.dropFirst().first == "detect" { return false }
+        if command == .toolchains, ["detect", "inspect"].contains(args.dropFirst().first) { return false }
         if command == .workflow || command == .video || command == .mobile { return false }
+        // Run with sudo: it must not leave a root-owned config in the caller's folders.
+        if command == .sandbox { return false }
         switch command {
-        case .help, .version, .support, .issue, .configInit:
+        case .help, .version, .update, .support, .issue, .configInit, .keychainVerify:
             return false
         case .reset:  // Auto-creating a starter config seconds before deleting it would
             // be absurd (and would print the creation note mid-reset).

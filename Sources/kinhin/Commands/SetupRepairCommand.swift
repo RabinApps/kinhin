@@ -8,9 +8,9 @@ import KinhinKit
 /// This Mac form uses.
 enum SetupRepairCommand {
     static let usage =
-        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] | container | tart"
+        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] [--yes] | container | tart"
 
-    static func run(_ args: [String]) async throws {
+    static func run(_ args: [String], host: HostFacts = .current()) async throws {
         guard args.dropFirst().first == "repair", let target = args.dropFirst(2).first else {
             fail(usage, exit: .usage)
         }
@@ -21,14 +21,18 @@ enum SetupRepairCommand {
         guard let tool = tool(named: target) else { fail(usage, exit: .usage) }
         let method = flag("--method", in: args)
         if let method {
-            let valid = RuntimeInstaller.options(for: tool).map(\.method)
+            let valid = RuntimeInstaller.options(for: tool, host: host).map(\.method)
             guard valid.contains(method) else {
                 fail(
                     "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))",
                     exit: .usage)
             }
         }
-        try await install(tool, method: method)
+        if tool == .docker, host.os == .linux {
+            try repairLinuxDocker(try await LinuxDockerPlan.current(), confirmed: hasFlag("--yes", in: args))
+            return
+        }
+        try await install(tool, method: method, host: host)
     }
 
     static func tool(named name: String) -> InstallableTool? {
@@ -52,14 +56,44 @@ enum SetupRepairCommand {
     ) async throws {
         if isInstalled(tool) {
             output("\(tool.title) is already installed")
+            if tool == .tart {
+                // Softnet is brew-installed and needs macOS 26; on an older Mac, say why and stop.
+                if let reason = HostRequirements.blockingReason(for: .tart, on: host) {
+                    output("Tart is installed, but Softnet can't be set up here: \(reason)")
+                    return
+                }
+                try await ensureSoftnet(shell: shell, brew: brew, output: output)
+            }
             return
         }
         let option = try RuntimeInstaller.option(for: tool, method: method, on: host)
         if case .limited(let reason) = HostRequirements.verdict(for: option, on: host) { warning(reason) }
         output("installing \(option.title): \(option.commandLine)")
+        // Docker Desktop's licence is worth knowing before it is installed.
+        if tool == .docker { output(option.detail) }
         try await RuntimeInstaller.install(
             option, tool: tool, shell: shell, brew: brew, host: host, isInstalled: isInstalled)
-        output("installed \(tool.title). \(option.detail)")
+        output(tool == .docker ? "installed Docker" : "installed \(tool.title). \(option.detail)")
+    }
+
+    /// Softnet is Tart's network isolator for `isolation: strict` (the default),
+    /// so repairing tart ensures Softnet too. A fresh tart install already
+    /// brings it in; this covers a tart that was installed another way. It never
+    /// runs the privileged root step — that needs sudo, so it is only shown.
+    static func ensureSoftnet(
+        shell: ShellRunning, brew: String?,
+        softnetInstalled: () -> Bool = { Paths.findExecutable(named: "softnet", override: nil) != nil },
+        output: (String) -> Void
+    ) async throws {
+        if softnetInstalled() {
+            output(
+                "Softnet is installed. If strict VMs don't start, give it root (one-time): \(TartHealthProbe.softnetRootSetup)"
+            )
+            return
+        }
+        output("installing Softnet: \(TartHealthProbe.softnetInstallCommand)")
+        try await RuntimeInstaller.installSoftnet(shell: shell, brew: brew)
+        output("installed Softnet. Give it root (one-time): \(TartHealthProbe.softnetRootSetup)")
     }
 
     // MARK: - Host agent

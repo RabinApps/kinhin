@@ -78,7 +78,8 @@ final class FleetStatusFormatterTests: XCTestCase {
         status.jobCapacity = 6
         let text = FleetStatusFormatter.report(status)
         XCTAssertTrue(text.contains("queue: 4   desired: 2   capacity cap: 3"), text)
-        XCTAssertTrue(text.contains("job slots: 6 concurrent jobs (VM cap × runners_per_vm)"), text)
+        XCTAssertTrue(
+            text.contains("job slots: 6 concurrent jobs (VM cap × runners_per_vm, where isolation allows it)"), text)
     }
 
     func testQueueByRepoShownWhenDepthPositive() {
@@ -139,6 +140,18 @@ final class FleetStatusFormatterTests: XCTestCase {
         XCTAssertTrue(line.contains("up="), "uptime should always render: \(line)")
     }
 
+    /// A busy VM with no job name must say why, naming its runner, rather than rendering with no job at all.
+    func testBusyVMWithoutAJobShowsTheReason() {
+        var record = makeRecord(phase: .busy)
+        record.unattributedReason = "no in-progress job for runner \(record.id) in the polled repos"
+
+        let text = FleetStatusFormatter.report(FleetStatus(records: [record]))
+        let line = try! XCTUnwrap(text.components(separatedBy: "\n").first { $0.contains(record.id) })
+
+        XCTAssertTrue(line.contains("job unknown: no in-progress job for runner \(record.id)"), line)
+        XCTAssertFalse(line.contains("job="), line)
+    }
+
     func testGithubPlatformOmitsBracket() {
         var record = makeRecord(phase: .ready)
         record.platform = "github"
@@ -178,8 +191,12 @@ final class FleetStatusFormatterTests: XCTestCase {
     func testRateLimitNoteAppearsOnlyWhileSlowedAndNotYetReset() {
         var status = FleetStatus(running: true)
         XCTAssertNil(FleetStatusFormatter.rateLimitNote(status))
-        status.pollSlowdown = "rateLimitLow"
         status.rateLimitResetAt = Date().addingTimeInterval(600)
+        status.pollSlowdown = PollCadence.Slowdown.idle.rawValue
+        XCTAssertNil(FleetStatusFormatter.rateLimitNote(status), "idle is not a budget problem")
+        XCTAssertFalse(FleetStatusFormatter.summary(status).contains("⚠"))
+        XCTAssertFalse(FleetStatusFormatter.report(status).contains("rate limit:"))
+        status.pollSlowdown = PollCadence.Slowdown.apiBudget.rawValue
         let note = FleetStatusFormatter.rateLimitNote(status)
         XCTAssertTrue(note?.contains("polling is slowed until it resets at") == true, "\(String(describing: note))")
         XCTAssertTrue(FleetStatusFormatter.summary(status).contains("⚠"))

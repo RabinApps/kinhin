@@ -8,6 +8,8 @@ extension FleetEngine {
     struct ProjectImageDemand {
         /// Queued tart jobs per image name: a named `images:` entry, or a ready derived project image.
         var byImage: [String: Int] = [:]
+        /// The image of each job counted in `byImage`, by `ForgeJob.queueKey`.
+        var imageOfJob: [String: String] = [:]
         /// Notices for jobs still waiting on a bake, deduplicated.
         var notices: Set<String> = []
     }
@@ -38,6 +40,7 @@ extension FleetEngine {
                 // as the empty string, so demand and supply meet under one key.
                 let key = named.name == routerState.baseImage ? "" : named.name
                 result.byImage[key, default: 0] += 1
+                result.imageOfJob[job.queueKey(account: forge.account)] = key
                 continue
             }
             if !projects.isEmpty { candidates.append(job) }
@@ -54,11 +57,12 @@ extension FleetEngine {
             guard
                 // request throws only CancellationError: stop like a cancelled lookup above.
                 let availability = try? await projectImages.request(
-                    toolchains: toolchains, shareCache: resolution.shareCache)
+                    toolchains: toolchains, cacheRepository: resolution.cacheRepository)
             else { return result }
             switch availability {
             case .ready(let name):
                 result.byImage[name, default: 0] += 1
+                result.imageOfJob[job.queueKey(account: forge.account)] = name
             case .building:
                 let repo = job.repository ?? "a repository"
                 result.notices.insert(
@@ -74,13 +78,18 @@ extension FleetEngine {
     /// The route a record provisions and registers with: the fleet's base
     /// image, or the derived image it was bound to at spawn.
     func route(forRecord id: String) -> RepoRoute {
-        guard let image = store.all.first(where: { $0.id == id })?.image else { return RepoRoute.from(config: config) }
-        guard let record = projectStore.record(named: image) else {
-            return RepoRoute.from(config: config, image: image)
+        guard let stored = store.all.first(where: { $0.id == id }) else { return RepoRoute.from(config: config) }
+        let isolation = Self.policy(of: stored)
+        let ephemeral = isEphemeral(id)
+        let outside = stored.outsideRunner == true
+        guard let image = stored.image, let record = projectStore.record(named: image) else {
+            return RepoRoute.from(
+                config: config, image: stored.image, isolation: isolation, ephemeral: ephemeral, outsideRunner: outside)
         }
+        let cacheScope = record.cacheScope(for: isolation.cache)
         return RepoRoute.from(
-            config: config, image: image, toolchains: record.toolchains.config, cacheMount: record.shareCache,
-            cacheScope: record.shareCache ? record.key : nil)
+            config: config, image: image, toolchains: record.toolchains.config, cacheMount: cacheScope != nil,
+            cacheScope: cacheScope, isolation: isolation, ephemeral: ephemeral, outsideRunner: outside)
     }
 
     /// Daily sweep of derived images beyond `max_project_images` / the age

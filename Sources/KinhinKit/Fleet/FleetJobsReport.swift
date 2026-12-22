@@ -27,10 +27,17 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
         /// Queued only: pinned to run next. Nil (not false) when not pinned, so older readers see no change.
         public var pinned: Bool?
 
+        /// Queued Tart jobs only: the image a new instance for the job clones (the base image's name, or a named or
+        /// derived one). Nil on other runtimes, and from a daemon predating it.
+        public var image: String?
+        /// Queued only: why no configured image can run this pinned job, so no VM is started for it. Nil when it can
+        /// be served (and from a daemon predating it).
+        public var unservable: String?
+
         public init(
             name: String, repo: String? = nil, forge: String, vm: String? = nil, runner: String? = nil,
             enqueuedAt: Date? = nil, startedAt: Date? = nil, position: Int? = nil, id: String? = nil,
-            pool: String? = nil, pinned: Bool? = nil
+            pool: String? = nil, pinned: Bool? = nil, image: String? = nil, unservable: String? = nil
         ) {
             self.name = name
             self.repo = repo
@@ -43,6 +50,8 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
             self.id = id
             self.pool = pool
             self.pinned = pinned
+            self.image = image
+            self.unservable = unservable
         }
     }
 

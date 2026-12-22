@@ -38,6 +38,7 @@ final class RuntimesBudgetTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-budget-\(UUID().uuidString).yaml")
     }
@@ -50,6 +51,7 @@ final class RuntimesBudgetTests: XCTestCase {
     private func makeModel() -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.hostSnapshot = { [host] in host }
         return model
     }

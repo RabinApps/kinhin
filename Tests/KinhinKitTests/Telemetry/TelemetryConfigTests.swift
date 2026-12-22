@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TelemetryConfigTests: XCTestCase {
     private let accounts = """
@@ -12,7 +13,7 @@ final class TelemetryConfigTests: XCTestCase {
         """
 
     func testOffByDefault() throws {
-        let config = try ConfigLoader.parse(accounts)
+        let config = try ConfigLoader.parse(accounts, host: .macOS())
         XCTAssertEqual(config.telemetry, .default)
         XCTAssertFalse(config.telemetry.enabled)
         XCTAssertNil(config.telemetry.prometheusListen)
@@ -33,7 +34,7 @@ final class TelemetryConfigTests: XCTestCase {
                     deployment.environment: lab
                   prometheus_listen: 127.0.0.1:9464
                   log_format: json
-                """)
+                """, host: .macOS())
         let telemetry = config.telemetry
         XCTAssertTrue(telemetry.enabled)
         XCTAssertEqual(telemetry.endpoint, "https://collector.example.com:4317")
@@ -59,7 +60,11 @@ final class TelemetryConfigTests: XCTestCase {
             ("signals: [traces]\n  prometheus_listen: 9464", "telemetry.prometheus_listen"),
         ]
         for (body, key) in cases {
-            XCTAssertThrowsError(try ConfigLoader.parse(accounts + "telemetry:\n  \(body)\n"), body) { error in
+            XCTAssertThrowsError(
+                try ConfigLoader.parse(
+                    accounts + "telemetry:\n  \(body)\n",
+                    host: .macOS()), body
+            ) { error in
                 XCTAssertTrue("\(error.localizedDescription)".contains(key), "\(body): \(error.localizedDescription)")
             }
         }
@@ -68,7 +73,7 @@ final class TelemetryConfigTests: XCTestCase {
     func testServiceIdentityCannotBeSetByConfig() {
         for key in ["service.name", "service.version", "telemetry.sdk.language"] {
             XCTAssertThrowsError(
-                try ConfigLoader.parse(accounts + "telemetry:\n  resource_attributes:\n    \(key): x\n")
+                try ConfigLoader.parse(accounts + "telemetry:\n  resource_attributes:\n    \(key): x\n", host: .macOS())
             ) { error in
                 XCTAssertTrue("\(error.localizedDescription)".contains(key), error.localizedDescription)
             }
@@ -76,7 +81,11 @@ final class TelemetryConfigTests: XCTestCase {
     }
 
     func testUnknownKeyIsReported() {
-        XCTAssertThrowsError(try ConfigLoader.parse(accounts + "telemetry:\n  enable: true\n")) { error in
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  enable: true\n",
+                host: .macOS())
+        ) { error in
             XCTAssertTrue("\(error.localizedDescription)".contains("telemetry.enable"))
         }
     }
@@ -91,13 +100,13 @@ final class TelemetryConfigTests: XCTestCase {
     }
 
     func testTemplateDocumentsTelemetryAndStillParses() throws {
-        XCTAssertTrue(ConfigLoader.template().contains("telemetry:"))
-        XCTAssertFalse(try ConfigLoader.parse(ConfigLoader.template()).telemetry.enabled)
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("telemetry:"))
+        XCTAssertFalse(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).telemetry.enabled)
     }
 
     func testTelemetryChangeDoesNotRequireAnEngineRebuild() throws {
-        let old = try ConfigLoader.parse(accounts)
-        let new = try ConfigLoader.parse(accounts + "telemetry:\n  enabled: true\n")
+        let old = try ConfigLoader.parse(accounts, host: .macOS())
+        let new = try ConfigLoader.parse(accounts + "telemetry:\n  enabled: true\n", host: .macOS())
         XCTAssertFalse(FleetEngine.restartRequired(from: old, to: new))
     }
 }
@@ -107,26 +116,48 @@ final class TelemetryConfigKeyTests: XCTestCase {
 
     func testExportIntervalSecondsIsTheKeyAndExportIntervalIsAnAlias() throws {
         XCTAssertEqual(
-            try ConfigLoader.parse(accounts + "telemetry:\n  export_interval_seconds: 30\n").telemetry
+            try ConfigLoader.parse(accounts + "telemetry:\n  export_interval_seconds: 30\n", host: .macOS()).telemetry
                 .exportIntervalSeconds, 30)
         XCTAssertEqual(
-            try ConfigLoader.parse(accounts + "telemetry:\n  export_interval: 45\n").telemetry.exportIntervalSeconds, 45
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  export_interval: 45\n",
+                host: .macOS()
+            ).telemetry.exportIntervalSeconds, 45
         )
         XCTAssertEqual(
-            try ConfigLoader.parse(accounts + "telemetry:\n  export_interval: 20\n  export_interval_seconds: 20\n")
-                .telemetry.exportIntervalSeconds, 20)
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  export_interval: 20\n  export_interval_seconds: 20\n",
+                host: .macOS()
+            )
+            .telemetry.exportIntervalSeconds, 20)
         XCTAssertThrowsError(
-            try ConfigLoader.parse(accounts + "telemetry:\n  export_interval: 20\n  export_interval_seconds: 30\n"))
-        XCTAssertThrowsError(try ConfigLoader.parse(accounts + "telemetry:\n  export_interval_seconds: 0\n")) {
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  export_interval: 20\n  export_interval_seconds: 30\n",
+                host: .macOS()))
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  export_interval_seconds: 0\n",
+                host: .macOS())
+        ) {
             XCTAssertTrue("\($0.localizedDescription)".contains("export_interval_seconds"))
         }
     }
 
     func testJobAttributesParseAndValidate() throws {
-        XCTAssertTrue(try ConfigLoader.parse(accounts).telemetry.jobAttributes.isEmpty, "off by default")
-        let config = try ConfigLoader.parse(accounts + "telemetry:\n  job_attributes: [repository, workflow]\n")
+        XCTAssertTrue(
+            try ConfigLoader.parse(
+                accounts,
+                host: .macOS()
+            ).telemetry.jobAttributes.isEmpty, "off by default")
+        let config = try ConfigLoader.parse(
+            accounts + "telemetry:\n  job_attributes: [repository, workflow]\n",
+            host: .macOS())
         XCTAssertEqual(config.telemetry.jobAttributes, [.repository, .workflow])
-        XCTAssertThrowsError(try ConfigLoader.parse(accounts + "telemetry:\n  job_attributes: [branch]\n")) {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                accounts + "telemetry:\n  job_attributes: [branch]\n",
+                host: .macOS())
+        ) {
             XCTAssertTrue("\($0.localizedDescription)".contains("telemetry.job_attributes"))
         }
         let settings = TelemetryResolver.resolve(

@@ -26,7 +26,7 @@ final class ConfigValidateTests: XCTestCase {
         labels: [self-hosted, macos]
         """.write(to: configURL, atomically: true, encoding: .utf8)
         let before = try Data(contentsOf: configURL)
-        let summary = try ConfigCommands.validate(configURL: configURL)
+        let summary = try ConfigCommands.validate(configURL: configURL, host: .macOS())
         XCTAssertTrue(summary.contains("config OK"), summary)
         XCTAssertTrue(summary.contains("github (github, acme/widgets)"), summary)
         XCTAssertEqual(try Data(contentsOf: configURL), before)
@@ -34,15 +34,15 @@ final class ConfigValidateTests: XCTestCase {
 
     func testInvalidConfigThrowsTheLoadersError() throws {
         try "poll_interval: 1\n".write(to: configURL, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL)) { error in
+        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL, host: .macOS())) { error in
             XCTAssertTrue(error is ConfigError, "\(error)")
         }
     }
 
     func testMissingFileAndStarterTemplateAreErrors() throws {
-        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL))
+        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL, host: .macOS()))
         try ConfigCommands.configInit([], configURL: configURL)
-        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL)) { error in
+        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL, host: .macOS())) { error in
             XCTAssertTrue("\(error.localizedDescription)".contains("no accounts"), "\(error)")
         }
     }
@@ -61,7 +61,7 @@ final class ConfigValidateTests: XCTestCase {
             - pattern: acme/widgets
               runtime: tart
         """.write(to: configURL, atomically: true, encoding: .utf8)
-        let document = ConfigCommands.validationDocument(configURL: configURL)
+        let document = ConfigCommands.validationDocument(configURL: configURL, host: .macOS())
         XCTAssertEqual(
             document,
             .init(
@@ -80,23 +80,24 @@ final class ConfigValidateTests: XCTestCase {
 
             """
         try accounts.write(to: configURL, atomically: true, encoding: .utf8)
-        let notes = try XCTUnwrap(ConfigCommands.validationDocument(configURL: configURL).notes)
+        let notes = try XCTUnwrap(ConfigCommands.validationDocument(configURL: configURL, host: .macOS()).notes)
         XCTAssertEqual(notes.count, 1)
         XCTAssertTrue(notes[0].contains("'tahoe-base'"), notes[0])
 
         try (accounts + "image: tahoe-base\n").write(to: configURL, atomically: true, encoding: .utf8)
         XCTAssertNil(
-            ConfigCommands.validationDocument(configURL: configURL).notes, "no key when there is nothing to say")
+            ConfigCommands.validationDocument(configURL: configURL, host: .macOS()).notes,
+            "no key when there is nothing to say")
     }
 
     func testValidationDocumentReportsFailuresInsteadOfThrowing() throws {
         try "poll_interval: 1\n".write(to: configURL, atomically: true, encoding: .utf8)
-        let document = ConfigCommands.validationDocument(configURL: configURL)
+        let document = ConfigCommands.validationDocument(configURL: configURL, host: .macOS())
         XCTAssertFalse(document.valid)
         XCTAssertFalse(document.error?.isEmpty ?? true, "the failure must say why")
         XCTAssertTrue(document.accounts.isEmpty)
         // The prose path classifies the same failure as a config error (exit 3).
-        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL)) { error in
+        XCTAssertThrowsError(try ConfigCommands.validate(configURL: configURL, host: .macOS())) { error in
             XCTAssertTrue(error is ConfigError, "\(error)")
         }
     }
@@ -106,7 +107,7 @@ final class ConfigValidateTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let object = try JSONSerialization.jsonObject(
-            with: try encoder.encode(ConfigCommands.validationDocument(configURL: configURL)))
+            with: try encoder.encode(ConfigCommands.validationDocument(configURL: configURL, host: .macOS())))
         let document = try XCTUnwrap(object as? [String: Any])
         XCTAssertEqual(document["valid"] as? Bool, false)
         XCTAssertEqual(document["path"] as? String, configURL.path)
@@ -124,10 +125,10 @@ final class ConfigValidateTests: XCTestCase {
             forge: github
             scope: "acme/widgets"
         """.write(to: configURL, atomically: true, encoding: .utf8)
-        let prose = try captureStdout { try ConfigCommands.runValidate([configURL.path]) }
+        let prose = try captureStdout { try ConfigCommands.runValidate([configURL.path], host: .macOS()) }
         XCTAssertTrue(prose.contains("config OK: \(configURL.path)"), prose)
 
-        let json = try captureStdout { try ConfigCommands.runValidate([configURL.path, "--json"]) }
+        let json = try captureStdout { try ConfigCommands.runValidate([configURL.path, "--json"], host: .macOS()) }
         let document = try JSONDecoder().decode(ConfigCommands.ValidationDocument.self, from: Data(json.utf8))
         XCTAssertTrue(document.valid, "\(document.error ?? "no error")")
         XCTAssertEqual(document.path, configURL.path)
@@ -150,7 +151,7 @@ final class ConfigValidateTests: XCTestCase {
             forge: github
             scope: "acme/widgets"
         """.write(to: dashFile, atomically: true, encoding: .utf8)
-        let prose = try captureStdout { try ConfigCommands.runValidate(["--", dashFile.path]) }
+        let prose = try captureStdout { try ConfigCommands.runValidate(["--", dashFile.path], host: .macOS()) }
         XCTAssertTrue(prose.contains("config OK: \(dashFile.path)"), prose)
 
         // The separator's tokens keep their shape: the parser returns the
@@ -167,7 +168,7 @@ final class ConfigValidateTests: XCTestCase {
 
         // More than one FILE operand is a usage error, not a silent pick of
         // the first.
-        XCTAssertThrowsError(try ConfigCommands.runValidate([configURL.path, dashFile.path])) { error in
+        XCTAssertThrowsError(try ConfigCommands.runValidate([configURL.path, dashFile.path], host: .macOS())) { error in
             guard let cliError = error as? CLIError else {
                 return XCTFail("wrong error: \(error)")
             }
@@ -178,7 +179,7 @@ final class ConfigValidateTests: XCTestCase {
 
     func testRunValidateStillThrowsTheLoadersErrorForAnInvalidPositionalFile() throws {
         try "poll_interval: 1\n".write(to: configURL, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try ConfigCommands.runValidate([configURL.path])) { error in
+        XCTAssertThrowsError(try ConfigCommands.runValidate([configURL.path], host: .macOS())) { error in
             XCTAssertTrue(error is ConfigError, "\(error)")
         }
         // The --json path exits 3 (by design: the same exit code as the default file's), so
@@ -198,17 +199,17 @@ final class ConfigValidateTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "no write handle on \(file.path)"])
         }
         let fd = FileHandle.standardOutput.fileDescriptor
-        let saved = Darwin.dup(fd)
-        Darwin.fflush(stdout)
-        Darwin.dup2(out.fileDescriptor, fd)
+        let saved = dup(fd)
+        fflush(nil)
+        dup2(out.fileDescriptor, fd)
         defer {
-            Darwin.fflush(stdout)
-            Darwin.dup2(saved, fd)
-            Darwin.close(saved)
+            fflush(nil)
+            dup2(saved, fd)
+            close(saved)
             try? out.close()
         }
         try body()
-        Darwin.fflush(stdout)
+        fflush(nil)
         return try String(contentsOf: file, encoding: .utf8)
     }
 }

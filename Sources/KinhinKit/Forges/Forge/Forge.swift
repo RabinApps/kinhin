@@ -89,7 +89,9 @@ public enum ForgeExitSemantics: Sendable {
     /// the instance goes once every runner has come and gone.
     case deregisters
     /// Runner daemons stay registered (Gitea family): "busy, then idle for a
-    /// grace period" is the job-done signal.
+    /// grace period" is the job-done signal. A `strict` Gitea/Forgejo runner is
+    /// removed by a server that supports it (`removesOneJobRunners`), which ends
+    /// the watch too.
     case idleGrace
 }
 
@@ -114,9 +116,25 @@ public protocol Forge: Sendable {
     var registration: ForgeRegistration { get }
     /// How the engine detects that an ephemeral instance is finished.
     var exitSemantics: ForgeExitSemantics { get }
+    /// Whether the server removes a `strict` instance's runner once its one job ends, so a registered runner that is
+    /// gone from the list has finished, even if no poll ever saw it online. Only for `.idleGrace` forges.
+    var removesOneJobRunners: Bool { get }
+
+    /// False when the server cannot hold a `strict` runner to one job, so `strict` starts none for this account; nil
+    /// when the forge always can, or nobody knows yet.
+    var runnersLimitedToOneJob: Bool? { get }
+    /// Whether the server's release decides that (Gitea, Forgejo): such a forge's nil means its release was not read, and
+    /// `strict` then treats it as a server that cannot (`FleetEngine.oneJobUnconfirmed`).
+    var oneJobDependsOnRelease: Bool { get }
+    /// A registration showed that the server cannot.
+    func markRunnersNotLimitedToOneJob()
     /// Whether queued jobs carry a useful per-repo breakdown (org/group
     /// scopes; a single-repo scope's breakdown would carry no information).
     var attributesByRepo: Bool { get }
+    /// Whether a runner registered here can be handed the jobs of more than one repository, as the server resolved the
+    /// scope. Such an account gets no host runner (`FleetEngine.refusesHost`). The default asks the scope's grammar; a
+    /// forge whose grammar cannot tell (GitLab) overrides it.
+    var coversManyRepositories: Bool { get }
 
     /// The URL the in-VM bootstrap uses to register (GitHub: configure URL;
     /// Gitea: instance URL).
@@ -147,6 +165,13 @@ public protocol Forge: Sendable {
     /// listener's `JobCompleted`). A short job can start and end between two runner-list reads, so
     /// the list alone never shows the runner; this is the evidence it ran. Empty by default.
     func runnersReportedFinished(_ names: [String]) async -> Set<String>
+    /// For an instance that serves exactly one job (`isolation: strict`): closes `runners`, which are its own, to
+    /// further jobs and removes the ones whose job is done, returning the removed ids. For forges whose runner stays
+    /// registered after its job when the job can read its credential. Empty by default.
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String>
+    /// Whether the server refuses to remove a runner that has a job, including one its runner list does not show as
+    /// busy yet. Removing the runner is then the only sure sign that it is idle. False by default.
+    var refusesToRemoveBusyRunners: Bool { get }
     func deleteRunner(id: String) async throws
     /// Jobs waiting for a runner (per-repo attribution when the API gives it).
     func queuedJobs() async throws -> [ForgeJob]
@@ -165,6 +190,9 @@ public protocol Forge: Sendable {
     /// What the forge says the job described by `correlation` did, once it has finished: the verdict, its own
     /// times and its steps. Nil when the forge cannot say. Read once per job, for telemetry only.
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome?
+    /// The same, for the job that ran on the VM `vmID`, for a forge that gives no job identifier to correlate with
+    /// (a runner that was never attributed). The forge matches by the runner the VM registered under. Nil by default.
+    func jobOutcome(forVM vmID: String) async throws -> JobOutcome?
     /// The output of `step` of `job` (the whole job when `step` is nil) as the
     /// forge has it so far, or nil when the forge can't provide it. `job` and
     /// `step` come from this forge's own `pipelineDetail`.
@@ -192,6 +220,11 @@ public protocol ForgeWithQueuedJobs: Forge {
 }
 
 extension Forge {
+    var removesOneJobRunners: Bool { false }
+    var runnersLimitedToOneJob: Bool? { nil }
+    var oneJobDependsOnRelease: Bool { false }
+    func markRunnersNotLimitedToOneJob() {}
+
     func mintRegistrationTokenExpiring() async throws -> (token: String, expiresAt: Date?) {
         (try await mintRegistrationToken(), nil)
     }
@@ -200,11 +233,17 @@ extension Forge {
 
     func runnersReportedFinished(_ names: [String]) async -> Set<String> { [] }
 
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> { [] }
+
+    var refusesToRemoveBusyRunners: Bool { false }
+
     func freshRunners() async throws -> [ForgeRunner] { try await runners() }
 
     public func pipelineDetail(runnerName: String, repository: String?) async throws -> PipelineDetail? { nil }
 
     public func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? { nil }
+
+    public func jobOutcome(forVM vmID: String) async throws -> JobOutcome? { nil }
 
     public func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? { nil }
 
@@ -226,6 +265,8 @@ extension Forge {
 
     /// Org scopes have no slash; "owner/name" is one repository.
     public var attributesByRepo: Bool { !scope.contains("/") }
+
+    public var coversManyRepositories: Bool { !id.descriptor.isSingleRepositoryScope(scope) }
 
     public var rateLimit: ForgeRateLimit? { nil }
 

@@ -4,7 +4,7 @@
 ```text
 kinhin — autoscaling CI runners on your Mac.
 Tart VMs run macOS jobs; apple/container, Docker or Tart Linux VMs run Linux jobs.
-Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo (Buildkite, Azure, Bitbucket experimental).
+Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo, Azure, Buildkite, Bitbucket.
 
 USAGE:
     kinhin                                  Setup status and the next step
@@ -16,12 +16,13 @@ SETUP:
     config validate [FILE]                  Check the config without starting anything
     config reload                           Make the running daemon re-read the config
     config migrate                          Translate removed config keys to the current schema
-    config export [FILE]                    Write the config for another Mac (no tokens)
-    config import FILE                      Use a config exported on another Mac
+    config export [FILE]                    Write the config for another machine (no tokens)
+    config import FILE                      Use a config exported on another machine
     auth set                                Store (or replace) a token in the Keychain
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored
     auth remove NAME                        Remove an account and delete its token
+    auth repair                             Restore this build's access to the Keychain tokens
     auth status                             Check that stored tokens exist and work
     auth clear                              Remove a stored token
     doctor                                  Check prerequisites and the computed capacity
@@ -44,7 +45,10 @@ IMAGES AND TOOLCHAINS:
     image update                            Check images for a newer version, or rebuild them
     image rollback                          Rebuild an image from its previous digest
     toolchains                              Toolchain catalog, project selections and cache state
+    toolchains add <id[@version]>...        Add tools to an image and its running instances, no
+                                            rebake
     toolchains detect [path]                Scan a checkout for the toolchains it needs
+    toolchains inspect                      Scan the repos the projects: config selects
     toolchains list-images                  Derived per-project images: size and last used
     toolchains prune                        Expire stale cache entries and unused derived images
     toolchains helper                       Print the per-job kinhin-toolchain helper script
@@ -52,9 +56,10 @@ IMAGES AND TOOLCHAINS:
     mobile init [DIR]                       Add fastlane lanes and the CI release workflow
 
 RUNNING:
-    start                                   Start the fleet in this terminal (Ctrl-C to stop)
+    start                                   Start the daemon's fleet, or run one in this terminal
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
+    daemon restart                          Restart the installed daemon, draining first
     daemon uninstall                        Stop and remove the LaunchAgent
     status                                  Show fleet status (attaches to the daemon)
     pause                                   Hold the fleet: no new runners start
@@ -73,6 +78,28 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
+    sandbox setup                           Install or update the sandbox users and tools (run with
+                                            sudo)
+    sandbox install                         Create or update the sandbox users (run with sudo)
+    sandbox uninstall                       Remove what install created (run with sudo)
+    sandbox status                          Whether the sandbox users are usable
+    sandbox allow-own-user                  Let tasks run in the sandbox as your own user (run with
+                                            sudo)
+    sandbox refuse-own-user                 Refuse tasks sandboxed as your own user again (run with
+                                            sudo)
+    task add NAME                           Add a task to the config
+    task analyze PATH                       Suggest a task from a file or folder
+    task check NAME|PATH                    Run a task once and report the tools it needs
+    task list                               Tasks, their schedules and last runs
+    task run NAME                           Run a task now
+    task logs NAME                          The log of a task's latest (or chosen) run
+    task history [NAME]                     Recent runs of a task (or of every task)
+    task enable NAME                        Resume a task's schedule
+    task disable NAME                       Pause a task's schedule (keeps its history)
+    task set-secret ITEM                    Store a task secret in the Keychain
+    task secrets list|delete ITEM|check ITEM|rotate ITEM
+                                            List, check, rotate or delete stored task secrets (names
+                                            only)
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything
@@ -88,8 +115,7 @@ OTHER:
     video validate [name]                   Check a video's config without rendering it
     video theme list                        List the built-in themes and yours
     video theme new <name>                  Write a starter theme file
-    video record <app or title>             Record one app window as a clip, without the mouse
-                                            pointer
+    video record <app or title>             Record one app window as a clip, no pointer
     video music search <words>              Search openly licensed music
     video music preview <number|id>         Listen to a search result
     video music add <number|id|name>        Download a track into the repository and use it
@@ -97,6 +123,7 @@ OTHER:
     support                                 Show ways to donate or sponsor kinhin
     issue                                   Submit an issue on GitHub
     mcp                                     Serve MCP over stdio for AI agents
+    update                                  Update kinhin itself to the latest release
     version                                 Print the version
     help [command]                          Show this help, or `help <command>` for one command
 
@@ -124,23 +151,5 @@ Scripts can branch on the exit code.
 
 ## How scaling works
 
-Every `poll_interval` seconds the engine:
+The poll loop, routing, desired instance counts and idle scale-down are described in the [scaling guide](/guide/scaling). Your PAT lives in the login Keychain.
 
-1. Cleans up any failed instances from the previous pass.
-2. Asks each forge for queued jobs on its scope and filters them by `labels`.
-3. **Routes** each job to a runtime — workflow route → repo route → `runs-on:` label → default —
-   and buckets the demand per pool.
-4. Computes the desired instance count **per pool**:
-   `desired = clamp(ceil(pool_queue / runners_per_vm), min_runners, pool_cap)`.
-5. Spawns instances up to `desired` (linked clone → boot → SSH → register `runners_per_vm`
-   runners → `run.sh`) — Tart VMs for macOS and Tart-Linux pools, containers for the container
-   Linux pools (see [Runtimes & routing](/guide/runtimes#choosing-a-linux-runtime)).
-6. Deletes idle instances when `desired` drops (scale to zero by default).
-
-Runners register `--ephemeral`, so the forge removes the registration as soon as the job
-finishes; kinhin then deletes the VM. If the engine crashes or restarts it reconciles
-`tart list` against its persisted state, adopts orphaned VMs, and drops records whose VMs
-vanished.
-
-Registration tokens are short-lived (1 h); kinhin caches and refreshes them automatically.
-Your PAT lives in the login Keychain.

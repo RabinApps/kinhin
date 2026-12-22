@@ -13,11 +13,11 @@ How kinhin talks to GitHub Actions, and how that compares with GitHub's current 
 | Scope       | `owner/name` (one repository) or an org name. `actionsBase` is `/repos/{scope}/actions` or `/orgs/{scope}/actions`.                                                                                                                                                                                   |
 | `instance`  | Optional. github.com when absent (the default); a GHES base URL (`https://github.example.com`) or a GHEC data-residency host (`https://acme.ghe.com`) otherwise.                                                                                                                                      |
 | Source      | `Sources/KinhinKit/Forges/GitHubClient.swift`, `GitHubClient+Runs.swift`, `GitHubForge.swift`, `GitHubModels.swift`                                                                                                                                                                                   |
-| Live-tested | Yes. This is the only forge exercised against the real service.                                                                                                                                                                                                                                       |
+| Live-tested | By hand, against github.com. Its [end-to-end](../e2e-testing.md) lane is not run yet.                                                                                                                                                                                                                 |
 
 ## Auth
 
-`Authorization: Bearer <PAT>` (`GitHubClient.swift:163`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
+`Authorization: Bearer <PAT>` (`GitHubClient.swift:187`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
 
 | Token        | Repository scope                                                        | Organization scope                                                                                    |
 | ------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -30,8 +30,8 @@ GitHub's docs agree: runner endpoints need repository `admin` or organization `a
 
 |                        | We send                                                                                                                                                                                                             | GitHub documents (verified 2026-10-01)                                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base                   | `https://api.github.com` when `instance` is absent. With an enterprise `instance`, the client derives `apiBase` from the host: `https://api.<host>` for `*.ghe.com`, or `https://<host>/api/v3` for any other host. | `https://api.github.com`; GHES uses `{protocol}://{hostname}/api/v3` and GHEC data residency uses `{protocol}://api.SUB.ghe.com`.            |
-| `X-GitHub-Api-Version` | `2022-11-28` (`GitHubCredentials.swift:104`)                                                                                                                                                                             | Two supported versions: `2022-11-28` (supported until 2028-03-10) and `2026-03-10` (no end date). An absent header defaults to `2022-11-28`. |
+| Base                   | `https://api.github.com` when `instance` is absent. With an enterprise `instance`, the client derives `apiBase` from the host: `https://api.<host>` for `*.ghe.com`, or `https://<host>/api/v3` for any other host, keeping its port. Only a loopback `instance` may use `http`. | `https://api.github.com`; GHES uses `{protocol}://{hostname}/api/v3` and GHEC data residency uses `{protocol}://api.SUB.ghe.com`.            |
+| `X-GitHub-Api-Version` | `2022-11-28` (`GitHubCredentials.swift:117`)                                                                                                                                                                             | Two supported versions: `2022-11-28` (supported until 2028-03-10) and `2026-03-10` (no end date). An absent header defaults to `2022-11-28`. |
 | `Accept`               | `application/vnd.github+json`                                                                                                                                                                                       | Same                                                                                                                                         |
 
 GitHub supports each version for 24 months after the next one ships, signals retirement with `Deprecation` and `Sunset` headers, and answers `410 Gone` once a version is retired.
@@ -42,14 +42,14 @@ GitHub supports each version for 24 months after the next one ships, signals ret
 
 | Method | Path                                                                                           | Purpose                                                        | Code                              |
 | ------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------- |
-| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:249`          |
-| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:327`          |
-| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:359`          |
+| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:187`          |
+| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:344`          |
+| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:284`          |
 | GET    | `/repos/{repo}/actions/runs?status=queued\|in_progress&per_page=100&page=N`                    | Demand and running jobs (repo scope; org scope per repository) | `GitHubClient+Runs.swift`         |
 | GET    | `/orgs/{org}/actions/runs`                                                                     | Not used (undocumented)                                        | none                              |
-| GET    | `/repos/{repo}/actions/runs/{id}/jobs?per_page=100` (org mode: `{actionsBase}/runs/{id}/jobs`) | Job labels for matching                                        | `GitHubClient+Runs.swift:152,154` |
-| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:280`          |
-| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:285,267`      |
+| GET    | `/repos/{repo}/actions/runs/{id}/jobs?per_page=100` (org mode: `{actionsBase}/runs/{id}/jobs`) | Job labels for matching                                        | `GitHubClient+Runs.swift:166,168` |
+| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:300`          |
+| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:305,273`      |
 
 ## Enterprise instance
 
@@ -110,7 +110,7 @@ Implementation notes:
 - Admin exchange goes through `POST /actions/runner-registration` and returns an Actions-service URL plus a JWT.
 - Scale-set and runner-group state is managed under `api-version=6.0-preview`.
 - Demand comes from a long-poll message session plus scale-set statistics, not from `GET .../workflow-runs`.
-- Runner registration uses `POST .../generatejitconfig` and the in-VM `config.sh --jitconfig` path.
+- Runner registration uses `POST .../generatejitconfig`. The runner is already registered, so `config.sh` never runs: the encoded config goes to an owner-only `.kinhin-jitconfig`, and `run.sh` starts with it in `ACTIONS_RUNNER_INPUT_JITCONFIG` (`jitConfigFileRunBody`), never in its arguments.
 - The listener service, client, and JIT adapter live in `Sources/KinhinKit/Fleet/` and `Sources/KinhinKit/Forges/` (see [architecture](https://github.com/RabinApps/kinhin/blob/main/docs/architecture.md) for the layout).
 
 Caveat: because the message API is still preview and not in GitHub's published OpenAPI descriptions, the endpoint set and versioning should be re-verified when GitHub updates the API.
@@ -133,22 +133,12 @@ it in GitHub before attaching`, repeated every few seconds as `statistics poll f
   locally against the full group list, so `default` never matches `Default`, no scale set is
   ever created, and the listener keeps retrying with the same message.
 
-Name the group yourself, spelled byte-for-byte as GitHub spells it:
-
-```yaml
-accounts:
-  - name: github
-    forge: github
-    scope: your-org
-    scale_set:
-      name: kinhin
-      runner_group: "Default" # case-sensitive; GitHub's built-in group is "Default"
-```
+Name the group yourself, spelled byte-for-byte as GitHub spells it (see the `runner_group` example above).
 
 Read the spelling off your org's runner-groups page
 (<https://github.com/organizations/OWNER/settings/actions/runner-groups>) — `default`, `Default`
 and `DEFAULT` are three different answers to kinhin. Creating an _additional_ runner group needs
-the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it isthe right target for a first scale set.
+the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it is the right target for a first scale set.
 
 `scale_set:` is account-level config, so a fleet that is already running picks the change up only
 when the engine is rebuilt — restart the app (or the daemon) after editing it. (Routing, budget
@@ -156,16 +146,24 @@ and label edits are the ones that apply live; everything else waits for a rebuil
 
 #### `cd: /Users/admin/actions-runner-N: No such file or directory`
 
-`bash: line …: cd: …` in the in-VM registration script: the image has no per-runner directory for
-the slot the fleet is asking for, which is a `runners_per_vm` bake/fleet mismatch. Scale-set mode
-uses the same baked image as classic mode, so bake with the density you run (or run the density
-you baked with) and re-run `kinhin image prepare`.
+`bash: line …: cd: …` in the in-VM registration script. On a VM, only older builds print this. They registered several runners
+in `~/actions-runner-N` and could `cd` there before the directory existed. The current build has no fallback to that
+layout: a VM with several runners always registers each one in `/opt/actions-runner-N`, which the registration script
+creates by copying the baked `~/actions-runner` and hands to that runner's user. Update kinhin.
+
+On the current build, a missing or unreadable template shows up instead as a `cp: …actions-runner/.: No such file or
+directory` error, or as a failure from `config.sh` or `run.sh` in `/opt/actions-runner-N`. A scale-set runner on a Tart
+VM with several runners downloads the runner when the template is missing. A single-runner scale-set VM, a classic
+runner and a scale-set runner in a container do not: a missing template stops registration. Check
+that the base image has the runner in `~/actions-runner` (`/opt/actions-runner` in a container image), and re-run
+`kinhin image prepare` if it does not.
 
 #### `could not pin the guest's SSH host key … connecting without host key verification`
 
 A boot/SSH reachability issue, not a registration-material issue — see
 [Known limits](../security.md#known-limits). Establish that one VM can boot and register before
-scaling it.
+scaling it. The warning is logged for every VM kinhin could not verify. It suggests
+`tart_softnet: true` only for a VM that booted without Softnet.
 
 #### A job stays queued with no `[scaleset]` error
 
@@ -234,12 +232,14 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:168,184`).
+- A single-runner guest (and host mode) starts the runner with `config.sh --url --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:174,204`). The token is in `config.sh`'s environment (`ACTIONS_RUNNER_INPUT_TOKEN`, set for that one command by `githubConfigCommand`), not its arguments.
+- A guest with several runners registers each as its own user (`isolatedGitHubRegistrationBody` in `RunnerBootstrap+RunnerUserRegistration.swift`). The token goes to an owner-only file in the runner's directory; the runner user's shell reads it into `ACTIONS_RUNNER_INPUT_TOKEN`, runs `config.sh --url --labels --name --unattended --replace --ephemeral --work` with no `--token`, and deletes the file. Every runner registers before any `run.sh` starts.
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 
 ## Demand and label matching
 
-- `queuedJobs(matching:)` and `runningJobs(matching:)` count a job only when the fleet's labels are a subset of `job.labels` and `status` is `queued` or `in_progress`.
+- Queued demand counts a job only when the fleet's labels are a subset of `job.labels` and `status` is `queued`.
+- Running jobs are not filtered by labels: every `in_progress` job is read, and the ones whose `runner_name` maps to one of the fleet's VMs are attributed to it.
 - A running job maps back to a VM through `runner_name`.
 - The client reads workflow _runs_ first (`status=queued` and `status=in_progress`), then each run's jobs. It reads at most 50 runs per poll (`maxRunsPerPoll`).
 

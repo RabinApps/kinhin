@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The CLI's entry to alert delivery: a one-off test message through the configured webhooks.
 public enum AlertDelivery {
     /// Sends a synthetic `test` alert to the webhooks of `alerts` (only `name` when given) and returns one line per

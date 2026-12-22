@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class AlertsConfigTests: XCTestCase {
     private func parse(_ alerts: String) throws -> KinhinConfig {
@@ -12,11 +13,11 @@ final class AlertsConfigTests: XCTestCase {
                 scope: "acme/ios-app"
             alerts:
             \(alerts)
-            """)
+            """, host: .macOS())
     }
 
     func testDefaultsAreOff() throws {
-        let config = try ConfigLoader.parse("labels: [self-hosted]")
+        let config = try ConfigLoader.parse("labels: [self-hosted]", host: .macOS())
         XCTAssertEqual(config.alerts, .default)
         XCTAssertFalse(config.alerts.enabled)
     }

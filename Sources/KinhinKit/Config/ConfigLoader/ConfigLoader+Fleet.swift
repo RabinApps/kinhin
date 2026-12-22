@@ -47,6 +47,7 @@ extension ConfigLoader {
         cfg.warmPool = warmPool
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
+        cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
         if let ttl = partial.tokenTTL {
@@ -66,10 +67,19 @@ extension ConfigLoader {
         if let e = vm.ephemeral { cfg.vm.ephemeral = e }
         if let cpu = vm.cpu { cfg.vm.cpuCount = cpu }
         if let mem = vm.memoryGB { cfg.vm.memoryGB = mem }
+        if let disk = vm.diskGB {
+            guard disk >= 1 else { throw ConfigError.invalid("vm.disk_gb must be >= 1") }
+            cfg.vm.diskGB = disk
+            // The planning footprint follows the real disk unless `disk_gb` says otherwise.
+            if cfg.diskGB == nil { cfg.diskGB = disk }
+        }
     }
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
-    /// `tart_path`, `tart_softnet`, `provision_script`: everything about the Tart VM images.
+    /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
+    /// `provision_script`: everything about the Tart VM images, plus
+    /// how a shared guest's
+    /// runners are walled off from each other.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         if let image = partial.image {
             guard !image.isEmpty else { throw ConfigError.invalid("image must not be empty") }
@@ -118,6 +128,9 @@ extension ConfigLoader {
         }
         if let tartPath = partial.tartPath { cfg.tartPath = tartPath }
         if let softnet = partial.tartSoftnet { cfg.tartSoftnet = softnet }
+        if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
+        if let sandbox = partial.runnerSandbox { cfg.runnerSandbox = sandbox }
+        if cfg.isolation == .strict { cfg.tartSoftnet = true }
         if let provision = partial.provisionScript {
             guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ConfigError.invalid(
@@ -131,6 +144,15 @@ extension ConfigLoader {
     static func parseToolchainSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         if let cache = partial.toolchainCache {
             cfg.toolchainCache = try Self.parseToolchainCache(cache)
+        }
+        if let tart = partial.tartCache {
+            if let gb = tart.maxGB, gb < 0 {
+                throw ConfigError.invalid("tart_cache.max_gb must be >= 0 (0 = no size limit)")
+            }
+            if let days = tart.maxAgeDays, days < 0 {
+                throw ConfigError.invalid("tart_cache.max_age_days must be >= 0 (0 = no age limit)")
+            }
+            cfg.tartCache = KinhinConfig.TartCacheConfig(maxGB: tart.maxGB, maxAgeDays: tart.maxAgeDays)
         }
         if let maxImages = partial.maxProjectImages {
             guard maxImages >= 1 else { throw ConfigError.invalid("max_project_images must be >= 1") }
@@ -181,6 +203,21 @@ extension ConfigLoader {
             }
             healing.maxAttempts = attempts
         }
+        if let reclaim = partial.idleReclaim {
+            guard let mode = KinhinConfig.HealingConfig.IdleReclaim(rawValue: reclaim) else {
+                throw ConfigError.invalid("healing.idle_reclaim must be auto, approval or off, got '\(reclaim)'")
+            }
+            healing.idleReclaim = mode
+        }
+        if let grace = partial.idleGrace {
+            let range = KinhinConfig.HealingConfig.idleGraceRange
+            guard range.contains(grace) else {
+                throw ConfigError.invalid(
+                    "healing.idle_grace must be between \(range.lowerBound) and \(range.upperBound) seconds, "
+                        + "got \(grace)")
+            }
+            healing.idleGrace = grace
+        }
         switch (healing.ai, partial.ollama) {
         case (.ollama, let block?):
             healing.ollama = try parseOllama(block)
@@ -205,14 +242,20 @@ extension ConfigLoader {
         }
         var host = KinhinConfig.HealingConfig.OllamaConfig.defaultHost
         if let raw = partial.host {
-            guard let url = URL(string: raw), let scheme = url.scheme?.lowercased(), url.host != nil,
-                scheme == "http" || scheme == "https"
-            else {
+            guard let url = URL(string: raw) else {
                 throw ConfigError.invalid("healing.ollama.host must be an http or https URL, got '\(raw)'")
             }
-            if scheme != "https" && !KinhinConfig.HealingConfig.OllamaConfig.isLoopback(url) {
+            switch KinhinConfig.HealingConfig.OllamaConfig.problem(with: url) {
+            case .notHTTP:
+                throw ConfigError.invalid("healing.ollama.host must be an http or https URL, got '\(raw)'")
+            case .hasCredentials:
+                throw ConfigError.invalid("healing.ollama.host must not contain a user name or password")
+            case .cleartextRemote:
                 throw ConfigError.invalid(
-                    "healing.ollama.host must use https unless it is this Mac (localhost, 127.0.0.1 or ::1)")
+                    "healing.ollama.host must use https unless it is this \(HostPlatform.noun) (localhost, 127.0.0.1 or ::1)"
+                )
+            case nil:
+                break
             }
             host = url
         }
@@ -245,6 +288,12 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
+        }
+        // Only development builds before v0.0.1-beta-10 had it.
+        if partial.strictRunnersPerVM != nil {
+            throw ConfigError.invalid(
+                "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. "
+                    + "Remove it and set runners_per_vm: N")
         }
     }
 }

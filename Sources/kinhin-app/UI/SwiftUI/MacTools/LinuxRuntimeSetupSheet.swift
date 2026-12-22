@@ -23,7 +23,7 @@ struct LinuxRuntimeSetupSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: "Choose a Linux runtime", width: 700) {
+        SheetScaffold(title: "Choose a Linux runtime", width: 600) {
             VStack(alignment: .leading, spacing: Spacing.md) {
                 HintText("Pick how this Mac runs Linux jobs. You can change this later in Runtimes.")
                 choices

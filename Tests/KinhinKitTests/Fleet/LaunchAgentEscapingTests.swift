@@ -2,6 +2,10 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(FoundationXML)
+    import FoundationXML
+#endif
+
 final class LaunchAgentEscapingTests: XCTestCase {
     func testXMLSpecialCharactersAreEscaped() {
         XCTAssertEqual(

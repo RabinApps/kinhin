@@ -13,15 +13,20 @@ public enum Daemon {
     /// or the plist cannot be read.
     public static var plistBinaryPath: String? {
         guard let url = agentPlistURL else { return nil }
-        // Documented above: no readable plist means no installed binary path.
-        guard let plist = try? Data(contentsOf: url),
-            // An unparseable plist is the same "no binary path" answer.
-            let root = try? PropertyListSerialization.propertyList(
-                from: plist, options: [],
-                format: nil) as? [String: Any],
-            let args = root["ProgramArguments"] as? [String], args.count > 0
-        else { return nil }
-        return args[0]
+        #if os(Linux)
+            // An unreadable unit means no installed binary path, as with the plist.
+            return (try? String(contentsOf: url, encoding: .utf8)).flatMap(systemdBinaryPath(unit:))
+        #else
+            // Documented above: no readable plist means no installed binary path.
+            guard let plist = try? Data(contentsOf: url),
+                // An unparseable plist is the same "no binary path" answer.
+                let root = try? PropertyListSerialization.propertyList(
+                    from: plist, options: [],
+                    format: nil) as? [String: Any],
+                let args = root["ProgramArguments"] as? [String], args.count > 0
+            else { return nil }
+            return args[0]
+        #endif
     }
 
     /// Whether the LaunchAgent plist points at a binary that no longer exists
@@ -95,9 +100,9 @@ public enum Daemon {
         guard let enginePAT else {
             let message =
                 cfg.githubEnabled
-                ? "no GitHub token in Keychain — run `kinhin auth` first"
+                ? "no GitHub token in \(KeychainTokenStore.storeName) — run `kinhin auth` first"
                 : !cfg.accounts.isEmpty
-                    ? "no account has a token in Keychain — run `kinhin auth list`, then `kinhin auth set --account NAME`"
+                    ? "no account has a token in \(KeychainTokenStore.storeName) — run `kinhin auth list`, then `kinhin auth set --account NAME`"
                     : "no forge ready — add an account under `accounts:` in the config, and store its token (`kinhin auth set --account NAME`)"
             Log.error("daemon", message)
             throw DaemonError.missingToken
@@ -116,17 +121,28 @@ public enum Daemon {
             throw error
         }
 
-        Log.info("daemon", "starting engine for \(cfg.allAccounts.map(\.name).joined(separator: ", "))")
-        await engineRef.engine?.start()
+        // A restart hands over what the user had set, once: a reboot or crash starts the fleet as before.
+        let handoff = RestartHandoff.take()
+        if handoff?.paused == true { await engineRef.engine?.setPaused(true) }
+        if handoff?.stopped == true {
+            Log.info("daemon", "the fleet was stopped before the restart; leaving it stopped")
+        } else {
+            Log.info("daemon", "starting engine for \(cfg.allAccounts.map(\.name).joined(separator: ", "))")
+            await engineRef.engine?.start()
+        }
         // The engine self-gates on runner permission (org PATs fail fast);
         // surface a blocked startup instead of idling silently.
         if let status = await engineRef.engine?.status(), !status.running, let error = status.lastError {
             Log.error("daemon", "engine did not start: \(error)")
         }
 
+        // Scheduled and ad-hoc tasks (`tasks:` in the config) run beside the fleet and pick up config edits on their own.
+        let taskScheduler = TaskService.makeScheduler()
+        await taskScheduler.start()
+
         Log.info("daemon", "serving RPC on \(RPCPaths.socket.path)")
         try await RPCServer.serve(socketURL: RPCPaths.socket) { request in
-            await Self.handle(request, engineRef: engineRef)
+            await Self.handle(request, engineRef: engineRef, tasks: taskScheduler)
         }
     }
 

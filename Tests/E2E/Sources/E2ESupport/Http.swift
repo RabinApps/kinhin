@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Minimal JSON-over-HTTP client for talking to a forge fixture directly (not through kinhin).
 public enum Http {
     public struct Response: Sendable {

@@ -15,7 +15,9 @@ extension RunnerBootstrap {
     /// Written as two words (`need=""$need "pkg"`) bash reads the first as an
     /// assignment prefix and runs `pkg` itself — so a bare base image dies with
     /// `curl: command not found` (127) instead of installing curl.
-    static func linuxPrerequisitesScript(tools: [(command: String, package: String)]) -> String {
+    static func linuxPrerequisitesScript(
+        tools: [(command: String, package: String)], libraries: [String] = []
+    ) -> String {
         let checks = tools.map { t in
             "command -v \(t.command) >/dev/null 2>&1 || need=\"$need \(t.package)\""
         }
@@ -23,7 +25,7 @@ extension RunnerBootstrap {
             ([
                 "# prerequisites (minimal base images lack them)",
                 "need=\"\"",
-            ] + checks + [
+            ] + checks + libraryPrerequisiteChecks(libraries) + [
                 "[ -e /etc/ssl/certs/ca-certificates.crt ] || need=\"$need ca-certificates\"",
                 "if [ -n \"$need\" ]; then",
                 "  export DEBIAN_FRONTEND=noninteractive",
@@ -37,9 +39,16 @@ extension RunnerBootstrap {
     /// `arguments` as its leading arguments, and fails the script if one survives five seconds. Nothing else is
     /// matched: text in another process's arguments, or in this script's own `bash -c` command line, never is. It
     /// reads `/proc` instead of calling `pkill`, which minimal images lack, and does nothing where there is no
-    /// `/proc` (a macOS guest is a fresh clone).
+    /// `/proc` (a macOS guest is a fresh clone). `stop_signal` sends the signal itself first, then, when the script
+    /// is not root, through `sudo -n`: in a guest with per-runner Unix users each agent runs as its own `kinhin-rN`,
+    /// which a plain `kill` from the SSH user (`admin` in a Tart Linux guest) cannot signal.
     static func stopLeftoverAgentScript(executable: String, arguments: [String] = []) -> String {
         """
+        stop_signal() {
+          kill "$1" 2>/dev/null && return 0
+          [ "$(id -u)" -ne 0 ] || return 1
+          sudo -n kill "$1" 2>/dev/null
+        }
         stop_agent() {
           [ -d /proc/self ] || return 0
           wanted="$1"
@@ -61,7 +70,7 @@ extension RunnerBootstrap {
                 esac
               fi
               found=1
-              kill "$pid" 2>/dev/null || true
+              stop_signal "$pid" || true
             done
             [ -n "$found" ] || return 0
             # The sixth pass is a last scan after the fifth wait, so an agent that exits in it is not reported.
@@ -122,26 +131,6 @@ extension RunnerBootstrap {
             """
     }
 
-    /// Installs the Gitea runner into a Linux image for the Apple-container
-    /// runtime (baked during `kinhin image prepare` when a Gitea credential
-    /// exists). Mirrors installScript but for Linux xz-compressed runners.
-    static func linuxGiteaRunnerInstallScript(version: String, arch: String = "arm64") -> String {
-        """
-        set -euo pipefail
-        \(linuxPrerequisitesScript(tools: [("curl", "curl"), ("xz", "xz-utils")]))
-        if [ ! -x /opt/gitea-runner/gitea-runner ]; then
-          mkdir -p /opt/gitea-runner
-          cd /opt/gitea-runner
-          \(giteaRunnerDownloadScript(version: version, platform: "linux-\(arch)", file: "runner.xz").replacingOccurrences(of: "\n", with: "\n  "))
-          xz -d --no-sparse runner.xz
-          chmod +x runner
-          mv runner gitea-runner
-          ./gitea-runner --version
-        fi
-        echo "linux gitea-runner v\(version) installed"
-        """
-    }
-
     // MARK: - Linux container registration scripts
 
     /// GitHub registration inside a Linux container. The agent directory is
@@ -155,8 +144,25 @@ extension RunnerBootstrap {
         labels: [String],
         ephemeral: Bool,
         name: String,
-        runnerCount: Int = 1
+        runnerCount: Int = 1,
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
+        if isolatedUsers && (runnerCount > 1 || sandbox) {
+            // Same cleanup as the shared layout; the runner users are created by the isolated body.
+            return """
+                set -euo pipefail
+                export RUNNER_ALLOW_RUNASROOT=1
+                \(stopLeftoverAgentScript(executable: "Runner.Listener"))
+
+                \(isolatedGitHubRegistrationBody(
+                    configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
+                    runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
+                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" },
+                    runnerUserSudo: runnerUserSudo, sandbox: sandbox))
+                """
+        }
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
@@ -171,10 +177,9 @@ extension RunnerBootstrap {
                   cp -a /opt/actions-runner/. "\(dir)" 2>/dev/null || true
                 fi
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                ./config.sh --url \(shellQuote(configureURL)) \\
-                            --token \(shellQuote(token)) \\
+                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                             --labels \(shellQuote(labelList)) \\
                             --name \(shellQuote(runnerName)) \\
                             --unattended \\
@@ -208,28 +213,58 @@ extension RunnerBootstrap {
         labels: [String],
         name: String,
         runnerCount: Int = 1,
-        agentDirectory: String = "/opt/gitea-runner"
+        agentDirectory: String = "/opt/gitea-runner",
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false,
+        ephemeral: Bool = false,
+        hideCredential: Bool = false
     ) -> String {
-        let labelList = labels.joined(separator: ",")
-        let count = max(1, runnerCount)
+        // `hideCredential` (a `strict` container) has one runner and no sandbox, so it never takes this path.
+        if !hideCredential && isolatedUsers && (runnerCount > 1 || sandbox) {
+            return """
+                set -euo pipefail
+                \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
+
+                \(isolatedGiteaRegistrationBody(
+                    instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox, ephemeral: ephemeral))
+                """
+        }
+        let labelList = (hideCredential ? labels.map(giteaCanonicalLabel) : labels).joined(separator: ",")
+        let count = hideCredential ? 1 : max(1, runnerCount)
+        let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
+            // The token goes to a file that `register` reads with `--token-file`, so the register argv holds only the
+            // path. The file is owner-only (umask 077) and removed after register.
+            let register = giteaRegisterCommand(
+                """
+                "\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
+                    --instance \(shellQuote(instance)) \\
+                    --token-file .kinhin-token \\
+                    --labels \(shellQuote(labelList)) \\
+                    --name \(shellQuote(runnerName))
+                """, ephemeral: ephemeral, oneJobFallback: hideCredential)
+            // Under `hideCredential` the daemon starts last (`giteaHiddenStartScript`).
+            let start =
+                hideCredential
+                ? giteaHiddenStartScript(agentDirectory: agentDirectory)
+                : "nohup \"\(agentDirectory)/gitea-runner\" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &"
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(count)
                 mkdir -p "\(agentDirectory)/run-\(index)"
                 cd "\(agentDirectory)/run-\(index)"
-                rm -f .runner
-                "\(agentDirectory)/gitea-runner" register --no-interactive \\
-                    --instance \(shellQuote(instance)) \\
-                    --token \(shellQuote(token)) \\
-                    --labels \(shellQuote(labelList)) \\
-                    --name \(shellQuote(runnerName)) >/dev/null
+                \(hideCredential ? "rm -rf .runner\nkinhin_one_job_fallback=0" : "rm -f .runner")
+                (umask 077; printf '%s' \(shellQuote(token)) > .kinhin-token)
+                \(register)
+                rm -f .kinhin-token
                 # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
                 # streams these files into the pipeline view.
                 mkdir -p joblogs
                 printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' "$PWD" > config.yaml
-                nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
+                \(start)
 
                 """
         }
@@ -268,9 +303,7 @@ extension RunnerBootstrap {
             if [ ! -x ./config.sh ]; then
               cp -a /opt/actions-runner/. . 2>/dev/null || true
             fi
-            # JIT runners are already registered by the scale-set API; config.sh does not
-            # take --jitconfig, run.sh does (the work folder was fixed at generate time).
-            nohup ./run.sh --jitconfig \(shellQuote(encodedJitConfig)) > run.log 2>&1 &
+            \(jitSingleStartScript(encodedJitConfig: encodedJitConfig))
             runner_pid=$!
             \(pidSetup)
             # A runner that dies at once (bad config, job already cancelled) must fail

@@ -12,7 +12,7 @@ want". The scaler never spawns more than the host can hold, and `kinhin doctor` 
 | Component  | Minimum                       | Notes                                                                     |
 | ---------- | ----------------------------- | ------------------------------------------------------------------------- |
 | Chip       | Apple Silicon (any M-series)  | arm64 only; Intel Macs are not supported                                  |
-| macOS      | 15 or newer                   | Same as the [install requirements](install.md)                            |
+| macOS      | 15 or newer                   | Some features need macOS 26, including Tart VMs, the default `strict` isolation and apple/container. See the [macOS requirements table](install.md#macos-requirements) |
 | Memory     | 16 GB                         | 8 GB Macs: Linux containers or a single small [Tart Linux VM](runtimes.md#tart-linux-vms) |
 | Free disk  | ~60 GB                        | The prepared base image plus one VM's scratch                             |
 | CPU        | Any Apple Silicon (≥ 8 cores) | The default 4-vCPU VM fits beside the `reserve.cpu: 2` headroom           |
@@ -40,7 +40,8 @@ Three things to know before you size anything:
   macOS VMs, whatever the hardware (see [Why kinhin](why.md#why-the-usual-workarounds-fall-short);
   Linux guests and containers are not subject to it). Beyond two concurrent macOS jobs the knob is
   `runners_per_vm` — several runner processes share one VM, so size `vm.cpu`/`vm.memory_gb` for
-  the _sum_ of those jobs.
+  the _sum_ of those jobs. Under `strict` (the default) those jobs
+  [share the VM as separate users](isolation.md#several-strict-runners-in-one-vm), with no VM boundary between them.
 - **`kinhin doctor` is the source of truth.** It prints your cores, RAM, free disk, the computed
   cap, and which constraint binds.
 
@@ -96,7 +97,7 @@ What kinhin puts on disk, and how much to plan for:
 | Item                                        | Planning number                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | Prepared macOS base image                   | ~40–60 GB (Xcode-baked images: more)                                              |
-| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots; override with `disk_gb` |
+| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots (`disk_gb` on `container:` or a pool sets it; planning only); `vm.disk_gb` sets the real Tart disk (grow only) |
 | Download cache (`toolchain_cache.max_gb`)  | 50 GB default, LRU-pruned with 30-day expiry                                      |
 | Host reserve (`reserve.disk_gb`)            | 10 GB default; spawns hold below reserve + one instance's footprint               |
 
@@ -105,6 +106,10 @@ Recommendations:
 - **60 GB free** runs the minimum fleet — the base image and one small VM. Fine for trying kinhin.
 - **120–250 GB free** for a standing two-VM macOS fleet with Xcode work: two 50 GB footprints,
   the base image, and room for the cache to breathe.
+- **Per runner user, a toolchain copy.** A GitHub, Gitea or Forgejo VM with `runners_per_vm` above 1 gives each runner its own Unix user, and each
+  user gets its own copy of the mise, rustup and cargo state (see [Runner users](runner-images.md#runner-users-in-shared-vms)).
+  On APFS the copy is a clone that costs little until it is written to; on Linux guests it is a reflink where the
+  filesystem supports one, otherwise a full copy. Budget for the toolchain size once per runner.
 - **300 GB+** if you keep several prepared images (macOS + Linux, Xcode variants) and a fat cache
   (Flutter, Android, Playwright browsers). Reclaim anything stale with
   `kinhin cleanup [--image] [--cache]`.

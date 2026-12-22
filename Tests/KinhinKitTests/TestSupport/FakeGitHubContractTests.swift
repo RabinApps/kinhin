@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitHub` as a `GitHubServing`: for the cases the engine
 /// tests rely on it must answer like the real `GitHubClient` — the same
 /// `GitHubError` cases for token failures, the same configure URL, queued
@@ -197,7 +201,10 @@ final class FakeGitHubContractTests: XCTestCase {
                 let body = #"{"total_count":1,"workflow_runs":[{"id":1,"repository":{"full_name":"acme/widgets"}}]}"#
                 return (200, Data(body.utf8), [:])
             }
-            if path.hasSuffix("/cancel") || path.hasSuffix("/disable") {
+            if path == "/repos/acme/widgets/actions/runs/1/jobs" {
+                return (200, Data(#"{"jobs":[{"id":5,"run_id":1,"name":"j","status":"queued"}]}"#.utf8), [:])
+            }
+            if path.hasSuffix("/cancel") {
                 return (200, Data(), [:])
             }
             XCTFail("unexpected path: \(path)")
@@ -208,7 +215,7 @@ final class FakeGitHubContractTests: XCTestCase {
         let realCancelled = try await real.cancelWorkflowRun(ids: [1])
         let realSkipped = try await real.skipWorkflowRun(ids: [1])
         XCTAssertTrue(realCancelled, "a 2xx cancel reads as accepted")
-        XCTAssertTrue(realSkipped, "a 2xx disable reads as accepted")
+        XCTAssertTrue(realSkipped, "a 2xx cancel reads as accepted")
 
         let fake = FakeGitHub()
         let fakeCancelled = try await fake.cancelWorkflowRun(ids: [1])

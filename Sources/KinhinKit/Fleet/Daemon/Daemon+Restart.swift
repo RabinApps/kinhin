@@ -7,6 +7,14 @@ extension Daemon {
         runningVersion != current
     }
 
+    /// What `kinhin status` says when the daemon is another build than this one; nil when they match.
+    public static func versionMismatchNote(runningVersion: String?, current: String = kinhinVersion.current) -> String?
+    {
+        guard needsRestart(runningVersion: runningVersion, current: current) else { return nil }
+        return "the daemon runs \(runningVersion ?? "an older build"), this kinhin is \(current) — "
+            + "run `kinhin daemon restart`"
+    }
+
     /// A restart can only upgrade the daemon when the agent runs this app's bundled CLI.
     /// Resolve symlinks so an installed command linking into the app is accepted too.
     static func targetsCurrentBinary(_ installedPath: String?, currentBinaryURL: URL?) -> Bool {
@@ -30,13 +38,19 @@ extension Daemon {
     /// installed or launchctl can't say.
     public static func agentJobIsRunning(shell: ShellRunning = Shell()) async -> Bool {
         guard agentPlistURL != nil else { return false }
-        let res: ShellResult
-        do {
-            res = try await shell.run([launchctlPath, "print", "gui/\(getuid())/\(label)"], cwd: nil, timeout: 30)
-        } catch {
-            return false  // launchctl can't say: treat as no job, the caller falls back as before
-        }
-        return res.succeeded && jobIsRunning(printOutput: res.stdout)
+        #if os(Linux)
+            let active = systemctl + ["is-active", "--quiet", systemdUnitName]
+            // systemctl that can't say is treated as no job, as below.
+            return (try? await shell.run(active, cwd: nil, timeout: 30))?.succeeded ?? false
+        #else
+            let res: ShellResult
+            do {
+                res = try await shell.run([launchctlPath, "print", "gui/\(getuid())/\(label)"], cwd: nil, timeout: 30)
+            } catch {
+                return false  // launchctl can't say: treat as no job, the caller falls back as before
+            }
+            return res.succeeded && jobIsRunning(printOutput: res.stdout)
+        #endif
     }
 
     /// After an in-place upgrade the previous build's daemon keeps running its old binary in memory, and nothing
@@ -61,12 +75,8 @@ extension Daemon {
         Log.info(
             "daemon",
             "daemon runs \(ping.version ?? "an older build"), kinhin is \(kinhinVersion.current); restarting it")
-        let res = try await shell.run(
-            [launchctlPath, "kickstart", "-k", "gui/\(getuid())/\(label)"], cwd: nil, timeout: 30)
-        guard res.succeeded else {
-            let why = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw DaemonError.restartFailed(why.isEmpty ? "exit \(res.exitCode)" : why)
-        }
+        // The app waits on this before it attaches, so the drain is short here.
+        try await restart(drainTimeout: .seconds(120), shell: shell)
         return true
     }
 }

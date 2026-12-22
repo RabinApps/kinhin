@@ -212,9 +212,11 @@ final class HealingAgent: Sendable {
                 return .wait
             }
             // A fix that succeeded while the problem is still here after its
-            // cooldown did not help: move on to the next one.
+            // cooldown did not help: move on to the next one. Only this
+            // episode's success counts: one from an earlier episode says
+            // nothing about this one, which starts its budget from scratch.
             if let last = state.journal.events.last(where: { $0.signal.key == signal.key }),
-                last.outcome == .succeeded, let fix = last.remediation,
+                last.createdAt >= first, last.outcome == .succeeded, let fix = last.remediation,
                 state.budget.cooledDown(signal, fix, now: now)
             {
                 state.budget.exhaust(signal, fix)
@@ -239,7 +241,9 @@ final class HealingAgent: Sendable {
         _ fix: Remediation, for signal: HealingSignal, source: HealingEvent.Source, explanation: String?,
         actions: some HealingActions, now: Date, forceApproval: Bool = false
     ) async throws {
-        let queued = policy.auto == .none || forceApproval
+        // `healing.idle_reclaim: approval` queues the reclaim whatever `auto` says.
+        let reclaimNeedsApproval = fix.kind == .reclaimIdleInstances && policy.idleReclaim == .approval
+        let queued = policy.auto == .none || forceApproval || reclaimNeedsApproval
         let tier: Remediation.Tier = fix.tier == .automatic && queued ? .approval : fix.tier
         switch tier {
         case .automatic:
@@ -267,12 +271,19 @@ final class HealingAgent: Sendable {
     }
 
     /// Carries out an automatic or approved fix and records the outcome. A
-    /// cancelled fix is recorded as interrupted and the cancellation rethrown.
+    /// cancelled fix is recorded as interrupted and the cancellation rethrown. A deferred fix
+    /// (`EngineError.healingDeferred`) did nothing: it is recorded as expired and its try given back.
     func run(_ id: String, _ fix: Remediation, actions: some HealingActions) async throws {
         do {
             let detail = try await actions.perform(fix)
             Log.info("healing", "\(fix.summary): \(detail)")
             finish(id, outcome: .succeeded, detail: detail)
+        } catch EngineError.healingDeferred(let reason) {
+            Log.info("healing", "\(fix.summary) deferred: \(reason)")
+            state.withLock { state in
+                if let event = state.journal.event(id) { state.budget.refund(event.signal, fix) }
+            }
+            finish(id, outcome: .expired, detail: "deferred: \(reason)")
         } catch is CancellationError {
             finish(id, outcome: .failed, detail: "interrupted (the engine stopped)")
             throw CancellationError()

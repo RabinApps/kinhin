@@ -5,6 +5,11 @@ import XCTest
 
 @MainActor
 final class WizardModelTests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        useFakeRuntimeProbes()
+    }
+
     private func makeWizard() -> WizardModel {
         let model = WizardModel(defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard)
         model.mac.autoEnableLinuxRuntime = false
@@ -97,9 +102,7 @@ final class WizardModelTests: XCTestCase {
 
     func testUntestedBadgeFollowsTheMaturityTable() {
         for forge in ForgeID.allCases {
-            XCTAssertEqual(
-                MaturityBadge(forge: forge).maturity.isExperimental,
-                [.azuredevops, .buildkite, .bitbucket].contains(forge), forge.rawValue)
+            XCTAssertEqual(MaturityBadge(forge: forge).maturity, .liveTested, forge.rawValue)
         }
         XCTAssertEqual(Maturity.experimental.pickerSuffix, " (experimental)")
         XCTAssertEqual(MaturityBadge(runtime: .appleContainer).maturity, .liveTested)

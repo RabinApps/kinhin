@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The Gitea-family exit watch on a server with no runner list (Forgejo through v14: `GET …/actions/runners` is a
 /// 404 and task entries carry no runner name), driven through the real `GiteaForge` and `GiteaClient` over stubbed
 /// HTTP. Found live by the e2e suite: the watch retried the 404 forever and never deleted the instance.
@@ -74,13 +78,14 @@ final class UnlistedRunnerWatchTests: XCTestCase {
             registrationToken: "rt", activityTTL: .milliseconds(10))
     }
 
-    private func makeEngine(tart: FakeTart, idleGrace: Duration) -> FleetEngine {
+    private func makeEngine(tart: FakeTart, idleGrace: Duration, runnerCacheTTL: Duration? = nil) -> FleetEngine {
         FleetEngine(
             config: makeTestConfig(), github: FakeGitHub(), tart: tart, store: makeTestStore(), ssh: FakeSSH(),
             host: testHost,
             dependencies: .init(
                 tokenLoader: { _, _ in "t" }, exitWatchInterval: .milliseconds(20),
-                watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: idleGrace)))
+                watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: idleGrace),
+                runnerCacheTTL: runnerCacheTTL))
     }
 
     private func addInstance(_ id: String, to engine: FleetEngine, tart: FakeTart) {
@@ -223,15 +228,18 @@ final class UnlistedRunnerWatchTests: XCTestCase {
     func testAbsentRunnerListIsRememberedAcrossPolls() async throws {
         server.state.withLock { $0.tasks = ["running"] }
         let tart = FakeTart()
-        let engine = makeEngine(tart: tart, idleGrace: .seconds(30))
+        // No shared runner list between polls: every poll reaches `runners()`, so only the remembered 404 keeps the
+        // endpoint from being asked again.
+        let engine = makeEngine(tart: tart, idleGrace: .seconds(30), runnerCacheTTL: .zero)
         addInstance("kinhin-fj5", to: engine, tart: tart)
         let forge = makeForge()
         let task = watch("kinhin-fj5", engine: engine, forge: forge)
         defer { task.cancel() }
 
-        try await Task.sleep(for: .milliseconds(600))  // ~30 polls
+        // Wait for the polls to happen rather than for a fixed time: under full-suite load the first
+        // HTTP round trips can outlast any fixed sleep, which made this test flake.
+        try await waitUntil(timeout: 10) { self.server.state.withLock { $0.taskRequests } > 1 }
         XCTAssertEqual(server.state.withLock { $0.runnerRequests }, 1)
-        XCTAssertGreaterThan(server.state.withLock { $0.taskRequests }, 1)
         // Running-job attribution does not fail on the missing list either.
         let running = try await forge.runningJobs()
         XCTAssertEqual(running, [])
@@ -240,7 +248,8 @@ final class UnlistedRunnerWatchTests: XCTestCase {
 
     // MARK: - A runner list (Gitea 1.24+)
 
-    /// The listing path is untouched: busy per the list, idle per the list, and the task queue is never consulted.
+    /// Busy per the list, and idle per the list once no task runs: the list calls a quiet job's runner idle, so the
+    /// task list is asked before believing it.
     func testListedRunnersStillDriveTheWatch() async throws {
         server.state.withLock {
             $0.runners = [(name: "kinhin-gt1", status: "busy")]
@@ -258,6 +267,6 @@ final class UnlistedRunnerWatchTests: XCTestCase {
 
         server.state.withLock { $0.runners = [(name: "kinhin-gt1", status: "idle")] }
         try await waitUntil(timeout: 10) { self.isGone("kinhin-gt1", engine: engine) }
-        XCTAssertEqual(server.state.withLock { $0.taskRequests }, 0, "a listing server never reads the task queue")
+        XCTAssertGreaterThan(server.state.withLock { $0.taskRequests }, 0, "an idle answer is checked")
     }
 }

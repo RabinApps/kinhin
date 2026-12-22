@@ -57,7 +57,7 @@ enum JobsCommand {
             let report = status.map {
                 limited(filtered(FleetJobsReport(status: $0), forge: options.forge), to: options.view)
             }
-            if options.watch, !options.json { print("\u{1B}[2J\u{1B}[H", terminator: "") }
+            if options.watch, !options.json { printRaw("\u{1B}[2J\u{1B}[H", terminator: "") }
             if options.json {
                 try emitJSON(Document(daemonRunning: status != nil, jobs: report), dates: .iso8601)
             } else if let report {
@@ -113,7 +113,8 @@ enum JobsCommand {
         var sections: [String] = []
         if options.view != .queued { sections.append(runningSection(report, now: now)) }
         if options.view != .running { sections.append(queuedSection(report, now: now)) }
-        return sections.joined(separator: "\n\n")
+        // Job, repo and runner names come from the forge.
+        return TerminalText.sanitize(sections.joined(separator: "\n\n"))
     }
 
     private static func runningSection(_ report: FleetJobsReport, now: Date) -> String {
@@ -140,16 +141,24 @@ enum JobsCommand {
         }
         // The ID column is what `kinhin queue next ID` takes; a daemon predating pins sends none.
         let showsID = report.queued.contains { $0.id != nil }
-        var rows = [["#", "JOB", "REPO", "FORGE", "WAITING"] + (showsID ? ["ID"] : [])]
+        // The IMAGE column (the Tart image a job clones) shows from a daemon that reports it.
+        let showsImage = report.queued.contains { $0.image != nil }
+        var rows = [
+            ["#", "JOB", "REPO", "FORGE"] + (showsImage ? ["IMAGE"] : []) + ["WAITING"] + (showsID ? ["ID"] : [])
+        ]
         for job in report.queued {
             let place = job.pinned == true ? "▲ next" : (job.position.map { "#\($0)" } ?? "-")
             rows.append(
-                [
-                    place, job.name, job.repo ?? "-", job.forge,
-                    job.enqueuedAt.map { duration(now.timeIntervalSince($0)) } ?? "-",
-                ] + (showsID ? [job.id ?? "-"] : []))
+                [place, job.name, job.repo ?? "-", job.forge] + (showsImage ? [job.image ?? "-"] : [])
+                    + [job.enqueuedAt.map { duration(now.timeIntervalSince($0)) } ?? "-"]
+                    + (showsID ? [job.id ?? "-"] : []))
         }
         var lines = [heading] + table(rows)
+        // A pinned job no image can run starts no VM: say why, so the pin is not mistaken for working.
+        for job in report.queued {
+            guard let reason = job.unservable else { continue }
+            lines.append("  unservable: \(job.name) (\(job.id ?? job.forge)): \(reason)")
+        }
         let hidden = report.queueDepth - report.queued.count
         if hidden > 0, !report.queueByForge.isEmpty { lines.append("  … and \(hidden) more") }
         return lines.joined(separator: "\n")

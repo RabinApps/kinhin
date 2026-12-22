@@ -35,7 +35,9 @@ public enum LabelsConfigEditor {
     /// Replace the scope's list and return the updated YAML text. The full
     /// file must still pass `ConfigLoader.parse` or nothing is written.
     @discardableResult
-    public static func apply(_ newLabels: [String], scope: Scope, to url: URL = Paths.config) throws -> String {
+    public static func apply(
+        _ newLabels: [String], scope: Scope, to url: URL = Paths.config, host: HostFacts = .current()
+    ) throws -> String {
         _ = try ConfigFileEdit.read(url)
         guard !newLabels.isEmpty else {
             throw ConfigEditError.validation(
@@ -48,7 +50,7 @@ public enum LabelsConfigEditor {
             throw ConfigEditError.validation("labels must not contain blank entries")
         }
 
-        return try ConfigFileEdit.apply(to: url) { original in
+        return try ConfigFileEdit.apply(to: url, host: host) { original in
             switch scope {
             case .fleet: return try replaceTopLevelList(in: original, newLabels: newLabels)
             case .container: return try replaceContainerLabels(in: original, newLabels: newLabels)

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 public struct TartVM: Sendable, Equatable {
     public let name: String
@@ -30,6 +29,12 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
+    case hostKeyNotPinned(vm: String)
+    /// An instance whose runner stays on this Mac (`OutsideRunner`) cannot start, or was asked what only a guest can do.
+    case outsideRunnerUnavailable(vm: String, reason: String)
+    /// An Apple-container outside runner cannot start because the host CLI is missing.
+    case outsideRunnerContainerCLIMissing(vm: String, path: String)
 
     public var errorDescription: String? {
         switch self {
@@ -37,28 +42,48 @@ public enum TartError: LocalizedError {
             return
                 "tart not found at '\(path)'. Install it with: \(TartHealthProbe.installCommand)"
         case .commandFailed(let what, let stderr):
-            return "tart \(what) failed: \(stderr.prefix(400))"
+            return "tart \(what) failed: \(LogRedactor.head(stderr, limit: 400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .hostKeyNotPinned(let vm):
+            return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
+        case .outsideRunnerUnavailable(let vm, let reason):
+            return "\(vm) keeps its runner outside the VM: \(reason)"
+        case .outsideRunnerContainerCLIMissing(let vm, let path):
+            return "\(vm) keeps its runner outside the container: \(LiveOutsideRunners.missingContainerCLI(path: path))"
         }
     }
 }
 
 public protocol TartControlling: Sendable {
+    /// Whether this controller boots every VM behind Softnet (`tart_softnet: true`). The default is false.
+    var bootsWithSoftnet: Bool { get }
     func list() async throws -> [TartVM]
     func clone(source: String, to name: String) async throws
     /// Configure a cloned VM before its first boot. Tart's memory value is MB.
     /// The default is a no-op for stand-ins that do not model VM resources.
     func set(name: String, cpu: Int, memoryMB: Int) async throws
+    /// Grows the VM's virtual disk to `diskGB` (`tart set --disk-size`). Tart cannot shrink a disk, so callers
+    /// grow only. The default is a no-op for stand-ins that do not model disks.
+    func grow(name: String, diskGB: Int) async throws
     /// Boots the VM, optionally sharing host directories into the guest
     /// (`--dir name:hostpath` specs; macOS guests auto-mount under "/Volumes/My Shared Files").
     func run(name: String, mounts: [String]) async throws
+    /// `run`, with what this VM's network must keep it away from whatever the controller's own setting. Throws when
+    /// Softnet is required but not installed: a strict VM never boots on the shared network. The default only
+    /// forwards, for stand-ins that have no network to isolate.
+    func run(name: String, mounts: [String], network: TartNetwork) async throws
     /// Convenience for callers that never mount host directories.
     func run(name: String) async throws
     func ip(of name: String, timeout: TimeInterval) async throws -> String
     func stop(name: String) async throws
+    /// `stop` for a guest that must not get the time to shut down. The default only forwards, for stand-ins.
+    func forceStop(name: String) async throws
     func delete(name: String) async throws
     func pull(image: String) async throws
+    /// Prunes Tart's OCI and IPSW caches (`tart prune --entries caches`): least recently used entries beyond
+    /// `spaceBudgetGB`, and entries unused for `olderThanDays`. Local VMs are never touched. The default is a no-op.
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws
     /// Trusts kinhin's guest SSH key for `user` in the booted VM, through the
     /// guest agent (`tart exec`), so the first SSH call can authenticate. The
     /// default does nothing (fakes, stand-ins).
@@ -91,10 +116,23 @@ public protocol TartControlling: Sendable {
 }
 
 public extension TartControlling {
+    var bootsWithSoftnet: Bool { false }
+
     func set(name: String, cpu: Int, memoryMB: Int) async throws {}
+
+    func grow(name: String, diskGB: Int) async throws {}
+
+    func forceStop(name: String) async throws { try await stop(name: name) }
+
+    /// Stand-ins and fakes keep their caches; only the real controller prunes them.
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
     func run(name: String) async throws {
         try await run(name: name, mounts: [])
+    }
+
+    func run(name: String, mounts: [String], network: TartNetwork) async throws {
+        try await run(name: name, mounts: mounts)
     }
 
     func installGuestSSHKey(vm: String, user: String) async throws {}
@@ -110,11 +148,14 @@ public struct TartController: TartControlling {
     let shell: ShellRunning
     /// Boot VMs with `--net-softnet` (isolated from each other and the LAN).
     let softnet: Bool
+    public var bootsWithSoftnet: Bool { softnet }
     /// Where the guest SSH key lives; overridden by tests.
     var guestKeyDirectory = GuestSSHKey.defaultDirectory
     /// Shares `tart list` answers between callers (see `TartListCache`): one per tart binary for the
     /// real shell, none for injected shells, so tests see every call unless they set one.
     var listCache: TartListCache?
+    /// How long a start is watched for a refused network. A VM needs longer than this to boot.
+    var networkWindow: Duration = .seconds(3)
 
     /// - Parameters:
     ///   - configuredPath: The tart binary to run — almost always the
@@ -144,11 +185,15 @@ public struct TartController: TartControlling {
 
     /// The `tart run` argument list; separate from `run` so it can be tested
     /// without launching a VM.
-    static func runArguments(name: String, mounts: [String], softnet: Bool) -> [String] {
+    static func runArguments(
+        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil,
+        hostDevices: [String] = TartHostDevices.refusals
+    ) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
         let mountArgs = mounts.flatMap { ["--dir", $0] }
-        return ["run", "--no-graphics"] + (softnet ? ["--net-softnet"] : []) + mountArgs + [name]
+        let rules = hostAddresses.map { TartSoftnetRules.arguments(hostAddresses: $0) } ?? []
+        return ["run", "--no-graphics"] + hostDevices + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
     }
 
     /// `tart run --net-softnet` looks `softnet` up on PATH, and a GUI-launched
@@ -201,60 +246,46 @@ public struct TartController: TartControlling {
         }
     }
 
-    public func run(name: String, mounts: [String]) async throws {
-        try StoragePreflight.live.requireReady(.tartHome)
+    public func grow(name: String, diskGB: Int) async throws {
         defer { listCache?.invalidate() }
-        // `tart run` blocks while the VM runs; launch it detached and return.
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = Self.runArguments(name: name, mounts: mounts, softnet: softnet)
-        process.environment = Self.runEnvironment(base: ProcessInfo.processInfo.environment, softnet: softnet)
-        process.standardOutput = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        // stderr is drained into a short tail so an exit can be explained
-        // (a boot failure otherwise surfaces only as an IP timeout minutes later).
-        let errors = Pipe()
-        let tail = Mutex(Data())
-        errors.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                return
-            }
-            tail.withLock { data in
-                data.append(chunk)
-                if data.count > Self.runTailBytes { data = data.suffix(Self.runTailBytes) }
-            }
+        let res = try await exec(["set", name, "--disk-size", "\(diskGB)"])
+        guard res.succeeded else {
+            throw TartError.commandFailed(what: "set \(name) --disk-size \(diskGB)", stderr: res.stderr)
         }
-        process.standardError = errors
-        process.terminationHandler = { finished in
-            let text = tail.withLock { String(decoding: $0, as: UTF8.self) }
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            Self.logRunExit(
-                vm: name, status: finished.terminationStatus, reason: finished.terminationReason, tail: text)
-        }
-        do {
-            try process.run()
-        } catch {
-            errors.fileHandleForReading.readabilityHandler = nil
-            throw TartError.commandFailed(what: "run \(name)", stderr: error.localizedDescription)
-        }
-        // Do not wait — the VM keeps running in its own process.
     }
 
-    /// How much of `tart run`'s stderr an exit report keeps.
-    static let runTailBytes = 2048
+    public func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, network: .configured)
+    }
 
-    /// Reports that a VM's `tart run` process ended. A clean exit is the
-    /// normal end of a VM (`tart stop`); anything else is a crash, so the
-    /// reason and stderr tail are logged where the VM's log lines are.
-    static func logRunExit(vm: String, status: Int32, reason: Process.TerminationReason, tail: String) {
-        if status == 0, reason == .exit {
-            Log.info(vm, "tart run exited")
-        } else {
-            let how = reason == .uncaughtSignal ? "killed by signal \(status)" : "exited with status \(status)"
-            Log.warn(vm, "tart run \(how)" + (tail.isEmpty ? "" : ": \(tail)"))
+    public func run(name: String, mounts: [String], network: TartNetwork) async throws {
+        let requireSoftnet = network != .configured
+        let softnet = self.softnet || requireSoftnet
+        if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
+            throw TartError.missingBinary(path: "softnet (isolation: strict; run `kinhin setup repair tart`)")
         }
+        try StoragePreflight.live.requireReady(.tartHome)
+        let hostDevices = try await hostDeviceRefusals(required: network == .sealed)
+        defer { listCache?.invalidate() }
+        let arguments = Self.runArguments(
+            name: name, mounts: mounts, softnet: softnet,
+            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil, hostDevices: hostDevices)
+        guard softnet else {
+            _ = try launch(name, arguments, softnet: false)
+            return
+        }
+        for attempt in 1...Self.networkAttempts {
+            let launched = try launch(name, arguments, softnet: true)
+            guard try await launched.lostItsNetwork(within: networkWindow) else { return }
+            if attempt < Self.networkAttempts {
+                let next = "\(attempt + 1)/\(Self.networkAttempts)"
+                Log.info(name, "macOS refused the VM's network; trying another (\(next))")
+            }
+        }
+        throw TartError.commandFailed(
+            what: "run \(name)",
+            stderr: "macOS refused \(Self.networkAttempts) networks for the VM. Other VM or container networks may "
+                + "hold the addresses: `container network list` shows those of Apple container")
     }
 
     public func ip(of name: String, timeout: TimeInterval = 120) async throws -> String {
@@ -289,9 +320,13 @@ public struct TartController: TartControlling {
         }
     }
 
-    public func stop(name: String) async throws {
+    public func stop(name: String) async throws { try await stop(["stop", name], name) }
+
+    public func forceStop(name: String) async throws { try await stop(["stop", name, "--timeout", "1"], name) }
+
+    private func stop(_ arguments: [String], _ name: String) async throws {
         defer { listCache?.invalidate() }
-        let res = try await exec(["stop", name], timeout: 120)
+        let res = try await exec(arguments, timeout: 120)
         // Already-stopped VMs are fine.
         guard res.succeeded || res.stderr.contains("not running") else {
             throw TartError.commandFailed(what: "stop \(name)", stderr: res.stderr)
@@ -310,60 +345,10 @@ public struct TartController: TartControlling {
         // A configured TART_HOME on a volume that is away: stop before tart writes anywhere else.
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }
+        // Recorded after success and failure alike, so a cache prune waits out its grace window after any pull.
+        defer { TartPullGuard.recordPullFinished() }
         let res = try await exec(["pull", image], timeout: 3600)
         guard res.succeeded else { throw TartError.commandFailed(what: "pull \(image)", stderr: res.stderr) }
-    }
-
-    public func installGuestSSHKey(vm: String, user: String) async throws {
-        guard SSHExecutor.isSafeUser(user) else {
-            throw TartError.commandFailed(what: "exec \(vm)", stderr: "refusing unsafe ssh user '\(user)'")
-        }
-        let key = try await GuestSSHKey.publicKey(in: guestKeyDirectory, shell: shell)
-        let script = GuestSSHKey.installScript(publicKey: key, user: user)
-        let res = try await exec(["exec", vm, "bash", "-c", script], timeout: 60)
-        guard res.succeeded else { throw TartError.commandFailed(what: "exec \(vm)", stderr: res.failureExcerpt) }
-    }
-
-    public func hardenGuestSSH(vm: String) async throws {
-        let res = try await exec(["exec", vm, "bash", "-c", RunnerBootstrap.sshHardeningScript()], timeout: 120)
-        guard res.succeeded else { throw TartError.commandFailed(what: "exec \(vm)", stderr: res.failureExcerpt) }
-    }
-
-    public func rotateGuestHostKey(vm: String) async throws -> String? {
-        let res = try await exec(["exec", vm, "bash", "-c", GuestHostKeyPinning.rotateScript], timeout: 120)
-        guard res.succeeded else { throw TartError.commandFailed(what: "exec \(vm)", stderr: res.failureExcerpt) }
-        guard let key = GuestHostKeyPinning.parseHostKey(res.stdout) else {
-            throw TartError.commandFailed(what: "exec \(vm)", stderr: "the guest returned no ssh-ed25519 host key")
-        }
-        return key
-    }
-
-    public func createLinux(name: String) async throws {
-        // A configured TART_HOME on a volume that is away: stop before tart writes anywhere else.
-        try StoragePreflight.live.requireReady(.tartHome)
-        defer { listCache?.invalidate() }
-        let res = try await exec(["create", "--linux", name])
-        guard res.succeeded else {
-            throw TartError.commandFailed(what: "create --linux \(name)", stderr: res.stderr)
-        }
-    }
-
-    public func runWithDisk(name: String, isoPath: String) async throws {
-        // A configured TART_HOME on a volume that is away: stop before tart writes anywhere else.
-        try StoragePreflight.live.requireReady(.tartHome)
-        defer { listCache?.invalidate() }
-        // `tart run` blocks while the VM runs; launch it detached like `run`.
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = ["run", "--no-graphics", "--disk", isoPath, name]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            throw TartError.commandFailed(what: "run --disk \(name)", stderr: error.localizedDescription)
-        }
     }
 }
 
@@ -380,6 +365,7 @@ struct UnavailableTart: TartControlling {
     func stop(name: String) async throws { throw missing }
     func delete(name: String) async throws { throw missing }
     func pull(image: String) async throws { throw missing }
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws { throw missing }
     func createLinux(name: String) async throws { throw missing }
     func runWithDisk(name: String, isoPath: String) async throws { throw missing }
 }
@@ -391,21 +377,23 @@ extension KinhinConfig {
 
     /// True when the fleet can start on this host: tart is installed, or a
     /// Linux runtime is configured to run instead.
-    public func canRunOnThisHost() -> Bool {
-        TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
+    public func canRunOnThisHost(host: HostFacts = .current()) -> Bool {
+        guard RuntimeID.tart.isAvailable(on: host) else { return docker != nil }
+        return TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
     }
 
     /// The tart handle for an engine: the real controller when tart is
     /// installed, an inert stand-in for Linux-only fleets, else the usual
     /// "tart not found" error.
-    public func makeTartControlling() throws -> TartControlling {
+    public func makeTartControlling(host: HostFacts = .current()) throws -> TartControlling {
+        guard RuntimeID.tart.isAvailable(on: host) else { return UnavailableTart() }
         if TartController.isInstalled(configuredPath: tartPath) {
             let softnet = tartSoftnet == true
             // Fail at start-up rather than at the first job: with isolation
             // requested, booting without softnet would silently run VMs on the
             // shared network.
             if softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-                throw TartError.missingBinary(path: "softnet (tart_softnet: true; brew install openai/tools/softnet)")
+                throw TartError.missingBinary(path: "softnet (tart_softnet: true; run `kinhin setup repair tart`)")
             }
             return try TartController(configuredPath: tartPath, softnet: softnet)
         }

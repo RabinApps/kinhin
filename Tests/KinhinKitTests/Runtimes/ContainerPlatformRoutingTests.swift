@@ -9,14 +9,19 @@ final class ContainerPlatformRoutingTests: XCTestCase {
     private static func config(defaultRuntime: RuntimeID? = nil) -> KinhinConfig {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64", "macos"]
+        // The arm64 pools are pinned, not left to the host: the default platform is the host's own architecture.
         cfg.container = .init(
-            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7,
+            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, platform: .arm64,
             pools: [
-                .init(name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"]),
+                .init(
+                    name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"],
+                    platform: .arm64),
                 .init(
                     name: "linux-x64", image: "kinhin-ci-linux-x64", cpus: 4, memoryGB: 8, labels: ["linux"],
                     platform: .amd64),
-                .init(name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"]),
+                .init(
+                    name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"],
+                    platform: .arm64),
             ])
         if let defaultRuntime { cfg.runtimes = .init(defaultRuntime: defaultRuntime) }
         return cfg
@@ -56,7 +61,7 @@ final class ContainerPlatformRoutingTests: XCTestCase {
     func testArm64PoolsKeepExactlyTheirLabels() {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64"]
-        cfg.container = .init(image: "kinhin-ci-linux")
+        cfg.container = .init(image: "kinhin-ci-linux", platform: .arm64)
         XCTAssertEqual(
             RuntimeConfigModel(config: cfg).pools[.appleContainer]?.labels,
             ["self-hosted", "arm64", "kinhin-container"])
@@ -87,7 +92,11 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["self-hosted", "arm64", "kinhin-container-linux-x64"])?.name, "linux-x64")
     }
 
-    func testAnX64JobGoesToAppleContainerWhenTheDefaultRuntimeIsTart() {
+    func testAnX64JobGoesToAppleContainerWhenTheDefaultRuntimeIsTart() throws {
+        // Tart runs only on Apple Silicon, so its pool is arm64 there. On an x86_64 host the pool takes the host's
+        // `x64` label (`RuntimePool.labelsFor` defaults to `.native`), and an x64 job stays on Tart. This case is about
+        // the Apple Silicon fleet, so it runs only there.
+        try XCTSkipUnless(LinuxPlatform.native == .arm64, "the Tart pool serves x64 on this x86_64 host")
         let model = RuntimeConfigModel(config: Self.config(defaultRuntime: .tart))
         XCTAssertEqual(model.runtime(for: Self.job(["self-hosted", "x64", "linux"])), .appleContainer)
         XCTAssertEqual(model.runtime(for: Self.job(["self-hosted", "arm64"])), .tart, "arm64 jobs keep the default")
@@ -142,7 +151,10 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         let served = Router.Snapshot.make(config: Self.config(), host: testHost).servedLabels
         XCTAssertEqual(
             GitHubForge.demandLabelSets(fleetLabels: ["self-hosted", "arm64"], servedLabels: served),
-            [["self-hosted", "arm64"], ["self-hosted", "x64"]])
+            [
+                ["self-hosted", "arm64"], ["self-hosted", "x64"], ["kinhin-container"], ["kinhin-container-big"],
+                ["kinhin-container-linux"], ["kinhin-container-linux-x64"],
+            ])
         XCTAssertEqual(
             GitHubForge.demandLabelSets(
                 fleetLabels: ["self-hosted", "arm64"], servedLabels: ["self-hosted", "arm64"]),
@@ -155,7 +167,7 @@ final class ContainerPlatformRoutingTests: XCTestCase {
             labels: ["self-hosted", "arm64"], client: github
         ).relabeled(fleetLabels: ["self-hosted", "arm64"], servedLabels: served)
         let counted = try XCTUnwrap(relabeled as? GitHubForge)
-        XCTAssertEqual(counted.demandLabelSets.count, 2, "a reload hands the served labels over")
+        XCTAssertEqual(counted.demandLabelSets.count, 6, "a reload hands the served labels over")
         for (labels, counts) in [
             (["self-hosted", "X64", "linux"], true),
             (["self-hosted", "arm64", "linux"], true),
@@ -168,27 +180,45 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         }
     }
 
-    func testRunningJobsOfOtherRunnersAreLeftOut() async throws {
+    func testAJobNamingOnlyAPoolsMarkerCountsAsDemand() async throws {
+        var cfg = makeTestConfig()
+        cfg.labels = ["self-hosted", "arm64", "kinhin-large"]
+        cfg.docker = .init(image: "kinhin-ci-linux", platform: .arm64, fleetLabels: false)
+        cfg.runtimes = .init(defaultRuntime: .tart)
+        let served = Router.Snapshot.make(config: cfg, host: testHost).servedLabels
         let github = FakeGitHub()
-        github.running = [
-            RunningJob(name: "ours", runnerName: "kinhin-1", repository: nil, labels: ["self-hosted", "x64"]),
-            RunningJob(name: "theirs", runnerName: "bs-1", repository: nil, labels: ["blacksmith-4vcpu"]),
-        ]
+        github.queueDepth = 1
         let forge = GitHubForge(
-            credentials: .github(token: "t", scope: "acme", instance: nil, allowInsecureHTTP: false),
-            labels: ["self-hosted", "arm64"], client: github, servedLabels: ["x64"])
-        let running = try await forge.runningJobs()
-        XCTAssertEqual(running.map(\.name), ["ours"])
+            credentials: .github(token: "t", scope: "acme/widgets", instance: nil, allowInsecureHTTP: false),
+            labels: cfg.labels, client: github, servedLabels: served)
+        for (labels, counts) in [
+            (["kinhin-docker"], true), (["Kinhin-Docker"], true), (["kinhin-container"], false),
+            (["kinhin-dockerish"], false), (["kinhin-host"], false), (["ubuntu-latest"], false),
+        ] {
+            github.queueExtraLabels = labels
+            let jobs = try await forge.queuedJobs()
+            XCTAssertEqual(jobs.count, counts ? 1 : 0, "\(labels)")
+        }
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).runtime(for: Self.job(["kinhin-docker"])), .docker)
+    }
+
+    func testTheHostMarkerAloneIsNoDemand() {
+        XCTAssertEqual(
+            RuntimePool.optInMarkers(in: ["kinhin-host", "kinhin-docker", "kinhin", "kinhin-container-big"]),
+            ["kinhin-docker", "kinhin-container-big"])
     }
 
     // MARK: - Doctor
 
-    func testDoctorShowsAnAmd64Pool() {
+    func testDoctorShowsAnEmulatedPool() {
+        // The doctor labels only a pool on the platform this host emulates; on Apple Silicon that is amd64, on an
+        // amd64 host it is arm64.
+        let emulated: LinuxPlatform = LinuxPlatform.native == .arm64 ? .amd64 : .arm64
         let status = DoctorReport.ContainerPoolStatus(
-            name: "linux-x64", image: "kinhin-ci-linux-x64", imageFound: true, cpus: 4, memoryGB: 8, max: nil,
-            docker: false, fits: true, budgetCPU: 12, budgetMemoryGB: 44, platform: "linux/amd64")
+            name: "linux-emulated", image: "kinhin-ci-linux-emulated", imageFound: true, cpus: 4, memoryGB: 8, max: nil,
+            docker: false, fits: true, budgetCPU: 12, budgetMemoryGB: 44, platform: emulated.rawValue)
         XCTAssertEqual(
             DoctorReport.containerPoolLine(status, runtimeReady: true),
-            "linux-x64 (4 CPU, 8 GB, linux/amd64 (Rosetta)): kinhin-ci-linux-x64 ✓")
+            "linux-emulated (4 CPU, 8 GB, \(emulated.rawValue) (Rosetta)): kinhin-ci-linux-emulated ✓")
     }
 }

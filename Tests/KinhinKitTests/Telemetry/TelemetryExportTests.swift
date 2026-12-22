@@ -3,6 +3,10 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The SDK-backed pipeline end to end, with no collector: the Prometheus scrape endpoint on an
 /// ephemeral loopback port serves what the instruments recorded.
 final class TelemetryExportTests: XCTestCase {

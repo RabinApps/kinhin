@@ -9,6 +9,11 @@ public enum RPCMethod: String, Codable, Sendable {
     case stop
     case pause
     case resume
+    /// Start no new instances until `undrain`, ahead of a restart.
+    case drain
+    case undrain
+    /// Cancel the task runs in flight, ahead of a forced restart.
+    case cancelTasks = "cancel_tasks"
     case deleteVM = "delete_vm"
     /// The live pipeline (jobs and steps) one VM is running.
     case pipelineDetail = "pipeline_detail"
@@ -50,12 +55,14 @@ public enum RPCMethod: String, Codable, Sendable {
     /// Methods that change fleet state; the daemon runs them one at a time.
     var mutatesFleet: Bool {
         switch self {
-        case .start, .stop, .pause, .resume, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs, .pinQueuedJob,
+        case .start, .stop, .pause, .resume, .drain, .undrain, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs,
+            .pinQueuedJob,
             .unpinQueuedJob,
             .replaceToken, .replaceGiteaToken, .replaceForgejoToken, .replaceAccountToken, .reloadConfig,
             .benchStart, .healingApprove, .healingDismiss:
             return true
-        case .status, .pipelineDetail, .pipelineLog, .logs, .ping, .benchStatus, .benchCancel, .healingStatus,
+        case .cancelTasks, .status, .pipelineDetail, .pipelineLog, .logs, .ping, .benchStatus, .benchCancel,
+            .healingStatus,
             .telemetryStatus:
             return false
         }
@@ -153,6 +160,9 @@ public enum RPCError: LocalizedError {
     case connectionFailed(String)
     case timeout
     case rejected(String)
+    case responseTooLarge
+    case alreadyServing(String)
+    case unsafeSocketPath(String)
 
     public var errorDescription: String? {
         switch self {
@@ -164,6 +174,9 @@ public enum RPCError: LocalizedError {
         case .connectionFailed(let path): return "could not connect to daemon at \(path) — is `kinhin daemon` running?"
         case .timeout: return "daemon did not answer in time"
         case .rejected(let why): return "daemon rejected the request: \(why)"
+        case .responseTooLarge: return "daemon answered with more data than a response may hold"
+        case .alreadyServing(let path): return "another daemon is already serving \(path)"
+        case .unsafeSocketPath(let path): return "\(path) is not a socket directory or socket owned by this user"
         }
     }
 }

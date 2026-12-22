@@ -18,10 +18,10 @@ each job between them.
 
 Each runner is bound to the image its job resolved to: the base image, or a derived image for the project's
 [toolchains](toolchains.md#per-project-toolchains). Neither Linux container runtime bakes toolchains; jobs install them
-with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Every baked Linux image (Apple container, Docker and
-a [tart Linux VM](#tart-linux-vms)) carries `git` and `jq` next to the runner agents — what `actions/checkout`,
-`git ls-files` and JSON-piping workflow steps expect on any CI host; an image baked by an older build gains them only
-after a re-bake (`kinhin image prepare --container`, `--docker`, or `--source <name>` for a tart Linux VM).
+with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Baked Linux container images (Apple container and
+Docker) include `git`, `jq`, `sudo`, `unzip`, `zsh` and `rsync` next to the runner agents. The last two let the default
+container image run Bitbucket Linux steps. Older container images need a re-bake (`kinhin image prepare --container`,
+`--container --pool NAME` or `--docker`). Tart Linux VM images do not include `zsh` or `rsync` by default.
 
 ## macOS (Tart)
 
@@ -144,7 +144,8 @@ Cancelling is safe by construction:
 What is kept, on purpose: the downloaded base image in tart's registry cache (the expensive part — the next bake starts
 from it), toolchain downloads written through the shared cache, and Docker's/container's own build cache (`container builder stop && container builder delete` empties the latter, and so does `kinhin image prepare --container --clean-builder` after a successful bake; the cache can reach about 100 GB for a 31 GB base). `kinhin
 image prepare` also sweeps up `kinhin-prepare-tmp-*` VMs left by an earlier crashed bake before it starts, and
-`kinhin cleanup --vms` lists and removes them as "image-build scratch VMs".
+`kinhin cleanup --vms` lists and removes them as "image-build scratch VMs". It also removes leftover
+[Bitbucket runners on this Mac](forges/bitbucket.md#how-strict-runs-a-step) with their VMs.
 
 ### Seeing and removing installed images
 
@@ -174,9 +175,12 @@ is refused until you `kinhin stop` (a runner VM or a leftover bake scratch VM is
 `kinhin image prepare` again before the fleet can run from it.
 
 `kinhin image prune` is the whole-machine sweep in one confirmed pass: it clears every stale derived-image record
-(the index remembers an image tart no longer has) and deletes the local images nothing uses. Configured images, every
-`base_image:`, and anything a runner is using are never candidates — in-use images are listed as kept and the rest of
-the sweep proceeds without them. A runtime whose images could not be listed is skipped and said so, never swept blind.
+(the index remembers an image tart no longer has) and deletes the local images nothing uses. It looks at every local
+image of each runtime, not only the ones kinhin built. Configured images, every `base_image:`, anything a runner is
+using, images any other container runs from (stopped ones too, whoever started them), and the images `isolation: strict`
+needs (the firewall images at their current tags, Apple's init image) are never candidates — in-use images are listed as
+kept and the rest of the sweep proceeds without them. The space estimate counts tart tags that link to one stored copy
+once, and not at all while an image that stays holds that copy. A runtime whose images could not be listed is skipped and said so, never swept blind.
 
 You don't have to remember that, though: when unused images are wasting disk, `kinhin doctor` says so — a `prune:` row
 under its `images:` row with the count, the reclaimable space and the command, the app's Diagnostics tab shows the
@@ -186,22 +190,30 @@ doctor never offers a sweep the command would refuse).
 ### Isolating runner VMs from each other
 
 By default Tart puts every VM on one shared network, so a job can reach other runner VMs and your LAN. If jobs can
-include code you don't fully trust (fork PRs, outside contributors), turn on Softnet:
+include code you don't fully trust (fork PRs, outside contributors), turn on Softnet. `isolation: strict`, the default
+when `isolation:` is unset (see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
+`none`, you choose:
 
 ```yaml
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
 ```
 
-Each VM can then reach the internet but not its neighbours or your local network. Softnet needs a one-time setup:
+Each VM can then reach the internet but not its neighbours or your local network. It can still reach ports on this Mac
+through its gateway. A `strict` VM cannot: kinhin adds Softnet rules that block the Mac and multicast, keeping DNS, DHCP
+and the Mac's own connections. Those rules need a current Softnet (checked with 0.26.0); an older one does not boot the
+VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:
 
 ```bash
 brew install openai/tools/softnet
 sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 ```
 
+The second line makes Softnet run as root when Tart starts it, because Softnet needs root to filter each VM's network
+traffic. It asks for your password once. [Installing Softnet](install.md#installing-softnet) explains the step in full.
+
 Repeat the `chown`/`chmod` after `brew upgrade softnet`. (A passwordless-sudo rule for the resolved binary path also
 works.) kinhin refuses to start with `tart_softnet: true` if `softnet` isn't installed, rather than silently using the
-shared network. Baked images also disable SSH password login; re-run `kinhin image prepare` to apply that to an existing
+shared network. A `strict` VM likewise does not boot without it. Baked images also disable SSH password login; re-run `kinhin image prepare` to apply that to an existing
 image.
 
 ### Pointing kinhin at a custom tart binary
@@ -238,9 +250,9 @@ Linux jobs can run three ways:
 | One instance is       | A container in its own microVM      | A container in your provider's shared VM | A full Linux VM (linked clone)                     |
 | Isolation             | Own kernel per container            | Shared kernel with every other slot      | Own kernel, disk and network                       |
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
-| Disk per instance     | 8 GB                                | 8 GB                                     | 50 GB planning default (`disk_gb`)                 |
+| Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                                | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
-| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
+| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Tart, and Softnet under `strict`                   |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
 | Best for              | The default for Linux CI            | Teams already running Docker             | Full control: your distro, system services, `sudo` |
 
@@ -286,7 +298,7 @@ runners registered and idle, so one is always listed for these labels, even whil
 
 #### Docker inside container runners
 
-`docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
+Needs `isolation: shared`; `strict`, the default, refuses it. `docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
 `docker build` (with buildx), `docker compose`, published ports and networks. Each runner starts with every Linux
 capability (`--cap-add ALL`), which dockerd needs for its iptables chains; before the runner registers, kinhin remounts
 `/proc/sys` read-write (Apple container mounts it read-only, and dockerd writes `net.ipv4.ip_forward`), starts
@@ -328,7 +340,7 @@ limit. So with `docker: true`, kinhin runs a pull-through cache of Docker Hub an
 
 It can be on by default, unlike the shared toolchain cache (`share_cache`), because jobs cannot write to it: a
 pull-through cache only stores what Docker Hub serves, and Docker checks every layer against the digest it asked for,
-so one job cannot plant an image for the next. Only Docker Hub images go through it; other registries (`ghcr.io`,
+so one job cannot plant an image for the next. The registry's debug port answers only inside its own container. Only Docker Hub images go through it; other registries (`ghcr.io`,
 `quay.io`, …) are pulled directly. amd64 pools use it too (the cache stores every architecture an image has).
 
 To keep Docker but skip the cache, give `docker:` a mapping: `docker: { cache: false }`, on `container:` or on one
@@ -392,10 +404,22 @@ container:
 
 Like the shared toolchain cache (`share_cache`), this is a writable cache that later jobs trust: a job can leave an
 image or a cache layer behind that a later job on the same pool then uses. Turn it on only for pools whose jobs you
-trust alike, never on a pool that runs pull requests from forks. Images baked into the runner image's own
+trust alike, never on a pool that runs pull requests from forks. Apple container runners under `isolation: strict`, the
+default, do not use the volume: set `isolation: shared` for pools that should ([Isolation](isolation.md)). Images baked into the runner image's own
 `/var/lib/docker` are hidden by the volume.
 
+#### The network under `strict`
+
+A `strict` runner container (Apple `container`, or Docker on a Linux host) reaches public IPv4 addresses only: not this
+machine, your LAN, a VPN or other containers, and it resolves names through public DNS. A self-hosted forge or a mirror
+on a private address needs `isolation: shared`. kinhin builds the firewall image on first use (about 80 MB downloaded)
+and needs Apple `container` 1.7 or later for it (checked with 1.7.1 only). Details and limits:
+[Isolation](isolation.md#the-network-of-a-strict-container).
+
 #### Extra `container run` flags
+
+Under `strict`, the default, a flag that widens the container's access stops the pool from starting
+([Isolation](isolation.md#what-strict-does-not-change)).
 
 `flags:` under `container:` appends arguments to the `container run` that starts each runner container, after kinhin's
 own flags and before the image. Give each flag and each value as its own list element (`["--shm-size", "2g", "--dns",
@@ -434,7 +458,8 @@ registers, and its log says builds will fail. `docker run`, `docker pull` and po
 
 `pools:` under `container:` splits Apple container into named pools, each with its own image, shape, labels, floor,
 Docker, flags and platform. The keys at the top of `container:` are the defaults every pool inherits; a pool sets only what it
-changes, plus an optional `max:` (at most that many of its runners at once):
+changes, plus an optional `max:` (at most that many of its runners at once) and `default: true` on the one that takes the
+jobs no pool's labels claim:
 
 ```yaml
 container:
@@ -442,7 +467,7 @@ container:
   memory_gb: 7
   docker: true
   pools:
-    linux: { image: kinhin-ci-linux, labels: [linux], min_idle: 1 }
+    linux: { image: kinhin-ci-linux, labels: [linux], min_idle: 1, default: true } # takes the unclaimed jobs
     big:
       image: kinhin-ci-linux
       labels: [linux, big]
@@ -456,12 +481,16 @@ container:
 - **Routing.** A job routed to Apple container (by a route, the `kinhin-container` label or the default runtime) lands
   in the pool whose labels it carries, the most specific one when several match, the same rule as
   [named Tart images](#choosing-the-image-per-job): `runs-on: [self-hosted, arm64, linux, big]` goes to `big`, `[...,
-  linux]` to `linux`. A job no pool's labels claim goes to the **default pool**: the one with the fewest labels (a pool
-  without labels catches everything else), then the first by name. Each pool's runners also register with
-  `kinhin-container-<name>`, which targets that pool alone and routes the job to Apple container even without a route;
+  linux]` to `linux`. A job no pool's labels claim goes to the **default pool**: the pool marked `default: true`, else
+  the one with the fewest labels (a pool without labels catches everything else), then the first by name — mark the pool
+  you mean when the fewest-labels choice is the wrong one. A pool that is `enabled: false` never takes them, by the mark
+  or by the rule: the choice runs among the pools that take jobs, and the mark of an off pool waits until it is back on.
+  Each pool's runners also register with `kinhin-container-<name>`, which targets that pool alone and routes the job to
+  Apple container even without a route;
   `kinhin workflow route FILE appleContainer --pool NAME` adds it for you. A job that asks for `x64` or `arm64` only
   lands in a pool of that architecture (`[self-hosted, x64, linux]` goes to `linux-x64` above, `[self-hosted, arm64,
-  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. On a
+  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. No
+  pool of that architecture: the job waits for one, since a runner of the other architecture cannot take it. On a
   [GitHub scale set](forges/github.md#scale-set-mode-in-kinhin), each pool gets its own set, `kinhin-container-<name>`.
 - **Capacity.** The pools share Apple container's budget: its `runtimes.budget` share in a mixed fleet, else the Mac
   minus `reserve:`. A runner starts only if its pool's `cpus` and `memory_gb` fit in what the running containers (each
@@ -478,21 +507,26 @@ container:
   starts holding every pool back. kinhin rechecks the local images every minute, so a pool starts within a minute of
   its bake.
 - **Restarts.** Each instance remembers its pool. One adopted without a record, or from a pool you since removed, runs
-  as the default pool.
+  as the default pool (`default: true`, else the fewest labels).
 - **In the app.** **Advanced → Routing** has a **Container pools** group with a card per pool: its labels (with
   `kinhin-container-<name>`), CPUs and memory, `max:`, `min_idle`, Docker, image, whether that image is built (with
-  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs.
-  **Add Container Pool…**, **Edit…** and **Remove** write `container.pools:`; in the sheet, a blank field leaves the
-  key out so the pool inherits the `container:` value its placeholder shows, and **Run flags** takes one argument per
-  line. The edit is validated like any config edit and rewrites only the `container:` section (comments inside it are
+  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs —
+  the marked one, or with no mark the one with the fewest labels, and the card says which of the two.
+  **Default** on a card, and the checkbox in the pool sheet, sets the pool's `default:` mark and clears it again;
+  marking one pool clears the mark on any other. A card whose pool is `enabled: false` shows **Off** and says that it
+  takes no jobs (its `default:` mark, if it has one, waits until the pool is back on). **Add Container Pool…**, **Edit…** and **Remove** write
+  `container.pools:`; in the sheet, a blank field leaves the key out so the pool inherits the `container:` value its
+  placeholder shows, and **Run flags** takes one argument per line. The edit is validated like any config edit and
+  rewrites only the `container:` section (comments inside it are
   not kept); a change to a pool's `min_idle` applies on reload, and any other change restarts the engine, which keeps the
   runners it has. The Fleet tab's instance rows and
   **Advanced → Containers** show the pool each container runner belongs to.
 
 Pool names are lowercase letters, digits and inner `-`, up to 32 characters (they end up in a label). The loader also
-rejects two pools with the same labels and platform, a `max:` below the pool's `min_idle`, a `platform` other than
-`linux/arm64` or `linux/amd64`, and each pool's `flags` by the rules above. Without `pools:`, the `container:` section is one pool and
-behaves exactly as before.
+rejects two pools with the same labels and platform, two pools marked `default: true`, a `max:` below the pool's
+`min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each pool's `flags` by the rules above. There is no `container.default_pool:` key: the mark sits on the pool, so it cannot
+dangle, and the loader refuses the key as unknown. Without `pools:`, the `container:` section is one pool and behaves
+exactly as before.
 
 ### Docker
 
@@ -506,6 +540,9 @@ docker:
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
 ```
+
+On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
+shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.
 
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`
 for the others), see [Installing a Linux runtime](install.md#installing-a-linux-runtime). kinhin never starts or configures
@@ -633,7 +670,26 @@ kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
 These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
 the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
 is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
-Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
+Tart VM disks are set with `vm.disk_gb`. It grows each VM's virtual disk with `tart set --disk-size` when a clone is created and when a stopped VM is recovered. Tart cannot shrink a disk, so a larger disk is left alone. Running and warm VMs keep their size until they are recycled.
+
+```yaml
+vm:
+  disk_gb: 120
+```
+
+Top-level `disk_gb` is only the disk kinhin expects a new instance to use. It resizes nothing. When `disk_gb` is unset, `vm.disk_gb` sets that planning footprint too.
+
+### Container disk planning
+
+An Apple container's root filesystem is not capped: it reports a large sparse disk, and the real limit is the host volume holding `container_app_root`. So `disk_gb` on `container:` or on a pool sizes nothing. It changes how many containers the scaler plans to start. Precedence: the top-level `disk_gb` wins; otherwise a pool's own `disk_gb` (or, with no pool named, the largest enabled pool's); otherwise 8 GB.
+
+```yaml
+container:
+  image: kinhin-ci-linux
+  pools:
+    linux: { labels: [linux] }                 # plans 8 GB per runner
+    big: { labels: [linux, big], disk_gb: 40 } # plans 40 GB per runner
+```
 
 ### Build cache size
 
@@ -651,16 +707,15 @@ lowest-numbered free volume of its pool, which may be another one.
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
-[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)). Each runtime is read from the host side:
+[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)):
 
 | Runtime              | Source                                   | CPU                                        | RAM                             |
 | -------------------- | ---------------------------------------- | ------------------------------------------ | ------------------------------- |
-| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Resident memory of that process, against the configured `vm.memory_gb` |
+| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Memory used inside the guest or, when that cannot be read, resident memory of that process. Against the configured `vm.memory_gb` |
 | **Docker**           | `docker stats --no-stream`               | Percent of one core                        | Used / limit                    |
 | **apple/container**  | `container stats`                        | Not shown (the CLI only exposes a cumulative counter) | Used / limit         |
 
-For tart these are the host's view of the VM process, not metrics from inside the guest. CPU appears from the second
-sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
+For tart, CPU is the host's view of the VM process. CPU appears from the second sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
 active instances are measured.
 
 ## Per-repo and per-workflow routing
@@ -680,9 +735,32 @@ runtimes:
       runtime: appleContainer
 ```
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="How kinhin picks the pool for a job"
+    job["Queued job"] --> workflow{"Workflow route?"}
+    workflow -- no --> repo{"Repo route?"}
+    repo -- no --> label{"Pool label in runs-on?"}
+    label -- no --> fallback["The default pool"]
+    workflow -- yes --> match["The pool it names"]
+    repo -- yes --> match
+    label -- yes --> match
+    %% kinhin: job role=forge icon=queue
+    %% kinhin: workflow role=neutral
+    %% kinhin: repo role=neutral
+    %% kinhin: label role=neutral
+    %% kinhin: match role=kinhin icon=check
+    %% kinhin: fallback role=host icon=box
+```
+
+Two kinds of job differ. A GitHub scale-set job goes to the pool its scale set belongs to, whatever the routes say. A job
+that asks for `x64` and reaches the end goes to a pool with x64 runners if the default pool has none. With `placement:` on,
+[general names](scaling.md#general-names-run-a-job-wherever-there-is-room) such as `kinhin` are turned into one pool first.
+
 Precedence: **workflow route → repo route → `runs-on:` label → default**. Capacity is split by the `budget` weights —
-each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow — and
-`kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
+each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow, counted at that
+runtime's own slot shape (a small Docker slot is not charged as a Tart VM). The fleet's capacity cap is the sum of those
+counts, and `kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
 before you can save it.
 
 Manage routes in **Advanced → Routing** (pools with a live health chip, the named
@@ -709,15 +787,17 @@ runtimes:
 - Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
 - Every start, Tart included, must fit in what the Mac has left after the reserve. A warm VM no job claims is removed
   when its room is needed.
-- `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
+- `max_runners`, the capacity cap (the sum of each runtime's own count at its own slot shape; see
+  [Capacity](scaling.md#capacity)), a container pool's `max:`, `docker.max_slots` and free disk still apply.
 - `kinhin status` keeps showing the shares, so more containers than the share is expected.
 - A fleet with one runtime has no shares, so the setting does nothing there.
 
 ## Turning a pool off
 
-Every pool has an on/off switch, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
-pool card has a switch; in `config.yaml` it is `enabled: false` on `container:` (or on one entry of
-`container.pools`), on `docker:`, and `runtimes.tart.enabled: false` for Tart VMs:
+Every pool can be turned off, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
+runtime card has a switch; a container pool is turned off in `config.yaml` with `enabled: false` on `container:` (or on
+one entry of `container.pools`), and its card says **Off** until it is back on. The same key sits on `docker:`, and
+`runtimes.tart.enabled: false` turns Tart off:
 
 ```yaml
 docker:
@@ -768,7 +848,7 @@ It:
 Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes, and **Windows containers are not an option on macOS at all**.
 
 - **`microsoft/windows` / `mcr.microsoft.com/windows` are Windows Server containers.** They share the Windows NT kernel with the host and need a Windows host kernel (and, for process isolation, a matching host build). Docker Desktop on macOS runs a Linux VM and has no Windows container mode, so it cannot pull or run these images. There is no way to switch Docker Desktop on a Mac into Windows-container mode.
-- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers, and Apple's `container` CLI is a microVM runtime — not a KVM host — so neither can run these. Macs also have no Linux KVM to pass down in the first place. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
+- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers. Apple's `container` CLI has no KVM with its stock kernel; `container run --virtualization --kernel <Image>` with a KVM-enabled arm64 kernel does expose `/dev/kvm`, but only for arm64 guests, strict isolation refuses both flags, and kinhin has not run a Windows guest that way (see [iOS on Linux](https://github.com/RabinApps/kinhin/blob/main/docs/plans/ios-on-linux.md) for the probe). An x86 Windows guest would still be fully emulated. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
 
 **If you need Windows CI on a Mac fleet, the realistic local path is a Windows VM on Apple Silicon**, driven by kinhin as a fleet runtime — see [Windows VMs on Apple Silicon](https://github.com/RabinApps/kinhin/blob/main/docs/plans/windows-vms-apple-silicon.md). That plan is substrate-probed and not yet implemented; the gating question is a bootable Windows ARM guest source (Parallels template/ISO, or a scripted hypervisor backend) and the per-forge Windows runner install/registration story.
 
@@ -780,7 +860,8 @@ Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes,
 Host mode runs a job as an ephemeral runner process **on your Mac itself**: no VM, no container. It's fast and sees
 your real toolchains, but has **no isolation**: the job runs with your user's privileges and can read your files and
 reach your network. Use it only for repositories you fully trust, never a public repo that accepts pull requests from
-strangers.
+strangers. kinhin does not sandbox host jobs, and `isolation: strict` on the project or fleet refuses to start a host
+runner ([Isolation](isolation.md#ci-jobs-on-host-routes)).
 
 It is opt-in per route and needs explicit consent:
 

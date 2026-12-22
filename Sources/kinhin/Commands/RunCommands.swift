@@ -2,7 +2,16 @@ import Foundation
 import KinhinKit
 
 enum RunCommands {
+    /// Starts a running daemon's fleet, or with no daemon runs the fleet here until Ctrl-C.
     static func start(_ args: [String]) async throws {
+        if let daemon = await FleetBackend.attachToDaemon() {
+            do {
+                print(try await startFleet(on: daemon))
+            } catch let error as ControlFailure {
+                fail(error.message, exit: error.exit)
+            }
+            return
+        }
         Paths.ensureSupportDirectories()
         Log.setLogFile(directory: Paths.logsDirectory)
         let cfg = loadConfigOrExit()
@@ -10,6 +19,10 @@ enum RunCommands {
         await TelemetryService.shared.apply(cfg.telemetry)
         let engine = try engineFromConfig(cfg)
         await engine.start()
+        if let failure = startFailure(await engine.status(includeUsage: false)) {
+            await TelemetryService.shared.shutdown()
+            fail(failure.message, exit: failure.exit)
+        }
         let scopes =
             cfg.accounts.map { account -> String in
                 account.forge == .github ? account.scope : "\(account.forge.rawValue): \(account.scope)"
@@ -165,6 +178,7 @@ enum RunCommands {
                 try emitJSON(document)
             } else {
                 print(FleetStatusFormatter.report(status))
+                await warnIfDaemonDiffers()
             }
         } else {
             if json {
@@ -186,12 +200,14 @@ enum RunCommands {
                 let host = ResourceProbe().snapshot()
                 let plan = Capacity.plan(for: cfg, host: host)
                 print("capacity: \(plan.maxConcurrent) concurrent VM(s) available (binding: \(plan.bindingConstraint))")
-                let rpv = max(1, cfg.runnersPerVM)
-                let slots = plan.maxConcurrent * rpv
-                print("job slots:  \(slots) concurrent jobs (\(plan.maxConcurrent) VM(s) × runners_per_vm \(rpv))")
+                let rpv = cfg.runnersPerVMInForce
+                let slots = cfg.jobSlots(instances: plan.maxConcurrent, host: host)
+                print(
+                    "job slots:  \(slots) concurrent jobs (\(plan.maxConcurrent) instance(s), up to \(rpv) runner(s) each)"
+                )
                 if rpv >= 3, cfg.vm.memoryGB < 8 {
                     print(
-                        "  note: runners_per_vm \(rpv) with \(cfg.vm.memoryGB) GB/VM risks memory contention — Xcode jobs want ~2-3 GB each"
+                        "  note: \(rpv) runners per VM with \(cfg.vm.memoryGB) GB/VM risks memory contention — Xcode jobs want ~2-3 GB each"
                     )
                 }
             }
@@ -203,6 +219,7 @@ enum RunCommands {
             if tartPath != nil || Paths.findExecutable(named: "tart") != nil {
                 list = { try await TartController(configuredPath: tartPath).list() }
             }
+            for line in CleanupCommand.outsideOrphans() { print(line) }
             let scan = try await orphanScan(list)
             for line in scan.lines { print(line) }
             if let warning = scan.warning { warn(warning) }
@@ -246,7 +263,7 @@ enum RunCommands {
     static func watch(_ args: [String]) async {
         while true {
             // The status call itself tells whether a daemon answers (no ping first).
-            print("\u{1B}[2J\u{1B}[H")  // clear screen
+            printRaw("\u{1B}[2J\u{1B}[H")  // clear screen
             print(watchFrame(Result { try RPCClient().status() }))
             do {
                 try await Task.sleep(for: .seconds(2))
@@ -271,14 +288,15 @@ enum RunCommands {
 
     // MARK: - Requeue / skip queued jobs
 
+    /// The `<forge>` of `requeue`/`skip`: the first token of what follows the command name that is not a flag.
+    private static func forgeOperand(_ args: [String]) -> String? {
+        args.first { !$0.hasPrefix("-") }
+    }
+
     /// `kinhin requeue <forge>` — cancel the queue's matching jobs and
     /// re-queue them. Use `--yes` to skip the confirmation.
     static func requeueQueuedJobs(_ args: [String]) async throws {
-        guard
-            let forgeId = args.first(where: {
-                !hasFlag($0, in: args) && !$0.hasPrefix("--") && $0 != "--help" && $0 != "-h"
-            })
-        else {
+        guard let forgeId = forgeOperand(args) else {
             fail("usage: kinhin requeue <forge> [--yes]", exit: .usage)
         }
         let confirmed = hasFlag("--yes", in: args)
@@ -292,11 +310,7 @@ enum RunCommands {
 
     /// `kinhin skip <forge>` — mark the queue's matching jobs as skipped.
     static func skipQueuedJobs(_ args: [String]) async throws {
-        guard
-            let forgeId = args.first(where: {
-                !hasFlag($0, in: args) && !$0.hasPrefix("--") && $0 != "--help" && $0 != "-h"
-            })
-        else {
+        guard let forgeId = forgeOperand(args) else {
             fail("usage: kinhin skip <forge> [--yes]", exit: .usage)
         }
         let confirmed = hasFlag("--yes", in: args)
@@ -361,28 +375,41 @@ enum RunCommands {
         // argv[0] resolves against whatever the cwd is at launch) and a built release, not a
         // debug binary that carries development-only token handling.
         let binary = try Daemon.currentExecutable()
+        if InstallSource.isNpxCache(binary) {
+            throw ControlFailure(
+                "refusing to install a daemon from the npx cache (\(binary)), which npm may delete; install kinhin "
+                    + "first (npx kinhin, or npm i -g @kinhin/cli)",
+                exit: .usage)
+        }
         if Daemon.isDebugBuild(binary) {
             throw ControlFailure(
                 "refusing to install a LaunchAgent for a debug build (\(binary)); install a release build",
                 exit: .usage)
         }
-        // `tart_home:` goes into the agent's environment too, so the daemon starts with TART_HOME set before it even
-        // reads the config; without `tart_home:`, a TART_HOME the plist had is removed. A config that does not load
-        // leaves the plist's existing variables as they are; the daemon reports that config problem itself when it
-        // starts.
-        var environment: [String: String] = [:]
-        var managed: Set<String> = []
-        do {
-            let config = try ConfigLoader.load()
-            environment = Daemon.agentEnvironment(for: config.storage)
-            managed = Daemon.configManagedAgentVariables
-        } catch {
-            let why = error.localizedDescription
-            warn("config not read for the LaunchAgent environment (\(why)); keeping its variables")
-        }
-        try Daemon.installAgent(binaryPath: binary, environment: environment, managed: managed)
-        let res = try await Daemon.loadAgent()
-        guard res.succeeded else { throw ControlFailure("launchctl bootstrap failed: \(res.stderr)", exit: .runtime) }
+        if let refusal = Daemon.installRefusal(binary: binary) { throw ControlFailure(refusal, exit: .usage) }
+        #if os(Linux)
+            try await Daemon.installSystemdService(binaryPath: binary)
+        #else
+            // `tart_home:` goes into the agent's environment too, so the daemon starts with TART_HOME set before it even
+            // reads the config; without `tart_home:`, a TART_HOME the plist had is removed. A config that does not load
+            // leaves the plist's existing variables as they are; the daemon reports that config problem itself when it
+            // starts.
+            var environment: [String: String] = [:]
+            var managed: Set<String> = []
+            do {
+                let config = try ConfigLoader.load()
+                environment = Daemon.agentEnvironment(for: config.storage)
+                managed = Daemon.configManagedAgentVariables
+            } catch {
+                let why = error.localizedDescription
+                warn("config not read for the LaunchAgent environment (\(why)); keeping its variables")
+            }
+            try Daemon.installAgent(binaryPath: binary, environment: environment, managed: managed)
+            let res = try await Daemon.loadAgent()
+            guard res.succeeded else {
+                throw ControlFailure("launchctl bootstrap failed: \(res.stderr)", exit: .runtime)
+            }
+        #endif
     }
 
     static func daemon(_ args: [String]) async throws {
@@ -393,9 +420,14 @@ enum RunCommands {
                 fail(error.message, exit: error.exit)
             }
             print("daemon installed and started")
+            #if os(Linux)
+                print("to keep it running after you log out: loginctl enable-linger")
+            #endif
+        } else if args.contains("restart") {
+            try await restartDaemon(force: args.contains("--force"))
         } else if args.contains("uninstall") {
             // Shared with reset's daemon scope: bootout/unload best-effort,
-            // then both plists (current and pre-rename label) removed.
+            // then the plist removed.
             try await Daemon.stopAndUninstall()
             print("daemon uninstalled")
         } else {

@@ -13,6 +13,7 @@ final class MacToolsModelTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("kinhin-mactools-model-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)

@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Answers with the digest a registry currently serves for an image
 /// reference (the `sha256:…` part). Injectable seam for the pin flow —
 /// `RegistryDigestResolver` is the production implementation.
@@ -20,15 +24,24 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
     /// The registry API root for the reference's host. ghcr.io serves both
     /// the API and the token endpoint on the same host.
     let session: URLSession
+    /// The ceiling on one answer (tests lower it).
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     public init(session: URLSession? = nil) {
         if let session {
             self.session = session
         } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            self.session = URLSession(configuration: config)
+            self.session = Self.makeSession()
         }
+    }
+
+    /// The production session: refuses redirects to another host or port and https-to-http downgrades
+    /// (`ForgeHTTP.RedirectGuard`), so the bearer token never follows a manifest redirect elsewhere.
+    static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     // MARK: - Reference parsing
@@ -168,7 +181,7 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(Self.manifestAccept, forHTTPHeaderField: "Accept")
         request.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
-        let (_, response) = try await session.data(for: request)
+        let (_, response) = try await session.boundedData(for: request, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse else {
             throw ImageError.malformedVersionFeed(
                 feed: "\(host)/\(repository):\(tag)", reason: "registry answer was not HTTP")
@@ -195,7 +208,7 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
         var request = URLRequest(url: url)
         if let accept { request.setValue(accept, forHTTPHeaderField: "Accept") }
         request.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.boundedData(for: request, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }

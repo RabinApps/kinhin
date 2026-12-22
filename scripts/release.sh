@@ -6,9 +6,13 @@
 #
 # Produces in dist/ (identical set to .github/workflows/release.yml):
 #   kinhin-<v>-arm64.dmg    Developer ID signed, notarized, stapled, Gatekeeper-verified
+#   kinhin-arm64.dmg        the same file under a fixed name
 #   kinhin-cli-<v>-arm64.zip  Developer ID signed, notarized
-#   install.sh              stamped with the Team ID of the signed app
-#   checksums.txt           sha256 of those three files
+#   kinhin-cli-<v>-linux-{arm64,x86_64}.tar.gz  the Linux CLI, built in Docker (scripts/build-linux.sh)
+#   install.sh              stamped with the Team ID of the signed app and the update public key
+#   checksums.txt           sha256 of the files above
+#   checksums.txt.sig       its Ed25519 signature
+#   appcast.xml             the Sparkle feed
 #
 # It never commits, tags, pushes or publishes: the last screen prints the tag
 # commands for a human to run. Versioning is verify-only — Sources/KinhinKit/
@@ -25,6 +29,8 @@
 #         xcrun notarytool store-credentials kinhin \
 #           --key AuthKey_XXXX.p8 --key-id <id> --issuer <issuer>
 #       NOTARY_KEY_PATH + NOTARY_KEY_ID + NOTARY_ISSUER_ID
+#   - SPARKLE_ED_PRIVATE_KEY and KINHIN_SPARKLE_PUBLIC_KEY (the update signing pair)
+#   - Docker for the Linux builds, or KINHIN_LINUX_DIST=<dir> holding both archives built elsewhere
 #
 # Flags:
 #   --skip-checks    skip scripts/check.sh (iterate only; never ship this way)
@@ -81,6 +87,15 @@ on_error() {
     exit "$st"
 }
 trap on_error ERR
+
+# The public key is stamped into UpdateKey.swift for the build only.
+KEY_BACKUP=""
+restore_key() {
+    [ -n "$KEY_BACKUP" ] || return 0
+    cat "$KEY_BACKUP" >Sources/KinhinKit/Core/UpdateKey.swift
+    rm -f "$KEY_BACKUP"
+}
+trap restore_key EXIT
 
 # --- Preflight: every failure here costs seconds, every one later costs minutes
 stage "preflight"
@@ -188,12 +203,24 @@ else
     exit 1
 fi
 
+if [ "$NO_NOTARIZE" = 0 ]; then
+    if [ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ] || [ -z "${KINHIN_SPARKLE_PUBLIC_KEY:-}" ]; then
+        echo "FATAL: set SPARKLE_ED_PRIVATE_KEY and KINHIN_SPARKLE_PUBLIC_KEY (docs/releasing.md): a release" >&2
+        echo "  without a signed checksums.txt breaks installing and updating." >&2
+        exit 1
+    fi
+    if [ -z "${KINHIN_LINUX_DIST:-}" ] && ! docker info >/dev/null 2>&1; then
+        echo "FATAL: Docker is needed to build the Linux CLI (or set KINHIN_LINUX_DIST)." >&2
+        exit 1
+    fi
+fi
+
 # dist/ is a workbench: stale artifacts would otherwise linger next to this
 # release's files (and older checksums are how a bad DMG ships).
 stage "clean dist/ (previous artifacts)"
 if [ -d dist ]; then
     shopt -s nullglob
-    for path in dist/kinhin-* dist/install.sh dist/checksums.txt dist/cli; do
+    for path in dist/kinhin-* dist/install.sh dist/checksums.txt dist/checksums.txt.sig dist/appcast.xml dist/cli; do
         if [ -e "$path" ]; then
             echo "    rm -rf $path"
             rm -rf "$path"
@@ -212,6 +239,29 @@ else
     ./scripts/check.sh
 fi
 
+if [ -n "${KINHIN_SPARKLE_PUBLIC_KEY:-}" ]; then
+    stage "stamp the update public key (restored on exit)"
+    KEY_BACKUP="$(mktemp)"
+    cat Sources/KinhinKit/Core/UpdateKey.swift >"$KEY_BACKUP"
+    scripts/stamp-version.sh "$VERSION" "$KINHIN_SPARKLE_PUBLIC_KEY"
+fi
+
+# --- Linux CLI: before the DMG, so a resumed release-artifacts.sh finds it ---
+mkdir -p dist
+if [ -n "${KINHIN_LINUX_DIST:-}" ]; then
+    stage "Linux CLI: from $KINHIN_LINUX_DIST"
+    for arch in arm64 x86_64; do
+        cp "$KINHIN_LINUX_DIST/kinhin-cli-$VERSION-linux-$arch.tar.gz" dist/
+    done
+elif [ "$NO_NOTARIZE" = 1 ]; then
+    stage "Linux CLI: SKIPPED (smoke run; scripts/build-linux.sh builds it)"
+else
+    for arch in arm64 x86_64; do
+        stage "scripts/build-linux.sh --arch $arch"
+        scripts/build-linux.sh --arch "$arch" "$VERSION"
+    done
+fi
+
 # --- Build: assemble, sign inside-out, DMG, notarize, staple ----------------
 stage "scripts/make-dmg.sh"
 export KINHIN_VERSION="$VERSION"
@@ -225,10 +275,7 @@ stage "scripts/release-artifacts.sh"
 
 # --- Summary ----------------------------------------------------------------
 stage "artifacts for v$VERSION"
-(cd dist && shasum -a 256 \
-    "kinhin-$VERSION-arm64.dmg" \
-    "kinhin-cli-$VERSION-arm64.zip" \
-    install.sh)
+cat dist/checksums.txt
 
 if [ "$NO_NOTARIZE" = 1 ]; then
     echo ""

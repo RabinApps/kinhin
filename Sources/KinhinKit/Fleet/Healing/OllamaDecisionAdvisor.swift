@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The System 1 tier: an Ollama decision model (`clef-flash`, `nimble`,
 /// `nimble-v3`) on `/v1/systemone`. It does not write an answer: it gives each
 /// option a probability in one pass. The one `choice` question offers the

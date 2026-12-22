@@ -41,8 +41,10 @@ public enum ImagesConfigEditor {
     /// Replaces the `images:` section on disk (an empty list removes it) and
     /// returns the updated text.
     @discardableResult
-    public static func apply(_ images: [KinhinConfig.ImageConfig], to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { try replaceSection(in: $0, with: images) }
+    public static func apply(
+        _ images: [KinhinConfig.ImageConfig], to url: URL = Paths.config, host: HostFacts = .current()
+    ) throws -> String {
+        try ConfigFileEdit.apply(to: url, host: host) { try replaceSection(in: $0, with: images) }
     }
 
     static func replaceSection(in yaml: String, with images: [KinhinConfig.ImageConfig]) throws -> String {

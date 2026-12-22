@@ -74,10 +74,12 @@ extension ScalePlan {
         }
     }
 
-    /// The named pool `name`'s queued need minus its free instances (negative when it has spare ones).
+    /// The instances the named pool `name` still needs: per account when known (`accountUnmet`), else its queued need
+    /// minus its free instances (negative when it has spare ones).
     static func containerPoolUnmet(_ name: String, records: [VMRecord], input: Input) -> Int {
         let key = IdleKey(runtime: .appleContainer, pool: name)
-        return queuedNeed(key, input: input) - freeInstances(key, records: records, input: input)
+        return accountUnmet(key, records: records, input: input)
+            ?? queuedNeed(key, input: input) - freeInstances(key, records: records, input: input)
     }
 
     /// The named pool a new Apple container instance starts in: the one with the most unmet jobs that fits (ties: the
@@ -113,11 +115,22 @@ extension ScalePlan.Input {
         guard !names.isEmpty else { return }
         unavailableContainerPools.formUnion(names)
         for name in names { containerPoolDemand[name] = nil }
+        perAccount.containerPools = perAccount.containerPools.mapValues { $0.filter { !names.contains($0.key) } }
         for (account, pools) in demandByAccount {
             let dropped = names.reduce(0) { $0 + (pools[$1] ?? 0) }
             guard dropped > 0, let jobs = demand[account]?[.appleContainer] else { continue }
             demand[account]?[.appleContainer] = jobs > dropped ? jobs - dropped : nil
         }
         minIdle = minIdle.filter { !($0.key.runtime == .appleContainer && names.contains($0.key.pool)) }
+    }
+
+    /// Takes `account`'s queued jobs of the named container pool `name` out of the demand: it may start no runner of
+    /// that pool, while other accounts still may.
+    mutating func exclude(containerPool name: String, account: String) {
+        guard let dropped = perAccount.containerPools[account]?.removeValue(forKey: name), dropped > 0 else { return }
+        if let jobs = containerPoolDemand[name] { containerPoolDemand[name] = max(0, jobs - dropped) }
+        if let jobs = demand[account]?[.appleContainer] {
+            demand[account]?[.appleContainer] = jobs > dropped ? jobs - dropped : nil
+        }
     }
 }

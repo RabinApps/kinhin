@@ -26,7 +26,7 @@ struct RuntimePool: Sendable, Equatable {
     /// Docker and Apple container runners: an amd64 one registers with `x64`.
     static func labelsFor(
         _ runtime: RuntimeID, fleetLabels: [String], containerExtra: [String]? = nil,
-        dockerPlatform: LinuxPlatform = .arm64, containerPlatform: LinuxPlatform = .arm64,
+        dockerPlatform: LinuxPlatform = .native, containerPlatform: LinuxPlatform = .native,
         inheritingFleetLabels: Bool = true
     ) -> [String] {
         // The fleet's `macos` OS label names the macOS runners' guests; Linux
@@ -60,7 +60,7 @@ struct RuntimePool: Sendable, Equatable {
             switch runtime {
             case .docker: dockerPlatform
             case .appleContainer: containerPlatform
-            default: .arm64
+            default: .native
             }
         if platform == .amd64 {
             labels.removeAll { $0.lowercased() == LinuxPlatform.arm64.runnerLabel }
@@ -157,7 +157,8 @@ enum RuntimeRouter {
         }
         let repo = repoKey(job.repository)
 
-        // 1 & 2. Workflow-then-repo route precedence.
+        // 1 & 2. Workflow-then-repo route precedence. Repositories match whatever their case, as `projects:` and
+        // `isolation:` do: forges report `Acme/API` for the repository a route calls `acme/api`.
         if let repo {
             // Workflow routes first ("owner/name@Workflow"). GitHub job names
             // arrive as "Workflow / job", so the workflow key is the leading
@@ -165,7 +166,7 @@ enum RuntimeRouter {
             let workflowName = workflowKey(from: job)
             for route in config.routes {
                 guard let routeWorkflow = workflow(of: route.pattern) else { continue }
-                guard repoPattern(of: route.pattern) == repo else { continue }
+                guard repoPattern(of: route.pattern).caseInsensitiveCompare(repo) == .orderedSame else { continue }
                 if let workflowName,
                     workflowName.caseInsensitiveCompare(routeWorkflow) == .orderedSame
                 {
@@ -175,7 +176,7 @@ enum RuntimeRouter {
                 }
             }
             for route in config.routes where workflow(of: route.pattern) == nil {
-                if repoPattern(of: route.pattern) == repo {
+                if repoPattern(of: route.pattern).caseInsensitiveCompare(repo) == .orderedSame {
                     if let pool = pools[route.runtime] {
                         return Decision(pool: pool, via: "repo:\(route.pattern)")
                     }
@@ -229,8 +230,8 @@ public struct RuntimeConfigModel: Sendable {
 
     init(
         config: KinhinConfig.RuntimeConfig?, fleetLabels: [String], containerLabels: [String]? = nil,
-        containerConfigured: Bool = false, dockerConfigured: Bool = false, dockerPlatform: LinuxPlatform = .arm64,
-        containerPlatform: LinuxPlatform = .arm64, containerInheritsFleetLabels: Bool? = nil,
+        containerConfigured: Bool = false, dockerConfigured: Bool = false, dockerPlatform: LinuxPlatform = .native,
+        containerPlatform: LinuxPlatform = .native, containerInheritsFleetLabels: Bool? = nil,
         dockerInheritsFleetLabels: Bool? = nil, hostConfigured: Bool = false,
         containerPools: [KinhinConfig.ContainerConfig.Pool] = [], tartEnabled: Bool = true
     ) {
@@ -369,8 +370,8 @@ extension RuntimeConfigModel {
             // Every named pool off counts as no Apple container pool (an empty `pools` would mean the section itself).
             containerConfigured: !(config.container?.enabledPools.isEmpty ?? true),
             dockerConfigured: config.docker?.enabled ?? false,
-            dockerPlatform: config.docker?.platform ?? .arm64,
-            containerPlatform: config.container?.platform ?? .arm64,
+            dockerPlatform: config.docker?.platform ?? .native,
+            containerPlatform: config.container?.platform ?? .native,
             containerInheritsFleetLabels: config.container?.fleetLabels,
             dockerInheritsFleetLabels: config.docker?.fleetLabels,
             hostConfigured: routing?.routes.contains { $0.runtime == .host } ?? false,

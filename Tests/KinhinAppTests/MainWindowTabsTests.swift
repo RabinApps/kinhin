@@ -40,26 +40,72 @@ final class MainWindowTabsTests: MainWindowTestCase {
         XCTAssertEqual(delegate.closeCalls, 1, "the app re-evaluates its activation policy and quit-on-close")
     }
 
+    // MARK: - Window size
+
+    /// `NSWindow.minSize` set directly is reset to zero when the hosting view lays out; the minimum has to come from the
+    /// SwiftUI root's frame. Laying the window out first is what makes this test catch that regression.
+    func testLaidOutWindowKeepsItsMinimumWidth() throws {
+        let window = try XCTUnwrap(self.window.window)
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.layoutIfNeeded()
+        XCTAssertEqual(window.contentMinSize.width, ShellLayout.minWindowWidth, "650pt wide, not the 0 of a reset")
+        XCTAssertEqual(
+            window.contentMinSize.height, ShellLayout.minWindowHeight, "the title bar's inset is not added on top")
+    }
+
+    func testDefaultSizeIsClampedToTheScreen() {
+        XCTAssertEqual(ShellLayout.defaultWindowSize(fitting: nil), ShellLayout.defaultWindowSize)
+        let small = ShellLayout.defaultWindowSize(fitting: CGRect(x: 0, y: 0, width: 800, height: 600))
+        XCTAssertEqual(small, CGSize(width: 800, height: 600))
+        let tiny = ShellLayout.defaultWindowSize(fitting: CGRect(x: 0, y: 0, width: 500, height: 300))
+        XCTAssertEqual(tiny, CGSize(width: ShellLayout.minWindowWidth, height: ShellLayout.minWindowHeight))
+    }
+
+    func testCompactWidthFoldsTheSidebarWithoutChangingTheSavedChoice() {
+        XCTAssertFalse(tabs.sidebarCollapsed)
+        tabs.windowWidthChanged(ShellLayout.compactBreakpoint - 1)
+        XCTAssertTrue(tabs.isCompact)
+        XCTAssertTrue(tabs.sidebarCollapsed, "compact forces the icon rail")
+        XCTAssertFalse(models.prefs.bool(forKey: MainTabsModel.sidebarCollapsedKey), "the preference is untouched")
+        tabs.toggleSidebar()
+        XCTAssertFalse(tabs.sidebarFolded, "the toggle does nothing while compact")
+        tabs.windowWidthChanged(ShellLayout.compactBreakpoint)
+        XCTAssertFalse(tabs.sidebarCollapsed, "widening restores the expanded sidebar")
+    }
+
+    func testCompactKeepsTheUsersFoldedChoiceForWhenTheWindowWidens() {
+        tabs.toggleSidebar()
+        tabs.windowWidthChanged(700)
+        XCTAssertTrue(tabs.sidebarCollapsed)
+        tabs.windowWidthChanged(1000)
+        XCTAssertTrue(tabs.sidebarCollapsed, "still folded: the user chose it")
+        XCTAssertTrue(models.prefs.bool(forKey: MainTabsModel.sidebarCollapsedKey))
+    }
+
     // MARK: - Section structure
 
     func testSectionsInSidebarOrder() {
-        XCTAssertEqual(MainSection.allCases, [.fleet, .runtimes, .accounts, .toolchains, .diagnostics, .settings])
+        XCTAssertEqual(
+            MainSection.allCases,
+            [.fleet, .tasks, .runtimes, .accounts, .toolchains, .isolation, .diagnostics, .settings])
         XCTAssertEqual(
             MainSection.allCases.map(\.label),
-            ["Fleet", "Runtimes", "Accounts", "Toolchains", "Diagnostics", "Settings"])
+            [
+                "Fleet", "Tasks", "Runtimes", "Accounts", "Toolchains", "Isolation", "Diagnostics", "Settings",
+            ])
         XCTAssertEqual(
-            DiagnosticsPane.allCases.map(\.label), ["Health", "Logs", "Benchmarks", "Containers", "Tools"])
+            DiagnosticsPane.allCases.map(\.label), ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation"])
     }
 
     func testSidebarIsHiddenWhileSetupIsUnfinished() {
-        XCTAssertEqual(tabs.visibleSections.count, 6, "a configured app shows every section")
+        XCTAssertEqual(tabs.visibleSections.count, 8, "a configured app shows every section")
 
         tabs.setupIncomplete = true
         XCTAssertEqual(tabs.visibleSections, [], "only the wizard is shown")
         XCTAssertTrue(tabs.isGatedBySetup)
 
         tabs.setupIncomplete = false
-        XCTAssertEqual(tabs.visibleSections.count, 6, "finishing setup reveals the sidebar")
+        XCTAssertEqual(tabs.visibleSections.count, 8, "finishing setup reveals the sidebar")
     }
 
     func testWindowStartsOnFleet() {
@@ -87,7 +133,7 @@ final class MainWindowTabsTests: MainWindowTestCase {
         // Finishing removes the gate and hands the window to Fleet.
         finishSetupForTesting()
         XCTAssertEqual(tabs.selectedSection, .fleet)
-        XCTAssertEqual(tabs.visibleSections.count, 6)
+        XCTAssertEqual(tabs.visibleSections.count, 8)
         XCTAssertNil(models.wizardModel)
         XCTAssertEqual(delegate.setupFinishedCalls, 1, "the delegate re-bootstraps the engine")
     }
@@ -216,6 +262,8 @@ final class MainWindowTabsTests: MainWindowTestCase {
                     models.runtimesModel?.loads ?? 0, 1, "Runtimes hosts the Budget card and Routing")
             case .accounts: XCTAssertNotNil(models.connectModel, "Accounts builds Connect")
             case .toolchains: XCTAssertNotNil(models.toolchainsModel)
+            case .tasks: XCTAssertNotNil(models.tasksModel)
+            case .isolation: XCTAssertNotNil(models.isolationModel)
             case .diagnostics: XCTAssertNotNil(models.diagnosticsModel)
             case .settings: XCTAssertEqual(models.appModel.launchMode, .mainWindowAndMenuBar)
             }

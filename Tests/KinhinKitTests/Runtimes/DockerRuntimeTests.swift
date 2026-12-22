@@ -61,7 +61,7 @@ final class DockerRuntimeTests: XCTestCase {
         let shell = FakeShell()
         let runtime = DockerRuntime(
             shell: shell, image: "ghcr.io/acme/ci", cpus: 3, memoryGB: 6,
-            binPath: bin
+            platform: .arm64, binPath: bin
         )
         try await runtime.provision(id: "kinhin-abc", route: makeRoute())
         XCTAssertEqual(shell.calls.count, 2)  // ps (idempotency check) + run
@@ -124,7 +124,10 @@ final class DockerRuntimeTests: XCTestCase {
         )
         XCTAssertTrue(script.contains("/opt/actions-runner"))
         XCTAssertTrue(script.contains("/opt/actions-runner-2"))
-        XCTAssertTrue(script.contains("--name 'kinhin-1-r1'"))
+        // Multi-runner guests use one Unix user per runner (`isolatedUsers`, the default): the indexed name reaches
+        // `config.sh` as a quoted positional argument of `sh -c`, not as a literal `--name` in the script.
+        XCTAssertTrue(script.contains("'kinhin-1-r1'"), "runner 1 registers under its indexed name")
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r1 sh -c 'trap \"\" HUP; ./run.sh > run-1.log"))
 
         let gitea = GiteaForge(
             credentials: .gitea(token: "t", scope: "acme/widgets", instance: "https://gitea.example.com"),

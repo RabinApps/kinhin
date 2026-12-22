@@ -9,11 +9,15 @@ public struct KinhinConfig: Sendable, Equatable {
         public var memoryGB: Int
         /// Delete each VM as soon as its job finishes (ephemeral mode).
         public var ephemeral: Bool
+        /// Virtual disk (GB) each Tart VM is grown to (`vm.disk_gb`). Grow only: a clone never shrinks below the
+        /// size it inherits from its image. nil keeps the image's size.
+        public var diskGB: Int?
 
         enum CodingKeys: String, CodingKey {
             case cpuCount = "cpu"
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
 
         public static let `default` = VM(cpuCount: 4, memoryGB: 8, ephemeral: true)
@@ -32,8 +36,10 @@ public struct KinhinConfig: Sendable, Equatable {
     public var warmPool: Int = 0
     /// A warm VM older than this many minutes is recycled so it does not drift stale.
     public var warmMaxAgeMinutes: Int = 60
-    /// Runner processes per VM (many-to-one: one VM serves this many jobs
-    /// concurrently). 1 = classic one-runner-per-VM.
+    /// `runners_per_vm`: runner processes per VM, in every isolation mode (many-to-one: one VM serves this many jobs
+    /// concurrently). 1 = classic one-runner-per-VM. Under `strict`, above 1 trades the VM boundary between those jobs
+    /// for a guest user boundary (`docs/isolation.md`), and only where that is supported (`strictRunnersPerVMInForce`,
+    /// `SingleRunnerTargets`).
     public var runnersPerVM: Int
     /// Poll interval for GitHub in seconds.
     public var pollInterval: Int
@@ -81,6 +87,12 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `softnet` binary (see docs/runtimes.md). Nil/false = Tart's default
     /// shared network, where VMs can reach each other.
     public var tartSoftnet: Bool?
+    /// Give each runner user of a multi-runner guest (`kinhin-rN`) passwordless sudo through a sudoers drop-in.
+    /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
+    /// their jobs run as the guest's or the Mac's own user.
+    public var runnerUserSudo: Bool?
+    /// `runner_sandbox`: sandbox each runner of a Linux guest that is not `strict` (`RunnerBootstrap+Sandbox.swift`).
+    public var runnerSandbox: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -88,6 +100,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Per-repo/per-workflow runtime routing (nil → the legacy single-pool
     /// behavior: every VM uses the engine's one runtime and fleet labels).
     public var runtimes: RuntimeConfig?
+    /// Whether the host this config was parsed for runs Tart. `ConfigLoader.parse(_:host:)` sets it; a config built
+    /// by hand describes a Mac, as the fixtures and the template do.
+    public var hostRunsTart: Bool = true
     /// Host path to a script baked into the base image by
     /// `kinhin image prepare` (after the runner agents install) — the place
     /// for toolchains every runner VM should boot with (Go, Rust, a JDK…).
@@ -95,6 +110,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
+    /// Bound on Tart's OCI and IPSW pull cache (`tart_cache:`), applied by `tart prune`. Nil = no bound (Tart's
+    /// cache is left alone, as before).
+    public var tartCache: TartCacheConfig? = nil
     /// Most derived per-project images kept (`max_project_images:`, nil = 8);
     /// the least recently used are deleted beyond it.
     public var maxProjectImages: Int? = nil
@@ -118,6 +136,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// Scheduled and ad-hoc tasks (`tasks:`): run by the daemon's task scheduler, see `Tasks/`.
+    public var tasks: [TaskDefinition] = []
     /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
     public var placement: PlacementConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
@@ -125,6 +145,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
+
+    /// Fleet-wide `isolation:` (`strict`, `shared` or `none`); nil = decided per job by its origin. A project or a
+    /// `runtimes.routes` entry may override it. See `IsolationPolicy`.
+    public var isolation: IsolationMode? = nil
 
     /// True when any project mounts the host toolchain cache into its runners.
     public var sharesToolchainCache: Bool { projects.contains { $0.shareCache == true } }
@@ -240,6 +264,21 @@ public struct KinhinConfig: Sendable, Equatable {
     }
 
     /// Host toolchain-cache auto-expiry policy.
+    public struct TartCacheConfig: Sendable, Equatable {
+        /// LRU eviction beyond this total size in GB (nil or 0 = no size limit).
+        public var maxGB: Int? = nil
+        /// Entries not used for this many days are deleted (nil or 0 = no age limit).
+        public var maxAgeDays: Int? = nil
+
+        public init(maxGB: Int? = nil, maxAgeDays: Int? = nil) {
+            self.maxGB = maxGB
+            self.maxAgeDays = maxAgeDays
+        }
+
+        /// True when at least one bound is set, so a prune would remove something.
+        public var isBounded: Bool { (maxGB ?? 0) > 0 || (maxAgeDays ?? 0) > 0 }
+    }
+
     public struct ToolchainCacheConfig: Sendable, Equatable {
         /// Daily prune while the fleet engine runs, and a sweep after
         /// each successful image prepare.
@@ -315,29 +354,6 @@ public struct KinhinConfig: Sendable, Equatable {
         }
     }
 
-    public struct GiteaForgeConfig: Sendable, Equatable {
-        /// Instance base URL, e.g. "https://gitea.example.com".
-        public var instance: String
-        /// Scope: "owner/name" or org name (mirrors the GitHub scope model).
-        public var scope: String
-        /// Labels jobs must request on Gitea (host-mode, e.g. ["macos:host"]).
-        public var labels: [String]?
-
-        public init(instance: String, scope: String, labels: [String]? = nil) {
-            self.instance = instance
-            self.scope = scope
-            self.labels = labels
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case instance, scope, labels
-        }
-    }
-
-    /// Forgejo forge settings (Gitea's upstream — wire-compatible, so the
-    /// same client and runner binary serve it; nil → Forgejo not served).
-    public typealias ForgejoForgeConfig = GiteaForgeConfig
-
     public struct Reserve: Sendable, Equatable {
         /// Host cores kept free from VM budgets.
         public var cpu: Int
@@ -373,6 +389,8 @@ public struct KinhinConfig: Sendable, Equatable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
+        case runnerSandbox = "runner_sandbox"
         case reserve
         case container
         case docker
@@ -386,8 +404,10 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case tasks
         case placement
         case toolchains
+        case isolation
     }
 
     public static let `default` = KinhinConfig(

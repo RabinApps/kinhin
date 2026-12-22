@@ -33,7 +33,7 @@ final class DualForgeTests: XCTestCase {
                 scope: "team/repo"
                 instance: "https://git.example.com"
             labels: [self-hosted, macOS]
-            """)
+            """, host: .macOS())
     }
 
     private func engine(github: FakeGitHub) throws -> FleetEngine {
@@ -90,7 +90,8 @@ final class DualForgeTests: XCTestCase {
         github.permissionDenied = true
         let engine = FleetEngine(
             config: try ConfigLoader.parse(
-                "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [a]\n"),
+                "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [a]\n",
+                host: .macOS()),
             github: github,
             tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(), host: testHost)
         await engine.start()

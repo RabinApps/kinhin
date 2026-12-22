@@ -9,6 +9,8 @@ extension AppleContainerRuntime {
 
     /// Starts runner `id` with a build cache volume, or without one when none can be had (logged by the lease).
     func provisionWithBuildCache(id: String, route: RepoRoute, volumes: DockerBuildCacheVolumes) async throws {
+        // The volume carries one job's writes into the next, which `strict` does not allow.
+        guard route.isolation.mode != .strict else { return try await cli.provision(id: id, route: route) }
         let volume = await volumes.lease(for: id, pool: poolName, sizeGB: buildCacheGB)
         do {
             try await cli.provision(

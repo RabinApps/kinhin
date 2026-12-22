@@ -10,11 +10,16 @@ final class ContainerPoolRoutingTests: XCTestCase {
     private static func pooledConfig(runtimes: KinhinConfig.RuntimeConfig? = nil) -> KinhinConfig {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64", "macos"]
+        // Both pools are pinned to arm64: the default platform is the host's own architecture.
         cfg.container = .init(
-            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7,
+            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, platform: .arm64,
             pools: [
-                .init(name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"], max: 2),
-                .init(name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"], minIdle: 1),
+                .init(
+                    name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"], max: 2,
+                    platform: .arm64),
+                .init(
+                    name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"], minIdle: 1,
+                    platform: .arm64),
             ])
         cfg.runtimes = runtimes
         return cfg
@@ -54,6 +59,22 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
     }
 
+    /// A pool marked `default: true` is the default even when another pool carries fewer labels (#170).
+    func testTheMarkedDefaultPoolTakesUnclaimedJobs() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "android", image: "kinhin-ci-android", labels: ["linux"], platform: .amd64),
+            .init(
+                name: "linux", image: "kinhin-ci-linux", labels: ["linux", "big"], platform: .arm64, isDefault: true),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertEqual(table.defaultName, "linux", "the mark beats the android pool's one label")
+        XCTAssertEqual(table.entry(named: nil)?.name, "linux", "an instance without a pool runs as the marked default")
+        XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
+        XCTAssertEqual(table.entry(named: "android")?.name, "android", "a named pool still resolves to itself")
+        XCTAssertEqual(table.pool(for: nil)?.name, "linux", "an unclaimed job reaches the marked pool")
+    }
+
     /// A version label alone reaches the pool that bakes it; a plain job is not turned away by baked toolchains.
     func testAToolVersionLabelSelectsThePoolThatBakesIt() {
         var cfg = Self.pooledConfig()
@@ -72,10 +93,44 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
     }
 
+    /// A job that asks for a tool narrows the fallback to the pools that bake it, and the fewest-labels rule decides
+    /// among those (not the first by name).
+    func testAToolConstraintFallsBackToTheFewestLabelsAmongThePoolsThatBakeIt() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "a", image: "ci", labels: ["p", "q"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(name: "m", image: "ci-m", labels: ["linux"]),
+            .init(name: "z", image: "ci-z", labels: ["r"], toolchains: .init(specs: ["go@1.22.0"])),
+        ]
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).containerPools.defaultName, "m")
+        XCTAssertEqual(
+            RuntimeConfigModel(config: cfg).containerPools.pool(for: ["go-1-22-0"])?.name, "z",
+            "fewest labels among the pools that bake go")
+
+        // The marked default still wins while it bakes the tool the job asks for.
+        cfg.container?.pools[0].isDefault = true
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).containerPools.pool(for: ["go-1-22-0"])?.name, "a")
+    }
+
+    /// No pool of the architecture the job asks for: no pool at all, rather than the default pool of the other one,
+    /// whose runners would register as the other architecture and never take the job.
+    func testAJobForAnArchitectureNoPoolRunsGetsNoPool() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "linux-x64", image: "ci-x64", labels: ["linux"], platform: .amd64, isDefault: true),
+            .init(name: "big-x64", image: "ci-x64-2", labels: ["linux", "big"], platform: .amd64),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertEqual(table.pool(for: ["linux"])?.name, "linux-x64")
+        XCTAssertNil(table.pool(for: ["linux", "arm64"]), "an amd64 pool cannot take an arm64 job")
+        XCTAssertNil(table.pool(for: ["linux", "arm64", "big"]))
+    }
+
     func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
         var cfg = Self.pooledConfig()
         cfg.container?.pools = [
-            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(
+                name: "v1", image: "ci", labels: ["linux"], platform: .arm64, toolchains: .init(specs: ["go@1.22.0"])),
             .init(
                 name: "v2", image: "ci2", labels: ["linux"], platform: .amd64,
                 toolchains: .init(specs: ["go@1.23.4"])),

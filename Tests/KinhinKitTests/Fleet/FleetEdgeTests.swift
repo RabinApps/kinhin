@@ -8,7 +8,15 @@ final class FleetEdgeTests: XCTestCase {
     /// Free disk the disk guard sees (tests move it between passes).
     private final class FreeDisk: Sendable {
         private let gb = Mutex(testHost.freeDiskGB)
-        var value: Int { gb.withLock { $0 } }
+        /// Runs on each read, so a test can act in the middle of a pass. Boxed, so the lock does not rewrap it.
+        struct Hook: Sendable {
+            let run: @Sendable () -> Void
+        }
+        let onRead = Mutex<Hook?>(nil)
+        var value: Int {
+            onRead.withLock { $0 }?.run()
+            return gb.withLock { $0 }
+        }
         func set(_ value: Int) { gb.withLock { $0 = value } }
     }
     private let freeDisk = FreeDisk()
@@ -129,6 +137,115 @@ final class FleetEdgeTests: XCTestCase {
             let s = await engine.status()
             return s.records.filter { $0.phase == .ready }.count == 2
         }
+    }
+
+    func testDrainingStartsNothingAndAnEmptyQueueDoesNotLiftIt() async throws {
+        let tart = FakeTart()
+        let github = FakeGitHub()
+        var cfg = makeTestConfig()
+        cfg.autoResume = true
+        let engine = makeEngine(config: cfg, tart: tart, github: github, ssh: FakeSSH())
+
+        await engine.setDraining(true)
+        try await engine.reconcileOnce()
+        github.queueDepth = 2
+        try await engine.reconcileOnce()
+
+        XCTAssertTrue(tart.cloneCalls.isEmpty)
+        let status = await engine.status()
+        XCTAssertFalse(status.paused, "a drain is not the user's pause")
+    }
+
+    func testADrainStopsAWarmRefillThatWasWaiting() async {
+        let tart = FakeTart()
+        let engine = makeEngine(tart: tart, github: FakeGitHub(), ssh: FakeSSH())
+        await engine.setDraining(true)
+
+        await engine.topUpWarmPool(["": 1], diskBlocked: false)
+
+        XCTAssertTrue(tart.cloneCalls.isEmpty)
+        let records = await engine.status().records
+        XCTAssertTrue(records.isEmpty)
+    }
+
+    func testResumeOverRPCLiftsAnAbandonedDrain() async {
+        let engine = makeEngine(tart: FakeTart(), github: FakeGitHub(), ssh: FakeSSH())
+
+        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engine: engine, host: .macOS())
+        var status = await engine.status()
+        XCTAssertEqual(status.draining, true)
+        XCTAssertNotNil(engine.runState.withLock { $0.drainHold?.expires }, "an RPC drain lapses if abandoned")
+
+        _ = await Daemon.handle(RPCRequest(id: 2, method: .resume), engine: engine, host: .macOS())
+        status = await engine.status()
+        XCTAssertEqual(status.draining, false)
+    }
+
+    func testADrainOverRPCReachesTheTaskScheduler() async throws {
+        let engine = makeEngine(tart: FakeTart(), github: FakeGitHub(), ssh: FakeSSH())
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let executor = FakeTaskExecutor()
+        let task = TaskDefinition(name: "adhoc", run: "x", isolation: .none)
+        let scheduler = TaskScheduler(
+            definitions: { [task] }, store: store,
+            runner: TaskRunner(executor: executor, store: store, secrets: FakeTaskSecrets()))
+        let ref = Daemon.EngineRef(engine)
+
+        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engineRef: ref, tasks: scheduler, host: .macOS())
+        try await scheduler.runNow("adhoc")
+        XCTAssertTrue(executor.requests.isEmpty)
+        let response = await Daemon.handle(
+            RPCRequest(id: 2, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
+        let status = try JSONDecoder().decode(FleetStatus.self, from: XCTUnwrap(response.payload))
+        XCTAssertEqual(status.runningTasks, 0)
+
+        _ = await Daemon.handle(RPCRequest(id: 3, method: .undrain), engineRef: ref, tasks: scheduler, host: .macOS())
+        await scheduler.tick()
+        await scheduler.waitForRuns()
+        XCTAssertEqual(executor.requests.count, 1)
+    }
+
+    func testARestartStillSeesTasksWhenThereIsNoEngine() async throws {
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let executor = FakeTaskExecutor(.init(holds: true))
+        let task = TaskDefinition(name: "adhoc", run: "x", isolation: .none)
+        let scheduler = TaskScheduler(
+            definitions: { [task] }, store: store,
+            runner: TaskRunner(executor: executor, store: store, secrets: FakeTaskSecrets()))
+        let ref = Daemon.EngineRef()
+
+        let idle = await Daemon.handle(
+            RPCRequest(id: 1, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
+        XCTAssertFalse(idle.ok, "with nothing running the error stands")
+
+        try await scheduler.runNow("adhoc")
+        let drain = await Daemon.handle(
+            RPCRequest(id: 2, method: .drain), engineRef: ref, tasks: scheduler, host: .macOS())
+        XCTAssertTrue(drain.ok)
+        let response = await Daemon.handle(
+            RPCRequest(id: 3, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
+        let status = try JSONDecoder().decode(FleetStatus.self, from: XCTUnwrap(response.payload))
+        XCTAssertEqual(status.runningTasks, 1)
+
+        let cancel = await Daemon.handle(
+            RPCRequest(id: 4, method: .cancelTasks), engineRef: ref, tasks: scheduler, host: .macOS())
+        XCTAssertTrue(cancel.ok)
+        let left = await scheduler.runningCount
+        XCTAssertEqual(left, 0)
+    }
+
+    func testADrainThatBeginsDuringAPassStopsItsSpawns() async throws {
+        let github = FakeGitHub()
+        github.queueDepth = 2
+        let engine = makeEngine(tart: FakeTart(), github: github, ssh: FakeSSH())
+        freeDisk.onRead.withLock { hook in
+            hook = .init(run: { [weak engine] in engine?.runState.withLock { $0.drainHold = DrainHold() } })
+        }
+
+        try await engine.reconcileOnce()
+
+        let records = await engine.status().records
+        XCTAssertTrue(records.isEmpty, "\(records)")
     }
 
     // MARK: - Auto-resume while paused

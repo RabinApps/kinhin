@@ -53,7 +53,7 @@ public struct GiteaCredentials: Sendable {
     static func validate(instance: String, allowInsecureHTTP: Bool = false) throws -> URL {
         guard let url = URL(string: instance),
             ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP),
-            let host = url.host, !host.isEmpty,
+            let host = url.host, !host.isEmpty, ForgeInstanceURL.isPlainBase(url),
             url.path.isEmpty || url.path == "/"
         else {
             throw GiteaError.invalidInstance(instance)
@@ -107,14 +107,24 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// The server's release (`1.24.0`; Forgejo: `15.0.0+gitea-1.22.0`).
+    public func serverVersion() async throws -> String {
+        let data = try await send(path: "/api/v1/version").0
+        do {
+            struct VersionResponse: Decodable { let version: String }
+            return try JSONDecoder().decode(VersionResponse.self, from: data).version
+        } catch {
+            throw ForgeAPIError.decoding(forge: .gitea, what: "version: \(error.localizedDescription)")
+        }
+    }
+
     /// Repos the token can see (own + collaborator + org-affiliated, the
     /// same surface the web dashboard shows) for the repo pickers. Actions
     /// availability is not reported uniformly across Gitea versions, so it
     /// stays nil unless the instance provides it.
     public func listRepositories() async throws -> [RepoRef] {
         var refs: [RepoRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let (data, _) = try await send(
                 path: "/api/v1/repos/search?limit=50&private=true&sorted=updated&page=\(page)")
             struct SearchHit: Decodable { let ok: Bool? }
@@ -183,7 +193,6 @@ public struct GiteaClient: Sendable {
                     RepoRef(fullName: $0.full_name, isPrivate: $0.isPrivate, hasActionsEnabled: $0.has_actions)
                 })
             if batch.count < 50 { break }
-            page += 1
         }
         return refs.sorted {
             if ($0.hasActionsEnabled ?? true) != ($1.hasActionsEnabled ?? true) {
@@ -193,15 +202,63 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// Every runner of the scope. The server pages the list (30 by default, usually 50 at most), and the exit watch
+    /// reads "not listed" as "gone", so one page is not enough.
     public func listRunners() async throws -> [GiteaRunner] {
-        let (data, _) = try await send(path: "\(credentials.actionsBase)/runners")
+        var runners: [GiteaRunner] = []
+        var seen = Set<Int>()
+        for page in 1...ForgePagination.maxPages {
+            let (batch, total) = try await runnerPage(page)
+            let fresh = batch.filter { seen.insert($0.id).inserted }
+            runners += fresh
+            // A bare array names no total: a short page is the last one.
+            if fresh.isEmpty || runners.count >= total ?? (batch.count < Self.pageSize ? 0 : .max) { break }
+        }
+        return runners
+    }
+
+    /// The names of the runners the scope's in-progress jobs run on. Gitea 1.25+ (probed on 1.26) lists them; 1.24
+    /// and Forgejo have no such list and answer 404. Nil when there are more jobs than the walk reads.
+    func runnersWithJobsInProgress() async throws -> Set<String>? {
+        struct Page: Decodable {
+            struct Job: Decodable {
+                let status: String?
+                let runner_name: String?
+            }
+            let total_count: Int
+            let jobs: [Job]?
+        }
+        var names: Set<String> = []
+        var read = 0
+        for page in 1...ForgePagination.maxPages {
+            let (data, _) = try await send(
+                path: "\(credentials.actionsBase)/jobs?status=in_progress&page=\(page)&limit=\(Self.pageSize)")
+            let decoded: Page
+            do {
+                decoded = try JSONDecoder().decode(Page.self, from: data)
+            } catch {
+                throw ForgeAPIError.decoding(forge: .gitea, what: "jobs: \(error.localizedDescription)")
+            }
+            let jobs = decoded.jobs ?? []
+            names.formUnion(jobs.filter { $0.status ?? "in_progress" == "in_progress" }.compactMap(\.runner_name))
+            read += jobs.count
+            if read >= decoded.total_count { return names }
+            if jobs.isEmpty { break }
+        }
+        return nil
+    }
+
+    private func runnerPage(_ page: Int) async throws -> (runners: [GiteaRunner], total: Int?) {
+        let (data, _) = try await send(
+            path: "\(credentials.actionsBase)/runners?page=\(page)&limit=\(Self.pageSize)")
         do {
             struct Wrapper: Decodable { let total_count: Int; let runners: [GiteaRunner] }
-            return try JSONDecoder().decode(Wrapper.self, from: data).runners
+            let wrapper = try JSONDecoder().decode(Wrapper.self, from: data)
+            return (wrapper.runners, wrapper.total_count)
         } catch {
             // Some Gitea versions return a bare array.
             do {
-                return try JSONDecoder().decode([GiteaRunner].self, from: data)
+                return (try JSONDecoder().decode([GiteaRunner].self, from: data), nil)
             } catch {
                 throw ForgeAPIError.decoding(forge: .gitea, what: "runners: \(error.localizedDescription)")
             }
@@ -220,7 +277,7 @@ public struct GiteaClient: Sendable {
         struct TaskRef: Decodable {}
         struct Wrapper: Decodable { let total_count: Int; let entries: [TaskRef]? }
         do {
-            return try JSONDecoder().decode(Wrapper.self, from: data).total_count
+            return ForgePagination.clampedCount(try JSONDecoder().decode(Wrapper.self, from: data).total_count)
         } catch {
             throw ForgeAPIError.decoding(forge: .gitea, what: "tasks: \(error.localizedDescription)")
         }
@@ -311,6 +368,52 @@ public struct GiteaClient: Sendable {
         return nil
     }
 
+    /// The subset of `names` whose runner has finished a job on the scope: a one-job runner that ran its job and
+    /// deregistered between two polls. Reads the scope's completed jobs (`…/actions/jobs?status=completed`) for at
+    /// most `maxTaskPages` pages, which carry `runner_name` on finished entries (probed live on Gitea 1.25.5 only;
+    /// the task list does not, so it is not used here). Forgejo is not probed, so this path is unverified there.
+    /// Where the field is absent the walk finds nothing and the caller keeps its existing behaviour.
+    func finishedRunnerNames(among names: [String]) async throws -> Set<String> {
+        let wanted = Set(names)
+        var found = Set<String>()
+        try await forEachCompletedJob { job in
+            if let runner = job.runner_name, wanted.contains(runner) { found.insert(runner) }
+            return false
+        }
+        return found
+    }
+
+    /// The most recent completed job that ran on the VM `vmID`: its runner registers as `vmID` (one job per
+    /// runner) or as `vmID-r<n>` (several). Nil when no such job is among the scope's recent completed jobs.
+    func finishedJob(onVM vmID: String) async throws -> CompletedActionsJob? {
+        var match: CompletedActionsJob?
+        try await forEachCompletedJob { job in
+            guard let runner = job.runner_name, runner == vmID || runner.hasPrefix(vmID + "-r") else { return false }
+            match = job
+            return true
+        }
+        return match
+    }
+
+    /// Walks the scope's completed jobs, newest first, for at most `maxTaskPages` pages, until `visit` returns true.
+    private func forEachCompletedJob(_ visit: (CompletedActionsJob) -> Bool) async throws {
+        struct CompletedJobs: Decodable { let jobs: [CompletedActionsJob]? }
+        for page in 1...Self.maxTaskPages {
+            let (data, _) = try await send(
+                path: "\(credentials.actionsBase)/jobs?status=completed&page=\(page)&limit=\(Self.pageSize)")
+            let batch: [CompletedActionsJob]
+            do {
+                batch = try JSONDecoder().decode(CompletedJobs.self, from: data).jobs ?? []
+            } catch {
+                throw ForgeAPIError.decoding(forge: .gitea, what: "completed jobs: \(error.localizedDescription)")
+            }
+            for job in batch where job.status == "completed" {
+                if visit(job) { return }
+            }
+            if batch.count < Self.pageSize { break }
+        }
+    }
+
     private func taskPage(status: String?, page: Int) async throws -> (tasks: [GiteaTask], rawCount: Int) {
         let filter = status.map { "status=\($0)&" } ?? ""
         let (data, _) = try await send(
@@ -336,7 +439,10 @@ public struct GiteaClient: Sendable {
         if credentials.forge == .forgejo {
             let labels = Self.runnerLabelQuery(runnerLabels)
             guard !labels.isEmpty else { return [] }
-            let encoded = labels.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? labels
+            // `urlQueryAllowed` keeps `& = + ; #` literal, so a label could add or end a query parameter.
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~,")
+            let encoded = labels.addingPercentEncoding(withAllowedCharacters: allowed) ?? labels
             let (data, _) = try await send(path: "\(credentials.actionsBase)/runners/jobs?labels=\(encoded)")
             do {
                 // `null` (nothing waiting) decodes as an empty list.
@@ -370,8 +476,8 @@ public struct GiteaClient: Sendable {
 
     /// Sends with the shared transport: retry on transient failures (network
     /// errors, 429, 5xx), matching the GitHub client's resilience to blips.
-    func send(path: String, method: String = "GET") async throws -> (Data, HTTPURLResponse) {
-        try await transport.send(method, try url(path))
+    func send(path: String, method: String = "GET", maxBytes: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+        try await transport.send(method, try url(path), maxBytes: maxBytes)
     }
 
     /// The request URL for an endpoint path. `validate()` already throws the
@@ -386,7 +492,8 @@ public struct GiteaClient: Sendable {
         // it to .path would percent-encode the '?'. Split at the first one.
         if let queryStart = path.firstIndex(of: "?") {
             components.path = String(path[..<queryStart])
-            components.query = String(path[path.index(after: queryStart)...])
+            // Callers percent-encode what they put in the query; the plain `query` setter would encode the `%` again.
+            components.percentEncodedQuery = String(path[path.index(after: queryStart)...])
         } else {
             components.path = path
         }
@@ -398,6 +505,15 @@ public struct GiteaClient: Sendable {
 }
 
 // MARK: - Task queue decoding
+
+/// A completed job of the Actions jobs endpoint (Gitea 1.25+, Forgejo 11+). Only the fields kinhin reads.
+struct CompletedActionsJob: Decodable, Sendable, Equatable {
+    let status: String?
+    let runner_name: String?
+    let conclusion: String?
+    let started_at: String?
+    let updated_at: String?
+}
 
 /// Tolerant decoder for the `/actions/tasks` queue body. Gitea versions wrap
 /// the list differently; unknown-shape entries decode with nils rather than
@@ -488,7 +604,7 @@ struct TaskQueueWrapper: Decodable {
         }
         // When entries are absent but the instance reports a count (older
         // shapes), fall back to count-only placeholders so demand survives.
-        if decoded.isEmpty, let count = total_count, count > 0 {
+        if decoded.isEmpty, let count = total_count.map(ForgePagination.clampedCount), count > 0 {
             return (0..<count).map { _ in GiteaTask(id: nil, name: nil, repository: nil, status: nil) }
         }
         return decoded
@@ -536,7 +652,9 @@ struct GiteaJob: Decodable {
     static func repository(fromJobURL url: String?) -> String? {
         guard let url, let path = URL(string: url)?.path else { return nil }
         let parts = path.split(separator: "/").map(String.init)
-        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions"
+        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions",
+            !parts[repos + 1].isEmpty, !parts[repos + 2].isEmpty,
+            ![parts[repos + 1], parts[repos + 2]].contains(where: { $0 == "." || $0 == ".." })
         else { return nil }
         return "\(parts[repos + 1])/\(parts[repos + 2])"
     }

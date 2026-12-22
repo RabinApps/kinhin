@@ -4,12 +4,31 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The https rule for self-hosted instances, the redirect guard, and the
 /// per-account `allow_insecure_http` opt-in.
 final class ForgeTransportTests: XCTestCase {
     private func url(_ string: String) -> URL { URL(string: string)! }
 
     // MARK: - Scheme rule
+
+    func testHostsAStrictRunnerCannotReach() {
+        for host in [
+            "localhost", "127.0.0.1", "10.0.0.5", "192.168.68.101", "100.90.1.2", "169.254.1.1", "::1",
+            "fd00::1", "gitea", "nas.local", "git.corp.internal",
+        ] {
+            XCTAssertTrue(ForgeHTTP.isPrivateNetwork(host: host), host)
+        }
+        for host in ["gitea.com", "codeberg.org", "git.example.com", "8.8.8.8", "172.32.0.1"] {
+            XCTAssertFalse(ForgeHTTP.isPrivateNetwork(host: host), host)
+        }
+        XCTAssertNotNil(StrictRefusal.privateForge(instance: "http://192.168.8.8:3000"))
+        XCTAssertNil(StrictRefusal.privateForge(instance: "https://gitea.com"))
+        XCTAssertNil(StrictRefusal.privateForge(instance: nil))
+    }
 
     func testHTTPSIsAlwaysPermitted() {
         XCTAssertTrue(ForgeHTTP.permitsScheme(of: url("https://git.example.com"), allowInsecureHTTP: false))

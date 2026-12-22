@@ -15,6 +15,13 @@ final class PipelineLogTextTests: XCTestCase {
         XCTAssertFalse(truncated)
     }
 
+    func testCleanRemovesEightBitControlsLoneControlsAndBidiOverrides() {
+        let raw =
+            "a\u{9B}31mred\u{9B}0m \u{9D}0;title\u{9C}b\u{07}\u{08}\u{7F}\u{00} \u{202E}evil\u{202C}\n\u{1B}]0;open\nnext\n"
+        let (text, _) = PipelineLogText.clean(raw)
+        XCTAssertEqual(text, "ared b evil\n\nnext\n")
+    }
+
     func testCarriageReturnKeepsTheLastProgressState() {
         let (text, _) = PipelineLogText.clean("10%\r50%\r100%\ndone\n")
         XCTAssertEqual(text, "100%\ndone\n")

@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Per-repo job attribution: which repository each queued job came from,
 /// surfaced in org scope where one fleet serves many repos. Covers running
 /// work too: in-progress jobs are mapped back to VMs via runner_name and
@@ -144,27 +148,26 @@ final class QueueAttributionTests: XCTestCase {
         XCTAssertEqual(pagesRequested.withLock { $0.count }, 2, "a short second page ends the walk")
     }
 
-    func testRunningJobsRequestFiltersByInProgress() async throws {
+    func testRunningJobsRequestReadsQueuedAndInProgressRuns() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let client = GitHubClient(
             credentials: GitHubCredentials(token: "t", scope: "acme"),
             session: URLSession(configuration: config)
         )
-        // The @Sendable stub handler records the query item; Mutex keeps the
+        // The @Sendable stub handler records every status filter asked for; Locked keeps the
         // hand-off to the test's assertion race-free.
-        let runsStatus = Locked<String?>(nil)
+        let runsStatuses = Locked<[String]>([])
         StubProtocol.handler = { request in
             let path = request.url?.path ?? ""
             if path == "/orgs/acme/repos" {
                 return (200, Data("[{\"full_name\":\"acme/widgets\"}]".utf8), [:])
             }
             if path == "/repos/acme/widgets/actions/runs" {
-                runsStatus.withLock {
-                    $0 =
-                        URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
-                        .queryItems?.first(where: { $0.name == "status" })?.value
-                }
+                let status =
+                    URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "status" })?.value
+                runsStatuses.withLock { $0.append(status ?? "none") }
                 return (200, Data("{\"total_count\":0,\"workflow_runs\":[]}".utf8), [:])
             }
             XCTFail("unexpected path: \(path)")
@@ -173,8 +176,10 @@ final class QueueAttributionTests: XCTestCase {
         defer { StubProtocol.handler = nil }
 
         _ = try await client.runningJobs(matching: ["self-hosted"])
+        // GitHub can report a run as queued while one of its jobs is in progress (#237), so both are read.
         XCTAssertEqual(
-            runsStatus.withLock { $0 }, "in_progress", "running-jobs polling must use in_progress, not queued")
+            Set(runsStatuses.withLock { $0 }), ["queued", "in_progress"],
+            "running-jobs polling must read queued and in_progress runs")
     }
 
     // MARK: - Engine aggregation
@@ -408,6 +413,38 @@ final class QueueAttributionTests: XCTestCase {
         XCTAssertNil(status.runningByRepo, "single-repo fleet: breakdown would carry no information")
         XCTAssertNil(status.records.first?.repos, "repo scope: per-VM attribution also suppressed")
         XCTAssertEqual(status.records.first?.job, "build", "job name is useful regardless of scope")
+    }
+
+    /// A busy runner whose job the runs API does not show (its repo is outside the polled set, or GitHub has not
+    /// listed it yet) must say so, naming the runner, instead of showing a busy VM with no job and no reason.
+    func testBusyRunnerWithNoVisibleJobCarriesAnExplicitReason() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(scope: "acme", github: github)
+        github.queueDepth = 1
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) {
+            let status = await engine.status()
+            return status.records.first?.phase == .ready
+        }
+        let vmID = await engine.status().records.first!.id
+
+        // The runner reports busy, but no in-progress run in the polled repos carries its job.
+        engine.updateRecord(vmID) { $0.phase = .busy }
+        github.running = []
+        try await engine.reconcileOnce()
+
+        let record = await engine.status().records.first
+        XCTAssertNil(record?.job)
+        let reason = try XCTUnwrap(record?.unattributedReason, "a busy VM with no job must say why")
+        XCTAssertTrue(reason.contains(vmID), "the reason names the runner: \(reason)")
+        XCTAssertTrue(reason.contains("no in-progress job"), reason)
+
+        // Once the job is visible the reason goes away.
+        github.running = [RunningJob(name: "build", runnerName: vmID, repository: "acme/ios-app")]
+        try await engine.reconcileOnce()
+        let attributed = await engine.status().records.first
+        XCTAssertEqual(attributed?.job, "build")
+        XCTAssertNil(attributed?.unattributedReason)
     }
 
     func testRunningByRepoSurvivesStatusJSONRoundTrip() throws {

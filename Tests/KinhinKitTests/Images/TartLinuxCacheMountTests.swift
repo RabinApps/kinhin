@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -27,8 +28,8 @@ final class TartLinuxCacheMountTests: XCTestCase {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = ["-n", "-c", script]
-            try process.run()
-            process.waitUntilExit()
+            try process.runWithClearSignalMask()
+            process.waitForExit()
             XCTAssertEqual(process.terminationStatus, 0, "\(label) must be valid bash: \(script)")
         }
     }

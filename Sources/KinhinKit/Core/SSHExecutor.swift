@@ -1,5 +1,12 @@
 import Foundation
 
+/// The command `ssh` starts in the guest to read a script from stdin. A closed set: nothing else is ever put there.
+public enum GuestShell: String, Sendable {
+    case plain = "bash -s"
+    /// A login shell of `admin` with that user's own `HOME`, as `kinhin toolchains add` runs through `tart exec`.
+    case adminLogin = "sudo -H -u admin /bin/bash -ls"
+}
+
 public protocol SSHExecuting: Sendable {
     func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws -> ShellResult
     /// Like `exec`, handing the script's stdout to `onOutput` as it is written (a long-running
@@ -7,6 +14,12 @@ public protocol SSHExecuting: Sendable {
     func stream(
         vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult
+    /// Like `exec`, only ever over a connection whose host key is pinned (by this process, or by the daemon on disk):
+    /// without a pin it throws `TartError.hostKeyNotPinned` and connects to nothing. The default, for executors that
+    /// pin nothing, always throws.
+    func execPinned(
+        vm: String, user: String, ip: String, script: String, shell: GuestShell, timeout: TimeInterval
     ) async throws -> ShellResult
     func allowKeys(_ key: String) async throws
     /// A cheap check that the guest's sshd accepts connections, so callers
@@ -17,10 +30,16 @@ public protocol SSHExecuting: Sendable {
     /// learned over the guest-agent channel, so later `exec` calls verify it.
     /// Executors with no network transport (fakes) ignore it.
     func pinHostKey(vm: String, publicKey: String) async throws
+    /// Whether `vm` has a pin already, from this process or from the daemon before a restart.
+    func isHostKeyPinned(vm: String) async -> Bool
+    /// From now on `exec` and `stream` refuse `vm` (`TartError.hostKeyNotPinned`) while it has no pin, instead of
+    /// connecting unverified. Executors with no network transport (fakes) ignore it.
+    func requireHostKeyPin(vm: String)
     /// Drops what `pinHostKey` stored for `vm` (VM teardown).
     func forgetHostKey(vm: String) async
     /// The host key of `vm` could not be learned; connections to it stay unverified.
-    func noteHostKeyUnpinned(vm: String, reason: String) async
+    /// `softnet`: the VM booted behind Softnet.
+    func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async
 }
 
 extension SSHExecuting {
@@ -32,10 +51,17 @@ extension SSHExecuting {
         if !result.stdout.isEmpty { onOutput(result.stdout) }
         return result
     }
+    public func execPinned(
+        vm: String, user: String, ip: String, script: String, shell: GuestShell, timeout: TimeInterval
+    ) async throws -> ShellResult {
+        throw TartError.hostKeyNotPinned(vm: vm)
+    }
     public func isSSHPortOpen(ip: String) async -> Bool { true }
     public func pinHostKey(vm: String, publicKey: String) async throws {}
+    public func isHostKeyPinned(vm: String) async -> Bool { false }
+    public func requireHostKeyPin(vm: String) {}
     public func forgetHostKey(vm: String) async {}
-    public func noteHostKeyUnpinned(vm: String, reason: String) async {}
+    public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {}
 }
 
 /// Executes scripts inside runner VMs over SSH. Tart images ship with the
@@ -66,16 +92,20 @@ public struct SSHExecutor: SSHExecuting {
         try pins.pin(vm: vm, publicKey: publicKey)
     }
 
+    public func isHostKeyPinned(vm: String) async -> Bool { pins.pinnedOptions(vm: vm) != nil }
+
+    public func requireHostKeyPin(vm: String) { pins.require(vm: vm) }
+
     public func forgetHostKey(vm: String) async { pins.forget(vm: vm) }
 
-    public func noteHostKeyUnpinned(vm: String, reason: String) async {
-        pins.noteUnpinned(vm: vm, reason: reason)
+    public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {
+        pins.noteUnpinned(vm: vm, reason: reason, softnet: softnet)
     }
 
     public func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
-        let argv = try sshArgv(vm: vm, user: user, ip: ip)
+        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.connectionOptions(vm: vm))
         // The script (it carries registration tokens) goes over stdin, not the
         // command line, so it never shows up in the host's process list.
         return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout)
@@ -85,18 +115,37 @@ public struct SSHExecutor: SSHExecuting {
         vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws -> ShellResult {
-        let argv = try sshArgv(vm: vm, user: user, ip: ip)
+        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.connectionOptions(vm: vm))
         return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout, onStdout: onOutput)
     }
 
-    private func sshArgv(vm: String, user: String, ip: String) throws -> [String] {
+    public func execPinned(
+        vm: String, user: String, ip: String, script: String, shell guestShell: GuestShell, timeout: TimeInterval
+    ) async throws -> ShellResult {
+        guard let pinned = pins.pinnedOptions(vm: vm) else { throw TartError.hostKeyNotPinned(vm: vm) }
+        // An install can print nothing for minutes: keep the connection in use, and notice a guest that is gone.
+        let options = pinned + ["-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=10"]
+        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: options, guestShell: guestShell)
+        return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout)
+    }
+
+    private func sshArgv(
+        vm: String, user: String, ip: String, hostKeyOptions: [String], guestShell: GuestShell = .plain
+    ) throws -> [String] {
         // The user is spliced into "user@ip"; a leading dash or odd character would
         // let a config value become an ssh option.
         guard Self.isSafeUser(user) else {
             throw TartError.commandFailed(what: "ssh to \(vm)", stderr: "refusing unsafe ssh user '\(user)'")
         }
+        // The guest may be hostile: nothing from the user's ssh_config (agent or port forwarding, a shared control
+        // socket) applies to a connection into it.
         var argv =
-            [Self.sshPath] + pins.hostKeyOptions(vm: vm) + [
+            [Self.sshPath, "-F", "/dev/null"] + hostKeyOptions + [
+                "-o", "ForwardAgent=no",
+                "-o", "ForwardX11=no",
+                "-o", "ClearAllForwardings=yes",
+                "-o", "ControlMaster=no",
+                "-o", "ControlPath=none",
                 "-o", "BatchMode=yes",
                 "-o", "LogLevel=ERROR",
                 "-o", "ConnectTimeout=10",
@@ -105,7 +154,7 @@ public struct SSHExecutor: SSHExecuting {
         if let tartKey = Self.tartHostKey() {
             argv += ["-i", tartKey]
         }
-        argv += ["\(user)@\(ip)", "bash -s"]
+        argv += ["\(user)@\(ip)", guestShell.rawValue]
         return argv
     }
 
@@ -118,7 +167,7 @@ public struct SSHExecutor: SSHExecuting {
     static let sshPath = "/usr/bin/ssh"
 
     static func isSafeUser(_ user: String) -> Bool {
-        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}$"#, options: .regularExpression) != nil
+        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}\z"#, options: .regularExpression) != nil
     }
 
     static func tartHostKey() -> String? {

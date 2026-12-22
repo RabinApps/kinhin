@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
     case unauthorized
     case forbidden(String)
@@ -8,6 +12,8 @@ public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
     case http(Int, String)
     case decoding(String)
     case invalidInstance(String)
+    /// A requeue cancelled the run but it never reached `completed`, so it could not be rerun.
+    case queueActionTimedOut(runID: Int)
 
     // Scale-set (Actions service) failures. The listener reports the ones in
     // `isScaleSetFailure` verbatim; any other error is wrapped in one of them.
@@ -31,7 +37,7 @@ public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
         switch self {
         case .unauthorized, .forbidden, .notFound: return .auth
         case .invalidInstance: return .config
-        case .rateLimited, .http, .decoding: return .runtime
+        case .rateLimited, .http, .decoding, .queueActionTimedOut: return .runtime
         case .scaleSetMessageQueueTokenExpired, .scaleSetSessionConflict, .scaleSetQueueActionUnsupported,
             .scaleSetNoSession, .scaleSetSessionRefreshFailed, .scaleSetAdminTokenFailure, .scaleSetIdFailure,
             .scaleSetStatisticsUnavailable, .scaleSetMessageServiceFailure, .scaleSetJITConfigFailure:
@@ -84,6 +90,10 @@ public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
             return "GitHub rate limit exhausted; resets at \(resetAt)"
         case .http(let code, let body):
             return "GitHub HTTP \(code): \(body)"
+        case .queueActionTimedOut(let runID):
+            return
+                "GitHub is still cancelling workflow run \(runID), so it was not re-run. "
+                + "Wait for it to stop, then requeue again."
         case .decoding(let why):
             return "Could not decode GitHub response: \(why)"
         case .invalidInstance(let url):
@@ -121,7 +131,7 @@ public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
     /// is a rate limit (`resetAt` says when it lifts); any other 403 is a
     /// permissions refusal.
     static func from(_ http: HTTPURLResponse, body: Data, path: String, now: Date = Date()) -> GitHubError {
-        let text = String(decoding: body.prefix(500), as: UTF8.self)
+        let text = LogRedactor.excerpt(body, limit: 500)
         switch http.statusCode {
         case 401:
             return .unauthorized

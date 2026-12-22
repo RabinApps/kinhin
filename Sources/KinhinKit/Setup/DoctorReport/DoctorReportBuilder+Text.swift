@@ -14,7 +14,7 @@ extension DoctorReportBuilder {
     /// that also needs `report.ready` (the CLI's exit code) probes once.
     public func plainText(for report: DoctorReport) async -> String {
         let details = configDetailLines()
-        return ([report.plainText] + details).joined(separator: "\n")
+        return ([report.plainText(on: hostOS ?? HostOS.current)] + details).joined(separator: "\n")
     }
 
     /// The config-specific lines below the report. A missing or unparseable
@@ -41,7 +41,7 @@ extension DoctorReportBuilder {
         }
         var lines = ["  config:     \(exists ? Paths.config.path : "missing — run: kinhin config init")"]
         guard let cfg else { return lines }
-        lines.append("  image:      \(cfg.image)")
+        if cfg.tartEnabled { lines.append("  image:      \(cfg.image)") }
         if !cfg.projects.isEmpty, !cfg.sharesToolchainCache {
             lines.append(
                 "  cache note: no project sets share_cache — per-job `kinhin-toolchain install` steps download from scratch every job"
@@ -61,5 +61,14 @@ extension DoctorReportBuilder {
             TokenRequirements.github(scope: org).plainText
                 .split(separator: "\n").map { "  \($0)" }.joined(separator: "\n"))
         return lines
+    }
+}
+
+extension DoctorReportBuilder {
+    /// The facts this report judges the config by: the host's resources, the OS it is rendered for, and its version.
+    func hostFacts(_ resources: HostResources) -> HostFacts {
+        HostFacts(
+            resources: resources, os: hostOS ?? HostOS.current,
+            osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
     }
 }

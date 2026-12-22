@@ -3,8 +3,10 @@ import Foundation
 extension Daemon {
     /// Legacy/compat entry: a fixed engine, wrapped in a throwaway ref.
     /// (Production serves through engineRef so a reload can swap it.)
-    static func handle(_ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config) async -> RPCResponse {
-        await handle(request, engineRef: EngineRef(engine), configURL: configURL)
+    static func handle(
+        _ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config, host: HostFacts = .current()
+    ) async -> RPCResponse {
+        await handle(request, engineRef: EngineRef(engine), configURL: configURL, host: host)
     }
 
     /// configURL is injectable so tests can exercise reload hermetically.
@@ -18,7 +20,9 @@ extension Daemon {
         configURL: URL = Paths.config,
         engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)? = nil,
         benchmarks: BenchmarkRegistry = .shared,
-        holdsGate: Bool = false
+        tasks: TaskScheduler? = nil,
+        holdsGate: Bool = false,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         // Everything that changes the fleet runs through the same FIFO gate
         // as a reload: a start/stop/pause/delete landing mid-rebuild would
@@ -28,7 +32,7 @@ extension Daemon {
             return await engineRef.serialized {
                 await handle(
                     request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory,
-                    benchmarks: benchmarks, holdsGate: true)
+                    benchmarks: benchmarks, tasks: tasks, holdsGate: true, host: host)
             }
         }
         let encoder = JSONEncoder()
@@ -47,16 +51,19 @@ extension Daemon {
             // Resolve the engine per request (a rebuild swaps the box's
             // contents mid-flight; every method reads it fresh).
             guard let engine = engineRef.engine else {
-                return RPCResponse(
-                    id: request.id, ok: false, error: "no engine (rebuild failed) — fix the config and edit again")
+                return try await answerWithoutEngine(request, tasks: tasks)
             }
             switch request.method {
+            case .cancelTasks:
+                await tasks?.cancelRuns()
+                return RPCResponse(id: request.id, ok: true)
             case .ping:
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(PingReply()))
             case .status:
                 // No payload (older clients) means the full status with usage.
                 let includeUsage = decodePayload(StatusRequest.self)?.includeUsage ?? true
-                let status = await engine.status(includeUsage: includeUsage)
+                var status = await engine.status(includeUsage: includeUsage)
+                status.runningTasks = await tasks?.runningCount
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(status))
             case .start:
                 await engine.start()
@@ -68,7 +75,18 @@ extension Daemon {
                 await engine.setPaused(true)
                 return RPCResponse(id: request.id, ok: true)
             case .resume:
+                // Also the way out of a drain whose waiter is gone; one still waiting takes it again.
+                await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 await engine.setPaused(false)
+                return RPCResponse(id: request.id, ok: true)
+            case .drain:
+                await engine.setDraining(true, lease: DrainHold.lease)
+                await tasks?.setDraining(true, lease: DrainHold.lease)
+                return RPCResponse(id: request.id, ok: true)
+            case .undrain:
+                await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 return RPCResponse(id: request.id, ok: true)
             case .deleteVM:
                 guard let id = decodePayload(VMDeleteRequest.self)?.id else {
@@ -142,7 +160,8 @@ extension Daemon {
                 // would each detach the same engine and launch a replacement,
                 // leaving an orphan engine driving the fleet. The engine was
                 // resolved after the gate was acquired, so it is current.
-                return await reload(request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory)
+                return await reload(
+                    request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory, host: host)
             case .benchStart:
                 guard let options = decodePayload(BenchmarkOptions.self) else {
                     return RPCResponse(id: request.id, ok: false, error: "expected benchmark options")
@@ -198,14 +217,15 @@ extension Daemon {
         _ request: RPCRequest,
         engineRef: EngineRef,
         configURL: URL,
-        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?
+        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         guard let engine = engineRef.engine else {
             return RPCResponse(
                 id: request.id, ok: false, error: "no engine (rebuild failed) — fix the config and edit again")
         }
         do {
-            let cfg = try ConfigLoader.load(from: configURL)
+            let cfg = try ConfigLoader.load(from: configURL, host: host)
             // Telemetry settings apply in place (no engine rebuild): unchanged settings leave the exporters alone.
             await TelemetryService.shared.apply(cfg.telemetry)
             if FleetEngine.restartRequired(from: engine.activeConfig, to: cfg) {
@@ -231,5 +251,32 @@ extension Daemon {
         } catch {
             return RPCResponse(id: request.id, ok: false, error: "reload failed: \(error.localizedDescription)")
         }
+    }
+
+    /// After a failed rebuild there is no engine, but tasks still run and a restart must still wait for them.
+    private static func answerWithoutEngine(_ request: RPCRequest, tasks: TaskScheduler?) async throws -> RPCResponse {
+        let why = "no engine (rebuild failed) — fix the config and edit again"
+        switch request.method {
+        case .cancelTasks:
+            await tasks?.cancelRuns()
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .drain:
+            await tasks?.setDraining(true, lease: DrainHold.lease)
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .undrain, .resume:
+            await tasks?.setDraining(false)
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .status:
+            // Only while a task runs: otherwise the error says more than an empty fleet would.
+            if let running = await tasks?.runningCount, running > 0 {
+                var status = FleetStatus(running: false)
+                // A startup alert keeps a restart from handing this over as a fleet the user stopped.
+                status.setAlert("startup", why)
+                status.runningTasks = running
+                return RPCResponse(id: request.id, ok: true, payload: try JSONEncoder().encode(status))
+            }
+        default: break
+        }
+        return RPCResponse(id: request.id, ok: false, error: why)
     }
 }

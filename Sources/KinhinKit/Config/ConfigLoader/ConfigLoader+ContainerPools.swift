@@ -42,6 +42,14 @@ extension ConfigLoader {
             guard let entry = entries[name] else { continue }
             pools.append(try parsedPool(name: name, entry, defaults: defaults, defaultImage: defaultImage))
         }
+        // One default (`default: true`): a second one would make which pool takes unclaimed jobs depend on pool order.
+        let marked = pools.filter(\.isDefault)
+        if marked.count > 1 {
+            throw ConfigError.invalid(
+                "container.pools \(marked.map(\.name).joined(separator: " and ")) are marked default: true — one pool "
+                    + "takes the jobs no pool's labels claim; keep default: true on one of them (or on none, to use the "
+                    + "pool with the fewest labels)")
+        }
         struct LabelSet: Hashable {
             let labels: Set<String>
             let platform: LinuxPlatform
@@ -114,6 +122,7 @@ extension ConfigLoader {
         }
         try requireSafeImageReference(image, key: "\(key).image")
         if let cpus = entry.cpus, cpus < 1 { throw ConfigError.invalid("\(key).cpus must be >= 1") }
+        let diskGB = try Self.validatedContainerDiskGB(entry.diskGB ?? defaults.diskGB, key: "\(key).disk_gb")
         if let mem = entry.memoryGB, mem < 2 { throw ConfigError.invalid("\(key).memory_gb must be >= 2") }
         let platform = try parsedContainerPlatform(entry.platform, key: "\(key).platform") ?? defaults.platform
         if let labels = entry.labels, labels.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
@@ -155,13 +164,18 @@ extension ConfigLoader {
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
             enabled: (entry.enabled ?? true) && defaults.enabled,
+            isDefault: entry.isDefault ?? false,
             provisionScript: try entry.provisionScript.map {
                 try validatedProvisionScript($0, key: "\(key).provision_script")
-            }
-                ?? defaults.provisionScript,
-            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB)
+            } ?? defaults.provisionScript,
+            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB, diskGB: diskGB)
     }
 
+    /// `disk_gb` on a container section or pool: at least 1 GB when set; nil keeps the default estimate.
+    static func validatedContainerDiskGB(_ value: Int?, key: String) throws -> Int? {
+        if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
+        return value
+    }
     static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {
         if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
         return value

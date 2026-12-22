@@ -1,6 +1,9 @@
 import Foundation
 import Synchronization
-import os
+
+#if canImport(os)
+    import os
+#endif
 
 /// Central logging for kinhin. Writes structured lines to stderr and to a
 /// rotating file under the kinhin support directory so `kinhin logs` and the
@@ -43,7 +46,9 @@ public enum Log {
 
         public var formatted: String {
             let ts = Self.formatter.string(from: timestamp)
-            return "\(ts) [\(level)] [\(component)] \(message)"
+            // Continuation lines are indented, so text inside a message cannot pass for a line of its own.
+            let body = message.replacingOccurrences(of: "\n", with: "\n    ")
+            return "\(ts) [\(level)] [\(component)] \(body)"
         }
 
         /// One JSON object, keys sorted: `ts`, `level`, `component`, `message`, plus `vm`, `job`,
@@ -223,6 +228,16 @@ public enum Log {
         }
     }
 
+    /// Logs to `file` alone, no longer to stderr, rotated at `maxBytes` with one older file kept. For a process whose
+    /// stderr is a file that nothing rotates.
+    static func logOnly(to file: URL, maxBytes: UInt64) throws {
+        try fileTarget.withLock { target in
+            target.file = try RotatingLogFile(url: file, maxBytes: maxBytes, keep: 1)
+            target.reportedFailure = false
+        }
+        echoToStderr = false
+    }
+
     /// Mutates `target` (the caller holds the mutex): reports a file-logging
     /// failure on stderr once instead of on every line.
     private static func reportFileFailure(_ message: String, to target: inout FileTarget) {
@@ -240,7 +255,10 @@ public enum Log {
             component != TelemetryHealth.logComponent && $0.forwardsLogs(at: level) ? $0 : nil
         }
         guard local || remote != nil else { return }
-        let entry = Entry.make(level: level.rawValue, component: component, message: LogRedactor.redact(message))
+        // A job or a forge can put escape sequences in a message, and this line reaches a terminal. They go before the
+        // redactor runs, so a token one of them split is whole again when it is matched.
+        let entry = Entry.make(
+            level: level.rawValue, component: component, message: LogRedactor.redact(TerminalText.sanitize(message)))
         let fields = Fields(component: component, context: context)
 
         if let remote {

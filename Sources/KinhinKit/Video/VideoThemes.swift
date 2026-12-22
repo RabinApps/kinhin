@@ -35,6 +35,10 @@ public enum VideoThemes {
             name: "chalk", summary: "Chalk on a green board, handwritten.", font: "Comic Neue", ink: "#f4f1e6",
             paper: "#1f3a2e",
             accent: "#ffd9a0"),
+        BuiltIn(
+            name: "kinhin-site",
+            summary: "The website's dark look: near-black ground, blue accent, the same muted grey text.",
+            font: "Inter", ink: "#eaeef6", paper: "#05060a", accent: "#3d8bff"),
     ]
 
     public static func builtIn(named name: String) -> BuiltIn? {

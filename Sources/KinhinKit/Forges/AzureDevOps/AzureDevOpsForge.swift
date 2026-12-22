@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Azure DevOps adapter
 
 /// Forge implementation for Azure Pipelines agent pools (Azure DevOps
@@ -39,6 +43,11 @@ struct AzureDevOpsForge: Forge {
     let requestList: SharedListCache<AzureDevOpsJobRequest>
     /// Which agents were seen online, and which have since stayed offline.
     let presence: AgentPresence
+    /// Single-job agents deleted after their job.
+    let retired = RetiredAgents()
+    /// The last job of each agent kinhin deleted, read just before: the pool lists only queued and running requests,
+    /// and an agent's own history goes with it.
+    let finished = FinishedRequests()
 
     init(
         credentials: ForgeCredentials, labels: [String], client: AzureDevOpsClient, pool: AzureDevOpsPool,
@@ -140,9 +149,19 @@ struct AzureDevOpsForge: Forge {
         }
     }
 
+    /// A job is reserved for an agent before the agent list shows it: for that moment the job is no demand and the agent
+    /// looks idle. Deleting the agent is refused all the while.
+    var refusesToRemoveBusyRunners: Bool { true }
+
     func deleteRunner(id: String) async throws {
         defer { agentList.invalidate() }
-        try await client.deleteAgent(pool: pool, id: try numericRunnerID(id))
+        let numeric = try numericRunnerID(id)
+        // Telemetry only: without the list the job's result is unknown, and the agent is still deleted.
+        let agents = try? await agentList.elements { try await client.listAgents(pool: pool) }
+        if let agent = agents?.first(where: { $0.id == numeric }), let last = agent.lastCompletedRequest {
+            finished.remember(last, agent: agent.name)
+        }
+        try await client.deleteAgent(pool: pool, id: numeric)
     }
 
     /// Queued requests this fleet can serve: ours by demands, not already
@@ -161,18 +180,6 @@ struct AzureDevOpsForge: Forge {
                 name: $0.jobName ?? "azure-job", runnerName: $0.reservedAgent?.name, repository: $0.pipeline,
                 labels: Self.routingLabels($0.demands), correlation: $0.correlation)
         }
-    }
-
-    /// The finished request's verdict and times, read once from the pool's recent requests; the step list is the
-    /// build timeline's, which kinhin does not read for telemetry.
-    func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
-        guard let requestID = correlation.jobID.flatMap(Int64.init) else { return nil }
-        let recent = try await client.recentJobRequests(pool: pool)
-        guard let request = recent.first(where: { $0.requestId == requestID }) else { return nil }
-        guard request.isFinished else { return JobOutcome() }
-        return JobOutcome(
-            result: JobOutcome.result(azureResult: request.result), startedAt: PipelineParsing.date(request.assignTime),
-            completedAt: PipelineParsing.date(request.finishTime))
     }
 
     /// The build `runnerName`'s agent is running a job of, from the build

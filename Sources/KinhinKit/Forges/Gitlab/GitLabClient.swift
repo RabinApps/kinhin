@@ -224,15 +224,26 @@ public struct GitLabClient: Sendable {
             jobs.append(contentsOf: batch.filter { seen.insert($0.id).inserted })
             if batch.count < Self.jobsPerPage { break }
         }
-        return jobs.map {
-            GitLabJob(
-                id: $0.id, name: $0.name, tags: $0.tag_list ?? [], project: project.path,
-                runnerDescription: $0.runner?.description, ref: $0.ref, sha: $0.commit?.id, projectID: project.id,
-                pipelineID: $0.pipeline?.id,
-                fromMergeRequest: $0.pipeline?.source == "merge_request_event"
-                    || ($0.ref ?? $0.pipeline?.ref ?? "").hasPrefix("refs/merge-requests/"),
-                createdAt: PipelineParsing.date($0.created_at), startedAt: PipelineParsing.date($0.started_at))
+        return jobs.map { job in
+            let origin = Self.origin(source: job.pipeline?.source, refs: [job.ref, job.pipeline?.ref])
+            return GitLabJob(
+                id: job.id, name: job.name, tags: job.tag_list ?? [], project: project.path,
+                runnerDescription: job.runner?.description, ref: job.ref, sha: job.commit?.id, projectID: project.id,
+                pipelineID: job.pipeline?.id, fromMergeRequest: origin.fromMergeRequest, originKnown: origin.known,
+                createdAt: PipelineParsing.date(job.created_at), startedAt: PipelineParsing.date(job.started_at))
         }
+    }
+
+    /// What a job's pipeline source and refs say about who wrote its code. A merge request's child pipeline has another
+    /// source (`parent_pipeline`) and keeps the merge request's ref, so either one is enough; with neither, nothing is
+    /// known.
+    static func origin(source: String?, refs: [String?]) -> (fromMergeRequest: Bool, known: Bool) {
+        let refs = refs.compactMap { $0 }.filter { !$0.isEmpty }
+        let source = source ?? ""
+        return (
+            source == "merge_request_event" || refs.contains { $0.hasPrefix("refs/merge-requests/") },
+            !source.isEmpty || !refs.isEmpty
+        )
     }
 
     /// A pipeline's jobs (stage order) and its page, for the app's live
@@ -319,19 +330,31 @@ public struct GitLabClient: Sendable {
     /// Follows `X-Next-Page` through every page (bounded).
     private func paged<T: Decodable>(_ path: String, _ query: [URLQueryItem], what: String) async throws -> [T] {
         var all: [T] = []
-        var page = "1"
+        var page = 1
         for _ in 0..<50 {
             let (data, response) = try await send(
                 "GET", path,
-                query + [URLQueryItem(name: "per_page", value: "100"), URLQueryItem(name: "page", value: page)])
+                query + [URLQueryItem(name: "per_page", value: "100"), URLQueryItem(name: "page", value: String(page))])
             let batch: [T] = try decode(data, what)
             all.append(contentsOf: batch)
-            guard let next = response.value(forHTTPHeaderField: "X-Next-Page"), !next.isEmpty, !batch.isEmpty else {
+            // The header is server-supplied: only a plain, strictly increasing page number is followed, so
+            // garbage, a repeat or a step backwards ends the walk instead of injecting into the query or looping.
+            guard let header = response.value(forHTTPHeaderField: "X-Next-Page"), !batch.isEmpty,
+                let next = Self.pageNumber(header), next > page
+            else {
                 break
             }
             page = next
         }
         return all
+    }
+
+    /// A page number from `X-Next-Page`: 1 to 6 ASCII digits, nothing else.
+    static func pageNumber(_ header: String) -> Int? {
+        guard (1...6).contains(header.utf8.count), header.utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }),
+            let number = Int(header), number > 0
+        else { return nil }
+        return number
     }
 
     private func decode<T: Decodable>(_ data: Data, _ what: String) throws -> T {
@@ -346,9 +369,10 @@ public struct GitLabClient: Sendable {
     /// errors, 429, 5xx) and the common status→error mapping.
     func send(
         _ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
-        accept: String = "application/json"
+        accept: String = "application/json", maxBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
-        let result = try await transport.send(method, try url(path, query), body: body, accept: accept)
+        let result = try await transport.send(
+            method, try url(path, query), body: body, accept: accept, maxBytes: maxBytes)
         if let limit = ForgeRateLimit(headers: result.1) { rateLimits.record(limit) }
         return result
     }
@@ -384,5 +408,19 @@ struct GitLabProjectRef: Decodable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id
         case path = "path_with_namespace"
+    }
+}
+
+// MARK: - Runner jobs
+
+extension GitLabClient {
+    /// The statuses of the jobs a runner was given, newest first.
+    func runnerJobStatuses(runnerID: Int) async throws -> [String] {
+        struct Job: Decodable { let status: String }
+        let (data, _) = try await send(
+            "GET", "/runners/\(runnerID)/jobs",
+            [URLQueryItem(name: "order_by", value: "id"), URLQueryItem(name: "sort", value: "desc")])
+        let jobs: [Job] = try decode(data, "runner jobs")
+        return jobs.map(\.status)
     }
 }

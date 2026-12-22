@@ -1,5 +1,14 @@
-import CryptoKit
 import Foundation
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// Where a downloaded track came from: written beside the audio file so anyone can see its license and source later.
 public struct MusicSidecar: Codable, Equatable, Sendable {
@@ -86,19 +95,29 @@ public struct MusicLibrary: Sendable {
         return false
     }
 
-    /// Downloads the body to a temporary file and checks its size, instead of iterating it byte by byte.
+    /// Fetches the body and checks its size. A Mac downloads to a temporary file instead of iterating it byte by byte;
+    /// Linux holds it in memory, because `URLSession.download(for:)` crashes there.
     static func fetch(_ request: URLRequest, with session: URLSession) async throws -> Data {
-        let (file, response) = try await session.download(for: request, delegate: HTTPSOnlyRedirects())
-        // best-effort cleanup of a temporary download; the system reaps leftovers
-        defer { try? FileManager.default.removeItem(at: file) }
+        #if canImport(Darwin)
+            let (file, response) = try await session.download(for: request, delegate: HTTPSOnlyRedirects())
+            // best-effort cleanup of a temporary download; the system reaps leftovers
+            defer { try? FileManager.default.removeItem(at: file) }
+        #else
+            let (body, response) = try await session.data(for: request, delegate: HTTPSOnlyRedirects())
+        #endif
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw MusicError.downloadRefused("the server answered \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         }
         let tooLarge = MusicError.downloadRefused("it is larger than \(maxBytes / 1_048_576) MB")
         if response.expectedContentLength > Int64(maxBytes) { throw tooLarge }
-        let size = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? 0
-        if size > maxBytes { throw tooLarge }
-        return try Data(contentsOf: file, options: .mappedIfSafe)
+        #if canImport(Darwin)
+            let size = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? 0
+            if size > maxBytes { throw tooLarge }
+            return try Data(contentsOf: file, options: .mappedIfSafe)
+        #else
+            if body.count > maxBytes { throw tooLarge }
+            return body
+        #endif
     }
 
     /// Downloads the audio to `destination`, refusing anything that is not https, too large, or not audio kinhin can mix.

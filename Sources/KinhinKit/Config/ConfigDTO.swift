@@ -18,6 +18,9 @@ public struct PartialConfig: Decodable {
     var warmPool: Int?
     var warmMaxAgeMinutes: Int?
     var runnersPerVM: Int?
+    var isolation: String?
+    /// Removed: decoded only so the loader can reject it with a pointer to `runners_per_vm`.
+    var strictRunnersPerVM: Int?
     var pollInterval: Int?
     var autoResume: Bool?
     var tokenTTL: Int?
@@ -33,6 +36,8 @@ public struct PartialConfig: Decodable {
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
+    var runnerUserSudo: Bool?
+    var runnerSandbox: Bool?
     var reserve: PartialReserve?
     var container: PartialContainer?
     var docker: PartialDocker?
@@ -41,6 +46,8 @@ public struct PartialConfig: Decodable {
     /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
+    /// Bound on Tart's own OCI pull cache (`tart_cache:`); nil keeps Tart's cache as it is.
+    var tartCache: PartialTartCache?
     var maxProjectImages: Int?
     var projects: [PartialProject]?
     var accounts: [PartialAccount]?
@@ -48,12 +55,12 @@ public struct PartialConfig: Decodable {
     var telemetry: PartialTelemetry?
     var alerts: PartialAlerts?
     var imageUpdates: PartialImageUpdates?
+    var tasks: [PartialTask]?
     var placement: PartialPlacement?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
     var toolchainCachePath: String?
-
     struct PartialAccount: Decodable {
         var name: String?
         var forge: String?
@@ -62,9 +69,10 @@ public struct PartialConfig: Decodable {
         var labels: [String]?
         var allowInsecureHTTP: Bool?
         var scaleSet: [String: String]?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, forge, scope, instance, labels
+            case name, forge, scope, instance, labels, isolation
             case allowInsecureHTTP = "allow_insecure_http"
             case scaleSet = "scale_set"
         }
@@ -82,11 +90,13 @@ public struct PartialConfig: Decodable {
         var cpu: Int?
         var memoryGB: Int?
         var ephemeral: Bool?
+        var diskGB: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case cpu
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
     }
 
@@ -98,6 +108,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         /// `true` / `false`, or `{ cache: false }` (see `PartialDockerSetting`).
         var docker: PartialDockerSetting?
         var flags: [String]?
@@ -124,6 +136,7 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case platform
@@ -144,6 +157,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         var docker: PartialDockerSetting?
         var flags: [String]?
         var max: Int?
@@ -151,6 +166,8 @@ public struct PartialConfig: Decodable {
         var platform: String?
         /// `false` turns this pool off (default true).
         var enabled: Bool?
+        /// `default: true` marks the pool that takes the jobs no pool's labels claim (at most one pool may set it).
+        var isDefault: Bool?
         /// Host path of a script run as root in this pool's image after the agents install; the section's own
         /// `provision_script` when the pool leaves it out.
         var provisionScript: String?
@@ -166,15 +183,17 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case max
             case platform
+            case isDefault = "default"
             case provisionScript = "provision_script"
             case toolchains
+
         }
     }
-
     struct PartialDocker: Decodable {
         var image: String?
         var cpus: Int?
@@ -190,7 +209,6 @@ public struct PartialConfig: Decodable {
         var provisionScript: String?
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -222,7 +240,6 @@ public struct PartialConfig: Decodable {
     /// `runtimes.tart:` — the Tart VM pool's on/off switch.
     struct PartialRuntimeTart: Decodable {
         var enabled: Bool?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
         }
@@ -233,12 +250,14 @@ public struct PartialConfig: Decodable {
         var repoFile: Bool?
         var toolchains: PartialToolchains?
         var shareCache: Bool?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case pattern
             case repoFile = "repo_file"
             case toolchains
             case shareCache = "share_cache"
+            case isolation
         }
     }
 
@@ -246,102 +265,10 @@ public struct PartialConfig: Decodable {
         var pattern: String?
         var runtime: String?
         var consent: Bool?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case pattern, runtime, consent
-        }
-    }
-
-    struct PartialHealing: Decodable {
-        var enabled: Bool?
-        var auto: String?
-        var ai: String?
-        var maxAttempts: Int?
-        var ollama: PartialOllama?
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case enabled, auto, ai, ollama
-            case maxAttempts = "max_attempts"
-        }
-
-        struct PartialOllama: Decodable {
-            var host: String?
-            var model: String?
-            var fastModel: String?
-            var keepAlive: String?
-
-            enum CodingKeys: String, CodingKey, CaseIterable {
-                case host, model
-                case fastModel = "fast_model"
-                case keepAlive = "keep_alive"
-            }
-        }
-    }
-
-    struct PartialAlerts: Decodable {
-        var enabled: Bool?
-        /// The single-endpoint form from before `webhooks:`; read as one webhook named `default`.
-        var webhook: PartialWebhook?
-        var webhooks: [PartialWebhook]?
-        var minSeverity: String?
-        var cooldownSeconds: Int?
-        var notifyOnResolve: Bool?
-
-        struct PartialWebhook: Decodable {
-            var name: String?
-            var url: String?
-            var format: String?
-            var headersKeychain: String?
-            var minSeverity: String?
-            var events: [String]?
-            var notifyOnResolve: Bool?
-
-            enum CodingKeys: String, CodingKey, CaseIterable {
-                case name, url, format, events
-                case headersKeychain = "headers_keychain"
-                case minSeverity = "min_severity"
-                case notifyOnResolve = "notify_on_resolve"
-            }
-        }
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case enabled, webhook, webhooks
-            case minSeverity = "min_severity"
-            case cooldownSeconds = "cooldown_seconds"
-            case notifyOnResolve = "notify_on_resolve"
-        }
-    }
-
-    struct PartialTelemetry: Decodable {
-        var enabled: Bool?
-        var endpoint: String?
-        var otlpProtocol: String?
-        var exportInterval: Int?
-        var exportIntervalAlias: Int?
-        var jobAttributes: [String]?
-        var signals: [String]?
-        var resourceAttributes: [String: String]?
-        var prometheusListen: String?
-        var logFormat: String?
-        var samplingRatio: Double?
-        var logLevel: String?
-        var headersKeychain: String?
-        var caFile: String?
-        var persist: Bool?
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case enabled, endpoint, signals, persist
-            case otlpProtocol = "protocol"
-            case exportInterval = "export_interval_seconds"
-            case exportIntervalAlias = "export_interval"
-            case jobAttributes = "job_attributes"
-            case resourceAttributes = "resource_attributes"
-            case prometheusListen = "prometheus_listen"
-            case logFormat = "log_format"
-            case samplingRatio = "sampling_ratio"
-            case logLevel = "log_level"
-            case headersKeychain = "headers_keychain"
-            case caFile = "ca_file"
+            case pattern, runtime, consent, isolation
         }
     }
 
@@ -354,6 +281,16 @@ public struct PartialConfig: Decodable {
             case cpu
             case memoryGB = "memory_gb"
             case diskGB = "disk_gb"
+        }
+    }
+
+    public struct PartialTartCache: Decodable {
+        public var maxGB: Int?
+        public var maxAgeDays: Int?
+
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case maxGB = "max_gb"
+            case maxAgeDays = "max_age_days"
         }
     }
 
@@ -384,6 +321,8 @@ public struct PartialConfig: Decodable {
         case warmPool = "warm_pool"
         case warmMaxAgeMinutes = "warm_max_age_minutes"
         case runnersPerVM = "runners_per_vm"
+        case isolation
+        case strictRunnersPerVM = "strict_runners_per_vm"
         case pollInterval = "poll_interval"
         case autoResume = "auto_resume"
         case tokenTTL = "token_ttl"
@@ -397,6 +336,8 @@ public struct PartialConfig: Decodable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
+        case runnerSandbox = "runner_sandbox"
         case reserve
         case gitea
         case forgejo
@@ -406,6 +347,7 @@ public struct PartialConfig: Decodable {
         case provisionScript = "provision_script"
         case toolchains
         case toolchainCache = "toolchain_cache"
+        case tartCache = "tart_cache"
         case maxProjectImages = "max_project_images"
         case projects
         case accounts
@@ -413,13 +355,13 @@ public struct PartialConfig: Decodable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case tasks
         case placement
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"
         case toolchainCachePath = "toolchain_cache_path"
     }
-
     /// forgejo is a stored property (decoded for the removed-key rejection);
     /// the enum case above covers gitea's key.
 }

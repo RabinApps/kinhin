@@ -19,6 +19,27 @@ struct KinhinCLI {
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
 
+        // Run by a sandbox user from the copy `sandbox install` made: nothing but giving up launchd and becoming the
+        // run's shell, before anything here could read a config or write a file.
+        if args.starts(with: SandboxDetach.arguments) {
+            printError("kinhin: \(SandboxDetach.exec(Array(args.dropFirst(SandboxDetach.arguments.count))))")
+            exit(98)
+        }
+        // Run by kinhin itself, never typed: the helper of a runner that stays outside its VM, and that runner's `tart`
+        // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`).
+        if args.first == OutsideRunnerRelay.command { exit(OutsideRunnerRelay.run(Array(args.dropFirst()))) }
+        ProcessHardening.markRestricted()
+        if args.first == OutsideRunnerCommand.command {
+            exit(await OutsideRunnerCommand.run(Array(args.dropFirst())))
+        }
+
+        // Headless Keychain re-check: parents use it to tell Always Allow
+        // from a one-time Allow (a new process shares no prompt grant).
+        if args == ["--keychain-verify"] {
+            runKeychainVerify()
+            return
+        }
+
         // Bare `kinhin`: where setup stands and the next step. `kinhin help`
         // prints the full screen.
         if args.isEmpty {
@@ -72,6 +93,33 @@ struct KinhinCLI {
         } catch {
             fail(error)
         }
+    }
+
+    /// `--keychain-verify`: prints the fail-fast re-check for every stored
+    /// item as JSON, and exits 0 only when every item reads. Both binaries
+    /// verify the same way, in a new process with no prompt. Environment
+    /// mode has nothing to check and listing failures print nothing; both
+    /// exit 2 so the caller reports unverified rather than restored.
+    private static func runKeychainVerify() {
+        if KeychainTokenStore.usesEnvironmentMode {
+            printError("environment mode: no Keychain to verify")
+            Foundation.exit(2)
+        }
+        let rows: [KeychainVerifyRow]
+        do {
+            rows = try KeychainTokenStore.verifyRows()
+        } catch {
+            printError("keychain enumerate failed: \(error.localizedDescription)")
+            Foundation.exit(2)
+        }
+        if rows.isEmpty {
+            printError("environment mode: no Keychain to verify")
+            Foundation.exit(2)
+        }
+        // Encoding these fixed-shape rows cannot fail in practice; if it
+        // does, print nothing and let the exit status carry the result.
+        _ = try? emitJSON(rows)
+        Foundation.exit(rows.allSatisfy { $0.ok } ? 0 : 1)
     }
 
     /// The routing table's bodies, extracted so the Ctrl-C bridge can run them
@@ -133,9 +181,11 @@ struct KinhinCLI {
 
         case .toolchains:
             switch invocation.subcommand {
+            case "add": await ToolchainsCommand.add(rest)
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
+            case "inspect": await ToolchainsInspectCommand.run(rest)
             case "helper": ToolchainsCommand.helper(rest)
             default: await ToolchainsCommand.run(args)
             }
@@ -196,10 +246,10 @@ struct KinhinCLI {
             try await ResetCommand.run(args)
 
         case .requeue:
-            try await RunCommands.requeueQueuedJobs(args)
+            try await RunCommands.requeueQueuedJobs(rest)
 
         case .skip:
-            try await RunCommands.skipQueuedJobs(args)
+            try await RunCommands.skipQueuedJobs(rest)
 
         case .heal:
             try await HealCommand.run(args, subcommand: invocation.subcommand)
@@ -209,6 +259,12 @@ struct KinhinCLI {
 
         case .alerts:
             try await AlertsCommand.run(args, subcommand: invocation.subcommand)
+
+        case .task:
+            try await TaskCommand.run(invocation.rest, subcommand: invocation.subcommand)
+
+        case .sandbox:
+            try await SandboxCommand.run(invocation.rest, subcommand: invocation.subcommand)
 
         case .support:
             print(SupportLinks.summary())
@@ -227,6 +283,11 @@ struct KinhinCLI {
 
         case .video:
             try await VideoCommand.run(path: invocation.path, rest)
+
+        case .update:
+            try await UpdateCommand.run(args)
+        case .keychainVerify:
+            runKeychainVerify()
 
         case .version:
             print("kinhin \(kinhinVersion.current)")

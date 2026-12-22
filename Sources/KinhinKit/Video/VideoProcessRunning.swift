@@ -22,7 +22,7 @@ private func runToExit(_ process: Process) async throws -> Int32 {
     process.terminationHandler = { _ in exit.fire() }
     try Task.checkCancellation()
     do {
-        try process.run()
+        try process.runWithClearSignalMask()
     } catch {
         process.terminationHandler = nil
         throw VideoError.launchFailed(error.localizedDescription)
@@ -97,17 +97,13 @@ public struct CapturingProcessRunner: VideoProcessRunning {
         process.standardError = pipe
         let splitter = LineSplitter()
         let onLine = onLine
-        // An empty chunk is end-of-file: the handler detaches itself and signals. The last partial line is handed over only
-        // after that, so no chunk still in a handler can arrive after it (the same rule as `Shell`).
+        // The last partial line is handed over only after end-of-file, so no chunk still being read can arrive after
+        // it (the same rule as `Shell`).
         let eof = OneShotSignal()
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-                eof.fire()
-            } else {
-                for line in splitter.feed(data) { onLine(line) }
-            }
+        readPipe(pipe.fileHandleForReading) { data in
+            for line in splitter.feed(data) { onLine(line) }
+        } onEnd: {
+            eof.fire()
         }
         let outcome: Result<Int32, Error>
         do {

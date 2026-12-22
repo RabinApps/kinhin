@@ -1,10 +1,15 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Buildkite adapter
 
 /// Forge implementation for Buildkite clusters.
 ///
-/// Agents register with a cluster agent token, created when the forge is
+/// A `strict` runner registers with a job acquisition token instead
+/// (`BuildkiteForge+Acquisition`). Other agents register with a cluster agent token, created when the forge is
 /// built (Buildkite only reveals a token's value on creation). The token's
 /// description names this process (`kinhin: <account> @ <host>/<pid>`), so a
 /// second engine or host never revokes it; a build revokes only tokens left
@@ -31,6 +36,8 @@ struct BuildkiteForge: Forge {
     let exitSemantics: ForgeExitSemantics = .deregisters
     let client: BuildkiteClient
     let cluster: BuildkiteCluster
+    /// The key of the cluster's default queue.
+    let defaultQueue: String
     /// The cluster agent token captured at construction.
     let agentToken: String
     /// Every instance's exit watch lists agents each second; share the list.
@@ -38,14 +45,18 @@ struct BuildkiteForge: Forge {
     /// Queued and running jobs, and the pipeline detail, all come from one
     /// builds read per poll.
     let buildList: SharedListCache<BuildkiteBuild>
+    /// The jobs reserved for `strict` runners (`BuildkiteForge+Acquisition`).
+    let jobClaims: BuildkiteJobClaims
 
     /// Labels for an account that sets none: the `kinhin` queue.
     static let defaultLabels = ["queue=kinhin"]
 
     init(
         credentials: ForgeCredentials, labels: [String], client: BuildkiteClient, cluster: BuildkiteCluster,
-        agentToken: String, account: String = "buildkite", listTTL: TimeInterval = 3
+        agentToken: String, account: String = "buildkite", listTTL: TimeInterval = 3,
+        host: String = ProcessInfo.processInfo.hostName, defaultQueue: String = "default"
     ) {
+        self.defaultQueue = defaultQueue
         self.account = account
         self.credentials = credentials
         self.labels = labels
@@ -54,6 +65,9 @@ struct BuildkiteForge: Forge {
         self.agentToken = agentToken
         self.agentList = SharedListCache(ttl: listTTL)
         self.buildList = SharedListCache(ttl: listTTL)
+        self.jobClaims = BuildkiteJobClaims(
+            client: BuildkiteStacksClient(agentToken: agentToken, session: client.transport.session),
+            keyPrefix: "kinhin-\(account)-\(host)", pageTTL: listTTL)
     }
 
     /// Builds the forge: checks the token's scopes, resolves the cluster and
@@ -70,8 +84,10 @@ struct BuildkiteForge: Forge {
         let cluster = try await client.resolveCluster()
         // A queue that does not exist leaves every agent connected to nothing
         // and every job waiting: refuse it here, with the queues that exist.
-        let queue = queueKey(labels: labels)
-        let queues = try await client.queues(cluster: cluster).map(\.key)
+        let listed = try await client.queues(cluster: cluster)
+        let defaultQueue = listed.first { $0.id == cluster.defaultQueueID }?.key ?? "default"
+        let queue = queueKey(labels: labels, default: defaultQueue)
+        let queues = listed.map(\.key)
         guard queues.contains(queue) else {
             throw BuildkiteError.queueNotFound(cluster: cluster.name, queue: queue, available: queues)
         }
@@ -88,7 +104,8 @@ struct BuildkiteForge: Forge {
         let token = try await client.createAgentToken(cluster: cluster, description: description)
         return BuildkiteForge(
             credentials: ForgeCredentials(forge: .buildkite, token: credentials.token, scope: credentials.scope),
-            labels: labels, client: client, cluster: cluster, agentToken: token.token ?? "", account: account)
+            labels: labels, client: client, cluster: cluster, agentToken: token.token ?? "", account: account,
+            host: host, defaultQueue: defaultQueue)
     }
 
     /// How kinhin names its agent tokens: unique per process, so two engines
@@ -110,10 +127,9 @@ struct BuildkiteForge: Forge {
         return (String(owner[..<slash]), pid)
     }
 
-    /// The queue the agents join: the `queue=` tag, else the cluster's
-    /// `default` queue.
-    static func queueKey(labels: [String]) -> String {
-        labels.compactMap(split).last { $0.key == "queue" }?.value ?? "default"
+    /// The queue the agents join: the `queue=` tag, else the cluster's default queue.
+    static func queueKey(labels: [String], default defaultQueue: String = "default") -> String {
+        labels.compactMap(split).last { $0.key == "queue" }?.value ?? defaultQueue
     }
 
     // MARK: - Runtime marker tag
@@ -159,8 +175,14 @@ struct BuildkiteForge: Forge {
         try await client.stopAgent(id: id)
     }
 
+    /// A job reserved for one of our runners still waits until that runner acquires it; one reserved by another
+    /// stack is not ours to run.
     func queuedJobs() async throws -> [ForgeJob] {
-        try await jobs().filter { $0.isQueued && isOurs($0) }.map {
+        let held = await jobClaims.held()
+        return try await jobs().filter {
+            ($0.isQueued || ($0.state == "reserved" && held.contains($0.id))) && isOurs($0)
+        }
+        .map {
             ForgeJob(
                 name: $0.name, runnerName: nil, repository: $0.pipeline,
                 labels: Self.routingLabels(rules: $0.agentQueryRules), correlation: $0.correlation)
@@ -233,7 +255,7 @@ struct BuildkiteForge: Forge {
         }
     }
 
-    private func jobs() async throws -> [BuildkiteJob] {
+    func jobs() async throws -> [BuildkiteJob] {
         try await BuildkiteClient.scriptJobs(of: buildList.elements { try await client.activeBuilds() })
     }
 
@@ -243,24 +265,24 @@ struct BuildkiteForge: Forge {
     func isOurs(_ job: BuildkiteJob) -> Bool {
         if let clusterID = job.clusterID, clusterID != cluster.id { return false }
         let rules = job.agentQueryRules.filter { Self.split($0)?.key != Self.runtimeTagKey }
-        return Self.tags(labels, satisfy: rules)
+        return Self.tags(labels, satisfy: rules, defaultQueue: defaultQueue)
     }
 
     // MARK: - Agent query rules
 
     /// Whether agents tagged `tags` (`key=value`) can take a job with these
     /// rules. Every rule must match a tag with the same key; `*` in a rule's
-    /// value is a wildcard. A job without a `queue` rule targets the
-    /// cluster's default queue, `queue=default`.
-    static func tags(_ tags: [String], satisfy rules: [String]) -> Bool {
-        var values: [String: String] = [:]
+    /// value is a wildcard. A job without a `queue` rule targets the cluster's default queue, which agents without a
+    /// `queue` tag join.
+    static func tags(_ tags: [String], satisfy rules: [String], defaultQueue: String = "default") -> Bool {
+        var values: [String: String] = ["queue": defaultQueue]
         for tag in tags {
             guard let (key, value) = split(tag) else { continue }
             values[key] = value
         }
         var required = rules.compactMap(split)
         if !required.contains(where: { $0.key == "queue" }) {
-            required.append((key: "queue", value: "default"))
+            required.append((key: "queue", value: defaultQueue))
         }
         return required.allSatisfy { rule in
             guard let value = values[rule.key] else { return false }

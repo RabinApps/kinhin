@@ -28,12 +28,16 @@ public struct Watchdog: Sendable {
     /// How long a recovered instance may wait for its account's forge to attach before it is torn down
     /// (see `FleetAdoption.swift`).
     public var adoptionHoldLimit: Duration
+    /// How long a watch waits before it takes a runner of a shared `strict` guest that no list has shown as finished:
+    /// time for a forge to list a runner that has only just registered.
+    public var unlistedGrace: Duration
 
     public init(
         livenessInterval: Duration = .seconds(15), livenessMisses: Int = 3,
         orphanSweepInterval: Duration = .seconds(120), orphanGrace: Duration = .seconds(600),
         registrationGrace: Duration = .seconds(120), idleGrace: Duration = .seconds(30),
-        unwatchedGrace: Duration = .seconds(30), adoptionHoldLimit: Duration = .seconds(3600)
+        unwatchedGrace: Duration = .seconds(30), adoptionHoldLimit: Duration = .seconds(3600),
+        unlistedGrace: Duration = .seconds(60)
     ) {
         self.livenessInterval = livenessInterval
         self.livenessMisses = livenessMisses
@@ -43,6 +47,7 @@ public struct Watchdog: Sendable {
         self.idleGrace = idleGrace
         self.unwatchedGrace = unwatchedGrace
         self.adoptionHoldLimit = adoptionHoldLimit
+        self.unlistedGrace = unlistedGrace
     }
 }
 
@@ -255,10 +260,20 @@ extension FleetEngine {
             } catch is CancellationError {
                 return
             } catch {
-                Log.warn("engine", "orphan sweep could not list \(runtimeID.rawValue): \(error.localizedDescription)")
+                // A switched-off Docker pool with no records left may have no daemon to ask; that failure is
+                // expected, not a warning. While its records remain, their containers still need cleanup, so warn.
+                let reason = error.localizedDescription
+                if runtimeID == .docker, config.activeDocker == nil,
+                    !store.all.contains(where: { $0.runtimeID == .docker })
+                {
+                    Log.debug("engine", "orphan sweep skipped the switched-off docker pool: \(reason)")
+                } else {
+                    Log.warn("engine", "orphan sweep could not list \(runtimeID.rawValue): \(reason)")
+                }
                 unlisted.insert(runtimeID)
             }
         }
+        await sweepOrphanNetworks(now: now)
         // A record created while we were listing makes its instance managed.
         let nowKnown = Set(store.all.map(\.id))
         unmanaged = unmanaged.filter { !nowKnown.contains($0.key) }
@@ -294,5 +309,19 @@ extension FleetEngine {
                 + (failed.isEmpty
                     ? " (removed if they stay unclaimed)" : " (removal failed: \(failed.joined(separator: ", ")))")
         await statusBox.modify { $0.setAlert("orphans", message) }
+    }
+
+    /// Removes the private networks of `strict` Apple containers (CI runners and tasks) that no longer exist.
+    private func sweepOrphanNetworks(now: Date) async {
+        guard let apple = runtimesByRuntime[.appleContainer] as? AppleContainerRuntime else { return }
+        do {
+            try await apple.sweepOrphanNetworks(grace: watchdog.orphanGrace.timeInterval, now: now) {
+                InstanceNaming.isOurs($0) || $0.hasPrefix(VMTaskExecutor.namePrefix)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            Log.warn("engine", "orphan sweep could not check container networks: \(error.localizedDescription)")
+        }
     }
 }

@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class GitLabClientTests: XCTestCase {
     private func makeClient(scope: String = "acme/api", instance: String? = nil) -> GitLabClient {
         let config = URLSessionConfiguration.ephemeral
@@ -151,6 +155,38 @@ final class GitLabClientTests: XCTestCase {
                     id: 1, name: "build", tags: ["macos"], project: "acme/api", runnerDescription: nil, projectID: 10),
                 GitLabJob(id: 2, name: "lint", tags: [], project: "acme/web", runnerDescription: nil, projectID: 11),
             ])
+    }
+
+    /// Fork merge requests, their child pipelines and merge trains carry a merge-request ref or source; a payload with
+    /// neither source nor ref says nothing, and the job counts as a stranger's.
+    func testJobOriginComesFromThePipelineSourceAndEitherRef() async throws {
+        let cases: [(payload: String, fork: Bool, known: Bool)] = [
+            (#""ref":"main","pipeline":{"id":1,"source":"push","ref":"main"}"#, false, true),
+            (#""ref":"main","pipeline":{"id":1}"#, false, true),
+            (#""pipeline":{"id":1,"source":"schedule"}"#, false, true),
+            (#""ref":"refs/merge-requests/4/head","pipeline":{"id":1,"source":"merge_request_event"}"#, true, true),
+            (#""ref":"feature","pipeline":{"id":1,"source":"merge_request_event","ref":"feature"}"#, true, true),
+            (#""ref":"refs/merge-requests/4/train","pipeline":{"id":1}"#, true, true),
+            (#""ref":"refs/merge-requests/4/head","pipeline":{"id":1,"source":"parent_pipeline"}"#, true, true),
+            (#""ref":"feature","pipeline":{"id":1,"ref":"refs/merge-requests/4/merge"}"#, true, true),
+            (#""pipeline":{"id":1}"#, false, false),
+            (#""ref":null,"pipeline":null"#, false, false),
+            (#""ref":"","pipeline":{"id":1,"source":""}"#, false, false),
+        ]
+        for (payload, fork, known) in cases {
+            StubProtocol.handler = { _ in
+                (200, Data(#"[{"id":1,"name":"build","tag_list":["macos"],\#(payload)}]"#.utf8), [:])
+            }
+            let client = makeClient()
+            let forge = GitLabForge(
+                credentials: .gitlab(token: "glpat", scope: "acme/api", instance: GitLabCredentials.defaultInstance),
+                labels: ["macos"], client: client, scope: .project(id: 7, path: "acme/api"))
+            for job in try await [forge.queuedJobs(), forge.runningJobs()].joined() {
+                XCTAssertEqual(job.isFork, fork, payload)
+                XCTAssertEqual(job.forkKnown, known, payload)
+                XCTAssertEqual(job.isUntrusted, fork || !known, payload)
+            }
+        }
     }
 
     /// One project has nothing to fall back to: a revoked or mistyped scope

@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The Bitbucket forge against a small simulated Bitbucket (runners,
 /// pipelines and their steps) behind `StubProtocol`: its mapping onto the
 /// Forge surface and the per-runner credential capture.
@@ -90,8 +94,8 @@ final class BitbucketForgeTests: XCTestCase {
             runnerNames: ["kinhin-1"], labels: ["self-hosted", "macos", "x64", "kinhin-docker"])
         _ = try await forge.registrationTokens(runnerNames: ["kinhin-2"], labels: ["self-hosted", "macos", "arm64"])
         let labels = created.withLock { $0 }
-        XCTAssertEqual(labels[0], ["self.hosted", "linux.shell", "team", "self-hosted", "x64", "kinhin-docker"])
-        XCTAssertEqual(labels[1], ["self.hosted", "macos", "team", "self-hosted", "arm64"])
+        XCTAssertEqual(labels[0], ["self.hosted", "linux.shell", "team", "x64", "kinhin.docker"])
+        XCTAssertEqual(labels[1], ["self.hosted", "macos", "team", "arm64"])
     }
 
     /// An instance id reused after a restart would otherwise meet its predecessor's UNREGISTERED record, and a
@@ -138,10 +142,50 @@ final class BitbucketForgeTests: XCTestCase {
     func testRunnerLabelsAddSelfHostedAndPlatform() {
         XCTAssertEqual(
             BitbucketForge.runnerLabels(accountLabels: ["kinhin", "xcode=16"], platform: "macos"),
-            ["self.hosted", "macos", "kinhin", "xcode=16"])
+            ["self.hosted", "macos", "kinhin", "xcode.16"])
         XCTAssertEqual(
             BitbucketForge.platformMarker(forPoolLabels: ["arm64", "kinhin-container"]), "linux.shell")
         XCTAssertEqual(BitbucketForge.platformMarker(forPoolLabels: []), "macos")
+    }
+
+    /// Bitbucket answers 400 "Only one platform label must be provided" to a second one, and a Linux fleet's default
+    /// labels carry `linux`.
+    func testARunnerCarriesExactlyOnePlatformLabel() {
+        XCTAssertEqual(
+            BitbucketForge.runnerLabels(
+                accountLabels: ["self-hosted", "linux", "arm64"], poolLabels: ["Linux", "kinhin-docker"],
+                platform: "linux.shell"),
+            ["self.hosted", "linux.shell", "arm64", "kinhin.docker"])
+        for platform in ["macos", "linux.shell"] {
+            let labels = BitbucketForge.runnerLabels(
+                accountLabels: BitbucketForge.platformLabels.sorted(), platform: platform)
+            XCTAssertEqual(labels, ["self.hosted", platform])
+        }
+    }
+
+    /// Bitbucket answers 400 "Every custom label must be named in the allowed pattern (lowercase alphanumeric
+    /// characters and dots only)" to anything else.
+    func testLabelsAreSpelledTheWayBitbucketAllows() {
+        XCTAssertEqual(BitbucketForge.labelName("kinhin-container-Big"), "kinhin.container.big")
+        XCTAssertEqual(BitbucketForge.labelName("macos:host"), "macos.host")
+        XCTAssertEqual(BitbucketForge.labelName("--a__b.."), "a.b")
+        XCTAssertNil(BitbucketForge.labelName("--"))
+        XCTAssertEqual(
+            BitbucketForge.runnerLabels(accountLabels: ["--", "macos-tart"], platform: "macos"),
+            ["self.hosted", "macos"], "a label that turns into another platform's is dropped")
+    }
+
+    /// The router compares with the pools' own labels, so a step's are read back into them, also after a hot reload.
+    func testAStepsLabelsAreReadBackIntoThePools() {
+        let known = ["self-hosted", "Linux", "arm64", "kinhin-docker", "xcode=16"]
+        XCTAssertEqual(
+            BitbucketForge.routingLabels(
+                ["self.hosted", "linux.shell", "kinhin.docker", "xcode.16", "other.label"], known: known),
+            ["self-hosted", "Linux", "kinhin-docker", "xcode=16", "other.label"])
+        XCTAssertEqual(BitbucketForge.routingLabels(["self.hosted", "macos"], known: []), ["self.hosted", "macos"])
+
+        let reloaded = makeForge().relabeled(fleetLabels: ["self-hosted"], servedLabels: ["kinhin-container"])
+        XCTAssertEqual((reloaded as? BitbucketForge)?.poolLabels, ["kinhin-container"])
     }
 
     func testCredentialBundleCarriesEverythingTheStartCommandNeeds() {

@@ -81,10 +81,15 @@ extension FleetEngine {
             Log.info("engine", "adopting existing instance \(name) (\(owner.rawValue))")
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
+            adopted.isolation = Self.adoptedStamp(config: config)
+            if (runtimesByRuntime[owner] as? any OutsideRunnerHost)?.isOutsideInstance(name) == true {
+                adopted.outsideRunner = true
+            }
             kept.append(adopted)
         }
 
         store.replaceAll(kept)
+        await syncInstanceRecords()
 
         // Adopted/booted instances re-enter lifecycle through the forge's word on their runner (see
         // `resumeAdopted`); those mid-delete get cleaned. Each forge is asked once for the whole set.
@@ -135,7 +140,7 @@ extension FleetEngine {
             await statusBox.modify {
                 $0.currentPollInterval = next.seconds
                 $0.pollSlowdown = next.slowdown?.rawValue
-                $0.rateLimitResetAt = next.slowdown == nil ? nil : tightestBudget?.resetAt
+                $0.rateLimitResetAt = PollCadence.budgetReset(slowdown: next.slowdown, budget: tightestBudget)
             }
             do {
                 try await waitForNextPass(seconds: next.seconds)
@@ -185,6 +190,11 @@ extension FleetEngine {
         startForgeRetryIfDue()
         // Held recovered instances get another look before the plan counts them.
         await settleAdoptions()
+        // Which images' VMs several `strict` runners may share decides what is retired, planned and built.
+        await refreshGuestKinds()
+        // A forge hands jobs to idle runners whether or not the fleet is paused.
+        await retireUnfitInstances()
+        await syncInstanceRecords()
 
         // 1. Clean up finished/failed VMs. Each teardown runs as its own task (one per instance), so
         // the pass moves on to the queue at once; the failure is counted only by the pass that starts
@@ -203,6 +213,8 @@ extension FleetEngine {
         // 2. Ask each attached forge for demand and running-work attribution.
         let attached = forgeState.withLock { Array($0.byPlatform.values) }
         let demand = try await pollDemand(attached, paused: state.paused)
+        // An unwatched `.busy` record whose runner went idle is counted as idle again before the plan reads it.
+        await recoverIdleBusyRecords()
 
         // 3. Decide the whole pass once (spawns, scale-down) and publish it.
         let unprepared = await unpreparedIdleImages(images: router.snapshot.images)
@@ -214,7 +226,13 @@ extension FleetEngine {
         // A paused pass masks the queue (see `pollDemand`), so it never
         // counts as idle.
         let outcome = PassOutcome(idle: !state.paused && demand.queueDepth == 0 && plan.active == 0)
-        guard !state.paused else { return outcome }
+        // A task waiting for room gets an idle instance's slot, paused or not.
+        await yieldToWaitingTask()
+        // `draining` is read again: a drain may have begun while this pass was asking the forges.
+        guard !state.paused, !runState.withLock({ $0.draining }) else {
+            instanceLedger?.withdrawFleetTickets()
+            return outcome
+        }
 
         // 4. Spawn the planned instances, then 5. scale idle surplus down.
         await spawn(plan: plan, demand: demand)
@@ -239,6 +257,10 @@ extension FleetEngine {
         var byContainerPool: [String: Int] = [:]
         /// The same jobs per account and named container pool.
         var byForgeContainerPool: [String: [String: Int]] = [:]
+        /// Every account with Tart jobs, with its jobs per image (empty without images or projects).
+        var byForgeImage: [String: [String: Int]] = [:]
+        /// `queueDatesByForge` per named container pool or Tart image.
+        var queueDatesByMember: [String: [ScalePlan.IdleKey: [Date]]] = [:]
         /// Jobs waiting on an image bake, for the status snapshot.
         var imageNotices: Set<String> = []
         /// Accounts whose queue could not be read this pass. A failed read is
@@ -252,6 +274,8 @@ extension FleetEngine {
         var queueDatesByForge: [String: [RuntimeID: [Date]]] = [:]
         /// Runtimes holding a pinned ("run next") job, in pin order: the scale plan serves them first, in this order.
         var pinnedPools: [RuntimeID] = []
+        /// The Tart images the servable pinned jobs need, in pin order ("" = base): see `pinnedImages(of:baseImage:)`.
+        var pinnedImages: [String] = []
     }
 
     /// Polls every attached forge's queue (and running work) into `Demand`
@@ -269,6 +293,7 @@ extension FleetEngine {
         var demand = Demand()
         var perForgeJobs: [String: (attribution: Bool, jobs: [ForgeJob])] = [:]
         var queueOrder: [(account: String, jobs: [ForgeJob])] = []
+        var imageOfJob: [String: String] = [:]
         var answeredQueue = false
         // Every forge's queue (and its project-image resolution) is read
         // concurrently, bounded; the results are folded in account order so
@@ -279,17 +304,24 @@ extension FleetEngine {
         }
         // One routing snapshot for the whole pass: a reload landing mid-pass applies from the next one.
         let routerState = router.snapshot
+        // The pinned jobs as the queue stood before this pass: a pinned job no image can run counts for no demand.
+        let pinned = Set(queuePins.withLock { $0 })
         let ordered = attached.sorted { $0.account < $1.account }
         // `try`, not `try?`: cancellation must propagate, not read as "no answers".
+        // Accounts `strict` refuses: their jobs are listed as waiting, and are no demand.
+        let refused = Set(ordered.map(\.account).filter { strictForgeRefusal(account: $0) != nil })
         let answers =
             try await boundedMap(ordered, limit: 4) { forge -> ForgeAnswer in
                 do {
                     let jobs = try await forge.queuedJobs()
                     // With placement on, images are resolved once the jobs have their targets.
                     let images =
-                        routerState.placement.enabled
+                        routerState.placement.enabled || refused.contains(forge.account)
                         ? ProjectImageDemand()
-                        : await self.resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                        : await self.resolveProjectImages(
+                            for: Self.countedJobs(
+                                jobs, account: forge.account, routerState: routerState, pinned: pinned),
+                            forge: forge, routerState: routerState)
                     return .answered(jobs: jobs, images: images)
                 } catch is CancellationError {
                     // A cancelled pass is not a failed forge: no queue alert.
@@ -302,18 +334,32 @@ extension FleetEngine {
             }
         var resolved = answers
         if routerState.placement.enabled {
-            let queued = answers.map { answer -> [ForgeJob] in
-                if case .answered(let jobs, _) = answer { return ForgeJob.fifoOrdered(jobs) }
+            let queued = zip(ordered, answers).map { forge, answer -> [ForgeJob] in
+                if case .answered(let jobs, _) = answer, !refused.contains(forge.account) {
+                    return ForgeJob.fifoOrdered(jobs)
+                }
                 return []
             }
-            let placed = await placeGeneralJobs(queued, routerState: routerState)
+            let placed = await placeGeneralJobs(
+                queued, accounts: ordered.map(\.account), routerState: routerState)
             demand.imageNotices.formUnion(placed.notices)
-            for (index, forge) in ordered.enumerated() {
+            for (index, forge) in ordered.enumerated() where !refused.contains(forge.account) {
                 guard case .answered = answers[index] else { continue }
                 let jobs = placed.jobs[index]
-                let images = await resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                let images = await resolveProjectImages(
+                    for: Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned),
+                    forge: forge, routerState: routerState)
                 resolved[index] = .answered(jobs: jobs, images: images)
             }
+        }
+        // A job two accounts both see (an org account and a repo account over the same repository) counts once.
+        let ranked = Self.repeatPrecedence(
+            ordered.map { (account: $0.account, refused: refused.contains($0.account), orgScope: $0.attributesByRepo) })
+        var seenJobs: Set<String> = []
+        for index in ranked {
+            guard case .answered(let forgeJobs, let projectDemand) = resolved[index] else { continue }
+            let kept = Self.droppingRepeats(forgeJobs, seen: &seenJobs)
+            if kept.count != forgeJobs.count { resolved[index] = .answered(jobs: kept, images: projectDemand) }
         }
         for (forge, answer) in zip(ordered, resolved) {
             switch answer {
@@ -331,14 +377,21 @@ extension FleetEngine {
                 if let oldest = jobs.compactMap({ $0.correlation?.enqueuedAt }).min() {
                     demand.oldestEnqueuedAt = min(demand.oldestEnqueuedAt ?? oldest, oldest)
                 }
-                let pools = routerState.model.demandByPool(for: jobs, forgeID: forge.id)
+                let counted =
+                    refused.contains(forge.account)
+                    ? [] : Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned)
+                let pools = routerState.model.demandByPool(for: counted, forgeID: forge.id)
                 demand.byForgePool[forge.account] = pools
                 if forge.queueIncludesRunning { demand.includesRunning.insert(forge.account) }
                 for (poolID, count) in pools {
                     demand.byPool[poolID, default: 0] += count
                 }
                 for (image, count) in projectDemand.byImage { demand.byImage[image, default: 0] += count }
-                let containerPools = routerState.model.demandByContainerPool(for: jobs)
+                if pools[.tart] != nil, !routerState.images.isEmpty || !routerState.projects.isEmpty {
+                    demand.byForgeImage[forge.account] = projectDemand.byImage
+                }
+                imageOfJob.merge(projectDemand.imageOfJob) { first, _ in first }
+                let containerPools = routerState.model.demandByContainerPool(for: counted)
                 if !containerPools.isEmpty { demand.byForgeContainerPool[forge.account] = containerPools }
                 for (pool, count) in containerPools {
                     demand.byContainerPool[pool, default: 0] += count
@@ -351,9 +404,25 @@ extension FleetEngine {
                 await statusBox.modify { $0.setAlert("queue:\(forge.account)", message) }
             }
         }
-        var queue = Self.queueSnapshot(queueOrder, runtime: { routerState.model.runtime(for: $0) })
+        // A Tart job's image: the one its toolchains or named entry chose, else the base image. None for an
+        // unservable job (no image can run it).
+        var queue = Self.queueSnapshot(
+            queueOrder, runtime: { routerState.model.runtime(for: $0) },
+            member: { Self.queueMember($1, account: $0, model: routerState.model, imageOfJob: imageOfJob) },
+            image: { account, job in
+                guard routerState.model.runtime(for: job) == .tart,
+                    Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned) == nil
+                else { return nil }
+                let name = imageOfJob[job.queueKey(account: account)] ?? ""
+                return name.isEmpty ? routerState.baseImage : name
+            },
+            unservable: { account, job in
+                Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned)
+            })
         demand.queueDatesByForge = queue.datesByForge
+        demand.queueDatesByMember = queue.datesByMember
         demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
+        demand.pinnedImages = pinnedImages(of: queue, baseImage: routerState.baseImage)
         publishQueueTelemetry(
             byForge: demand.byForge, byPool: demand.byPool, byContainerPool: demand.byContainerPool,
             oldestEnqueuedAt: demand.oldestEnqueuedAt)
@@ -434,14 +503,18 @@ extension FleetEngine {
             records: store.all, demand: demand.byForgePool, includesRunning: demand.includesRunning,
             attached: Set(attached.map(\.account)), queueDatesByAccount: demand.queueDatesByForge,
             failedForges: demand.failedForges,
-            runnersPerVM: max(1, config.runnersPerVM), minRunners: config.minRunners,
+            runnersPerVM: effectiveRunnersPerVM, minRunners: config.minRunners,
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, poolCaps: routerState.caps,
             heldRuntimes: held, existingPools: Set(routing.pools.keys), defaultRuntime: routing.defaultRuntime,
             warmPool: warmTargets(images: routerState.images),
             warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60,
             warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
+        input.singleRunner = singleRunnerTargets
         input.priorityPools = demand.pinnedPools
+        input.priorityImages = demand.pinnedImages
+        input.perAccount = .init(
+            containerPools: demand.byForgeContainerPool, images: demand.byForgeImage, dates: demand.queueDatesByMember)
         input.borrow = routerState.borrow
         input.shapes = ScalePlan.countedShapes(of: config)
         // Named container pools: their demand, shapes and the budget they share (none without `pools:`).
@@ -459,6 +532,7 @@ extension FleetEngine {
                 containerPools: unpreparedContainerPools.union(switchedOff),
                 demandByAccount: demand.byForgeContainerPool)
         }
+        excludeStrictRefusals(from: &input)
         return input
     }
 
@@ -473,9 +547,9 @@ extension FleetEngine {
 
     /// Publishes the desired count with the caps and records into the status snapshot.
     func publishDesired(_ desired: Int) async {
-        let runnersPerVM = max(1, config.runnersPerVM)
-        let jobCapacity = Autoscaler.jobCapacity(
-            maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, runnersPerVM: runnersPerVM)
+        let jobCapacity = Self.jobSlots(
+            config: config, capacityCap: capacity.maxConcurrent, caps: router.snapshot.caps,
+            single: singleRunnerTargets)
         let records = store.all
         await statusBox.modify { [capacity] in
             $0.desired = desired
@@ -492,13 +566,33 @@ extension FleetEngine {
     /// Host-runtime slots cost no disk, so they skip it.
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
-        var slots = await admitIdleTopUps(plan.slots)
+        await publishStrictRefusals()
+        await publishHostScopeRefusals()
+        // A `min_runners` or floor top-up can still name an account that pool may not serve.
+        let allowed = plan.slots.filter {
+            strictRefusal(
+                runtime: $0.runtime, pool: $0.pool, image: $0.image, account: $0.account.isEmpty ? nil : $0.account)
+                == nil
+                && !($0.runtime == .host && refusesHost(account: $0.account))
+        }
+        var slots = await admitIdleTopUps(allowed)
+        // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.
+        // Claims of warm instances are already on disk, so they still go ahead; running jobs are not touched. Only
+        // running work holds them: demand that is merely queued still gets its runners.
+        func holdUnderPressure() {
+            if hostUnderPressure, workIsRunning { slots = slots.filter { $0.claim != nil } }
+        }
+        holdUnderPressure()
         var diskPressureMessage: String?
         diskHold.withLock { $0 = false }
         if slots.contains(where: { $0.runtime != .host && $0.claim == nil }) {
-            let listed = slots.contains { $0.image != nil } ? await listedTartVMs() : []
+            let idleOutside = store.all.contains { $0.outsideRunner == true }
+            let listed = idleOutside || slots.contains { $0.image != nil } ? await listedTartVMs() : []
+            // The listing above suspends: pressure that started during it must still hold the spawns.
+            holdUnderPressure()
             let admission = ScalePlan.admitByDisk(
-                slots, freeDiskGB: hostProbe().freeDiskGB, reserveGB: config.reserve.diskGB,
+                slots, freeDiskGB: hostProbe().freeDiskGB - unclonedOutsideDiskGB(listed: listed),
+                reserveGB: config.reserve.diskGB,
                 diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
             slots = admission.admitted
             if let blocked = admission.blocked {
@@ -510,6 +604,10 @@ extension FleetEngine {
         if !slots.isEmpty, spawnBackoff.withLock({ $0.blocked(now: Date()) }).isEmpty {
             Log.info("engine", "scaling up: \(plan.active) active, want \(plan.target) (queue \(demand.queueDepth))")
         }
+        var shared = await sharedSlotPass(for: slots)
+        defer { instanceLedger?.withdrawFleetTickets(from: shared.ticketed) }
+        // Nor may a drain that began during the awaits above get instances behind its back.
+        if runState.withLock({ $0.draining }) { return }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }
@@ -526,6 +624,9 @@ extension FleetEngine {
             record.image = slot.image
             record.pool = slot.pool
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
+            stampIsolation(&record)
+            guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
             store.upsert(record)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
@@ -593,7 +694,7 @@ extension FleetEngine {
     /// configured VM disk.
     func diskPerInstanceGB(_ slot: ScalePlan.Slot, listed: [TartVM]) -> Int {
         guard slot.runtime == .tart else {
-            return ResourceProbe.effectiveDiskPerVMGB(diskGB: config.diskGB, runtime: slot.runtime)
+            return Capacity.diskPerVMGB(of: config, runtime: slot.runtime, pool: slot.pool)
         }
         let size = slot.image.flatMap { name in listed.first { $0.name == name }?.diskGB }
         return ResourceProbe.effectiveDiskPerVMGB(diskGB: size ?? config.diskGB, runtime: .tart)
@@ -602,7 +703,10 @@ extension FleetEngine {
     /// Starts the warm instances planned per image (cloned and booted, never registered) unless the
     /// disk is short. A named image that is not prepared yet has nothing to clone, so it is skipped.
     func topUpWarmPool(_ spawns: [String: Int], diskBlocked: Bool) async {
-        guard !spawns.isEmpty, !diskBlocked else { return }
+        // Warm instances are what the idle reclaim deletes: while host pressure asks for that, none are refilled.
+        guard !spawns.isEmpty, !diskBlocked, !hostUnderPressure else { return }
+        // Nor right after an idle reclaim removed them: refilling would undo it. Work returning ends the hold.
+        guard await !idleReclaimHolds() else { return }
         var wanted = spawns
         var listed: [TartVM] = []
         let named = spawns.keys.filter { !$0.isEmpty }
@@ -622,6 +726,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
+        // The awaits above suspend: pressure, a reclaim or a drain that started during them must still stop the refill.
+        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }), !runState.withLock({ $0.draining }) else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)
@@ -633,12 +739,17 @@ extension FleetEngine {
             planned, freeDiskGB: free, reserveGB: config.reserve.diskGB,
             diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) }
         ).admitted
+        var shared = await sharedSlotPass(for: slots)
         for slot in slots {
             var record = VMRecord(id: VMRecord.newName(), phase: .cloning)
             record.runtime = RuntimeID.tart.rawValue
             record.image = slot.image
             record.pooled = true
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
+            stampIsolation(&record)
+            // A warm instance is optional: it takes room only nobody waits for.
+            guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }
             store.upsert(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)
@@ -685,13 +796,40 @@ extension FleetEngine {
             return
         }
         for id in plan.scaleDown {
-            guard await confirmIdleForScaleDown(id) else { continue }
+            guard await closeIdleForScaleDown(id) else { continue }
             Log.info("engine", "scaling down: deleting idle \(id)")
-            scheduleDelete(id: id, reason: "scale down")
+            scheduleDelete(id: id, reason: "scale down") { [weak self] id in
+                await self?.scaleDownReason(for: id) ?? "scale down"
+            }
         }
     }
 
     // MARK: - Running-job attribution
+
+    /// Jobs running on this fleet's VMs, asked of every forge now, or nil when that cannot be known. For a caller about
+    /// to delete the VMs: the records may be behind (attribution follows the queue read, and a paused pass clears it),
+    /// and no answer is not "idle".
+    public func runningJobCount() async -> Int? {
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        guard !attached.isEmpty else { return nil }
+        let ids = Set(store.all.map(\.id))
+        var running: [RunningJob] = []
+        for forge in attached {
+            do {
+                running += try await forge.runningJobs().map {
+                    RunningJob(
+                        name: $0.name, runnerName: $0.runnerName, repository: $0.repository,
+                        correlation: $0.correlation)
+                }
+            } catch {
+                Log.warn("engine", "could not fetch \(forge.name) running jobs: \(error)")
+                return nil
+            }
+        }
+        return Self.deduplicated(running).count {
+            $0.runnerName.flatMap { Self.vmID(forRunnerName: $0, among: ids) } != nil
+        }
+    }
 
     /// Stamp each VM with the repos of the jobs its runners are currently
     /// executing (attribution where the forge exposes it). Runner names are
