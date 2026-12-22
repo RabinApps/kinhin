@@ -1,9 +1,12 @@
 # End-to-end testing
 
-`swift test` runs about 3,400 tests against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...) in about a minute and a half with `--parallel` (warm build) and no VMs
-and no network. That keeps the suite fast, but it can only prove kinhin agrees with its own model of a forge or a
-runner. The end-to-end (e2e) suite in `Tests/E2E` checks the model against the real thing: a real forge in a
-container, a real kinhin daemon, a real runner image, and a job that really runs inside a guest.
+<!-- docs-sync:begin test-count-e2e -->
+`swift test` runs 6908 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+<!-- docs-sync:end test-count-e2e -->
+
+With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
+own model of a forge or a runner. The end-to-end (e2e) suite in `Tests/E2E` checks the model against the real thing: a
+real forge in a container, a real kinhin daemon, a real runner image, and a job that really runs inside a guest.
 
 [← Back to README](../README.md) · [Contributing](../CONTRIBUTING.md) · [Adding a forge](adding-a-forge.md)
 
@@ -282,6 +285,18 @@ not be in kinhin's log. The runner reaches Bitbucket only through the helper's r
 prints what the relay refused and the runner's connection errors, and afterwards neither log may hold a refusal or a
 connection that went around the relay. It needs a free macOS VM slot.
 
+**`BitbucketStrictLinuxTests`** (the same variables and a Linux Tart base image; run, passing, 2026-12-21): the same
+two-step and recovery checks with the helper's Linux guest preparation in a fresh Linux Tart VM, and a hostile step.
+
+**`BitbucketStrictContainerTests`** (the same variables and Apple container; run, passing, 2026-12-21): `isolation:
+strict` with each step in a fresh Apple container. The lane uses the baked Linux image's `zsh`, `rsync`, `git` and
+`sudo`, and checks two steps back to back in different kernels, the
+guest shell, tools and working folder, step variables, strict capabilities and kernel limits, DNS, blocked Mac
+connections, a failing step and recovery, and no container or network left. Its hostile test checks links to a Mac canary
+from `build` and `tmp`, FIFOs, device and setuid attempts, mount and user-namespace refusal, the mounts and shared folders
+a step can see, and a tampered `/etc/zshenv` and `/etc/zsh/zshenv` in the next step. A third test checks that lane
+teardown removes the helper and sandbox.
+
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
 Mac and runs each step in a Tart VM. The test tries three ways for a step to ask for it, without kinhin, and prints
@@ -320,7 +335,7 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
 
 - **Unit tests** with fakes and the real `sandbox-exec`, run by `swift test`: `OutsideRunnerSandboxTests` (links, hard links,
   other programs, other Unix sockets, the copied `kinhin` run with other arguments), `OutsideRunnerSharesTests` (FIFOs,
-  sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `OutsideRunnerVMTests`
+  sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `AtlassianTartFrontEndTests`
   (step boundaries), `OutsideRunnerDiskLimitTests` (the watch) and `OutsideRunnerControlTests` (more than 32 connections, frames that lie about their length, a flood of
   refused calls against the helper's log).
 - **`OutsideRunnerHostileLiveTests`**, live, in `scripts/hostile.sh`: the real helper, sandbox, shims and Tart VMs, with a
@@ -336,7 +351,8 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
   `vm.disk_gb` (1 GB in the test), fast, from four writers and ending at once, puts no more than that on the Mac's disk,
   is told the limit, and that the runner goes on. `OutsideRunnerVolumeTests` does the same with a real disk image and no
   VM, in `swift test`.
-- **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows.
+- **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows, and its Apple container sibling
+  `BitbucketStrictContainerTests` (run, passing, 2026-12-21).
 
 ## Hosted forges
 
@@ -390,8 +406,8 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry under `strict` on Apple container (2026-12-18) and on Tart macOS and Linux VMs (2026-12-20): run, passing. Docker, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
-| Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). Lifecycle and telemetry under `strict` on Tart macOS and Linux VMs: run, passing (2026-12-20). The rest of the lane, Docker and Azure DevOps Server: **not run** |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. Linux steps under `strict` in Tart VMs (`BitbucketStrictLinuxTests`) and Apple containers (`BitbucketStrictContainerTests`): run, passing (2026-12-21). On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
+| Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). Lifecycle and telemetry under `strict` on Tart macOS and Linux VMs: run, passing (2026-12-20). A job on Docker under `shared`: run, passing (2026-12-21). The rest of the lane, Docker on a Linux host and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
 | Telemetry (quick tier: `TelemetryTests`)                  | Written, **not run** in CI yet (#64)                                       |
@@ -409,7 +425,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | A hostile Bitbucket step against what stays on the Mac under `strict` (`OutsideRunnerHostileLiveTests`, stand-in runner) | Run, passing (2026-12-20, one Mac, macOS 26.6 guests): all five cases |
 | A hostile Bitbucket step with Atlassian's runner (`BitbucketStrictHostileTests`) | Run, passing (2026-12-20, one Mac, macOS 26.6 guests): none of the three links reached the Mac's canary, and the step's ordinary artifact came through |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
-| What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
+| What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. Run again in full (2026-12-21): the same results, and the hostile job could not take the next job on Apple container or Tart Linux and macOS VMs either; the running-job test passed on Docker. One control request got a server error (500) from Azure and passed on a rerun |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
 
 The website has its own browser suite, `website/e2e` (Playwright): see "Website tests" in [CONTRIBUTING.md](../CONTRIBUTING.md). It is separate from the forge tiers above and needs no credentials.

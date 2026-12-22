@@ -142,9 +142,10 @@ extension OutsideRunner {
             process.arguments = [
                 "-c", #"exec 3<&0; "$@" <&3 3<&- &"#, "sh", cli.path, OutsideRunnerCommand.command, layout.root.path,
             ]
-            let kept = [
-                "PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "TART_HOME", "KINHIN_SUPPORT_DIR",
-            ]
+            let kept =
+                [
+                    "PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "TART_HOME", "KINHIN_SUPPORT_DIR",
+                ] + StepPairings.trialSwitches.values
             process.environment = ProcessInfo.processInfo.environment.filter { kept.contains($0.key) }
             process.currentDirectoryURL = layout.root
             let stdin = Pipe()

@@ -109,4 +109,25 @@ final class StrictRefusalTests: XCTestCase {
         }
         XCTAssertFalse(section.warnings.contains { $0.hasPrefix("container.pools.plain") })
     }
+
+    /// An old Gitea/Forgejo server (`Forge.runnersLimitedToOneJob` false) is refused outright with no `strict`
+    /// container, and otherwise only on the VMs and the host, as partial entries.
+    func testAnOldServerIsRefusedOnTheVMsWhenAStrictContainerServesIt() throws {
+        var config = config()
+        config.isolation = .strict
+        let account = try XCTUnwrap(config.accounts.first?.name)
+        let partial = config.strictOneJobRefusedEntries([account], isMacOSHost: true)
+        XCTAssertTrue(partial.allSatisfy(\.isPartial), "\(partial)")
+        XCTAssertFalse(partial.contains { $0.key == "accounts.\(account)" })
+
+        config.container = .init(image: "kinhin-ci-linux", pools: [.init(name: "dind", image: "x", docker: true)])
+        XCTAssertFalse(config.hasStrictContainer(isMacOSHost: true))
+        XCTAssertTrue(config.hasStrictContainer(isMacOSHost: false), "Docker on a Linux host hides it too")
+        XCTAssertEqual(
+            config.strictOneJobRefusedEntries([account], isMacOSHost: true),
+            [.init(key: "accounts.\(account)", refusal: .oneJobServer)])
+        XCTAssertEqual(config.strictOneJobRefusedEntries([], isMacOSHost: true), [])
+        config.isolation = .shared
+        XCTAssertEqual(config.strictOneJobRefusedEntries([account], isMacOSHost: true), [])
+    }
 }

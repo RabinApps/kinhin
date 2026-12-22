@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported.** The default, `isolation: strict`, serves macOS jobs in Tart VMs only ([how](#how-strict-runs-a-step)). Linux VMs, containers and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
+> **Supported.** The default, `isolation: strict`, serves steps in fresh macOS and Linux Tart VMs and in fresh Apple containers ([how](#how-strict-runs-a-step)); Docker and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
 | Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift`, and under `strict` in `Sources/KinhinKit/Runtimes/OutsideRunner/` |
-| Status | Supported: macOS Tart VMs under `isolation: strict`, the other runtimes with `isolation: shared`. Live-tested with `shared` on Docker and apple/container, and with `strict` on macOS Tart VMs. |
+| Status | Supported: macOS and Linux Tart VMs and Apple containers under `isolation: strict`, Docker and the host with `isolation: shared`. Live-tested with `shared` on Docker and apple/container, and with `strict` on macOS and Linux Tart VMs and Apple containers. |
 
 ## Auth
 
@@ -93,6 +93,9 @@ runs in a VM:
    `unknown error occurred while reading the configuration files`. So the helper has the repository cloned on the VM's own
    disk and copied into the folder afterwards, which takes a few seconds per step.
 
+The same helper serves a Linux step in a fresh Tart VM ([below](#linux-steps)) or a step in a fresh Apple container
+([below](#apple-container-steps)).
+
 ### Set it up
 
 1. Add the account, then install the Bitbucket runner and its JDK on the Mac: `kinhin setup repair host-agent`. It installs
@@ -121,8 +124,8 @@ doctor names before you run the repair again, because the repair skips a runner 
 - **No live step output from the VM.** kinhin shows only what Bitbucket's own log has.
 - **`kinhin cleanup` lists and removes these runners** with their VMs (`outsideRunners` in `--json`).
 
-Linux Tart images, Apple containers, Docker and host routes are not served this way and need `isolation: shared`.
-[Isolation](../isolation.md#how-strict-serves-bitbucket) lists what this leaves open.
+Docker and host routes are not served this way and need `isolation: shared`. Linux steps in fresh Tart VMs
+([below](#linux-steps)) and in Apple containers ([below](#apple-container-steps)) are. [Isolation](../isolation.md#how-strict-serves-bitbucket) lists what this leaves open.
 
 ### The disk limit
 
@@ -164,14 +167,95 @@ and deleting it 0.2 to 0.9 s when it stops; a step pays for neither.
 What the limit does not cover: the VM's own disk, which the step can fill as well, and the helper's and the runner's logs
 in the instance's directory, which the helper keeps under 2 MB and 10 MB.
 
+### Linux steps
+
+kinhin runs a step in a fresh Linux Tart VM the same way. It passed a live run against Bitbucket on 2026-12-21
+(`BitbucketStrictLinuxTests` in the [end-to-end suite](../e2e-testing.md)), so `strict` serves it.
+
+How it works. The runner is the same, in the same `macos-tart` mode, created with the `linux.shell` label. In runner
+6.0.8 that mode never asks which system the guest runs, and the runner tells Bitbucket nothing about its mode, only its
+state and version, so Bitbucket sends it the steps its labels match. What the mode does assume of the guest, macOS has
+by itself, and the helper gives a Linux VM once, before the step's first command, over the pinned SSH connection
+(`OutsideRunnerLinuxGuest`):
+
+- **The step's folders at `/Volumes/My Shared Files/<name>`**, where the runner's scripts look for them. The helper mounts
+  Tart's one virtiofs share there.
+- **A `chmod` that lets the clone's `chmod 777` of the build folder pass.** Under Linux, virtiofs refuses to change the
+  mode of a share's top folder, which the runner's clone script asks for (first live run, 2026-12-21). The helper puts a
+  wrapper at `/usr/local/bin/chmod` that drops only that one refusal for a folder right below
+  `/Volumes/My Shared Files`; every other error still fails the step.
+- **zsh**, with which the runner runs every command (`/bin/zsh`, `source ~/.zprofile`), and which reads the step's
+  variables from `/etc/zshenv`, where the runner writes them. Debian and Ubuntu's zsh reads `/etc/zsh/zshenv`, so the
+  helper adds a line there that reads `/etc/zshenv`.
+- **git and rsync**, for the clone and the build. When baking a Bitbucket Tart Linux VM, kinhin installs both tools and zsh.
+
+A step whose image lacks one fails at once with a message naming it. The clone runs straight into the shared folder:
+the disk image that works around a macOS guest's lost files ([above](#how-strict-runs-a-step)) is macOS's own. The rest
+is as for macOS: a fresh VM per step, deleted afterwards, `strict`'s network, a pinned host key, the runner and its
+credential on the Mac.
+
+To set it up, give the Linux image (or its pool) a `linux` label and ask for `[self.hosted, linux.shell]` in
+`bitbucket-pipelines.yml`. `strict` refuses an image only where its system and that label disagree, because the runner
+would take steps meant for the other system.
+
+What the live run showed (2026-12-21, runner 6.0.8, `ghcr.io/cirruslabs/ubuntu:latest`): Bitbucket sends a `linux.shell`
+step to this mode; the guest can write the step's folders; the step runs in `$HOME/build`, a copy on the VM's own disk;
+two steps back to back each get a fresh VM; a failing step is reported failed and the next one still runs; and a hostile
+root step's links to a Mac canary, its tampered `/etc/zshenv` and a second mount of the shares reach nothing of the Mac
+or the next step.
+
+### Apple container steps
+
+kinhin can run a step in a fresh Apple container instead of a Tart VM. It passed a live run against Bitbucket on
+2026-12-21 (`BitbucketStrictContainerTests` in the [end-to-end suite](../e2e-testing.md)), so `strict` serves a Bitbucket
+account on a container pool without `docker: true` or widening flags.
+
+How it works. It is the same outside runner and helper as above (`AtlassianTartFrontEnd` over a `StepEnvironment`), with
+`AppleContainerStepEnvironment` in place of `TartStepEnvironment`:
+
+- **One fresh container per step.** `tart clone`, `set`, `run`, `stop` and `delete` become a container of the instance's
+  own name: created from the container pool's image at the pool's size and platform (no VM slot; it counts against the
+  Apple container share), then deleted afterwards.
+- **No SSH inside it.** `tart ip` answers a token from TEST-NET-1 (RFC 5737), such as `192.0.2.1`, that only the helper
+  understands. `sshpass … ssh admin@<token> <command>` becomes `container exec -i <id> /bin/sh -s` with the command on
+  stdin, and only for the token of this runner's own live container: no SSH server, host key or guest address.
+- **The step's folders where the runner looks.** The folders it asks for (only `tmp`, `build`, `artifact`, `cache` and
+  `ssh` are allowed) are bind mounts at `/Volumes/My Shared Files/<name>`. The path with spaces works as one `--volume`
+  argument (checked by hand with `container` 1.7.1 on 2026-12-21). `tmp` is still a copy, the same share and inode checks
+  apply, and the instance's disk image and disk watch still hold ([the disk limit](#the-disk-limit)).
+- **Strict's container hardening.** A step gets `--cap-drop ALL` with strict's kept capabilities, its own strict network,
+  the init-image firewall and kernel arguments (`LinuxContainerCLI`). The pool's `flags:` and Docker never reach it: the
+  helper builds the runtime from the pool's image, size and platform alone, and `strict` refuses a pool with
+  `docker: true` or widening flags ([why](../isolation.md#forges-strict-refuses)).
+- **The same Linux guest preparation.** `OutsideRunnerLinuxGuest` runs once before the step over `container exec`: the
+  bind mounts need nothing mounted, zsh reads `/etc/zshenv`, `~/.zprofile` exists, and git and rsync are present. The
+  `chmod` wrapper is part of it too: an Apple container refuses `chmod` on a bind mount's top folder, as a Tart VM's
+  virtiofs does on a share's (first live runs, 2026-12-21). The step image is the container pool's image. The default baked Linux image includes `zsh`, `git`, `rsync` and passwordless
+  `sudo`; a custom base image must provide them or add them with the pool's `provision_script`, or the step fails before
+  anything runs with a message naming what is missing. Give the pool (or the account) a `linux` label so the runner registers with `linux.shell`, and ask
+  for `runs-on: [self.hosted, linux.shell]` with no `image:`.
+
+What the live run showed (2026-12-21, runner 6.0.8, `container` 1.7.1, the baked Linux image): runner 6.0.8 needs
+nothing of the guest beyond what `container exec` and the guest preparation give it, and uses only the requests kinhin
+accepts; each step gets a fresh container and kernel, with strict's capabilities (`CapEff` `04fb`), no user namespaces,
+unprivileged BPF or io_uring, kinhin's DNS, and no route to the Mac; the step runs in `$HOME/build`, a copy on the
+container's own disk, and sees only its five folders; a failing step is reported failed and the next one still runs;
+and a hostile root step's links to a Mac canary, special files, mount attempts and system-file changes reach nothing of
+the Mac or the next step. Teardown leaves no container, network, helper or sandbox.
+
+Not checked yet: the bind mounts, the `tmp` copy, the inode checks and the disk-limit watch with real concurrent steps.
+
 ### What does not work
 
-Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The only known way
-to disable a runner is the undocumented call Atlassian's autoscaler makes, which
-[BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
-same `state`, so a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while
-the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
-credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
+Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The public
+OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status
+and a `state.cordoned` flag, but documents no request body, and a user ticket
+([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it.
+The undocumented call Atlassian's autoscaler makes is reported broken
+([BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144)). The runner's own credential writes the same `state`, so
+a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while the step was
+being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's credential from
+then on (401), got none of the step's output and still showed the step as running 8 minutes later.
 
 ## Keep a runner online
 
@@ -245,6 +329,8 @@ Before that, Atlassian's runner was tried in its `macos-tart` mode without kinhi
 no file shared with them.
 
 Not run: Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account or token.
+Linux steps in Tart VMs ([above](#linux-steps)) and steps in Apple containers ([above](#apple-container-steps)) under
+`strict` passed their live runs on 2026-12-21 (one Mac, runner 6.0.8).
 
 ## Still to verify against a live service
 

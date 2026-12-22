@@ -40,8 +40,10 @@ apple/container ([what it covered](#bitbucket-pipelines)).
 | Buildkite             | buildkite.com                    | Tart macOS and Linux VMs, apple/container                          |
 | Bitbucket Pipelines   | Bitbucket Cloud                  | Docker and apple/container, `isolation: shared`; Tart macOS VMs, `isolation: strict` |
 
-Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
-cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
+Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 cannot limit a runner to one
+job, so they get runners only in a `strict` container (an Apple container pool, or Docker on a Linux host), which keeps
+the runner's credential from its job ([how](isolation.md#how-strict-serves-an-old-gitea-or-forgejo-server)). In Tart VMs
+and on the host they are refused: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
 runs above, except Azure Pipelines, Buildkite and Bitbucket, are from before `strict` existed, so they do not cover the
 default. Azure Pipelines and Buildkite have run under `strict` on apple/container and Tart macOS and Linux VMs. `strict` serves Bitbucket in macOS Tart VMs
 only, and has run there. Under `strict`, Gitea, Forgejo 15 and
@@ -142,9 +144,12 @@ it at once instead of queueing it, and kinhin starts nothing. Set it up as descr
 
 - **Tested** (2026-12-18, Azure DevOps Services, apple/container): with a placeholder in the pool and `min_runners: 0`, a
   runner took a pipeline job in under 30 seconds, the job ran for over 4 minutes and succeeded, and the instance was
-  deleted when the engine stopped. In beta 2, one user ran smoke jobs with two concurrent VMs.
-- **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, the Docker runtime in that
-  test, and the rest of the [end-to-end suite](e2e-testing.md).
+  deleted when the engine stopped. On 2026-12-20, a passing and a failing job each ran in a fresh Tart macOS or Linux VM
+  under `isolation: strict`, with their telemetry, and were gone afterwards. On 2026-12-21, a hostile job under `strict`
+  could not take the next job on apple/container or Tart macOS and Linux VMs, and a job ran on Docker under `shared`
+  ([what was tested](forges/azuredevops.md#what-has-been-tested)). In beta 2, one user ran smoke jobs with two concurrent VMs.
+- **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, Tart VMs under `isolation: shared`
+  since beta 2, Docker on a Linux host, and the rest of the [end-to-end suite](e2e-testing.md).
 
 ### Buildkite
 
@@ -168,17 +173,19 @@ with `agents: { queue: kinhin }`.
 - **Tested** (2026-12-18, Buildkite's free plan, one cluster with a self-hosted `kinhin` queue, apple/container,
   `isolation: strict`): scaled from zero, a job ran in a fresh container that was gone afterwards. A failing job was
   reported failed and the next one still ran. Result and run time reached [telemetry](telemetry.md), also for a job
-  shorter than the poll interval.
-- **Not tested:** Docker, Tart (macOS or Linux VMs) and `isolation: shared`. A hostile job that tries to
-  take another job with its agent's token has not been run either.
+  shorter than the poll interval. On 2026-12-20, the same tests passed on a Tart macOS VM (macOS 26.6) and a Tart Linux VM
+  (`ghcr.io/cirruslabs/ubuntu`) under `isolation: strict`
+  ([what was tested](forges/buildkite.md#what-has-been-tested)).
+- **Not tested:** Docker and `isolation: shared`. A hostile job that tries to take another job with its agent's token has
+  not been run either.
 - **Not available:** the host runtime, since an account covers a whole cluster ([why](security.md)).
 
 ### Bitbucket Pipelines
 
-Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, serves macOS jobs in Tart VMs: the runner
-and its credential stay on the Mac, and each step gets a fresh VM ([how it works](forges/bitbucket.md#how-strict-runs-a-step)).
-Linux VMs, containers and host routes need `isolation: shared` on the account, because a job there can read its runner's
-credential and take more steps with it ([why](isolation.md#forges-strict-refuses)). Use that only for code you trust.
+Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, serves steps in Tart VMs (macOS and Linux)
+and Apple containers: the runner and its credential stay on the Mac, and each step gets a fresh VM or container
+([how it works](forges/bitbucket.md#how-strict-runs-a-step)). Docker and host routes need `isolation: shared` on the account, because a job there can read its runner's credential and take more steps
+with it ([why](isolation.md#forges-strict-refuses)). Use that only for code you trust.
 
 ```yaml
 accounts:
@@ -209,7 +216,8 @@ needs a `linux` label ([how runners register](forges/bitbucket.md#registration-f
   VM, with no runner process in it and SSH on the Mac closed to it. A failing job was reported failed, the next one still ran, and
   no VM was left.
 - **Not tested:** Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account.
-- **Not available:** `isolation: strict` outside macOS Tart VMs, and Bitbucket Data Center.
+- **Tested under `isolation: strict`** (2026-12-21, Linux Tart VMs and Apple containers, one repository): two steps in a row each ran in a fresh VM or container, a failing step was reported failed and the next one still ran, and a hostile step reached nothing of the Mac or the next step.
+- **Not available:** `isolation: strict` on Docker and the host, and Bitbucket Data Center.
 
 Want another forge? Open a [feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 

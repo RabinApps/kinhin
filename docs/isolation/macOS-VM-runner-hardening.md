@@ -116,9 +116,9 @@ was installed and probed, then attacked live (`RunnerUsersNetworkHostileLiveTest
 failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source
 spoofing, while own-user loopback and admin controls worked. These suites ran as part of the full
 `scripts/hostile.sh`, which passed end to end with nothing skipped on
-December 16.
+December 21 (it first did on December 16).
 
-Later live tests added attacks:
+Attacks added after December 16 ran in it too:
 
 - **Found and fixed before release:** a runner user connected to Tart's guest agent over the VM's own vsock address and
   the agent answered. Running a command through it was not attempted. Clean-up also left System V IPC, and files inside

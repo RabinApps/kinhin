@@ -33,6 +33,8 @@ public enum TartError: LocalizedError {
     case hostKeyNotPinned(vm: String)
     /// An instance whose runner stays on this Mac (`OutsideRunner`) cannot start, or was asked what only a guest can do.
     case outsideRunnerUnavailable(vm: String, reason: String)
+    /// An Apple-container outside runner cannot start because the host CLI is missing.
+    case outsideRunnerContainerCLIMissing(vm: String, path: String)
 
     public var errorDescription: String? {
         switch self {
@@ -47,6 +49,8 @@ public enum TartError: LocalizedError {
             return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
         case .outsideRunnerUnavailable(let vm, let reason):
             return "\(vm) keeps its runner outside the VM: \(reason)"
+        case .outsideRunnerContainerCLIMissing(let vm, let path):
+            return "\(vm) keeps its runner outside the container: \(LiveOutsideRunners.missingContainerCLI(path: path))"
         }
     }
 }

@@ -9,11 +9,14 @@ extension FleetEngine {
         runtime: RuntimeID, pool: String?, image: String? = nil, account: String?
     ) -> StrictRefusal? {
         if let refusal = strictForgeRefusal(account: account) { return refusal }
+        if let refusal = oneJobVMRefusal(runtime: runtime, account: account) { return refusal }
         if let account, config.needsOutsideRunner(account: account) {
             if runtime == .tart, outsideRefusedImages(account: account).contains(image ?? "") {
-                return .outsideRunnerOnLinuxVM
+                return .outsideImageRefusal(served: servedPairings)
             }
-            return .outsideRunner(on: runtime)
+            // An Apple container that may serve its steps is then refused only for what the pool itself is.
+            if let refusal = StrictRefusal.outsideRunner(on: runtime, served: servedPairings) { return refusal }
+            if runtime == .tart { return nil }
         }
         guard Self.requiredMode(config: config, account: account) == .strict else { return nil }
         switch runtime {
@@ -25,28 +28,64 @@ extension FleetEngine {
         }
     }
 
-    /// Why `account` gets no runner at all: its forge (`KinhinConfig.strictForgeRefusal`) or its server's release.
-    /// nil `account` (a warm instance) is refused only when every account is.
+    /// Why `account` gets no runner at all: its forge (`KinhinConfig.strictForgeRefusal`), or its server's release in
+    /// a fleet with no `strict` container. nil `account` (a warm instance) is refused only when every account is.
     func strictForgeRefusal(account: String?) -> StrictRefusal? {
         guard let account else {
             let all = config.accounts.map { strictForgeRefusal(account: $0.name) }
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
-        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
+        // What the config alone says for such an account, with what Tart said of its images and this engine's pairings.
         if config.needsOutsideRunner(account: account) {
-            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages)
+            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages, served: servedPairings)
         }
-        guard forges[account]?.runnersLimitedToOneJob == false,
-            Self.requiredMode(config: config, account: account) == .strict
-        else { return nil }
+        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
+        guard servedByOneJobServer(account: account), !hasStrictContainer else { return nil }
         return .oneJobServer
+    }
+
+    /// Whether `account` is `strict` and its server cannot limit a runner to one job, so only a `strict` container,
+    /// which hides the runner's credential from its job, may serve it.
+    private func servedByOneJobServer(account: String) -> Bool {
+        forges[account]?.runnersLimitedToOneJob == false
+            && Self.requiredMode(config: config, account: account) == .strict
+    }
+
+    /// Why such an account's runner may not start on `runtime`: in a VM its job can be root, and on the host it runs
+    /// as the runner's user. nil `account` (a warm instance) is refused only when every account is.
+    func oneJobVMRefusal(runtime: RuntimeID, account: String?) -> StrictRefusal? {
+        guard runtime == .tart || runtime == .host else { return nil }
+        guard let account else {
+            let all = config.accounts.map { oneJobVMRefusal(runtime: runtime, account: $0.name) }
+            return all.contains(nil) ? nil : all.first.flatMap { $0 }
+        }
+        return servedByOneJobServer(account: account) ? .oneJobServerInVM(on: runtime) : nil
+    }
+
+    /// Whether some `strict` container takes jobs (`KinhinConfig.hasStrictContainer`), as this fleet's runtimes say.
+    var hasStrictContainer: Bool {
+        if config.activeDocker != nil, let docker = runtimesByRuntime[.docker] as? DockerRuntime,
+            docker.strictRefusal == nil
+        {
+            return true
+        }
+        return (config.activeContainer?.enabledPools ?? []).contains { pool in
+            let instance = (pool.isNamed ? containerPoolRuntimes[pool.name] : nil) ?? runtimesByRuntime[.appleContainer]
+            guard let apple = instance as? AppleContainerRuntime else { return false }
+            return apple.strictRefusal == nil
+        }
+    }
+
+    /// The accounts whose server, as its forge said, cannot limit a runner to one job.
+    private var oneJobUnenforcedAccounts: Set<String> {
+        Set(config.accounts.map(\.name).filter { forges[$0]?.runnersLimitedToOneJob == false })
     }
 
     /// The Tart images Tart said are Linux ("" = the base image).
     private var linuxTartImages: Set<String> { Set(guestKinds.withLock { $0 }.filter { !$0.value }.keys) }
 
     private func outsideRefusedImages(account: String) -> Set<String> {
-        config.outsideRefusedImages(account: account, linuxImages: linuxTartImages)
+        config.outsideRefusedImages(account: account, linuxImages: linuxTartImages, served: servedPairings)
     }
 
     /// Whether no account may use an ordinary VM, so a warm one has nobody to serve.
@@ -63,6 +102,10 @@ extension FleetEngine {
             if refusesHost(account: account) || strictRefusal(runtime: .host, pool: nil, account: account) != nil {
                 input.demand[account]?[.host] = nil
             }
+            if oneJobVMRefusal(runtime: .tart, account: account) != nil {
+                let images = (input.perAccount.images[account] ?? [:]).keys.filter { !$0.isEmpty }
+                for image in images.sorted() + [""] { input.exclude(tartImage: image, account: account) }
+            }
             if strictRefusal(runtime: .docker, pool: nil, account: account) != nil {
                 input.demand[account]?[.docker] = nil
             }
@@ -74,6 +117,7 @@ extension FleetEngine {
             }
         }
         excludeOutsideRunners(from: &input)
+        excludeOneJobVMs(from: &input)
         // A floor names no account: it goes only when no account may use the pool.
         input.minIdle = input.minIdle.filter { key, _ in
             let pool = key.pool.isEmpty ? nil : key.pool
@@ -98,10 +142,34 @@ extension FleetEngine {
             input.outsideRunners[account] = refused
             for image in refused { input.exclude(tartImage: image, account: account) }
         }
+        let containers = config.outsideRunnersInContainers(served: servedPairings)
+        input.outsideRunnersInContainers = containers
         if everyAccountNeedsOutsideRunner {
             input.warmPool = [:]
             // A `min_runners` top-up starts on the default runtime, where none of them could register.
-            if input.existingPools.contains(.tart) { input.defaultRuntime = .tart }
+            let servesDefault = input.defaultRuntime == .tart || (containers && input.defaultRuntime == .appleContainer)
+            if !servesDefault, input.existingPools.contains(.tart) {
+                input.defaultRuntime = .tart
+            } else if !servesDefault, containers, input.existingPools.contains(.appleContainer) {
+                input.defaultRuntime = .appleContainer
+            }
+        }
+    }
+
+    /// With no account a VM may serve (their servers cannot limit a runner to one job), keeps no warm VM and tops
+    /// `min_runners` up in a `strict` container instead.
+    private func excludeOneJobVMs(from input: inout ScalePlan.Input) {
+        let accounts = config.accounts.map(\.name)
+        guard !accounts.isEmpty, accounts.allSatisfy({ oneJobVMRefusal(runtime: .tart, account: $0) != nil }) else {
+            return
+        }
+        input.warmPool = [:]
+        guard input.defaultRuntime == .tart || input.defaultRuntime == .host else { return }
+        if let runtime = [RuntimeID.appleContainer, .docker].first(where: { runtime in
+            input.existingPools.contains(runtime)
+                && accounts.contains { strictRefusal(runtime: runtime, pool: nil, account: $0) == nil }
+        }) {
+            input.defaultRuntime = runtime
         }
     }
 
@@ -121,7 +189,9 @@ extension FleetEngine {
     /// Says once, in the log and the status, which config entries start nothing.
     func publishStrictRefusals() async {
         recordOneJobSupport()
-        var keys = config.strictRefusedEntries(isMacOSHost: HostOS.current == .macOS).map(\.key)
+        var keys = config.strictRefusedEntries(
+            isMacOSHost: HostOS.current == .macOS, oneJobUnenforced: oneJobUnenforcedAccounts
+        ).map(\.key)
         for account in config.accounts.map(\.name)
         where strictForgeRefusal(account: account) != nil && !keys.contains("accounts.\(account)") {
             keys.append("accounts.\(account)")

@@ -406,8 +406,9 @@ work for that runner.
 
 With `runners_per_vm` above 1 (Tart VMs and Linux containers), jobs run as `kinhin-rN` and have no sudo by default. To let
 them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
-`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
-`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`
+`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Baked Linux container images include
+`sudo`, `unzip`, `zsh`, `rsync` and `libatomic1`; Tart Linux VM images include `sudo`, `unzip` and `libatomic1`.
+Rebuild an older image with `kinhin image prepare`
 (add `--image NAME` or `--all` for a named Tart image;
 `--container`, `--container --pool NAME` or `--docker` for a container image).
 
@@ -423,7 +424,7 @@ A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# kinhin's bake already installs git, jq, sudo, unzip, libatomic1 and CA certificates.
+# kinhin's container bake already installs git, jq, sudo, unzip, zsh, rsync, libatomic1 and CA certificates.
 apt-get install -y --no-install-recommends curl xz-utils
 # mise, in the system path, so non-root jobs can use it without writing anything
 curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh

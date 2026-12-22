@@ -245,7 +245,7 @@ An honest summary, with the roadmap for what is planned:
   [Warm pool](scaling.md#warm-pool).
 - **Seven forges** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are supported
   and live-tested. GitHub has run on Tart macOS VMs and apple/container only. Azure DevOps and Buildkite have had far
-  fewer runs, on apple/container only, and Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS VMs under `strict`. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
+  fewer runs, on apple/container and Tart macOS and Linux VMs, and Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
 - **The in-app updater is not exercised yet**, and there is no soak-test result.
 - **No commercial support or SLA.** One maintainer.
 

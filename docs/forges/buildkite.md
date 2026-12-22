@@ -87,9 +87,9 @@ no agent in Buildkite until a job arrives. Reserved jobs show as `reserved` ther
 returns to the queue after 300 s, since the Stacks API has no way to release it. The cluster agent token kinhin creates
 has every permission, which includes `operate_stacks`.
 
-Built from Buildkite's docs and the agent's source (`v4.0.9`), and run against Buildkite on Apple container
-([what has been tested](#what-has-been-tested)). A hostile job that tries to take another job with its agent's token has
-not been run.
+Built from Buildkite's docs and the agent's source (`v4.0.9`), and run against Buildkite on Apple container and Tart macOS
+and Linux VMs ([what has been tested](#what-has-been-tested)). A hostile job that tries to take another job with its
+agent's token has not been run.
 
 ## Demand and label matching
 

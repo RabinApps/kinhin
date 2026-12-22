@@ -8,13 +8,13 @@ import XCTest
 /// filled its disk is told. The disk itself is faked here; `OutsideRunnerVolumeTests` has a real one.
 /// Free functions: Swift 6.3 on Linux cannot check a `Task` that calls a static member of the test class.
 @discardableResult
-fileprivate func askVM(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> String {
+fileprivate func askVM(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async throws -> String {
     let output = CollectedOutput()
     _ = try await vm.perform(request, output: output)
     return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-fileprivate func failureOf(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async -> String {
+fileprivate func failureOf(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async -> String {
     do {
         try await askVM(vm, request)
         return "nothing failed"
@@ -49,7 +49,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
 
     override func tearDown() { scratch?.remove() }
 
-    private func makeVM() -> OutsideRunnerVM {
+    private func makeVM() -> AtlassianTartFrontEnd {
         let (ssh, free, left, looks) = (ssh!, free, left, looks)
         var disk = OutsideRunnerDiskLimit(
             folder: scratch.layout.root, volume: scratch.layout.volume, limit: Self.limit, floor: 10 << 30)
@@ -65,16 +65,15 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
             if let bytes, bytes < 0 { throw POSIXError(.EIO) }
             return bytes
         }
-        return OutsideRunnerVM(
+        return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
-            tools: .init(
-                tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
-                sshWindow: .milliseconds(50), interval: .milliseconds(5)))
+            tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
+            sshWindow: .milliseconds(50), interval: .milliseconds(5))
     }
 
     @discardableResult
     /// Starts a step and returns its VM's address.
-    private func start(_ vm: OutsideRunnerVM, _ name: String) async throws -> String {
+    private func start(_ vm: AtlassianTartFrontEnd, _ name: String) async throws -> String {
         try await askVM(vm, .clone(name: name))
         try await askVM(vm, .run(name: name, shares: [scratch.share("build"), scratch.share("cache")]))
         return try await askVM(vm, .ip(name: name))
@@ -97,7 +96,9 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     }
 
     /// Runs a step whose command goes on until it is ended, does `harm` meanwhile and returns what the runner is told.
-    private func stepStopped(_ vm: OutsideRunnerVM, _ name: String, by harm: () throws -> Void) async throws -> String {
+    private func stepStopped(_ vm: AtlassianTartFrontEnd, _ name: String, by harm: () throws -> Void) async throws
+        -> String
+    {
         let ip = try await start(vm, name)
         ssh.hangingScript = "forever"
         let before = ssh.pinnedExecs.count

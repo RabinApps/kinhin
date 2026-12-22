@@ -13,6 +13,12 @@ enum RunnerBootstrap {
         ("git", "git"), ("jq", "jq"), ("sudo", "sudo"), ("unzip", "unzip"),
     ]
 
+    /// The default Linux container image is also the step image for Bitbucket's
+    /// strict outside runner, which needs zsh and rsync during guest preparation.
+    static let linuxContainerStepTools: [(command: String, package: String)] = [
+        ("zsh", "zsh"), ("rsync", "rsync"),
+    ]
+
     /// Libraries every baked Linux image needs. They have no command to look for, so dpkg is asked. The pnpm
     /// binary `pnpm/action-setup` downloads does not load without libatomic1.
     static let ciPrerequisiteLibraries = ["libatomic1"]
@@ -43,11 +49,12 @@ enum RunnerBootstrap {
         return out
     }
 
-    /// Register and start one runner using an already-generated scale-set JIT config.
-    /// The config is secret material and is shell-quoted so it never becomes executable syntax.
+    /// Start one runner using an already-generated scale-set JIT config.
+    /// The config is secret material: it is shell-quoted so it never becomes executable syntax, and it reaches
+    /// `run.sh` through an owner-only file and its environment (`jitSingleStartScript`), never its arguments.
     ///
     /// `agentDirectory` is the per-runner agent directory the script `cd`s into before
-    /// running `config.sh --jitconfig`. For GitHub Actions Tart VMs it should match the
+    /// starting `run.sh`. For GitHub Actions Tart VMs it should match the
     /// layout `kinhin image prepare` bakes onto the base image: `~/actions-runner` for the
     /// first runner and `~/actions-runner-2..N` for the rest (the classic script and the
     /// image-bake step agree on this layout).
@@ -57,9 +64,9 @@ enum RunnerBootstrap {
     /// a `config.sh`, the script copies the template into it. When the template copy fails
     /// (for example because the scale-set base image did not pre-bake `~/actions-runner`)
     /// *and* a `runnerVersion` is supplied, the script falls back to downloading the runner
-    /// into `agentDirectory` instead of aborting — only the subsequent `config.sh --jitconfig`
+    /// into `agentDirectory` instead of aborting — only the subsequent `run.sh` start
     /// can still fail. When no `runnerVersion` is supplied and the template is missing, the
-    /// script still aborts later at `config.sh`, which is the existing behavior.
+    /// script still aborts later at `run.sh`, which is the existing behavior.
     static func jitRegistrationScript(
         encodedJitConfig: String,
         name: String,
@@ -84,7 +91,7 @@ enum RunnerBootstrap {
                         # The template copy can fail on scale-set base images that did not
                         # pre-bake ~/actions-runner. When a runner version is available, download
                         # the runner into the target dir instead of aborting — only the later
-                        # config.sh --jitconfig can still fail.
+                        # run.sh start can still fail.
                         mkdir -p "$agent_dir"
                         cd "$agent_dir"
                         \(download)
@@ -130,9 +137,7 @@ enum RunnerBootstrap {
             \(agentDirectoryCommand)
             \(agentMaterialization)
             \(caEnvExports)cd "$agent_dir"
-            # JIT runners are already registered by the scale-set API; config.sh does not
-            # take --jitconfig, run.sh does (the work folder was fixed at generate time).
-            nohup ./run.sh --jitconfig \(shellQuote(encodedJitConfig)) > run.log 2>&1 &
+            \(jitSingleStartScript(encodedJitConfig: encodedJitConfig))
             runner_pid=$!
             \(pidSetup)
             # A runner that dies at once (bad config, job already cancelled) must fail
@@ -145,6 +150,29 @@ enum RunnerBootstrap {
             fi
             echo "runner started"
             """
+    }
+
+    /// Where a JIT runner's encoded config waits for `run.sh`, in its agent directory.
+    static let jitConfigFileName = ".kinhin-jitconfig"
+
+    /// The `sh -c` body that starts a JIT runner from its config file (`$1`). JIT runners are already registered by
+    /// the scale-set API (the work folder was fixed at generate time), so `config.sh` never runs; `run.sh` takes the
+    /// config. The body reads the file into `ACTIONS_RUNNER_INPUT_JITCONFIG`, removes it and `exec`s `run.sh`: the
+    /// runner's `CommandSettings` takes every `ACTIONS_RUNNER_INPUT_<arg>` in place of `--<arg>` and removes it from
+    /// the environment its jobs inherit. The config is in no process's arguments, which `ps` shows to every user of
+    /// the machine (and prints into a job log that runs it), and the file is gone before a job starts.
+    static let jitConfigFileRunBody =
+        "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
+        + "exec ./run.sh > run.log 2>&1 </dev/null"
+
+    /// Starts one JIT runner from the current (agent) directory as the current user, detached. The config is written
+    /// to an owner-only `.kinhin-jitconfig` with `printf`, a shell builtin, so no process gets it as an argument, and
+    /// `jitConfigFileRunBody` hands it to `run.sh`. `$!` afterwards is `run.sh`'s pid (`nohup` and `sh` `exec` it).
+    static func jitSingleStartScript(encodedJitConfig: String) -> String {
+        """
+        (umask 077; rm -f \(jitConfigFileName) && printf '%s' \(shellQuote(encodedJitConfig)) > \(jitConfigFileName))
+        nohup sh -c \(shellQuote(jitConfigFileRunBody)) sh \(jitConfigFileName) >/dev/null 2>&1 </dev/null &
+        """
     }
 
     /// `path` as one shell word: quoted, except that a leading `~/` becomes
@@ -217,6 +245,15 @@ enum RunnerBootstrap {
         "/usr/bin/compression_tool -decode -a lzma -i \(shellQuote(from)) -o \(shellQuote(to)) && rm -f \(shellQuote(from)) && chmod +x \(shellQuote(to))"
     }
 
+    /// `./config.sh` with the registration token in its environment for that one command: `config.sh` reads
+    /// `ACTIONS_RUNNER_INPUT_TOKEN` in place of `--token` (the runner's `CommandSettings` takes every
+    /// `ACTIONS_RUNNER_INPUT_<arg>`), so the token is in no argv, which `ps` shows to every user of the machine. The
+    /// scripts reach the guest on standard input, so the assignment is in no argv either. The environment of
+    /// `config.sh` is still readable by its own user while it registers.
+    static func githubConfigCommand(token: String) -> String {
+        "ACTIONS_RUNNER_INPUT_TOKEN=\(shellQuote(token)) ./config.sh"
+    }
+
     /// Register and start `runnerCount` runner processes in the VM. GitHub's
     /// model is one job per runner process, so density (many-to-one) comes
     /// from registering several runners, each with its own agent directory
@@ -250,10 +287,9 @@ enum RunnerBootstrap {
 
                 # Register (idempotent: remove stale config first).
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                ./config.sh --url \(shellQuote(configureURL)) \\
-                            --token \(shellQuote(token)) \\
+                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                             --labels \(shellQuote(labelList)) \\
                             --name \(shellQuote(name)) \\
                             --unattended \\
@@ -278,8 +314,8 @@ enum RunnerBootstrap {
         }
 
         // Every runner is registered before any is started: a started runner is
-        // already executing job code as this user, and `config.sh --token` puts
-        // the registration token in the argv `ps` shows. Registering first keeps
+        // already executing job code as this user, which can read the environment
+        // `config.sh` gets the registration token in. Registering first keeps
         // that token away from job processes.
         var registrations = ""
         var starts = ""
@@ -310,13 +346,12 @@ enum RunnerBootstrap {
                 cd \(dir)
                 runner_dir_\(index)="$PWD"
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
                 \(slotRegistrationScript(
                     index: index, runnerName: runnerName,
                     register: """
-                        ./config.sh --url \(shellQuote(configureURL)) \\
-                                    --token \(shellQuote(token)) \\
+                        \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                                     --labels \(shellQuote(labelList)) \\
                                     --name \(shellQuote(runnerName)) \\
                                     --unattended \\

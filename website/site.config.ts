@@ -27,14 +27,21 @@ export const nav = [
   { text: 'Guide', link: '/guide/quick-start' },
   { text: 'Blog', link: '/blog' },
   { text: 'Docs', link: '/guide/why-kinhin' },
+  { text: 'Calculator', link: '/calculator' },
+  { text: 'Community', link: '/community' },
+  { text: 'Contact', link: '/contact' },
 ]
+
+/** App routes outside the markdown manifest that should be in the sitemap (thread pages, /community/<number>, are added there too). */
+export const staticRoutes = ['calculator', 'community', 'contact']
+
 
 export const sidebar: SidebarItem[] = [
   {
     text: 'Get started',
     items: [
-      { text: 'Why kinhin', link: '/guide/why-kinhin' },
       { text: 'What is CI?', link: '/guide/what-is-ci' },
+      { text: 'Why kinhin', link: '/guide/why-kinhin' },
       { text: 'Install & updates', link: '/guide/install' },
       { text: 'Quick start', link: '/guide/quick-start' },
       { text: 'Forge support', link: '/guide/forges' },
@@ -151,6 +158,7 @@ export const footer = {
   links: [
     { text: 'Support kinhin', href: '/guide/support' },
     { text: 'Who uses kinhin', href: '/guide/used-by' },
+    { text: 'Contact', href: '/contact' },
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
   ],
 }

@@ -409,7 +409,7 @@ public struct DoctorReportBuilder: Sendable {
                 config: parsed, in: oneJobDirectory ?? OneJobEnforcement.directory),
             softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit,
             runtimeAdvisories: (resolvedVersions?.warnings ?? []) + [resolvedKernel?.warning].compactMap { $0 },
-            outsideAgentMissing: Self.outsideAgentMissing(config: parsed))
+            outsideRunnerPrerequisiteMissing: Self.outsideRunnerPrerequisiteMissing(config: parsed))
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =

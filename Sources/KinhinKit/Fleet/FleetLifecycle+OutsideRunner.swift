@@ -4,6 +4,15 @@ import Foundation
 extension FleetEngine {
     var tartRuntime: TartRuntime? { runtimesByRuntime[.tart] as? TartRuntime }
 
+    /// Whether a new instance of `runtime` for `account` keeps its runner on this Mac: `strict` serves the account's
+    /// front end in some environment of that runtime (a Tart VM; an Apple container once that is live-tested).
+    func keepsRunnerOutside(runtime: RuntimeID, account: String?) -> Bool {
+        guard config.needsOutsideRunner(account: account), let account,
+            let frontEnd = config.accounts.first(where: { $0.name == account })?.forge.stepFrontEnd
+        else { return false }
+        return servedPairings.contains { $0.frontEnd == frontEnd && $0.environment.runtime == runtime }
+    }
+
     /// What one instance registers with.
     struct RegistrationMaterial {
         let token: String
@@ -18,14 +27,14 @@ extension FleetEngine {
         id: String, ip: String?, on runtime: any Runtime, forge: any Forge, route: RepoRoute,
         with material: RegistrationMaterial
     ) async throws -> ShellResult {
-        if route.outsideRunner, let tart = runtime as? TartRuntime {
+        if route.outsideRunner, let host = runtime as? any OutsideRunnerHost {
             return try await timed(.registration, id: id) {
                 for (name, bundle) in material.runnerTokens.sorted(by: { $0.key < $1.key }) {
                     // Atlassian's runner may print the OAuth secret alone, which the whole bundle does not mask.
                     if let secret = bundle.split(separator: "|").last {
                         LogRedactor.registerRegistrationSecret(String(secret))
                     }
-                    try await tart.startOutsideRunner(id: id, runner: name, bundle: bundle)
+                    try await host.startOutsideRunner(id: id, runner: name, bundle: bundle)
                 }
                 return ShellResult(exitCode: 0, stdout: "", stderr: "")
             }
@@ -43,8 +52,8 @@ extension FleetEngine {
         let runners = Self.runnerNames(for: record.id, count: runnerCount(of: record.id))
         if record.outsideRunner == true {
             // Read here, as a file: no guest script runs on this Mac.
-            guard let tart = tartRuntime, let runner = runners.first,
-                let log = try tart.outsideRunnerLog(id: record.id, runner: runner)
+            guard let host = runtime(for: record) as? any OutsideRunnerHost, let runner = runners.first,
+                let log = try host.outsideRunnerLog(id: record.id, runner: runner)
             else { return nil }
             return forge.guestJobs(fromLog: log, timeZone: .current)
         }
@@ -63,10 +72,13 @@ extension FleetEngine {
     /// The disk idle outside instances still need: the next step clones a VM, which no free-space figure shows yet.
     func unclonedOutsideDiskGB(listed: [TartVM]) -> Int {
         let present = Set(listed.map(\.name))
-        return store.all.filter { $0.outsideRunner == true && $0.phase.isActive && !present.contains($0.id) }
-            .reduce(0) { total, record in
-                let slot = ScalePlan.Slot(account: record.platform ?? "", runtime: .tart, image: record.image)
-                return total + diskPerInstanceGB(slot, listed: listed)
-            }
+        return store.all.filter {
+            $0.outsideRunner == true && ($0.runtimeID ?? .tart) == .tart && $0.phase.isActive
+                && !present.contains($0.id)
+        }
+        .reduce(0) { total, record in
+            let slot = ScalePlan.Slot(account: record.platform ?? "", runtime: .tart, image: record.image)
+            return total + diskPerInstanceGB(slot, listed: listed)
+        }
     }
 }

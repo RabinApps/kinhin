@@ -76,6 +76,34 @@ final class TaskTemplateTests: XCTestCase {
         XCTAssertNil(audit.problem(["repository": "https://github.com/acme/web.git"]))
     }
 
+    /// To `Character`, "\r\n" is one character and not "\n", and `URL(string:)` takes it: the check goes by scalar.
+    func testRepositoryCannotCarryALineBreakOrControlCharacter() throws {
+        let audit = try template("dependency-audit")
+        for value in [
+            "https://github.com/acme/web.git\r\n{touch,/tmp/x}", "https://github.com/acme/web.git\ntouch",
+            "https://github.com/acme/web.git\rx", "https://github.com/acme/web\u{0B}.git",
+            "https://github.com/acme/web\u{85}.git", "https://github.com/acme/web\u{2028}.git",
+        ] {
+            XCTAssertNotNil(audit.problem(["repository": value]), value.debugDescription)
+        }
+    }
+
+    /// The command takes each URL as one word, whatever the check let through: globs and braces stay literal.
+    func testURLsGoIntoTheCommandAsOneQuotedWord() throws {
+        let odd = "https://example.com/{a,b}/*?x=[1]"
+        for (id, key) in [
+            ("dependency-audit", "repository"), ("stale-branches", "repository"),
+            ("outdated-dependencies", "repository"), ("endpoint-uptime", "url"), ("api-report", "url"),
+            ("repository-mirror", "repository"),
+        ] {
+            let draft = try template(id).draft([key: odd])
+            XCTAssertTrue(draft.run.contains(" '\(odd)' "), "\(id): \(draft.run)")
+        }
+        // A plain URL is left bare, so the commands stay readable.
+        let plain = try template("repository-mirror").draft(["repository": "https://github.com/acme/web.git"])
+        XCTAssertTrue(plain.run.contains("git clone --mirror https://github.com/acme/web.git mirror.git"))
+    }
+
     func testStaleBranchesCutoffIsCheckedAndPassedAsEnvironment() throws {
         let stale = try template("stale-branches")
         let draft = stale.draft(["days": "30"])

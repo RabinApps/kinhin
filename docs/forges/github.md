@@ -110,7 +110,7 @@ Implementation notes:
 - Admin exchange goes through `POST /actions/runner-registration` and returns an Actions-service URL plus a JWT.
 - Scale-set and runner-group state is managed under `api-version=6.0-preview`.
 - Demand comes from a long-poll message session plus scale-set statistics, not from `GET .../workflow-runs`.
-- Runner registration uses `POST .../generatejitconfig` and the in-VM `config.sh --jitconfig` path.
+- Runner registration uses `POST .../generatejitconfig`. The runner is already registered, so `config.sh` never runs: the encoded config goes to an owner-only `.kinhin-jitconfig`, and `run.sh` starts with it in `ACTIONS_RUNNER_INPUT_JITCONFIG` (`jitConfigFileRunBody`), never in its arguments.
 - The listener service, client, and JIT adapter live in `Sources/KinhinKit/Fleet/` and `Sources/KinhinKit/Forges/` (see [architecture](https://github.com/RabinApps/kinhin/blob/main/docs/architecture.md) for the layout).
 
 Caveat: because the message API is still preview and not in GitHub's published OpenAPI descriptions, the endpoint set and versioning should be re-verified when GitHub updates the API.
@@ -232,7 +232,7 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- A single-runner guest (and host mode) starts the runner with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:194,210`); the token is in `config.sh`'s arguments while it registers.
+- A single-runner guest (and host mode) starts the runner with `config.sh --url --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:174,204`). The token is in `config.sh`'s environment (`ACTIONS_RUNNER_INPUT_TOKEN`, set for that one command by `githubConfigCommand`), not its arguments.
 - A guest with several runners registers each as its own user (`isolatedGitHubRegistrationBody` in `RunnerBootstrap+RunnerUserRegistration.swift`). The token goes to an owner-only file in the runner's directory; the runner user's shell reads it into `ACTIONS_RUNNER_INPUT_TOKEN`, runs `config.sh --url --labels --name --unattended --replace --ephemeral --work` with no `--token`, and deletes the file. Every runner registers before any `run.sh` starts.
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 

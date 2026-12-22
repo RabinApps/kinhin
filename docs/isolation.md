@@ -13,8 +13,9 @@ How kinhin isolates runners and sandbox users on macOS and Linux.
 The hostile-job tests aim decoy attacks at each tier. Policy and script checks run with `scripts/check.sh`; the live
 ones attack only decoys, listeners and guests they make themselves.
 
-- **Attacked live for this release (every tier):** `scripts/hostile.sh` ran end to end on December 16 (commit 29b01a1c) on
-  one Mac and in guests on it, and no suite skipped or failed. It covers the task sandbox (also as a sandbox user), `runner_sandbox`, strict Apple
+- **Attacked live for this release (every tier):** `scripts/hostile.sh` ran end to end on December 21 (commit 0b0cf548) on
+  one Mac and in guests on it: 18 suites and 90 tests, none skipped or failed. The Tart VM suite passed on a second pass;
+  on the first, a runner container left by the stopped fleet kept its clean-up waiting. It covers the task sandbox (also as a sandbox user), `runner_sandbox`, strict Apple
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
@@ -314,8 +315,8 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 
 | Forge | Why | What to do |
 | --- | --- | --- |
-| Gitea older than 1.24, Forgejo older than 15 | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted | Upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
-| Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public API documents no way to disable a runner, and deleting it breaks the step it runs | Use a macOS Tart VM, or `isolation: shared` for code you trust |
+| Gitea older than 1.24, Forgejo older than 15, in a Tart VM or on the host ([containers serve it](#how-strict-serves-an-old-gitea-or-forgejo-server)) | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted. In a VM the job can become root and read it; on the host it runs as the runner's user | Route those jobs to an Apple container pool (or Docker on a Linux host), or upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
+| Bitbucket, except steps in fresh Tart VMs and Apple containers ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a VM or on the Mac itself that runs it, a job can read its secret. The public OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status and a `state.cordoned` flag, but documents no request body, and a user ticket ([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it. Deleting a runner breaks the step it runs | Route those jobs to a Tart VM or an Apple container pool, or `isolation: shared` for code you trust |
 
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
 that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
@@ -326,31 +327,68 @@ For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and 
 the cluster's agent token. This ran live on apple/container and on Tart macOS and Linux VMs, and a hostile job that tries to take another job with
 that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
 
+### How strict serves an old Gitea or Forgejo server
+
+Gitea before 1.24 and Forgejo before 15 keep a runner's credential valid after its job, so under `strict` kinhin keeps
+that credential away from the job instead. This works only in a `strict` container: an Apple container pool, or Docker on
+a Linux host. There the job is root but has no `CAP_SYS_PTRACE`, so it cannot read a process that has made itself
+non-dumpable:
+
+- `kinhin image prepare` builds gitea-runner from its release tag (pinned to its commit for the releases kinhin knows)
+  with one added Go file that calls `prctl(PR_SET_DUMPABLE, 0)` before the runner starts. The released binary cannot be
+  used, because nothing outside the process can make it non-dumpable once Docker's `no-new-privileges` is set.
+- The runner is registered with `--ephemeral`, as on a newer server, and its daemon runs with `--once`, so it takes one
+  job and exits.
+- `.runner`, the file that holds the credential, never stays on disk: kinhin reads it after registering, hands it to the
+  daemon once through a pipe at the same path, and puts an empty, locked directory there, so a daemon that tried to
+  write the file back would fail.
+- Before handing it over, kinhin checks that the daemon cannot be read. With an image built by an earlier kinhin it can
+  be, and the instance stops before it takes a job: run `kinhin image prepare` again.
+- Handing over the credential is the last thing the setup script does, so the script's own shell, which a job could read,
+  has exited before the daemon has even reached the server.
+
+Such an account's jobs wait when only Tart VMs or the host could take them, and `kinhin doctor` names it there. Each
+instance leaves an offline runner behind on the server, with a credential nobody holds; the old API cannot delete it.
+
+This was checked by hand on 2026-12-21: the bake script and the registration script kinhin generates ran against Gitea
+1.23.8 in Docker with `strict`'s capabilities and `no-new-privileges`. A job running as root there could not read the
+daemon's environment, memory, memory map or open files, found no `.runner` and no setup shell, and the daemon exited
+after that one job. With the released gitea-runner in the same image the instance stopped before its daemon got the credential.
+The non-dumpable runner was also checked in an Apple container with `strict`'s capabilities. kinhin's own end-to-end
+suite has not run this yet.
+
 ### How strict serves Bitbucket
 
 A Bitbucket runner's credential is good for more than one step, so under `strict` no guest gets it. Atlassian's runner stays
-on the Mac with its credential, and each step runs in a fresh macOS Tart VM that is deleted afterwards. The VM has the usual
-`strict` network, and kinhin connects to it only with a pinned SSH host key.
+on the Mac with its credential, and each step runs in a fresh macOS or Linux Tart VM, or a fresh Apple container, that is
+deleted afterwards. The guest has the usual `strict` network, and kinhin connects to a VM only with a pinned SSH host key.
+
+All three use the same runner, helper and request checks, behind the `StepEnvironment` backend (`TartStepEnvironment` or
+`AppleContainerStepEnvironment`), and each passed a live Bitbucket run: macOS Tart VMs on 2026-12-20, Linux Tart VMs and
+Apple containers on 2026-12-21 (`StepPairings.liveTested`). An Apple container step mounts the step's folders at `/Volumes/My Shared Files/<name>`, runs
+commands through `container exec` with a helper-only token in place of an IP, and gets the same strict container flags,
+firewall and network as a strict Apple container runner ([Bitbucket Cloud](forges/bitbucket.md#apple-container-steps)).
 
 The runner itself runs in a macOS sandbox. It cannot call Tart or SSH directly: it asks a kinhin helper, which accepts only
 the few requests a step needs and picks the image and size itself. Its connections go through the same helper: the sandbox
 lets it open TCP connections to one port only, where the helper relays HTTPS (`CONNECT`) to port 443 of public addresses
 and refuses this Mac, private and link-local networks, CGNAT and multicast, whatever name leads there.
 
-Only macOS Tart VMs work this way. Linux Tart images, Apple containers, Docker and host routes still need
-`isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step) says how to set it up.
+Docker and host routes still need `isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step)
+says how to set it up.
 
 What this leaves open:
 
 - **A runner can take more than one step.** It usually serves one and is then replaced, but it can take another before that.
-  That step gets its own fresh VM, and kinhin refuses to start it if a folder shared with the previous VM is still there.
+  That step gets its own fresh VM or container, and kinhin refuses to start it if a folder shared with the previous one is
+  still there.
 - **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
   inside the runner's sandbox, where the credential is.
 - **The disk limit holds for the instance, not for each step.** Every folder a step and the runner can write to is on a
   disk of the instance's own, a little smaller than `vm.disk_gb` (50 GB if unset), so a write past it fails and no more than that
   reaches the Mac's disk through them. That disk keeps the space its fullest step took until the runner stops. When the Mac
   has less free than `reserve.disk_gb` (10 GB by default), or the disk is no longer mounted, kinhin deletes the step's VM
-  and files, and the step fails. The VM's own disk is not part of the limit
+  or container and files, and the step fails. The guest's own disk or container filesystem is not part of the limit
   ([details](forges/bitbucket.md#the-disk-limit)).
 - **The runner's sandbox names a port, not an address.** macOS 26 ignores every sandbox rule about the Mac's own addresses
   (`localhost`), so the rule allows the relay's port on any host. The port is picked at random from the dynamic range

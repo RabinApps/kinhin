@@ -6,7 +6,7 @@ description: Edit or write a kinhin config.yaml safely - accounts per forge, lab
 # Configure kinhin
 
 **Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS VMs under `strict`.
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps on apple/container, Tart macOS and Linux VMs and Docker; Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`.
 
 ## Rules
 
@@ -19,9 +19,9 @@ every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Bu
 - `isolation:` (`v0.0.1-beta-10` and later): unset means `strict` (one runner per VM by default, Tart Softnet required,
   no shared cache). `runners_per_vm` above 1 then shares only macOS Tart VMs, with no VM boundary between those jobs and no
   `sudo` in them; ask the user first. `share_cache` in runners needs `isolation: shared`; ask for that too.
-  `strict` also serves Bitbucket in macOS Tart VMs only, starts no runner for a Gitea older than 1.24 or Forgejo older
-  than 15, runs Azure DevOps with `runners_per_vm: 1` only, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
-  of reach. Upgrade an old Gitea or Forgejo server; Bitbucket on any other runtime needs `isolation: shared`.
+  `strict` also serves Bitbucket only in Tart VMs and Apple containers, serves a Gitea older than 1.24 or Forgejo older than 15 only
+  in an Apple container pool (or Docker on a Linux host), runs Azure DevOps with `runners_per_vm: 1` only, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
+  of reach. For an old Gitea or Forgejo server add a container pool or upgrade the server; Bitbucket on any other runtime needs `isolation: shared`.
 - Prefer `kinhin help` and `kinhin config init` output over this page if they disagree.
 - **Public repository?** Fork pull requests must not reach the fleet: follow `docs/open-source.md` (runner group
   without public repos, fork PRs routed to hosted runners, approval for external contributors). For such a fleet set
@@ -51,9 +51,10 @@ default `["queue=kinhin"]`, and that queue must exist in the cluster as a self-h
 
 Bitbucket needs `forge: bitbucket`, `scope: "workspace/repo"` (or a workspace) and no `instance`. Set `min_runners: 1` and `max_runners: 2` or more, or Bitbucket fails
 steps at once. Its labels allow lowercase letters, digits and dots only (`kinhin.docker`, not `kinhin-docker`).
-Under `strict` it serves macOS Tart VMs only: after adding the account run `kinhin setup repair host-agent`, and give the steps no
-`image:`. Linux VMs, containers, Docker and host routes need `isolation: shared`: ask the user first, because a job can then read
-its runner's credential. Tart under `shared` and the host runtime are untested.
+Under `strict` it serves Tart VMs (macOS and Linux) and Apple containers: after adding the account run `kinhin setup repair host-agent`,
+and give the steps no `image:`. Linux steps need a `linux` label on the image or pool and `runs-on: [self.hosted, linux.shell]`;
+an Apple container pool must not have `docker: true` or widening `flags:`. Docker and host routes need `isolation: shared`: ask
+the user first, because a job can then read its runner's credential. Tart under `shared` and the host runtime are untested.
 
 Self-hosted Gitea, Forgejo and GitLab must use `https://` unless the host is loopback or the account sets
 `allow_insecure_http: true`.

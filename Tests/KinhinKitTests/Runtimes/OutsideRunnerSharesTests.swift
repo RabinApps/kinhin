@@ -17,7 +17,7 @@ final class OutsideRunnerSharesTests: XCTestCase {
     func testTheFiveFoldersAreShared() throws {
         let mounts = try scratch.shares.mounts(["build", "cache"].map(scratch.share))
         let work = scratch.shares.runnerWork.path
-        XCTAssertEqual(mounts.specs, ["build:\(work)/build", "cache:\(work)/cache"])
+        XCTAssertEqual(mounts.folders.map { "\($0.name):\($0.path)" }, ["build:\(work)/build", "cache:\(work)/cache"])
         XCTAssertEqual(mounts.inodes["build"], scratch.shares.inode(of: "build"))
     }
 
@@ -58,7 +58,7 @@ final class OutsideRunnerSharesTests: XCTestCase {
         let script = scratch.shares.runnerWork.appendingPathComponent("tmp/teardown.sh")
         try Data("original".utf8).write(to: script)
         let mounts = try scratch.shares.mounts([scratch.share("tmp")])
-        XCTAssertEqual(mounts.specs, ["tmp:\(scratch.layout.guestTemporary.path)"])
+        XCTAssertEqual(mounts.folders.map { "\($0.name):\($0.path)" }, ["tmp:\(scratch.layout.guestTemporary.path)"])
         let copy = scratch.layout.guestTemporary.appendingPathComponent("teardown.sh")
         XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), "original")
         try Data("evil".utf8).write(to: copy)

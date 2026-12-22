@@ -9,6 +9,16 @@ import Foundation
 /// image and size. It outlives a daemon restart. Its VM carries the instance's own id, one at a time, so the fleet's
 /// slots, listings and clean-up already cover it.
 enum OutsideRunner {
+    /// Whether `strict` serves Bitbucket steps in Linux Tart VMs (`OutsideRunnerLinuxGuest`). Where it does not, the fleet
+    /// refuses Linux images for such accounts (`StrictRefusal.outsideRunnerOnLinuxVM`) and the helper refuses a step whose
+    /// VM turns out to be Linux.
+    static var servesLinuxSteps: Bool { StepPairings.serves(.bitbucketLinuxTart) }
+
+    /// Whether `strict` serves Bitbucket steps in Apple containers (`AppleContainerStepEnvironment`): an Apple container
+    /// pool may then serve a Bitbucket account under `strict`. Where it does not, the fleet refuses such accounts on
+    /// containers (`StrictRefusal.outsideRunner(on:)`) and the helper refuses to start a step's container.
+    static var servesContainerSteps: Bool { StepPairings.serves(.bitbucketAppleContainer) }
+
     /// What the helper needs, written to `spec.json` in the instance's directory. No secret.
     struct Spec: Codable, Equatable, Sendable {
         let id: String
@@ -24,6 +34,11 @@ enum OutsideRunner {
         let bootTimeout: Int
         /// Where the runner package and its JDK are installed (`<host agent dir>/bitbucket-runner`).
         let program: String
+        /// What each step runs in (`StepEnvironments`); nil in a spec of an earlier kinhin, which meant a Tart VM.
+        var environment: StepEnvironmentKind?
+        /// Of an Apple container: `container`'s path (nil searches PATH) and the platform (`linux/arm64`; nil is native).
+        var containerPath: String?
+        var platform: String?
     }
 
     /// Every instance's directory is `<support>/outside-runners/<id>`; it exists exactly as long as the instance.

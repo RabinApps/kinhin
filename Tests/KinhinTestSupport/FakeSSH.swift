@@ -55,12 +55,18 @@ final class FakeSSH: SSHExecuting, Sendable {
         var timeout: TimeInterval
     }
 
-    private let pins = Mutex((vms: Set<String>(), execs: [PinnedExec](), result: ShellResult?.none))
+    private let pins = Mutex(
+        (vms: Set<String>(), execs: [PinnedExec](), result: ShellResult?.none, byScript: [String: ShellResult]()))
     var pinnedExecs: [PinnedExec] { pins.withLock { $0.execs } }
     /// What `execPinned` answers once the VM is pinned (default: success, no output).
     var pinnedResult: ShellResult? {
         get { pins.withLock { $0.result } }
         set { pins.withLock { $0.result = newValue } }
+    }
+    /// What `execPinned` answers for a script that contains the key, before `pinnedResult`.
+    var pinnedResultByScript: [String: ShellResult] {
+        get { pins.withLock { $0.byScript } }
+        set { pins.withLock { $0.byScript = newValue } }
     }
 
     func pinHostKey(vm: String, publicKey: String) async throws { pins.withLock { _ = $0.vms.insert(vm) } }
@@ -80,7 +86,8 @@ final class FakeSSH: SSHExecuting, Sendable {
         let answer = try pins.withLock { pins in
             guard pins.vms.contains(vm) else { throw TartError.hostKeyNotPinned(vm: vm) }
             pins.execs.append(.init(vm: vm, user: user, ip: ip, script: script, shell: shell, timeout: timeout))
-            return pins.result ?? ShellResult(exitCode: 0, stdout: "", stderr: "")
+            let matched = pins.byScript.filter { script.contains($0.key) }.min { $0.key < $1.key }?.value
+            return matched ?? pins.result ?? ShellResult(exitCode: 0, stdout: "", stderr: "")
         }
         if let hangingScript, script.contains(hangingScript) { try await Task.sleep(for: .seconds(3600)) }
         return answer

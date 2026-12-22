@@ -67,9 +67,11 @@ extension FleetEngine {
     }
 
     /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`, except that no
-    /// runner serves an account whose forge `strict` refuses, and no host runner one that covers many repositories.
+    /// runner serves an account whose forge `strict` refuses, no VM or host runner one whose server cannot limit a
+    /// `strict` runner to one job, and no host runner one that covers many repositories.
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
         if strictForgeRefusal(account: account) != nil { return false }
+        if oneJobVMRefusal(runtime: record.runtimeID ?? .tart, account: account) != nil { return false }
         if record.outsideRunner == true {
             guard servesOutside(record, account: account) else { return false }
         } else if config.needsOutsideRunner(account: account) || (account == nil && everyAccountNeedsOutsideRunner) {
@@ -201,7 +203,7 @@ extension FleetEngine {
         let runners = runnersPerInstance(record.runtimeID ?? .tart, image: record.image)
         let policy = IsolationPolicy.make(mode, explicit: false, strictRunnersPerVM: runners)
         record.outsideRunner =
-            record.runtimeID == .tart && config.needsOutsideRunner(account: record.platform) ? true : nil
+            keepsRunnerOutside(runtime: record.runtimeID ?? .tart, account: record.platform) ? true : nil
         record.runners = record.outsideRunner == true ? 1 : policy.effectiveRunnersPerVM(runners)
         record.softnet = record.runtimeID == .tart && policy.effectiveSoftnet(config.tartSoftnet)
         stampRunnerSettings(&record, route: RepoRoute.from(config: config, isolation: policy))

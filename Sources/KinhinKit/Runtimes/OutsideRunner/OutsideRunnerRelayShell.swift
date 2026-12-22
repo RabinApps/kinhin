@@ -1,15 +1,9 @@
 import Foundation
 
-/// Where a shim's output goes, byte for byte.
-protocol OutsideRunnerOutput: Sendable {
-    /// Returns once the bytes are handed over, so a command cannot outrun the reader.
-    func write(_ data: Data, to stream: OutsideRunnerFrame.Stream)
-}
-
 /// Runs one command and passes on what it prints as it comes. `Shell` keeps all of a command's output and decodes it
 /// as text; a build prints for hours, and not always text. The result carries the status alone.
 struct OutsideRunnerRelayShell: ShellRunning {
-    let output: any OutsideRunnerOutput
+    let output: any StepOutput
 
     func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         try await run(argv, input: Data(), cwd: cwd, timeout: timeout)

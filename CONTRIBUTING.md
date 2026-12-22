@@ -415,8 +415,8 @@ one component, `website/src/components/Diagram.tsx`. The homepage uses the same 
 
 ## Design first (website)
 
-The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, search,
-404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
+The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, calculator,
+search, 404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
 `design/exports/site/`. It is generated headlessly by `design/src/site/` (`node design/src/site/build.mjs [frame]`,
 which needs the CLI: `npm i -g @open-pencil/cli`; it only bundles Inter, so register Geist and Geist Mono as the
 script's header explains). Rules: one blue accent for the interface, one colour per role in diagrams (the DIAGRAM ROLES tokens; every part also has a
@@ -606,6 +606,16 @@ Before opening a PR, run `scripts/check.sh`; it includes `bash scripts/docs-lint
 --check`, which you must also run if you touched docs or any code they are generated from. When you edit `docs/` or
 `website/`, verify the site with `scripts/website-check.sh` (fails on dead links).
 
+## Pull requests
+
+A pull request that changes what someone sees (the website, the desktop app, CLI or TUI output, a design frame) has
+screenshots in its description before it is ready for review: each changed page or screen, at the widths it was designed
+for (390, 768 and 1440 for the site), in dark and light where both exist, and the state the change is about (a menu
+open, a section loaded). Take them from the built change, not the design export. `gh` cannot upload images, so host them
+on the `pr-assets` branch with `scripts/pr-screenshots.sh <pr-number> <image>...`, which prints the Markdown to paste.
+Say what a screenshot cannot show (data you faked, a state you could not reach). A PR with no visible change says so
+instead.
+
 ## Cutting a release
 
 The full procedure — Developer ID signing, notarization credentials, the local rehearsal run, and the
@@ -619,7 +629,7 @@ User-visible changes go under `## Unreleased` in `CHANGELOG.md` in the same PR (
 
 ## Generated doc blocks
 
-Some docs are derived from code, so they are generated instead of hand-copied: the forge IDs (`docs/forges/README.md`), the daemon RPC methods (`docs/architecture.md`), and the CLI exit codes and `kinhin help` screen (`website/cli/commands.md`), and the current release named in the README banner, the roadmap and the home banner (`website/src/data/release.ts`), which all follow `Version.swift`. Each sits between `<!-- docs-sync:begin NAME -->` and `<!-- docs-sync:end NAME -->` markers. Never edit between the markers; change the Swift source (`ForgeID`, `RPCMethod`, `CLIExit`, `CommandCatalog`, `Version.swift`; for the help screen also refresh `scripts/golden/cli-help.txt`, see "CLI commands"), then run:
+Some docs are derived from code, so they are generated instead of hand-copied: the forge IDs (`docs/forges/README.md`), the daemon RPC methods (`docs/architecture.md`), and the CLI exit codes and `kinhin help` screen (`website/cli/commands.md`), and the current release named in the README banner, the roadmap and the home banner (`website/src/data/release.ts`), which all follow `Version.swift`. The test count in `docs/architecture.md` and `docs/e2e-testing.md` is counted from the `func test` and `@Test` methods under `Tests/`; a change that adds or removes tests fails the docs-sync check until the blocks are regenerated. Each sits between `<!-- docs-sync:begin NAME -->` and `<!-- docs-sync:end NAME -->` markers. Never edit between the markers; change the Swift source (`ForgeID`, `RPCMethod`, `CLIExit`, `CommandCatalog`, `Version.swift`; for the help screen also refresh `scripts/golden/cli-help.txt`, see "CLI commands"), then run:
 
 ```sh
 scripts/docs-sync.sh           # rewrite stale blocks in place

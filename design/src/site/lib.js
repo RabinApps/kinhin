@@ -2,8 +2,8 @@
 // with `openpencil eval` (Figma plugin API). Everything is absolutely positioned; text reports its height.
 const THEMES = {
   dark: { bg: "#05060A", bg2: "#090B12", surf: "#0D1019", border: "#FFFFFF", ba: 0.09, tx: "#EAEEF6", mut: "#8B93A7", dim: "#7A8399",
-          a1: "#3D8BFF", a2: "#3D8BFF", ok: "#7DB2FF", warn: "#7DB2FF", err: "#7DB2FF", grid: "#FFFFFF", ga: 0.035, glow: 0.22, panel: "#FFFFFF", pa: 0.04, code: "#070910" },
-  light: { bg: "#F6F7FB", bg2: "#EEF0F7", surf: "#FFFFFF", border: "#0B0E14", ba: 0.1, tx: "#0B0E14", mut: "#4B5366", dim: "#586179", a1: "#1D5FE0", a2: "#1D5FE0",
+          a1: "#3D8BFF", a2: "#3D8BFF", atx: "#3D8BFF", ok: "#7DB2FF", warn: "#7DB2FF", err: "#7DB2FF", grid: "#FFFFFF", ga: 0.035, glow: 0.22, panel: "#FFFFFF", pa: 0.04, code: "#070910" },
+  light: { bg: "#F6F7FB", bg2: "#EEF0F7", surf: "#FFFFFF", border: "#0B0E14", ba: 0.1, tx: "#0B0E14", mut: "#4B5366", dim: "#586179", a1: "#1D5FE0", a2: "#1D5FE0", atx: "#1850C8",
            ok: "#1D5FE0", warn: "#1D5FE0", err: "#1D5FE0", grid: "#0B0E14", ga: 0.05, glow: 0.14, panel: "#0B0E14", pa: 0.035, code: "#0F1320" },
 };
 let K = THEMES.dark;
@@ -99,7 +99,7 @@ function rich(parent, s, x, y, o = {}) {
   const t = text(parent, runs.map(([r]) => r).join(""), x, y, { color: K.mut, ...o }); let at = 0;
   for (const [r, kind] of runs) {
     const end = at + r.length;
-    if (kind) t.setRangeFills(at, end, [P(kind === "bold" ? K.tx : K.a1)]);
+    if (kind) t.setRangeFills(at, end, [P(kind === "bold" ? K.tx : K.atx || K.a1)]);
     if (kind === "bold") t.setRangeFontName(at, end, { family: "Geist", style: "Bold" }); // Geist 600 on the site; only these faces are bundled
     at = end;
   }
@@ -164,9 +164,11 @@ function nav(parent, w, o = {}) {
   line(f, 0, h - 1, w, 1, BORDER(), "border");
   const px = w < 600 ? 20 : 40;
   logoMark(f, px - 6, 18, 32); text(f, "kinhin", px + 30, 21, { size: 19, weight: 700, ls: -2 });
-  if (w >= 600) {
+  if (w >= 900) { // the site folds its links into the menu below 900px
     chip(f, "BETA", px + 112, 21, { color: K.a2 });
-    ["Guide", "Blog", "Docs"].forEach((s, i) => mono(f, s, px + 196 + i * 72, 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
+    // Six links fit beside the buttons only above 1180px; below that the site folds them into the menu.
+    if (w > 1180) ["Guide", "Blog", "Docs", "Calculator", "Community", "Contact"].forEach((s, i) => mono(f, s, px + 196 + [0, 72, 144, 216, 326, 426][i], 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
+    else { rect(f, w - px - 232, 28, 22, 2, { fill: P(K.tx) }); rect(f, w - px - 232, 38, 22, 2, { fill: P(K.tx) }); }
     if (w >= 900) { // the stars button drops out below 900 so the links never collide with the buttons
       const su = frame(f, "Support", w - px - 310, 16, 100, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
       text(su, "♥", 74, 8, { size: 14, color: K.a1 }); mono(su, "Support", 14, 10, { size: 13, color: K.mut });

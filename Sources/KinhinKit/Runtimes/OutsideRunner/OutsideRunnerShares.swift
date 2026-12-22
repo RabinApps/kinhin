@@ -33,11 +33,13 @@ struct OutsideRunnerShares: Sendable {
         return UInt64(info.st_ino)
     }
 
-    /// The `--dir` values for Tart. The guest gets a copy of `tmp`, not the folder: the runner's scripts for this Mac
-    /// are in there, `bash` reads them as it goes, and a guest that rewrote one would run its own commands here.
-    func mounts(_ shares: [OutsideRunnerRequest.Share]) throws -> (specs: [String], inodes: [String: UInt64]) {
+    /// The folders a guest gets, by name. The guest gets a copy of `tmp`, not the folder: the runner's scripts for this
+    /// Mac are in there, `bash` reads them as it goes, and a guest that rewrote one would run its own commands here.
+    func mounts(_ shares: [OutsideRunnerRequest.Share]) throws -> (
+        folders: [(name: String, path: String)], inodes: [String: UInt64]
+    ) {
         var inodes: [String: UInt64] = [:]
-        let specs = try shares.map { share in
+        let folders = try shares.map { share -> (name: String, path: String) in
             var (folder, inode) = try folder(for: share)
             inodes[share.name] = inode
             if share.name == "tmp" {
@@ -49,9 +51,9 @@ struct OutsideRunnerShares: Sendable {
                 }
                 folder = layout.guestTemporary
             }
-            return "\(share.name):\(folder.path)"
+            return (share.name, folder.path)
         }
-        return (specs, inodes)
+        return (folders, inodes)
     }
 
     /// Refuses a link anywhere in the path, where the system can.

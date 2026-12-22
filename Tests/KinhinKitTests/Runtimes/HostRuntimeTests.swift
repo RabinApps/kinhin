@@ -195,13 +195,73 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains(agentDir.appendingPathComponent("gitea-runner").path))
         XCTAssertTrue(script.contains("register --no-interactive"))
         XCTAssertTrue(script.contains("--instance 'https://gitea.example.com'"))
-        XCTAssertTrue(script.contains("--token 'reg'"), "the engine-supplied registration token is used")
+        XCTAssertTrue(
+            script.contains("(umask 077; rm -f .kinhin-token && printf '%s' 'reg' > .kinhin-token)"),
+            "the engine-supplied registration token goes to an owner-only file")
+        XCTAssertTrue(script.contains("--token-file .kinhin-token"), script)
+        XCTAssertFalse(script.contains("--token '"), "the token must not be passed as an argument")
         XCTAssertTrue(script.contains("--name 'kinhin-g1'"))
         XCTAssertTrue(script.contains("--labels 'macos:host,kinhin-host:host'"), script)
         XCTAssertTrue(script.contains("host-instances/kinhin-g1/gitea-1"), "state lives in the scrubbed instance dir")
         XCTAssertTrue(script.contains("workdir_parent"), "job workspaces are redirected into the instance dir")
         XCTAssertTrue(script.contains("daemon.pid"), "teardown needs the pid to stop the daemon")
         XCTAssertFalse(script.contains("--ephemeral"))
+    }
+
+    /// Run against a fake `gitea-runner`: `register` finds the token in the owner-only file, never in its arguments,
+    /// and the file is gone once the script returns.
+    func testHostGiteaRegisterReadsTheTokenFromAFile() async throws {
+        let (runtime, _, agentDir) = makeRuntime()
+        let name = "kinhin-gtok-\(UUID().uuidString.prefix(8))"
+        let workDir = runtime.workDirectory(for: name)
+        defer {
+            try? FileManager.default.removeItem(at: workDir)
+            try? FileManager.default.removeItem(at: agentDir)
+        }
+        let out = agentDir.appendingPathComponent("observed")
+        let quotedOut = RunnerBootstrap.shellQuote(out.path)
+        let fake = """
+            #!/bin/bash
+            case " $* " in
+              *" register "*)
+                printf '%s\\n' "$@" > \(quotedOut).args
+                cat .kinhin-token > \(quotedOut).token
+                stat -c %a .kinhin-token 2>/dev/null > \(quotedOut).mode || stat -f %Lp .kinhin-token > \(quotedOut).mode
+                ;;
+            esac
+            exit 0
+
+            """
+        let binary = runtime.giteaRunnerBinary
+        try fake.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        let token = "re'g$(id)`id`"
+        let script = runtime.giteaRegistrationScript(
+            instance: "https://gitea.example.com", token: token, labels: ["macos"], name: name, runnerCount: 1)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-s"]
+        let input = Pipe()
+        process.standardInput = input
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.runWithClearSignalMask()
+        input.fileHandleForWriting.write(Data(script.utf8))
+        try input.fileHandleForWriting.close()
+        process.waitForExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        let args = try String(contentsOf: out.appendingPathExtension("args"), encoding: .utf8)
+        XCTAssertTrue(args.contains("--token-file\n.kinhin-token\n"), args)
+        XCTAssertFalse(args.contains(token), "the token must not be in register's arguments")
+        XCTAssertEqual(try String(contentsOf: out.appendingPathExtension("token"), encoding: .utf8), token)
+        XCTAssertEqual(
+            try String(contentsOf: out.appendingPathExtension("mode"), encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines), "600")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: workDir.appendingPathComponent("gitea-1/.kinhin-token").path),
+            "the token file is removed after register")
     }
 
     func testForgejoUsesTheSameHostFlow() async throws {

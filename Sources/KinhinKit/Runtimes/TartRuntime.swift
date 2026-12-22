@@ -265,7 +265,7 @@ struct TartRuntime: Runtime {
     }
 
     func existingInstanceIDs() async throws -> [String] {
-        let outsideIDs = try outside.existingIDs()
+        let outsideIDs = try outsideInstanceIDs()
         let listed = try await tart.list().map(\.name)
         return listed + Set(outsideIDs).subtracting(listed).sorted()
     }

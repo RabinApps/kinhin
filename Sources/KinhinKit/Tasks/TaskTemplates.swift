@@ -15,7 +15,8 @@ public struct TaskTemplateInput: Sendable, Equatable, Identifiable {
 }
 
 /// A ready-made task: its inputs, and the `TaskDraft` they produce. The draft goes through the same validation as a
-/// `tasks:` entry, and every input is checked before it is spliced into a command, so a value can never add a command.
+/// `tasks:` entry. Every input is checked, and one that goes into a command goes in as one quoted shell word, so a value
+/// can never add a command.
 public struct TaskTemplate: Sendable, Identifiable {
     public let id: String
     public let name: String
@@ -68,11 +69,19 @@ public enum TaskTemplateCatalog {
 
     // MARK: - Input checks
 
-    /// An https URL with a host and no character a shell would read as syntax, so it can sit inside a command.
+    /// An https URL with a host, and no whitespace, control character or character a shell would read as syntax.
+    /// Scalar by scalar: to `Character`, "\r\n" is one character, and not the "\n" a list of characters names.
     static func isSafeHTTPS(_ text: String) -> Bool {
         guard let url = URL(string: text), url.scheme == "https", url.host?.isEmpty == false else { return false }
-        return text.allSatisfy { !" '\"`$;&|<>()\\\n\t".contains($0) }
+        return !text.unicodeScalars.contains { scalar in
+            scalar.properties.isWhitespace || scalar.properties.generalCategory == .control
+                || "'\"`$;&|<>()\\".unicodeScalars.contains(scalar)
+        }
     }
+
+    /// `value` as one shell word for a command: as it is when the shell takes it literally, else single-quoted. The
+    /// check above is not what keeps a command whole; this is.
+    static func word(_ value: String) -> String { ShellWord.quoted(value) }
 
     static func host(of text: String) -> String? { URL(string: text)?.host }
 
@@ -102,7 +111,7 @@ public enum TaskTemplateCatalog {
             var draft = TaskDraft()
             draft.name = "nightly-dependency-audit"
             draft.run =
-                "git clone --depth 1 \(repo) repo && cd repo && npm audit --audit-level=\(values["level", default: "high"]) --json > ../audit.json"
+                "git clone --depth 1 \(word(repo)) repo && cd repo && npm audit --audit-level=\(word(values["level", default: "high"])) --json > ../audit.json"
             draft.cron = "0 3 * * *"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.profile = SandboxProfile.node.rawValue
@@ -134,7 +143,7 @@ public enum TaskTemplateCatalog {
             // The cutoff is a Unix time computed in the run, so the list needs no date tools. A partial clone fetches
             // every commit's date without the file contents.
             draft.run =
-                "git clone --mirror --filter=blob:none \(repo) mirror.git && cutoff=$(( $(date +%s) - STALE_DAYS * 86400 )) && git -C mirror.git for-each-ref --format='%(committerdate:unix) %(refname:short)' refs/heads | awk -v cutoff=\"$cutoff\" '$1 < cutoff { print $2 }' > stale-branches.txt"
+                "git clone --mirror --filter=blob:none \(word(repo)) mirror.git && cutoff=$(( $(date +%s) - STALE_DAYS * 86400 )) && git -C mirror.git for-each-ref --format='%(committerdate:unix) %(refname:short)' refs/heads | awk -v cutoff=\"$cutoff\" '$1 < cutoff { print $2 }' > stale-branches.txt"
             draft.cron = "0 8 * * 1"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.env = ["STALE_DAYS": values["days", default: "90"]]
@@ -166,7 +175,7 @@ public enum TaskTemplateCatalog {
             draft.name = "outdated-dependencies"
             // `npm outdated` exits 1 when something is outdated; that is a result, so only a higher exit code fails.
             draft.run =
-                "git clone --depth 1 \(repo) repo && cd repo && npm ci --ignore-scripts && (npm outdated --json > ../outdated.json || [ $? -eq 1 ])"
+                "git clone --depth 1 \(word(repo)) repo && cd repo && npm ci --ignore-scripts && (npm outdated --json > ../outdated.json || [ $? -eq 1 ])"
             draft.cron = "0 7 * * 2"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.profile = SandboxProfile.node.rawValue
@@ -192,7 +201,7 @@ public enum TaskTemplateCatalog {
             draft.name = "endpoint-uptime"
             // The status is written to a file for each run, and the run fails when it is not the expected one.
             draft.run =
-                "code=$(curl -sS -o /dev/null -m 10 -w '%{http_code}' \(url) || echo 000); echo \"$(date -u +%FT%TZ) $code\" > uptime.txt; [ \"$code\" = \"$EXPECTED_STATUS\" ]"
+                "code=$(curl -sS -o /dev/null -m 10 -w '%{http_code}' \(word(url)) || echo 000); echo \"$(date -u +%FT%TZ) $code\" > uptime.txt; [ \"$code\" = \"$EXPECTED_STATUS\" ]"
             draft.cron = "*/15 * * * *"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.env = ["EXPECTED_STATUS": values["status", default: "200"]]
@@ -226,7 +235,7 @@ public enum TaskTemplateCatalog {
             draft.name = "certificate-expiry"
             // `checkend` exits non-zero when the certificate expires within the window, so the run fails and alerts.
             draft.run =
-                "echo | openssl s_client -servername \(host) -connect \(host):443 2>/dev/null | openssl x509 -noout -subject -enddate -checkend \(seconds)"
+                "echo | openssl s_client -servername \(word(host)) -connect \(word(host)):443 2>/dev/null | openssl x509 -noout -subject -enddate -checkend \(seconds)"
             draft.cron = "0 9 * * *"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.network = [host]
@@ -255,7 +264,7 @@ public enum TaskTemplateCatalog {
             draft.name = "api-report"
             // The token is a file the run reads, handed to curl on stdin so it never appears in an argument.
             draft.run =
-                "printf 'Authorization: Bearer %s' \"$(cat \"$KINHIN_SECRETS_DIR/API_TOKEN\")\" | curl -fsS -H @- \(url) -o report.json"
+                "printf 'Authorization: Bearer %s' \"$(cat \"$KINHIN_SECRETS_DIR/API_TOKEN\")\" | curl -fsS -H @- \(word(url)) -o report.json"
             draft.cron = "0 6 * * *"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.network = [host(of: url) ?? ""].filter { !$0.isEmpty }
@@ -285,7 +294,7 @@ public enum TaskTemplateCatalog {
             var draft = TaskDraft()
             draft.name = "repository-mirror"
             draft.run =
-                "git clone --mirror \(repo) mirror.git && git -C mirror.git bundle create \"$PWD/repo.bundle\" --all"
+                "git clone --mirror \(word(repo)) mirror.git && git -C mirror.git bundle create \"$PWD/repo.bundle\" --all"
             draft.cron = "0 4 * * 0"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.network = [host(of: repo) ?? ""].filter { !$0.isEmpty }

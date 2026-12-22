@@ -416,6 +416,9 @@ import XCTest
             let call = try request("tart", ["pull", String(repeating: "x", count: 400)])
             let calls = 24_000
             let workers = 16
+            // The helper, in its own process, hangs up on a refused call: a write after that must give EPIPE, not end
+            // this test's process with SIGPIPE when nothing else in it has ignored the signal yet.
+            _ = signal(SIGPIPE, SIG_IGN)
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for _ in 0..<workers {
                     group.addTask {
