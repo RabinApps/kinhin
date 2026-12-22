@@ -1,6 +1,5 @@
 import { desktopOnly, expect, test } from './support/fixtures'
 import { pages, urlOf } from './support/site'
-import { community } from '../site.config.ts'
 
 desktopOnly(test)
 
@@ -44,7 +43,7 @@ test.describe('the community page', () => {
     await expect(page).toHaveTitle('Community · kinhin')
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://kinhin.dev/community')
     await expect(page.getByRole('link', { name: 'Community', exact: true }).first()).toHaveAttribute('aria-current', 'page')
-    for (const h of ['Where to post', 'Topics', 'General']) await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible()
+    for (const h of ['Topics', 'General']) await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible()
     for (const h of ['Announcements', 'Questions', 'Show and tell', 'Developers', 'Polls']) await expect(page.getByRole('heading', { name: h, level: 3 })).toBeVisible()
     const gh = 'https://github.com/RabinApps/kinhin/discussions'
     await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveAttribute('href', `${gh}/new/choose`)
@@ -52,7 +51,7 @@ test.describe('the community page', () => {
     await expect(page.getByRole('link', { name: /^Ask one/ })).toHaveAttribute('href', `${gh}/new?category=q-a`)
     // Only maintainers open Announcements threads: its card has no "start one" link.
     await expect(page.locator('section[aria-labelledby=topic-announcements] .card-links a')).toHaveCount(1)
-    await expect(page.locator('.where-list li')).toHaveCount(community.supportURL ? 7 : 6)
+    await expect(page.getByRole('link', { name: 'Open an issue' })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/issues/new/choose')
     await expect(page.locator('header.site-header')).toBeVisible()
     await expect(page.locator('footer.site-footer')).toBeVisible()
     expect(problems, problems.join('\n')).toEqual([])

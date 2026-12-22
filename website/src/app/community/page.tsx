@@ -6,8 +6,7 @@ import { getManifest } from '../../lib/content'
 import { DOCS_VERSION, canonical, ogImage } from '../../lib/seo'
 
 /**
- * /community (design: "Community" frames in design/kinhin-site.fig). A "where to post" guide, then a card per GitHub
- * Discussions category with its newest threads, listed from the build (scripts/content/discussions.ts); ideas and private
+ * /community (design: "Community" frames in design/kinhin-site.fig). A card per GitHub Discussions category with its newest threads, listed from the build (scripts/content/discussions.ts); ideas and private
  * support are SupDesk, linked only; the General thread is embedded with giscus, which loads on visit because opening this
  * page is the reader's choice.
  */
@@ -91,15 +90,6 @@ export default function Page() {
   const cats = community.categories
   const threads = getManifest().community?.threads ?? {}
   const listFor = (k: CategoryKey) => (threads[k] ?? []).slice(0, 3)
-  const guide: [string, string, string][] = [
-    ['A question about using kinhin', 'Q&A', categoryURL(cats.qa)],
-    ['Something you built with it', 'Show and tell', categoryURL(cats.showAndTell)],
-    ['Building on or contributing to kinhin', 'Developers', categoryURL(cats.developers)],
-    ['A feature idea', community.feedbackURL ? 'Feedback board' : 'Ideas', community.feedbackURL || categoryURL(cats.ideas)],
-    ['A bug', 'GitHub Issues', community.issuesURL],
-    ...(community.supportURL ? [['A private or account question', 'Support', community.supportURL] as [string, string, string]] : []),
-    ['Anything else', 'General, below', '#general'],
-  ]
   return (
     <div className="plain-shell">
       <article className="article community">
@@ -115,24 +105,11 @@ export default function Page() {
           </a>
         </p>
 
-        <section className="community-section" aria-labelledby="where">
-          <h2 id="where">Where to post</h2>
-          <p className="muted">Pick the place that fits, so the right people see it.</p>
-          <ul className="where-list">
-            {guide.map(([what, where, href]) => (
-              <li key={what}>
-                <span>{what}</span>
-                <a className="arrow-link" href={href}>
-                  {where} →
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         <section className="community-section" aria-labelledby="topics">
           <h2 id="topics">Topics</h2>
-          <p className="muted">The newest threads in each category on GitHub Discussions.</p>
+          <p className="muted">
+            The newest threads in each category on GitHub Discussions. Found a bug? <a href={community.issuesURL}>Open an issue</a>.
+          </p>
           <div className="community-topics">
             <TopicCard topic={ANNOUNCEMENTS} threads={listFor('announcements')} />
             <div className="community-cards">

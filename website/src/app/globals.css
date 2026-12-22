@@ -257,9 +257,6 @@ code, kbd, pre { font-family: var(--mono); }
 .community .lede { font-size: 18px; line-height: 1.55; margin: 0 0 28px; }
 .community-cta { display: flex; gap: 16px; flex-wrap: wrap; margin: 0; }
 .community-section { margin-top: 64px; } .community-section > p.muted { margin: 0 0 24px; font-size: 15.5px; }
-.where-list { list-style: none; margin: 0; padding: 8px 24px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-lg); }
-.where-list li { display: grid; grid-template-columns: 60% 1fr; align-items: center; gap: 12px; padding: 16px 0; font-weight: 500; font-size: 15px; }
-.where-list li + li { border-top: 1px solid var(--line); }
 .community-topics { display: grid; gap: 20px; }
 .community-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .community-card { padding: 24px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-lg); }
@@ -269,7 +266,7 @@ code, kbd, pre { font-family: var(--mono); }
 .card-links { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0; }
 .discussion-list { list-style: none; margin: 0 0 20px; padding: 16px 0 0; border-top: 1px solid var(--line); display: grid; gap: 14px; }
 .discussion-list a { display: block; color: var(--tx); font-weight: 500; font-size: 15px; } .discussion-list small { font: 12px var(--mono); color: var(--dim); }
-@media (max-width: 700px) { .community-cards { grid-template-columns: 1fr; } .where-list li { grid-template-columns: 1fr; gap: 6px; } .community-cta { flex-direction: column; } .community-cta .btn { width: 100%; } .comments-actions { flex-direction: column; align-items: stretch; } .comments-actions .btn { width: 100%; } .comments-actions .arrow-link { align-self: flex-start; } }
+@media (max-width: 700px) { .community-cards { grid-template-columns: 1fr; } .community-cta { flex-direction: column; } .community-cta .btn { width: 100%; } .comments-actions { flex-direction: column; align-items: stretch; } .comments-actions .btn { width: 100%; } .comments-actions .arrow-link { align-self: flex-start; } }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .site-footer-in { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 @media (min-width: 1920px) { :root { --wide: 1600px; } .section { max-width: 1320px; } }

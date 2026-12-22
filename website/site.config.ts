@@ -59,8 +59,6 @@ export const community = {
     qa: { id: 'DIC_kwDOUmrjZs4DOAgo', slug: 'q-a', name: 'Q&A' },
     showAndTell: { id: 'DIC_kwDOUmrjZs4DOAgq', slug: 'show-and-tell', name: 'Show and tell' },
     polls: { id: 'DIC_kwDOUmrjZs4DOAgr', slug: 'polls', name: 'Polls' },
-    /** Where "A feature idea" points while `feedbackURL` (SupDesk) is unset. */
-    ideas: { id: 'DIC_kwDOUmrjZs4DOAgp', slug: 'ideas', name: 'Ideas' },
   } satisfies Record<string, DiscussionCategory>,
   /** Bug reports: the issue chooser, not Discussions. */
   issuesURL: `${repoURL}/issues/new/choose`,
