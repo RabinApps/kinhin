@@ -1,18 +1,19 @@
 ---
-title: "The story of kinhin so far, and where it is today"
-description: How kinhin started, three months and nine betas in, what is on its way in beta 10, and where to talk about it now that there is a community.
+release: v0.0.1-beta-10
+title: "The story of kinhin so far, and where it is going"
+description: How kinhin started, three months and ten betas in, where it stands with beta 10, and what comes next, including a Rust core and CLI and one Flutter app for macOS, Linux and Windows.
 sidebar: false
 aside: false
 ---
 
-# The story of kinhin so far, and where it is today
+# The story of kinhin so far, and where it is going
 
-_Monday, December 21, 2026 · Alex Rabin_
+<!-- byline -->
 
-kinhin is three months old. The first commit landed on September 22, the first public beta on October 11, and there have
-been nine betas since. The site now has a [community](/community), so this is a good moment to write down where kinhin
-came from, where it stands, and where it is going. It is the first post in Announcements, and the place to ask me
-anything about the project.
+kinhin is three months old. The first commit landed on September 22, the first public beta on October 11, and
+[beta 10](/blog/beta-10) is out today. The site now has a [community](/community) too, so this is a good moment to write
+down where kinhin came from, where it stands, and where it is going. The same post is pinned in
+[Announcements](https://github.com/RabinApps/kinhin/discussions/305): reply there with anything you want to ask.
 
 ## Where it came from
 
@@ -23,12 +24,11 @@ Then my own projects ran out of free GitHub Actions minutes. Mac minutes are the
 Apple-related needs them. Self-hosting fixed the cost, but it meant doing all that setup again on a different forge, and
 a plain self-hosted runner still runs one job at a time on a machine that keeps everything the last job left behind.
 
-kinhin is the tool I wanted both times: it watches your CI queue, starts a fresh VM or container on your Apple Silicon
-Mac for each job, registers a one-job runner, lets it run, then deletes it. One engine, whichever forge the jobs come
-from. The longer version is in [Introducing the kinhin beta](/blog/introducing-kinhin-beta) and
-[Why kinhin](/guide/why-kinhin).
+kinhin is the tool I wanted both times: it watches your CI queue, starts a fresh VM or container for each job, registers
+a one-job runner, lets it run, then deletes it. One engine, whichever forge the jobs come from. The longer version is in
+[Introducing the kinhin beta](/blog/introducing-kinhin-beta) and [Why kinhin](/guide/why-kinhin).
 
-## Nine betas in eight weeks
+## Ten betas in ten weeks
 
 Each beta came from running kinhin on real projects, mine and yours:
 
@@ -44,30 +44,43 @@ Every release post lists what was run for real and what was not. That honesty is
 
 ## Where it is today
 
-The current release is `v0.0.1-beta-9`. GitHub, Gitea, Forgejo and GitLab CE are supported and live-tested. Buildkite,
-Azure Pipelines and Bitbucket Pipelines are experimental: implemented, unit-tested, and not run by the project. The
-[beta roadmap](/guide/beta-roadmap) has the full table.
+[Beta 10](/blog/beta-10) is the biggest release yet:
 
-Beta 10 is the biggest release yet, and it is still being tested. What is in it so far:
+- **Jobs are isolated by default.** A job in a VM or container can no longer reach your Mac's ports or your local network
+  unless you allow it. This can stop runners that worked in beta 9, so read
+  [Upgrading](/blog/beta-10#upgrading) first.
+- **Tasks.** kinhin runs your own scripts on a schedule, with no forge involved.
+- **Linux.** The `kinhin` command line runs on Linux, arm64 and x86_64, with jobs in Docker. There is no Linux app yet,
+  and macOS jobs still need a Mac. WSL has not been tried, so reports from it are especially welcome.
+- **Seven forges.** Azure DevOps Services, Buildkite and Bitbucket Cloud join GitHub, Gitea, Forgejo and GitLab CE as
+  supported, each after running real jobs against the real service.
 
-- **Strict isolation by default.** Unless you choose otherwise, each runner VM or container gets one job and is cut off
-  from your Mac, your network and other jobs, and runners whose credentials could be reused for another job are refused.
-  Some of this changes existing setups, and the release notes will say exactly what.
-- **Tasks.** Cron jobs and one-off commands that kinhin runs for you with no forge in the loop, each in its own fresh VM,
-  container or sandbox.
-- **New ways to install and update:** Homebrew, npm, a CLI-only install, and `kinhin update`.
-- **A Linux preview.** The engine and CLI build on Linux, where jobs run in Docker. kinhin started as a Mac tool and the
-  Mac stays the focus. Linux is new ground and WSL has not been tried yet, so reports from either are especially welcome.
+## What comes next
 
-After beta 10 come mixed fleets on one pool, a nightly end-to-end run on a dedicated Mac, a release candidate with a long
-soak test, and then v0.1.0.
+Before v0.1.0: mixed fleets on one pool, a nightly end-to-end run on a dedicated Mac, and a release candidate with a long
+soak test. The [beta roadmap](/guide/beta-roadmap) has the detail.
+
+After that comes a bigger change in how kinhin is built. kinhin is written in Swift today, which ties it to the Mac. The
+plan is to move it to:
+
+- **A Rust core and CLI**, for speed: a faster `kinhin` command and daemon, and one engine that builds the same way on
+  macOS, Linux and Windows. The first step measures it before anything is ported.
+- **One Flutter app** for macOS, Linux and Windows, from one design, so the app is no longer Mac only.
+- **A small Swift helper** on the Mac, for what only Apple's APIs do, such as the Keychain.
+
+It will not be a rewrite you have to migrate to. Your `config.yaml`, state, tokens and images keep working, the commands,
+flags and output of `kinhin` stay the same, a running fleet survives the upgrade, and you can switch back to the Swift
+engine until it is removed. The new engine arrives as an opt-in beta next to the current one, one piece at a time, and
+becomes the default only once it has passed the same tests. Nothing about this changes beta 10: it is a plan, and no
+Rust or Flutter code ships yet.
 
 ## How it is built
 
 I build kinhin with AI agents. I decide what gets built, and I review and test the result; the agents type the code.
 That is why the checks carry so much weight: every change passes the build, thousands of unit tests, linting and docs
 checks, and the end-to-end suite runs real forges against real VMs and containers. It is also why "live-tested" and
-"unit-tested only" mean different things on this site.
+"unit-tested only" mean different things on this site, and why the move to Rust starts with contracts and tests, not
+code.
 
 ## Come talk
 
@@ -77,9 +90,9 @@ read and reply to threads right here on kinhin.dev.
 - **Questions:** ask in [Q&A](https://github.com/RabinApps/kinhin/discussions/categories/q-a), whether you run kinhin
   on macOS, Linux or WSL, and mark the answer that worked.
 - **Your fleet:** [Show and tell](https://github.com/RabinApps/kinhin/discussions/categories/show-and-tell) what you run
-  and on which Mac.
+  and on which machine.
 - **Building on kinhin:** [Developers](https://github.com/RabinApps/kinhin/discussions/categories/developers) is for
-  forges, the CLI and contributing.
+  forges, the CLI, contributing, and the Rust and Flutter work when it starts.
 - **Bugs:** [open an issue](https://github.com/RabinApps/kinhin/issues/new/choose), with `kinhin doctor --bundle`.
 - **Something private:** [contact me](/contact), or use the Chat button on any page.
 
