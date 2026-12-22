@@ -151,6 +151,8 @@ final class UICaptureTests: MainWindowTestCase {
         isolation.ownUserProbe = { false }
         // Fixed as the sandbox users are: the export shows a Mac without runsc, whatever the rendering Mac has.
         isolation.gvisorProbe = { false }
+        // Doctor's report of per-task users (the export shows it available).
+        isolation.ephemeralUserProbe = { true }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }

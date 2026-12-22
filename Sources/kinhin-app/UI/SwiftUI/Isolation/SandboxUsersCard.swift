@@ -41,7 +41,8 @@ struct SandboxUsersCard: View {
         }
     }
 
-    /// Read-only: whether doctor says this Mac can make a fresh macOS user for each task.
+    /// Read-only: whether doctor says this Mac can make a fresh macOS user for each task. Until doctor has reported
+    /// it, the row is a placeholder and says so, rather than claiming either answer.
     @ViewBuilder
     private var perTaskStatus: some View {
         if let available = model.ephemeralUsersAvailable {
@@ -54,6 +55,14 @@ struct SandboxUsersCard: View {
                             : "Doctor: this Mac can’t create per-task users.")
                 },
                 trailing: { available ? Chip("Available", tone: .ok) : Chip("Not available") })
+        } else {
+            InsetRow(
+                content: {
+                    RowLabel(
+                        "Ephemeral per-task users",
+                        detail: "Doctor has not checked this yet. Run kinhin doctor to see it.")
+                },
+                trailing: { Chip("Not checked") })
         }
     }
 

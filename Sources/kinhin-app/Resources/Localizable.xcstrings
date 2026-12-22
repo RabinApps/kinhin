@@ -18050,6 +18050,9 @@
     "Doctor: this Mac can’t create per-task users." : {
       "comment" : "RowLabel in SandboxUsersCard"
     },
+    "Doctor has not checked this yet. Run kinhin doctor to see it." : {
+      "comment" : "RowLabel detail in SandboxUsersCard, when doctor has not reported the per-task users"
+    },
     "Done" : {
       "comment" : "Button in MainTabsView",
       "localizations" : {
@@ -34801,6 +34804,9 @@
     },
     "Not available" : {
       "comment" : "Chip in SandboxUsersCard"
+    },
+    "Not checked" : {
+      "comment" : "Chip in SandboxUsersCard, when doctor has not reported the per-task users"
     },
     "not built" : {
       "comment" : "Container pool chip"
