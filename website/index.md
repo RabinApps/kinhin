@@ -40,6 +40,30 @@ setups:
       text: "**First time?** Softnet needs a one-time setup."
       link: /guide/quick-start
       linkText: Quick start
+  - name: Homebrew
+    sync: macos
+    lines:
+      - "$ brew install --cask rabinapps/tap/kinhin"
+      - "$ kinhin setup repair tart"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare && kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**On Linux,** the formula rabinapps/tap/kinhin-cli installs the command line."
+      link: /guide/install#homebrew
+      linkText: Homebrew install
+  - name: npx
+    sync: macos
+    lines:
+      - "$ npx kinhin"
+      - "$ kinhin setup repair tart"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare && kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**Command line only?** Add --cli-only, or install with npm i -g @kinhin/cli."
+      link: /guide/install#npx-and-npm
+      linkText: npx and npm
   - name: Linux
     lines:
       - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"

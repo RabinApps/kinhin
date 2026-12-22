@@ -16,7 +16,7 @@ function Line({ line }: { line: string }) {
 export function InstallTerminal({ setups, bold }: { setups: Setup[]; bold: (text: string) => ReactNode }) {
   const tabs = setups.map((s) => {
     const which = `setup-${s.name.toLowerCase()}`
-    return { which, label: s.name, id: `tab-${which}`, sync: s.name.toLowerCase() }
+    return { which, label: s.name, id: `tab-${which}`, sync: s.sync ?? s.name.toLowerCase() }
   })
   return (
     <div data-tabs>

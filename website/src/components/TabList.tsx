@@ -40,8 +40,8 @@ export function TabList({ tabs, label, remember, group }: { tabs: Tab[]; label: 
   useEffect(() => {
     if (!group) return
     const onPick = (e: Event) => {
-      const d = (e as CustomEvent<{ group: string; key: string }>).detail
-      if (d.group !== group) return
+      const d = (e as CustomEvent<{ group: string; key: string; from?: Element | null }>).detail
+      if (d.group !== group || d.from === ref.current) return
       const t = tabs.find((x) => (x.sync ?? x.which) === d.key)
       if (t) setWhich(t.which)
     }
@@ -55,7 +55,7 @@ export function TabList({ tabs, label, remember, group }: { tabs: Tab[]; label: 
       if (remember) localStorage.setItem(remember, w)
     } catch {}
     const t = tabs.find((x) => x.which === w)
-    if (group && t) window.dispatchEvent(new CustomEvent('kinhin:tabs', { detail: { group, key: t.sync ?? t.which } }))
+    if (group && t) window.dispatchEvent(new CustomEvent('kinhin:tabs', { detail: { group, key: t.sync ?? t.which, from: ref.current } }))
   }
 
   return (

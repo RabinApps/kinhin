@@ -168,6 +168,10 @@ const CURL = "$ curl -fsSL …/install.sh | bash";
 const SETUPS = [
   ["macOS", [CURL, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
     "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]"],
+  ["Homebrew", ["$ brew install --cask rabinapps/tap/kinhin", "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
+    "**On Linux,** the formula rabinapps/tap/kinhin-cli installs the command line. [Homebrew\u00a0install\u00a0→]"],
+  ["npx", ["$ npx kinhin", "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
+    "**Command line only?** Add --cli-only, or install with npm i -g @kinhin/cli. [npx\u00a0and\u00a0npm\u00a0→]"],
   ["Linux", [CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
     "**First time?** Linux needs Docker and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
   ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
@@ -184,7 +188,8 @@ function installTerminal(f, x, y, w, size, align = "CENTER", open = 0) {
 // The other tabs, open: a reference frame, not a page.
 function terminals(themeName) {
   const f = pageFrame(`Home / Terminal tabs / ${themeName}`, 1440, 400, { grid: false });
-  const ends = SETUPS.map((_, i) => installTerminal(f, 40 + i * 460, 40, 440, 14.5, "LEFT", i));
+  // Three to a row, so five tabs stay inside the frame.
+  const ends = SETUPS.map((_, i) => installTerminal(f, 40 + (i % 3) * 460, 40 + Math.floor(i / 3) * 360, 440, 14.5, "LEFT", i));
   f.resize(1440, Math.max(...ends) + 40); return f;
 }
 // Beside or above the isolation diagram: kicker, heading, what the diagram shows and a link. Returns the bottom edge.

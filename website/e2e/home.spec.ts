@@ -23,10 +23,10 @@ test.describe('home page', () => {
     await expect(page.locator('h1')).toBeVisible()
   })
 
-  test('the terminal has a tab for macOS, Linux and WSL, and opens on macOS', async ({ page }) => {
+  test('the terminal has a tab for macOS, Homebrew, npx, Linux and WSL, and opens on macOS', async ({ page }) => {
     await page.goto('/')
     const term = page.locator('.hero .terminal')
-    await expect(term.getByRole('tab')).toHaveText(['macOS', 'Linux', 'WSL'])
+    await expect(term.getByRole('tab')).toHaveText(['macOS', 'Homebrew', 'npx', 'Linux', 'WSL'])
     await expect(term.getByRole('tab', { name: 'macOS' })).toHaveAttribute('aria-selected', 'true')
     await expect(term.getByRole('tabpanel')).toHaveCount(1)
     await expect(page.locator('.install-note:visible')).toHaveCount(1)
@@ -56,7 +56,7 @@ test.describe('home page', () => {
     await hydrated(page)
     const tab = (name: string) => page.locator('.hero .terminal').getByRole('tab', { name })
     await tab('macOS').focus()
-    for (const [key, name] of [['ArrowRight', 'Linux'], ['ArrowRight', 'WSL'], ['ArrowRight', 'macOS'], ['ArrowLeft', 'WSL'], ['Home', 'macOS'], ['End', 'WSL']]) {
+    for (const [key, name] of [['ArrowRight', 'Homebrew'], ['ArrowRight', 'npx'], ['ArrowRight', 'Linux'], ['ArrowRight', 'WSL'], ['ArrowRight', 'macOS'], ['ArrowLeft', 'WSL'], ['Home', 'macOS'], ['End', 'WSL']]) {
       await page.keyboard.press(key)
       await expect(tab(name)).toBeFocused()
       await expect(tab(name)).toHaveAttribute('aria-selected', 'true')

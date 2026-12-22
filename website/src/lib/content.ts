@@ -19,6 +19,8 @@ export interface PageMeta {
 /** One tab of the install terminal. Each line starts with its prompt ("$ ", "> "), "# " for a comment or "✓ " for the result. */
 export interface Setup {
   name: string
+  /** The system this tab is for (`macos`, `linux` or `wsl`), when its name is another: the platform tabs follow it. Defaults to the name. */
+  sync?: string
   lines: string[]
   /** What the commands leave out, right under the terminal. */
   note?: { text: string; link: string; linkText: string }
