@@ -144,9 +144,11 @@ it at once instead of queueing it, and kinhin starts nothing. Set it up as descr
 
 - **Tested** (2026-12-18, Azure DevOps Services, apple/container): with a placeholder in the pool and `min_runners: 0`, a
   runner took a pipeline job in under 30 seconds, the job ran for over 4 minutes and succeeded, and the instance was
-  deleted when the engine stopped. In beta 2, one user ran smoke jobs with two concurrent VMs.
-- **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, the Docker runtime in that
-  test, and the rest of the [end-to-end suite](e2e-testing.md).
+  deleted when the engine stopped. On 2026-12-20, a passing and a failing job each ran in a fresh Tart macOS or Linux VM
+  under `isolation: strict`, with their telemetry, and were gone afterwards
+  ([what was tested](forges/azuredevops.md#what-has-been-tested)). In beta 2, one user ran smoke jobs with two concurrent VMs.
+- **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, Tart VMs under `isolation: shared`
+  since beta 2, the Docker runtime, and the rest of the [end-to-end suite](e2e-testing.md).
 
 ### Buildkite
 
@@ -170,9 +172,11 @@ with `agents: { queue: kinhin }`.
 - **Tested** (2026-12-18, Buildkite's free plan, one cluster with a self-hosted `kinhin` queue, apple/container,
   `isolation: strict`): scaled from zero, a job ran in a fresh container that was gone afterwards. A failing job was
   reported failed and the next one still ran. Result and run time reached [telemetry](telemetry.md), also for a job
-  shorter than the poll interval.
-- **Not tested:** Docker, Tart (macOS or Linux VMs) and `isolation: shared`. A hostile job that tries to
-  take another job with its agent's token has not been run either.
+  shorter than the poll interval. On 2026-12-20, the same tests passed on a Tart macOS VM (macOS 26.6) and a Tart Linux VM
+  (`ghcr.io/cirruslabs/ubuntu`) under `isolation: strict`
+  ([what was tested](forges/buildkite.md#what-has-been-tested)).
+- **Not tested:** Docker and `isolation: shared`. A hostile job that tries to take another job with its agent's token has
+  not been run either.
 - **Not available:** the host runtime, since an account covers a whole cluster ([why](security.md)).
 
 ### Bitbucket Pipelines

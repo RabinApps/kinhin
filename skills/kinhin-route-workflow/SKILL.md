@@ -6,7 +6,7 @@ description: Choose the right kinhin runtime for a workflow (macOS tart vs apple
 # Route a workflow to a runtime
 
 **Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS VMs under `strict`.
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`.
 
 ## Rules
 

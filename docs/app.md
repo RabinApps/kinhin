@@ -24,7 +24,7 @@ main window (and the ○ in your menu bar shows the number of live runner VMs).
 ### Supported forges and runtimes
 
 The beta supports GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. Gitea, Forgejo and GitLab CE are tested on every runtime;
-GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS VMs under `strict`
+GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`
 ([what was tested](forges.md#what-has-been-tested)).
 The list comes from one table in the code (`MaturityTable`).
 
