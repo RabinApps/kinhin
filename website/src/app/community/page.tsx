@@ -7,8 +7,8 @@ import { getManifest } from '../../lib/content'
 import { DOCS_VERSION, canonical, ogImage } from '../../lib/seo'
 
 /**
- * /community (design: "Community" frames in design/kinhin-site.fig). A card per GitHub Discussions category with its newest threads, listed from the build (scripts/content/discussions.ts); ideas and private
- * support are SupDesk, linked only; the General thread is embedded with giscus, which loads on visit because opening this
+ * /community (design: "Community" frames in design/kinhin-site.fig). A card per GitHub Discussions category with its newest threads, listed from the build (scripts/content/discussions.ts); ideas are SupDesk's
+ * feedback board, linked only, and private support is /contact; the General thread is embedded with giscus, which loads on visit because opening this
  * page is the reader's choice.
  */
 const title = 'Community'

@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from 'next'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
-import { community } from '../../community.config.ts'
 import { siteDescription, siteURL } from '../../site.config.ts'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { Search } from '../components/Search'
-import { SupportChat } from '../components/SupportChat'
 import { VersionBanner } from '../components/VersionBanner'
 import { getManifest } from '../lib/content'
 import './globals.css'
@@ -45,7 +43,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <Search />
-        {!m.snapshot && <SupportChat supdesk={community.supdesk} contactURL={community.supportURL || '/contact'} />}
       </body>
     </html>
   )

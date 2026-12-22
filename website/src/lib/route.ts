@@ -53,6 +53,9 @@ export const isBlogPost = (route: string): boolean => /^blog\/./.test(route.repl
 /** /community and its thread pages (/community/<number>): app pages with no markdown copy. */
 export const isCommunityPage = (pathname: string): boolean => /^\/community(\/\d+)?$/.test(pathname.replace(/\/+$/, ''))
 
+/** /contact, the one page that loads Cloudflare Turnstile (src/components/ContactForm.tsx). */
+export const isContactPage = (pathname: string): boolean => pathname.replace(/\/+$/, '') === '/contact'
+
 /** Pages that embed a GitHub Discussions thread with giscus: /community, its thread pages and each blog post (src/components/Giscus.tsx). */
 export const embedsGiscus = (pathname: string): boolean => {
   const p = pathname.replace(/\/+$/, '')

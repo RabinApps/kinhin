@@ -332,6 +332,35 @@ Test it yourself: `E2E_BASE_URL=https://dev.kinhin.dev E2E_EXPECT_ACCESS=1 CF_AC
 runs the whole browser suite through Access (the access spec checks that anonymous requests are refused). To exercise the Worker's own check
 locally: `npx wrangler dev --env dev --var ACCESS_TEAM_DOMAIN:team.example.com --var ACCESS_AUD:test` should answer 403 to every page.
 
+## The contact form
+
+`/contact` is the site's own form (`website/src/components/ContactForm.tsx`). Its server action
+(`website/src/app/contact/actions.ts`) runs in the Worker. It checks the fields, a honeypot, a per-IP rate limit and
+Cloudflare Turnstile, then sends the message to SupDesk's API (`website/src/lib/contact.ts`). SupDesk's API does no spam
+checking of its own and takes only server-side calls. The reader's browser talks to the site and to Turnstile, never to
+SupDesk. Release snapshots can't hold a server action, so their builds swap in `actions.snapshot.ts` (`website/next.config.ts`).
+
+One-time setup:
+
+1. **Turnstile:** in the Cloudflare dashboard, under Turnstile, add a widget in Managed mode for the hostnames `kinhin.dev`,
+   `dev.kinhin.dev` and `<subdomain>.workers.dev` (the pull-request previews). Store its site key, which is public, as the
+   repository **variable** `TURNSTILE_SITE_KEY`; the Docs workflow builds with it. Builds without it use Cloudflare's
+   always-pass test key, which no real secret accepts.
+2. **SupDesk:** in kinhin's SupDesk workspace, go to Settings → API keys and create an **integration** key with the `write`
+   scope. Keys expire (30, 90 or 365 days), so note when to rotate it. Use a separate test project's key for dev and
+   previews, so that they never open real threads.
+3. **Worker secrets**, for each Worker (`kinhin-site`, then `--env dev`, then `--env preview`):
+   ```sh
+   cd website
+   npx wrangler secret put SUPDESK_API_KEY [--env dev|preview]
+   npx wrangler secret put TURNSTILE_SECRET_KEY [--env dev|preview]
+   ```
+   Without them the form says it couldn't send, and the Worker logs `contact: SUPDESK_API_KEY or TURNSTILE_SECRET_KEY is
+   not set`. The rate limit is the `CONTACT_LIMIT` binding in `website/wrangler.jsonc`: 5 sends a minute per IP.
+
+Try it locally: copy `website/.dev.vars.example` to `website/.dev.vars`, fill in a test project's SupDesk key, then run
+`npm run cf:preview`. With `TURNSTILE_SECRET_KEY=2x0000000000000000000000000000000AA`, every check fails.
+
 ## Blog posts
 
 A post is `website/blog/<slug>.md` with a `title`, a `description` and one of these in its frontmatter:
