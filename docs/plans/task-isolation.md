@@ -326,3 +326,38 @@ calls started none. With the detach removed, the same run started them.
 Without the port: `getpwuid` needs a line in `/etc/passwd`, `xcodebuild` needs `-DVTDisableCoreDeviceLocator=YES`, and
 Swift's linker step writes to `/private/tmp/TemporaryDirectory.*`. `git` (https, ssh), `npm`, `swift build` and
 `swift test` behaved as before. `xcodebuild test` of a package failed now and then both with and without the detach.
+
+## 10. Phases 1 to 4 on `claude/isolation-followup-000610` (unverified on a real Mac)
+
+Status as of this branch. Nothing in this section has been run on a host, a VM or a real macOS user. Each item says
+what was tested and what was not.
+
+### Phase 1: a macOS user per strict task run (`b7c472bf`, `7ee6bc77`)
+
+- Built: `strict` tasks run as a macOS user made for that run (`_kinhinrun` plus 8 hex digits, uid 400 to 449), removed
+  after it. The root helper is reached through a sudoers rule that names fixed commands, one slot per run (50 slots).
+- Tested: unit tests against a fake system, covering the root checks (name pattern, uid range, home under `runs/`,
+  `SUDO_UID` against the manifest owner) and refusals. `visudo -cf` accepts the rule.
+- **Unverified:** real user creation and removal with `dscl`, `sudo` and `launchctl asuser` on a Mac; whether `pkill`
+  and the home removal clear a run's processes and files; crash leftovers (no sweep is built).
+- Known: the parallel suite flakes on `hdiutil` disk creation in the outside-runner tests; the same error appears on
+  the base commit, so it is not caused by this work.
+
+### Phase 2 (unverified)
+
+- Not verified here. Its claims stay in this plan until a run on a Mac or a Linux host shows them.
+
+### Phase 3: gVisor for strict Docker containers (`3ac2cd68`)
+
+- Built: `docker.runtime_sandbox: gvisor` adds `--runtime runsc` to strict Docker containers and refuses when `runsc`
+  is absent. Doctor shows a `sandbox` row, which checks only the binary.
+- Tested: unit tests of the config, the argument list and the refusal.
+- **Unverified on a Linux host with gVisor:** that dockerd accepts `runsc`; that the firewall helper's `nftables`
+  rules load under gVisor (gVisor's netstack is believed not to implement them); that the in-container probe then
+  refuses the container; that the kernel-surface checks read the same values under gVisor; that the stock runner images
+  run under gVisor.
+
+### Phase 4: srt on Linux (unverified)
+
+- Not verified here. The `srt` (sandbox-runtime) backend on Linux, and `srt` inside a Tart guest or under kinhin's
+  hardened container, have not been run. Those claims stay here until they are.
