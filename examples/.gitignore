@@ -17,3 +17,5 @@ xcuserdata/
 **/fastlane/screenshots/
 **/fastlane/metadata/android/*/images/
 **/fastlane/metadata/android/screenshots.html
+test-results/
+playwright-report/
