@@ -74,7 +74,7 @@ accounts:
 
 ::: warning Beta
 Gitea, Forgejo and GitLab CE have run real jobs on every runtime; GitHub Actions on Tart macOS VMs and
-apple/container. Azure Pipelines has run on Azure DevOps Services with apple/container and Tart macOS and Linux VMs;
+apple/container. Azure Pipelines has run on Azure DevOps Services with apple/container, Tart macOS and Linux VMs and Docker;
 to scale from zero it needs an [offline placeholder agent](/guide/forges#azure-pipelines) in the pool. Buildkite has run
 on apple/container and Tart macOS and Linux VMs under `isolation: strict`. Bitbucket Pipelines has run
 on Docker and apple/container with `isolation: shared`; the default, `strict`, serves it in Tart VMs

@@ -145,10 +145,11 @@ it at once instead of queueing it, and kinhin starts nothing. Set it up as descr
 - **Tested** (2026-12-18, Azure DevOps Services, apple/container): with a placeholder in the pool and `min_runners: 0`, a
   runner took a pipeline job in under 30 seconds, the job ran for over 4 minutes and succeeded, and the instance was
   deleted when the engine stopped. On 2026-12-20, a passing and a failing job each ran in a fresh Tart macOS or Linux VM
-  under `isolation: strict`, with their telemetry, and were gone afterwards
+  under `isolation: strict`, with their telemetry, and were gone afterwards. On 2026-12-21, a hostile job under `strict`
+  could not take the next job on apple/container or Tart macOS and Linux VMs, and a job ran on Docker under `shared`
   ([what was tested](forges/azuredevops.md#what-has-been-tested)). In beta 2, one user ran smoke jobs with two concurrent VMs.
 - **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, Tart VMs under `isolation: shared`
-  since beta 2, the Docker runtime, and the rest of the [end-to-end suite](e2e-testing.md).
+  since beta 2, Docker on a Linux host, and the rest of the [end-to-end suite](e2e-testing.md).
 
 ### Buildkite
 

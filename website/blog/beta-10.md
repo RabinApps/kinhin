@@ -167,7 +167,7 @@ This is what I ran against the three newly supported forges:
 
 | Forge | Runtime | Isolation | Not run yet |
 | --- | --- | --- | --- |
-| Azure DevOps Services | Apple `container` and Tart macOS and Linux VMs | `strict` (and `shared` on Apple `container`) | Docker, Azure DevOps Server, several Macs on one pool, real application builds |
+| Azure DevOps Services | Apple `container`, Tart macOS and Linux VMs, and Docker | `strict` (and `shared` on Apple `container` and Docker) | Docker on a Linux host, Azure DevOps Server, several Macs on one pool, real application builds |
 | Buildkite | Apple `container` and Tart macOS and Linux VMs | `strict` | Docker, `shared`, a hostile job that tries to take another job |
 | Bitbucket Cloud | Docker and Apple `container` | `shared` | VMs under `shared`, jobs directly on the Mac, a workspace-wide account |
 | Bitbucket Cloud | Tart macOS and Linux VMs and Apple `container` | `strict` | Two runners at once, a hostile job that attacks the runner on the Mac |
