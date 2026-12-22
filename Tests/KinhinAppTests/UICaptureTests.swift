@@ -153,6 +153,9 @@ final class UICaptureTests: MainWindowTestCase {
         isolation.gvisorProbe = { false }
         // Doctor's report of per-task users (the export shows it available).
         isolation.ephemeralUserProbe = { true }
+        // The sandbox engine's tools, fixed to the versions the export shows, so the rows do not depend on what this
+        // Mac has installed.
+        isolation.probe = { Self.sandboxEngineChecks }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }
@@ -192,6 +195,14 @@ final class UICaptureTests: MainWindowTestCase {
             runtime: tart
 
         """
+
+    /// The sandbox engine's checks, as the export shows them. sandbox-exec is needed on macOS and is not in the export.
+    private nonisolated static let sandboxEngineChecks: [SandboxRequirements.Check] = [
+        .init(name: "srt", ok: true, detail: "0.0.83"),
+        .init(name: "node", ok: true, detail: "v22.14.0"),
+        .init(name: "ripgrep", ok: true, detail: "14.1"),
+        .init(name: "sandbox-exec", ok: true, detail: "/usr/bin/sandbox-exec"),
+    ]
 
     /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
     private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
