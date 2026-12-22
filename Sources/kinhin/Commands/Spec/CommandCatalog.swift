@@ -434,7 +434,7 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "inspect",
                         command: .toolchains,
-                        summary: "Inspect every repo the projects: config selects for the toolchains it needs",
+                        summary: "Scan the repos the projects: config selects",
                         flags: [
                             jsonFlag,
                             .value("--project", "OWNER/NAME", "Show one repo's dependencies and recommendations"),

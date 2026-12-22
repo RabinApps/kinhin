@@ -44,6 +44,7 @@ IMAGES AND TOOLCHAINS:
     toolchains add <id[@version]>...        Add tools to an image and its running instances, no
                                             rebake
     toolchains detect [path]                Scan a checkout for the toolchains it needs
+    toolchains inspect                      Scan the repos the projects: config selects
     toolchains list-images                  Derived per-project images: size and last used
     toolchains prune                        Expire stale cache entries and unused derived images
     toolchains helper                       Print the per-job kinhin-toolchain helper script
