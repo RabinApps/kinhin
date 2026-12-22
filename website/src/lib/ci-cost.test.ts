@@ -9,7 +9,6 @@ import {
   peakArrivalsPerMinute,
   presetScenario,
   scenario,
-  selfHostedCost,
   SETTINGS,
   sizeRunners,
   sliderToMinutes,
@@ -29,8 +28,6 @@ const base: ScenarioInput = {
   peakFactor: 1.5,
   maxWaitProb: 0.1,
   maxMeanWait: 1,
-  machineMonthly: 75,
-  runnersPerMachine: 3,
 }
 
 // MARK: - Hosted cost
@@ -56,19 +53,16 @@ test('blacksmith cost is minutes times its list price for the closest runner', (
   close(blacksmith('macos-m2pro'), 80)
 })
 
-test('savings compare own machines with the cheaper hosted option', () => {
+test('best hosted option is GitHub or Blacksmith, whichever is cheaper', () => {
   const linux = scenario({ ...base })
   close(linux.hosted, 120)
   close(linux.blacksmith, 80)
   close(linux.bestHosted, 80)
-  assert.equal(linux.selfHosted, 75)
-  assert.equal(linux.savings, 5)
 
   const mac = scenario({ ...base, runner: 'macos' })
   close(mac.hosted, 620)
   close(mac.blacksmith, 800)
   close(mac.bestHosted, 620)
-  assert.equal(mac.savings, 545)
 })
 
 // MARK: - Peak arrivals
@@ -138,14 +132,7 @@ test('runner sizing returns zero runners for no load and null above the limit', 
   assert.equal(sizeRunners({ arrivalsPerMinute: 50000, durationMinutes: 10, maxWaitProb: 0.1, maxMeanWait: 1 }), null)
 })
 
-// MARK: - Machines and scenarios
-
-test('machines round up and runners per machine is at least 1', () => {
-  assert.deepEqual(selfHostedCost({ runners: 7, runnersPerMachine: 3, machineMonthly: 75 }), { machines: 3, monthly: 225 })
-  assert.deepEqual(selfHostedCost({ runners: 6, runnersPerMachine: 3, machineMonthly: 75 }), { machines: 2, monthly: 150 })
-  assert.deepEqual(selfHostedCost({ runners: 0, runnersPerMachine: 3, machineMonthly: 75 }), { machines: 0, monthly: 0 })
-  assert.deepEqual(selfHostedCost({ runners: 7, runnersPerMachine: 0, machineMonthly: 75 }), { machines: 7, monthly: 525 })
-})
+// MARK: - Scenarios
 
 test('scenarioFromForm clamps form inputs and flags invalid values', () => {
   const form = initialForm()
@@ -156,31 +143,8 @@ test('scenarioFromForm clamps form inputs and flags invalid values', () => {
   assert.equal(scenarioFromForm({ ...form, duration: '0' }).invalid, true)
 })
 
-test('each machine choice sets the cost and count for Mac minis or Linux computers', () => {
-  for (const id of ['macmini', 'linux'] as const) {
-    const machine = SETTINGS.machines[id]
-    const s = scenario({ ...base, minutes: 100000, machineMonthly: machine.monthly, runnersPerMachine: machine.runners })
-    assert.ok(s.sizing)
-    const expected = Math.ceil(s.sizing.runners / machine.runners)
-    assert.equal(s.machines, expected, id)
-    assert.equal(s.selfHosted, expected * machine.monthly, id)
-  }
-})
-
-test('hosted can be cheaper than own machines', () => {
-  const s = scenario({ ...base, minutes: 1000, runner: 'linux-4', machineMonthly: 75 })
-  close(s.hosted, 12)
-  close(s.blacksmith, 8)
-  assert.equal(s.bestHosted, 8)
-  assert.equal(s.machines, 1)
-  assert.equal(s.selfHosted, 75)
-  assert.equal(s.savings, -67)
-  assert.ok(s.savings < 0)
-})
-
 test('default simple scenario and presets are valid', () => {
   const d = SETTINGS.defaults
-  const m = SETTINGS.machines[d.machine]
   const simple = scenario({
     minutes: d.minutes,
     runner: SETTINGS.osRunners[d.os],
@@ -191,12 +155,9 @@ test('default simple scenario and presets are valid', () => {
     peakFactor: d.peakFactor,
     maxWaitProb: d.maxWaitProb / 100,
     maxMeanWait: d.maxMeanWait,
-    machineMonthly: m.monthly,
-    runnersPerMachine: m.runners,
   })
   assert.equal(simple.invalid, false)
   assert.ok(simple.sizing)
-  assert.ok(simple.savings !== undefined)
 
   for (const id of Object.keys(SETTINGS.presets) as (keyof typeof SETTINGS.presets)[]) {
     const s = presetScenario(id)
@@ -218,14 +179,10 @@ test('invalid inputs are flagged instead of returning zero runners with 100% sav
     const s = scenario({ ...base, ...bad })
     assert.equal(s.invalid, true, JSON.stringify(bad))
     assert.equal(s.sizing, null, JSON.stringify(bad))
-    assert.equal(s.machines, undefined, JSON.stringify(bad))
   }
   const empty = scenario({ ...base, minutes: 0, duration: 0 })
   assert.equal(empty.invalid, false)
   assert.equal(empty.sizing?.runners, 0)
-  assert.equal(empty.machines, 0)
-  assert.equal(empty.selfHosted, 0)
-  assert.equal(empty.savings, 0)
 })
 
 // MARK: - Slider

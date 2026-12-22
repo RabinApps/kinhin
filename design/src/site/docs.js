@@ -41,7 +41,7 @@ function article(f, x, y, w, mobile, badge) {
   mono(c, "TIP", 22, 16, { size: 11.5, color: K.a1, weight: 500, ls: 10 });
   text(c, "One fleet can serve several forges at once. Start with one; you can add more later.", 22, 38, { size: 14.5, color: K.tx, lh: 22, w: w - 44 }); yy += ch + 32;
   text(f, "Install (one line)", x, yy, { size: 28, weight: 700, ls: -2 }); yy += 48;
-  const cb = codeBlock(f, x, yy, w, (mobile ? [["curl -fsSL …/install.sh | bash", "#EAEEF6"]] : [["curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/\\", "#EAEEF6"], ["  install.sh | bash", "#EAEEF6"]]), { name: "Code" });
+  const cb = codeBlock(f, x, yy, w, (mobile ? [["curl -fsSL …/install.sh | bash", "#EAEEF6"]] : [["curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/\\", "#EAEEF6"], ["  install.sh | bash", "#EAEEF6"]]), { name: "Code", tabs: ["Script", "Homebrew", "npx"], open: 0 });
   yy += cb.height + 32;
   text(f, "Pick your forge", x, yy, { size: 28, weight: 700, ls: -2 }); yy += 48;
   const rows = [["Forge", "Scope", "Store it with"], ["GitHub Actions", "owner/name or org", "kinhin auth set"], ["Gitea", "owner/name + instance", "kinhin auth set --gitea"], ["GitLab CE", "group/project + instance", "kinhin auth set --gitlab"]];

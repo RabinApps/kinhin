@@ -54,6 +54,7 @@ const PAGES = [
   ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
   ["calculator.js", 'desktop("dark")', "dark", "Calculator / Desktop / dark", 1440],
   ["calculator.js", 'desktop("light")', "light", "Calculator / Desktop / light", 1440],
+  ["calculator.js", 'desktopCustomise("dark")', "dark", "Calculator / Customise / Desktop / dark", 1440],
   ["calculator.js", 'tablet("dark")', "dark", "Calculator / Tablet / dark", 768],
   ["calculator.js", 'mobile("dark")', "dark", "Calculator / Mobile / dark", 390],
   ["og.js", 'og("dark")', "dark", "Open Graph / dark", 1200],
