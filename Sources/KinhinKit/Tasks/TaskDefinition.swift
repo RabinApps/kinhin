@@ -63,6 +63,9 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
     public var network: [String]
     /// Folders and files a sandboxed task may read besides its run directory and tools, absolute or `~/…`.
     public var allowRead: [String]
+    /// Whether a sandboxed task's HTTPS is decrypted by the sandbox's proxy, which then refuses a request that names
+    /// another host than the one it is sent to. Off unless the task asks: programs that pin certificates stop working.
+    public var inspectTLS: Bool
     /// Paths (globs) relative to the task's working directory, copied out of the instance after the run.
     public var artifacts: [String]
     /// Alert on a failed or missed run.
@@ -78,10 +81,12 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         image: String? = nil, isolation: TaskIsolation = .strict, timeout: TimeInterval = defaultTimeout,
         retries: Int = 0, concurrency: TaskConcurrency = .forbid, missed: TaskMissedPolicy = .skip,
         env: [String: String] = [:], secrets: [String: TaskSecret] = [:], network: [String] = [],
-        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = []
+        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = [],
+        inspectTLS: Bool = false
     ) {
         self.profile = profile
         self.allowRead = allowRead
+        self.inspectTLS = inspectTLS
         self.name = name
         self.run = run
         self.schedule = schedule

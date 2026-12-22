@@ -71,10 +71,16 @@ public struct DockerRuntime: Runtime {
     var cacheLayers: ToolchainCacheLayers?
 
     /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
-    var isMacOSHost = HostPlatform.hasMacRuntimes
+    var isMacOSHost = HostOS.current == .macOS
+
+    /// Gives a container that did not ask for `strict` the settings of one (dropped capabilities, the firewall), on a
+    /// Mac too. Only for a `shared` task: its user accepted the shared kernel, and nothing else is loosened.
+    var hardensSharedTask = false
 
     /// Why this runtime starts no `strict` container; nil when it can.
-    var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }
+    var strictRefusal: StrictRefusal? {
+        hardensSharedTask ? nil : StrictRefusal.docker(isMacOSHost: isMacOSHost)
+    }
 
     /// This host's addresses, which a `strict` container must not reach (tests inject).
     var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
@@ -105,7 +111,9 @@ public struct DockerRuntime: Runtime {
         guard exists(resolved) else {
             return .missing(
                 tool: "docker",
-                fix: "install Docker Desktop (or colima: brew install colima && colima start)"
+                fix: isMacOSHost
+                    ? "install Docker Desktop (or colima: brew install colima && colima start)"
+                    : "kinhin setup repair docker"
             )
         }
         // The CLI exists; require the daemon to answer (every command fails
@@ -115,10 +123,21 @@ public struct DockerRuntime: Runtime {
             if info.succeeded, !info.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return .ready
             }
+            if !isMacOSHost, LinuxDockerHost.isAccessDenied(info) {
+                return .broken(
+                    "Docker refuses this user — run `kinhin setup repair docker`, then log out of every session and back in"
+                )
+            }
         } catch {
             Log.warn("docker", "daemon probe failed: \(error.localizedDescription)")
         }
-        return .broken("the Docker daemon is not reachable — start Docker Desktop (or: colima start)")
+        guard !isMacOSHost else {
+            return .broken("the Docker daemon is not reachable — start Docker Desktop (or: colima start)")
+        }
+        if await LinuxDockerHost.isPodmanRemembered(shell: shell, binary: resolved) {
+            return .broken("the docker command here is Podman's stand-in, which kinhin does not support")
+        }
+        return .broken("the Docker daemon is not reachable — start it with: sudo systemctl start docker")
     }
 
     // MARK: - Lifecycle (the shared container CLI)

@@ -27,7 +27,9 @@ enum TaskSecretFiles {
             let lock = run.appendingPathComponent(ownerLockName)
             let secrets = run.appendingPathComponent(directoryName, isDirectory: true)
             if fileManager.fileExists(atPath: lock.path), FileLock.isHeld(lock) { continue }
-            SandboxReaper(directory: SandboxTaskDirectory(root: run)).reap()
+            let directory = SandboxTaskDirectory(root: run)
+            SandboxReaper(directory: directory).reap()
+            directory.removeSockets()
             if fileManager.fileExists(atPath: secrets.path) { remove(secrets) }
         }
     }

@@ -36,7 +36,8 @@ public enum BenchmarkError: LocalizedError, CategorizedError {
         case .runtimeUnavailable(let runtime, let why):
             return "the \(runtime.rawValue) runtime is not ready: \(why)"
         case .imageMissing(let runtime, let image):
-            return "image '\(image)' is not on this Mac for \(runtime.rawValue); run `kinhin image prepare` first"
+            return
+                "image '\(image)' is not on this \(HostPlatform.noun) for \(runtime.rawValue); run `kinhin image prepare` first"
         case .insufficientDisk(let needed, let free):
             return "a benchmark needs about \(needed) GB free disk, but only \(free) GB is free"
         case .nothingToRun(let why):

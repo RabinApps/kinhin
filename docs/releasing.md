@@ -84,8 +84,8 @@ scripts/check.sh
 
 #    And every live attack on the isolation tiers must run and fail. CI cannot: it needs guests. See the script's header
 #    for what to have installed and the images to name; a skipped attack fails the run.
-KINHIN_HOSTILE_GUEST_IMAGE=ubuntu:24.04 KINHIN_HOSTILE_TART_IMAGE=<macOS VM> \
-  KINHIN_HOSTILE_TART_LINUX_IMAGE=<Linux VM> scripts/hostile.sh
+KINHIN_HOSTILE_GUEST_IMAGE=ubuntu:24.04 KINHIN_HOSTILE_DOCKER_IMAGE=ubuntu:24.04 \
+  KINHIN_HOSTILE_TART_IMAGE=<macOS VM> KINHIN_HOSTILE_TART_LINUX_IMAGE=<Linux VM> scripts/hostile.sh
 
 # 3. Build, sign, notarize, verify, package
 scripts/release.sh <version>
@@ -110,7 +110,8 @@ git push origin v<version>
 The tag triggers `.github/workflows/release.yml`, which builds the Linux archives on Linux runners, runs the tests,
 stamps the version and public key from the tag, requires the signing secrets, rebuilds, and runs **the same
 `scripts/release-artifacts.sh`** your local run executed — so a checkout release and a tag publish cannot drift apart.
-It then uploads the files to a GitHub Release, with the version's CHANGELOG section as its notes. The workflow
+It then uploads the files to a GitHub Release, with the version's CHANGELOG section as its notes, and deletes the
+workflow artifacts that carried the Linux archives between its jobs (the release has them now). The workflow
 runs in the protected `release` environment, so secrets are only reachable after a reviewer approves.
 It needs a runner labelled `kinhin-xcode` (a Tart pool on a kinhin fleet).
 

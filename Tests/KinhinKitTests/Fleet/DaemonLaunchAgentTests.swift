@@ -80,6 +80,43 @@ final class DaemonLaunchAgentTests: XCTestCase {
         }
     }
 
+    /// `launchctl print` lists the agent's variables, and the error reaches the terminal and MCP clients.
+    func testAFailedStartDoesNotRepeatTheAgentsEnvironment() async {
+        let shell = FakeShell()
+        let status = """
+            gui/501/com.kinhin.daemon = {
+            \tstate = spawn scheduled
+            \tprogram = /Applications/kinhin.app/Contents/Resources/bin/kinhin
+            \tenvironment = {
+            \t\tOTEL_EXPORTER_OTLP_HEADERS => x-honeycomb-team=DECOY-SECRET
+            \t}
+            \tlast exit code = 78: EX_CONFIG
+            }
+            """
+        shell.scriptedResponses = [
+            ScriptedResponse(whenContains: "print", ShellResult(exitCode: 0, stdout: status, stderr: ""))
+        ]
+        do {
+            _ = try await Daemon.loadAgent(shell: shell)
+            XCTFail("the agent is not running")
+        } catch {
+            XCTAssertEqual(
+                error as? Daemon.DaemonError,
+                .agentStartFailed("state = spawn scheduled, last exit code = 78: EX_CONFIG"))
+        }
+    }
+
+    func testABinaryOnAReadOnlyVolumeIsRefused() throws {
+        let image = "/Volumes/kinhin 1.0/kinhin.app/Contents/Resources/bin/kinhin"
+        let refusal = try XCTUnwrap(Daemon.installRefusal(binary: image, isReadOnlyVolume: { _ in true }))
+        XCTAssertTrue(refusal.contains(image), refusal)
+        XCTAssertNil(Daemon.installRefusal(binary: "/Applications/kinhin.app/x", isReadOnlyVolume: { _ in false }))
+    }
+
+    func testAWritableVolumeIsNotRefused() {
+        XCTAssertNil(Daemon.installRefusal(binary: NSTemporaryDirectory()))
+    }
+
     func testLaunchAgentHealthRequiresRunningStateAndZeroLastExitCode() {
         XCTAssertTrue(Daemon.launchAgentStatusIsHealthy("state = running\nlast exit code = 0"))
         XCTAssertFalse(Daemon.launchAgentStatusIsHealthy("state = waiting\nlast exit code = 0"))

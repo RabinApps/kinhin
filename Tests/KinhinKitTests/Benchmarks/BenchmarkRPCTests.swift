@@ -15,7 +15,7 @@ final class BenchmarkRPCTests: XCTestCase {
     }
 
     private func handle(_ request: RPCRequest, registry: BenchmarkRegistry) async -> RPCResponse {
-        await Daemon.handle(request, engineRef: Daemon.EngineRef(makeEngine()), benchmarks: registry)
+        await Daemon.handle(request, engineRef: Daemon.EngineRef(makeEngine()), benchmarks: registry, host: .macOS())
     }
 
     func testStartAnswersWithARunIDAndStatusFollowsIt() async throws {

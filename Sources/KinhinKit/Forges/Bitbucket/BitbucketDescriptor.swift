@@ -61,6 +61,7 @@ struct BitbucketDescriptor: ForgeDescriptor {
         return try await BitbucketForge.make(
             credentials: BitbucketCredentials(token: build.token, scope: account.scope),
             labels: account.labels ?? [],
+            poolLabels: build.poolLabels,
             account: account.name
         )
     }

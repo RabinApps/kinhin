@@ -1,5 +1,5 @@
 import { desktopOnly, expect, test } from './support/fixtures'
-import { hasSnapshot, manifest, pages, versions } from './support/site'
+import { hasSnapshot, manifest, pages, staticRoutes, versions } from './support/site'
 
 /**
  * SEO fundamentals, and sitemap continuity with the VitePress site this one replaced. Desktop only: nothing here
@@ -11,6 +11,10 @@ const ORIGIN = 'https://kinhin.dev'
 const newUrl = (route: string) => `${ORIGIN}/${route}`
 
 /** What the VitePress sitemap listed (cleanUrls off, hostname https://kinhin.dev, no lastmod): index pages end in `/`, the rest in `.html`. */
+/** App routes that are not content pages, so they are not in the manifest: the sitemap lists them too. */
+// A page per GitHub Discussions thread the build read is in the sitemap too.
+const THREAD_ROUTES = Object.values(manifest.community?.threads ?? {}).flat().map((t) => `community/${t.number}`)
+
 const oldVitePressUrl = (route: string): string =>
   route === '' ? `${ORIGIN}/` : route === 'blog' ? `${ORIGIN}/blog/` : route === 'guide/forges/overview' ? `${ORIGIN}/guide/forges/` : `${ORIGIN}/${route}.html`
 
@@ -23,17 +27,22 @@ test.describe('sitemap', () => {
     expect(xml).toContain('<urlset')
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     expect(new Set(locs).size, 'no duplicates').toBe(locs.length)
-    expect([...locs].sort()).toEqual(pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))).sort())
+    const expected = [
+      ...pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))),
+      ...staticRoutes.map((route) => newUrl(route)),
+      ...THREAD_ROUTES.map((route) => newUrl(route)),
+    ]
+    expect([...locs].sort()).toEqual(expected.sort())
     for (const tag of ['lastmod', 'changefreq', 'priority']) expect(xml, `like VitePress: no <${tag}>`).not.toContain(`<${tag}>`)
     // Exactly one <url> per <loc>.
     expect((xml.match(/<url>/g) ?? []).length).toBe(locs.length)
   })
 
-  test('covers every page the VitePress sitemap covered (same count, every old URL maps to a listed page)', async ({ request }) => {
+  test('covers every page the VitePress sitemap covered (same count plus the app routes, every old URL maps to a listed page)', async ({ request }) => {
     const xml = await (await request.get('/sitemap.xml')).text()
     const listed = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]))
     const old = pages.map((p) => oldVitePressUrl(p.route))
-    expect(listed.size).toBe(old.length)
+    expect(listed.size).toBe(old.length + staticRoutes.length + THREAD_ROUTES.length)
     for (const url of old) {
       const path = new URL(url).pathname
       const res = await request.get(path, { maxRedirects: 0 })
@@ -45,6 +54,12 @@ test.describe('sitemap', () => {
       const target = new URL(res.headers().location, ORIGIN)
       expect(listed.has(`${ORIGIN}${target.pathname}`), `${url} → ${target.pathname} is in the sitemap`).toBe(true)
     }
+  })
+
+  test('lists the calculator page', async ({ request }) => {
+    const xml = await (await request.get('/sitemap.xml')).text()
+    expect(xml).toContain(`<loc>${newUrl('calculator')}</loc>`)
+    expect((xml.match(/<loc>https:\/\/kinhin\.dev\/calculator<\/loc>/g) ?? []).length).toBe(1)
   })
 
   test('every listed URL answers 200 itself (no redirects, no errors)', async ({ request }) => {
@@ -65,7 +80,9 @@ test.describe('sitemap', () => {
 
 test.describe('on-page SEO, every page', () => {
   const titles = new Map<string, string>()
-  for (const p of pages) {
+  const seoPages: { route: string; date?: string }[] = [...pages, ...staticRoutes.map((route) => ({ route }))]
+  for (const p of seoPages) {
+    const isDoc = pages.some((x) => x.route === p.route)
     test(`${p.route || 'home'}: title, description, canonical, social cards, structured data, headings`, async ({ page }) => {
       await page.goto(p.route === '' ? '/' : `/${p.route}`)
       const meta = (sel: string) => page.locator(sel).first().getAttribute('content')
@@ -111,6 +128,9 @@ test.describe('on-page SEO, every page', () => {
       const types = ld.map((x) => x['@type'])
       if (p.route === '') {
         expect(types).toEqual(expect.arrayContaining(['WebSite', 'SoftwareApplication']))
+      } else if (!isDoc) {
+        // Static app pages such as the calculator are not docs articles and carry no article or breadcrumb schema.
+        expect(types).toEqual([])
       } else {
         const post = /^blog\/.+/.test(p.route)
         expect(types).toContain(post ? 'BlogPosting' : 'TechArticle')
@@ -118,7 +138,8 @@ test.describe('on-page SEO, every page', () => {
         const crumbs = ld.find((x) => x['@type'] === 'BreadcrumbList').itemListElement
         expect(crumbs.at(-1).item.replace(/\/$/, '')).toBe(canonical.replace(/\/$/, ''))
         expect(crumbs[0].item).toBe(`${ORIGIN}/`)
-        if (post) expect(ld.find((x) => x['@type'] === 'BlogPosting').datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        // A preview also builds posts still waiting on their release, which have no date yet.
+        if (post && p.date) expect(ld.find((x) => x['@type'] === 'BlogPosting').datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       }
 
       // One h1, and the outline never skips a level.

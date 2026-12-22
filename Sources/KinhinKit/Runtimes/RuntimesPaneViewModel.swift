@@ -67,6 +67,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
     public static func load(
         configYAML: String,
         host: HostResources,
+        hostOS: HostOS = HostOS.current,
         reserve: KinhinConfig.Reserve,
         loadHealth: Bool = false,
         tartHealth: (@Sendable () async -> RuntimeHealth)? = nil,
@@ -75,9 +76,10 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         shell: ShellRunning = Shell()
     ) async -> RuntimesPaneViewModel {
         var vm = RuntimesPaneViewModel()
+        let facts = HostFacts(resources: host, os: hostOS)
         let parsed: KinhinConfig
         do {
-            parsed = try ConfigLoader.parse(configYAML)
+            parsed = try ConfigLoader.parse(configYAML, host: facts)
         } catch {
             Log.warn("runtimes", "config could not be parsed for the pane: \(error.localizedDescription)")
             return vm
@@ -87,7 +89,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         vm.dockerConfigured = parsed.activeDocker != nil
         let routing: KinhinConfig.RuntimeConfig?
         do {
-            routing = try RuntimesConfigEditor.parsed(from: configYAML)
+            routing = try RuntimesConfigEditor.parsed(from: configYAML, host: facts)
         } catch {
             Log.warn("runtimes", "routing section could not be read: \(error.localizedDescription)")
             routing = nil

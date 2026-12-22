@@ -8,19 +8,21 @@ description: Install kinhin and its prerequisites (Tart) on an Apple Silicon Mac
 kinhin turns an Apple Silicon Mac into an autoscaling pool of ephemeral self-hosted CI runners: one fresh VM or
 container per job, deleted afterwards. This skill covers install and first run.
 
-**Beta status (tell the user):** GitHub, Gitea, Forgejo and GitLab CE are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure DevOps and Bitbucket are experimental (not tested by the project). Findings are welcome as GitHub issues ("Forge report").
+**Beta status (tell the user):** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps on apple/container, Tart macOS and Linux VMs and Docker; Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`. Findings are welcome as GitHub issues ("Forge report").
 
 ## Requirements
 
-- Apple Silicon and macOS 15 or newer (Intel is unsupported).
+- Apple Silicon (Intel is unsupported) and macOS 26 or newer, which Tart and Apple container need. kinhin itself runs on
+  macOS 15, where Linux jobs can run in Docker with `isolation: shared`.
 - About 60 GB free disk and at least 16 GB RAM. An 8 GB Mac should use Linux containers only.
 - A forge token (see the `kinhin-configure` skill).
-- Tart, for macOS VMs.
+- Tart, for macOS VMs, and Softnet, which the default `isolation: strict` needs for every Tart VM.
 
-Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 15 or newer.
+Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 26 or newer
+(15 is enough for Linux jobs in Docker).
 
-## 1. Install Tart
+## 1. Install Tart and Softnet
 
 ```bash
 kinhin setup repair tart
@@ -29,6 +31,22 @@ kinhin setup repair tart
 (The `kinhin` CLI comes from step 2, so install kinhin first if the command is missing.) If `kinhin doctor` later
 reports `tart: INSTALLED BUT KILLED ON LAUNCH`, the bottle is un-notarized; `kinhin doctor` prints the exact rollback
 commands, and the manual brew equivalents are in `docs/install.md#installing-tart`.
+
+Softnet keeps a job's VM away from the user's network. Under the default `isolation: strict` no Tart VM starts without it.
+Homebrew installs it along with Tart; this does nothing if it is already there:
+
+```bash
+brew install openai/tools/softnet
+```
+
+It also needs a one-time setup as root. Do not run this yourself: give the user the line to run in their own terminal, and
+wait until they say it is done. It has to be repeated after `brew upgrade softnet`.
+
+```bash
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
+```
+
+`kinhin doctor` says whether Softnet is missing, too old or not set up. Details: `docs/install.md#installing-softnet`.
 
 ## 2. Install kinhin
 
@@ -43,16 +61,18 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
   `~/.local/bin`. Overrides: `REPO`, `INSTALL_DIR`, `BIN_DIR`.
 - Old or locally built copies may need `xattr -cr /Applications/kinhin.app`. Official releases are notarized.
 
-### Other routes (from the next release)
+### Other routes (v0.0.1-beta-10 and later)
 
-No release up to v0.0.1-beta-9 has these. Until one does, use the command above.
+No release up to v0.0.1-beta-9 has these. If the installed version is older, use the command above.
 
 - CLI only: `... | bash -s -- --cli-only`, or `npx kinhin --cli-only`.
 - `npx kinhin` (app and CLI), `npm i -g @kinhin/cli` (CLI owned by npm).
 - Homebrew: `brew trust rabinapps/tap`, then `brew install --cask rabinapps/tap/kinhin` (app and CLI) or
   `brew install rabinapps/tap/kinhin-cli` (CLI).
-- Linux (preview, CLI only, jobs in Docker): the same install command. It needs glibc 2.35+, libstdc++, libcurl4,
-  zlib, curl and OpenSSL 3.
+- Linux (CLI only, jobs in Docker): the same install command. It needs glibc 2.35+, libstdc++, libcurl4,
+  zlib, curl and OpenSSL 3. Installing kinhin never installs Docker. The optional `kinhin setup repair docker` installs
+  it on Ubuntu with `sudo`, so the user should run it in their own terminal. Show them the commands it prints and get
+  their yes before you ever pass `--yes`.
 
 Use one route per machine; the installer refuses to replace a copy that Homebrew or npm owns.
 It also refuses to quit a running app that may be running the fleet; have the user quit it when idle, and do not pass
@@ -81,9 +101,10 @@ Run these in order, stopping to fix any failure before the next step:
 2. Edit `accounts:` and `labels` (use the `kinhin-configure` skill), then `kinhin config validate`.
 3. `kinhin auth set` stores the token in the Keychain. Never put tokens in the config or on the command line if you
    can avoid it. `--token-stdin` reads it from stdin; `--token X` still works but prints a warning.
-4. `kinhin doctor` checks Tart, disk, the token and the capacity cap.
+4. `kinhin doctor` checks Tart, Softnet, disk, the token and the capacity cap.
 5. `kinhin image prepare` builds the base image. It runs once, is slow and uses roughly 40 to 60 GB.
-6. `kinhin start` runs in the foreground. `kinhin daemon install` installs a LaunchAgent that survives reboots.
+6. `kinhin start` runs in the foreground when no daemon is running. `kinhin daemon install` installs a LaunchAgent that
+   survives reboots.
 7. Trigger a workflow with `runs-on: [self-hosted, macos, arm64]` and watch with `kinhin watch` or `kinhin status`.
 
 ## Second Mac with the same setup
@@ -91,7 +112,7 @@ Run these in order, stopping to fix any failure before the next step:
 On the Mac that already works: `kinhin config export kinhin-config.yaml`. On the new Mac, after installing:
 `kinhin config import kinhin-config.yaml`, then store each token it lists with `kinhin auth set --account NAME`, then
 `kinhin setup status` for the images to prepare. Tokens and images are never copied. Over SSH in one step:
-`kinhin config export | ssh other-mac kinhin config import - --yes` (ask before `--yes` replaces an existing config).
+`kinhin config export | ssh other-host kinhin config import - --yes` (ask before `--yes` replaces an existing config).
 
 ## Rented or remote Mac
 

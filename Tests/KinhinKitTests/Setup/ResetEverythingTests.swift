@@ -93,7 +93,7 @@ final class ResetEverythingTests: XCTestCase {
         try saveTokens()
         let plan = try await ResetEverything.plan(
             scope: .config, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { true })
+            isDaemonAlive: { true }, host: .macOS())
         XCTAssertEqual(plan.scope, .config)
         XCTAssertEqual(plan.configFiles, [configURL, configURL.appendingPathExtension("bak")])
         XCTAssertEqual(plan.keychainAccounts, ["gitea-pat", "github-pat", "github-pat:work"], "sorted")
@@ -106,20 +106,20 @@ final class ResetEverythingTests: XCTestCase {
     func testMissingConfigIsNotBrokenButUnreadableOneIs() async throws {
         try FileManager.default.removeItem(at: configURL)
         let missing = try await ResetEverything.plan(
-            scope: .config, configURL: configURL, supportRoot: supportRoot)
+            scope: .config, configURL: configURL, supportRoot: supportRoot, host: .macOS())
         XCTAssertFalse(missing.configBroken, "no config yet is the normal first-run state")
         XCTAssertFalse(missing.configFiles.contains(configURL))
 
         try "accounts: [oops".write(to: configURL, atomically: true, encoding: .utf8)
         let broken = try await ResetEverything.plan(
-            scope: .config, configURL: configURL, supportRoot: supportRoot)
+            scope: .config, configURL: configURL, supportRoot: supportRoot, host: .macOS())
         XCTAssertTrue(broken.configBroken, "bad YAML is flagged so the plan can say image names are guesses")
     }
 
     func testDaemonScopePlansStopAndUninstallOnly() async throws {
         let plan = try await ResetEverything.plan(
             scope: .daemon, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { true })
+            isDaemonAlive: { true }, host: .macOS())
         XCTAssertTrue(plan.daemonAlive)
         XCTAssertNil(plan.cleanup)
         XCTAssertTrue(plan.configFiles.isEmpty, "the daemon scope keeps the config")
@@ -132,7 +132,7 @@ final class ResetEverythingTests: XCTestCase {
         let tart = makeTart()
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { false }, tart: tart)
+            isDaemonAlive: { false }, tart: tart, host: .macOS())
         let cleanup = try XCTUnwrap(plan.cleanup)
         XCTAssertEqual(cleanup.vms, ["kinhin-1"], "only kinhin's runner VMs, never a foreign one")
         XCTAssertEqual(cleanup.scratchVMs, ["kinhin-prepare-tmp-7"])
@@ -147,7 +147,7 @@ final class ResetEverythingTests: XCTestCase {
         try saveTokens()
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { true }, tart: makeTart())
+            isDaemonAlive: { true }, tart: makeTart(), host: .macOS())
         let text = plan.describe()
         XCTAssertTrue(text.contains("kinhin reset — Everything"), text)
         XCTAssertTrue(text.contains("stop the fleet"), text)
@@ -156,14 +156,26 @@ final class ResetEverythingTests: XCTestCase {
         XCTAssertTrue(text.contains("xcode-base"), text)
         XCTAssertTrue(text.contains("toolchain cache"), text)
         XCTAssertTrue(text.contains("3 keychain token(s)"), text)
+        XCTAssertTrue(text.contains("_kinhinsb*"), text)
         XCTAssertTrue(text.contains("this cannot be undone"), text)
 
         let configPlan = try await ResetEverything.plan(
-            scope: .config, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true })
+            scope: .config, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true }, host: .macOS())
         let configText = configPlan.describe()
         XCTAssertTrue(configText.contains("Config & credentials"), configText)
         XCTAssertTrue(configText.contains("are kept"), configText)
         XCTAssertTrue(configText.contains("the running daemon keeps serving"), configText)
+    }
+
+    func testSandboxScopeDescribeNamesTheRealUsersAndWhatIsKept() throws {
+        let plan = ResetPlan(scope: .sandbox, supportRoot: supportRoot)
+        let text = plan.describe()
+        XCTAssertTrue(text.contains("remove the kinhin sandbox users (_kinhinsb*) and their home directories"), text)
+        XCTAssertTrue(text.contains("are kept"), text)
+        XCTAssertFalse(text.contains("kinhin-sandbox-*"), text)
+        XCTAssertTrue(ResetScope.sandbox.summary.contains("_kinhinsb*"), ResetScope.sandbox.summary)
+        XCTAssertTrue(ResetScope.all.summary.contains("sandbox users"), ResetScope.all.summary)
+        XCTAssertFalse(ResetScope.sandbox.summary.contains("kinhin-sandbox-*"), ResetScope.sandbox.summary)
     }
 
     // MARK: - Execution
@@ -172,7 +184,8 @@ final class ResetEverythingTests: XCTestCase {
     /// the test process (fleet stop, LaunchAgent removal, support dirs).
     private func executeHermetically(
         _ plan: ResetPlan, tart: (any TartControlling)? = nil,
-        uninstallCalls: inout Int, stopCalls: inout Int
+        uninstallCalls: inout Int, stopCalls: inout Int,
+        sandboxUninstall: (@Sendable () async throws -> String)? = { "no sandbox users installed" }
     ) async throws -> ResetReport {
         let uninstall = Locked(0)
         let stop = Locked(0)
@@ -180,18 +193,39 @@ final class ResetEverythingTests: XCTestCase {
             plan, tart: tart, shell: FakeShell(),
             stopFleet: { stop.withLock { $0 += 1 } },
             uninstallDaemon: { uninstall.withLock { $0 += 1 } },
-            ensureDirs: {})
+            ensureDirs: {}, sandboxUninstall: sandboxUninstall)
         uninstallCalls = uninstall.withLock { $0 }
         stopCalls = stop.withLock { $0 }
         return report
     }
+
+    #if os(macOS)
+        func testSandboxRemovalIsReportedWhenItSucceedsOrFails() async throws {
+            let plan = ResetPlan(scope: .sandbox, supportRoot: supportRoot)
+            var uninstallCalls = 0, stopCalls = 0
+            let ok = try await executeHermetically(
+                plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls,
+                sandboxUninstall: { "removed the sandbox users" })
+            XCTAssertTrue(ok.completed.contains("removed the sandbox users"), "\(ok.completed)")
+            XCTAssertTrue(ok.isComplete)
+            let failed = try await executeHermetically(
+                plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls,
+                sandboxUninstall: { throw SandboxError.separateUser("a task is running as _kinhinsb1") })
+            XCTAssertFalse(failed.isComplete)
+            XCTAssertTrue(
+                failed.leftBehind.contains {
+                    $0.contains("sandbox users could not be removed") && $0.contains("a task is running")
+                }, "\(failed.leftBehind)")
+            XCTAssertFalse(failed.completed.contains("removed the sandbox users"))
+        }
+    #endif
 
     func testConfigScopeExecutionRemovesFilesAndTokensButKeepsTheRest() async throws {
         try populateSupportDirectory()
         try saveTokens()
         try Data("keep".utf8).write(to: supportRoot.appendingPathComponent("foreign.txt"))
         let plan = try await ResetEverything.plan(
-            scope: .config, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true })
+            scope: .config, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true }, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         let report = try await executeHermetically(plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)
 
@@ -218,7 +252,7 @@ final class ResetEverythingTests: XCTestCase {
         try populateSupportDirectory()
         try saveTokens()
         let plan = try await ResetEverything.plan(
-            scope: .daemon, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true })
+            scope: .daemon, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { true }, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         let report = try await executeHermetically(plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)
 
@@ -233,7 +267,7 @@ final class ResetEverythingTests: XCTestCase {
 
     func testDaemonScopeWithoutARunningDaemonSkipsTheStop() async throws {
         let plan = try await ResetEverything.plan(
-            scope: .daemon, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false })
+            scope: .daemon, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false }, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         let report = try await executeHermetically(plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)
         XCTAssertEqual(stopCalls, 0)
@@ -247,7 +281,7 @@ final class ResetEverythingTests: XCTestCase {
         let tart = makeTart()
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { true }, tart: tart)
+            isDaemonAlive: { true }, tart: tart, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         let report = try await executeHermetically(
             plan, tart: tart, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)
@@ -274,7 +308,7 @@ final class ResetEverythingTests: XCTestCase {
         tart.failNext("delete", stderr: "injected failure")  // kinhin-1 (sorted first) fails once
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot,
-            isDaemonAlive: { false }, tart: tart)
+            isDaemonAlive: { false }, tart: tart, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         _ = try await executeHermetically(plan, tart: tart, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)
         XCTAssertTrue(
@@ -286,7 +320,7 @@ final class ResetEverythingTests: XCTestCase {
         try populateSupportDirectory()
         var plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            tart: FakeTart())
+            tart: FakeTart(), host: .macOS())
         // A nonexistent tart binary: the controller cannot be built, so the
         // VM/image steps are skipped and reported as left behind.
         plan.tartPath = "/nonexistent/kinhin-test-tart"
@@ -313,7 +347,7 @@ final class ResetEverythingTests: XCTestCase {
         tart.failList = true
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            tart: tart, keychainAccounts: { [] })
+            tart: tart, keychainAccounts: { [] }, host: .macOS())
         XCTAssertEqual(plan.planningProblems.map(\.area), [.tart])
         let message = try XCTUnwrap(plan.planningProblems.first?.message)
         XCTAssertTrue(message.contains("could not list Tart VMs"), message)
@@ -332,7 +366,8 @@ final class ResetEverythingTests: XCTestCase {
     func testAFailingKeychainReadIsAPlanningProblem() async throws {
         let plan = try await ResetEverything.plan(
             scope: .config, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            keychainAccounts: { throw KeychainTokenStore.TokenError.unhandled(errSecInteractionNotAllowed) })
+            keychainAccounts: { throw KeychainTokenStore.TokenError.unhandled(errSecInteractionNotAllowed) },
+            host: .macOS())
         XCTAssertEqual(plan.planningProblems.map(\.area), [.keychain])
         let message = try XCTUnwrap(plan.planningProblems.first?.message)
         XCTAssertTrue(message.contains("could not read the Keychain"), message)
@@ -346,7 +381,7 @@ final class ResetEverythingTests: XCTestCase {
             .write(to: configURL, atomically: true, encoding: .utf8)
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            keychainAccounts: { [] })
+            keychainAccounts: { [] }, host: .macOS())
         XCTAssertEqual(plan.planningProblems.map(\.area), [.tart])
         XCTAssertTrue(plan.planningProblems[0].message.contains("could not run tart"), plan.planningProblems[0].message)
     }
@@ -356,7 +391,7 @@ final class ResetEverythingTests: XCTestCase {
         let tart = makeTart()
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            tart: tart, keychainAccounts: { [] })
+            tart: tart, keychainAccounts: { [] }, host: .macOS())
         XCTAssertEqual(plan.planningProblems, [])
         XCTAssertFalse(plan.describe().contains("warning:"), plan.describe())
         var uninstallCalls = 0, stopCalls = 0
@@ -372,7 +407,7 @@ final class ResetEverythingTests: XCTestCase {
         tart.failNext("delete", stderr: "injected failure")
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: configURL, supportRoot: supportRoot, isDaemonAlive: { false },
-            tart: tart, keychainAccounts: { [] })
+            tart: tart, keychainAccounts: { [] }, host: .macOS())
         var uninstallCalls = 0, stopCalls = 0
         let report = try await executeHermetically(
             plan, tart: tart, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls)

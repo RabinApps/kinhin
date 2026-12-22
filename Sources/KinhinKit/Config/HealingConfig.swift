@@ -76,7 +76,7 @@ extension KinhinConfig {
                     switch self {
                     case .notHTTP: return "it is not an http or https URL"
                     case .hasCredentials: return "it contains a user name or password"
-                    case .cleartextRemote: return "it is not this Mac and not https"
+                    case .cleartextRemote: return "it is not this \(HostPlatform.noun) and not https"
                     }
                 }
             }

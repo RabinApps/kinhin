@@ -1,6 +1,6 @@
 kinhin — autoscaling CI runners on your Mac.
 Tart VMs run macOS jobs; apple/container, Docker or Tart Linux VMs run Linux jobs.
-Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo (Buildkite, Azure, Bitbucket experimental).
+Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo, Azure, Buildkite, Bitbucket.
 
 USAGE:
     kinhin                                  Setup status and the next step
@@ -12,8 +12,8 @@ SETUP:
     config validate [FILE]                  Check the config without starting anything
     config reload                           Make the running daemon re-read the config
     config migrate                          Translate removed config keys to the current schema
-    config export [FILE]                    Write the config for another Mac (no tokens)
-    config import FILE                      Use a config exported on another Mac
+    config export [FILE]                    Write the config for another machine (no tokens)
+    config import FILE                      Use a config exported on another machine
     auth set                                Store (or replace) a token in the Keychain
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored
@@ -44,6 +44,7 @@ IMAGES AND TOOLCHAINS:
     toolchains add <id[@version]>...        Add tools to an image and its running instances, no
                                             rebake
     toolchains detect [path]                Scan a checkout for the toolchains it needs
+    toolchains inspect                      Scan the repos the projects: config selects
     toolchains list-images                  Derived per-project images: size and last used
     toolchains prune                        Expire stale cache entries and unused derived images
     toolchains helper                       Print the per-job kinhin-toolchain helper script
@@ -51,7 +52,7 @@ IMAGES AND TOOLCHAINS:
     mobile init [DIR]                       Add fastlane lanes and the CI release workflow
 
 RUNNING:
-    start                                   Start the fleet in this terminal (Ctrl-C to stop)
+    start                                   Start the daemon's fleet, or run one in this terminal
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
     daemon restart                          Restart the installed daemon, draining first
@@ -73,11 +74,15 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
-    sandbox setup                           Install the sandbox users and their tools (run with
+    sandbox setup                           Install or update the sandbox users and tools (run with
                                             sudo)
-    sandbox install                         Create the sandbox users (run with sudo)
+    sandbox install                         Create or update the sandbox users (run with sudo)
     sandbox uninstall                       Remove what install created (run with sudo)
     sandbox status                          Whether the sandbox users are usable
+    sandbox allow-own-user                  Let tasks run in the sandbox as your own user (run with
+                                            sudo)
+    sandbox refuse-own-user                 Refuse tasks sandboxed as your own user again (run with
+                                            sudo)
     task add NAME                           Add a task to the config
     task analyze PATH                       Suggest a task from a file or folder
     task check NAME|PATH                    Run a task once and report the tools it needs

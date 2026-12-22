@@ -1,7 +1,7 @@
 import {Circle, Rect, Txt, makeScene2D} from '@motion-canvas/2d';
 import {all, createRef, createRefArray, waitFor} from '@motion-canvas/core';
 import {narrow, props} from '../config';
-import {C, FONT, TYPE, WEIGHT, fitText, holdFor, stage} from '../stage';
+import {C, FONT, TYPE, WEIGHT, beats, fitText, holdFor, stage} from '../stage';
 
 // A numbered list that fills in one step at a time: a title and `steps` (strings). Long steps wrap inside their row.
 export default makeScene2D(function* (view) {
@@ -29,10 +29,11 @@ export default makeScene2D(function* (view) {
     </>,
   );
 
-  yield* title().opacity(1, 0.6);
+  // On the beat: the title, then one row a second.
+  yield* title().opacity(1, beats(1));
   for (const row of rows) {
-    yield* row.opacity(1, 0.4);
-    yield* waitFor(0.5);
+    yield* row.opacity(1, beats(1));
+    yield* waitFor(beats(1));
   }
-  yield* holdFor(0.6 + rows.length * 0.9);
+  yield* holdFor(beats(1) + rows.length * beats(2));
 });

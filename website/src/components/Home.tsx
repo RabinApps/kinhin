@@ -1,62 +1,80 @@
 import Link from 'next/link'
+import { withBase } from '../lib/base'
 import type { HomeData } from '../lib/content'
-import { Banners } from './Banners'
+import { Diagram, type DrawnDiagram } from './Diagram'
+import { PlatformPanel, PlatformTabs } from './PlatformTabs'
+import { InstallTerminal } from './InstallTerminal'
 import { LaunchVideo } from './LaunchVideo'
-import { Logo } from './Logo'
+import { SponsoredBy } from './SponsoredBy'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
-export function Home({ data }: { data: HomeData }) {
-  const words = data.hero.text.split(/(?<=\.)\s+/)
+/** The text of index.md's frontmatter, with its **bold** parts. */
+const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
+
+export function Home({ data, isolation, fleet, fleetLinux, fleetWindows }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram; fleetLinux: DrawnDiagram; fleetWindows: DrawnDiagram }) {
+  const fleetNote = data.fleetNote && <>{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></>
+  // The last sentence, or the end of a single one after its comma, takes the accent colour.
+  const text = data.hero.text
+  const words = text.split(/(?<=\.)\s+/.test(text) ? /(?<=\.)\s+/ : /(?<=,)\s+/)
   const last = words.pop()
   return (
     <>
-      <section className="hero">
-        <div className="orbits" aria-hidden>
-          <i /> <i /> <i />
-        </div>
-        <p className="pill"><span className="dot" /> macOS fleet CI · 4 forges · beta</p>
-        <h1>
-          {words.join(' ')} <span className="accent">{last}</span>
-        </h1>
-        <p className="lead">{data.hero.tagline}</p>
-        <div className="cta">
-          {(data.hero.actions ?? []).filter((a) => a.link).map((a) => (
-            <Link key={a.link} href={a.link} className={`btn ${a.theme === 'brand' ? 'btn-primary' : ''}`}>
-              {a.text}
-            </Link>
-          ))}
-        </div>
-        {(data.install ?? []).length > 0 && (
-          <div className="terminal">
-            <div className="terminal-bar"><i /><i /><i /><span>up and running in three commands</span></div>
-            <pre>
-              {data.install.map((l, i) => (
-                <span key={i}><b>$</b> {l}{'\n'}</span>
-              ))}
-              <em>✓ fleet online</em>
-            </pre>
+      <section className="hero beside">
+        <div className="hero-text">
+          <div className="orbits" aria-hidden>
+            <i /> <i /> <i />
           </div>
-        )}
+          <p className="pill"><span className="dot" /> macOS · Linux · 7 forges</p>
+          <h1>
+            {words.join(' ')} <span className="accent">{last}</span>
+          </h1>
+          <p className="lead">{bold(data.hero.tagline)}</p>
+          <div className="cta">
+            {(data.hero.actions ?? []).filter((a) => a.link).map((a) => (
+              <Link key={a.link} href={a.link} className={`btn ${a.theme === 'brand' ? 'btn-primary' : ''}`}>
+                {a.text}
+              </Link>
+            ))}
+          </div>
+          {data.setups.length > 0 && (
+            <div className="install">
+              <InstallTerminal setups={data.setups} bold={bold} />
+              {data.installNote && (
+                <p className="install-note">{bold(data.installNote.text)} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
+              )}
+            </div>
+          )}
+        </div>
+        <div>
+          <h2 className="kicker">{'// PARALLEL JOBS, NOT A QUEUE'}</h2>
+          <PlatformTabs>
+            <PlatformPanel which="mac" label="macOS" sync="macos">
+              <Diagram {...fleet} size="home" note={fleetNote} />
+            </PlatformPanel>
+            <PlatformPanel which="linux" label="Linux" sync="linux">
+              <Diagram {...fleetLinux} size="home" note={fleetNote} />
+            </PlatformPanel>
+            <PlatformPanel which="windows" label="WSL" sync="wsl">
+              <Diagram {...fleetWindows} size="home" note={fleetNote} />
+            </PlatformPanel>
+          </PlatformTabs>
+        </div>
       </section>
 
-      <section className="section"><Banners /></section>
-
       <LaunchVideo />
+      <SponsoredBy />
 
-      <section className="section" aria-labelledby="how-h">
-        <p className="kicker">{'// HOW IT RUNS'}</p>
-        <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
-        <div className="fleet">
-          {[['FORGES', ['GitHub', 'GitLab', 'Gitea', 'Forgejo']], ['KINHIN', ['ephemeral', 'runners', 'autoscale']], ['JOBS', ['macOS · Tart', 'Linux · container', 'Docker · host']]].map(([title, items], i) => (
-            <div key={title as string} className={`fleet-node ${i === 1 ? 'core' : ''}`}>
-              <h3>{title}</h3>
-              <ul>{(items as string[]).map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-          ))}
-          <span className="wire w1" aria-hidden><i /></span>
-          <span className="wire w2" aria-hidden><i /></span>
+      <section className="section beside" aria-labelledby="isolation-h">
+        <div>
+          <p className="kicker">{'// HOW JOBS ARE ISOLATED'}</p>
+          <h2 id="isolation-h" className="section-h">What keeps jobs apart.</h2>
+          <p className="muted">
+            By default, <strong>each job has its own kernel</strong>. Docker jobs share one, so on a Mac they need <code>isolation: shared</code>.{' '}
+            <Link href="/guide/isolation">How isolation works →</Link>
+          </p>
         </div>
+        <Diagram {...isolation} note={data.isolationNote && <Link href={data.isolationNote.link}>{data.isolationNote.linkText} →</Link>} />
       </section>
 
       <section className="section" aria-labelledby="what-h">
@@ -66,7 +84,7 @@ export function Home({ data }: { data: HomeData }) {
           {(data.features ?? []).map((f, i) => {
             const body = (
               <>
-                <span className="icon"><Logo size={30} /></span>
+                {f.icon && <span className="icon" aria-hidden><i style={{ maskImage: `url(${withBase(f.icon.src)})` }} /></span>}
                 <h3>{f.title}</h3>
                 <p>{f.details}</p>
                 {f.link && <span className="more">{f.linkText ?? 'Read more'} →</span>}

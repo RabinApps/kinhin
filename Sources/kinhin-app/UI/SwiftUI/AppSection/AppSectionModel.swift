@@ -278,15 +278,43 @@ final class AppSectionModel {
     /// A reset is in flight (the button disables).
     private(set) var resetBusy = false
     /// The last thing the reset said (progress, success, failure).
-    private(set) var resetLine = StatusLine(text: "")
+    var resetLine = StatusLine(text: "")
+    /// Settings → Sandbox card: probe, confirmation and progress.
+    @ObservationIgnored let sandboxCard = SandboxCardModel()
 
     /// The card's entry point: pick a scope, then confirm twice. The busy
     /// state is set synchronously (before the Task), so a fast second click
     /// is ignored and observers never see a window where a reset is running
     /// but the card still looks idle.
+    /// On macOS, confirms that the "everything" scope also removes the
+    /// sandbox users. Returns true when the user agrees (or on non-macOS
+    /// where there is nothing to remove).
+    @ObservationIgnored var confirmSandboxForAll: () -> Bool = {
+        #if os(macOS)
+            return AlertKit.confirm(
+                title: String(
+                    localized: "Remove sandbox users too?", bundle: .l10n, comment: "Reset sandbox confirmation title"),
+                message: String(
+                    localized:
+                        "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.",
+                    bundle: .l10n, comment: "Reset sandbox confirmation body"),
+                confirmTitle: String(
+                    localized: "Remove them", bundle: .l10n, comment: "Reset sandbox confirmation button"),
+                style: .warning,
+                destructive: true)
+        #else
+            return true
+        #endif
+    }
+
     func resetClicked() {
         guard !resetBusy else { return }
         guard let scope = chooseResetScope() else { return }
+        // On macOS, the "everything" scope also removes the sandbox users;
+        // confirm that explicitly before proceeding.
+        if scope == .all && !confirmSandboxForAll() {
+            return
+        }
         resetBusy = true
         resetLine = StatusLine(
             text: String(
@@ -333,6 +361,7 @@ final class AppSectionModel {
             // Even with leftovers the reset ran (the config may be gone), so
             // the app still re-bootstraps.
             onResetFinished(scope)
+            if scope == .sandbox || scope == .all { await sandboxCard.refresh() }
         } catch {
             resetLine = StatusLine(
                 text: String(

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `image_updates:` and the per-image `update:`: parsing, defaults, the bounds the loader enforces, and the editors
 /// that rewrite the `images:` section keeping it.
@@ -15,7 +16,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
 
     private func invalidMessage(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
             XCTFail("expected a ConfigError", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -27,7 +28,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
     }
 
     func testDefaultsToNotifyOnceADay() throws {
-        let cfg = try ConfigLoader.parse(Self.head)
+        let cfg = try ConfigLoader.parse(Self.head, host: .macOS())
         XCTAssertEqual(
             cfg.imageUpdates, KinhinConfig.ImageUpdatesConfig(mode: .notify, checkIntervalHours: 24, quietMinutes: 10))
     }
@@ -40,7 +41,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
               mode: auto
               check_interval_hours: 6
               quiet_minutes: 30
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.imageUpdates.mode, .auto)
         XCTAssertEqual(cfg.imageUpdates.checkIntervalHours, 6)
         XCTAssertEqual(cfg.imageUpdates.quietMinutes, 30)
@@ -58,7 +59,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
                 update: auto
               - name: plain
                 labels: [plain]
-            """)
+            """, host: .macOS())
         let updates = cfg.imageUpdates
         XCTAssertEqual(updates.effectiveMode(override: cfg.images[0].update), .auto)
         XCTAssertEqual(updates.effectiveMode(override: cfg.images[1].update), .approve)
@@ -85,7 +86,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
     }
 
     func testRejectsAnUnknownKeyUnderImageUpdates() {
-        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.head)\nimage_updates:\n  modee: auto\n"))
+        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.head)\nimage_updates:\n  modee: auto\n", host: .macOS()))
     }
 
     /// The app rewrites the whole `images:` section from its list, so a key the editor drops would be lost on save.
@@ -95,11 +96,11 @@ final class ImageUpdatesConfigTests: XCTestCase {
         try "\(Self.head)\n".write(to: file, atomically: true, encoding: .utf8)
 
         try ImagesConfigEditor.apply(
-            [KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], update: .approve)], to: file)
+            [KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], update: .approve)], to: file, host: .macOS())
 
         let text = try String(contentsOf: file, encoding: .utf8)
         XCTAssertTrue(text.contains("update: approve"), text)
         XCTAssertEqual(try ImagesConfigEditor.parsed(from: text).first?.update, .approve)
-        XCTAssertEqual(try ConfigLoader.parse(text).images.first?.update, .approve)
+        XCTAssertEqual(try ConfigLoader.parse(text, host: .macOS()).images.first?.update, .approve)
     }
 }

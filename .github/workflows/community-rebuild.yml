@@ -1,0 +1,38 @@
+name: Community rebuild
+
+# The site reads GitHub Discussions at build time: /community's cards and a page per thread (/community/<number>). A new,
+# edited, moved or answered thread, or a new or deleted reply (the reply counts), redeploys the site so those pages stay
+# current. Replies themselves are live already (giscus); this is for the opening posts and the lists.
+#
+# Discussion events run this from the default branch (develop). It only asks the Docs workflow to deploy: develop to
+# dev.kinhin.dev and main to kinhin.dev, the same `workflow_dispatch` a person would run (Docs enforces production-from-main).
+# A burst of comments collapses into one request; Docs queues deploys per target.
+on:
+  discussion:
+    types: [created, edited, deleted, transferred, category_changed, answered, unanswered]
+  discussion_comment:
+    types: [created, deleted]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: community-rebuild
+  cancel-in-progress: true
+
+jobs:
+  redeploy:
+    if: github.repository == 'RabinApps/kinhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Wait out a burst (a thread and its first replies): a newer event cancels this run while it sleeps.
+      - name: Settle
+        run: sleep 60
+      - name: Redeploy dev.kinhin.dev and kinhin.dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run docs.yml --ref develop -f target=dev
+          gh workflow run docs.yml --ref main -f target=production

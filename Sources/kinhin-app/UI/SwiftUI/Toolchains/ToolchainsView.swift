@@ -1,96 +1,237 @@
 import KinhinKit
 import SwiftUI
 
-/// The Toolchains page: a read-only view of how each repo resolves its
-/// toolchains, a catalog browser, copyable `.kinhin/config.yml` examples, and the
-/// base image status. Nothing here edits toolchains.
+/// The Toolchains page, repo first (design/kinhin-app.fig, "Toolchains"): a summary of what the config's repos
+/// need, the repos themselves with their coverage, and a repo's detail (dependencies, recommended and declared
+/// toolchains, its image). Base images and the catalog sit below. Nothing here edits a repo or config.yaml.
 struct ToolchainsView: View {
     let model: ToolchainsModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                HintText("What every runner image has installed.")
-                ToolchainsGuideCard()
-                reposCard
-                if !model.repoFileImages.isEmpty { derivedImagesCard }
-                imagesCard
-                ToolchainsCatalogCards(model: model)
+                if let repo = model.selectedInspection {
+                    repoDetail(repo)
+                } else {
+                    overview
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.md)
         }
     }
 
-    // MARK: - Repos
+    // MARK: - Overview
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                HintText("What each repo needs, and whether its config already declares it.")
+                Spacer(minLength: 0)
+                Button("Inspect again") { model.inspect() }
+                    .controlSize(.small)
+                    .disabled(model.inspecting)
+                    .accessibilityIdentifier("toolchains-inspect")
+            }
+            if model.overview == nil {
+                StatusText(verbatim: model.status.text, style: model.status.style)
+            }
+            if let summary = model.inspection?.summary { summaryChips(summary) }
+            reposCard
+            imagesCard
+            if !model.repoFileImages.isEmpty { derivedImagesCard }
+            ToolchainsCatalogCards(model: model)
+            ToolchainsGuideCard()
+        }
+    }
+
+    private func summaryChips(_ summary: RepoInspectionSummary) -> some View {
+        FlowLayout {
+            Chip(verbatim: "\(summary.repos) repos", tone: .neutral)
+            Chip(verbatim: "\(summary.owners) owners", tone: .neutral)
+            Chip(verbatim: "\(summary.withRepoFile) with .kinhin/config.yml", tone: .neutral)
+            Chip(verbatim: "\(summary.withRecommendations) with recommendations", tone: .neutral)
+            Chip(verbatim: "\(summary.covered) covered", tone: .ok)
+            Chip(verbatim: "\(summary.missing) missing", tone: .warn)
+            Chip(verbatim: "\(summary.notInspected) not inspected", tone: .error)
+        }
+    }
 
     private var reposCard: some View {
         Card(
             title: "Repos",
-            subtitle: "One row per project in config.yaml, then everything else.", layout: .fill
+            subtitle: "Selected by the projects: entries in config.yaml. Select a repo to see what it needs.",
+            layout: .fill
         ) {
-            if model.rows.isEmpty {
-                StatusText(text: "config.yaml could not be read; see the message below.", style: .error)
-            }
-            ForEach(model.rows) { row in
-                repoRow(row)
+            if model.inspecting {
+                HStack(spacing: Spacing.sm) {
+                    ProgressView().controlSize(.small).accessibilityLabel("Working")
+                    HintText("Reading the repos config.yaml selects…")
+                }
+            } else if model.inspection == nil {
+                HintText("Not inspected yet.")
+                Button("Inspect repos") { model.inspect() }
+                    .controlSize(.small)
+                    .disabled(model.overview == nil)
+            } else {
+                TextField(
+                    "Filter repos",
+                    text: Binding(get: { model.repoFilter }, set: { model.repoFilter = $0 })
+                )
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("toolchains-filter")
+                ForEach(model.filteredRepos) { repo in repoRow(repo) }
+                if model.filteredRepos.isEmpty {
+                    HintText(
+                        model.repoFilter.isEmpty
+                            ? "No repos selected by config.yaml." : "No repo matches the filter.")
+                }
             }
         }
     }
 
-    private func repoRow(_ row: ProjectToolchainsRow) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack(spacing: Spacing.sm) {
-                Text(row.isDefault ? "Other repos" : row.pattern)
-                    .typeStyle(.emphasis)
-                    .textSelection(.enabled)
+    private func repoRow(_ repo: RepoInspection) -> some View {
+        Button {
+            model.select(repo.repository)
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                HStack(spacing: Spacing.sm) {
+                    Text(verbatim: repo.repository).typeStyle(.emphasis).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                    coverageChip(repo.coverage)
+                }
+                HintText(verbatim: ToolchainsModel.summaryLine(repo))
+            }
+            .padding(Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.lg).fill(Palette.grouped))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("repo:\(repo.repository)")
+    }
+
+    private func coverageChip(_ coverage: RepoInspection.Coverage) -> some View {
+        switch coverage {
+        case .covered: Chip(verbatim: "Covered", tone: .ok)
+        case .missing: Chip(verbatim: "Missing", tone: .warn)
+        case .noRecommendations: Chip(verbatim: "No recommendations", tone: .neutral)
+        case .notInspected: Chip(verbatim: "Not inspected", tone: .error)
+        }
+    }
+
+    // MARK: - Repo detail
+
+    private func repoDetail(_ repo: RepoInspection) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack {
+                Button {
+                    model.select(nil)
+                } label: {
+                    Label("Repos", systemImage: "chevron.left")
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("toolchains-back")
                 Spacer(minLength: 0)
-                Text(ToolchainsModel.sourceTitle(row)).typeStyle(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
             }
-            HintText(verbatim: ToolchainsModel.detail(row))
-            if row.hasToolchains {
-                chipRow(label: "Tools", items: row.specs)
-                chipRow(label: "Homebrew", items: row.brew)
-                chipRow(label: "Stacks", items: row.stacks)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(verbatim: repo.repository).typeStyle(.display).textSelection(.enabled)
+                HintText(verbatim: ToolchainsModel.sourceLine(repo))
             }
-            if let base = row.baseImage {
-                imageText(
-                    String(
-                        localized: "Base image: \(model.baseImageLine(base))", bundle: .l10n,
-                        comment: "Toolchains tab row; %@ is an image name and size"))
+            if case .notInspected(let reason) = repo.status {
+                StatusText(verbatim: reason, style: .error)
+            } else {
+                dependenciesCard(repo)
+                recommendedCard(repo)
+                declaredCard(repo)
             }
-            ForEach(row.images) { record in
-                imageText(
-                    String(
-                        localized: "Derived image: \(model.imageLine(record))", bundle: .l10n,
-                        comment: "Toolchains tab row; %@ is an image name, size and last use"))
-            }
+            imageCard(repo)
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.lg).fill(Palette.grouped))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("repo:\(row.id)")
     }
 
-    @ViewBuilder
-    private func chipRow(label: LocalizedStringKey, items: [String]) -> some View {
-        if !items.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-                Text(label).typeStyle(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
-                ForEach(items, id: \.self) { item in Chip(verbatim: item, tone: .neutral) }
+    private func dependenciesCard(_ repo: RepoInspection) -> some View {
+        Card(
+            title: "Dependencies",
+            subtitle: "What the repo's files need, with the file each came from.",
+            layout: .fill
+        ) {
+            let evidence = repo.detection?.evidence ?? []
+            if evidence.isEmpty {
+                HintText("No dependency files found in this repo.")
+            }
+            ForEach(Array(evidence.enumerated()), id: \.offset) { _, finding in
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                    Text(verbatim: finding.spec).typeStyle(.emphasis)
+                    Chip(verbatim: finding.source, tone: .neutral)
+                    Spacer(minLength: 0)
+                    HintText(verbatim: finding.reason)
+                }
             }
         }
     }
 
-    private func imageText(_ text: String) -> some View {
-        Text(verbatim: text)
-            .typeStyle(.caption)
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
+    private func recommendedCard(_ repo: RepoInspection) -> some View {
+        Card(
+            title: "Recommended",
+            subtitle: "The toolchains kinhin would declare for this repo.",
+            layout: .fill
+        ) {
+            if let detection = repo.detection, !detection.isEmpty {
+                FlowLayout {
+                    ForEach(detection.specs + detection.stacks, id: \.self) { item in
+                        Chip(verbatim: item, tone: .neutral)
+                    }
+                }
+                Text(verbatim: detection.yaml())
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                HStack {
+                    Button("Copy") { model.copy(detection.yaml(), id: "recommended:\(repo.repository)") }
+                        .controlSize(.small)
+                    if model.copiedID == "recommended:\(repo.repository)" {
+                        HintText("Copied")
+                    }
+                }
+            } else {
+                HintText("Nothing to recommend: the repo's files name no toolchain kinhin can install.")
+            }
+        }
     }
+
+    private func declaredCard(_ repo: RepoInspection) -> some View {
+        Card(
+            title: "Declared",
+            subtitle: repo.hasRepoFile
+                ? "The toolchains the repo's .kinhin/config.yml gives it."
+                : "The toolchains config.yaml gives this repo.",
+            layout: .fill
+        ) {
+            let declared = repo.declaredSpecs + repo.declaredStacks
+            if declared.isEmpty {
+                HintText("None declared.")
+            } else {
+                FlowLayout {
+                    ForEach(declared, id: \.self) { item in Chip(verbatim: item, tone: .neutral) }
+                }
+            }
+            if repo.coverage == .missing {
+                StatusText(verbatim: ToolchainsModel.missingLine(repo), style: .warn)
+            }
+        }
+    }
+
+    private func imageCard(_ repo: RepoInspection) -> some View {
+        Card(title: "Image", subtitle: "The derived image this repo's jobs use.", layout: .fill) {
+            let images = model.images(for: repo)
+            if images.isEmpty {
+                HintText("No derived image yet. The first job for this repo builds one.")
+            }
+            ForEach(images) { record in
+                Text(verbatim: model.imageLine(record)).typeStyle(.body).textSelection(.enabled)
+            }
+        }
+    }
+
+    // MARK: - Base images
 
     private var derivedImagesCard: some View {
         Card(
@@ -110,8 +251,6 @@ struct ToolchainsView: View {
             }
         }
     }
-
-    // MARK: - Base image
 
     /// One row per runtime that is set up: its base image (read-only) and a
     /// rebuild of the base image. Rebuilding does not change any toolchain.

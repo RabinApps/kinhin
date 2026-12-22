@@ -23,6 +23,7 @@ final class FakeTart: TartControlling, Sendable {
         var runSoftnetRequired: [Bool] = []
         var runNetworks: [TartNetwork] = []
         var stopCalls: [String] = []
+        var forceStopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
         var hardenCalls: [String] = []
@@ -107,6 +108,8 @@ final class FakeTart: TartControlling, Sendable {
     /// The network each `run` asked for, in order.
     var runNetworks: [TartNetwork] { state.withLock { $0.runNetworks } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
+    /// Those of `stopCalls` that gave the guest no time.
+    var forceStopCalls: [String] { state.withLock { $0.forceStopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
     var rotateCalls: [String] { state.withLock { $0.rotateCalls } }
@@ -398,6 +401,11 @@ final class FakeTart: TartControlling, Sendable {
             }
             return state.hostKey
         }
+    }
+
+    func forceStop(name: String) async throws {
+        state.withLock { $0.forceStopCalls.append(name) }
+        try await stop(name: name)
     }
 
     func stop(name: String) async throws {

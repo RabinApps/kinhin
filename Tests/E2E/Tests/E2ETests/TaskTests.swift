@@ -1,8 +1,18 @@
-import CryptoKit
-import Darwin
 import E2ESupport
 import Foundation
 import Testing
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
+
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
 
 /// `kinhin task` through the real binary. Secrets come from the environment (`KINHIN_TOKEN_STORE=env`), under item
 /// names no real install has, so the Keychain is never involved.
@@ -95,7 +105,7 @@ private enum TaskE2E {
 
     static func sigkill(_ process: Process) {
         guard process.isRunning else { return }
-        Darwin.kill(process.processIdentifier, SIGKILL)
+        _ = kill(process.processIdentifier, SIGKILL)
         process.waitUntilExit()
     }
 

@@ -1,4 +1,5 @@
 ---
+release: v0.0.1-beta-2
 title: "Beta 2: a fleet that heals itself, warm pools per image, and videos from your repo"
 description: The second public beta of kinhin, the mindful CI for your Mac. What is new in beta 2, what has been run, what has not, and where I need your help.
 sidebar: false
@@ -7,7 +8,7 @@ aside: false
 
 # Beta 2: a fleet that heals itself, warm pools per image, and videos from your repo
 
-_Friday, October 16, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. Nothing idles and nothing is left over. It is free, open source

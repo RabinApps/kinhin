@@ -53,7 +53,12 @@ final class ContainerPoolsEngineTests: XCTestCase {
         let run = try XCTUnwrap(runArgv(shell))
         let cpus = try XCTUnwrap(run.firstIndex(of: "--cpus"))
         XCTAssertEqual(Array(run[cpus...].prefix(4)), ["--cpus", "3", "--memory", "6144M"], "\(run)")
-        XCTAssertEqual(Array(run[(cpus + 4)...].prefix(4)), ["--shm-size", "2g", "--rm", "kinhin-ci-big"], "\(run)")
+        // The native platform's `--platform` flag (amd64 hosts only) sits between the shape and the pool's flags.
+        let platform = AppleContainerRuntime.platformRunFlags(.native)
+        XCTAssertEqual(
+            Array(run[(cpus + 4)...].prefix(platform.count + 4)),
+            platform + ["--shm-size", "2g", "--rm", "kinhin-ci-big"],
+            "\(run)")
         XCTAssertFalse(run.contains("--cap-add"), "docker is linux's, not big's")
         let records = await engine.status().records
         let record = try XCTUnwrap(records.first)
@@ -187,7 +192,10 @@ final class ContainerPoolsEngineTests: XCTestCase {
 
         let run = try XCTUnwrap(runArgv(shell))
         let cpus = try XCTUnwrap(run.firstIndex(of: "--cpus"))
-        XCTAssertEqual(Array(run[cpus...].prefix(6)), ["--cpus", "2", "--memory", "4096M", "--rm", "kinhin-ci-linux"])
+        let platform = AppleContainerRuntime.platformRunFlags(.native)
+        XCTAssertEqual(
+            Array(run[cpus...].prefix(4 + platform.count + 2)),
+            ["--cpus", "2", "--memory", "4096M"] + platform + ["--rm", "kinhin-ci-linux"])
         XCTAssertFalse(
             shell.argvSnapshot().contains { $0.dropFirst().first == "image" }, "no image listing without pools")
         let records = await engine.status().records

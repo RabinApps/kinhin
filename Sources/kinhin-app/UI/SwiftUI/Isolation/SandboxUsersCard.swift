@@ -31,11 +31,11 @@ struct SandboxUsersCard: View {
                     content: { RowLabel(verbatim: user.name, detail: "uid \(user.uid)") },
                     trailing: { user.busy ? Chip("Busy", tone: .accent) : Chip("Idle") })
             }
-            HintText("The app never runs sudo. `kinhin sandbox status` also checks that sudo lets you run as them.")
+            HintText("The app does not install them. Settings → Sandbox can remove them.")
         } else {
             SandboxUserNotice(readiness: readiness)
             if readiness.status.fix != nil || !readiness.toolProblems.isEmpty {
-                HintText("The app never runs sudo. Run these commands yourself.")
+                HintText("The app does not install them. Run these commands yourself.")
             }
         }
     }

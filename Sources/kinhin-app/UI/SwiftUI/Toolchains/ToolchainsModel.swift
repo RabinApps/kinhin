@@ -68,7 +68,53 @@ final class ToolchainsModel {
     /// row takes it straight from the config it just loaded.
     private var tartPath: String?
 
+    /// Inspects every repo the config's `projects:` select. Injectable so tests never reach a forge.
+    @ObservationIgnored var inspectRepos: (_ config: KinhinConfig) async -> RepoInspectionReport = { config in
+        await RepoInspector().inspect(config: config)
+    }
+    /// The last inspection, or nil before the first run.
+    private(set) var inspection: RepoInspectionReport?
+    private(set) var inspecting = false
+    /// The repo whose detail is open; nil shows the overview.
+    private(set) var selectedRepository: String?
+    /// The text in the "Filter repos" field.
+    var repoFilter = ""
+    /// The config the page last loaded, which the inspection reads.
+    private var loadedConfig: KinhinConfig?
+
     var rows: [ProjectToolchainsRow] { overview?.rows ?? [] }
+
+    /// The repos the overview lists: the inspection's, narrowed by the filter (case-insensitive).
+    var filteredRepos: [RepoInspection] {
+        guard let repos = inspection?.repos else { return [] }
+        let query = repoFilter.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !query.isEmpty else { return repos }
+        return repos.filter { $0.repository.lowercased().contains(query) }
+    }
+
+    var selectedInspection: RepoInspection? {
+        guard let selectedRepository else { return nil }
+        return inspection?.repos.first { $0.repository == selectedRepository }
+    }
+
+    /// The derived images of the `projects:` row that selected a repo, for the repo's detail.
+    func images(for repo: RepoInspection) -> [ProjectImageRecord] {
+        rows.first { !$0.isDefault && $0.pattern == repo.pattern }?.images ?? []
+    }
+
+    func select(_ repository: String?) { selectedRepository = repository }
+
+    /// Runs the inspection of the loaded config. A second call while one runs does nothing.
+    func inspect() {
+        guard !inspecting, let config = loadedConfig else { return }
+        inspecting = true
+        Task { [weak self] in
+            guard let self else { return }
+            let report = await self.inspectRepos(config)
+            self.inspection = report
+            self.inspecting = false
+        }
+    }
     var repoFileImages: [ProjectImageRecord] { overview?.repoFileImages ?? [] }
     var rebuildEnabled: Bool { !busy && overview != nil }
 
@@ -85,6 +131,7 @@ final class ToolchainsModel {
         } catch {
             tartPath = nil
             overview = nil
+            loadedConfig = nil
             imageRuntimes = []
             status = Line(
                 text:
@@ -97,6 +144,7 @@ final class ToolchainsModel {
         }
         tartPath = cfg.tartPath
         overview = ProjectToolchainsOverview.build(config: cfg, images: loadImageRecords())
+        loadedConfig = cfg
         refreshRuntimes(cfg)
         if !busy { status = Line(text: "") }
         Task { [weak self] in await self?.refreshImageSizes() }
@@ -184,6 +232,51 @@ final class ToolchainsModel {
                     localized: "No toolchains on this project entry and repo_file is off: jobs use the base image.",
                     bundle: .l10n, comment: "Toolchains tab row explanation; keep repo_file verbatim")
         }
+    }
+
+    // MARK: - Repo inspection text
+
+    /// The one-line state under a repo's name in the overview.
+    static func summaryLine(_ repo: RepoInspection) -> String {
+        switch repo.coverage {
+        case .notInspected:
+            if case .notInspected(let reason) = repo.status { return reason }
+            return ""
+        case .noRecommendations:
+            return String(
+                localized: "No toolchain files found · base image only", bundle: .l10n,
+                comment: "Toolchains repo row: the repo's files need no toolchain kinhin knows")
+        case .covered:
+            return String(
+                localized: "Recommends \(recommendedText(repo)) · all declared", bundle: .l10n,
+                comment: "Toolchains repo row; %@ is a list of toolchain specs such as node@22, pnpm")
+        case .missing:
+            return String(
+                localized: "Recommends \(recommendedText(repo)) · missing \(missingText(repo))", bundle: .l10n,
+                comment: "Toolchains repo row; the first %@ is a list of specs, the second the undeclared ones")
+        }
+    }
+
+    /// The line above a repo's detail: the account and the config entry that selected it.
+    static func sourceLine(_ repo: RepoInspection) -> String {
+        let account = repo.account.isEmpty ? "—" : repo.account
+        return "\(account) · projects: \(repo.pattern)"
+    }
+
+    /// What a repo is missing, in one line, for the Declared card.
+    static func missingLine(_ repo: RepoInspection) -> String {
+        String(
+            localized: "Missing: \(missingText(repo)). Add them to the projects: entry for this repo.", bundle: .l10n,
+            comment: "Toolchains repo detail; %@ is a list of specs the repo needs but does not declare")
+    }
+
+    private static func recommendedText(_ repo: RepoInspection) -> String {
+        let all = (repo.detection?.specs ?? []) + (repo.detection?.stacks ?? [])
+        return all.isEmpty ? "—" : all.joined(separator: ", ")
+    }
+
+    private static func missingText(_ repo: RepoInspection) -> String {
+        (repo.missingSpecs + repo.missingStacks).joined(separator: ", ")
     }
 
     /// "name · 12 GB · last used 2 hours ago", leaving out what is unknown.

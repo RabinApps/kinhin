@@ -244,6 +244,25 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(result.output.contains("ARGS=--a b c"), result.output)
     }
 
+    /// The package's `start.sh` runs `java -jar ./runner.jar`, so it works only from `bin/`. Kinhin starts each runner
+    /// from that runner's own directory: without the wrapper's `cd`, the real runner exits with "Unable to access
+    /// jarfile ./runner.jar".
+    func testWrapperStartsThePackageFromItsBinDirectory() throws {
+        let root = scratch.appendingPathComponent("bitbucket runner", isDirectory: true)
+        let bin = root.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try Data().write(to: bin.appendingPathComponent("runner.jar"))
+        let start = bin.appendingPathComponent("start.sh")
+        try "#!/bin/sh\n[ -f ./runner.jar ] || { echo 'Unable to access jarfile ./runner.jar'; exit 1; }\n".write(
+            to: start, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: start.path)
+
+        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: RunnerBootstrap.shellQuote(root.path))
+        XCTAssertEqual(try run("cd \(RunnerBootstrap.shellQuote(root.path))\n\(launcher)").status, 0)
+        let result = try run("cd /\n\(RunnerBootstrap.shellQuote(root.appendingPathComponent("runner.sh").path))")
+        XCTAssertEqual(result.status, 0, result.output)
+    }
+
     func testWrapperFindsTheLinuxJDKLayout() throws {
         let root = scratch.appendingPathComponent("bitbucket-runner", isDirectory: true)
         let bin = root.appendingPathComponent("bin", isDirectory: true)
@@ -320,9 +339,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
                 os: os,
                 startScript: """
                     #!/bin/bash
-                    printf '%s\\n' "$@" > argv
-                    echo "$0" > launched
-                    echo "${KINHIN_BITBUCKET_BUNDLE:-unset}" > bundle
+                    printf '%s\\n' "$@" > ../argv
+                    echo "$PWD/$(basename "$0")" > ../launched
+                    echo "${KINHIN_BITBUCKET_BUNDLE:-unset}" > ../bundle
                     exec sleep 4
                     """)
             XCTAssertEqual(outcome.status, 0, "\(os): \(outcome.output)")

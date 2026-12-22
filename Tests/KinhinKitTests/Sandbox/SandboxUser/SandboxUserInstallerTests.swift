@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class SandboxUserInstallerTests: XCTestCase {
     private var fixture: SandboxUserFixture!
@@ -89,6 +90,21 @@ final class SandboxUserInstallerTests: XCTestCase {
         }
         XCTAssertEqual(created, ["_kinhinsb2"], "a whole record is left alone")
         refusal({ try fixture.installer.installPlan(owner: fixture.owner, users: 9) }, containing: "1 to 8")
+    }
+
+    /// A fresh Mac is a fresh install; a Mac with kinhin's setup for the same owner is updated in place: its
+    /// group and users are kept, and only what is missing or changed is written.
+    func testAnExistingSetupIsUpdatedInPlaceAndAFreshOneIsNot() throws {
+        XCTAssertFalse(try fixture.installer.installPlan(owner: fixture.owner, users: 1).update)
+        try fixture.install(users: 1)
+        let plan = try fixture.installer.installPlan(owner: fixture.owner, users: 1)
+        XCTAssertTrue(plan.update)
+        XCTAssertFalse(plan.steps.contains { if case .createGroup = $0 { true } else { false } })
+        XCTAssertFalse(plan.steps.contains { if case .createUser = $0 { true } else { false } })
+        XCTAssertTrue(
+            plan.steps.contains {
+                if case .file(let path, _, _, _, _) = $0 { path == fixture.layout.manifest } else { false }
+            })
     }
 
     func testInstallAgainWithoutANumberKeepsThePool() throws {
@@ -217,5 +233,147 @@ final class SandboxUserInstallerTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("differently"), error.localizedDescription)
         }
         XCTAssertTrue(fixture.system.performed.isEmpty)
+    }
+
+    /// A rule that cannot be read must not be deleted on the chance it is kinhin's. A non-root dry run cannot read the
+    /// root-only file, so there it is shown as removed.
+    func testAnUnreadableSudoersRuleIsLeftInPlaceUnlessADryRunTrustsIt() throws {
+        try fixture.install(users: 1)
+        fixture.system.change { $0.contents[self.fixture.layout.sudoersFile] = nil }
+        let real = try fixture.installer.uninstallPlan()
+        XCTAssertFalse(real.steps.contains(.removeFile(path: fixture.layout.sudoersFile)))
+        XCTAssertTrue(real.notes.contains { $0.contains("could not be read") }, "\(real.notes)")
+        let dry = try fixture.installer.uninstallPlan(trustUnreadableSudoers: true)
+        XCTAssertTrue(dry.steps.contains(.removeFile(path: fixture.layout.sudoersFile)))
+    }
+
+    func testUninstallLeavesAnAccountWhoseGroupChanged() throws {
+        try fixture.install(users: 1)
+        fixture.system.change { $0.users["_kinhinsb1"]?.gid = 20 }
+        let plan = try fixture.installer.uninstallPlan()
+        XCTAssertFalse(plan.steps.contains(.deleteUser(name: "_kinhinsb1")))
+        XCTAssertFalse(plan.steps.contains(.killProcesses(uid: 451)))
+        XCTAssertTrue(plan.notes.contains { $0.contains("no longer") }, "\(plan.notes)")
+    }
+}
+
+final class SandboxUninstallTests: XCTestCase {
+    private func fixture() throws -> SandboxUserFixture { try SandboxUserFixture() }
+
+    func testRootRunsTheCLIDirectly() {
+        XCTAssertEqual(
+            SandboxUninstall.command(
+                subcommand: ["sandbox", "uninstall"], executable: "/opt/kinhin", effectiveUID: 0, interactive: false,
+                bundledApp: false),
+            ["/opt/kinhin", "sandbox", "uninstall"])
+    }
+
+    func testATerminalLetsSudoPrompt() {
+        XCTAssertEqual(
+            SandboxUninstall.command(
+                subcommand: ["sandbox", "uninstall"], executable: "/opt/kinhin", effectiveUID: 501,
+                interactive: true, bundledApp: false),
+            ["/usr/bin/sudo", "/opt/kinhin", "sandbox", "uninstall"])
+    }
+
+    func testACLIWithoutATerminalFailsFastWithSudoDashN() {
+        XCTAssertEqual(
+            SandboxUninstall.command(
+                subcommand: ["sandbox", "uninstall"], executable: "/opt/kinhin", effectiveUID: 501,
+                interactive: false, bundledApp: false),
+            ["/usr/bin/sudo", "-n", "/opt/kinhin", "sandbox", "uninstall"])
+    }
+
+    func testTheAppAsksForAdministratorRightsWithAppleScript() {
+        let argv = SandboxUninstall.command(
+            subcommand: ["sandbox", "uninstall"], executable: "/Applications/kinhin.app/Contents/Resources/bin/kinhin",
+            effectiveUID: 501, interactive: false, bundledApp: true)
+        XCTAssertEqual(argv.first, "/usr/bin/osascript")
+        XCTAssertTrue(argv.contains { $0.contains("with administrator privileges") }, "\(argv)")
+        XCTAssertEqual(argv.last, "'/Applications/kinhin.app/Contents/Resources/bin/kinhin' sandbox uninstall")
+    }
+
+    func testTheAppleScriptQuotesAnApostropheInThePath() {
+        let argv = SandboxUninstall.command(
+            subcommand: ["sandbox", "uninstall"], executable: "/tmp/me's app/kinhin", effectiveUID: 501,
+            interactive: false, bundledApp: true)
+        XCTAssertEqual(argv.last, "'/tmp/me'\\''s app/kinhin' sandbox uninstall")
+    }
+
+    func testResolveExecutableFindsTheBundledCLIBesideTheApp() {
+        let app = "/Applications/kinhin.app/Contents/MacOS/kinhin"
+        let cli = "/Applications/kinhin.app/Contents/Resources/bin/kinhin"
+        XCTAssertEqual(
+            SandboxUninstall.resolveExecutable(
+                executable: URL(fileURLWithPath: app), bundledResource: nil,
+                isExecutable: { $0 == cli }, search: { nil }), cli)
+    }
+
+    func testResolveExecutableUsesTheRunningCLIOrThePATHCopy() {
+        let cli = "/usr/local/bin/kinhin"
+        XCTAssertEqual(
+            SandboxUninstall.resolveExecutable(
+                executable: URL(fileURLWithPath: cli), bundledResource: nil, isExecutable: { $0 == cli },
+                search: { nil }), cli)
+        XCTAssertEqual(
+            SandboxUninstall.resolveExecutable(
+                executable: nil, bundledResource: nil, isExecutable: { _ in false },
+                search: { "/opt/homebrew/bin/kinhin" }), "/opt/homebrew/bin/kinhin")
+    }
+
+    func testRunSkipsTheCommandWhenNothingIsInstalled() async throws {
+        let fixture = try fixture()
+        defer { fixture.remove() }
+        let shell = FakeShell()
+        let line = try await SandboxUninstall.run(
+            installer: fixture.installer, shell: shell, executable: "/opt/kinhin", effectiveUID: 501,
+            interactive: false, bundledApp: false)
+        XCTAssertEqual(line, "no sandbox users installed")
+        XCTAssertTrue(shell.calls.isEmpty, "\(shell.calls)")
+    }
+
+    func testRunRunsTheResolvedCLIWithSudoDashN() async throws {
+        let fixture = try fixture()
+        defer { fixture.remove() }
+        try fixture.install(users: 1)
+        let shell = FakeShell()
+        let line = try await SandboxUninstall.run(
+            installer: fixture.installer, shell: shell, executable: "/opt/kinhin", effectiveUID: 501,
+            interactive: false, bundledApp: false)
+        XCTAssertEqual(line, "removed the sandbox users")
+        XCTAssertEqual(shell.calls, [["/usr/bin/sudo", "-n", "/opt/kinhin", "sandbox", "uninstall"]])
+    }
+
+    func testRunReportsAFailedUninstall() async throws {
+        let fixture = try fixture()
+        defer { fixture.remove() }
+        try fixture.install(users: 1)
+        let shell = FakeShell()
+        shell.failAll = "a task is running as _kinhinsb1"
+        do {
+            _ = try await SandboxUninstall.run(
+                installer: fixture.installer, shell: shell, executable: "/opt/kinhin", effectiveUID: 501,
+                interactive: false, bundledApp: false)
+            XCTFail("a failed uninstall must throw")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("a task is running"), error.localizedDescription)
+        }
+    }
+
+    func testRunWithoutACLIReportsWhatToRun() async throws {
+        let fixture = try fixture()
+        defer { fixture.remove() }
+        try fixture.install(users: 1)
+        let shell = FakeShell()
+        do {
+            _ = try await SandboxUninstall.run(
+                installer: fixture.installer, shell: shell, executable: nil, effectiveUID: 501, interactive: false,
+                bundledApp: false)
+            XCTFail("a missing CLI must throw")
+        } catch {
+            XCTAssertTrue(
+                error.localizedDescription.contains("could not find the kinhin CLI"), error.localizedDescription)
+        }
+        XCTAssertTrue(shell.calls.isEmpty, "\(shell.calls)")
     }
 }

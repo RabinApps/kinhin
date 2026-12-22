@@ -1,6 +1,5 @@
 'use client'
-import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 /**
  * The search entry point that every page loads (a few hundred bytes): it listens for Cmd/Ctrl+K and the header button's
@@ -11,7 +10,8 @@ import { useEffect, useState } from 'react'
  * shortcut loads it and opens it, and every press is preventDefault-ed so the browser's own Ctrl+K never fires mid-load. Once the
  * palette is there it owns the toggling.
  */
-const Palette = dynamic(() => import('./SearchPalette').then((m) => m.SearchPalette), { ssr: false })
+// React.lazy, not next/dynamic: this only ever renders after an event in the browser, and next/dynamic would add about 1 KB to every page.
+const Palette = lazy(() => import('./SearchPalette').then((m) => ({ default: m.SearchPalette })))
 
 type SearchWindow = Window & { __kinhinSearch?: boolean }
 
@@ -41,5 +41,5 @@ export function Search() {
   }, [])
 
   // Loaded because of a shortcut or the header button, so it starts open.
-  return load ? <Palette startOpen /> : null
+  return load ? <Suspense><Palette startOpen /></Suspense> : null
 }

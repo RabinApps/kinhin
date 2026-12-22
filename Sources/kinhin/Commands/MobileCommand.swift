@@ -104,10 +104,10 @@ enum MobileCommand {
         return result
     }
 
-    /// A folder that is not a mobile project is a usage problem; anything else is a general failure.
+    /// A folder that is not a mobile project, or whose name a pipeline cannot hold, is a usage problem; anything else is a general failure.
     static func exitCode(for error: MobileScaffoldError) -> CLIExit {
         switch error {
-        case .noProject, .noPlatformFolder: return .usage
+        case .noProject, .noPlatformFolder, .unsupportedPath: return .usage
         case .unreadableGemfile, .cannotWrite: return .general
         }
     }

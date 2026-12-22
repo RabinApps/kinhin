@@ -11,7 +11,9 @@ extension RuntimesCommand {
         "usage: kinhin runtimes size [<tart|appleContainer|docker> [--pool <name>] [--cpu <n>] [--memory <GB>]]"
 
     /// Receives the arguments after `runtimes size`.
-    static func size(_ args: [String], configURL: URL = Paths.config, notifyDaemon: Bool = true) throws {
+    static func size(
+        _ args: [String], configURL: URL = Paths.config, host: HostFacts = .current(), notifyDaemon: Bool = true
+    ) throws {
         var runtimeName: String?
         var pool: String?
         var change = SizingConfigEditor.Change()
@@ -38,14 +40,14 @@ extension RuntimesCommand {
         }
         guard let runtimeName else {
             guard pool == nil, change == .init() else { throw RouteError.usage(sizeUsage) }
-            try printSizes(try ConfigLoader.load(from: configURL), json: json)
+            try printSizes(try ConfigLoader.load(from: configURL, host: host), json: json)
             return
         }
         guard let runtime = RuntimeID(rawValue: runtimeName) else {
             throw RouteError.usage("unknown runtime '\(runtimeName)' — expected tart, appleContainer or docker")
         }
         do {
-            try SizingConfigEditor.apply(change, runtime: runtime, pool: pool, to: configURL)
+            try SizingConfigEditor.apply(change, runtime: runtime, pool: pool, to: configURL, host: host)
         } catch let error as ConfigEditError {
             throw RouteError.usage(error.errorDescription ?? "config update rejected")
         }

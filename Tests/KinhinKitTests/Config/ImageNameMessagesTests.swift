@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// #107: a duplicate image name says which key already has it and how to fix it, and a config that leaves `image:`
 /// out is told the default it gets (`ConfigLoader.notes`) instead of getting `tahoe-base` silently.
@@ -16,7 +17,7 @@ final class ImageNameMessagesTests: XCTestCase {
 
     private func message(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(Self.head + yaml)
+            _ = try ConfigLoader.parse(Self.head + yaml, host: .macOS())
             XCTFail("expected a ConfigError for:\n\(yaml)", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -61,18 +62,18 @@ final class ImageNameMessagesTests: XCTestCase {
     // MARK: - The default image: note
 
     func testLeavingImageOutIsNoted() {
-        let notes = ConfigLoader.notes(forYAML: Self.head)
+        let notes = ConfigLoader.notes(forYAML: Self.head, host: .macOS())
         XCTAssertEqual(notes, [ConfigLoader.defaultImageNote])
         XCTAssertTrue(notes[0].contains("'tahoe-base'"), notes[0])
         XCTAssertTrue(notes[0].contains("set image:"), notes[0])
     }
 
     func testASetImageHasNoNote() {
-        XCTAssertEqual(ConfigLoader.notes(forYAML: Self.head + "image: tahoe-base\n"), [])
+        XCTAssertEqual(ConfigLoader.notes(forYAML: Self.head + "image: tahoe-base\n", host: .macOS()), [])
     }
 
     func testAnUndecodableFileHasNoNotes() {
-        XCTAssertEqual(ConfigLoader.notes(forYAML: "image: [unclosed"), [])
+        XCTAssertEqual(ConfigLoader.notes(forYAML: "image: [unclosed", host: .macOS()), [])
     }
 
     func testNotesAtAPathReadTheFile() throws {

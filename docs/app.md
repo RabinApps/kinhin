@@ -23,14 +23,13 @@ main window (and the ○ in your menu bar shows the number of live runner VMs).
 
 ### Supported forges and runtimes
 
-The beta supports GitHub, Gitea, Forgejo and GitLab CE. Gitea, Forgejo and GitLab CE are tested on every runtime;
-GitHub on Tart macOS VMs and apple/container. The forge grid also shows Azure DevOps,
-Buildkite and Bitbucket with an **experimental** badge: they are [not tested by the project](forges.md#experimental-forges).
+The beta supports GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. Gitea, Forgejo and GitLab CE are tested on every runtime;
+GitHub on Tart macOS VMs and apple/container; Azure DevOps on apple/container, Tart macOS and Linux VMs and Docker; Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`
+([what was tested](forges.md#what-has-been-tested)).
 The list comes from one table in the code (`MaturityTable`).
 
 <!-- docs-sync:begin maturity -->
-Live-tested forges (`MaturityTable`): `github`, `gitea`, `forgejo`, `gitlab`. Live-tested runtimes: `tart`, `appleContainer`, `docker`, `host` (`tart` means macOS VMs).
-Experimental forges (not tested by the project): `azuredevops`, `buildkite`, `bitbucket`, shown with an **experimental** badge.
+Live-tested forges (`MaturityTable`): `github`, `gitea`, `forgejo`, `gitlab`, `azuredevops`, `buildkite`, `bitbucket`. Live-tested runtimes: `tart`, `appleContainer`, `docker`, `host` (`tart` means macOS VMs).
 Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge.
 <!-- docs-sync:end maturity -->
 
@@ -44,8 +43,13 @@ the exception: until the three-step setup wizard finishes, the window shows only
 | --------------- | -------- |
 | **Fleet**       | The **Runtimes** diagram: a lane per execution runtime — 🍎 Tart VMs, 🐧 Apple containers, 🐳 Docker, 🖥 Host — holding one icon-led row per live instance (phase icon, VM-row detail, **Pipeline…**/**Delete**), or the word *idle*; then live status, Start/Stop/Pause, Current jobs, Queued work (the waiting jobs, oldest first, with their forge), and buttons for Logs, Diagnostics, Test Workflow and Make a Video. If the background daemon stops answering, the status line says "Fleet not responding" (with the reason). |
 | **Runtimes**    | Fleet capacity (VM counts and sizes, what stays free for your Mac), the split between runtimes, a card per runtime (tool, base image, switch, **Keep idle** floors, named Apple container pools), then routes, the default pool and labels. Capacity and Keep idle stage until the pinned Apply bar; the rest saves as you go. |
-| **Accounts**    | Connect your forges (GitHub, GitLab, Gitea and Forgejo — select every one to serve; the others carry an **experimental** badge) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
+<<<<<<< HEAD
+| **Accounts**    | Connect your forges (GitHub, GitLab, Gitea, Forgejo, Azure DevOps, Buildkite and Bitbucket — select every one to serve) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
 | **Toolchains**  | Read-only: **Repos** with each project's source and derived images, **Available toolchains**, **Examples**. |
+=======
+| **Accounts**    | Connect your forges (GitHub, GitLab, Gitea and Forgejo — select every one to serve; the others carry an **experimental** badge) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
+| **Toolchains**  | Read-only and repo first: a summary of the repos your `projects:` select, each repo's dependencies, recommended and declared toolchains, and its image, then **Base images**, the catalog and a guide. |
+>>>>>>> 89debf71 (feat(toolchains): inspect the repos the projects: config selects, and a repo-first Toolchains page)
 | **Diagnostics** | A segmented control: **Health** (the doctor report and the healing card), **Logs**, **Benchmarks**, **Containers** (containers and volumes, with each runner's container pool) and **Tools** (Test Workflow and Make a Video). |
 | **Settings**    | Launch options, updates, [command line tool](install.md#the-apps-command-line-tool-and-daemon), **Telemetry**, **Alerts**, config file, daemon mode, reset. |
 
@@ -159,7 +163,8 @@ rather than failing the status. CPU needs two samples, so it appears on the seco
 disk. An older daemon simply reports none, and the app shows no usage. How each runtime is measured is in
 [Runtimes](runtimes.md#how-usage-is-measured).
 
-Not included: history or graphs, alerts, metrics from inside the guest, and per-job attribution.
+Not included: history or graphs, alerts, metrics from inside the guest other than a Tart VM's memory, and per-job
+attribution.
 
 ## Healing
 
@@ -223,7 +228,8 @@ The first dialog picks the scope:
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | **Config & credentials** | `config.yaml` (+ backup), every Keychain token (all accounts, including pre-rename items), logs, local state, the app's preferences and login item | The daemon install, VMs, baked images, the toolchain cache                   |
 | **Daemon**               | The LaunchAgent (the running fleet is stopped first)                                                                                              | Everything else — `kinhin daemon install` reinstalls it                      |
-| **Everything**           | Both of the above **plus** all runner and scratch VMs, every baked image, the toolchain cache, and the whole `Application Support/Kinhin` folder   | Nothing — a factory reset                                                    |
+| **Sandbox users**        | The kinhin sandbox users, their home directories and their sudoers rule (asks for your administrator password)                                    | Everything else — `kinhin sandbox setup` recreates them                      |
+| **Everything**           | All of the above **plus** all runner and scratch VMs, every baked image, the toolchain cache, and the whole `Application Support/Kinhin` folder  | Nothing — a factory reset                                                    |
 
 Then it confirms twice: once with the exact plan (the same list the CLI prints — files, VM names,
 image names, cache size, token count), and once by typing `reset`. The button stays disabled until
@@ -232,7 +238,7 @@ runner registrations are not removed (they show as offline runners in the forge'
 you delete them there).
 
 The CLI does the same thing: `kinhin reset` (interactive, scope menu, two confirmations) or
-`kinhin reset --scope config|daemon|all --yes` for scripts.
+`kinhin reset --scope config|daemon|sandbox|all --yes` for scripts.
 
 ## Siri, Shortcuts & Spotlight
 

@@ -11,6 +11,8 @@ struct TasksView: View {
         Group {
             if let row = model.selectedRow {
                 TaskDetailView(model: model, row: row)
+            } else if model.galleryOpen {
+                TaskGalleryPage(customize: { model.customize($0) }, back: { model.galleryOpen = false })
             } else {
                 list
             }
@@ -38,9 +40,13 @@ struct TasksView: View {
                 }
                 Spacer(minLength: Spacing.md)
                 if model.daemonRunning {
-                    Button("New Task…") { model.newTask() }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("tasks-new")
+                    HStack(spacing: Spacing.sm) {
+                        Button("Gallery…") { model.galleryOpen = true }
+                            .accessibilityIdentifier("tasks-gallery")
+                        Button("New Task…") { model.newTask() }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("tasks-new")
+                    }
                 }
             }
             ScrollView {
@@ -81,7 +87,10 @@ struct TasksView: View {
             HintText(
                 "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
             )
-            Button("New Task…") { model.newTask() }.buttonStyle(.borderedProminent)
+            HStack(spacing: Spacing.sm) {
+                Button("Gallery…") { model.galleryOpen = true }
+                Button("New Task…") { model.newTask() }.buttonStyle(.borderedProminent)
+            }
         }
     }
 
@@ -126,11 +135,21 @@ struct TasksView: View {
                 value: String(
                     localized: "\(active) tasks", bundle: .l10n,
                     comment: "Tasks page tile; plural by task count"),
-                detail: String(
-                    localized:
-                        "\(stats.runningSandboxed) sandboxed · \(stats.runningInVM) in a VM · \(stats.runningUnisolated) unisolated",
-                    bundle: .l10n, comment: "Tasks page tile; counts of running tasks by isolation"))
+                detail: runningDetail(stats))
         }
+    }
+
+    /// Docker is named only while a task runs there: most setups never use it.
+    private func runningDetail(_ stats: TasksModel.Stats) -> String {
+        let counts = String(
+            localized:
+                "\(stats.runningSandboxed) sandboxed · \(stats.runningInVM) in a VM · \(stats.runningUnisolated) unisolated",
+            bundle: .l10n, comment: "Tasks page tile; counts of running tasks by isolation")
+        guard stats.runningInDocker > 0 else { return counts }
+        let docker = String(
+            localized: "\(stats.runningInDocker) in Docker", bundle: .l10n,
+            comment: "Tasks page tile; count of running tasks in Docker containers, shown after the other counts")
+        return "\(counts) · \(docker)"
     }
 
     private func stat(_ title: Text, value: String, detail: String) -> some View {
@@ -173,7 +192,7 @@ struct TasksView: View {
                 comment: "Tasks page warning; %@ is a task name")
             : String(
                 localized:
-                    "\(task.name) can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml.",
+                    "\(task.name) can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.",
                 bundle: .l10n, comment: "Tasks page warning; %@ is a task name; the setting stays verbatim")
         return StatusText(verbatim: text, style: .warn)
     }

@@ -57,7 +57,7 @@ struct TaskInstanceSlots: Sendable {
         case .macOS(let running):
             return "\(running) macOS VMs are running or about to and macOS allows \(TaskSlotLimits.macOSVMLimit)"
         case .total(let running, let limit):
-            return "\(running) instances are running or about to and this Mac fits \(limit)"
+            return "\(running) instances are running or about to and this \(HostPlatform.noun) fits \(limit)"
         }
     }
 }

@@ -315,7 +315,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
               cpus: 2
               memory_gb: 4
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         let container = try XCTUnwrap(cfg.container)
         XCTAssertEqual(container.image, "kinhin-ci-linux")
         XCTAssertEqual(container.cpus, 2)
@@ -331,7 +331,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
                 labels: ["kinhin"]
                 container:
                   image: ""
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("container.image must not be empty"))
         }
@@ -346,7 +346,7 @@ final class AppleContainerRuntimeTests: XCTestCase {
                 container:
                   image: "x"
                   memory_gb: 1
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("container.memory_gb must be >= 2"))
         }
@@ -354,7 +354,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
 
     func testConfigWithoutContainerSectionIsNil() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"kinhin\"]")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"kinhin\"]",
+            host: .macOS())
         XCTAssertNil(cfg.container)
     }
 

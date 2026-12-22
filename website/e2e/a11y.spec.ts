@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { desktopOnly, expect, hydrated, openSearch, test } from './support/fixtures'
-import { latestPostRoute } from './support/site'
+import { latestPostRoute, manifest } from './support/site'
 
 /**
  * Automated accessibility checks (axe): no serious or critical violations on the pages people land on, in both
@@ -8,6 +8,7 @@ import { latestPostRoute } from './support/site'
  */
 const EXCEPTIONS: Record<string, string> = {}
 const latestPost = latestPostRoute
+const firstThread = Object.values(manifest.community?.threads ?? {}).flat()[0]
 
 async function audit(page: import('@playwright/test').Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
@@ -27,6 +28,9 @@ for (const scheme of ['dark', 'light'] as const) {
       ['the CLI page', '/cli/commands'],
       ['the blog index', '/blog'],
       ['a blog post', `/${latestPost}`],
+      ['the community page', '/community'],
+      ['the contact page', '/contact'],
+      ...(firstThread ? ([['a discussion thread page', `/community/${firstThread.number}`]] as const) : []),
       ['a search-intent page', '/how-many-macos-vms-can-run-at-once'],
       ['a page with tables and callouts', '/guide/runtimes'],
       ['a page with a diagram', '/guide/architecture'],
@@ -34,6 +38,8 @@ for (const scheme of ['dark', 'light'] as const) {
       ['a long reference page', '/guide/config'],
     ] as const) {
       test(name, async ({ page }) => {
+        // giscus's frame is GitHub's markup, not ours, and its loading text would make the result depend on timing.
+        await page.route('https://giscus.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
         await page.goto(url)
         await hydrated(page)
         await audit(page, `${name} (${scheme})`)
@@ -96,7 +102,10 @@ test.describe('structure', () => {
   test('a page with reduced motion keeps the diagram still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
-    const anim = await page.locator('.wire i').first().evaluate((e) => getComputedStyle(e).animationName)
+    await page.locator('.diagram-home:visible').scrollIntoViewIfNeeded()
+    const anim = await page.locator('.dg-drawing:visible .dg-flow').first().evaluate((e) => getComputedStyle(e).animationName)
     expect(anim).toBe('none')
+    await expect(page.locator('.dg-drawing:visible .dg-jobs')).toBeHidden()
+    await expect(page.locator('.dg-pause:visible')).toHaveCount(0)
   })
 })

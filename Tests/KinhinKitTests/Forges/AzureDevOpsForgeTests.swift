@@ -142,7 +142,10 @@ final class AzureDevOpsForgeTests: XCTestCase {
             return (204, Data(), [:])
         }
         try await makeForge().deleteRunner(id: "7")
-        XCTAssertEqual(calls.withLock { $0 }, ["DELETE /acme/_apis/distributedtask/pools/12/agents/7"])
+        // The agent list is read first, for the deleted agent's last job (telemetry); an empty answer still deletes.
+        XCTAssertEqual(
+            calls.withLock { $0 },
+            ["GET /acme/_apis/distributedtask/pools/12/agents", "DELETE /acme/_apis/distributedtask/pools/12/agents/7"])
     }
 
     // MARK: - Single-job agents

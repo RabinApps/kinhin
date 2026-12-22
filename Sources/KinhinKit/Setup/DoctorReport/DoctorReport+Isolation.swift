@@ -20,22 +20,19 @@ extension DoctorReport.SecuritySection {
         public let strictNeedsSoftnet: Bool
         /// `runner_sandbox` is on; nil in reports from before it was reported.
         public let runnerSandbox: Bool?
-        /// `strict_runners_per_vm` as configured; nil in reports from before it existed.
-        public let strictRunnersPerVM: Int?
-        /// What applies: 1 when an account's forge cannot share a `strict` guest.
-        public let strictRunnersPerVMInForce: Int?
-        /// Accounts that hold `strict` guests to one runner whatever `strict_runners_per_vm` says.
-        public let strictSharedGuestHeldBy: [String]?
+        /// The most runners one instance gets after the isolation rules; nil in reports from before it was reported.
+        public let runnersPerVMInForce: Int?
+        /// Accounts that hold every instance to one runner under `strict`, whatever `runners_per_vm` says.
+        public let runnersPerVMHeldBy: [String]?
 
         public init(
             fleetMode: String?, untrustedDefault: String = IsolationMode.strict.rawValue, runnersPerVM: Int,
             sharedGuestsWithoutRunnerUsers: [String], overrides: [String: String], unisolated: [String],
-            strictNeedsSoftnet: Bool, runnerSandbox: Bool? = nil, strictRunnersPerVM: Int? = nil,
-            strictRunnersPerVMInForce: Int? = nil, strictSharedGuestHeldBy: [String]? = nil
+            strictNeedsSoftnet: Bool, runnerSandbox: Bool? = nil, runnersPerVMInForce: Int? = nil,
+            runnersPerVMHeldBy: [String]? = nil
         ) {
-            self.strictRunnersPerVM = strictRunnersPerVM
-            self.strictRunnersPerVMInForce = strictRunnersPerVMInForce
-            self.strictSharedGuestHeldBy = strictSharedGuestHeldBy
+            self.runnersPerVMInForce = runnersPerVMInForce
+            self.runnersPerVMHeldBy = runnersPerVMHeldBy
             self.runnerSandbox = runnerSandbox
             self.fleetMode = fleetMode
             self.untrustedDefault = untrustedDefault

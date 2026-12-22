@@ -10,12 +10,16 @@ enum TaskText {
                 localized: "VM", bundle: .l10n, comment: "Isolation badge: runs in a fresh VM or container")
         case .sandboxed:
             return String(localized: "Sandboxed", bundle: .l10n, comment: "Isolation badge: runs in the sandbox")
+        case .dockerContainer:
+            return String(
+                localized: "Docker", bundle: .l10n,
+                comment: "Isolation badge: runs in a fresh Docker container, which shares its kernel. Keep verbatim.")
         case .unisolated:
             return String(localized: "Unisolated", bundle: .l10n, comment: "Isolation badge: no isolation at all")
         case .unavailable:
             return String(
                 localized: "Can't run", bundle: .l10n,
-                comment: "Isolation badge: the task asks for a runtime tasks cannot use (Docker)")
+                comment: "Isolation badge: the runtime cannot give the isolation asked for (strict with Docker)")
         }
     }
 
@@ -23,6 +27,7 @@ enum TaskText {
         switch mode {
         case .virtualMachine: return .ok
         case .sandboxed: return .accent
+        case .dockerContainer: return .neutral
         case .unisolated: return .error
         case .unavailable: return .warn
         }

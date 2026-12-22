@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
+import { community } from '../../community.config.ts'
 import { siteDescription, siteURL } from '../../site.config.ts'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { Search } from '../components/Search'
+import { SupportChat } from '../components/SupportChat'
 import { VersionBanner } from '../components/VersionBanner'
 import { getManifest } from '../lib/content'
 import './globals.css'
@@ -12,7 +14,7 @@ import '../../.generated/shiki.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
-  title: { default: 'kinhin: Your Mac is your CI', template: '%s · kinhin' },
+  title: { default: 'kinhin: Your machine is your CI', template: '%s · kinhin' },
   description: siteDescription,
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/apple-touch-icon.png' },
   alternates: { types: { 'application/atom+xml': '/blog/feed.xml' } },
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <Search />
+        {!m.snapshot && <SupportChat supdesk={community.supdesk} contactURL={community.supportURL || '/contact'} />}
       </body>
     </html>
   )

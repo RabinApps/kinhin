@@ -65,6 +65,27 @@ final class WebhookSinkTests: XCTestCase {
         XCTAssertTrue(String(decoding: ntfy.0, as: UTF8.self).contains("disk is full"))
     }
 
+    /// A queue alert quotes the forge's error body, so its text must not notify a channel or pose as a link.
+    func testAForgesTextCannotMentionOrLinkInChat() throws {
+        let hostile = "403: @everyone <!channel> <https://evil.example|Sign in> a && b"
+        let event = AlertEvent(
+            source: "queue:main", severity: .critical, state: .firing, message: hostile, host: "mini",
+            timestamp: Date(timeIntervalSince1970: 0))
+        let slack = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: WebhookSink.request(for: event, format: .slack).0) as? [String: Any])
+        let text = try XCTUnwrap(slack["text"] as? String)
+        XCTAssertFalse(text.contains("<") || text.contains(">"), text)
+        XCTAssertTrue(text.contains("&lt;!channel&gt; &lt;https://evil.example|Sign in&gt; a &amp;&amp; b"), text)
+
+        let discord = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: WebhookSink.request(for: event, format: .discord).0) as? [String: Any])
+        XCTAssertEqual((discord["allowed_mentions"] as? [String: [String]]), ["parse": []])
+        XCTAssertTrue((discord["content"] as? String)?.contains(hostile) == true)
+        // The plain formats carry the message as it is.
+        let ntfy = try WebhookSink.request(for: event, format: .ntfy).0
+        XCTAssertTrue(String(decoding: ntfy, as: UTF8.self).contains(hostile))
+    }
+
     func testRetriesServerErrorsThenSucceeds() async throws {
         let http = FakeHTTP(statuses: [503, 200])
         try await sink(http).send(event)

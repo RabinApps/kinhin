@@ -100,6 +100,40 @@ final class FakeSSHContractTests: XCTestCase {
         XCTAssertEqual(fake.timeouts, [1234], "the fake records the same value the bake asserts on")
     }
 
+    // MARK: - Pinned connections
+
+    func testPinnedExecNeedsAPinOnBothSidesAndLosesItWhenForgotten() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("fake-ssh-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }  // test cleanup
+        let realShell = FakeShell()
+        let real = SSHExecutor(
+            shell: realShell, user: "admin", knownHostsDirectory: directory.appendingPathComponent("hosts"),
+            fallbackMarker: directory.appendingPathComponent("marker"))
+        let fake = FakeSSH()
+        for ssh in [real, fake] as [SSHExecuting] {
+            func pinnedExec() async throws -> ShellResult {
+                try await ssh.execPinned(
+                    vm: "vm-1", user: "admin", ip: "10.0.0.2", script: "true", shell: .plain, timeout: 5)
+            }
+            func assertRefused(_ when: String) async throws {
+                do {
+                    _ = try await pinnedExec()
+                    XCTFail("\(type(of: ssh)) connected \(when)")
+                } catch TartError.hostKeyNotPinned(let vm) {
+                    XCTAssertEqual(vm, "vm-1")
+                }
+            }
+            try await assertRefused("without a pin")
+            try await ssh.pinHostKey(vm: "vm-1", publicKey: "ssh-ed25519 AAAA")
+            let result = try await pinnedExec()
+            XCTAssertTrue(result.succeeded)
+            await ssh.forgetHostKey(vm: "vm-1")
+            try await assertRefused("after the pin was forgotten")
+        }
+        XCTAssertEqual(realShell.calls.count, 1, "a refusal starts no ssh")
+        XCTAssertEqual(fake.pinnedExecs.count, 1)
+    }
+
     // MARK: - No-ops and protocol defaults
 
     func testAllowKeysIsANoOpLikeTheRealExecutor() async throws {

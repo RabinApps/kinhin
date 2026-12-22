@@ -369,6 +369,9 @@ install_cli() {
         echo "    Next steps:"
         echo "      kinhin config init    # then set accounts: + labels in the config"
         echo "      kinhin auth set       # forge token"
+        if [[ "$(uname -s)" == "Linux" ]] && ! command -v docker >/dev/null 2>&1; then
+            echo "      kinhin setup repair docker  # optional: jobs need Docker, and this installs it (it asks first)"
+        fi
         echo "      kinhin doctor         # prerequisites + capacity check"
     fi
     echo "    To remove later: bash install.sh --uninstall"

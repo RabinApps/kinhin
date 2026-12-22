@@ -84,6 +84,11 @@ public final class BenchmarkRegistry: Sendable {
             } catch is CancellationError {
                 self?.finish(id, state: .cancelled, report: nil, error: "cancelled")
             } catch {
+                // A cancelled probe or command reports its own failure (tart "not installed", say), not the cancel.
+                if Task.isCancelled {
+                    self?.finish(id, state: .cancelled, report: nil, error: "cancelled")
+                    return
+                }
                 let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
                 Log.error("bench", "run \(id) failed: \(message)")
                 self?.finish(id, state: .failed, report: nil, error: message)

@@ -130,7 +130,7 @@ enum WorkflowTestCommand {
     private static let help = """
         usage: kinhin workflow test [FILE] [--job NAME] [--list] [--lenient] [--json]
 
-        Run GitHub Actions workflow scripts on this Mac. No VM, daemon, token or config is used.
+        Run GitHub Actions workflow scripts on this \(HostPlatform.noun). No VM, daemon, token or config is used.
         FILE defaults to the only workflow in .github/workflows; --job runs one job without its needs.
         --list prints jobs. --json prints the final report instead of step output.
         Matrix jobs, other `uses:` actions and unsupported `if:` conditions are skipped; the result is then

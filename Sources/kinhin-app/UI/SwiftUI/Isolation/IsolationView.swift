@@ -17,16 +17,14 @@ struct IsolationView: View {
                     if let error = model.configError {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
-                    Banner(
-                        "Only partly tested against hostile jobs, and some attacks on the sandbox succeed.",
-                        kind: .warn)
+                    hostileBanner.details(Text("What a sandboxed task can still reach")) { SandboxReachPopover() }
                     levels
                     jobs
-                    StrictRunnersCard(model: model)
                     if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache
                     engine
+                    SandboxOwnUserCard(model: model)
                     SandboxUsersCard(model: model)
                     host
                 }
@@ -58,7 +56,7 @@ struct IsolationView: View {
                     summary: Text("A fresh Tart VM or Apple container. The default, `isolation: strict`."),
                     yes: [
                         Text("Own kernel, disk and processes"),
-                        Text("One runner per VM under strict"),
+                        Text("One runner per VM by default"),
                         Text("Tart VMs boot behind Softnet"),
                     ],
                     no: [Text("Apple containers can reach your LAN"), Text("Only two macOS VMs run at once")])
@@ -81,6 +79,18 @@ struct IsolationView: View {
                     no: [Text("Anything it runs can read your files")])
             }
         }
+    }
+
+    /// The warning only while sandboxes as the user's own account are allowed: every limit it names needs one.
+    private var hostileBanner: Banner {
+        if model.ownUserAllowed {
+            return Banner(
+                "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
+                kind: .warn)
+        }
+        return Banner(
+            "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",
+            kind: .info)
     }
 
     private func level(
@@ -122,7 +132,7 @@ struct IsolationView: View {
                 }
                 runnerSandbox
                 HintText(
-                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
+                    "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
                 )
                 HintText(
                     "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
@@ -181,7 +191,7 @@ struct IsolationView: View {
                 RowLabel(
                     "`runner_sandbox`",
                     detail: model.runnerSandboxIdle
-                        ? "No effect: every runner here is strict, one per VM."
+                        ? "No effect: every runner here is strict."
                         : "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
             },
             trailing: {

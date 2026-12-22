@@ -19,7 +19,7 @@ final class EngineHostClaimTests: XCTestCase {
                 scope: "acme/widgets"
             labels: ["kinhin"]
             image: "tahoe-base"
-            """)
+            """, host: .macOS())
         var deps = FleetEngine.Dependencies(tokenLoader: { _, _ in "test-token" })
         deps.claimHost = claimHost
         return FleetEngine(

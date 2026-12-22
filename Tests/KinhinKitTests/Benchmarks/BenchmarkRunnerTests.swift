@@ -79,30 +79,32 @@ final class BenchmarkRunnerTests: XCTestCase {
             let boot = try XCTUnwrap(report.suite("boot", runtime: runtime))
             XCTAssertEqual(boot.status, .ran, "\(runtime): \(boot.error ?? "")")
             XCTAssertEqual(boot.steps.map(\.name), ["start", "exec-ready", "boot-total"])
-            XCTAssertEqual(boot.platform, "linux/arm64")
+            XCTAssertEqual(boot.platform, LinuxPlatform.native.rawValue)
         }
         XCTAssertTrue(harness.docker.containers.isEmpty, "the docker bench container is removed")
         XCTAssertTrue(harness.container.argvSnapshot().contains { $0.contains("delete") }, "and the apple one")
     }
 
-    func testThoroughDockerReportsTheEmulationPassAsSkippedWithoutAnAmd64Image() async throws {
+    func testThoroughDockerReportsTheEmulationPassAsSkippedWithoutAnEmulatedImage() async throws {
+        let emulated = BootBenchmark.emulatedPlatform
         let report = try await run(BenchmarkOptions(suites: [.boot], intensity: .thorough, runtimes: [.docker]))
-        let amd64 = report.suites.first { $0.runtime == "docker" && $0.platform == "linux/amd64" }
-        XCTAssertEqual(amd64?.status, .skipped)
+        let row = report.suites.first { $0.runtime == "docker" && $0.platform == emulated.rawValue }
+        XCTAssertEqual(row?.status, .skipped)
     }
 
-    func testThoroughDockerTimesTheEmulationPassWhenAnAmd64ImageExists() async throws {
+    func testThoroughDockerTimesTheEmulationPassWhenAnEmulatedImageExists() async throws {
+        let emulated = BootBenchmark.emulatedPlatform
         let report = try await run(BenchmarkOptions(suites: [.boot], intensity: .thorough, runtimes: [.docker])) {
-            $0.dockerImageArchitecture = { _ in "amd64" }
+            $0.dockerImageArchitecture = { _ in emulated.dockerArchitecture }
         }
-        let amd64 = try XCTUnwrap(report.suites.first { $0.runtime == "docker" && $0.platform == "linux/amd64" })
-        XCTAssertEqual(amd64.status, .ran, amd64.error ?? "")
-        XCTAssertEqual(amd64.notes, ["emulated"])
+        let row = try XCTUnwrap(report.suites.first { $0.runtime == "docker" && $0.platform == emulated.rawValue })
+        XCTAssertEqual(row.status, .ran, row.error ?? "")
+        XCTAssertEqual(row.notes, ["emulated"])
         let platforms = harness.docker.argvSnapshot().compactMap { argv -> String? in
             guard let index = argv.firstIndex(of: "--platform"), argv.indices.contains(index + 1) else { return nil }
             return argv[index + 1]
         }
-        XCTAssertTrue(platforms.contains("linux/amd64"))
+        XCTAssertTrue(platforms.contains(emulated.rawValue))
     }
 
     func testHostBootIsTaggedUnisolatedAndOnlyRunsWithConsent() async throws {

@@ -42,15 +42,43 @@ if [ -z "${GITHUB_ACTIONS:-}" ] && [ "${KINHIN_E2E_LOCAL:-}" != "1" ]; then
   exit 1
 fi
 
+# A forge asked for by name without its settings would skip every test and still look like a pass.
+require() {
+  local forge="$1" name missing=""
+  shift
+  case ",${KINHIN_E2E_FORGES:-}," in *",$forge,"*) ;; *) return 0 ;; esac
+  for name in "$@"; do
+    [ -n "${!name:-}" ] || missing="$missing $name"
+  done
+  [ -z "$missing" ] && return 0
+  echo "KINHIN_E2E_FORGES names $forge, but these are not set (or not exported) in this shell:$missing" >&2
+  exit 2
+}
+require github KINHIN_E2E_GITHUB_TOKEN KINHIN_E2E_GITHUB_REPO
+require buildkite KINHIN_E2E_BUILDKITE_TOKEN KINHIN_E2E_BUILDKITE_SCOPE
+require bitbucket KINHIN_E2E_BITBUCKET_TOKEN KINHIN_E2E_BITBUCKET_SCOPE
+require azuredevops KINHIN_E2E_AZURE_TOKEN KINHIN_E2E_AZURE_ORG KINHIN_E2E_AZURE_PROJECT KINHIN_E2E_AZURE_POOL
+
 # The suite needs a DEBUG kinhin: only debug builds read forge tokens from the environment
 # (KINHIN_TOKEN_STORE=env), which keeps the run off the developer's Keychain.
 echo "==> building kinhin (debug)"
 swift build --product kinhin
 
-# An earlier run that was killed leaves daemons, containers and sandboxes behind; clear them first and again on exit.
-"$root/scripts/e2e-sweep.sh"
-# Absolute path (the script cd's into Tests/E2E later), and `|| true` so a failing sweep never changes the exit status.
-trap '"$root/scripts/e2e-sweep.sh" --force >/dev/null 2>&1 || true' EXIT
+# Built now, so that cleaning up after a Ctrl-C never waits for a build.
+swift build --package-path Tests/E2E --product e2e-cleanup
+
+# An earlier run that was killed leaves daemons, containers, sandboxes and things on a hosted forge behind; clear them
+# first and again on exit. A failing sweep never changes the exit status.
+"$root/scripts/e2e-sweep.sh" || true
+clean_up() {
+  # A second Ctrl-C must not stop this halfway. e2e-cleanup allows one again when only waiting is left.
+  trap '' INT TERM HUP
+  set +e
+  echo "==> cleaning up (please wait)"
+  # Absolute path: the script cd's into Tests/E2E later.
+  "$root/scripts/e2e-sweep.sh" --force
+}
+trap clean_up EXIT
 
 export KINHIN_E2E=1
 export KINHIN_E2E_BIN="$PWD/.build/debug/kinhin"

@@ -87,7 +87,7 @@ final class FleetControllerConfigPushTests: XCTestCase {
     private func install(
         vmCPU: Int = 4, factory: @escaping (KinhinConfig) throws -> FleetEngine
     ) throws -> FleetEngine {
-        let engine = makeEngine(try ConfigLoader.parse(yaml(vmCPU: vmCPU)))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(vmCPU: vmCPU), host: .macOS()))
         fleet.service = FleetBackend.inProcess(engine)
         fleet.environment.makeEngine = { [builds] config, _ in
             builds?.record(config)

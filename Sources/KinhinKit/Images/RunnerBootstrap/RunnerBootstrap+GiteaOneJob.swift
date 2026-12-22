@@ -6,7 +6,10 @@ import Foundation
 /// (Gitea 1.24+, Forgejo 15+) then gives those credentials one job and removes the runner when it ends, so job code that
 /// reads them cannot fetch another. An older server ignores the flag and the credentials stay valid for good.
 /// `register` exits 0 either way and only logs it, so the script looks for that line and stops before any runner
-/// serves a job. The engine normally refuses such a server earlier, from its release (`GiteaOneJobSupport`).
+/// serves a job, except in a `strict` container, where the runner takes one job with its credential hidden
+/// (`RunnerBootstrap+GiteaCredential.swift`). The engine refuses such a server earlier on a VM or the host, from its
+/// release, and also one whose release it could not read (`FleetEngine.oneJobUnconfirmed`), so there this check is a
+/// second line.
 extension RunnerBootstrap {
     /// What the script writes to stderr when the server did not register the runner as ephemeral.
     static let oneJobRefusedNote =
@@ -18,12 +21,17 @@ extension RunnerBootstrap {
     static let giteaNotEphemeralLog = "cannot register new runner as ephemeral"
 
     /// `command` (a `gitea-runner register …` invocation without redirections) as the registration script runs it.
-    static func giteaRegisterCommand(_ command: String, ephemeral: Bool) -> String {
+    /// `oneJobFallback` (a `strict` container, `RunnerBootstrap+GiteaCredential.swift`): the runner may still start on
+    /// such a server, one job at a time with its credential hidden, so the script sets `kinhin_one_job_fallback=1`
+    /// instead of stopping.
+    static func giteaRegisterCommand(_ command: String, ephemeral: Bool, oneJobFallback: Bool = false) -> String {
         guard ephemeral else { return command + " >/dev/null" }
+        let refused =
+            oneJobFallback ? "kinhin_one_job_fallback=1" : "echo \(shellQuote(oneJobRefusedNote)) >&2; exit 1"
         return """
             kinhin_register="$(\(command) 2>&1)" || { printf '%s\\n' "$kinhin_register" >&2; exit 1; }
             case "$kinhin_register" in
-              *\(shellQuote(giteaNotEphemeralLog))*) echo \(shellQuote(oneJobRefusedNote)) >&2; exit 1 ;;
+              *\(shellQuote(giteaNotEphemeralLog))*) \(refused) ;;
             esac
             """
     }

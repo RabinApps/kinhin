@@ -153,6 +153,12 @@ enum VideoCommand {
 
     // MARK: validate
 
+    /// What `validate` prints when nothing is wrong. The name can come from the repository's own folder listing.
+    static func readyLine(project: String?) -> String {
+        project.map { "Ready to build: `kinhin video build \(ShellWord.quoted($0))`." }
+            ?? "Every video is ready to build."
+    }
+
     /// Checks a video (or every video with `--all`) without rendering it: the build's own checks, in the same image.
     static func validate(_ rest: [String]) async throws {
         let repo = repository(rest)
@@ -161,7 +167,7 @@ enum VideoCommand {
             repo: repo, project: project, runtime: try runtimeFlag(rest), image: flag("--image", in: rest))
         switch code {
         case 0:
-            print(project.map { "Ready to build: `kinhin video build \($0)`." } ?? "Every video is ready to build.")
+            print(readyLine(project: project))
         case 1:
             throw CLIError("a video has problems (listed above). Nothing was rendered.", exit: .config)
         case 127:

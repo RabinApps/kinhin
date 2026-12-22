@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Editing an account's `isolation:` from the app, and keeping it when the account is edited.
 final class AccountIsolationEditTests: XCTestCase {
@@ -12,7 +13,9 @@ final class AccountIsolationEditTests: XCTestCase {
         return url
     }
 
+    /// `strict` cannot serve Bitbucket with a Linux image only.
     private let yaml = """
+        base_image: ghcr.io/cirruslabs/ubuntu:latest
         accounts:
           - name: team
             forge: bitbucket
@@ -22,24 +25,24 @@ final class AccountIsolationEditTests: XCTestCase {
 
     func testSetAndClearAnAccountsIsolation() throws {
         let url = try makeConfig(yaml)
-        XCTAssertTrue(try ConfigLoader.load(from: url).strictRefuses(account: "team"))
+        XCTAssertTrue(try ConfigLoader.load(from: url, host: .macOS()).strictRefuses(account: "team"))
 
-        try AccountsConfigEditor.setIsolation(.shared, account: "team", at: url)
-        let shared = try ConfigLoader.load(from: url)
+        try AccountsConfigEditor.setIsolation(.shared, account: "team", at: url, host: .macOS())
+        let shared = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(shared.accounts.first?.isolation, .shared)
         XCTAssertEqual(shared.accounts.first?.labels, ["mac"])
         XCTAssertFalse(shared.strictRefuses(account: "team"))
 
-        try AccountsConfigEditor.setIsolation(.off, account: "team", at: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).accounts.first?.isolation, .off)
+        try AccountsConfigEditor.setIsolation(.off, account: "team", at: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).accounts.first?.isolation, .off)
 
-        try AccountsConfigEditor.setIsolation(nil, account: "team", at: url)
-        XCTAssertNil(try ConfigLoader.load(from: url).accounts.first?.isolation)
+        try AccountsConfigEditor.setIsolation(nil, account: "team", at: url, host: .macOS())
+        XCTAssertNil(try ConfigLoader.load(from: url, host: .macOS()).accounts.first?.isolation)
     }
 
     func testSettingIsolationOfAnUnknownAccountFails() throws {
         let url = try makeConfig(yaml)
-        XCTAssertThrowsError(try AccountsConfigEditor.setIsolation(.shared, account: "other", at: url))
+        XCTAssertThrowsError(try AccountsConfigEditor.setIsolation(.shared, account: "other", at: url, host: .macOS()))
     }
 
     func testRetargetingKeepsWhatWasNotEdited() {

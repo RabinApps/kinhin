@@ -1,4 +1,5 @@
 ---
+release: v0.0.1-beta-9
 title: "Beta 9: size your runners, run a job wherever there is room, and bake tools into images"
 description: The ninth public beta of kinhin, the mindful CI for your Mac. What is new in beta 9, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false
@@ -7,7 +8,7 @@ aside: false
 
 # Beta 9: size your runners, run a job wherever there is room, and bake tools into images
 
-_Friday, December 4, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the
@@ -72,7 +73,7 @@ pools labels a job can ask for. A pool can also have its own `provision_script`.
 - Editing in the app no longer drops `provision_script`, no longer turns a disabled container pool back on, and no
   longer adds a second section under a commented `container:` or `docker:` line.
 - `kinhin image update` reports a local or private Linux image as `not tracked`. This closes the known gap from beta 8.
-- Azure Pipelines, Buildkite and Bitbucket Pipelines are [experimental](/guide/forges#experimental-forges) until
+- Azure Pipelines, Buildkite and Bitbucket Pipelines are [experimental](/guide/forges) until
   further notice, with no release date.
 
 ## Upgrading

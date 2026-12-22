@@ -78,7 +78,8 @@ final class TelemetryInstrumentationTests: XCTestCase {
         XCTAssertEqual(workers.map(\.value).reduce(0, +), 1)
         XCTAssertEqual(workers[0].attributes[Metric.Attr.state], "ready")
         XCTAssertEqual(workers[0].attributes[Metric.Attr.pool], "tart")
-        XCTAssertEqual(workers[0].attributes[Metric.Attr.labels], "kinhin")
+        XCTAssertEqual(
+            workers[0].attributes[Metric.Attr.labels], (["kinhin"] + NativeArchLabels.extra).joined(separator: ","))
         XCTAssertEqual(recorder.gauge(.fleetActive)?.first?.value, 1)
         XCTAssertEqual(recorder.gauge(.fleetPaused)?.first?.value, 0)
         XCTAssertNotNil(recorder.gauge(.hostDiskFree)?.first)
