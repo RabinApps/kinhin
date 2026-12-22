@@ -242,8 +242,9 @@ test.describe('home page', () => {
     else await expect(page.locator('.brand .badge')).toHaveCount(0)
     // The section links sit next to the logo, and there is no CLI entry.
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
-    if (page.viewportSize()!.width > 900) {
-      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Calculator'])
+    // The six links sit in the header from 1181px; below that they are in the menu.
+    if (page.viewportSize()!.width > 1180) {
+      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Calculator', 'Community', 'Contact'])
       const brand = (await page.locator('header .brand').boundingBox())!
       const guide = (await links.first().boundingBox())!
       expect(guide.x).toBeGreaterThan(brand.x + brand.width)
