@@ -170,6 +170,16 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
     else void loadFormModule().then(commit)
   }
 
+  const onOsChange = (os: Os) => {
+    apply({ os, runner: osRunners[os] })
+    const adapt = (m: FormModule) => {
+      const setupPatch = m.setupForJobOs(os, form)
+      if (Object.keys(setupPatch).length > 0) apply({ ...setupPatch, os, runner: osRunners[os] })
+    }
+    if (formModule) adapt(formModule)
+    else void loadFormModule().then(adapt)
+  }
+
   return (
     <form
       className="cc"
@@ -213,7 +223,7 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
                   name="os"
                   value={os}
                   checked={form.os === os}
-                  onChange={() => apply({ os, runner: osRunners[os] })}
+                  onChange={() => onOsChange(os)}
                 />
                 <span>{OS_LABELS[os]}</span>
               </label>

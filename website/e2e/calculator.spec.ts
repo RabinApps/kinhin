@@ -48,19 +48,11 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('–')
     await expect(hero).toHaveClass(/cc-neutral/)
 
+    // Switching to macOS picks the macOS-only setup so own machines are priced.
     await calc.getByRole('radio', { name: 'macOS' }).check()
     await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted macOS')
     await expect(rows.nth(0).locator('.cc-bar-value')).toHaveText('$620/mo')
     await expect(rows.nth(1).locator('.cc-bar-name')).toHaveText('Blacksmith macOS')
-    await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$800/mo')
-    await expect(hero.locator('.cc-hero-label')).toHaveText('Cheapest hosted bill')
-    await expect(hero.locator('.cc-hero-value output')).toHaveText('$620')
-    await expect(hero.locator('.cc-hero-line')).toHaveText('This setup has no macOS runners. Under Customise, set Setup preset to macOS only.')
-
-    // Choosing the macOS-only setup adds the Tart VMs and brings the saving back.
-    await calc.locator('details.cc-custom summary').click()
-    await calc.getByLabel('Setup preset').selectOption('macosOnly')
-    await expect(rows.nth(0).locator('.cc-bar-name')).toHaveText('GitHub-hosted macOS')
     await expect(rows.nth(1).locator('.cc-bar-value')).toHaveText('$800/mo')
     await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Mac mini of your own')
     await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$267/mo')
@@ -68,6 +60,19 @@ test.describe('CI cost calculator (/calculator)', () => {
     await expect(hero.locator('.cc-hero-value output')).toHaveText('$353')
     await expect(hero.locator('.cc-hero-line')).toHaveText('$4,241 a year, 57% off your CI bill.')
     await expect(hero).not.toHaveClass(/cc-neutral/)
+
+    await calc.locator('details.cc-custom summary').click()
+    const setup = calc.getByRole('group', { name: 'Runner setup', exact: true })
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('macosOnly')
+    await expect(setup.getByLabel('Tart macOS VM count')).toHaveValue('2')
+
+    // Switching back to Linux restores the Linux container setup.
+    await calc.getByRole('radio', { name: 'Linux' }).check()
+    await expect(setup.getByLabel('Setup preset')).toHaveValue('linuxContainers')
+    await expect(rows.nth(2).locator('.cc-bar-name')).toHaveText('1 Mac mini of your own')
+    await expect(rows.nth(2).locator('.cc-bar-value')).toHaveText('$75/mo')
+    await expect(hero.locator('.cc-hero-label')).toHaveText('You save')
+    await expect(hero.locator('.cc-hero-value output')).toHaveText('$5')
   })
 
   test('Customise has the five groups, defaults, stats line and linked minute fields', async ({ page }) => {

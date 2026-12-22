@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SETTINGS } from './ci-cost.ts'
-import { hostOsPatch, hostPresetPatch, initialForm, scenarioFromForm, setupInputFromForm, setupPresetPatch } from './ci-cost-form.ts'
+import { hostOsPatch, hostPresetPatch, initialForm, scenarioFromForm, setupForJobOs, setupInputFromForm, setupPresetPatch } from './ci-cost-form.ts'
 import {
   DEFAULT_SETUP_PRESET,
   defaultRunnerRow,
@@ -327,6 +327,32 @@ test('setup presets fit with the default reserve and show their runner counts', 
     assert.equal(fit.runners.macos, want.macos, preset.id)
   }
   assert.equal(DEFAULT_SETUP_PRESET, 'linuxContainers')
+})
+
+test('switching job OS picks a matching setup preset when the current setup has no runners for it', () => {
+  const form = initialForm()
+  assert.deepEqual(setupForJobOs('windows', form), {})
+
+  const mac = { ...form, ...setupForJobOs('macos', form) }
+  assert.equal(mac.os, 'macos')
+  assert.equal(mac.runner, SETTINGS.osRunners.macos)
+  assert.equal(mac.setupPreset, 'macosOnly')
+  assert.equal(mac.hostPreset, 'macMiniM5Pro18_64_1TB')
+  assert.equal(scenarioFromForm(mac).plan.available, true)
+
+  const back = { ...mac, ...setupForJobOs('linux', mac) }
+  assert.equal(back.os, 'linux')
+  assert.equal(back.setupPreset, 'linuxContainers')
+  assert.equal(back.hostPreset, 'macMiniM6Base')
+  assert.equal(scenarioFromForm(back).plan.available, true)
+
+  // A custom setup that already has the requested OS runners stays as it is.
+  const custom = {
+    ...form,
+    setupPreset: 'custom' as const,
+    runners: { ...form.runners, 'tart-macos': { ...form.runners['tart-macos'], count: '1' } },
+  }
+  assert.deepEqual(setupForJobOs('macos', custom), {})
 })
 
 test('default form uses the M6 16 GB Mac mini, three Apple containers and $899 over 12 months', () => {

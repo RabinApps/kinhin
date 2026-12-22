@@ -141,6 +141,13 @@ export function setupPresetPatch(id: SetupPresetID | 'custom', currentOs: Os = '
   }
 }
 
+/** Pick a matching setup preset when the chosen job OS has no runners in the current setup. */
+export function setupForJobOs(os: Os, form: FormState): Partial<FormState> {
+  if (os === 'windows') return {}
+  if (fitFromForm(form).runners[os] > 0) return {}
+  return setupPresetPatch(os === 'macos' ? 'macosOnly' : 'linuxContainers', os)
+}
+
 export function initialForm(): FormState {
   const d = SETTINGS.defaults
   return {

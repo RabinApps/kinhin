@@ -15,7 +15,7 @@ import {
   type RuntimeID,
   type SetupPresetID,
 } from '../lib/ci-cost-machines'
-import { hostOsPatch, hostPresetPatch, osOf, setupPresetPatch, type FormState, type RunnerForm } from '../lib/ci-cost-form'
+import { hostOsPatch, hostPresetPatch, osOf, setupForJobOs, setupPresetPatch, type FormState, type RunnerForm } from '../lib/ci-cost-form'
 import { dateLabel, int, num, plural, usd } from '../lib/ci-cost-format'
 
 function runtimeHint(runtime: RuntimeID, hostOs: HostOS): string {
@@ -134,7 +134,8 @@ export function CostCalculatorCustomise({
             value={form.runner}
             onChange={(e) => {
               const id = e.target.value as RunnerID
-              onChange({ runner: id, os: osOf(id) })
+              const os = osOf(id)
+              onChange({ ...setupForJobOs(os, form), runner: id, os })
             }}
           >
             {(Object.keys(SETTINGS.runners) as RunnerID[]).map((id) => (
