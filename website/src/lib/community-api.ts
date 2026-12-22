@@ -10,8 +10,9 @@ import { type CategoryKey, community } from '../../community.config.ts'
  * encrypted cookie. Posting requires the session cookie, a same-origin `Origin` and a JSON body (a cross-site form cannot
  * send one without a CORS preflight, which is never granted), and a per-user rate limit.
  *
- * Without GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and SESSION_KEY (Worker secrets) /api/me says `posting: false`, the
- * other endpoints answer 503 `not-configured`, and /community/new links to GitHub's own form instead.
+ * Without GITHUB_APP_CLIENT_ID (a var in wrangler.jsonc), GITHUB_APP_CLIENT_SECRET and SESSION_KEY (Worker secrets) /api/me
+ * says `posting: false`, the other endpoints answer 503 `not-configured`, and /community/new links to GitHub's own form
+ * instead.
  */
 export interface ApiEnv {
   GITHUB_APP_CLIENT_ID?: string
