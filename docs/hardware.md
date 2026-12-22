@@ -1,6 +1,6 @@
 # Hardware requirements & sizing
 
-What your Mac needs to run kinhin, and how to size CPU, memory, and storage for the fleet you want.
+What your Mac or Linux machine needs to run kinhin, and how to size CPU, memory, and storage for the fleet you want.
 
 [← Back to README](../README.md)
 
@@ -8,6 +8,10 @@ kinhin runs a whole VM (or container) per job, so "how big a Mac do I need" real
 want". The scaler never spawns more than the host can hold, and `kinhin doctor` tells you what that is.
 
 ## Minimum requirements
+
+A **Linux** host (command line only) needs arm64 or x86_64, glibc 2.35 or newer, [Docker](install.md#linux) and enough
+memory and free disk for your images. It has no Tart, macOS guest or two-VM limit, and the capacity formula below applies
+unchanged. The table is for a **Mac**.
 
 | Component  | Minimum                       | Notes                                                                     |
 | ---------- | ----------------------------- | ------------------------------------------------------------------------- |

@@ -2,7 +2,7 @@
 
 # kinhin ○
 
-**Every job on your Mac, in its own clean room.**
+**Every job on your Mac or Linux machine, in its own clean room.**
 
 Run parallel, isolated CI jobs on your own Mac or Linux host, without paying for hosted runner minutes. kinhin is a
 runner manager: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and
@@ -43,13 +43,15 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 - **Mac (Apple Silicon).** Tart VMs, one per job by default, with several runners per VM if you choose
   (`runners_per_vm`). Apple allows two macOS VMs per Mac at a time, so kinhin also runs several jobs inside shared
   VMs, each as its own user ([How to run more jobs](https://kinhin.dev/how-many-macos-vms-can-run-at-once)).
-- **Linux host.** Linux jobs run in Docker containers, apple/container microVMs or Tart Linux VMs. Scheduled and ad-hoc
+- **Linux host.** The command line only, no app. Linux jobs run in Docker containers; Tart, apple/container and host
+  mode are Mac-only. Scheduled and ad-hoc
   tasks run in Docker or in the sandbox, which uses bubblewrap. The install script sets up Docker on Ubuntu. See
   [Runtimes](docs/runtimes.md) and [Install](docs/install.md).
 
 ## Requirements
 
-- Apple Silicon Mac, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
+- **Mac:** Apple Silicon, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
+- **Linux:** arm64 or x86_64, glibc 2.35+, Docker ([Linux](docs/install.md#linux))
 - An access token for your [forge](docs/forges.md), such as a GitHub PAT with `repo` scope
 
 ## Install
