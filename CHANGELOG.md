@@ -4,6 +4,8 @@
 
 <!-- changelog: entries for the next release go here -->
 
+## v0.0.1-beta-10
+
 **Security**
 
 - A GitLab account whose path is a subgroup no longer gets host runners when a `runtime: host` route exists: any project in the subgroup could have run jobs unisolated on the Mac. Status and `kinhin doctor` name the account; its VM jobs go on. A GitLab job whose origin the server does not state is treated as untrusted, and runtime routes match repositories whatever their case.
