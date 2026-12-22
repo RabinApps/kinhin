@@ -45,6 +45,8 @@ const ctx: LinkContext = { root, routes, ref, origin: siteURL }
 
 // Files served from website/public (assets, appcast, llms files) that links may point at.
 const publicDir = path.join(siteDir, 'public')
+// Pages that are Next.js routes in src/app rather than Markdown: links to them are not dead.
+const appPages = new Set(['/community', '/contact'])
 const generatedPaths = new Set(['/llms.txt', '/llms-full.txt', '/appcast.xml', '/sitemap.xml', '/robots.txt', '/search-index.json'])
 const assetsCopied = new Map<string, string>()
 
@@ -86,7 +88,7 @@ function htmlBody(src: string, body: string, errors: string[]): string {
       if (!h.startsWith('/') || h.startsWith('//')) return h
       const [p, ...rest] = h.split(/(?=[#?])/)
       const clean = cleanSitePath(p)
-      const known = routeSet.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
+      const known = routeSet.has(clean) || appPages.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
       if (!known) errors.push(`${src}: dead link ${href} → ${clean}`)
       const hash = rest.find((r) => r.startsWith('#'))
       if (hash && hash.length > 1 && routeSet.has(clean)) anchorLinks.push({ from: src, route: clean.slice(1), id: safeDecode(hash.slice(1)) })

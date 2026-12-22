@@ -29,6 +29,7 @@ export const nav = [
   { text: 'Blog', link: '/blog' },
   { text: 'Docs', link: '/guide/why-kinhin' },
   { text: 'Community', link: '/community' },
+  { text: 'Contact', link: '/contact' },
 ]
 
 /**

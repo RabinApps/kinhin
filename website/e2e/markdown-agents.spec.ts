@@ -27,7 +27,8 @@ test.describe('.md copies', () => {
       const relative = [...prose.matchAll(/(?<!!)\]\(((?!https?:|#|mailto:)[^)\s]+)\)/g)].map((m) => m[1])
       expect(relative, 'no relative links').toEqual([])
       for (const [, url] of prose.matchAll(/\]\((https:\/\/kinhin\.dev\/[^)\s#]+)/g)) {
-        expect(url, 'site links point at .md copies').toMatch(/\.md$|\.txt$|\.xml$|\.(mp4|webm|png|svg)$/)
+        // App pages (/community, /contact) have no .md copy: their HTML is the link.
+        expect(url, 'site links point at .md copies').toMatch(/\.md$|\.txt$|\.xml$|\.(mp4|webm|png|svg)$|^https:\/\/kinhin\.dev\/(community|contact)$/)
       }
     })
   }

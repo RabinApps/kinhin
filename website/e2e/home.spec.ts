@@ -105,7 +105,7 @@ test.describe('home page', () => {
     // The section links sit next to the logo, and there is no CLI entry.
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
     if (page.viewportSize()!.width > 900) {
-      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Community'])
+      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Community', 'Contact'])
       const brand = (await page.locator('header .brand').boundingBox())!
       const guide = (await links.first().boundingBox())!
       expect(guide.x).toBeGreaterThan(brand.x + brand.width)

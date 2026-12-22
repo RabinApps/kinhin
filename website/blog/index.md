@@ -11,6 +11,9 @@ News and notes from kinhin, the mindful CI.
 
 ## Posts
 
+- **December 21, 2026: [The story of kinhin so far, and where it is today](/blog/the-story-so-far)**
+  How kinhin started, three months and nine betas in, what is on its way in beta 10, and where to talk about it now that there is a community.
+
 - **December 4, 2026: [Beta 9: size your runners, run a job wherever there is room, and bake tools into images](/blog/beta-9)**
   The ninth public beta. What is new in beta 9, what changes when you upgrade, what has been run, what has not, and where I need your help.
 
