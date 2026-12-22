@@ -103,9 +103,23 @@ For agents that shell out instead of speaking MCP:
 | `kinhin workflow test … --json` | Local workflow-run report with `outcome` (`succeeded`, `partial`, `failed`, …); exit 1 unless `succeeded` (`--lenient` also accepts `partial`) |
 | `kinhin workflow route … --json` | What the route edit did or would do |
 | `kinhin toolchains detect … --json` | Detected toolchains and the evidence, with `--write` to save |
+| `kinhin toolchains inspect --json [--project owner/name] [--ref REF]` | Every repo the `projects:` config selects: coverage, recommended and declared toolchains, and the missing ones; `--project` adds the evidence for one repo |
 | `kinhin bench … --json` | The benchmark report (see [Benchmarks](benchmarks.md)); pauses a running fleet and takes minutes, so ask first (needs `--yes` with a live fleet outside a terminal); exit 1 when a suite or toolchain row failed |
 | `kinhin image list --json [--runtime <name>]` | Installed images per runtime: name, role, size, last used, who uses them |
 | `kinhin heal --json` | The healing journal: `pending` fixes, `surfaced` problems and every event, newest first ([fields](healing.md#the-json-document)) |
+
+## Run one-off commands in a sandbox
+
+An agent can hand an untrusted command to a [task](tasks.md) instead of running it on your machine: `task add` defines it,
+`task run NAME --json` runs it once and prints the run record (`status`, `exitCode`, `artifacts`), and `task logs NAME --json`
+returns its output. Without the daemon the record is the result; with it, `task run --json` only queues the run, so check
+`task history NAME --json` for the outcome. On a Mac a task runs in a VM or a sandbox; on a Linux host it runs in Docker or
+the bubblewrap sandbox, because there are no VMs. Two guides show the pattern, one for each platform:
+
+- [How to run AI coding agent commands in a sandbox](/how-to-run-ai-coding-agent-commands-in-a-sandbox)
+- [Let Claude Code run sandboxed one-off tasks on macOS or Linux](/let-claude-code-run-sandboxed-one-off-tasks)
+
+Tasks are not an MCP tool: the agent calls the CLI from a shell.
 
 ## Safety rules for agents
 

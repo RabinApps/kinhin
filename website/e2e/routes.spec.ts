@@ -1,5 +1,5 @@
 import { desktopOnly, expect, test } from './support/fixtures'
-import { pages, urlOf } from './support/site'
+import { manifest, pages, urlOf } from './support/site'
 
 desktopOnly(test)
 
@@ -33,6 +33,64 @@ test.describe('every published page', () => {
       expect(problems, problems.join('\n')).toEqual([])
     })
   }
+})
+
+test.describe('the community page', () => {
+  test('/community renders with the header, its cards and the Discussions links', async ({ page, problems }) => {
+    const res = await page.goto('/community')
+    expect(res?.status()).toBe(200)
+    await expect(page.locator('h1')).toHaveCount(1)
+    await expect(page).toHaveTitle('Community · kinhin')
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://kinhin.dev/community')
+    await expect(page.getByRole('link', { name: 'Community', exact: true }).first()).toHaveAttribute('aria-current', 'page')
+    for (const h of ['Topics', 'General']) await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible()
+    for (const h of ['Announcements', 'Questions', 'Show and tell', 'Developers', 'Polls']) await expect(page.getByRole('heading', { name: h, level: 3 })).toBeVisible()
+    const gh = 'https://github.com/RabinApps/kinhin/discussions'
+    await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveAttribute('href', `${gh}/new/choose`)
+    await expect(page.getByRole('link', { name: /^All threads/ })).toHaveAttribute('href', `${gh}/categories/developers`)
+    await expect(page.getByRole('link', { name: /^Ask one/ })).toHaveAttribute('href', `${gh}/new?category=q-a`)
+    // Only maintainers open Announcements threads: its card has no "start one" link.
+    await expect(page.locator('section[aria-labelledby=topic-announcements] .card-links a')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Open an issue' })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/issues/new/choose')
+    await expect(page.locator('header.site-header')).toBeVisible()
+    await expect(page.locator('footer.site-footer')).toBeVisible()
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('/contact renders with the SupDesk contact form box', async ({ page, problems }) => {
+    // SupDesk is stubbed: CI has no network, and the page only has to place the form's script.
+    await page.route('https://kinhin.supdesk.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+    const res = await page.goto('/contact')
+    expect(res?.status()).toBe(200)
+    await expect(page).toHaveTitle('Contact · kinhin')
+    await expect(page.locator('h1')).toHaveText('Contact kinhin.')
+    await expect(page.locator('.contact-form script[src="https://kinhin.supdesk.app/embed.js"]')).toHaveAttribute('data-supdesk', 'contact')
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact')
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('a thread the build read has its own page, linked from its card', async ({ page, problems }) => {
+    const thread = Object.values(manifest.community?.threads ?? {}).flat()[0]
+    test.skip(!thread, 'the build read no threads (no GITHUB_TOKEN)')
+    await page.route('https://giscus.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+    await page.goto('/community')
+    await page.getByRole('link', { name: thread!.title, exact: true }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/community/${thread!.number}$`))
+    await expect(page.locator('h1')).toHaveText(thread!.title)
+    await expect(page.getByRole('link', { name: /View on GitHub/ })).toHaveAttribute('href', thread!.url)
+    await expect(page.getByRole('heading', { name: 'Replies', level: 2 })).toBeVisible()
+    expect((await page.request.get('/community/999999')).status()).toBe(404)
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('every blog post ends with a comments section', async ({ page }) => {
+    for (const p of pages.filter((p) => /^blog\/./.test(p.route)).slice(0, 3)) {
+      await page.goto(urlOf(p.route))
+      await expect(page.getByRole('heading', { name: 'Comments', level: 2 }), p.route).toBeVisible()
+    }
+    await page.goto('/blog')
+    await expect(page.getByRole('heading', { name: 'Comments' })).toHaveCount(0)
+  })
 })
 
 test.describe('URLs', () => {

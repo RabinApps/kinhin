@@ -10,7 +10,7 @@ The window is 650-859pt wide in the Compact class: the sidebar is the 52pt icon 
 This script APPENDS to each page without clear(): the 1000pt frames and their vector icons stay. Each frame is named
 "<state> · Compact 650"; rerunning deletes its own old frames first and redraws them. Run from design/src:
 
-    KFILE=../kinhin-app.fig python3 compact.py [fleet tasks runtimes accounts toolchains isolation diagnostics settings setup components sheets]
+    KFILE=../kinhin-app.fig python3 compact.py [fleet tasks runtimes accounts isolation diagnostics settings setup components sheets]
     KFILE=../kinhin-app.fig python3 compact.py post     # fill the rail icons, size the rails, then bind/lint/export as usual
 
 Draw first, then run `post` once: it copies the traced icons into the rails and sets each rail's height to its window.
@@ -278,33 +278,9 @@ def accounts():
       +T("Add an account",13,600,fill=True)+wrapgrp(combo("Forge","GitLab",w=160),field("Name","work",w=140),field("Group or project","acme/platform",w=240))
       +field("Server (required for Gitea, Forgejo, Azure DevOps)","https://gitlab.com (optional)",w=INNER))
     return hdr("Accounts","Where kinhin picks up jobs. Tokens live in your Keychain, never in a file.")+chips_+gh+gt+more
-def tcard_c(title,src,txt,tools,brew,stacks,base,derived):
-    chips_=lambda l,vals: hrow(T(l,11,600,TX2),*[chip(v,TX2) for v in vals],gap=6,fill=False) if vals else ""
-    return f'<Frame flex="col" w="fill" p={{12}} gap={{6}} rounded={{8}} bg="{BG}">{hrow(nm(title,wt=600),T(src,11,500,TX2),gap=8)}{T(txt,12,400,TX2,fill=True)}{chips_("Tools",tools)}{chips_("Homebrew",brew)}{chips_("Stacks",stacks)}{T(base,11,400,TX2,fill=True)}{"".join(T(d,11,400,TX2,fill=True) for d in derived)}</Frame>'
-def toolchains():
-    guide=cardc("How toolchains work","Nothing is chosen in this app — repos describe what they need.",
-      T("Every repo needs its own toolchains. kinhin reads them from the repo or from config.yaml and bakes a derived image.",12,400,TX2,fill=True)
-      +vcol(vcol(T(".kinhin/config.yml (in the repo)",11,600,fill=True),code("toolchains:\n  tools: [node@22, go@1.23]"),hrow(sbtn("Copy"),fill=False),gap=4),vcol(T("config.yaml: repo_file: true",11,600,fill=True),code("repo_file: true"),hrow(sbtn("Copy"),fill=False),gap=4),vcol(T("config.yaml: toolchains.specs",11,600,fill=True),code("toolchains:\n  specs: ..."),hrow(sbtn("Copy"),fill=False),gap=4),gap=10)
-      +T("Repos with neither get the plain base image.",11,400,TX2,fill=True)+status("Read the docs: per-project toolchains","info"),sbtn("Collapse"))
-    repos=cardc("Repos","3 repos use derived images",vcol(
-      tcard_c("acme/web",".kinhin/config.yml honored","Toolchains come from the repo's .kinhin/config.yml.",["node@22","pnpm"],["jq"],[],"Base image: kinhin-macos-15 · 62 GB",["Derived image: kinhin-web-abc123 · 9.1 GB · last used 2 hours ago"]),
-      tcard_c("acme/api","Project toolchains","Toolchains come from config.yaml.",["go@1.23"],[],["backend"],"Base image: kinhin-linux · 1.8 GB",["Derived image: kinhin-api-def456 · 0.9 GB · last used yesterday"]),
-      tcard_c("Other repos","No toolchains baked","These repos get the plain base image.",[],[],[],"Base image: kinhin-linux · 1.8 GB",[]),gap=8))
-    base=cardc("Base images","Rebuilt per runtime. The base image itself is chosen in Runtimes.",vcol(
-      arow(T("macOS image (Tart)",13,500),[sbtn("Rebuild base image…")]),arow(vcol(T("Linux image (Apple container)",13,500),T("Base image: kinhin-linux",11,400,TX2,fill=True),gap=2),[sbtn("Rebuild base image…")]),arow(vcol(T("Linux image (Docker)",13,500),T("Base image: kinhin-ci-linux",11,400,TX2,fill=True),gap=2),[sbtn("Rebuild base image…")]),
-      arow(T("Rebuilding the Linux image (Apple container)… this can take a while.",13,400,fill=True),[status("working"),btn("Cancel")]),gap=6))
-    cat_=cardc("Catalog","What you can ask for. Copy a line into a repo's .kinhin/config.yml.",
-      wrapgrp(chip("Languages",TX2),chip("Build tools",TX2),chip("Databases",TX2),chip("Stacks",TX2),chip("Examples",TX2),gap=6)
-      +vcol(arow(vcol(T("node",13,500),T("macOS · Linux · Requires: none",11,400,TX2,fill=True),gap=2),[T("22.x",13,400,TX2)]),arow(vcol(T("flutter (stack)",13,500),T("macOS only · needs Xcode image",11,400,TX2,fill=True),gap=2),[T("3.x",13,400,TX2)]),gap=6)
-      +wrapgrp(sbtn("Copy"),T("Examples: Go + Node · Web app with pnpm and Playwright · Flutter · Expo · JVM with Gradle",11,400,TX2))
-      +T("How images bake: first job for a repo builds a derived image from the base plus its toolchains; later jobs reuse it.",11,400,TX2,fill=True))
-    return hdr("Toolchains","What every runner image has installed.")+guide+repos+base+cat_
 def draw_accounts():
     page("Accounts");clear_mine("Accounts",None)
     win(2,"Accounts · full page",accounts(),X0,0,"acct")
-def draw_toolchains():
-    page("Toolchains");clear_mine("Toolchains",None)
-    win(3,"Toolchains · full page",toolchains(),X0,0,"tool")
 
 # ====================== ISOLATION ======================
 def tier_c(name,sel,badge,line,yes,no):
@@ -448,7 +424,7 @@ return {filled,rails,miss,have:Object.keys(src)};
 def post():
     r=lib._call(["eval","--args",json.dumps({"code":POST_JS}),"--json"]);print(r.stdout[-600:],r.stderr[-300:])
 
-ALL={"fleet":draw_fleet,"tasks":draw_tasks,"runtimes":draw_runtimes,"accounts":draw_accounts,"toolchains":draw_toolchains,"isolation":draw_isolation,"diagnostics":draw_diag,"settings":draw_settings,"setup":draw_setup,"components":draw_components,"sheets":draw_sheets}
+ALL={"fleet":draw_fleet,"tasks":draw_tasks,"runtimes":draw_runtimes,"accounts":draw_accounts,"isolation":draw_isolation,"diagnostics":draw_diag,"settings":draw_settings,"setup":draw_setup,"components":draw_components,"sheets":draw_sheets}
 if __name__=="__main__":
     args=sys.argv[1:] or list(ALL)
     for a in args:

@@ -22,6 +22,8 @@ dest=.snapshots-out/$tag
 rm -rf "$dest"
 mkdir -p "$dest"
 cp -R ".snapshots/$tag/." "$dest/"
+# Thread pages (/community/<number>) belong to the latest site: drop the placeholder a static export needs to build that route.
+rm -rf "$dest/community/0" "$dest/community/0.html" "$dest/community/0.txt"
 # The latest site serves the videos and posters; a snapshot does not carry its own copies.
 find "$dest" -maxdepth 1 \( -name '*.mp4' -o -name '*.webm' -o -name '*-poster.png' \) -delete
 # Markdown copies and llms.txt next to the pages (the static export has no middleware or route handlers).

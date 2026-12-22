@@ -154,25 +154,14 @@ final class AppleContainerOutsideInstanceTests: XCTestCase {
 
     // MARK: - The pairing table
 
-    func testOnlyBitbucketOnMacOSTartVMsIsLiveTested() {
-        XCTAssertEqual(StepPairings.liveTested, [.bitbucketMacOSTart])
-        XCTAssertEqual(
-            StepPairings.built, [.bitbucketMacOSTart, .bitbucketLinuxTart, .bitbucketAppleContainer])
-        XCTAssertTrue(StepPairings.serves(.bitbucketMacOSTart, environment: [:]))
-        XCTAssertFalse(StepPairings.serves(.bitbucketAppleContainer, environment: [:]))
-        XCTAssertFalse(StepPairings.serves(.bitbucketLinuxTart, environment: [:]))
-        XCTAssertFalse(StepPairings.serves(.atlassianTart, in: .appleContainer, environment: [:]))
+    func testEveryBuiltBitbucketPairingIsLiveTested() {
+        let all: Set<StepPairing> = [.bitbucketMacOSTart, .bitbucketLinuxTart, .bitbucketAppleContainer]
+        XCTAssertEqual(StepPairings.liveTested, all)
+        XCTAssertEqual(StepPairings.built, all)
+        XCTAssertTrue(StepPairings.trialSwitches.isEmpty, "nothing waits for a live run")
+        for pairing in all { XCTAssertTrue(StepPairings.serves(pairing, environment: [:]), "\(pairing)") }
+        XCTAssertTrue(StepPairings.serves(.atlassianTart, in: .appleContainer, environment: [:]))
         XCTAssertTrue(StepPairings.serves(.atlassianTart, in: .tartVM, environment: [:]))
-        // Each switch turns on its own pairing, in a debug build only.
-        let trial = [OutsideRunner.containerStepsTrial: "1"]
-        #if DEBUG
-            XCTAssertTrue(StepPairings.serves(.bitbucketAppleContainer, environment: trial))
-        #else
-            XCTAssertFalse(StepPairings.serves(.bitbucketAppleContainer, environment: trial))
-        #endif
-        XCTAssertFalse(StepPairings.serves(.bitbucketLinuxTart, environment: trial))
-        XCTAssertFalse(
-            StepPairings.serves(.bitbucketAppleContainer, environment: [OutsideRunner.containerStepsTrial: "0"]))
     }
 
     func testEveryKindIsMadeFromItsSpecAndAnEarlierSpecMeansTart() throws {

@@ -15,7 +15,8 @@ final class OneJobRunnerTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeForge(listed: [String], busy: Bool = false) -> GiteaForge {
+    /// `limitsToOneJob`: what the server's release said (nil: it was not read).
+    private func makeForge(listed: [String], busy: Bool = false, limitsToOneJob: Bool? = true) -> GiteaForge {
         let items = listed.enumerated().map {
             "{\"id\":\($0.offset + 1),\"name\":\"\($0.element)\",\"status\":\"online\",\"busy\":\(busy)}"
         }
@@ -24,11 +25,13 @@ final class OneJobRunnerTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let credentials = GiteaCredentials(token: "gt", scope: "acme/api", instance: "https://gitea.example.com")
-        return GiteaForge(
+        let forge = GiteaForge(
             credentials: .gitea(token: "gt", scope: "acme/api", instance: "https://gitea.example.com"),
             labels: ["kinhin"],
             client: GiteaClient(credentials: credentials, session: URLSession(configuration: config)),
             registrationToken: "rt")
+        forge.oneJobSupport.record(limitsToOneJob)
+        return forge
     }
 
     private func makeEngine(
@@ -147,9 +150,9 @@ final class OneJobRunnerTests: XCTestCase {
 
         forge.markRunnersNotLimitedToOneJob()
 
-        XCTAssertEqual(engine.strictForgeRefusal(account: account), .oneJobServer)
-        XCTAssertTrue(StrictRefusal.oneJobServer.remedy.hasPrefix("Add an Apple container pool"))
-        XCTAssertEqual(engine.strictForgeRefusal(account: nil), .oneJobServer)
+        XCTAssertEqual(engine.strictForgeRefusal(account: account), .oneJobServer())
+        XCTAssertTrue(StrictRefusal.oneJobServer().remedy.hasPrefix("Add an Apple container pool"))
+        XCTAssertEqual(engine.strictForgeRefusal(account: nil), .oneJobServer())
         add("kinhin-idle", isolation: .strict, to: engine)
         XCTAssertFalse(engine.satisfiesIsolation(engine.store.all[0], account: account))
     }
@@ -174,6 +177,65 @@ final class OneJobRunnerTests: XCTestCase {
         XCTAssertNil(engine.strictRefusal(runtime: .appleContainer, pool: nil, account: account))
         add("kinhin-vm", isolation: .strict, to: engine)
         XCTAssertFalse(engine.satisfiesIsolation(engine.store.all[0], account: account))
+    }
+
+    /// A release kinhin could not read (the version request failed, or a build it cannot parse) counts as an old one:
+    /// no VM or host runner registers with credentials that might outlive its job. A container still serves it.
+    func testStrictRefusesVMsOfAServerWhoseReleaseWasNotRead() {
+        let engine = makeEngine(isolation: .strict, container: true)
+        let account = engine.config.accounts[0].name
+        engine.forgeState.withLock { $0.byPlatform = [account: makeForge(listed: [], limitsToOneJob: nil)] }
+
+        XCTAssertNil(engine.strictForgeRefusal(account: account), "a strict container serves it")
+        let refusal = engine.oneJobVMRefusal(runtime: .tart, account: account)
+        XCTAssertEqual(refusal, .oneJobServerInVM(on: .tart, releaseUnread: true))
+        XCTAssertTrue(refusal?.errorDescription?.contains("could not read this server's release") ?? false)
+        XCTAssertEqual(
+            engine.oneJobVMRefusal(runtime: .host, account: account), .oneJobServerInVM(on: .host, releaseUnread: true))
+        XCTAssertNil(engine.oneJobVMRefusal(runtime: .appleContainer, account: account))
+        add("kinhin-vm", isolation: .strict, to: engine)
+        XCTAssertFalse(engine.satisfiesIsolation(engine.store.all[0], account: account))
+    }
+
+    func testStrictRefusesAServerWhoseReleaseWasNotReadWithoutAStrictContainer() {
+        let engine = makeEngine(isolation: .strict)
+        let account = engine.config.accounts[0].name
+        engine.forgeState.withLock { $0.byPlatform = [account: makeForge(listed: [], limitsToOneJob: nil)] }
+
+        XCTAssertEqual(engine.strictForgeRefusal(account: account), .oneJobServer(releaseUnread: true))
+    }
+
+    /// `shared` promises nothing about one job, so an unread release changes nothing there.
+    func testSharedIgnoresAnUnreadRelease() {
+        let engine = makeEngine(isolation: .shared)
+        let account = engine.config.accounts[0].name
+        engine.forgeState.withLock { $0.byPlatform = [account: makeForge(listed: [], limitsToOneJob: nil)] }
+
+        XCTAssertNil(engine.strictForgeRefusal(account: account))
+        XCTAssertNil(engine.oneJobVMRefusal(runtime: .tart, account: account))
+    }
+
+    /// A forge whose release does not decide (anything but Gitea and Forgejo) keeps its VMs with no answer at all.
+    func testAForgeWithoutAReleaseCheckIsNotRefused() {
+        let engine = makeEngine(isolation: .strict)
+        let account = engine.config.accounts[0].name
+        engine.forgeState.withLock { $0.byPlatform = [account: DualForgeTests.FakeGitea()] }
+
+        XCTAssertFalse(engine.oneJobUnconfirmed(account: account))
+        XCTAssertNil(engine.oneJobVMRefusal(runtime: .tart, account: account))
+    }
+
+    func testAnUnreadReleaseIsAskedAgainSoonerThanAnOldOne() async throws {
+        let support = GiteaOneJobSupport(recheckAfter: .seconds(3600), recheckUnreadAfter: .milliseconds(50))
+        support.record(nil)
+        XCTAssertFalse(support.needsRecheck)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(support.needsRecheck)
+
+        support.record(false)
+        XCTAssertFalse(support.needsRecheck, "an old server waits the long interval")
+        support.record(true)
+        XCTAssertFalse(support.needsRecheck, "a confirmed one is never asked again")
     }
 
     func testAServerThatCanHoldARunnerToOneJobKeepsItsVMs() {

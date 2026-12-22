@@ -9,26 +9,15 @@ import Foundation
 /// image and size. It outlives a daemon restart. Its VM carries the instance's own id, one at a time, so the fleet's
 /// slots, listings and clean-up already cover it.
 enum OutsideRunner {
-    /// Whether `strict` serves Bitbucket steps in Linux Tart VMs (`OutsideRunnerLinuxGuest`). Built, but off until kinhin's
-    /// own path has passed a live run against Bitbucket: until then the fleet refuses Linux images for such accounts
-    /// (`StrictRefusal.outsideRunnerOnLinuxVM`) and the helper refuses a step whose VM turns out to be Linux.
+    /// Whether `strict` serves Bitbucket steps in Linux Tart VMs (`OutsideRunnerLinuxGuest`). Where it does not, the fleet
+    /// refuses Linux images for such accounts (`StrictRefusal.outsideRunnerOnLinuxVM`) and the helper refuses a step whose
+    /// VM turns out to be Linux.
     static var servesLinuxSteps: Bool { StepPairings.serves(.bitbucketLinuxTart) }
 
-    /// True once a live run of Linux steps against Bitbucket has passed (docs/forges/bitbucket.md): the pairing is in
-    /// `StepPairings.liveTested`.
-    static var linuxStepsLiveTested: Bool { StepPairings.liveTested.contains(.bitbucketLinuxTart) }
-
-    /// Turns Linux steps on in a debug build, for that live run. A release build ignores it.
-    static let linuxStepsTrial = "KINHIN_OUTSIDE_LINUX_STEPS"
-
     /// Whether `strict` serves Bitbucket steps in Apple containers (`AppleContainerStepEnvironment`): an Apple container
-    /// pool may then serve a Bitbucket account under `strict`. Built, but off until a live run against Bitbucket has
-    /// passed: until then the fleet refuses such accounts on containers (`StrictRefusal.outsideRunner(on:)`) and the
-    /// helper refuses to start a step's container.
+    /// pool may then serve a Bitbucket account under `strict`. Where it does not, the fleet refuses such accounts on
+    /// containers (`StrictRefusal.outsideRunner(on:)`) and the helper refuses to start a step's container.
     static var servesContainerSteps: Bool { StepPairings.serves(.bitbucketAppleContainer) }
-
-    /// Turns Apple container steps on in a debug build, for that live run. A release build ignores it.
-    static let containerStepsTrial = "KINHIN_OUTSIDE_CONTAINER_STEPS"
 
     /// What the helper needs, written to `spec.json` in the instance's directory. No secret.
     struct Spec: Codable, Equatable, Sendable {

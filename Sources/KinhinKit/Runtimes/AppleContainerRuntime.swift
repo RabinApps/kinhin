@@ -122,11 +122,12 @@ public struct AppleContainerRuntime: Runtime {
     /// Docker Hub cache when the pool uses it, and the engine's build cache volumes when the pool keeps Docker state.
     init(
         shell: ShellRunning, pool: KinhinConfig.ContainerConfig.Pool, registryCache: DockerRegistryCache? = nil,
-        buildCacheVolumes: DockerBuildCacheVolumes? = nil
+        buildCacheVolumes: DockerBuildCacheVolumes? = nil,
+        exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {
         self.init(
             shell: shell, image: pool.image, cpus: pool.cpus, memoryGB: pool.memoryGB, docker: pool.docker,
-            flags: pool.flags, platform: pool.platform)
+            flags: pool.flags, platform: pool.platform, exists: exists)
         self.registryCache = pool.usesDockerCache ? registryCache : nil
         self.buildCacheVolumes = pool.usesDockerBuildCache ? buildCacheVolumes : nil
         self.poolName = pool.name

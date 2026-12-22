@@ -38,6 +38,16 @@ with `min_runners: 0` and an offline placeholder agent the test adds for each jo
   reported every Azure job's result as unknown: the pool's request list shows no finished requests, so kinhin now reads
   the result from the agent's last completed request just before deleting the agent.
 
+On 2026-12-21 the whole of `AzureAgentCredentialTests` ran again, on Azure DevOps Services:
+
+- Under `isolation: strict`, on Apple container, a Tart Linux VM (`ghcr.io/cirruslabs/ubuntu`) and a Tart macOS VM, a
+  hostile job started a second listener with its agent's credential while the next job was queued. The listener got no
+  job, and the next job ran on a fresh instance.
+- On Docker under `isolation: shared`, kinhin scaled from zero for a job, which carried on when its agent was disabled
+  while it ran.
+- Every check of what an agent's own credential can do gave the same result as on 2026-12-18
+  ([the table below](#how-strict-serves-azure-devops)).
+
 In beta 2 (2026-10), one user ran smoke jobs with two concurrent VMs; scale from zero and automatic cleanup worked.
 
 **Not tested:**
@@ -45,7 +55,7 @@ In beta 2 (2026-10), one user ran smoke jobs with two concurrent VMs; scale from
 - Azure DevOps Server (self-hosted).
 - Several Macs on one pool.
 - Real application builds.
-- Tart VMs under `isolation: shared` since beta 2, and the Docker runtime.
+- Tart VMs under `isolation: shared` since beta 2, and Docker on a Linux host.
 - A job longer than a few minutes under `strict`.
 - The rest of the project's end-to-end lane for Azure DevOps. The open questions are
   [listed below](#still-to-verify-against-a-live-service).
@@ -165,8 +175,9 @@ A job that is not released within 270 seconds fails without running. When the ag
 already finished one, kinhin deletes the instance. Each instance runs one agent, so `runners_per_vm` must be 1, and the
 agent does not update itself.
 
-This was checked against Azure DevOps Services on 2026-12-18 with `AzureAgentCredentialTests`
-([end-to-end testing](../e2e-testing.md)). What an agent's own credential can do:
+This was checked against Azure DevOps Services on 2026-12-18, and again on 2026-12-21, with `AzureAgentCredentialTests`
+([end-to-end testing](../e2e-testing.md)). On 2026-12-21 Azure answered one control request with a server error (500);
+that test passed when run again. What an agent's own credential can do:
 
 | With an agent's own credential | Result |
 |---|---|
@@ -178,8 +189,8 @@ This was checked against Azure DevOps Services on 2026-12-18 with `AzureAgentCre
 | Sign in after its agent is deleted | Refused (404) |
 | Use an access token issued before that | **Still accepted** after 5 minutes; Azure gives the token 24 hours |
 
-On a `strict` Apple container, a hostile job started a second listener with its agent's credential while another job was
-queued. The listener got no job, and the queued job ran on a new instance.
+On a `strict` Apple container, Tart Linux VM and Tart macOS VM, a hostile job started a second listener with its agent's
+credential while another job was queued. The listener got no job, and the queued job ran on a new instance.
 
 **What `strict` does not stop:** a hostile job cannot read or run another job, but it can take jobs away from the pool by
 listening as an agent that is offline, and those jobs then do not run. Its access token may work for up to 24 hours. Give
@@ -191,7 +202,6 @@ job keys work. Re-run `AzureAgentCredentialTests` after Azure or agent changes.
 ## Still to verify against a live service
 
 - That an exported `kinhin_docker=true` environment variable is picked up as a capability by the agent, and that the demand arrives as `kinhin_docker`.
-- That `installdependencies.sh` under `sudo` succeeds on the Tart Linux image and that `Agent.Listener --version` runs there.
 - That the 60 s busy grace never reaps an agent mid-job, and how often an idle agent blips offline before its first job (each such blip costs a respawn under the 15 s idle grace).
 - That a request carries `reservedAgent` before `assignTime`, as the queued rule assumes.
 - That a redirect really is how an expired PAT presents on Azure DevOps Services and Server.

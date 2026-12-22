@@ -60,6 +60,8 @@ final class OutsideRunnerFleetTests: XCTestCase {
         dependencies.outsideRunners = outside
         dependencies.isMacOSGuest = { isMacOS($0) }
         dependencies.servedPairings = served
+        // The fake shell stands in for the container CLI, so the CLI is there whether or not this host has it.
+        dependencies.containerCLIExists = { _ in true }
         let engine = FleetEngine(
             config: config, github: FakeGitHub(), tart: tart, store: store, ssh: ssh, host: testHost,
             containerShell: containerShell, dependencies: dependencies)
@@ -112,8 +114,7 @@ final class OutsideRunnerFleetTests: XCTestCase {
     func testWithContainerStepsAContainerPoolStartsARunnerOutside() async throws {
         let shell = ContainerFakingShell()
         shell.setImages(["bb-steps:latest"])
-        let served = StepPairings.liveTested.union([.bitbucketAppleContainer])
-        let engine = makeEngine(containerConfig(), containerShell: shell, served: served)
+        let engine = makeEngine(containerConfig(), containerShell: shell, served: StepPairings.liveTested)
         XCTAssertNil(engine.strictRefusal(runtime: .appleContainer, pool: nil, account: "bb"))
         XCTAssertNotNil(engine.strictRefusal(runtime: .docker, pool: nil, account: "bb"))
         try await engine.reconcileOnce()
@@ -131,13 +132,14 @@ final class OutsideRunnerFleetTests: XCTestCase {
         XCTAssertTrue(tart.cloneCalls.isEmpty && tart.runCalls.isEmpty)
     }
 
-    /// Off (the default until a live run): the same fleet starts nothing for the account, and says why.
+    /// Without the pairing (a build from before its live run): the same fleet starts nothing for the account, and says
+    /// why.
     func testWithoutContainerStepsAContainerPoolServesNoBitbucketAccount() async throws {
         let shell = ContainerFakingShell()
         shell.setImages(["bb-steps:latest"])
-        let engine = makeEngine(containerConfig(), containerShell: shell, served: StepPairings.liveTested)
-        XCTAssertEqual(
-            engine.strictForgeRefusal(account: "bb"), .outsideRunnerWithoutPool(served: StepPairings.liveTested))
+        let macOSOnly: Set<StepPairing> = [.bitbucketMacOSTart]
+        let engine = makeEngine(containerConfig(), containerShell: shell, served: macOSOnly)
+        XCTAssertEqual(engine.strictForgeRefusal(account: "bb"), .outsideRunnerWithoutPool(served: macOSOnly))
         XCTAssertNotNil(engine.strictRefusal(runtime: .appleContainer, pool: nil, account: "bb"))
         try await engine.reconcileOnce()
         XCTAssertTrue(engine.store.all.isEmpty)
@@ -341,7 +343,8 @@ final class OutsideRunnerFleetTests: XCTestCase {
         config.runtimes = .init(defaultRuntime: .appleContainer)
         config.warmPool = 1
         config.maxRunners = 4
-        let engine = makeEngine(config)
+        // Without container steps: bb's container demand is not its to use.
+        let engine = makeEngine(config, served: [.bitbucketMacOSTart])
         engine.store.upsert(record("kinhin-warm", phase: .warm, outside: false, account: nil))
         var demand = FleetEngine.Demand()
         demand.byForgePool = ["bb": [.tart: 1, .appleContainer: 2, .docker: 1, .host: 1]]
@@ -358,17 +361,22 @@ final class OutsideRunnerFleetTests: XCTestCase {
         XCTAssertEqual(alone.scalePlanInput(demand: .init(), attached: [makeForge()]).warmPool, [:])
     }
 
-    /// Containers are preferred for a general name, but an account that cannot use them must not be sent there.
-    func testAGeneralNameGoesToATartVM() async {
+    /// Containers are preferred for a general name, but an account that cannot use them must not be sent there: without
+    /// container steps, strict Bitbucket's job goes to a Tart VM; with them (the default), to a container too.
+    func testAGeneralNameGoesToATartVMWithoutContainerSteps() async {
         var config = makeConfig(alsoGitea: true)
         config.container = .init(image: "kinhin-ci")
         config.runtimes = .init()
         config.placement.enabled = true
-        let engine = makeEngine(config)
         let job = ForgeJob(name: "build", runnerName: nil, repository: nil, labels: ["kinhin"])
-        let placed = await engine.placeGeneralJobs(
-            [[job], [job]], accounts: ["bb", "gitea"], routerState: engine.router.snapshot)
+        let without = makeEngine(config, served: [.bitbucketMacOSTart])
+        let placed = await without.placeGeneralJobs(
+            [[job], [job]], accounts: ["bb", "gitea"], routerState: without.router.snapshot)
         XCTAssertEqual(placed.jobs.map { $0.first?.runtimeHint }, [.tart, .appleContainer])
+        let with = makeEngine(config)
+        let served = await with.placeGeneralJobs(
+            [[job], [job]], accounts: ["bb", "gitea"], routerState: with.router.snapshot)
+        XCTAssertEqual(served.jobs.map { $0.first?.runtimeHint }, [.appleContainer, .appleContainer])
     }
 
     func testToolchainsAreNotAddedToItsPassingVM() {

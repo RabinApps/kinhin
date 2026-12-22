@@ -78,8 +78,7 @@ final class AppleContainerStepEnvironmentTests: XCTestCase {
         let uname = try XCTUnwrap(shell.calls.last)
         XCTAssertEqual(Array(uname.prefix(6)), [Self.bin, "exec", "-i", "kinhin-or-test", "/bin/sh", "-s"])
         XCTAssertTrue(shell.calls.contains { $0.joined().contains(GuestFirewall.probeMarker) }, "probed")
-        XCTAssertEqual(
-            environment.mountCommands(for: .linux, root: "\"$shares\""), "", "bind mounts need nothing in the guest")
+        XCTAssertEqual(environment.mountCommands(for: .linux, root: "\"$shares\""), "", "bind mounts already")
     }
 
     func testEachStartHasAnAddressOfItsOwnThatNoPacketReaches() async throws {

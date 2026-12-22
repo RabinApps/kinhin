@@ -16,10 +16,10 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Bu
 | ---- | ----- |
 | GitHub Actions | Supported; live-tested on Tart macOS VMs and apple/container |
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
-| Azure Pipelines | Supported on Azure DevOps Services, also under `isolation: strict`. End-to-end tests on apple/container, not the whole suite ([what was tested](forges.md#azure-pipelines)) |
-| Buildkite | Supported; live-tested on apple/container under `isolation: strict` only. Other runtimes, `isolation: shared` and a hostile job using its agent's token have not been run ([what was tested](forges.md#buildkite)) |
+| Azure Pipelines | Supported on Azure DevOps Services, also under `isolation: strict`. End-to-end tests on apple/container and Tart macOS and Linux VMs, not the whole suite ([what was tested](forges.md#azure-pipelines)) |
+| Buildkite | Supported; live-tested on apple/container and Tart macOS and Linux VMs under `isolation: strict`. Docker, `isolation: shared` and a hostile job using its agent's token have not been run ([what was tested](forges.md#buildkite)) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
-| Bitbucket Pipelines | Supported. `isolation: strict` serves macOS Tart VMs only, live-tested; the rest needs `isolation: shared`, live-tested on Docker and apple/container. Tart under `shared` and the host runtime have not been run ([what was tested](forges.md#bitbucket-pipelines)) |
+| Bitbucket Pipelines | Supported. `isolation: strict` serves Tart macOS and Linux VMs and apple/container, live-tested; Docker and the host need `isolation: shared`, live-tested on Docker and apple/container. Tart under `shared` and the host runtime have not been run ([what was tested](forges.md#bitbucket-pipelines)) |
 | Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); several runners in one VM (`runners_per_vm`) were attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 21 |
 | ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
@@ -100,7 +100,7 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Bu
 ### beta-10: strict isolation by default, sandbox users and tasks (current)
 
 - `isolation:` is `strict` unless you say otherwise: one job per VM or container by default, Softnet for Tart, a firewalled network
-  per Apple or Docker container, ephemeral Gitea and Forgejo runners, and Bitbucket in macOS Tart VMs only.
+  per Apple or Docker container, ephemeral Gitea and Forgejo runners, and Bitbucket in fresh Tart VMs and Apple containers.
 - `runners_per_vm` works under `strict`: a macOS Tart VM hosts several runners as separate guest users.
 - `kinhin sandbox setup` installs the hidden macOS users that run strict sandboxed tasks, and the tools they need.
 - Tasks can run in Docker (`runtime: docker`), on a Mac and on a Linux host. Sandboxed tasks run on a Linux host too.
@@ -117,10 +117,10 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Bu
 - Multi-account and mixed-forge fleets on one shared pool.
 - Register the dedicated `kinhin-e2e` Mac, run the GitHub lane, and turn on the nightly end-to-end run.
 - The rest of the Azure DevOps lane of the end-to-end suite.
-- The rest of the Buildkite lane: the other runtimes, `isolation: shared`, and a hostile job that tries to take another job
+- The rest of the Buildkite lane: Docker, `isolation: shared`, and a hostile job that tries to take another job
   with its agent's token.
-- The rest of the Bitbucket lane: Tart (macOS and Linux VMs) under `isolation: shared` and the host runtime. `strict` for
-  Linux jobs on Bitbucket is open ([why](isolation.md#forges-strict-refuses)).
+- The rest of the Bitbucket lane: Tart (macOS and Linux VMs) under `isolation: shared` and the host runtime, and concurrent
+  `strict` steps.
 
 **Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled experimental.
 

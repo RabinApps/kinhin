@@ -33,14 +33,13 @@ struct StepPairing: Hashable, Sendable {
 enum StepPairings {
     /// The pairings that have passed a live run. Add one only after that run, and say so in docs/isolation.md and the
     /// forge's page.
-    static let liveTested: Set<StepPairing> = [.bitbucketMacOSTart]
+    /// Linux Tart VMs and Apple containers passed theirs on 2026-12-21 (`BitbucketStrictLinuxTests`,
+    /// `BitbucketStrictContainerTests`).
+    static let liveTested: Set<StepPairing> = [.bitbucketMacOSTart, .bitbucketLinuxTart, .bitbucketAppleContainer]
 
     /// Built and unit-tested, waiting for a live run: each can be turned on in a debug build by its switch set to 1, for
-    /// that run. A release build ignores the switches.
-    static let trialSwitches: [StepPairing: String] = [
-        .bitbucketLinuxTart: OutsideRunner.linuxStepsTrial,
-        .bitbucketAppleContainer: OutsideRunner.containerStepsTrial,
-    ]
+    /// that run. A release build ignores the switches. None waits now.
+    static let trialSwitches: [StepPairing: String] = [:]
 
     /// Every pairing kinhin has built.
     static var built: Set<StepPairing> { liveTested.union(trialSwitches.keys) }
