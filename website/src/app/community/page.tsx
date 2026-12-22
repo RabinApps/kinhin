@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { type CategoryKey, categoryURL, community, newDiscussionURL } from '../../../site.config.ts'
 import { giscusReady } from '../../components/Comments'
 import { Giscus } from '../../components/Giscus'
@@ -33,13 +34,13 @@ interface Topic {
 }
 const ANNOUNCEMENTS: Topic = { key: 'announcements', kicker: 'Announcements', title: 'Announcements', text: 'Releases and news from the team. Comment on any post.', all: 'All announcements' }
 const TOPICS: Topic[] = [
-  { key: 'qa', kicker: 'Q&A', title: 'Questions', text: 'How do I…? Ask, and mark the answer that worked.', all: 'All questions', start: 'Ask one' },
+  { key: 'qa', kicker: 'Q&A', title: 'Questions', text: 'How do I…? On macOS, Linux or WSL: ask, and mark the answer that worked.', all: 'All questions', start: 'Ask one' },
   { key: 'showAndTell', kicker: 'Show and tell', title: 'Show and tell', text: 'Fleets, setups and workflows people run on kinhin.', all: 'All posts', start: 'Share yours' },
   { key: 'developers', kicker: 'Developers', title: 'Developers', text: 'Building on kinhin or contributing: forges, the CLI, help wanted.', all: 'All threads', start: 'Start one' },
   { key: 'polls', kicker: 'Polls', title: 'Polls', text: 'Quick votes on what to build next.', all: 'All polls', start: 'Start one' },
 ]
 
-function TopicCard({ topic, threads }: { topic: Topic; threads: { title: string; url: string; comments: number }[] }) {
+function TopicCard({ topic, threads }: { topic: Topic; threads: { number: number; title: string; comments: number }[] }) {
   const c = community.categories[topic.key]
   const id = `topic-${c.slug}`
   return (
@@ -50,8 +51,8 @@ function TopicCard({ topic, threads }: { topic: Topic; threads: { title: string;
       {threads.length > 0 && (
         <ul className="discussion-list">
           {threads.map((t) => (
-            <li key={t.url}>
-              <a href={t.url}>{t.title}</a>
+            <li key={t.number}>
+              <Link href={`/community/${t.number}`}>{t.title}</Link>
               <small>
                 {t.comments} {t.comments === 1 ? 'reply' : 'replies'}
               </small>

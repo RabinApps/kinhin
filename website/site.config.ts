@@ -37,8 +37,10 @@ export const nav = [
  * of each category, read at build time (scripts/content/discussions.ts). The IDs come from giscus.app once the giscus app is installed
  * on the repo. While `repoId` is empty, pages show a plain link to Discussions instead of the embed.
  *
- * Feature ideas and private support live in SupDesk (https://supdesk.app): /community links to its feedback board and help
- * center. Links only, no SupDesk script, so the site's no-third-party-calls rule holds. An empty URL hides that card.
+ * Feature ideas and private support live in SupDesk (https://supdesk.app): /community links to its feedback board, /contact
+ * embeds its contact form, and every page has a Chat button for its live chat. Each SupDesk script loads only when the
+ * reader asks (the chat on click, the form on /contact), so a page load still makes no third-party call. An empty URL hides
+ * that card.
  */
 export interface DiscussionCategory {
   /** The category's node ID (DIC_…), from giscus.app. */
@@ -62,10 +64,12 @@ export const community = {
   } satisfies Record<string, DiscussionCategory>,
   /** Bug reports: the issue chooser, not Discussions. */
   issuesURL: `${repoURL}/issues/new/choose`,
+  /** kinhin's SupDesk portal: chat.js and embed.js are served from it (src/components/SupportChat.tsx, src/app/contact). */
+  supdesk: 'https://kinhin.supdesk.app',
   /** The SupDesk feedback board (ideas, votes, roadmap). */
-  feedbackURL: '',
-  /** The SupDesk help center / contact page (private support). */
-  supportURL: '',
+  feedbackURL: 'https://kinhin.supdesk.app/feedback',
+  /** Private support: the contact form, embedded on /contact. */
+  supportURL: '/contact',
 }
 export type CategoryKey = keyof typeof community.categories
 export const categoryURL = (c: DiscussionCategory) => `${community.discussionsURL}/categories/${c.slug}`
@@ -190,6 +194,7 @@ export const footer = {
   links: [
     { text: 'Support kinhin', href: '/guide/support' },
     { text: 'Who uses kinhin', href: '/guide/used-by' },
+    { text: 'Contact', href: '/contact' },
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
   ],
 }

@@ -12,7 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
 import { community, sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
-import { recentDiscussions } from './discussions.ts'
+import { imagesToLinks, recentDiscussions, type DiscussionSummary } from './discussions.ts'
 import { outsideFences, stripVue } from './fences.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
@@ -313,8 +313,24 @@ async function stargazers(): Promise<number | null> {
   }
 }
 const stars = await stargazers()
-// The newest threads per category for /community (a snapshot is old docs: it lists none).
-const threads = snapshot ? null : await recentDiscussions(community.repo, community.categories)
+// GitHub Discussions threads for /community's cards and their own pages, /community/<number> (a snapshot is old docs: none).
+// Each opening post goes through the same sanitizing renderer as the docs; its images become links (same-origin images only).
+const fetched = snapshot ? null : await recentDiscussions(community.repo, community.categories)
+rmSync(path.join(out, 'discussions'), { recursive: true, force: true })
+let threads: Record<string, DiscussionSummary[]> | null = null
+if (fetched) {
+  threads = {}
+  mkdirSync(path.join(out, 'discussions'), { recursive: true })
+  for (const [category, list] of Object.entries(fetched)) {
+    threads[category] = list.map(({ body: _body, ...summary }) => summary)
+    for (const { body, ...summary } of list) {
+      const md = imagesToLinks(body)
+      const description = plainText(firstParagraph(md)).replace(/\s+/g, ' ').trim().slice(0, 300)
+      const tree = await toHast(md)
+      writeFileSync(path.join(out, 'discussions', `${summary.number}.json`), JSON.stringify({ meta: { ...summary, category, description }, tree: JSON.parse(hastJSON(tree)) }))
+    }
+  }
+}
 writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { threads } }, null, 1))
 
 for (const [from, to] of assetsCopied) {

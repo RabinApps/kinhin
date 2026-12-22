@@ -1,5 +1,5 @@
 import { desktopOnly, expect, test } from './support/fixtures'
-import { pages, urlOf } from './support/site'
+import { manifest, pages, urlOf } from './support/site'
 
 desktopOnly(test)
 
@@ -54,6 +54,32 @@ test.describe('the community page', () => {
     await expect(page.getByRole('link', { name: 'Open an issue' })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/issues/new/choose')
     await expect(page.locator('header.site-header')).toBeVisible()
     await expect(page.locator('footer.site-footer')).toBeVisible()
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('/contact renders with the SupDesk contact form box', async ({ page, problems }) => {
+    // SupDesk is stubbed: CI has no network, and the page only has to place the form's script.
+    await page.route('https://kinhin.supdesk.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+    const res = await page.goto('/contact')
+    expect(res?.status()).toBe(200)
+    await expect(page).toHaveTitle('Contact · kinhin')
+    await expect(page.locator('h1')).toHaveText('Contact kinhin.')
+    await expect(page.locator('.contact-form script[src="https://kinhin.supdesk.app/embed.js"]')).toHaveAttribute('data-supdesk', 'contact')
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact')
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('a thread the build read has its own page, linked from its card', async ({ page, problems }) => {
+    const thread = Object.values(manifest.community?.threads ?? {}).flat()[0]
+    test.skip(!thread, 'the build read no threads (no GITHUB_TOKEN)')
+    await page.route('https://giscus.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+    await page.goto('/community')
+    await page.getByRole('link', { name: thread!.title, exact: true }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/community/${thread!.number}$`))
+    await expect(page.locator('h1')).toHaveText(thread!.title)
+    await expect(page.getByRole('link', { name: /View on GitHub/ })).toHaveAttribute('href', thread!.url)
+    await expect(page.getByRole('heading', { name: 'Replies', level: 2 })).toBeVisible()
+    expect((await page.request.get('/community/999999')).status()).toBe(404)
     expect(problems, problems.join('\n')).toEqual([])
   })
 

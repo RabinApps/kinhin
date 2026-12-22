@@ -12,7 +12,8 @@ const newUrl = (route: string) => `${ORIGIN}/${route}`
 
 /** What the VitePress sitemap listed (cleanUrls off, hostname https://kinhin.dev, no lastmod): index pages end in `/`, the rest in `.html`. */
 /** App routes that are not content pages, so they are not in the manifest: the sitemap lists them too. */
-const APP_ROUTES = ['community']
+// App routes in the sitemap besides the content pages: /community, a page per GitHub Discussions thread the build read, /contact.
+const APP_ROUTES = ['community', ...Object.values(manifest.community?.threads ?? {}).flat().map((t) => `community/${t.number}`), 'contact']
 
 const oldVitePressUrl = (route: string): string =>
   route === '' ? `${ORIGIN}/` : route === 'blog' ? `${ORIGIN}/blog/` : route === 'guide/forges/overview' ? `${ORIGIN}/guide/forges/` : `${ORIGIN}/${route}.html`

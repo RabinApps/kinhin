@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import versions from '../versions.json'
 import { prefersMarkdown } from './lib/accept'
 import { headersFor } from './lib/headers'
-import { isSafePath, markdownRewrite, markdownUrl } from './lib/route'
+import { isCommunityPage, isSafePath, markdownRewrite, markdownUrl } from './lib/route'
 
 /**
  * Markdown for agents. A page URL asked for with `Accept: text/markdown` returns the page's markdown copy
@@ -17,8 +17,8 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
   // Files (`.md`, images, the sitemap) are served as they are.
   if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next()
-  // /community is an app page with no markdown copy: it never negotiates or advertises one.
-  const noMarkdown = pathname.replace(/\/+$/, '') === '/community'
+  // /community and its thread pages are app pages with no markdown copy: they never negotiate or advertise one.
+  const noMarkdown = isCommunityPage(pathname)
   if (!noMarkdown && prefersMarkdown(req.headers.get('accept'))) {
     const url = req.nextUrl.clone()
     url.pathname = markdownRewrite(pathname, versions)

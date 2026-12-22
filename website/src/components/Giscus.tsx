@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { community } from '../../site.config.ts'
 
 /**
- * A GitHub Discussions thread embedded with giscus (https://giscus.app), mapped to this page's pathname. Nothing from
- * giscus.app loads until the reader asks: with `lazy` the embed waits for a click, without it (on /community, where opening
- * the page is the choice) it loads on mount. Only /community and blog posts allow giscus.app in their CSP (src/lib/headers.ts).
+ * A GitHub Discussions thread embedded with giscus (https://giscus.app): mapped to this page's pathname by default, or to a
+ * discussion by number (`term`) on a thread page. Nothing from giscus.app loads until the reader asks: with `lazy` the embed
+ * waits for a click, without it (on /community and thread pages, where opening the page is the choice) it loads on mount.
+ * Only those pages and blog posts allow giscus.app in their CSP (src/lib/headers.ts).
  * The theme follows the site's: the header's toggle sets <html data-theme>, and the iframe is told when it changes.
  */
 const ORIGIN = 'https://giscus.app'
@@ -15,7 +16,20 @@ function theme(): string {
   return t === 'light' || t === 'dark' ? t : 'preferred_color_scheme'
 }
 
-export function Giscus({ categoryId, category, lazy = false, label = 'Load comments' }: { categoryId: string; category: string; lazy?: boolean; label?: string }) {
+export function Giscus({
+  categoryId,
+  category,
+  term,
+  lazy = false,
+  label = 'Load comments',
+}: {
+  categoryId: string
+  category: string
+  /** A discussion number: embed that thread (giscus `mapping="number"`) instead of the page's own. */
+  term?: number
+  lazy?: boolean
+  label?: string
+}) {
   const [on, setOn] = useState(!lazy)
   const box = useRef<HTMLDivElement>(null)
 
@@ -31,8 +45,7 @@ export function Giscus({ categoryId, category, lazy = false, label = 'Load comme
       'repo-id': community.repoId,
       category,
       'category-id': categoryId,
-      mapping: 'pathname',
-      strict: '1',
+      ...(term ? { mapping: 'number', term: String(term) } : { mapping: 'pathname', strict: '1' }),
       'reactions-enabled': '1',
       'emit-metadata': '0',
       'input-position': 'top',
@@ -53,7 +66,7 @@ export function Giscus({ categoryId, category, lazy = false, label = 'Load comme
       watch.disconnect()
       el.replaceChildren()
     }
-  }, [on, category, categoryId])
+  }, [on, category, categoryId, term])
 
   return (
     <div className="giscus-wrap">

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { desktopOnly, expect, hydrated, openSearch, test } from './support/fixtures'
-import { latestPostRoute } from './support/site'
+import { latestPostRoute, manifest } from './support/site'
 
 /**
  * Automated accessibility checks (axe): no serious or critical violations on the pages people land on, in both
@@ -8,6 +8,7 @@ import { latestPostRoute } from './support/site'
  */
 const EXCEPTIONS: Record<string, string> = {}
 const latestPost = latestPostRoute
+const firstThread = Object.values(manifest.community?.threads ?? {}).flat()[0]
 
 async function audit(page: import('@playwright/test').Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
@@ -28,6 +29,8 @@ for (const scheme of ['dark', 'light'] as const) {
       ['the blog index', '/blog'],
       ['a blog post', `/${latestPost}`],
       ['the community page', '/community'],
+      ['the contact page', '/contact'],
+      ...(firstThread ? ([['a discussion thread page', `/community/${firstThread.number}`]] as const) : []),
       ['a search-intent page', '/how-many-macos-vms-can-run-at-once'],
       ['a page with tables and callouts', '/guide/runtimes'],
       ['a page with a diagram', '/guide/architecture'],

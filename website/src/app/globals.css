@@ -266,6 +266,15 @@ code, kbd, pre { font-family: var(--mono); }
 .card-links { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0; }
 .discussion-list { list-style: none; margin: 0 0 20px; padding: 16px 0 0; border-top: 1px solid var(--line); display: grid; gap: 14px; }
 .discussion-list a { display: block; color: var(--tx); font-weight: 500; font-size: 15px; } .discussion-list small { font: 12px var(--mono); color: var(--dim); }
+.discussion-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: -4px 0 32px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.discussion-meta small { font: 12.5px var(--mono); color: var(--dim); }
+.discussion-badge { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-tx); padding: 4px 10px; border-radius: 12px; border: 1px solid var(--tint-line); background: var(--tint); }
+.contact .lede { font-size: 18px; line-height: 1.55; margin: 0 0 36px; max-width: 640px; }
+.contact-form { max-width: 640px; min-height: 640px; }
+.chat-btn { position: fixed; right: 24px; bottom: 24px; z-index: 50; height: 44px; min-width: 104px; padding: 0 22px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.chat-btn:hover { filter: brightness(1.08); } .chat-btn:focus-visible { outline: 2px solid var(--accent-tx); outline-offset: 3px; }
+@media (max-width: 600px) { .chat-btn { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); min-width: 92px; } }
+@media print { .chat-btn { display: none; } }
 @media (max-width: 700px) { .community-cards { grid-template-columns: 1fr; } .community-cta { flex-direction: column; } .community-cta .btn { width: 100%; } .comments-actions { flex-direction: column; align-items: stretch; } .comments-actions .btn { width: 100%; } .comments-actions .arrow-link { align-self: flex-start; } }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .site-footer-in { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
