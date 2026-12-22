@@ -291,7 +291,7 @@ final class UICaptureTests: MainWindowTestCase {
                 model.select("nightly-backup")
                 await model.checkSelected()
             },
-            Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
+            Page(name: "isolation", height: 2600, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
             Page(name: "runtimes", height: 3300, allVariants: true) { tabs.select(.runtimes) },
             Page(name: "accounts", height: 1500, allVariants: false) { tabs.select(.accounts) },
