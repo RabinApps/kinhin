@@ -257,7 +257,7 @@ test.describe('home page', () => {
   test('the header and footer links work', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('footer')).toContainText('Apache License 2.0')
-    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['llms.txt', '/llms.txt']]) {
+    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['llms.txt', '/llms.txt']]) {
       await expect(page.locator('footer').getByRole('link', { name })).toHaveAttribute('href', href)
     }
     await expect(page.locator('footer').getByRole('link', { name: 'SupDesk' })).toHaveAttribute('href', 'https://supdesk.app/en')

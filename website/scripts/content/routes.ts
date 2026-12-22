@@ -8,6 +8,7 @@ import path from 'node:path'
  *   website/index.md                 → /
  *   website/{guide,cli,blog}/X.md    → /{guide,cli,blog}/X      (blog/index.md → /blog)
  *   website/search/X.md              → /X                       (search-intent pages live at the root)
+ *   website/legal/X.md               → /X                       (/privacy, /terms)
  *   docs/why.md                      → /guide/why-kinhin
  *   docs/forges/README.md            → /guide/forges/overview   (docs/forges.md owns /guide/forges)
  *   docs/forges/X.md, docs/X.md      → /guide/forges/X, /guide/X
@@ -59,7 +60,7 @@ export function routeFor(src: string): string | undefined {
   }
   let m = /^website\/(cli|blog)\/([^/]+)\.md$/.exec(src)
   if (m) return m[2] === 'index' ? m[1] : `${m[1]}/${m[2]}`
-  m = /^website\/search\/([^/]+)\.md$/.exec(src)
+  m = /^website\/(?:search|legal)\/([^/]+)\.md$/.exec(src)
   if (m) return m[1]
   if (unpublished.has(src)) return undefined
   if (docRenames[src]) return docRenames[src]
@@ -84,7 +85,7 @@ function mdIn(root: string, dir: string): string[] {
 export function collect(root: string): Source[] {
   const files = [
     'website/index.md',
-    ...['guide', 'cli', 'blog', 'search'].flatMap((d) => mdIn(root, `website/${d}`)),
+    ...['guide', 'cli', 'blog', 'search', 'legal'].flatMap((d) => mdIn(root, `website/${d}`)),
     ...[...websiteGuideSubfolders].flatMap((folder) => mdIn(root, `website/guide/${folder}`)),
     ...mdIn(root, 'docs'),
     ...mdIn(root, 'docs/forges'),

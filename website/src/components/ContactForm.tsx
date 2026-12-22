@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type ContactResult, LIMITS } from '../lib/contact'
 
@@ -197,6 +198,9 @@ export function ContactForm({ send, siteKey, issuesURL }: { send?: (input: unkno
       <button type="submit" className={`btn${token ? ' btn-primary' : ''} contact-send`} disabled={!token || sending}>
         {sending ? 'Sending…' : 'Send message'}
       </button>
+      <p className="contact-privacy">
+        We use what you send only to reply to you. <Link href="/privacy#the-contact-form">Privacy →</Link>
+      </p>
     </form>
   )
 }

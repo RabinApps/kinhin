@@ -111,6 +111,20 @@ test.describe('the community page', () => {
     expect(problems, problems.join('\n')).toEqual([])
   })
 
+  test('/privacy and /terms are legal pages, and the contact form links to what happens to a message', async ({ page }) => {
+    for (const [path, title] of [['/privacy', 'Privacy'], ['/terms', 'Terms']]) {
+      expect((await page.goto(path))?.status(), path).toBe(200)
+      await expect(page.locator('h1')).toHaveText(title)
+      await expect(page.locator('.kicker')).toHaveText('// LEGAL')
+      await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', `https://kinhin.dev${path}`)
+    }
+    await expect(page.locator('main')).toContainText('laws of the State of Arizona')
+    await page.goto('/contact')
+    await expect(page.locator('.contact-privacy').getByRole('link', { name: 'Privacy →' })).toHaveAttribute('href', '/privacy#the-contact-form')
+    await page.goto('/privacy#the-contact-form')
+    await expect(page.locator('#the-contact-form')).toBeVisible()
+  })
+
   test('each category has a page listing its threads, each linking to its page here', async ({ page, problems }) => {
     const res = await page.goto('/community/q-a')
     expect(res?.status()).toBe(200)
