@@ -25,7 +25,7 @@ Every route serves the same files from GitHub Releases. Use one route per machin
 
 ## macOS requirements
 
-Every route needs an Apple Silicon (arm64) Mac. This table gives the macOS version each feature needs; other pages link here
+On a Mac, every route needs an Apple Silicon (arm64) machine; for Linux see [Linux](#linux). This table gives the macOS version each feature needs; other pages link here
 rather than repeating it.
 
 | Feature | Needs | Notes |
