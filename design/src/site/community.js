@@ -3,7 +3,7 @@
 // (recent threads read at build time), the SupDesk link cards (ideas, private support), and the embedded General thread.
 const TOPICS = {
   announcements: { kicker: "ANNOUNCEMENTS", title: "Announcements", sub: "Releases and news from the team. Comment on any post.", rows: [["kinhin beta 6: strict isolation on Linux", "18"], ["What's next: forges, fleets and the Mac app", "9"]], links: ["All announcements  \u2192"] },
-  qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? Ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
+  qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? On macOS, Linux or WSL: ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
   showAndTell: { kicker: "SHOW AND TELL", title: "Show and tell", sub: "Fleets, setups and workflows people run on kinhin.", rows: [["A 3-Mac fleet in a closet", "11"], ["Self-hosted CI for a game studio, 40 jobs a day", "7"]], links: ["All posts  \u2192", "Share yours  \u2192"] },
   developers: { kicker: "DEVELOPERS", title: "Developers", sub: "Building on kinhin or contributing: forges, the CLI, help wanted.", rows: [["Help wanted: Forgejo runner labels on 11.x", "4"], ["How we cache DerivedData across VMs", "5"]], links: ["All threads  \u2192", "Start one  \u2192"] },
   polls: { kicker: "POLLS", title: "Polls", sub: "Quick votes on what to build next.", rows: [["Which forge should come next?", "23"]], links: ["All polls  \u2192", "Start one  \u2192"] },
@@ -52,6 +52,14 @@ function thread(f, x, y, w, o = {}) {
   });
   return c;
 }
+// The site-wide chat button (SupDesk live chat, loaded on click): fixed bottom right of the viewport. Drawn on the first
+// screen of a frame (vh tall) since it does not scroll.
+function chatButton(f, W, vh) {
+  const narrow = W < 600, w = narrow ? 92 : 104, h = 44;
+  const b = frame(f, "Chat button", W - w - (narrow ? 16 : 24), vh - h - (narrow ? 16 : 24), w, h, { r: 22, fill: ACC() });
+  text(b, "Chat", 0, 12, { size: 15, weight: 500, color: "#04060B", w, align: "CENTER" });
+  return b;
+}
 function heading(f, s, sub, x, y, w) {
   text(f, s, x, y, { size: 28, weight: 700, ls: -2 });
   const t = text(f, sub, x, y + 40, { size: 15.5, color: K.mut, w, lh: 24 });
@@ -92,6 +100,7 @@ function communityAt(W, themeName, label) {
   y += heading(f, "General", "Say hello, or ask anything that doesn't fit above.", x0, y, col);
   thread(f, x0, y, col, { h: 310 });
   f.resize(W, y + 310 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
   return f;
 }
 const communityDesktop = (t) => communityAt(1440, t, "Desktop");
@@ -120,3 +129,66 @@ function postEndAt(W, themeName, label) {
 const postEndDesktop = (t) => postEndAt(1440, t, "Desktop");
 const postEndTablet = (t) => postEndAt(768, t, "Tablet");
 const postEndMobile = (t) => postEndAt(390, t, "Mobile");
+
+// A thread page (/community/<number>): the discussion's opening post read from GitHub at build time, then its replies in
+// giscus (mapped by discussion number).
+function discussionAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`Discussion / ${label} / ${themeName}`, W, 3000, { gridH: 900 });
+  nav(f, W, { active: 3 });
+  let y = narrow ? 100 : 124;
+  mono(f, "COMMUNITY  /  Q&A", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Can one Mac serve two forges at once?", x0, y + 28, { size: narrow ? 32 : 44, weight: 700, ls: -3, w: col, lh: narrow ? 38 : 50 });
+  y += 28 + h.height + 18;
+  const badge = frame(f, "Answered", x0, y - 3, 92, 24, { r: 12, fill: P(K.a1, 0.15), stroke: P(K.a1, 0.5) });
+  mono(badge, "ANSWERED", 0, 5, { size: 11, color: K.a1, weight: 500, w: 92, align: "CENTER" });
+  mono(f, "mira  \u00b7  Dec 21, 2026  \u00b7  3 replies", x0 + 106, y, { size: 12.5, color: K.dim });
+  y += 44;
+  line(f, x0, y, col, 1, BORDER(), "sep"); y += 32;
+  const paras = [
+    "I run Gitea at home and GitHub for work. Can one kinhin install take jobs from both, or do I need two Macs?",
+    "Right now I have a single M4 mini with 32 GB. Most jobs are Linux containers; a few iOS builds need a macOS VM.",
+  ];
+  for (const t of paras) { const p = text(f, t, x0, y, { size: 17, lh: 28, w: col }); y += p.height + 20; }
+  mono(f, "View on GitHub  \u2192", x0, y + 4, { size: 13, color: K.a1, weight: 500 });
+  y += 72;
+  line(f, x0, y, col, 1, BORDER(), "sep"); y += 40;
+  text(f, "Replies", x0, y, { size: 28, weight: 700, ls: -2 });
+  const sub = text(f, "Replies are GitHub Discussions comments: sign in with GitHub to reply or react.", x0, y + 42, { size: 15.5, color: K.mut, w: col, lh: 24 });
+  y += 42 + sub.height + 24;
+  thread(f, x0, y, col, { h: 310, count: "3 COMMENTS  \u00b7  6 REACTIONS" });
+  f.resize(W, y + 310 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const discussionDesktop = (t) => discussionAt(1440, t, "Desktop");
+const discussionTablet = (t) => discussionAt(768, t, "Tablet");
+const discussionMobile = (t) => discussionAt(390, t, "Mobile");
+
+// /contact: SupDesk's contact form, embedded. Drawn as a stand-in for its iframe, not a copy of its UI.
+function contactAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(640, W - (narrow ? 40 : 80)), x0 = (W - Math.min(880, W - (narrow ? 40 : 80))) / 2;
+  const f = pageFrame(`Contact / ${label} / ${themeName}`, W, 1400, { gridH: 900 });
+  nav(f, W, { active: -1 });
+  let y = narrow ? 100 : 124;
+  mono(f, "// CONTACT", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Contact kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
+  y += 28 + h.height + 16;
+  const s = text(f, "A private question about your fleet or your account. We reply by email. A question others could use is better asked in Q&A.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 36;
+  const c = panel(f, "Contact form (SupDesk)", x0, y, col, 520, { r: 12 });
+  const field = (label, fy, fh) => {
+    text(c, label, 24, fy, { size: 14, weight: 500 });
+    frame(c, label + " field", 24, fy + 26, col - 48, fh, { r: 8, fill: P(K.bg2), stroke: BORDER() });
+    return fy + 26 + fh + 22;
+  };
+  let fy = field("Name", 24, 42);
+  fy = field("Email", fy, 42);
+  fy = field("Message", fy, 150);
+  button(c, "Send message", 24, fy, { primary: true, w: narrow ? col - 48 : 170, h: 44 });
+  f.resize(W, y + 520 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const contactDesktop = (t) => contactAt(1440, t, "Desktop");
+const contactMobile = (t) => contactAt(390, t, "Mobile");

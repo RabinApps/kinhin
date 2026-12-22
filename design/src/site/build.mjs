@@ -49,6 +49,12 @@ const PAGES = [
   ["community.js", 'postEndDesktop("dark")', "dark", "Blog comments / Desktop / dark", 1440],
   ["community.js", 'postEndTablet("dark")', "dark", "Blog comments / Tablet / dark", 768],
   ["community.js", 'postEndMobile("dark")', "dark", "Blog comments / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("dark")', "dark", "Discussion / Desktop / dark", 1440],
+  ["community.js", 'discussionTablet("dark")', "dark", "Discussion / Tablet / dark", 768],
+  ["community.js", 'discussionMobile("dark")', "dark", "Discussion / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("light")', "light", "Discussion / Desktop / light", 1440],
+  ["community.js", 'contactDesktop("dark")', "dark", "Contact / Desktop / dark", 1440],
+  ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
 ];
 
 const filter = process.argv.slice(2);
