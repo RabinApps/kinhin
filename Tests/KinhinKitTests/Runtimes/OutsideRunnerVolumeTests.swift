@@ -4,8 +4,8 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// The instance's own disk: the commands, with a fake `hdiutil`, and a real one on this Mac that a writer cannot fill
-/// past its size.
+/// The instance's own disk on macOS: the commands, with a fake `hdiutil`, and a real one on this Mac that a writer
+/// cannot fill past its size. `OutsideRunnerFuse2fsTests` has Linux's.
 final class OutsideRunnerVolumeTests: XCTestCase {
     private var scratch: OutsideRunnerScratch!
     private var shell: FakeShell!
@@ -55,7 +55,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
     /// The size (3 GB less 1/64 and 16 MB), the file system, the mount options that keep it out of Finder and honour owners, and the path.
     func testCreateAsksForASparseAPFSDiskAndFailsWhenNothingIsMounted() async throws {
         shell.scriptedResponses = [.init(whenContains: "info", .init(exitCode: 0, stdout: try info([]), stderr: ""))]
-        let volume = OutsideRunnerVolume(layout: layout, shell: shell)
+        let volume = OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS)
         do {
             try await volume.create(limit: 3 << 30)
             XCTFail("a disk that is not there was taken for mounted")
@@ -86,7 +86,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             .init(whenContains: "create", .init(exitCode: 1, stdout: "", stderr: "hdiutil: create failed - no space")),
         ]
         do {
-            try await OutsideRunnerVolume(layout: layout, shell: shell).create(limit: 1 << 30)
+            try await OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS).create(limit: 1 << 30)
             XCTFail("created")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("making the runner's disk failed"), "\(error)")
@@ -107,7 +107,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             .init(whenContains: "detach", .init(exitCode: 16, stdout: "", stderr: "Resource busy")),
         ]
         do {
-            try await OutsideRunnerVolume(layout: layout, shell: shell).remove()
+            try await OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS).remove()
             XCTFail("removed")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("could not be unmounted"), "\(error)")
@@ -120,7 +120,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
 
     func testRemovingWhatIsNotThereIsNothing() async throws {
         shell.scriptedResponses = [.init(whenContains: "info", .init(exitCode: 0, stdout: try info([]), stderr: ""))]
-        try await OutsideRunnerVolume(layout: layout, shell: shell).remove()
+        try await OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS).remove()
         XCTAssertFalse(shell.calls.contains { $0.contains("detach") })
     }
 

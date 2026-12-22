@@ -1,10 +1,10 @@
 import Foundation
 
-/// How much of this Mac's disk a step of an outside runner may use, and the watch over it while its VM runs.
+/// How much of the host's disk a step of an outside runner may use, and the watch over it while its VM runs.
 ///
 /// The limit itself is the instance's own disk (`OutsideRunnerVolume`): a write past it fails. What is watched is what
-/// that disk cannot answer: that this Mac keeps its reserve free, since the disk takes its space as it is written, and
-/// that the disk is still mounted, since without it the folders would be on this Mac's own disk.
+/// that disk cannot answer: that the host keeps its reserve free, since the disk takes its space as it is written, and
+/// that the disk is still mounted, since without it the folders would be on the host's own disk.
 struct OutsideRunnerDiskLimit: Sendable {
     /// Why a step has to end.
     enum Excess: Equatable, Sendable {
@@ -13,11 +13,14 @@ struct OutsideRunnerDiskLimit: Sendable {
         /// What cannot be measured could be any size.
         case unknown(String)
 
-        var message: String {
+        var message: String { message(isMacOSHost: HostPlatform.hasMacRuntimes) }
+
+        /// "this Mac" on macOS, "this Linux host" on Linux.
+        func message(isMacOSHost: Bool) -> String {
             switch self {
             case .lowSpace(let free, let floor):
-                "this Mac has \(OutsideRunnerDiskLimit.size(free)) of free disk space, less than the "
-                    + "\(OutsideRunnerDiskLimit.size(floor)) to keep (reserve.disk_gb)"
+                "this \(HostPlatform.noun(isMacOSHost: isMacOSHost)) has \(OutsideRunnerDiskLimit.size(free)) of free "
+                    + "disk space, less than the \(OutsideRunnerDiskLimit.size(floor)) to keep (reserve.disk_gb)"
             case .unmounted(let limit):
                 "the step's disk of \(OutsideRunnerDiskLimit.size(limit)) (vm.disk_gb) is no longer mounted"
             case .unknown(let why): "the disk space the step uses cannot be measured: \(why)"
@@ -27,7 +30,7 @@ struct OutsideRunnerDiskLimit: Sendable {
 
     static let gigabyte: Int64 = 1 << 30
 
-    /// The instance's directory, on this Mac's own disk.
+    /// The instance's directory, on the host's own disk.
     let folder: URL
     /// Where the instance's disk is mounted.
     let volume: URL
@@ -56,13 +59,13 @@ struct OutsideRunnerDiskLimit: Sendable {
 
     /// What to tell a step whose command failed with its disk full: it wrote as much as the limit lets it. nil while
     /// there is room, or when that cannot be told.
-    func fullMessage() -> String? {
+    func fullMessage(isMacOSHost: Bool = HostPlatform.hasMacRuntimes) -> String? {
         // Unmounted or unreadable: the watch ends the step for that.
         guard let left = try? volumeSpace(volume, folder), left < OutsideRunnerVolume.fullMargin else {
             return nil
         }
-        return "kinhin: the step's folders on this Mac are full: together they hold at most \(Self.size(limit)) "
-            + "(vm.disk_gb)\n"
+        return "kinhin: the step's folders on this \(HostPlatform.noun(isMacOSHost: isMacOSHost)) are full: together "
+            + "they hold at most \(Self.size(limit)) (vm.disk_gb)\n"
     }
 
     private func unmounted() -> Excess? {
@@ -86,8 +89,8 @@ struct OutsideRunnerDiskLimit: Sendable {
         String(format: "%.1f GB", Double(bytes) / Double(gigabyte))
     }
 
-    /// The larger of two figures. The fleet plans with the one that counts what macOS would clear by itself, which is 0
-    /// on volumes where macOS clears nothing.
+    /// The larger of two figures on macOS. The fleet plans with the one that counts what macOS would clear by itself,
+    /// which is 0 on volumes where macOS clears nothing. On Linux what the user may still write.
     static func free(at folder: URL) throws -> Int64 {
         #if canImport(Darwin)
             // A URL remembers its values, so a new one each time.
@@ -105,7 +108,7 @@ struct OutsideRunnerDiskLimit: Sendable {
 }
 
 extension OutsideRunnerDiskLimit {
-    /// A step may take as much of this Mac through its folders as its VM has for a disk (`vm.disk_gb`), or as much as
+    /// A step may take as much of the host through its folders as its VM has for a disk (`vm.disk_gb`), or as much as
     /// the fleet plans for a VM where that is not set. What stays free is the fleet's own reserve.
     init(_ spec: OutsideRunner.Spec, layout: OutsideRunnerLayout) {
         let floor = spec.reserveDiskGB ?? KinhinConfig.Reserve.default.diskGB

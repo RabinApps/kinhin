@@ -134,12 +134,14 @@ extension KinhinConfig {
 
     /// Why `account` gets no runner at all: `strict` cannot serve it, and its instances would be `strict`. nil `account`
     /// (a warm instance) is refused only when every account is.
-    func strictForgeRefusal(account: String?) -> StrictRefusal? {
+    func strictForgeRefusal(account: String?, isMacOSHost: Bool = HostOS.current == .macOS) -> StrictRefusal? {
         guard let account else {
-            let all = accounts.map { strictForgeRefusal(account: $0.name) }
+            let all = accounts.map { strictForgeRefusal(account: $0.name, isMacOSHost: isMacOSHost) }
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
-        if needsOutsideRunner(account: account) { return outsideRunnerRefusal(account: account) }
+        if needsOutsideRunner(account: account) {
+            return outsideRunnerRefusal(account: account, isMacOSHost: isMacOSHost)
+        }
         guard let entry = accounts.first(where: { $0.name == account }),
             !hasHostRoute(scope: entry.scope),
             let refusal = StrictRefusal.privateForge(instance: entry.instance),
@@ -168,7 +170,9 @@ extension KinhinConfig {
     func strictRefusedEntries(isMacOSHost: Bool, oneJobUnenforced: Set<String> = []) -> [StrictRefusedEntry] {
         guard runnerIsolationModes.contains(.strict) else { return [] }
         var entries: [StrictRefusedEntry] = accounts.compactMap { account in
-            strictForgeRefusal(account: account.name).map { .init(key: "accounts.\(account.name)", refusal: $0) }
+            strictForgeRefusal(account: account.name, isMacOSHost: isMacOSHost).map {
+                .init(key: "accounts.\(account.name)", refusal: $0)
+            }
         }
         for pool in activeContainer?.enabledPools ?? [] {
             guard let refusal = StrictRefusal.containerPool(docker: pool.docker, flags: pool.flags) else { continue }
@@ -179,7 +183,8 @@ extension KinhinConfig {
         }
         let dockerRefused = entries.contains { $0.key == "docker" }
         let oneJob = strictOneJobRefusedEntries(oneJobUnenforced, isMacOSHost: isMacOSHost)
-        return entries + oneJob.filter { !$0.isPartial } + strictOutsideRefusedEntries(dockerRefused: dockerRefused)
+        return entries + oneJob.filter { !$0.isPartial }
+            + strictOutsideRefusedEntries(dockerRefused: dockerRefused, isMacOSHost: isMacOSHost)
             + oneJob.filter(\.isPartial)
     }
 
@@ -199,7 +204,7 @@ extension KinhinConfig {
         let containers = hasStrictContainer(isMacOSHost: isMacOSHost)
         let tart = tartEnabled && RuntimeConfigModel(config: self).pools[.tart] != nil
         return accounts.filter {
-            unenforced.contains($0.name) && strictForgeRefusal(account: $0.name) == nil
+            unenforced.contains($0.name) && strictForgeRefusal(account: $0.name, isMacOSHost: isMacOSHost) == nil
                 && FleetEngine.requiredMode(config: self, account: $0.name) == .strict
         }.flatMap { account -> [StrictRefusedEntry] in
             guard containers else { return [.init(key: "accounts.\(account.name)", refusal: .oneJobServer)] }

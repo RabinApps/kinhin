@@ -12,10 +12,11 @@ extension FleetEngine {
         if let refusal = oneJobVMRefusal(runtime: runtime, account: account) { return refusal }
         if let account, config.needsOutsideRunner(account: account) {
             if runtime == .tart, outsideRefusedImages(account: account).contains(image ?? "") {
-                return .outsideImageRefusal(served: servedPairings)
+                return .outsideImageRefusal(served: servedPairings, isMacOSHost: isMacOSHost)
             }
-            // An Apple container that may serve its steps is then refused only for what the pool itself is.
-            if let refusal = StrictRefusal.outsideRunner(on: runtime, served: servedPairings) { return refusal }
+            // A container that may serve its steps is then refused only for what the pool itself is.
+            let refusal = StrictRefusal.outsideRunner(on: runtime, served: servedPairings, isMacOSHost: isMacOSHost)
+            if let refusal { return refusal }
             if runtime == .tart { return nil }
         }
         guard Self.requiredMode(config: config, account: account) == .strict else { return nil }
@@ -37,9 +38,10 @@ extension FleetEngine {
         }
         // What the config alone says for such an account, with what Tart said of its images and this engine's pairings.
         if config.needsOutsideRunner(account: account) {
-            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages, served: servedPairings)
+            return config.outsideRunnerRefusal(
+                account: account, linuxImages: linuxTartImages, served: servedPairings, isMacOSHost: isMacOSHost)
         }
-        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
+        if let refusal = config.strictForgeRefusal(account: account, isMacOSHost: isMacOSHost) { return refusal }
         guard servedByOneJobServer(account: account), !hasStrictContainer else { return nil }
         return .oneJobServer
     }
@@ -143,15 +145,21 @@ extension FleetEngine {
             for image in refused { input.exclude(tartImage: image, account: account) }
         }
         let containers = config.outsideRunnersInContainers(served: servedPairings)
+        let docker = config.outsideRunnersOnDocker(served: servedPairings, isMacOSHost: isMacOSHost)
         input.outsideRunnersInContainers = containers
+        input.outsideRunnersOnDocker = docker
         if everyAccountNeedsOutsideRunner {
             input.warmPool = [:]
             // A `min_runners` top-up starts on the default runtime, where none of them could register.
-            let servesDefault = input.defaultRuntime == .tart || (containers && input.defaultRuntime == .appleContainer)
+            let servesDefault =
+                input.defaultRuntime == .tart || (containers && input.defaultRuntime == .appleContainer)
+                || (docker && input.defaultRuntime == .docker)
             if !servesDefault, input.existingPools.contains(.tart) {
                 input.defaultRuntime = .tart
             } else if !servesDefault, containers, input.existingPools.contains(.appleContainer) {
                 input.defaultRuntime = .appleContainer
+            } else if !servesDefault, docker, input.existingPools.contains(.docker) {
+                input.defaultRuntime = .docker
             }
         }
     }
@@ -189,9 +197,8 @@ extension FleetEngine {
     /// Says once, in the log and the status, which config entries start nothing.
     func publishStrictRefusals() async {
         recordOneJobSupport()
-        var keys = config.strictRefusedEntries(
-            isMacOSHost: HostOS.current == .macOS, oneJobUnenforced: oneJobUnenforcedAccounts
-        ).map(\.key)
+        var keys = config.strictRefusedEntries(isMacOSHost: isMacOSHost, oneJobUnenforced: oneJobUnenforcedAccounts)
+            .map(\.key)
         for account in config.accounts.map(\.name)
         where strictForgeRefusal(account: account) != nil && !keys.contains("accounts.\(account)") {
             keys.append("accounts.\(account)")

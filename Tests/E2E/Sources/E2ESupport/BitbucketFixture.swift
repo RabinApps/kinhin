@@ -30,6 +30,8 @@ public actor BitbucketFixture: RemoteFixture {
     private var branch = "main"
     /// The custom pipelines committed so far, by name; the file holds all of them.
     private var customPipelines: [(name: String, yaml: String)] = []
+    /// Custom caches (name: path) some pipeline in the file uses; the file defines all of them.
+    private var cacheDefinitions: [String: String] = [:]
     private var started: [String] = []
     private var runners: Set<String> = []
 
@@ -192,9 +194,11 @@ public actor BitbucketFixture: RemoteFixture {
     }
 
     /// A pipeline of steps one after another, each with the files it keeps as artifacts for the steps after it.
+    /// `caches` (name: path) are custom caches every step of this pipeline uses; Bitbucket uploads one after a step
+    /// that succeeded, if it does not exist yet.
     public func pushPipeline(
         name: String, labels: [String], nonce: String, image: String? = nil,
-        steps: [(script: String, artifacts: [String])]
+        steps: [(script: String, artifacts: [String])], caches: [String: String] = [:]
     ) async throws {
         let pipeline = "e2e-\(name)-\(nonce)"
         var lines = ["    \(pipeline):"]
@@ -213,11 +217,23 @@ public actor BitbucketFixture: RemoteFixture {
                 lines.append("          artifacts:")
                 lines += step.artifacts.map { "            - '\($0)'" }
             }
+            if !caches.isEmpty {
+                lines.append("          caches:")
+                lines += caches.keys.sorted().map { "            - \($0)" }
+            }
         }
         let yaml = lines.joined(separator: "\n")
         customPipelines.append((pipeline, yaml))
+        cacheDefinitions.merge(caches) { _, new in new }
         remember("file", Self.pipelineFile)
-        let file = "pipelines:\n  custom:\n" + customPipelines.map(\.yaml).joined(separator: "\n") + "\n"
+        var definitions = ""
+        if !cacheDefinitions.isEmpty {
+            definitions =
+                "definitions:\n  caches:\n"
+                + cacheDefinitions.sorted { $0.key < $1.key }.map { "    \($0.key): '\($0.value)'\n" }.joined()
+        }
+        let file =
+            definitions + "pipelines:\n  custom:\n" + customPipelines.map(\.yaml).joined(separator: "\n") + "\n"
         let pushed = try await commit(
             form: [Self.pipelineFile: file, "message": "e2e \(name)", "branch": branch])
         guard pushed.ok else {

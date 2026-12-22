@@ -1,15 +1,15 @@
 import Foundation
 
 /// A fresh, throwaway place for one job step, made and destroyed by kinhin while the forge's runner, and its credential,
-/// stay on this Mac. It knows nothing of the forge: a runner front end (`AtlassianTartFrontEnd`) maps what its runner asks
-/// for onto these calls.
+/// stay on this machine (a Mac, or a Linux host for Docker). It knows nothing of the forge: a runner front end
+/// (`AtlassianTartFrontEnd`) maps what its runner asks for onto these calls.
 ///
 /// One instance has at most one environment at a time, under the instance's own id, so the fleet's slots, listings and
 /// clean-up cover it. Every environment boots on kinhin's strict network (the public internet only) with the image and
 /// size kinhin chose, whatever the runner asked for.
 ///
-/// To add a backend (a Linux Docker host, a microVM): implement this protocol, add a `StepEnvironmentKind` case, and make
-/// it in `StepEnvironments.make`, the one place that tells the kinds apart. It is refused under `strict` until
+/// To add a backend (a microVM): implement this protocol, add a `StepEnvironmentKind` case, and make it in
+/// `StepEnvironments.make`, the one place that tells the kinds apart. It is refused under `strict` until
 /// `StepPairings.liveTested` lists it with a front end.
 protocol StepEnvironment: Sendable {
     var kind: StepEnvironmentKind { get }
@@ -43,12 +43,15 @@ enum StepEnvironmentKind: String, Codable, Sendable, CaseIterable {
     case tartVM = "tart-vm"
     /// An Apple container, its own lightweight VM and kernel (`AppleContainerStepEnvironment`).
     case appleContainer = "apple-container"
+    /// A hardened Docker container on a Linux host, sharing that host's kernel (`DockerStepEnvironment`).
+    case docker = "docker"
 
     /// The runtime whose budget an instance with this kind of environment counts against.
     var runtime: RuntimeID {
         switch self {
         case .tartVM: .tart
         case .appleContainer: .appleContainer
+        case .docker: .docker
         }
     }
 
@@ -56,7 +59,7 @@ enum StepEnvironmentKind: String, Codable, Sendable, CaseIterable {
     var systems: [StepSystem] {
         switch self {
         case .tartVM: [.macOS, .linux]
-        case .appleContainer: [.linux]
+        case .appleContainer, .docker: [.linux]
         }
     }
 
@@ -65,6 +68,7 @@ enum StepEnvironmentKind: String, Codable, Sendable, CaseIterable {
         switch self {
         case .tartVM: "Tart VM"
         case .appleContainer: "Apple container"
+        case .docker: "Docker container"
         }
     }
 }
@@ -84,11 +88,11 @@ enum StepSystem: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// One folder of this Mac a step's guest gets, read and write.
+/// One folder of this machine a step's guest gets, read and write.
 struct StepMount: Equatable, Sendable {
     /// A plain name (`build`); a backend that cannot place mounts itself names them by it.
     let name: String
-    /// The real folder on this Mac, already checked by the front end.
+    /// The real folder on this machine, already checked by the front end.
     let hostPath: String
     /// Where the guest sees it.
     let guestPath: String
