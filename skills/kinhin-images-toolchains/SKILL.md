@@ -49,6 +49,7 @@ projects:
 ```
 
 - Generate a repo file: `kinhin toolchains detect [path] [--json] [--write] [--force]` in a checkout.
+- See what every selected repo needs and what is missing: `kinhin toolchains inspect [--project owner/name] [--ref REF] [--json]`.
 - A repo `.kinhin/config.yml` (or `.kinhin.yml`, read when the new one is absent) accepts only catalog `toolchains.specs` and `stacks`, capped at 16 KB. It is honored only on
   GitHub, Gitea/Forgejo and GitLab. Other forges use `projects[].toolchains`.
 - Per-job install, and the only option on container and Docker runtimes: `run: kinhin-toolchain install node@22 pnpm`.

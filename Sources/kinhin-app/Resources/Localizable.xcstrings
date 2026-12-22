@@ -13005,53 +13005,6 @@
     "config.yaml can't be read — %@. Fix it in Runtimes → Edit YAML." : {
       "comment" : "Form status line; %@ is the YAML parse error"
     },
-    "config.yaml could not be read; see the message below." : {
-      "comment" : "HintText in ToolchainsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّرت قراءة config.yaml؛ راجع الرسالة أدناه."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden; siehe die Meldung unten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer config.yaml; consulta el mensaje de abajo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu ; voir le message ci-dessous."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן היה לקרוא את config.yaml; ראו את ההודעה למטה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere config.yaml; vedere il messaggio sotto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml を読み込めませんでした。下のメッセージを確認してください。"
-          }
-        }
-      }
-    },
     "config.yaml editor" : {
       "comment" : ".accessibilityLabel in EditYAMLSheet",
       "localizations" : {
@@ -16096,6 +16049,9 @@
         }
       }
     },
+    "Declared" : {
+      "comment" : "Card in ToolchainsView"
+    },
     "default" : {
       "comment" : "Text in BudgetCard",
       "localizations" : {
@@ -17130,52 +17086,8 @@
         }
       }
     },
-    "Derived image: %@" : {
-      "comment" : "Toolchains tab row; %@ is an image name, size and last use",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الصورة المشتقة: %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abgeleitetes Image: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imagen derivada: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Image dérivée : %@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אימג' נגזר: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Immagine derivata: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "派生イメージ: %@"
-          }
-        }
-      }
+    "Dependencies" : {
+      "comment" : "Card in ToolchainsView"
     },
     "Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time." : {
       "comment" : "FormCard in ToolchainsView",
@@ -20747,6 +20659,9 @@
         }
       }
     },
+    "Filter repos" : {
+      "comment" : "TextField in ToolchainsView"
+    },
     "finished" : {
       "comment" : "Workflow test headline when there is no report",
       "localizations" : {
@@ -22465,53 +22380,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "履歴"
-          }
-        }
-      }
-    },
-    "Homebrew" : {
-      "comment" : "chipRow in ToolchainsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
           }
         }
       }
@@ -24276,6 +24144,9 @@
         }
       }
     },
+    "Inspect again" : {
+      "comment" : "Button in ToolchainsView"
+    },
     "Inspect HTTPS" : {
       "comment" : "Checkbox in NewTaskSheet: the sandbox decrypts and checks HTTPS requests",
       "localizations" : {
@@ -24369,6 +24240,9 @@
           }
         }
       }
+    },
+    "Inspect repos" : {
+      "comment" : "Button in ToolchainsView"
     },
     "Install" : {
       "comment" : "Button in InstallConfirmationSheet",
@@ -30882,6 +30756,9 @@
         }
       }
     },
+    "Missing: %@. Add them to the projects: entry for this repo." : {
+      "comment" : "Toolchains repo detail; %@ is a list of specs the repo needs but does not declare"
+    },
     "month" : {
       "comment" : "Cron field name: the month part of the expression",
       "localizations" : {
@@ -32830,6 +32707,12 @@
         }
       }
     },
+    "No dependency files found in this repo." : {
+      "comment" : "HintText in ToolchainsView"
+    },
+    "No derived image yet. The first job for this repo builds one." : {
+      "comment" : "HintText in ToolchainsView"
+    },
     "No effect: every runner here is strict." : {
       "comment" : "RowLabel in IsolationView",
       "localizations" : {
@@ -33691,6 +33574,12 @@
         }
       }
     },
+    "No repo matches the filter." : {
+      "comment" : "HintText in ToolchainsView"
+    },
+    "No repos selected by config.yaml." : {
+      "comment" : "HintText in ToolchainsView"
+    },
     "No routes — every job uses the default pool." : {
       "comment" : "HintText in RoutesCard",
       "localizations" : {
@@ -34022,6 +33911,9 @@
           }
         }
       }
+    },
+    "No toolchain files found · base image only" : {
+      "comment" : "Toolchains repo row: the repo's files need no toolchain kinhin knows"
     },
     "No toolchains" : {
       "comment" : "Toolchains tab row source label",
@@ -34593,6 +34485,9 @@
         }
       }
     },
+    "None declared." : {
+      "comment" : "HintText in ToolchainsView"
+    },
     "None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files." : {
       "comment" : "Banner in NewTaskSheet",
       "localizations" : {
@@ -35068,6 +34963,9 @@
           }
         }
       }
+    },
+    "Not inspected yet." : {
+      "comment" : "HintText in ToolchainsView"
     },
     "not installed" : {
       "comment" : "This Mac form: runtime row status",
@@ -35747,6 +35645,9 @@
           }
         }
       }
+    },
+    "Nothing to recommend: the repo's files name no toolchain kinhin can install." : {
+      "comment" : "HintText in ToolchainsView"
     },
     "nothing yet" : {
       "comment" : "Setup summary of what jobs can run",
@@ -36549,53 +36450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1つのプールが既定です。どのプールのラベルでも要求されないコンテナジョブのうち実行できるもの（ジョブのアーキテクチャ x64 または arm64 と求められるツールラベルが一致）と、プールが不明なインスタンスを受け持ちます。このプールをマークすると別のプールのマークが外れます。マークされたプールがオフかジョブを実行できない場合、実行可能な有効プールのうちラベルが最も少ないものがそのジョブを受け持ちます。マークがない場合、そのプールが既定です。"
-          }
-        }
-      }
-    },
-    "One row per project in config.yaml, then everything else." : {
-      "comment" : "FormCard in ToolchainsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "صف واحد لكل مشروع في config.yaml، ثم كل شيء آخر."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Zeile pro Projekt in config.yaml, dann alles andere."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una fila por proyecto en config.yaml y después todo lo demás."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une ligne par projet dans config.yaml, puis tout le reste."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "שורה אחת לכל פרויקט ב-config.yaml, ואז כל השאר."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una riga per progetto in config.yaml, poi tutto il resto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml のプロジェクトごとに 1 行、その後にそれ以外。"
           }
         }
       }
@@ -37413,53 +37267,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "組織とクラスタ"
-          }
-        }
-      }
-    },
-    "Other repos" : {
-      "comment" : "Text in ToolchainsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مستودعات أخرى"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere Repos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otros repositorios"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autres dépôts"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מאגרים אחרים"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altri repo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他のリポジトリ"
           }
         }
       }
@@ -40361,6 +40168,9 @@
         }
       }
     },
+    "Reading the repos config.yaml selects…" : {
+      "comment" : "HintText in ToolchainsView"
+    },
     "Reading the source…" : {
       "comment" : "StatusText in NewTaskSheet",
       "localizations" : {
@@ -41121,6 +40931,15 @@
           }
         }
       }
+    },
+    "Recommended" : {
+      "comment" : "Card in ToolchainsView"
+    },
+    "Recommends %@ · all declared" : {
+      "comment" : "Toolchains repo row; %@ is a list of toolchain specs such as node@22, pnpm"
+    },
+    "Recommends %@ · missing %@" : {
+      "comment" : "Toolchains repo row; the first %@ is a list of specs, the second the undeclared ones"
     },
     "Redo" : {
       "comment" : "Edit menu item",
@@ -46790,6 +46609,9 @@
         }
       }
     },
+    "Selected by the projects: entries in config.yaml. Select a repo to see what it needs." : {
+      "comment" : "Card in ToolchainsView"
+    },
     "Send a repository, or one workflow, to a runtime." : {
       "comment" : "Card in RoutesCard"
     },
@@ -48699,53 +48521,6 @@
     },
     "Split your capacity and see how toolchains work." : {
       "comment" : "HintText in WizardView"
-    },
-    "Stacks" : {
-      "comment" : "chipRow in ToolchainsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacks"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacks"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacks"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacks"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacks"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stack"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スタック"
-          }
-        }
-      }
     },
     "Start" : {
       "comment" : "Container row button",
@@ -52376,6 +52151,9 @@
         }
       }
     },
+    "The derived image this repo's jobs use." : {
+      "comment" : "Card in ToolchainsView"
+    },
     "The expo stack needs Node, so node is in specs." : {
       "comment" : "Toolchain example note; names like node, pnpm and java stay verbatim",
       "localizations" : {
@@ -54652,6 +54430,15 @@
           }
         }
       }
+    },
+    "The toolchains config.yaml gives this repo." : {
+      "comment" : "Card in ToolchainsView"
+    },
+    "The toolchains kinhin would declare for this repo." : {
+      "comment" : "Card in ToolchainsView"
+    },
+    "The toolchains the repo's .kinhin/config.yml gives it." : {
+      "comment" : "Card in ToolchainsView"
     },
     "The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local." : {
       "comment" : "Text in SandboxReachPopover. Keep the paths verbatim.",
@@ -59040,7 +58827,7 @@
         }
       }
     },
-    "What every runner image has installed." : {
+    "What each repo needs, and whether its config already declares it." : {
       "comment" : "HintText in ToolchainsView"
     },
     "What kinhin shows at launch" : {
@@ -59089,6 +58876,9 @@
           }
         }
       }
+    },
+    "What the repo's files need, with the file each came from." : {
+      "comment" : "Card in ToolchainsView"
     },
     "When a run overlaps" : {
       "comment" : "Text in TaskDetailView",
