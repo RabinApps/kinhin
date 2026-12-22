@@ -432,6 +432,19 @@ enum CommandCatalog {
                             .bool("--force", "Overwrite an existing .kinhin/config.yml (or .kinhin.yml)"),
                         ]),
                     CommandSpec(
+                        name: "inspect",
+                        command: .toolchains,
+                        summary: "Scan the repos the projects: config selects",
+                        flags: [
+                            jsonFlag,
+                            .value("--project", "OWNER/NAME", "Show one repo's dependencies and recommendations"),
+                            .value("--ref", "REF", "Read each repo at this branch or tag (default: its branch)"),
+                        ],
+                        details: [
+                            "Lists the repos each account can see, keeps those a projects: entry selects, and reads",
+                            "their file trees through the forge. Nothing is cloned or changed.",
+                        ]),
+                    CommandSpec(
                         name: "list-images",
                         command: .toolchains,
                         summary: "Derived per-project images: size and last used"),

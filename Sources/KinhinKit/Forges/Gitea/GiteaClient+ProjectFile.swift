@@ -10,6 +10,11 @@ extension GiteaClient {
         return nil
     }
 
+    /// Any file of `repository` at `ref`, for the repo inspection; nil when the file is absent.
+    public func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data? {
+        try await projectFile(repository: repository, ref: ref, path: path)
+    }
+
     private func projectFile(repository: String, ref: String?, path file: String) async throws -> Data? {
         let segments = repository.split(separator: "/", omittingEmptySubsequences: false)
         guard segments.count == 2, segments.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
