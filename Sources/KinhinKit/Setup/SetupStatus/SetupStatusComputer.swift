@@ -242,15 +242,13 @@ public struct SetupStatusComputer: Sendable {
         // or none.
         checks.append(Self.configCheck(evaluation, path: Paths.config.path))
 
-        // 4b. Provision script — only when the config declares one. A missing
-        // or empty script hard-fails `image prepare` after its multi-GB
+        // 4b. Provision scripts — one row per script the config declares. A
+        // missing or empty script hard-fails `image prepare` after its multi-GB
         // download, so the checklist catches it first, using the exact same
         // validation ImagePreparer applies (they cannot disagree).
-        if case .parsed(let cfg) = evaluation, cfg.provisionScript != nil {
-            checks.append(Self.provisionScriptCheck(cfg))
-        }
-        // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
         if case .parsed(let cfg) = evaluation {
+            checks += Self.tartProvisionScriptChecks(cfg)
+            // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
             if let script = cfg.activeDocker?.provisionScript {
                 checks.append(
                     Self.provisionScriptCheck(

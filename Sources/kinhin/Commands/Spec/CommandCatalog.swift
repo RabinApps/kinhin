@@ -330,7 +330,8 @@ enum CommandCatalog {
                         ],
                         details: [
                             "Bakes the runner agents plus your provision script into the base image once, using the "
-                                + "shared host download cache.",
+                                + "shared host download cache. A Tart image takes its images: entry's provision_script, "
+                                + "else tart.macos or tart.linux by the guest's OS.",
                             "An image's `toolchains:` are baked in too; per-repo sets are separate (see --project). "
                                 + "Jobs can also install their own with `kinhin-toolchain install`.",
                         ],

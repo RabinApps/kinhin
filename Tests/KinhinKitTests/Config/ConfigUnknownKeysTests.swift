@@ -188,7 +188,9 @@ final class ConfigUnknownKeysTests: XCTestCase {
               budget: {tart: 0.5, docker: 0.5}
               routes:
                 - {pattern: "acme/widgets", runtime: docker}
-            provision_script: /tmp/provision.sh
+            tart:
+              macos: {provision_script: /tmp/provision-macos.sh}
+              linux: {provision_script: /tmp/provision-linux.sh}
             toolchain_cache: {auto_prune: true, max_age_days: 30, max_gb: 20}
             max_project_images: 4
             projects:

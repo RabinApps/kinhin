@@ -77,7 +77,7 @@ extension ConfigLoader {
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
     /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
-    /// `provision_script`: everything about the Tart VM images, plus
+    /// `tart:`: everything about the Tart VM images, plus
     /// how a shared guest's
     /// runners are walled off from each other.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
@@ -131,12 +131,12 @@ extension ConfigLoader {
         if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
         if let sandbox = partial.runnerSandbox { cfg.runnerSandbox = sandbox }
         if cfg.isolation == .strict { cfg.tartSoftnet = true }
-        if let provision = partial.provisionScript {
-            guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ConfigError.invalid(
-                    "provision_script must not be empty (remove the key or point it at a script file)")
-            }
-            cfg.provisionScript = provision
+        if let tart = partial.tart {
+            cfg.tart = KinhinConfig.TartConfig(
+                macOSProvisionScript: try Self.validatedProvisionScript(
+                    tart.macos?.provisionScript, key: KinhinConfig.TartConfig.key(for: .macOS)),
+                linuxProvisionScript: try Self.validatedProvisionScript(
+                    tart.linux?.provisionScript, key: KinhinConfig.TartConfig.key(for: .linux)))
         }
     }
 
@@ -288,6 +288,12 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
+        }
+        if partial.provisionScript != nil {
+            throw ConfigError.invalid(
+                "provision_script is gone: each Tart guest OS has its own script now, "
+                    + "tart: {macos: {provision_script: ...}, linux: {provision_script: ...}}, and an images: entry "
+                    + "can set its own provision_script. \(ConfigMigrator.hint)")
         }
         // Only development builds before v0.0.1-beta-10 had it.
         if partial.strictRunnersPerVM != nil {

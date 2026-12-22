@@ -103,10 +103,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Whether the host this config was parsed for runs Tart. `ConfigLoader.parse(_:host:)` sets it; a config built
     /// by hand describes a Mac, as the fixtures and the template do.
     public var hostRunsTart: Bool = true
-    /// Host path to a script baked into the base image by
-    /// `kinhin image prepare` (after the runner agents install) — the place
-    /// for toolchains every runner VM should boot with (Go, Rust, a JDK…).
-    public var provisionScript: String? = nil
+    /// The `tart:` section: the provision script baked into every macOS and every Linux Tart image by
+    /// `kinhin image prepare` (after the runner agents install), unless an `images:` entry names its own.
+    public var tart: TartConfig = .init()
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
@@ -321,6 +320,9 @@ public struct KinhinConfig: Sendable, Equatable {
         public var update: ImageUpdateMode?
         /// What `image prepare` bakes into this image. Each `tool@version` adds runner labels. nil = none.
         public var toolchains: ToolchainsConfig?
+        /// Host path of a script baked into this image only (`provision_script` on the entry), in place of the
+        /// `tart:` script for its guest OS. nil = the `tart:` one.
+        public var provisionScript: String?
 
         /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` itself stays
         /// exactly as the file spells it — the app writes the model back through `ImagesConfigEditor`, and a derived
@@ -335,8 +337,9 @@ public struct KinhinConfig: Sendable, Equatable {
 
         public init(
             name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
-            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil
+            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil, provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.name = name
             self.baseImage = baseImage
             self.labels = labels
@@ -348,6 +351,7 @@ public struct KinhinConfig: Sendable, Equatable {
 
         enum CodingKeys: String, CodingKey {
             case name, labels, update, toolchains
+            case provisionScript = "provision_script"
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -395,7 +399,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case container
         case docker
         case runtimes
-        case provisionScript = "provision_script"
+        case tart
         case toolchainCache = "toolchain_cache"
         case maxProjectImages = "max_project_images"
         case projects
@@ -426,7 +430,6 @@ public struct KinhinConfig: Sendable, Equatable {
         reserve: .default,
         container: nil,
         runtimes: nil,
-        provisionScript: nil,
         docker: nil
     )
 }

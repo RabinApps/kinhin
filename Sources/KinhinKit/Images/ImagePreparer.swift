@@ -43,8 +43,14 @@ public struct ImagePreparer: Sendable {
         /// probe (tests). nil = probe the Keychain for every forge.
         public var storedTokens: Set<ForgeID>?
         /// Host path to a user script baked into the image after the runner
-        /// agents are installed (toolchains etc.). nil = no user script.
+        /// agents are installed (toolchains etc.), whatever the guest OS: an
+        /// `images:` entry's own `provision_script` or `--provision-script`.
+        /// nil = the `provisionScriptsByOS` entry for the guest the bake finds.
         public var provisionScriptPath: String?
+        /// The `tart:` scripts, one per guest OS (`tart.macos.provision_script`,
+        /// `tart.linux.provision_script`). Used when `provisionScriptPath` is nil;
+        /// the bake picks the one for the OS it detects in the scratch VM.
+        public var provisionScriptsByOS: [GuestOS: String]
         /// Timeout for the user provision script's SSH exec (seconds) —
         /// installing heavy toolchains is slow, so it gets its own budget
         /// separate from the 900 s agent install.
@@ -73,7 +79,8 @@ public struct ImagePreparer: Sendable {
             runnerVersion: String = ImagePreparer.defaultRunnerVersion,
             giteaRunnerVersion: String = ImagePreparer.defaultGiteaRunnerVersion, user: String = "admin",
             storedTokens: Set<ForgeID>? = nil, provisionScriptPath: String? = nil,
-            provisionTimeout: TimeInterval = 1800, toolchains: KinhinConfig.ToolchainsConfig? = nil,
+            provisionScriptsByOS: [GuestOS: String] = [:], provisionTimeout: TimeInterval = 1800,
+            toolchains: KinhinConfig.ToolchainsConfig? = nil,
             toolchainTimeout: TimeInterval = 1800, guestOS: GuestOS? = nil, shareCache: Bool = true,
             cachePolicy: KinhinConfig.ToolchainCacheConfig? = nil, cacheScope: String? = nil
         ) {
@@ -84,6 +91,7 @@ public struct ImagePreparer: Sendable {
             self.user = user
             self.storedTokens = storedTokens
             self.provisionScriptPath = provisionScriptPath
+            self.provisionScriptsByOS = provisionScriptsByOS
             self.provisionTimeout = provisionTimeout
             self.toolchains = toolchains
             self.toolchainTimeout = toolchainTimeout
@@ -94,7 +102,7 @@ public struct ImagePreparer: Sendable {
         }
 
         /// The options a config asks for: its `base_image:` (else the
-        /// default source), provision script and managed toolchains. Every
+        /// default source), `tart:` provision scripts and managed toolchains. Every
         /// prepare entry point (CLI, setup checklist, app buttons) starts
         /// here so none of them drops a configured key.
         public init(config cfg: KinhinConfig) {
@@ -103,14 +111,18 @@ public struct ImagePreparer: Sendable {
         }
 
         /// The options for one named `images:` entry: its own target name, base and toolchains (`toolchains:` on
-        /// the entry; a named image does not inherit the top-level one, which is the default image's).
+        /// the entry; a named image does not inherit the top-level one, which is the default image's). Its own
+        /// `provision_script` replaces the `tart:` one for its guest OS.
         public init(config cfg: KinhinConfig, image: KinhinConfig.ImageConfig) {
             self.init(config: cfg, target: image.name, baseImage: image.baseImage)
             toolchains = image.toolchains
+            provisionScriptPath = image.provisionScript
         }
 
         private init(config cfg: KinhinConfig, target: String, baseImage: String?) {
-            self.init(target: target, provisionScriptPath: cfg.provisionScript, cachePolicy: cfg.toolchainCache)
+            var byOS: [GuestOS: String] = [:]
+            for script in cfg.tart.provisionScripts { byOS[script.os] = script.path }
+            self.init(target: target, provisionScriptsByOS: byOS, cachePolicy: cfg.toolchainCache)
             if let baseImage {
                 // An explicit registry reference is used verbatim (the config
                 // template's "a pre-configured tart image" promise);
@@ -228,12 +240,11 @@ public struct ImagePreparer: Sendable {
         let wantedForges = selection.bakedForges
         async let resolvedVersions = RunnerVersionResolver().resolve(including: wantedForges)
 
-        // Validate the user provision script up front: a broken path must
-        // fail before the multi-gigabyte image download, not after it.
-        let provisionScript = try Self.resolveProvisionScript(options.provisionScriptPath)
-        if let provisionScript {
-            Log.info("image", "user provision script will be baked: \(provisionScript.path)")
-        }
+        // Validate the user provision scripts up front: a broken path must
+        // fail before the multi-gigabyte image download, not after it. Which
+        // one is baked depends on the guest OS, known only once the VM boots,
+        // so every candidate is checked now.
+        let scripts = try Self.resolveProvisionScripts(options)
 
         try await pullAndClone(options, scratch: tmp)
         let versions = await resolvedVersions
@@ -251,7 +262,8 @@ public struct ImagePreparer: Sendable {
                 toolchainProvisionStep(session, toolchains: toolchains, timeout: options.toolchainTimeout), in: session)
         }
         try Task.checkCancellation()
-        if let provisionScript {
+        if let provisionScript = scripts.script(for: session.guestOS) {
+            Log.info("image", "user provision script will be baked: \(provisionScript.path)")
             try await run(userScriptProvisionStep(provisionScript, timeout: options.provisionTimeout), in: session)
         }
 
@@ -319,6 +331,29 @@ public struct ImagePreparer: Sendable {
     }
 
     // MARK: - User provision script
+
+    /// The user scripts a bake may run, read and checked before any slow work.
+    struct ProvisionScripts {
+        /// The image's own script (`images:` entry or `--provision-script`), for any guest OS.
+        var override: (path: String, content: String)?
+        /// The `tart:` scripts by guest OS.
+        var byOS: [GuestOS: (path: String, content: String)]
+
+        /// The script for a guest of `os`: the override, else that OS's `tart:` script.
+        func script(for os: GuestOS) -> (path: String, content: String)? { override ?? byOS[os] }
+    }
+
+    /// Reads every script `options` names. With an override the `tart:` ones are never baked, so they are not read.
+    static func resolveProvisionScripts(_ options: Options) throws -> ProvisionScripts {
+        if let override = try resolveProvisionScript(options.provisionScriptPath) {
+            return ProvisionScripts(override: override, byOS: [:])
+        }
+        var byOS: [GuestOS: (path: String, content: String)] = [:]
+        for (os, path) in options.provisionScriptsByOS.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            byOS[os] = try resolveProvisionScript(path)
+        }
+        return ProvisionScripts(override: nil, byOS: byOS)
+    }
 
     /// Validates and reads the user provision script before any slow work:
     /// `~`/`~/` expands, the file must exist, be readable, and be non-empty.
