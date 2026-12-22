@@ -170,13 +170,90 @@ fn review(addr: &str, model: &str, state: &str) -> Result<String, String> {
     Ok(text)
 }
 
+/// The HTTP proxy the sandbox requires for every connection, from `HTTP_PROXY` (or `ALL_PROXY`). The sandbox denies
+/// direct TCP, so when a proxy is set the request goes through it, even to loopback: the proxy's allowlist is what
+/// lets the review reach Ollama.
+struct Proxy {
+    addr: String,
+    /// The `Proxy-Authorization` header value, when the proxy URL carries credentials.
+    authorization: Option<String>,
+}
+
+fn proxy_from_env() -> Result<Option<Proxy>, String> {
+    let raw = ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]
+        .iter()
+        .find_map(|key| env::var(key).ok().filter(|value| !value.is_empty()));
+    let Some(raw) = raw else { return Ok(None) };
+    let rest = raw.strip_prefix("http://").ok_or("the proxy URL must start with http://")?.trim_end_matches('/');
+    let (userinfo, addr) = match rest.rsplit_once('@') {
+        Some((userinfo, addr)) => (Some(userinfo), addr),
+        None => (None, rest),
+    };
+    let authorization = match userinfo {
+        Some(userinfo) => {
+            let (user, password) = userinfo.split_once(':').unwrap_or((userinfo, ""));
+            let credentials = format!("{}:{}", percent_decode(user)?, percent_decode(password)?);
+            Some(format!("Basic {}", base64(credentials.as_bytes())))
+        }
+        None => None,
+    };
+    Ok(Some(Proxy { addr: addr.to_string(), authorization }))
+}
+
+/// `%XX` escapes decoded; anything else is kept as it is.
+fn percent_decode(text: &str) -> Result<String, String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+            let byte = hex.and_then(|h| u8::from_str_radix(h, 16).ok()).ok_or("the proxy URL has a bad % escape")?;
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| "the proxy credentials are not UTF-8".to_string())
+}
+
+/// Standard base64 with padding (RFC 4648), for the proxy's basic credentials.
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
 /// POSTs a JSON body over HTTP/1.1 and returns the reply's body. Handles `Content-Length`-less and chunked replies.
+/// With a proxy, the request names the full URL, as a proxy expects.
 fn post(addr: &str, path: &str, body: &str) -> Result<String, String> {
-    let mut stream = TcpStream::connect(addr).map_err(|e| format!("cannot reach Ollama at {addr}: {e}"))?;
+    let proxy = proxy_from_env()?;
+    let connect_to = proxy.as_ref().map_or(addr, |proxy| proxy.addr.as_str());
+    let target = if proxy.is_some() { format!("http://{addr}{path}") } else { path.to_string() };
+    let proxy_header = proxy
+        .as_ref()
+        .and_then(|proxy| proxy.authorization.as_ref())
+        .map(|value| format!("Proxy-Authorization: {value}\r\n"))
+        .unwrap_or_default();
+    let mut stream =
+        TcpStream::connect(connect_to).map_err(|e| format!("cannot reach Ollama at {addr} via {connect_to}: {e}"))?;
     stream.set_read_timeout(Some(TIMEOUT)).map_err(|e| e.to_string())?;
     stream.set_write_timeout(Some(TIMEOUT)).map_err(|e| e.to_string())?;
     let request = format!(
-        "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "POST {target} HTTP/1.1\r\nHost: {addr}\r\n{proxy_header}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     stream.write_all(request.as_bytes()).map_err(|e| format!("cannot send to Ollama: {e}"))?;
@@ -521,6 +598,25 @@ mod tests {
         assert!(loopback_address("example.com:11434").is_err());
         assert!(loopback_address("127.0.0.1").is_err());
         assert!(loopback_address("127.0.0.1:notaport").is_err());
+    }
+
+    #[test]
+    fn base64_matches_rfc_4648() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foob"), "Zm9vYg==");
+        assert_eq!(base64(b"fooba"), "Zm9vYmE=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn percent_escapes_are_decoded() {
+        assert_eq!(percent_decode("srt.abc%3D%3D").unwrap(), "srt.abc==");
+        assert_eq!(percent_decode("plain").unwrap(), "plain");
+        assert!(percent_decode("bad%zz").is_err());
+        assert!(percent_decode("cut%4").is_err());
     }
 
     #[test]

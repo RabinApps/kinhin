@@ -333,12 +333,12 @@ public enum TaskTemplateCatalog {
             // The program is built with rustc, which the sandbox reads from its PATH. The review runs in the run folder,
             // so decision.json and review.md land where the artifacts are collected.
             draft.run =
-                "git clone --depth 1 --branch \(word(values["program_ref", default: ""])) \(word(program)) kinhin && git clone --depth 2 \(word(repo)) repo && git -C repo diff HEAD~1 HEAD > change.diff && rustc --edition 2021 -O kinhin/examples/ai-review/src/main.rs -o ai-review && ./ai-review --diff change.diff --ollama \(word(ollama)) --decision-model \(word(values["decision_model", default: ""])) --review-model \(word(values["review_model", default: ""]))"
+                "curl -sSfL \(rustArchive) -o rust.tar.gz && curl -sSfL \(rustArchive).sha256 -o rust.sha256 && printf '%s  rust.tar.gz\\n' $(cut -d' ' -f1 rust.sha256) | shasum -a 256 -c - && tar -xzf rust.tar.gz && ./rust-\(rustVersion)-aarch64-apple-darwin/install.sh --prefix=$PWD/rust --components=rustc,cargo,rust-std-aarch64-apple-darwin && export PATH=$PWD/rust/bin:$PATH && git clone --sparse --depth 1 --branch \(word(values["program_ref", default: ""])) \(word(program)) kinhin && git -C kinhin sparse-checkout set examples/ai-review && git clone --no-checkout --depth 2 \(word(repo)) repo && git -C repo diff HEAD~1 HEAD > change.diff && rustc --edition 2021 -O kinhin/examples/ai-review/src/main.rs -o ai-review && ./ai-review --diff change.diff --ollama \(word(ollama)) --decision-model \(word(values["decision_model", default: ""])) --review-model \(word(values["review_model", default: ""]))"
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             draft.profile = SandboxProfile.node.rawValue
             // Each host once: the program and the reviewed repository are often on the same forge.
             var hosts: [String] = []
-            for name in [host(of: program) ?? "", host(of: repo) ?? "", ollama] where !name.isEmpty {
+            for name in [host(of: program) ?? "", host(of: repo) ?? "", rustHost, ollama] where !name.isEmpty {
                 if !hosts.contains(name) { hosts.append(name) }
             }
             draft.network = hosts
@@ -363,6 +363,13 @@ public enum TaskTemplateCatalog {
             }
             return nil
         })
+
+    /// The Rust toolchain the sandbox downloads for itself: the standalone Apple silicon archive from the official
+    /// host, checked against its published SHA-256 before it is unpacked. Only rustc, cargo and the standard library
+    /// are installed.
+    static let rustVersion = "1.100.1"
+    static let rustArchive = "https://static.rust-lang.org/dist/rust-1.100.1-aarch64-apple-darwin.tar.gz"
+    static let rustHost = "static.rust-lang.org"
 
     /// `host:port` on the loopback address, which is the only Ollama the review may reach.
     static func isLoopbackAddress(_ text: String) -> Bool {

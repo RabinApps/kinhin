@@ -18,7 +18,7 @@ final class TaskTemplateTests: XCTestCase {
         XCTAssertNil(review.problem())
         let draft = review.draft()
         XCTAssertNil(draft.cron)
-        XCTAssertEqual(draft.network, ["github.com", "127.0.0.1:11434"])
+        XCTAssertEqual(draft.network, ["github.com", "static.rust-lang.org", "127.0.0.1:11434"])
         XCTAssertEqual(draft.artifacts, ["decision.json", "review.md"])
         XCTAssertTrue(draft.run.contains("rustc --edition 2021 -O kinhin/examples/ai-review/src/main.rs"))
         XCTAssertTrue(draft.run.contains("--ollama 127.0.0.1:11434"))
@@ -33,8 +33,9 @@ final class TaskTemplateTests: XCTestCase {
     func testAIReviewCustomizedRepositoryAddsItsHost() throws {
         let review = try template("ai-review")
         let draft = review.draft(["repository": "https://gitlab.example.org/team/app.git"])
-        XCTAssertEqual(draft.network, ["github.com", "gitlab.example.org", "127.0.0.1:11434"])
-        XCTAssertTrue(draft.run.contains("git clone --depth 2 https://gitlab.example.org/team/app.git repo"))
+        XCTAssertEqual(draft.network, ["github.com", "gitlab.example.org", "static.rust-lang.org", "127.0.0.1:11434"])
+        XCTAssertTrue(
+            draft.run.contains("git clone --no-checkout --depth 2 https://gitlab.example.org/team/app.git repo"))
     }
 
     /// Every template, with its defaults, must make a task the config validator accepts.
