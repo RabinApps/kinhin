@@ -12,7 +12,8 @@ import XCTest
 ///
 /// Not a regression test: it asserts nothing and is skipped unless `KINHIN_CAPTURE_OUT` names a folder. Run it
 /// through `scripts/capture-ui.sh`, which points the app at a throwaway config and keeps tokens out of the Keychain.
-/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages.
+/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages. The setup
+/// wizard is `wizard`, the sheets are `sheet-<name>` and the menu is `menu`; without the variable all are rendered.
 ///
 /// Add a screen or a Diagnostics pane to `pages` below when you add one to the app.
 @MainActor
@@ -91,11 +92,16 @@ final class UICaptureTests: MainWindowTestCase {
                     name: "\(page.name)-\(variant.tag)", variant: variant)
             }
         }
-        for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
-            await captureWizard(variant)
+        if onlyPages?.contains("wizard") ?? true {
+            for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
+                await captureWizard(variant)
+            }
         }
-        for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
-            await captureSheets(variant)
+        // Sheets are named `sheet-<name>`: the whole pass is skipped unless one is asked for.
+        if onlyPages?.contains(where: { $0.hasPrefix("sheet-") }) ?? true {
+            for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
+                await captureSheets(variant)
+            }
         }
         captureMenus()
     }
