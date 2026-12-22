@@ -1,0 +1,194 @@
+// The community page (/community) and a blog post's comments section. Desktop 1440, tablet 768 and mobile 390.
+// Both sit in the plain shell: one 880px column, centred. The community page has a card per GitHub Discussions category
+// (recent threads read at build time), the SupDesk link cards (ideas, private support), and the embedded General thread.
+const TOPICS = {
+  announcements: { kicker: "ANNOUNCEMENTS", title: "Announcements", sub: "Releases and news from the team. Comment on any post.", rows: [["kinhin beta 6: strict isolation on Linux", "18"], ["What's next: forges, fleets and the Mac app", "9"]], links: ["All announcements  \u2192"] },
+  qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? On macOS, Linux or WSL: ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
+  showAndTell: { kicker: "SHOW AND TELL", title: "Show and tell", sub: "Fleets, setups and workflows people run on kinhin.", rows: [["A 3-Mac fleet in a closet", "11"], ["Self-hosted CI for a game studio, 40 jobs a day", "7"]], links: ["All posts  \u2192", "Share yours  \u2192"] },
+  developers: { kicker: "DEVELOPERS", title: "Developers", sub: "Building on kinhin or contributing: forges, the CLI, help wanted.", rows: [["Help wanted: Forgejo runner labels on 11.x", "4"], ["How we cache DerivedData across VMs", "5"]], links: ["All threads  \u2192", "Start one  \u2192"] },
+  polls: { kicker: "POLLS", title: "Polls", sub: "Quick votes on what to build next.", rows: [["Which forge should come next?", "23"]], links: ["All polls  \u2192", "Start one  \u2192"] },
+};
+
+function threadRow(c, [t, n], x, y, w) {
+  const tt = text(c, t, x, y, { size: 15, weight: 500, w, lh: 21 });
+  mono(c, `${n} replies`, x, y + tt.height + 6, { size: 12, color: K.dim });
+  return tt.height + 36;
+}
+// A category card: kicker, title, what it is for, recent threads, then its links (all threads, start one).
+function categoryCard(f, name, x, y, w, o) {
+  const c = panel(f, name, x, y, w, 400, { r: 16 });
+  mono(c, o.kicker, 24, 24, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(c, o.title, 24, 50, { size: 24, weight: 700, ls: -2, w: w - 48 });
+  const sub = text(c, o.sub, 24, 86, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
+  let ry = 86 + sub.height + 18;
+  line(c, 24, ry, w - 48, 1, BORDER(), "sep");
+  ry += 16;
+  for (const r of o.rows) ry += threadRow(c, r, 24, ry, w - 48);
+  o.links.forEach((l, i) => mono(c, l, 24 + i * 170, ry + 4, { size: 13, color: K.a1, weight: 500 }));
+  c.resize(w, ry + 44);
+  return c;
+}
+// A card that only links out (SupDesk): kicker, title, one line, link.
+function linkCard(f, name, x, y, w, o) {
+  const c = panel(f, name, x, y, w, 200, { r: 16 });
+  mono(c, o.kicker, 24, 24, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(c, o.title, 24, 50, { size: 24, weight: 700, ls: -2, w: w - 48 });
+  const t = text(c, o.sub, 24, 86, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
+  mono(c, o.link, 24, 86 + t.height + 20, { size: 13, color: K.a1, weight: 500 });
+  c.resize(w, 86 + t.height + 60);
+  return c;
+}
+// The giscus thread as it renders once loaded: sign-in box on top, then comments. Drawn as a stand-in, not a copy of its UI.
+function thread(f, x, y, w, o = {}) {
+  const c = panel(f, "Giscus thread", x, y, w, o.h || 300, { r: 12 });
+  mono(c, o.count || "4 COMMENTS  \u00b7  12 REACTIONS", 20, 20, { size: 12, color: K.dim, weight: 500, ls: 4 });
+  const box = frame(c, "Comment box", 20, 52, w - 40, 96, { r: 10, fill: P(K.bg2), stroke: BORDER() });
+  text(box, "Write a comment", 16, 14, { size: 14.5, color: K.dim });
+  const b = frame(box, "Sign in", w - 40 - 166, 50, 150, 34, { r: 8, fill: ACC() });
+  text(b, "Sign in with GitHub", 0, 8, { size: 13.5, weight: 500, color: "#04060B", w: 150, align: "CENTER" });
+  [["mira", "Works on a 2020 mini too. Two Linux runners, one macOS."], ["tobias", "Would love a guide for GitLab group runners."]].forEach(([who, s], i) => {
+    const yy = 172 + i * 62; oval(c, 20, yy, 28, 28, { fill: P(K.a1, 0.25), name: "avatar" });
+    mono(c, who, 60, yy + 2, { size: 12.5, color: K.tx, weight: 500 }); text(c, s, 60, yy + 22, { size: 14, color: K.mut, w: w - 100 });
+  });
+  return c;
+}
+// The site-wide chat button (SupDesk live chat, loaded on click): fixed bottom right of the viewport. Drawn on the first
+// screen of a frame (vh tall) since it does not scroll.
+function chatButton(f, W, vh) {
+  const narrow = W < 600, w = narrow ? 92 : 104, h = 44;
+  const b = frame(f, "Chat button", W - w - (narrow ? 16 : 24), vh - h - (narrow ? 16 : 24), w, h, { r: 22, fill: ACC() });
+  text(b, "Chat", 0, 12, { size: 15, weight: 500, color: "#04060B", w, align: "CENTER" });
+  return b;
+}
+function heading(f, s, sub, x, y, w) {
+  text(f, s, x, y, { size: 28, weight: 700, ls: -2 });
+  const t = text(f, sub, x, y + 40, { size: 15.5, color: K.mut, w, lh: 24 });
+  return 40 + t.height + 24;
+}
+function communityAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`Community / ${label} / ${themeName}`, W, 4000, { gridH: 900 });
+  nav(f, W, { active: 4 });
+  let y = narrow ? 100 : 124;
+  mono(f, "// COMMUNITY", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Talk to the people running kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
+  y += 28 + h.height + 16;
+  const s = text(f, "Questions, ideas, and the fleets people built. Threads are GitHub Discussions: sign in with GitHub to post or vote.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 28;
+  button(f, "Start a discussion", x0, y, { primary: true, w: narrow ? col : 200, h: 48 });
+  button(f, "Browse on GitHub", narrow ? x0 : x0 + 216, narrow ? y + 60 : y, { w: narrow ? col : 190, h: 48 });
+  y += (narrow ? 108 : 48) + 64;
+
+  y += heading(f, "Topics", "The newest threads in each category on GitHub Discussions. Found a bug? Open an issue.", x0, y, col);
+  const an = categoryCard(f, "Announcements", x0, y, col, TOPICS.announcements);
+  y += an.height + 20;
+  const two = !narrow, cw = two ? (col - 20) / 2 : col;
+  const keys = ["qa", "showAndTell", "developers", "polls"];
+  for (let i = 0; i < keys.length; i += two ? 2 : 1) {
+    const a = categoryCard(f, TOPICS[keys[i]].title, x0, y, cw, TOPICS[keys[i]]);
+    let rowH = a.height;
+    if (two) { const b = categoryCard(f, TOPICS[keys[i + 1]].title, x0 + cw + 20, y, cw, TOPICS[keys[i + 1]]); rowH = Math.max(rowH, b.height); }
+    y += rowH + 20;
+  }
+  y += 44;
+
+  y += heading(f, "Ideas and private help", "Feature requests and private questions live on our help desk, not on GitHub.", x0, y, col);
+  const a = linkCard(f, "Ideas", x0, y, cw, { kicker: "IDEAS", title: "Suggest a feature", sub: "Post an idea or vote on others, and follow it on the roadmap.", link: "Open the feedback board  \u2192" });
+  const b = linkCard(f, "Support", two ? x0 + cw + 20 : x0, two ? y : y + a.height + 20, cw, { kicker: "SUPPORT", title: "Get help", sub: "A private question about your fleet or your account. We reply by email.", link: "Contact support  \u2192" });
+  y = (two ? y + Math.max(a.height, b.height) : b.y + b.height) + 64;
+
+  y += heading(f, "General", "Say hello, or ask anything that doesn't fit above.", x0, y, col);
+  thread(f, x0, y, col, { h: 310 });
+  f.resize(W, y + 310 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const communityDesktop = (t) => communityAt(1440, t, "Desktop");
+const communityTablet = (t) => communityAt(768, t, "Tablet");
+const communityMobile = (t) => communityAt(390, t, "Mobile");
+
+// The end of a blog post: last paragraph, then the comments section, before and after "Load comments".
+function postEndAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`Blog comments / ${label} / ${themeName}`, W, narrow ? 920 : 880, { gridH: 900 });
+  nav(f, W, { active: 1 });
+  let y = 110;
+  const p = text(f, "Beta 6 is on the releases page and in the auto-updater. Tell us what broke, and what you'd like next.", x0, y, { size: 17, color: K.tx, lh: 28, w: col });
+  y += p.height + 56;
+  line(f, x0, y, col, 1, BORDER(), "sep"); y += 40;
+  text(f, "Comments", x0, y, { size: 28, weight: 700, ls: -2 });
+  const sub = text(f, "Comments are GitHub Discussions, loaded from giscus.app only when you ask.", x0, y + 42, { size: 15.5, color: K.mut, w: col, lh: 24 });
+  y += 42 + sub.height + 20;
+  button(f, "Load comments", x0, y, { primary: true, w: narrow ? col : 170, h: 48 });
+  mono(f, "Join the discussion  →", narrow ? x0 : x0 + 190, narrow ? y + 66 : y + 15, { size: 13, color: K.a1, weight: 500 });
+  y += narrow ? 110 : 96;
+  mono(f, "AFTER LOADING", x0, y, { size: 11.5, color: K.dim, weight: 500, ls: 8 });
+  thread(f, x0, y + 28, col, { h: 310, count: "2 COMMENTS  ·  5 REACTIONS" });
+  return f;
+}
+const postEndDesktop = (t) => postEndAt(1440, t, "Desktop");
+const postEndTablet = (t) => postEndAt(768, t, "Tablet");
+const postEndMobile = (t) => postEndAt(390, t, "Mobile");
+
+// A thread page (/community/<number>): the discussion's opening post read from GitHub at build time, then its replies in
+// giscus (mapped by discussion number).
+function discussionAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`Discussion / ${label} / ${themeName}`, W, 3000, { gridH: 900 });
+  nav(f, W, { active: 4 });
+  let y = narrow ? 100 : 124;
+  mono(f, "COMMUNITY  /  Q&A", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Can one Mac serve two forges at once?", x0, y + 28, { size: narrow ? 32 : 44, weight: 700, ls: -3, w: col, lh: narrow ? 38 : 50 });
+  y += 28 + h.height + 18;
+  const badge = frame(f, "Answered", x0, y - 3, 92, 24, { r: 12, fill: P(K.a1, 0.15), stroke: P(K.a1, 0.5) });
+  mono(badge, "ANSWERED", 0, 5, { size: 11, color: K.a1, weight: 500, w: 92, align: "CENTER" });
+  mono(f, "mira  \u00b7  Dec 21, 2026  \u00b7  3 replies", x0 + 106, y, { size: 12.5, color: K.dim });
+  y += 44;
+  line(f, x0, y, col, 1, BORDER(), "sep"); y += 32;
+  const paras = [
+    "I run Gitea at home and GitHub for work. Can one kinhin install take jobs from both, or do I need two Macs?",
+    "Right now I have a single M4 mini with 32 GB. Most jobs are Linux containers; a few iOS builds need a macOS VM.",
+  ];
+  for (const t of paras) { const p = text(f, t, x0, y, { size: 17, lh: 28, w: col }); y += p.height + 20; }
+  mono(f, "View on GitHub  \u2192", x0, y + 4, { size: 13, color: K.a1, weight: 500 });
+  y += 72;
+  line(f, x0, y, col, 1, BORDER(), "sep"); y += 40;
+  text(f, "Replies", x0, y, { size: 28, weight: 700, ls: -2 });
+  const sub = text(f, "Replies are GitHub Discussions comments: sign in with GitHub to reply or react.", x0, y + 42, { size: 15.5, color: K.mut, w: col, lh: 24 });
+  y += 42 + sub.height + 24;
+  thread(f, x0, y, col, { h: 310, count: "3 COMMENTS  \u00b7  6 REACTIONS" });
+  f.resize(W, y + 310 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const discussionDesktop = (t) => discussionAt(1440, t, "Desktop");
+const discussionTablet = (t) => discussionAt(768, t, "Tablet");
+const discussionMobile = (t) => discussionAt(390, t, "Mobile");
+
+// /contact: SupDesk's contact form, embedded. Drawn as a stand-in for its iframe, not a copy of its UI.
+function contactAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(640, W - (narrow ? 40 : 80)), x0 = (W - Math.min(880, W - (narrow ? 40 : 80))) / 2;
+  const f = pageFrame(`Contact / ${label} / ${themeName}`, W, 1400, { gridH: 900 });
+  nav(f, W, { active: 5 });
+  let y = narrow ? 100 : 124;
+  mono(f, "// CONTACT", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Contact kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
+  y += 28 + h.height + 16;
+  const s = text(f, "A private question about your fleet or your account. We reply by email. A question others could use is better asked in Q&A.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 36;
+  const c = panel(f, "Contact form (SupDesk)", x0, y, col, 520, { r: 12 });
+  const field = (label, fy, fh) => {
+    text(c, label, 24, fy, { size: 14, weight: 500 });
+    frame(c, label + " field", 24, fy + 26, col - 48, fh, { r: 8, fill: P(K.bg2), stroke: BORDER() });
+    return fy + 26 + fh + 22;
+  };
+  let fy = field("Name", 24, 42);
+  fy = field("Email", fy, 42);
+  fy = field("Message", fy, 150);
+  button(c, "Send message", 24, fy, { primary: true, w: narrow ? col - 48 : 170, h: 44 });
+  f.resize(W, y + 520 + 96);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const contactDesktop = (t) => contactAt(1440, t, "Desktop");
+const contactMobile = (t) => contactAt(390, t, "Mobile");

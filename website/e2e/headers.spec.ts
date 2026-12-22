@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { latestPostRoute, manifest } from './support/site'
+
+const firstThread = Object.values(manifest.community?.threads ?? {}).flat()[0] as { number: number } | undefined
 
 /** Security headers on pages (set by src/middleware.ts) and on static files (public/_headers). */
 const expectSecure = (h: Record<string, string>, where: string) => {
@@ -79,6 +82,35 @@ test.describe('security headers', () => {
   })
 })
 
+test.describe('giscus (GitHub Discussions) and SupDesk', () => {
+  // Every page may load SupDesk's script and iframe (the chat, on click; the contact form, on /contact). Only /community, its
+  // thread pages and blog posts may also load giscus.app's script, stylesheet and iframe. Nothing else, and no fetches.
+  const SUPDESK = 'https://kinhin.supdesk.app'
+  const expectOrigins = (h: Record<string, string>, where: string, giscus: boolean) => {
+    const csp = h['content-security-policy'] ?? ''
+    const others = giscus ? `https://giscus.app ${SUPDESK}` : SUPDESK
+    expect(csp, where).toContain(`script-src 'self' 'unsafe-inline' ${others}`)
+    expect(csp, where).toContain(`frame-src ${others}`)
+    expect(csp, where).toMatch(giscus ? /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/ : /style-src 'self' 'unsafe-inline'(;|$)/)
+    expect(csp, `${where}: no third-party fetches`).toMatch(/connect-src 'self'(;|$)/)
+    expect(csp, `${where}: images are same-origin only`).toMatch(/img-src 'self' data:(;|$)/)
+    expect(csp.replaceAll('https://giscus.app', '').replaceAll(SUPDESK, ''), `${where}: no other origin`).not.toMatch(/https?:/)
+  }
+  const giscusPages = ['/community', `/${latestPostRoute}`, ...(firstThread ? [`/community/${firstThread.number}`] : [])]
+  for (const path of giscusPages) {
+    test(`${path} allows giscus.app and SupDesk, nothing else`, async ({ request }) => {
+      const h = (await request.get(path)).headers()
+      expectOrigins(h, path, true)
+      expect(h['x-frame-options'], path).toBe('DENY')
+    })
+  }
+  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands', '/contact']) {
+    test(`${path} allows SupDesk only`, async ({ request }) => {
+      expectOrigins((await request.get(path)).headers(), path, false)
+    })
+  }
+})
+
 test.describe('privacy', () => {
   test('a page load makes no request to any other origin', async ({ page, baseURL }) => {
     const foreign: string[] = []
@@ -90,6 +122,90 @@ test.describe('privacy', () => {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
     }
+    expect(foreign).toEqual([])
+  })
+
+  // giscus.app is stubbed: CI has no network, and the test is about when the request is made, not what comes back.
+  const stubGiscus = async (page: import('@playwright/test').Page) => {
+    const hits: string[] = []
+    await page.route('https://giscus.app/**', (r) => {
+      hits.push(r.request().url())
+      return r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
+    })
+    return hits
+  }
+
+  test('a blog post makes no request to giscus.app until the reader loads the comments', async ({ page, baseURL }) => {
+    const hits = await stubGiscus(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://giscus.app/')) foreign.push(r.url())
+    })
+    await page.goto(`/${latestPostRoute}`)
+    await page.waitForLoadState('networkidle')
+    expect(hits).toEqual([])
+    const load = page.getByRole('button', { name: 'Load comments' })
+    if (await load.count()) {
+      await load.click()
+      await expect.poll(() => hits.length).toBeGreaterThan(0)
+      expect(hits[0]).toBe('https://giscus.app/client.js')
+    } else {
+      // giscus is not configured yet (community.config.ts `community.repoId`): the section is a plain link to Discussions.
+      await expect(page.locator('.comments a[href^="https://github.com/RabinApps/kinhin/discussions"]')).toBeVisible()
+    }
+    expect(foreign).toEqual([])
+  })
+
+  test('/community requests nothing from other origins except giscus.app', async ({ page, baseURL }) => {
+    await stubGiscus(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://giscus.app/')) foreign.push(r.url())
+    })
+    await page.goto('/community')
+    await page.waitForLoadState('networkidle')
+    expect(foreign).toEqual([])
+  })
+
+  // kinhin.supdesk.app is stubbed like giscus.app: chat.js's stand-in adds a launcher like the real one, which the Chat button
+  // clicks to open the chat.
+  const stubSupDesk = async (page: import('@playwright/test').Page) => {
+    const hits: string[] = []
+    await page.route('https://kinhin.supdesk.app/**', (r) => {
+      hits.push(r.request().url())
+      const body = r.request().url().endsWith('/chat.js')
+        ? `const b=document.createElement('button');b.setAttribute('data-supdesk-chat-widget','launcher');b.textContent='SupDesk chat';b.onclick=()=>b.setAttribute('aria-expanded','true');document.body.appendChild(b)`
+        : ''
+      return r.fulfill({ status: 200, contentType: 'text/javascript', body })
+    })
+    return hits
+  }
+
+  test('the Chat button loads SupDesk only when clicked, and opens it', async ({ page, baseURL }) => {
+    const hits = await stubSupDesk(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://kinhin.supdesk.app/')) foreign.push(r.url())
+    })
+    await page.goto('/guide/quick-start')
+    await page.waitForLoadState('networkidle')
+    expect(hits).toEqual([])
+    await page.getByRole('button', { name: 'Chat with kinhin' }).click()
+    await expect(page.locator('[data-supdesk-chat-widget="launcher"]')).toHaveAttribute('aria-expanded', 'true')
+    expect(hits[0]).toBe('https://kinhin.supdesk.app/chat.js')
+    await expect(page.getByRole('button', { name: 'Chat with kinhin' })).toBeHidden()
+    expect(foreign).toEqual([])
+  })
+
+  test('/contact requests nothing from other origins except SupDesk', async ({ page, baseURL }) => {
+    const hits = await stubSupDesk(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://kinhin.supdesk.app/')) foreign.push(r.url())
+    })
+    await page.goto('/contact')
+    await page.waitForLoadState('networkidle')
+    expect(hits).toContain('https://kinhin.supdesk.app/embed.js')
     expect(foreign).toEqual([])
   })
 })
