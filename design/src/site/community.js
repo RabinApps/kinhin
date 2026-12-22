@@ -205,7 +205,10 @@ function contactForm(f, x, y, col, narrow, state = "idle") {
   const label = state === "sending" ? "Sending\u2026" : "Send message";
   // Disabled until the check passes: drawn as the secondary button, not a faded primary one (it keeps its contrast).
   button(c, label, 24, fy, { primary: state !== "idle", w: narrow ? fw : 170, h: 44 });
-  fy += 44;
+  fy += 44 + 16;
+  // What happens to what they send, at the point they send it: the privacy page's contact form section.
+  const pn = text(c, "We use what you send only to reply to you. Privacy \u2192", 24, fy, { size: 13.5, color: K.dim, w: fw, lh: 20 });
+  fy += pn.height;
   c.resize(col, fy + 28);
   return c;
 }

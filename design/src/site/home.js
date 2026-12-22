@@ -264,7 +264,7 @@ function desktop(themeName) {
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 40, W, 110, {});
   line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 114, 34, 32); text(ft, "kinhin", 150, 38, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by · SupDesk", 120, 76, { size: 12.5, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Used by · SupDesk · Privacy · Terms", 120, 76, { size: 12.5, color: K.dim });
   mono(ft, "Your Mac is your CI.", 1000, 40, { size: 13, color: K.mut, w: 320, align: "RIGHT" });
   f.resize(W, ft.y + ft.height); return f;
 }
@@ -305,7 +305,7 @@ function mobile(themeName) {
   codeBlock(sp, 16, 124, 318, [["$ curl -H 'Accept: \\", "#EAEEF6"], ["  text/markdown' kinhin.dev/…", "#EAEEF6"]], { name: "curl" });
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 58, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 14, 28, 32); text(ft, "kinhin", 50, 32, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by", 20, 72, { size: 12, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Privacy · Terms", 20, 72, { size: 12, color: K.dim });
   f.resize(W, ft.y + ft.height); return f;
 }
 
@@ -345,6 +345,6 @@ function tablet(themeName) {
   codeBlock(sp, 32, 112, 576, [["$ curl -H 'Accept: text/markdown' \\", "#EAEEF6"], ["    https://kinhin.dev/guide/quick-start", "#EAEEF6"]], { name: "curl" });
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 60, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 58, 34, 32); text(ft, "kinhin", 94, 38, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by · SupDesk", M, 76, { size: 12.5, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Used by · SupDesk · Privacy · Terms", M, 76, { size: 12.5, color: K.dim });
   f.resize(W, ft.y + ft.height); return f;
 }
