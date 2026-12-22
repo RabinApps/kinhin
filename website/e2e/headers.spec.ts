@@ -88,7 +88,9 @@ test.describe('giscus (GitHub Discussions) and Turnstile', () => {
   // may load Cloudflare Turnstile's script and iframe. Every other page allows no other origin, and no page allows fetches.
   const expectOrigins = (h: Record<string, string>, where: string, other: '' | 'https://giscus.app' | 'https://challenges.cloudflare.com') => {
     const csp = h['content-security-policy'] ?? ''
-    expect(csp, where).toMatch(new RegExp(`script-src 'self' 'unsafe-inline'${other ? ' ' + other : ''}(;|$)`))
+    // Exact directive, so no RegExp is built from the origin (its dots would match any character).
+    const script = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src '))
+    expect(script, where).toBe(`script-src 'self' 'unsafe-inline'${other ? ' ' + other : ''}`)
     if (other) expect(csp, where).toContain(`frame-src ${other}`)
     else expect(csp, where).not.toContain('frame-src')
     expect(csp, where).toMatch(other === 'https://giscus.app' ? /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/ : /style-src 'self' 'unsafe-inline'(;|$)/)
