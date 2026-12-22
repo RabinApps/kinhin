@@ -98,7 +98,7 @@ test.describe('giscus (GitHub Discussions) and Turnstile', () => {
     expect(csp, `${where}: images are same-origin only`).toMatch(/img-src 'self' data:(;|$)/)
     expect(other ? csp.replaceAll(other, '') : csp, `${where}: no other origin`).not.toMatch(/https?:/)
   }
-  const giscusPages = ['/community', `/${latestPostRoute}`, ...(firstThread ? [`/community/${firstThread.number}`] : [])]
+  const giscusPages = ['/community', '/community/new', `/${latestPostRoute}`, ...(firstThread ? [`/community/${firstThread.number}`] : [])]
   for (const path of giscusPages) {
     test(`${path} allows giscus.app, nothing else`, async ({ request }) => {
       const h = (await request.get(path)).headers()
@@ -109,11 +109,32 @@ test.describe('giscus (GitHub Discussions) and Turnstile', () => {
   test('/contact allows Turnstile, nothing else', async ({ request }) => {
     expectOrigins((await request.get('/contact')).headers(), '/contact', 'https://challenges.cloudflare.com')
   })
-  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands']) {
+  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands', '/community/q-a']) {
     test(`${path} allows no other origin`, async ({ request }) => {
       expectOrigins((await request.get(path)).headers(), path, '')
     })
   }
+})
+
+// The caching table in src/lib/cache.ts, as the Worker and the assets layer actually answer.
+test.describe('caching', () => {
+  test('pages revalidate on every visit (no year-long s-maxage)', async ({ request }) => {
+    for (const path of ['/', '/guide/quick-start', '/community', '/community/q-a', '/community/new', ...(firstThread ? [`/community/${firstThread.number}`] : [])]) {
+      expect((await request.get(path)).headers()['cache-control'], path).toBe('public, max-age=0, must-revalidate')
+    }
+  })
+  test('the API is never stored', async ({ request }) => {
+    for (const path of ['/api/me', '/api/nope']) expect((await request.get(path)).headers()['cache-control'], path).toBe('no-store')
+    const login = await request.get('/api/auth/login', { maxRedirects: 0 })
+    expect(login.headers()['cache-control']).toBe('no-store')
+  })
+  test('hashed build files are immutable, other files cached an hour, the markdown copies as before', async ({ page, request }) => {
+    await page.goto('/')
+    const js = await page.evaluate(() => (document.querySelector('script[src^="/_next/static/"]') as HTMLScriptElement).getAttribute('src')!)
+    expect((await request.get(js)).headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+    expect((await request.get('/og.png')).headers()['cache-control']).toBe('public, max-age=3600')
+    expect((await request.get('/guide/quick-start.md')).headers()['cache-control']).toBe('public, max-age=300, s-maxage=3600')
+  })
 })
 
 test.describe('privacy', () => {

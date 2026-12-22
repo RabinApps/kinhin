@@ -39,15 +39,15 @@ test('a response gets every security header it lacks and keeps its own', async (
   assert.equal(withSecurityHeaders(Response.redirect('https://kinhin.dev/')).headers.get('x-frame-options'), 'DENY')
 })
 
-test('giscus is allowed on /community, its thread pages and blog posts only', () => {
-  for (const p of ['/community', '/community/', '/community/300', '/community/300/', '/blog/beta-6', '/blog/beta-6/']) {
+test('giscus is allowed on /community, its thread pages, /community/new and blog posts only', () => {
+  for (const p of ['/community', '/community/', '/community/300', '/community/300/', '/community/new', '/blog/beta-6', '/blog/beta-6/']) {
     const csp = headersFor(p)['content-security-policy']
     assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
     assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
     assert.match(csp, /frame-src https:\/\/giscus\.app;/, p)
     assert.match(csp, /connect-src 'self';/, p)
   }
-  for (const p of ['/', '/blog', '/blog/', '/guide/quick-start', '/cli/commands', '/communityx', '/community/new', '/community/3/x', '/contactx', '/v0.1.0-beta.6/blog/beta-6', '/v0.1.0-beta.6/contact']) {
+  for (const p of ['/', '/blog', '/blog/', '/guide/quick-start', '/cli/commands', '/communityx', '/community/q-a', '/community/general', '/community/newer', '/community/3/x', '/contactx', '/v0.1.0-beta.6/blog/beta-6', '/v0.1.0-beta.6/contact']) {
     assert.equal(headersFor(p)['content-security-policy'], pageCSP, p)
     assert.doesNotMatch(headersFor(p)['content-security-policy'], /giscus/, p)
   }

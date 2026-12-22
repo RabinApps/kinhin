@@ -16,7 +16,7 @@ each job between them.
 | **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
-### Which runtimes each host has
+## Which runtimes each host has
 
 | Runtime             | Mac (Apple Silicon) | Linux (arm64 or x86_64) |
 | ------------------- | ------------------- | ----------------------- |

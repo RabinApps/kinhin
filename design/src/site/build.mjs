@@ -54,6 +54,7 @@ const PAGES = [
   ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
   ["calculator.js", 'desktop("dark")', "dark", "Calculator / Desktop / dark", 1440],
   ["calculator.js", 'desktop("light")', "light", "Calculator / Desktop / light", 1440],
+  ["calculator.js", 'desktopCustomise("dark")', "dark", "Calculator / Customise / Desktop / dark", 1440],
   ["calculator.js", 'tablet("dark")', "dark", "Calculator / Tablet / dark", 768],
   ["calculator.js", 'mobile("dark")', "dark", "Calculator / Mobile / dark", 390],
   ["og.js", 'og("dark")', "dark", "Open Graph / dark", 1200],
@@ -74,6 +75,14 @@ const PAGES = [
   ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
   ["community.js", 'contactDesktop("light")', "light", "Contact / Desktop / light", 1440],
   ["community.js", 'contactStates("dark")', "dark", "Contact / States / dark", 2880],
+  ["community.js", 'categoryDesktop("dark")', "dark", "Category / Desktop / dark", 1440],
+  ["community.js", 'categoryMobile("dark")', "dark", "Category / Mobile / dark", 390],
+  ["community.js", 'categoryDesktop("light")', "light", "Category / Desktop / light", 1440],
+  ["community.js", 'newThreadDesktop("dark", "signed out")', "dark", "New thread / Desktop / signed out / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "form")', "dark", "New thread / Desktop / form / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "posted")', "dark", "New thread / Desktop / posted / dark", 1440],
+  ["community.js", 'newThreadMobile("dark", "form")', "dark", "New thread / Mobile / form / dark", 390],
+  ["community.js", 'newThreadDesktop("light", "form")', "light", "New thread / Desktop / form / light", 1440],
 ];
 
 const filter = process.argv.slice(2);
