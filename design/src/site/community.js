@@ -192,3 +192,119 @@ function contactAt(W, themeName, label) {
 }
 const contactDesktop = (t) => contactAt(1440, t, "Desktop");
 const contactMobile = (t) => contactAt(390, t, "Mobile");
+
+// A category page (/community/<category>): every thread the build read in that category, newest first, as rows. Each row
+// opens the thread's page on the site; "New thread" opens /community/new with the category picked.
+const CATEGORY_ROWS = [
+  ["Runner stuck in \"waiting\" after a macOS update", "mira", "Dec 21, 2026", "6", true],
+  ["Can one Mac serve two forges at once?", "tobias", "Dec 19, 2026", "3", true],
+  ["Sizing a VM for Xcode 17 builds", "ana", "Dec 16, 2026", "8", false],
+  ["kinhin on WSL 2: runner starts, jobs never arrive", "lee", "Dec 12, 2026", "2", false],
+  ["Ubuntu 24.04 host: which packages does the Linux CLI need?", "sam", "Dec 9, 2026", "4", true],
+  ["Moving a fleet to a new Mac without re-registering", "jo", "Dec 3, 2026", "5", false],
+];
+function categoryAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`Category / ${label} / ${themeName}`, W, 3000, { gridH: 900 });
+  nav(f, W, { active: 4 });
+  let y = narrow ? 100 : 124;
+  mono(f, "COMMUNITY  /  Q&A", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const h = text(f, "Questions", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
+  y += 28 + h.height + 16;
+  const s = text(f, "How do I\u2026? On macOS, Linux or WSL: ask, and mark the answer that worked.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 28;
+  button(f, "Ask a question", x0, y, { primary: true, w: narrow ? col : 180, h: 48 });
+  mono(f, "View on GitHub  \u2192", narrow ? x0 : x0 + 200, narrow ? y + 66 : y + 15, { size: 13, color: K.a1, weight: 500 });
+  y += (narrow ? 110 : 48) + 48;
+  mono(f, "6 THREADS", x0, y, { size: 11.5, color: K.dim, weight: 500, ls: 8 });
+  y += 28;
+  const list = panel(f, "Threads", x0, y, col, 100, { r: 16 });
+  let ry = 0;
+  CATEGORY_ROWS.forEach(([t, who, when, n, answered], i) => {
+    if (i > 0) line(list, 0, ry, col, 1, BORDER(), "sep");
+    const row = frame(list, "Thread row", 0, ry, col, 80, {});
+    const tt = text(row, t, 24, 18, { size: 16, weight: 500, w: col - (narrow ? 48 : 180), lh: 23 });
+    const meta = `${who}  \u00b7  ${when}  \u00b7  ${n} replies`;
+    let my = 18 + tt.height + 8;
+    if (answered && narrow) { const b = frame(row, "Answered", 24, my - 2, 86, 22, { r: 11, fill: P(K.a1, 0.15), stroke: P(K.a1, 0.5) }); mono(b, "ANSWERED", 0, 4, { size: 10.5, color: K.a1, weight: 500, w: 86, align: "CENTER" }); my += 30; }
+    mono(row, meta, 24, my, { size: 12.5, color: K.dim });
+    if (answered && !narrow) { const b = frame(row, "Answered", col - 24 - 92, 18, 92, 24, { r: 12, fill: P(K.a1, 0.15), stroke: P(K.a1, 0.5) }); mono(b, "ANSWERED", 0, 5, { size: 11, color: K.a1, weight: 500, w: 92, align: "CENTER" }); }
+    const rh = my + 18 + 20; row.resize(col, rh); ry += rh;
+  });
+  list.resize(col, ry);
+  y += ry + 32;
+  mono(f, "\u2190  All topics", x0, y, { size: 13, color: K.a1, weight: 500 });
+  f.resize(W, y + 120);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const categoryDesktop = (t) => categoryAt(1440, t, "Desktop");
+const categoryMobile = (t) => categoryAt(390, t, "Mobile");
+
+// /community/new: start a thread on kinhin.dev. It posts to GitHub Discussions as the reader, so they sign in with GitHub
+// first (kinhin's GitHub App). Three states: signed out, the form, and posted (the thread shown here with its replies until
+// the rebuild gives it its own page).
+function field(c, label, x, y, w, h, value, o = {}) {
+  text(c, label, x, y, { size: 14, weight: 500 });
+  const b = frame(c, label + " field", x, y + 26, w, h, { r: 8, fill: P(K.bg2), stroke: o.focus ? P(K.a1, 0.8) : BORDER() });
+  if (o.select) { const r = line(b, w - 30, h / 2 - 1, 9, 1.6, P(K.dim), "chevron"); r.rotation = -40; const l = line(b, w - 24, h / 2 + 4, 9, 1.6, P(K.dim), "chevron"); l.rotation = 40; }
+  text(b, value, 14, o.multiline ? 12 : (h - 20) / 2, { size: 15, color: o.placeholder ? K.dim : K.tx, w: w - 48, lh: 23 });
+  return y + 26 + h + 22;
+}
+function newThreadAt(W, themeName, label, state) {
+  const narrow = W < 600, col = Math.min(880, W - (narrow ? 40 : 80)), x0 = (W - col) / 2;
+  const f = pageFrame(`New thread / ${label} / ${state} / ${themeName}`, W, 3000, { gridH: 900 });
+  nav(f, W, { active: 4 });
+  let y = narrow ? 100 : 124;
+  mono(f, state === "posted" ? "COMMUNITY  /  Q&A" : "// COMMUNITY", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  if (state === "posted") {
+    const h = text(f, "Sizing a VM for Xcode 17 builds", x0, y + 28, { size: narrow ? 32 : 44, weight: 700, ls: -3, w: col, lh: narrow ? 38 : 50 });
+    y += 28 + h.height + 18;
+    mono(f, "you (mira)  \u00b7  just now", x0, y, { size: 12.5, color: K.dim });
+    y += 36;
+    const note = panel(f, "Posted note", x0, y, col, 80, { r: 12, fill: P(K.a1, 0.08), stroke: P(K.a1, 0.4) });
+    const nt = text(note, "Posted. Its page here appears in a few minutes; replies already work below.", 20, 16, { size: 15, w: col - 40, lh: 23 });
+    mono(note, "View on GitHub  \u2192", 20, 16 + nt.height + 10, { size: 13, color: K.a1, weight: 500 });
+    note.resize(col, 16 + nt.height + 10 + 18 + 16);
+    y += note.height + 32;
+    const p = text(f, "Builds of our app take 14 minutes on a 4-core VM. Is 6 cores and 16 GB worth it on an M4 Pro, or does the disk matter more?", x0, y, { size: 17, lh: 28, w: col });
+    y += p.height + 40;
+    line(f, x0, y, col, 1, BORDER(), "sep"); y += 40;
+    text(f, "Replies", x0, y, { size: 28, weight: 700, ls: -2 });
+    y += 66;
+    thread(f, x0, y, col, { h: 168, count: "0 COMMENTS" });
+    f.resize(W, y + 168 + 96);
+    chatButton(f, W, narrow ? 844 : 900);
+    return f;
+  }
+  const h = text(f, "Start a thread.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
+  y += 28 + h.height + 16;
+  const s = text(f, "It goes on GitHub Discussions under your GitHub account, and gets its own page here. Found a bug? Open an issue instead.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  y += s.height + 36;
+  if (state === "signed out") {
+    const c = panel(f, "Sign in", x0, y, col, 170, { r: 16 });
+    const t = text(c, "Sign in with GitHub to post. kinhin.dev only asks to post discussions for you, and keeps no copy of your account.", 24, 24, { size: 15.5, color: K.mut, w: col - 48, lh: 24 });
+    button(c, "Sign in with GitHub", 24, 24 + t.height + 20, { primary: true, w: narrow ? col - 48 : 210, h: 48 });
+    mono(c, "Or post on GitHub  \u2192", narrow ? 24 : 254, narrow ? 24 + t.height + 86 : 24 + t.height + 35, { size: 13, color: K.a1, weight: 500 });
+    c.resize(col, 24 + t.height + 20 + 48 + (narrow ? 70 : 28));
+    f.resize(W, y + c.height + 120);
+    chatButton(f, W, narrow ? 844 : 900);
+    return f;
+  }
+  const c = panel(f, "New thread form", x0, y, col, 600, { r: 16 });
+  mono(c, "Signed in as mira", 24, 30, { size: 12.5, color: K.mut, weight: 500 });
+  mono(c, "Sign out", col - 24 - 64, 30, { size: 12.5, color: K.a1, weight: 500 });
+  const fw = col - 48;
+  let fy = field(c, "Category", 24, 76, narrow ? fw : 280, 44, "Q&A", { select: true });
+  fy = field(c, "Title", 24, fy, fw, 44, "Sizing a VM for Xcode 17 builds", { focus: true });
+  fy = field(c, "Body", 24, fy, fw, 200, "Host: macOS 15.2, Mac mini M4 Pro\n\nBuilds of our app take 14 minutes on a 4-core VM\u2026", { multiline: true });
+  const hint = mono(c, "Markdown works. Say which host you run: macOS and Mac model, a Linux distribution, or WSL.", 24, fy - 12, { size: 12, color: K.dim, w: fw, lh: 18 });
+  fy += hint.height + 6;
+  button(c, "Post thread", 24, fy, { primary: true, w: narrow ? fw : 150, h: 48 });
+  c.resize(col, fy + 48 + 24);
+  f.resize(W, y + c.height + 120);
+  chatButton(f, W, narrow ? 844 : 900);
+  return f;
+}
+const newThreadDesktop = (t, s) => newThreadAt(1440, t, "Desktop", s);
+const newThreadMobile = (t, s) => newThreadAt(390, t, "Mobile", s);

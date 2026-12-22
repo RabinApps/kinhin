@@ -2,6 +2,8 @@ import openNext from './.open-next/worker.js'
 import versions from './versions.json'
 import { accessToken, fetchAccessKeys, verifyAccessJwt } from './src/lib/access'
 import { prefersMarkdown } from './src/lib/accept'
+import { withCacheControl } from './src/lib/cache'
+import { type ApiEnv, handleApi } from './src/lib/community-api'
 import { withSecurityHeaders } from './src/lib/headers'
 import { isPlatformPath, isSnapshotPath, markdownRewrite, removedSnapshotRedirect } from './src/lib/route'
 
@@ -11,7 +13,7 @@ import { isPlatformPath, isSnapshotPath, markdownRewrite, removedSnapshotRedirec
  * wrangler.jsonc's `assets.run_worker_first` sends `/v*` here; a snapshot page asked for as markdown gets its `.md` file,
  * anything else is served from the assets (with `Vary: Accept`, like the pages OpenNext serves).
  */
-interface Env {
+interface Env extends ApiEnv {
   ASSETS: { fetch(request: Request): Promise<Response> }
   /** `dev` on dev.kinhin.dev and `preview` on a pull request's Worker: every response the Worker serves is `noindex, nofollow`. */
   SITE_ENV?: string
@@ -46,7 +48,9 @@ export default {
     // The middleware and public/_headers skip responses the Worker builds itself (markdown, llms.txt, the feed, redirects,
     // a 404 for a file name). A refused request (the Access check) is built here too, so it gets the same headers as a page:
     // the noindex on dev and preview holds for every response, not only the ones that reach the site.
-    const out = withSecurityHeaders((await guard(request, env)) ?? (await route(request, env, ctx)))
+    // Cache-Control too is set here for everything the Worker answers (src/lib/cache.ts): pages revalidate, /api is never kept.
+    const pathname = new URL(request.url).pathname
+    const out = withSecurityHeaders(withCacheControl((await guard(request, env)) ?? (await route(request, env, ctx)), pathname))
     if (env.SITE_ENV === 'dev' || env.SITE_ENV === 'preview') out.headers.set('x-robots-tag', 'noindex, nofollow')
     return out
   },
@@ -56,6 +60,8 @@ async function route(request: Request, env: Env, ctx: unknown): Promise<Response
   {
     const url = new URL(request.url)
     if (isPlatformPath(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
+    // Signing in with GitHub and posting a thread from /community/new (src/lib/community-api.ts). Never reaches OpenNext.
+    if (/^\/api(\/|$)/.test(url.pathname)) return handleApi(request, env)
     // A snapshot that is no longer in versions.json (old betas after 0.1.0) lands on the same page of the latest site.
     const moved = removedSnapshotRedirect(url.pathname, versions)
     if (moved) return new Response(null, { status: 301, headers: { location: moved + url.search, 'cache-control': 'public, max-age=3600' } })

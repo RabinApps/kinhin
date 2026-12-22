@@ -46,9 +46,11 @@ test.describe('the community page', () => {
     for (const h of ['Topics', 'General']) await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible()
     for (const h of ['Announcements', 'Questions', 'Show and tell', 'Developers', 'Polls']) await expect(page.getByRole('heading', { name: h, level: 3 })).toBeVisible()
     const gh = 'https://github.com/RabinApps/kinhin/discussions'
-    await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveAttribute('href', `${gh}/new/choose`)
-    await expect(page.getByRole('link', { name: /^All threads/ })).toHaveAttribute('href', `${gh}/categories/developers`)
-    await expect(page.getByRole('link', { name: /^Ask one/ })).toHaveAttribute('href', `${gh}/new?category=q-a`)
+    // Browsing and starting threads stay on kinhin.dev; Polls start on GitHub (the API cannot create a poll).
+    await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveAttribute('href', '/community/new')
+    await expect(page.getByRole('link', { name: /^All threads/ })).toHaveAttribute('href', '/community/developers')
+    await expect(page.getByRole('link', { name: /^Ask one/ })).toHaveAttribute('href', '/community/new?category=q-a')
+    await expect(page.locator('section[aria-labelledby=topic-polls]').getByRole('link', { name: /^Start one/ })).toHaveAttribute('href', `${gh}/new?category=polls`)
     // Only maintainers open Announcements threads: its card has no "start one" link.
     await expect(page.locator('section[aria-labelledby=topic-announcements] .card-links a')).toHaveCount(1)
     await expect(page.getByRole('link', { name: 'Open an issue' })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/issues/new/choose')
@@ -81,6 +83,74 @@ test.describe('the community page', () => {
     await expect(page.getByRole('heading', { name: 'Replies', level: 2 })).toBeVisible()
     expect((await page.request.get('/community/999999')).status()).toBe(404)
     expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('each category has a page listing its threads, each linking to its page here', async ({ page, problems }) => {
+    const res = await page.goto('/community/q-a')
+    expect(res?.status()).toBe(200)
+    await expect(page).toHaveTitle('Questions: community · kinhin')
+    await expect(page.locator('h1')).toHaveText('Questions')
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://kinhin.dev/community/q-a')
+    await expect(page.getByRole('link', { name: 'Ask a question', exact: true })).toHaveAttribute('href', '/community/new?category=q-a')
+    await expect(page.getByRole('link', { name: /View on GitHub/ })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/discussions/categories/q-a')
+    const threads = manifest.community?.threads?.qa
+    if (threads?.length) {
+      await expect(page.locator('.category-list li')).toHaveCount(threads.length)
+      await expect(page.locator('.category-list li a').first()).toHaveAttribute('href', `/community/${threads[0].number}`)
+    }
+    // Announcements: maintainers only, so no "start" button.
+    await page.goto('/community/announcements')
+    await expect(page.locator('.community-cta .btn')).toHaveCount(0)
+    expect((await page.request.get('/community/no-such-category')).status()).toBe(404)
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('/community/new: signed out, posting off, and posting (the API stubbed)', async ({ page, problems }) => {
+    await page.route('https://giscus.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+    // Signed out: a GitHub sign-in that comes back to this form, in the category asked for.
+    await page.route('**/api/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"login":null,"posting":true}' }))
+    await page.goto('/community/new?category=show-and-tell')
+    await expect(page.locator('h1')).toHaveText('Start a thread.')
+    await expect(page.getByRole('link', { name: 'Sign in with GitHub' })).toHaveAttribute('href', `/api/auth/login?next=${encodeURIComponent('/community/new?category=show-and-tell')}`)
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+
+    // Not configured: a link to GitHub's own form instead.
+    await page.unroute('**/api/me')
+    await page.route('**/api/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"login":null,"posting":false}' }))
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Post on GitHub' })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/discussions/new?category=show-and-tell')
+
+    // Signed in: fill in and post; the thread shows here with its replies until its page is built.
+    await page.unroute('**/api/me')
+    await page.route('**/api/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"login":"mira","posting":true}' }))
+    let sent: Record<string, string> | undefined
+    await page.route('**/api/discussions', async (r) => {
+      sent = r.request().postDataJSON()
+      await r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ number: 4242, url: 'https://github.com/RabinApps/kinhin/discussions/4242', login: 'mira' }) })
+    })
+    await page.reload()
+    await expect(page.getByText('Signed in as mira')).toBeVisible()
+    await expect(page.getByLabel('Category')).toHaveValue('show-and-tell')
+    await page.getByLabel('Title').fill('A 3-Mac fleet in a closet')
+    await page.getByLabel('Body').fill('Three minis, one shelf.')
+    await page.getByRole('button', { name: 'Post thread' }).click()
+    await expect(page.locator('h1')).toHaveText('A 3-Mac fleet in a closet')
+    expect(sent).toEqual({ category: 'show-and-tell', title: 'A 3-Mac fleet in a closet', body: 'Three minis, one shelf.' })
+    await expect(page.getByRole('status')).toContainText('Its page here appears in a few minutes')
+    await expect(page.getByRole('link', { name: /View on GitHub/ })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/discussions/4242')
+    await expect(page.locator('.giscus script[src="https://giscus.app/client.js"]')).toHaveAttribute('data-term', '4242')
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('/community/new shows GitHub’s refusal and keeps what was written', async ({ page }) => {
+    await page.route('**/api/me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"login":"mira","posting":true}' }))
+    await page.route('**/api/discussions', (r) => r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":"rate-limited","message":"Too many threads at once: wait a minute and try again."}' }))
+    await page.goto('/community/new')
+    await page.getByLabel('Title').fill('Hello')
+    await page.getByLabel('Body').fill('Hi all')
+    await page.getByRole('button', { name: 'Post thread' }).click()
+    await expect(page.locator('.form-error')).toHaveText('Too many threads at once: wait a minute and try again.')
+    await expect(page.getByLabel('Title')).toHaveValue('Hello')
   })
 
   test('every blog post ends with a comments section', async ({ page }) => {
