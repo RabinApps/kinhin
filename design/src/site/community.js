@@ -1,7 +1,6 @@
 // The community page (/community) and a blog post's comments section. Desktop 1440, tablet 768 and mobile 390.
-// Both sit in the plain shell: one 880px column, centred. The community page opens with a "where to post" guide, then a card
-// per GitHub Discussions category (recent threads read at build time), the SupDesk link cards (ideas, private support), and
-// the embedded General thread.
+// Both sit in the plain shell: one 880px column, centred. The community page has a card per GitHub Discussions category
+// (recent threads read at build time), the SupDesk link cards (ideas, private support), and the embedded General thread.
 const TOPICS = {
   announcements: { kicker: "ANNOUNCEMENTS", title: "Announcements", sub: "Releases and news from the team. Comment on any post.", rows: [["kinhin beta 6: strict isolation on Linux", "18"], ["What's next: forges, fleets and the Mac app", "9"]], links: ["All announcements  \u2192"] },
   qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? Ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
@@ -9,15 +8,6 @@ const TOPICS = {
   developers: { kicker: "DEVELOPERS", title: "Developers", sub: "Building on kinhin or contributing: forges, the CLI, help wanted.", rows: [["Help wanted: Forgejo runner labels on 11.x", "4"], ["How we cache DerivedData across VMs", "5"]], links: ["All threads  \u2192", "Start one  \u2192"] },
   polls: { kicker: "POLLS", title: "Polls", sub: "Quick votes on what to build next.", rows: [["Which forge should come next?", "23"]], links: ["All polls  \u2192", "Start one  \u2192"] },
 };
-const GUIDE = [
-  ["A question about using kinhin", "Q&A"],
-  ["Something you built with it", "Show and tell"],
-  ["Building on or contributing to kinhin", "Developers"],
-  ["A feature idea", "Feedback board"],
-  ["A bug", "GitHub Issues"],
-  ["A private or account question", "Support"],
-  ["Anything else", "General, below"],
-];
 
 function threadRow(c, [t, n], x, y, w) {
   const tt = text(c, t, x, y, { size: 15, weight: 500, w, lh: 21 });
@@ -46,25 +36,6 @@ function linkCard(f, name, x, y, w, o) {
   const t = text(c, o.sub, 24, 86, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
   mono(c, o.link, 24, 86 + t.height + 20, { size: 13, color: K.a1, weight: 500 });
   c.resize(w, 86 + t.height + 60);
-  return c;
-}
-// "Where to post": one row per kind of post, and where it goes. Two columns, stacked on a phone.
-function guide(f, x, y, w, narrow) {
-  const c = panel(f, "Where to post", x, y, w, 400, { r: 16 });
-  let ry = 8;
-  GUIDE.forEach(([what, where], i) => {
-    if (i) line(c, 24, ry, w - 48, 1, BORDER(), "sep");
-    if (narrow) {
-      text(c, what, 24, ry + 14, { size: 15, weight: 500, w: w - 48 });
-      mono(c, `${where}  \u2192`, 24, ry + 40, { size: 13, color: K.a1, weight: 500 });
-      ry += 70;
-    } else {
-      text(c, what, 24, ry + 16, { size: 15, weight: 500, w: w * 0.55 });
-      mono(c, `${where}  \u2192`, 24 + w * 0.6, ry + 18, { size: 13, color: K.a1, weight: 500 });
-      ry += 54;
-    }
-  });
-  c.resize(w, ry + 8);
   return c;
 }
 // The giscus thread as it renders once loaded: sign-in box on top, then comments. Drawn as a stand-in, not a copy of its UI.
@@ -100,11 +71,7 @@ function communityAt(W, themeName, label) {
   button(f, "Browse on GitHub", narrow ? x0 : x0 + 216, narrow ? y + 60 : y, { w: narrow ? col : 190, h: 48 });
   y += (narrow ? 108 : 48) + 64;
 
-  y += heading(f, "Where to post", "Pick the place that fits, so the right people see it.", x0, y, col);
-  const g = guide(f, x0, y, col, narrow);
-  y += g.height + 64;
-
-  y += heading(f, "Topics", "The newest threads in each category on GitHub Discussions.", x0, y, col);
+  y += heading(f, "Topics", "The newest threads in each category on GitHub Discussions. Found a bug? Open an issue.", x0, y, col);
   const an = categoryCard(f, "Announcements", x0, y, col, TOPICS.announcements);
   y += an.height + 20;
   const two = !narrow, cw = two ? (col - 20) / 2 : col;
