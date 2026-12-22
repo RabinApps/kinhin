@@ -149,6 +149,8 @@ final class UICaptureTests: MainWindowTestCase {
         isolation.configURL = isolationConfig
         isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         isolation.ownUserProbe = { false }
+        // Fixed as the sandbox users are: the export shows a Mac without runsc, whatever the rendering Mac has.
+        isolation.gvisorProbe = { false }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }

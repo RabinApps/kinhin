@@ -21,7 +21,9 @@ final class IsolationModel {
         try await OwnUserSandboxPolicy.change(allowed: $0)
     }
     /// Whether doctor finds a `runsc` runtime (gVisor). Nil until doctor reports it.
-    @ObservationIgnored var gvisorProbe: @Sendable () async -> Bool? = { nil }
+    /// Whether this host has the `runsc` binary (`ContainerSandbox.gvisor`), read locally with no sudo. Nil until
+    /// it has been read.
+    @ObservationIgnored var gvisorProbe: @Sendable () async -> Bool? = { ContainerSandbox.gvisor.isInstalled }
     /// Whether this Mac can make an ephemeral per-task macOS user, from doctor. Nil until doctor reports it.
     @ObservationIgnored var ephemeralUserProbe: @Sendable () async -> Bool? = { nil }
     @ObservationIgnored var onOpenConfig: () -> Void = {}
