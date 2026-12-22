@@ -118,7 +118,7 @@ function nav(parent, w, o = {}) {
   logoMark(f, px - 6, 18, 32); text(f, "kinhin", px + 30, 21, { size: 19, weight: 700, ls: -2 });
   if (w >= 900) { // the site folds its links into the menu below 900px
     chip(f, "BETA", px + 112, 21, { color: K.a2 });
-    ["Guide", "Blog", "Docs", "Community"].forEach((s, i) => mono(f, s, px + 196 + i * 72, 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
+    ["Guide", "Blog", "Docs", "Community", "Contact"].forEach((s, i) => mono(f, s, px + 196 + [0, 72, 144, 216, 316][i], 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
     if (w >= 900) { // the stars button drops out below 900 so the links never collide with the buttons
       const gh = frame(f, "Stars", w - px - 330, 16, 120, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
       mono(gh, "★ 1.2k", 0, 10, { size: 13, color: K.mut, w: 120, align: "CENTER" });

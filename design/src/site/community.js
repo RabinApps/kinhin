@@ -169,7 +169,7 @@ const discussionMobile = (t) => discussionAt(390, t, "Mobile");
 function contactAt(W, themeName, label) {
   const narrow = W < 600, col = Math.min(640, W - (narrow ? 40 : 80)), x0 = (W - Math.min(880, W - (narrow ? 40 : 80))) / 2;
   const f = pageFrame(`Contact / ${label} / ${themeName}`, W, 1400, { gridH: 900 });
-  nav(f, W, { active: -1 });
+  nav(f, W, { active: 4 });
   let y = narrow ? 100 : 124;
   mono(f, "// CONTACT", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   const h = text(f, "Contact kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
