@@ -44,7 +44,7 @@ The cask installs the app and the CLI. For the command line alone, or on Linux, 
 npx kinhin
 ```
 
-Add `--cli-only` for the command line without the app, or install it with `npm i -g @kinhin/cli`.
+On Linux and WSL there is no app, so add `--cli-only`: `npx kinhin --cli-only`. You can also install the command line with `npm i -g @kinhin/cli`.
 :::
 ::::::
 

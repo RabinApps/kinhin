@@ -55,39 +55,39 @@ setups:
       - name: Homebrew
         line: "$ brew install rabinapps/tap/kinhin-cli"
       - name: npx
-        line: "$ npx kinhin"
+        line: "$ npx kinhin --cli-only"
       - name: Script
-        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only"
     open: npx
     lines:
-      - "$ npx kinhin"
+      - "$ npx kinhin --cli-only"
       - "$ kinhin config init && kinhin auth set"
       - "$ kinhin image prepare --docker"
       - "$ kinhin start"
       - "✓ fleet online"
     note:
-      text: "**First time?** Linux needs Docker, Node.js and a few packages."
+      text: "**CLI only on Linux:** there is no app. It also needs Docker, Node.js and a few packages."
       link: /guide/install#linux
       linkText: Set it up on Linux
   # Nobody has run this one yet, so it shows no result.
   - name: WSL
     methods:
       - name: npx
-        line: "$ npx kinhin"
+        line: "$ npx kinhin --cli-only"
       - name: Script
-        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only"
     at: 3
     open: npx
     lines:
       - "# PowerShell as administrator, then restart"
       - "> wsl --install"
       - "# In Ubuntu, with Docker running"
-      - "$ npx kinhin"
+      - "$ npx kinhin --cli-only"
       - "$ kinhin config init && kinhin auth set"
       - "$ kinhin image prepare --docker"
       - "$ kinhin start"
     note:
-      text: "**Not tested yet.** WSL also needs a setting that keeps it running."
+      text: "**Not tested yet.** CLI only, with no app. WSL also needs a setting that keeps it running."
       link: /guide/install#windows-through-wsl
       linkText: Set it up in WSL
 

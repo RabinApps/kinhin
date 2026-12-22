@@ -165,18 +165,19 @@ function isolationNote(p, x, y, w, size = 15) {
 
 // The install terminal's tabs (website/index.md, setups): name, lines, the note under it. The page opens on the first.
 const CURL = "$ curl -fsSL …/install.sh | bash";
+const CURL_CLI = "$ curl -fsSL …/install.sh | bash -s -- --cli-only", NPX_CLI = "$ npx kinhin --cli-only";
 const BREW = "$ brew install --cask rabinapps/tap/kinhin", BREW_CLI = "$ brew install rabinapps/tap/kinhin-cli", NPX = "$ npx kinhin";
 // [name, lines (what the open method shows), note, methods (the tabs under, in order), the line a method replaces, the open method]
 const SETUPS = [
   ["macOS", [BREW, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
     "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]",
     [["Homebrew", BREW], ["npx", NPX], ["Script", CURL]], 0, 0],
-  ["Linux", [NPX, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
-    "**First time?** Linux needs Docker, Node.js and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]",
-    [["Homebrew", BREW_CLI], ["npx", NPX], ["Script", CURL]], 0, 1],
-  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", NPX, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
-    "**Not tested yet.** WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]",
-    [["npx", NPX], ["Script", CURL]], 3, 0],
+  ["Linux", [NPX_CLI, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
+    "**CLI only on Linux:** there is no app. It also needs Docker, Node.js and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]",
+    [["Homebrew", BREW_CLI], ["npx", NPX_CLI], ["Script", CURL_CLI]], 0, 1],
+  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", NPX_CLI, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
+    "**Not tested yet.** CLI only, with no app. WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]",
+    [["npx", NPX_CLI], ["Script", CURL_CLI]], 3, 0],
 ];
 const lineColor = (l) => (l[0] === "✓" ? K.a1 : l[0] === "#" ? "#8B93A7" : "#EAEEF6");
 // The terminal with one tab open and its note. Returns the bottom edge.
@@ -191,7 +192,7 @@ function installTerminal(f, x, y, w, size, align = "CENTER", open = 0, method) {
 // The other tabs, open: a reference frame, not a page. A system, then which install method is open.
 function terminals(themeName) {
   const f = pageFrame(`Home / Terminal tabs / ${themeName}`, 1440, 400, { grid: false });
-  const shown = [[0, 0], [1, 1], [2, 0], [0, 1], [0, 2], [1, 0]];
+  const shown = [[0, 0], [1, 1], [2, 0], [0, 1], [0, 2], [1, 2]];
   const ends = shown.map(([s, m], i) => installTerminal(f, 40 + (i % 3) * 460, 40 + Math.floor(i / 3) * 380, 440, 14.5, "LEFT", s, m));
   f.resize(1440, Math.max(...ends) + 40); return f;
 }
