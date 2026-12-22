@@ -12,11 +12,28 @@ function Line({ line }: { line: string }) {
   return <span className="cmd"><b>{line[0]}</b> {slashes(line.slice(2))}{'\n'}</span>
 }
 
+/** One system's commands, with a tab per way to install; `open` names the one showing first. */
+function Methods({ setup, which }: { setup: Setup; which: string }) {
+  const ways = setup.methods ?? []
+  const at = setup.at ?? 0
+  const tabs = ways.map((w) => ({ which: `${which}-${w.name.toLowerCase()}`, label: w.name, id: `tab-${which}-${w.name.toLowerCase()}`, sync: w.name.toLowerCase() }))
+  return (
+    <div data-tabs className="method-tabs">
+      <TabList tabs={tabs} label="How to install" group="install-method" initial={tabs[ways.findIndex((w) => w.name === (setup.open ?? ways[0].name))]?.which} />
+      {ways.map((w, i) => (
+        <div key={w.name} data-which={tabs[i].which} id={`panel-${tabs[i].which}`} role="tabpanel" aria-labelledby={tabs[i].id} tabIndex={0} hidden={w.name !== (setup.open ?? ways[0].name)}>
+          <pre>{setup.lines.map((l, j) => <Line key={j} line={j === at ? w.line : l} />)}</pre>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** The home page's install commands, one tab per system. Every tab is in the HTML; TabList shows one. */
 export function InstallTerminal({ setups, bold }: { setups: Setup[]; bold: (text: string) => ReactNode }) {
   const tabs = setups.map((s) => {
     const which = `setup-${s.name.toLowerCase()}`
-    return { which, label: s.name, id: `tab-${which}`, sync: s.sync ?? s.name.toLowerCase() }
+    return { which, label: s.name, id: `tab-${which}`, sync: s.name.toLowerCase() }
   })
   return (
     <div data-tabs>
@@ -24,7 +41,7 @@ export function InstallTerminal({ setups, bold }: { setups: Setup[]; bold: (text
         <div className="terminal-bar"><i /><i /><i /><TabList tabs={tabs} label="Your system" group="platform" /></div>
         {setups.map((s, i) => (
           <div key={s.name} data-which={tabs[i].which} id={`panel-${tabs[i].which}`} role="tabpanel" aria-labelledby={tabs[i].id} tabIndex={0} hidden={i > 0}>
-            <pre>{s.lines.map((l, j) => <Line key={j} line={l} />)}</pre>
+            {s.methods?.length ? <Methods setup={s} which={tabs[i].which} /> : <pre>{s.lines.map((l, j) => <Line key={j} line={l} />)}</pre>}
           </div>
         ))}
       </div>

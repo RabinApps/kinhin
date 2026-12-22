@@ -28,10 +28,20 @@ fleetNote:
 
 # The tabs of the install terminal; the first one shows first. A line starts with its prompt ("$ ", "> "), "# " for a
 # comment or "✓ " for the result. The note goes under the terminal.
+# `lines` is what the first method shows. Under it, one tab per method: `methods` lists them in order, and each swaps
+# line number `at` (0 unless said) of `lines` for its own `line`. `open` names the one open to begin with; `lines` shows it.
 setups:
   - name: macOS
+    methods:
+      - name: Homebrew
+        line: "$ brew install --cask rabinapps/tap/kinhin"
+      - name: npx
+        line: "$ npx kinhin"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+    open: Homebrew
     lines:
-      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+      - "$ brew install --cask rabinapps/tap/kinhin"
       - "$ kinhin setup repair tart"
       - "$ kinhin config init && kinhin auth set"
       - "$ kinhin image prepare && kinhin start"
@@ -40,48 +50,39 @@ setups:
       text: "**First time?** Softnet needs a one-time setup."
       link: /guide/quick-start
       linkText: Quick start
-  - name: Homebrew
-    sync: macos
-    lines:
-      - "$ brew install --cask rabinapps/tap/kinhin"
-      - "$ kinhin setup repair tart"
-      - "$ kinhin config init && kinhin auth set"
-      - "$ kinhin image prepare && kinhin start"
-      - "✓ fleet online"
-    note:
-      text: "**On Linux,** the formula rabinapps/tap/kinhin-cli installs the command line."
-      link: /guide/install#homebrew
-      linkText: Homebrew install
-  - name: npx
-    sync: macos
+  - name: Linux
+    methods:
+      - name: Homebrew
+        line: "$ brew install rabinapps/tap/kinhin-cli"
+      - name: npx
+        line: "$ npx kinhin"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+    open: npx
     lines:
       - "$ npx kinhin"
-      - "$ kinhin setup repair tart"
-      - "$ kinhin config init && kinhin auth set"
-      - "$ kinhin image prepare && kinhin start"
-      - "✓ fleet online"
-    note:
-      text: "**Command line only?** Add --cli-only, or install with npm i -g @kinhin/cli."
-      link: /guide/install#npx-and-npm
-      linkText: npx and npm
-  - name: Linux
-    lines:
-      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
       - "$ kinhin config init && kinhin auth set"
       - "$ kinhin image prepare --docker"
       - "$ kinhin start"
       - "✓ fleet online"
     note:
-      text: "**First time?** Linux needs Docker and a few packages."
+      text: "**First time?** Linux needs Docker, Node.js and a few packages."
       link: /guide/install#linux
       linkText: Set it up on Linux
   # Nobody has run this one yet, so it shows no result.
   - name: WSL
+    methods:
+      - name: npx
+        line: "$ npx kinhin"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+    at: 3
+    open: npx
     lines:
       - "# PowerShell as administrator, then restart"
       - "> wsl --install"
       - "# In Ubuntu, with Docker running"
-      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+      - "$ npx kinhin"
       - "$ kinhin config init && kinhin auth set"
       - "$ kinhin image prepare --docker"
       - "$ kinhin start"

@@ -16,9 +16,9 @@ export interface Tab {
  * content never travels through a client component: this only toggles the `hidden` attribute of the `[data-which]` elements in the
  * closest `[data-tabs]`. With `remember`, the choice is kept in localStorage under that key.
  */
-export function TabList({ tabs, label, remember, group }: { tabs: Tab[]; label: string; remember?: string; group?: string }) {
+export function TabList({ tabs, label, remember, group, initial }: { tabs: Tab[]; label: string; remember?: string; group?: string; initial?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [which, setWhich] = useState(tabs[0].which)
+  const [which, setWhich] = useState(tabs.some((t) => t.which === initial) ? (initial as string) : tabs[0].which)
 
   useEffect(() => {
     try {
@@ -31,8 +31,10 @@ export function TabList({ tabs, label, remember, group }: { tabs: Tab[]; label: 
   }, [])
 
   useEffect(() => {
-    ref.current?.closest('[data-tabs]')?.querySelectorAll<HTMLElement>('[data-which]').forEach((p) => {
-      p.hidden = p.dataset.which !== which
+    const box = ref.current?.closest('[data-tabs]')
+    // Only this list's own panels: a list nested inside a panel switches its own.
+    box?.querySelectorAll<HTMLElement>('[data-which]').forEach((p) => {
+      if (p.closest('[data-tabs]') === box) p.hidden = p.dataset.which !== which
     })
   }, [which])
 
