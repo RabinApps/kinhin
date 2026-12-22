@@ -107,6 +107,18 @@ For agents that shell out instead of speaking MCP:
 | `kinhin image list --json [--runtime <name>]` | Installed images per runtime: name, role, size, last used, who uses them |
 | `kinhin heal --json` | The healing journal: `pending` fixes, `surfaced` problems and every event, newest first ([fields](healing.md#the-json-document)) |
 
+## Run one-off commands in a sandbox
+
+An agent can hand an untrusted command to a [task](tasks.md) instead of running it on your Mac: `task add` defines it,
+`task run NAME --json` runs it once and prints the run record (`status`, `exitCode`, `artifacts`), and `task logs NAME --json`
+returns its output. Without the daemon the record is the result; with it, `task run --json` only queues the run, so check
+`task history NAME --json` for the outcome. Two guides show the pattern:
+
+- [How to run AI coding agent commands in a sandbox](/how-to-run-ai-coding-agent-commands-in-a-sandbox)
+- [Let Claude Code run sandboxed one-off tasks on your Mac](/let-claude-code-run-sandboxed-one-off-tasks)
+
+Tasks are not an MCP tool: the agent calls the CLI from a shell.
+
 ## Safety rules for agents
 
 - **Never run `kinhin reset`.** There is no undo and no backup.
