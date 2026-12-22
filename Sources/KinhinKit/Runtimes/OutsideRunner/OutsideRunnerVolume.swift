@@ -21,6 +21,10 @@ struct OutsideRunnerVolume: Sendable {
         try String(contentsOfFile: "/proc/self/mountinfo", encoding: .utf8)
     }
 
+    /// How often `create` tries to make and mount the disk, and the pause between tries.
+    var attempts = 3
+    var retryDelay: Duration = .seconds(1)
+
     /// Less than this left on the disk is a full disk. APFS keeps about 34 MB to itself on a full one, at every size
     /// tried from 1 to 50 GB; ext4 made without reserved blocks keeps nothing.
     static let fullMargin: Int64 = 128 << 20

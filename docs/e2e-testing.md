@@ -1,7 +1,7 @@
 # End-to-end testing
 
 <!-- docs-sync:begin test-count-e2e -->
-`swift test` runs 7015 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+`swift test` runs 7034 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
 <!-- docs-sync:end test-count-e2e -->
 
 With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
@@ -53,7 +53,6 @@ are already set. Narrow the matrix with environment variables:
 | `KINHIN_E2E_GITHUB_TOKEN`, `KINHIN_E2E_GITHUB_REPO` | Turn on the GitHub lane against a **throwaway** repository                     |
 | `KINHIN_E2E_BUILDKITE_TOKEN`, `KINHIN_E2E_BUILDKITE_SCOPE` | Turn on the Buildkite lane against a **throwaway** organization; the scope is `org/cluster` and the cluster needs a `kinhin` queue (`KINHIN_E2E_BUILDKITE_REPO` overrides the placeholder repository the pipeline names) |
 | `KINHIN_E2E_BITBUCKET_TOKEN`, `KINHIN_E2E_BITBUCKET_SCOPE` | Turn on the Bitbucket lane against a **throwaway** repository with one commit; the scope is `workspace/repo`, the token a repository access token with `repository:write`, `pipeline`, `pipeline:write` and `runner:write` |
-| `KINHIN_E2E_LINUX_HOST_VM=<local Tart VM>`          | Turn on the [Linux host lane](#bitbucket-strict-on-a-linux-host): kinhin runs inside a clone of this VM, made by `scripts/e2e-linux-host-setup.sh provision` (`linux-host-e2e`). `KINHIN_E2E_LINUX_HOST_BIN`, `_KEY`, `_USER` and `_IMAGE` override the Linux kinhin, the SSH key, the VM's user and the step image |
 | `KINHIN_E2E_BITBUCKET_RUNNER_DIR` | For `BitbucketTartRunnerTests`: a folder with Atlassian's runner (`bin/start.sh`, `bin/runner.jar`) and a Java 25 JDK in `jdk` (`jdk/Contents/Home/bin/java`) |
 | `KINHIN_E2E_AZURE_TOKEN`, `_ORG`, `_PROJECT`, `_POOL` | Turn on the Azure DevOps lane against a **throwaway** project and its self-hosted pool (authorized for all pipelines); the PAT needs Agent Pools, Build and Code scopes. `KINHIN_E2E_AZURE_REPO` names another repository for the pipeline files, `KINHIN_E2E_AZURE_FLOOR=1` runs with `min_runners: 1` if the pool fails jobs fast when no agent matches |
 | `KINHIN_E2E_KEEP=1`                                 | Keep the sandbox directories (config, logs) of a failed run                    |
@@ -116,37 +115,6 @@ KINHIN_E2E_LOCAL=1 KINHIN_E2E_FORGE_HOST=172.17.0.1 KINHIN_E2E_FORGES=gitea KINH
 - Last run on an x86_64 Linux host: the two `Job lifecycle` tests passed. The two `Telemetry` tests failed on
   the `cicd_pipeline_result` checks, and the cause is not yet known. Treat that as an open item, not a
   pass.
-
-### Bitbucket strict on a Linux host
-
-`BitbucketStrictDockerTests` runs kinhin itself on a Linux host: a clone of an Ubuntu 24.04 Tart VM, driven from the
-Mac over SSH (`LinuxHostLane`). In the VM, Atlassian's runner stays in bubblewrap and each step gets a fresh Docker
-container. The suite runs on the Mac as usual; only kinhin, its runner and the steps are in the VM.
-
-Make the VM once, and again after a kinhin change that needs a new step image:
-
-```bash
-scripts/e2e-linux-host-setup.sh build       # a debug Linux kinhin of this checkout, built in Docker
-scripts/e2e-linux-host-setup.sh provision   # the base VM linux-host-e2e: Docker, bubblewrap, fuse2fs, the step image
-scripts/e2e-linux-host-setup.sh verify      # optional: boot a throwaway clone and probe what the lane needs
-```
-
-`provision` installs Docker Engine (Ubuntu's `docker.io`), bubblewrap, socat, fuse3 and fuse2fs, adds `user_allow_other`
-to `/etc/fuse.conf`, turns on lingering for the VM's user and loads the [bubblewrap AppArmor profile](tasks.md#sandboxed-runs-on-linux)
-when Ubuntu restricts user namespaces. It never turns that restriction off. `check` reports what is missing, and every
-command takes `--dry-run`.
-
-Then run the lane with the Bitbucket variables of the [hosted forges](e2e-hosted-forges.md) exported in the same shell:
-
-```bash
-KINHIN_E2E_LOCAL=1 KINHIN_E2E_FORGES=bitbucket KINHIN_E2E_LINUX_HOST_VM=linux-host-e2e \
-  scripts/e2e.sh --local -- --filter BitbucketStrictDockerTests
-```
-
-`scripts/e2e.sh` builds the Linux kinhin again first, and each lane copies it into its clone, so a code change needs no
-new VM. The token reaches kinhin in the VM on the SSH session's stdin and lives only in the daemon's environment. Each
-clone (`ke2e-lh-*`) is deleted when its test ends, and `scripts/e2e-sweep.sh` deletes one a killed run left. `--full`
-turns the lane on when `linux-host-e2e` exists. The trial switch `KINHIN_TRIAL_BITBUCKET_DOCKER=1` is set by the lane.
 
 ## The tiers
 
@@ -329,17 +297,6 @@ from `build` and `tmp`, FIFOs, device and setuid attempts, mount and user-namesp
 a step can see, and a tampered `/etc/zshenv` and `/etc/zsh/zshenv` in the next step. A third test checks that lane
 teardown removes the helper and sandbox.
 
-**`BitbucketStrictDockerTests`** (the same variables and `KINHIN_E2E_LINUX_HOST_VM`; **not run yet**): `isolation:
-strict` on a [Linux host](#bitbucket-strict-on-a-linux-host), with each step in a fresh Docker container. The ordinary test
-checks two steps in different containers, no runner in `ps`, strict capabilities, a closed gateway, none of the VM's
-ports or this Mac's reachable from the step (each one first opened from the VM itself), no host path or runner secret in
-the step, a failing step and recovery, and no container or network left. The hostile test leaves artifacts that link to
-`/proc/self/environ`, `/proc/self/mem` and a canary key in the VM user's `~/.ssh`, and none may arrive as a file; writes
-twice the step's disk (`docker.disk_gb`) into `build`, which must stop with "No space left" while the VM keeps its
-`reserve.disk_gb`; looks for the VM's sockets in the container; and leaves root-owned owner-only files in `cache` and
-`artifact`, which must be uploaded or removed, with no root-owned file left in the instance's folders and empty shares
-in the next step, a fresh container.
-
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
 Mac and runs each step in a Tart VM. The test tries three ways for a step to ask for it, without kinhin, and prints
@@ -449,7 +406,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry under `strict` on Apple container (2026-12-18) and on Tart macOS and Linux VMs (2026-12-20): run, passing. Docker, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. Linux steps under `strict` in Tart VMs (`BitbucketStrictLinuxTests`) and Apple containers (`BitbucketStrictContainerTests`): run, passing (2026-12-21). Steps in Docker on a Linux host under `strict` (`BitbucketStrictDockerTests`): written, **not run**. On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. Linux steps under `strict` in Tart VMs (`BitbucketStrictLinuxTests`) and Apple containers (`BitbucketStrictContainerTests`): run, passing (2026-12-21). On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). Lifecycle and telemetry under `strict` on Tart macOS and Linux VMs: run, passing (2026-12-20). A job on Docker under `shared`: run, passing (2026-12-21). The rest of the lane, Docker on a Linux host and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |

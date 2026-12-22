@@ -103,7 +103,8 @@ A runtime install you approve in
 - **Docker runners share one Linux kernel.** Under `strict` they drop all but a short list of capabilities and set `no-new-privileges`; under `shared` or `none` they keep Docker's defaults. `strict` refuses a pool that runs Docker inside the container, and the Docker runtime on macOS. For stronger isolation prefer Tart VMs.
 - **Gitea and Forgejo servers older than Gitea 1.24 or Forgejo 15 cannot limit a runner to one job**, so `strict`
   serves them only in a `strict` container, with the credential kept from the job, and starts no runner for them in a
-  Tart VM or on the host ([Isolation](isolation.md#how-strict-serves-an-old-gitea-or-forgejo-server)). The hiding rests
+  Tart VM or on the host ([Isolation](isolation.md#how-strict-serves-an-old-gitea-or-forgejo-server)). A server whose
+  release kinhin cannot read gets the same treatment until it can. The hiding rests
   on the container dropping `CAP_SYS_PTRACE`: a kernel bug that lets a job read a non-dumpable process would expose the
   credential, as would a job that escapes the container. Under `shared` or `none`, a job there can
   read its runner's credential and take other jobs with it, also after its instance is deleted: upgrade the server, or

@@ -39,16 +39,22 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
                 + "register")
     }
 
-    private static let oneJobReason =
-        "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+    /// Why the server may let a runner take more than one job: it said so, or kinhin could not read its release.
+    private static func oneJobReason(releaseUnread: Bool) -> String {
+        releaseUnread
+            ? "kinhin could not read this server's release (GET /api/v1/version), so it cannot tell whether the server "
+                + "limits a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+            : "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+    }
 
-    /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`), in a fleet
-    /// with no `strict` container, the only place kinhin hides the runner's credential from its job.
-    static var oneJobServer: StrictRefusal {
+    /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`), or one whose
+    /// release kinhin could not read, in a fleet with no `strict` container, the only place kinhin hides the runner's
+    /// credential from its job.
+    static func oneJobServer(releaseUnread: Bool = false) -> StrictRefusal {
         refusedForge(
-            "\(oneJobReason), and this fleet has no strict container (an Apple container pool, or Docker on a Linux "
-                + "host) to hide the runner's credential from its job in, so a job could read it and take other jobs, "
-                + "also after the instance is deleted",
+            "\(oneJobReason(releaseUnread: releaseUnread)), and this fleet has no strict container (an Apple container "
+                + "pool, or Docker on a Linux host) to hide the runner's credential from its job in, so a job could "
+                + "read it and take other jobs, also after the instance is deleted",
             remedy:
                 "Add an Apple container pool (or Docker on a Linux host), upgrade the server (Forgejo 11 LTS can go "
                 + "straight to 15 LTS), or set")
@@ -56,15 +62,15 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
 
     /// Such a server's `strict` jobs on a VM or the host, where the job can read the runner's credential. Its
     /// containers still serve it.
-    static func oneJobServerInVM(on runtime: RuntimeID) -> StrictRefusal {
+    static func oneJobServerInVM(on runtime: RuntimeID, releaseUnread: Bool = false) -> StrictRefusal {
         let reader =
             runtime == .host
             ? "a job on the host runs as its runner's user and can read it"
             : "a job in a VM can be root and read it"
         return StrictRefusal(
             reasons: [
-                "\(oneJobReason); kinhin hides the runner's credential from its job only in a strict container, and "
-                    + reader
+                "\(oneJobReason(releaseUnread: releaseUnread)); kinhin hides the runner's credential from its job "
+                    + "only in a strict container, and " + reader
             ],
             remedy: "Route its jobs to an Apple container (or Docker on a Linux host), upgrade the server (Forgejo 11 "
                 + "LTS can go straight to 15 LTS), or set isolation: shared to use this one (at the top level for an "
@@ -207,7 +213,7 @@ extension KinhinConfig {
             unenforced.contains($0.name) && strictForgeRefusal(account: $0.name, isMacOSHost: isMacOSHost) == nil
                 && FleetEngine.requiredMode(config: self, account: $0.name) == .strict
         }.flatMap { account -> [StrictRefusedEntry] in
-            guard containers else { return [.init(key: "accounts.\(account.name)", refusal: .oneJobServer)] }
+            guard containers else { return [.init(key: "accounts.\(account.name)", refusal: .oneJobServer())] }
             var entries: [StrictRefusedEntry] = []
             if tart {
                 entries.append(

@@ -204,6 +204,18 @@ kinhin toolchains detect --write --force  # overwrite an existing file
 kinhin toolchains detect --json           # machine-readable result only
 ```
 
+### Inspecting your repos
+
+`kinhin toolchains inspect` goes the other way: it reads every repo your `projects:` entries select, through the forge, and compares what each repo's files need with the toolchains it already declares. It lists the repos each account can see, keeps the ones a pattern selects (exact `owner/name` and `owner/*`), and reads each one's file tree and the few files the detector needs. Nothing is cloned or changed.
+
+```bash
+kinhin toolchains inspect                          # the summary and one line per repo
+kinhin toolchains inspect --project acme/api       # one repo: its dependencies, recommendations and missing tools
+kinhin toolchains inspect --ref main --json        # read each repo at a branch or tag, as JSON
+```
+
+A repo that cannot be read (no token for its account, a forge without a tree API, a tree too large to list in full) is shown as **not inspected** with the reason, never dropped. The Toolchains page shows the same results.
+
 **stdout carries the `.kinhin/config.yml` block**, so it pipes cleanly. The evidence table and anything kinhin couldn't map go
 to **stderr**. For a Node repo with a pnpm lockfile and TypeScript:
 

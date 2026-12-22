@@ -9,7 +9,7 @@ Short answers to common questions: [How many macOS VMs can run at once?](https:/
 ## The problem
 
 A self-hosted runner is built to do one thing at a time. Register a single runner with your CI platform
-and your Mac builds one job while every other job waits in the queue. Each platform draws the line a
+and your machine builds one job while every other job waits in the queue. Each platform draws the line a
 little differently, but none of them gives you concurrency for free:
 
 | Platform | How concurrency is limited | Source |
@@ -53,7 +53,9 @@ the instance deleted. Nothing carries over between jobs, and nothing sits idle w
   Bitbucket from one pool ([where each has run](forges.md#what-has-been-tested)).
 - **Concurrency without the VM ceiling.** `runners_per_vm` runs several runner processes inside one Tart VM,
   and Linux jobs run in containers, microVMs, or full Tart Linux VMs, so you are not held to two simultaneous jobs.
-- **Never overcommits your Mac.** The cap is computed from your cores, RAM, and free disk after reserving
+- **A Mac or a Linux machine.** On a Mac, jobs run in Tart VMs, Apple containers or Docker. On Linux, the CLI runs
+  them in Docker ([Linux](install.md#linux)).
+- **Never overcommits your machine.** The cap is computed from your cores, RAM, and free disk after reserving
   host headroom (see [How scaling works](scaling.md)).
 
 ## Isolation by default

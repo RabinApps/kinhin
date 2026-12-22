@@ -330,7 +330,8 @@ that token has not been run ([how it works](forges/buildkite.md#one-job-per-agen
 ### How strict serves an old Gitea or Forgejo server
 
 Gitea before 1.24 and Forgejo before 15 keep a runner's credential valid after its job, so under `strict` kinhin keeps
-that credential away from the job instead. This works only in a `strict` container: an Apple container pool, or Docker on
+that credential away from the job instead. A server whose release kinhin cannot read (`GET /api/v1/version` fails, or
+answers something kinhin does not recognise) is treated as one of these until a later check reads it. This works only in a `strict` container: an Apple container pool, or Docker on
 a Linux host. There the job is root but has no `CAP_SYS_PTRACE`, so it cannot read a process that has made itself
 non-dumpable:
 

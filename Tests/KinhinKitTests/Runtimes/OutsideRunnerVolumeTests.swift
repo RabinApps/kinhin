@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import XCTest
 
 @testable import KinhinKit
@@ -66,12 +67,12 @@ final class OutsideRunnerVolumeTests: XCTestCase {
         XCTAssertEqual(hdiutil.first, ["info", "-plist"], "an old disk is detached first")
         XCTAssertTrue(
             hdiutil.contains([
-                "create", "-quiet", "-size", "3008m", "-type", "SPARSE", "-fs", "APFS", "-volname",
+                "create", "-size", "3008m", "-type", "SPARSE", "-fs", "APFS", "-volname",
                 "kinhin-\(scratch.spec.id)", layout.image.path,
             ]), "\(hdiutil)")
         XCTAssertTrue(
             hdiutil.contains([
-                "attach", "-quiet", "-nobrowse", "-noautoopen", "-noverify", "-owners", "on", "-mountpoint",
+                "attach", "-nobrowse", "-noautoopen", "-noverify", "-owners", "on", "-mountpoint",
                 layout.volume.path, layout.image.path,
             ]), "\(hdiutil)")
         // With nothing mounted on it, the folder takes no writes.
@@ -85,14 +86,36 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             .init(whenContains: "info", .init(exitCode: 0, stdout: try info([]), stderr: "")),
             .init(whenContains: "create", .init(exitCode: 1, stdout: "", stderr: "hdiutil: create failed - no space")),
         ]
+        var volume = OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS)
+        volume.retryDelay = .zero
         do {
-            try await OutsideRunnerVolume(layout: layout, shell: shell, host: .macOS).create(limit: 1 << 30)
+            try await volume.create(limit: 1 << 30)
             XCTFail("created")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("making the runner's disk failed"), "\(error)")
             XCTAssertTrue(error.localizedDescription.contains("no space"), "\(error)")
         }
         XCTAssertFalse(shell.calls.contains { $0.contains("attach") })
+        XCTAssertEqual(shell.calls.filter { $0.contains("create") }.count, 3, "tried three times, then gave up")
+    }
+
+    /// hdiutil sometimes fails once on a busy Mac: the half-made disk is removed and the disk made again.
+    func testACreateThatFailsOnceIsTriedAgain() async throws {
+        let flaky = FailsOnce(failing: "create", shell: shell)
+        shell.scriptedResponses = [.init(whenContains: "info", .init(exitCode: 0, stdout: try info([]), stderr: ""))]
+        var volume = OutsideRunnerVolume(layout: layout, shell: flaky, host: .macOS)
+        volume.retryDelay = .zero
+        do {
+            try await volume.create(limit: 1 << 30)
+            XCTFail("a disk that is not there was taken for mounted")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("its disk was not mounted"), "\(error)")
+        }
+        let hdiutil = shell.calls.map { $0.dropFirst().first ?? "" }
+        XCTAssertEqual(hdiutil.filter { $0 == "create" }.count, 2, "\(hdiutil)")
+        XCTAssertEqual(hdiutil.filter { $0 == "attach" }.count, 1, "\(hdiutil)")
+        let failed = try XCTUnwrap(hdiutil.firstIndex(of: "create"))
+        XCTAssertEqual(hdiutil[failed + 1], "info", "the failed try is undone before the next")
     }
 
     /// A busy disk is forced off; one that stays attached all the same is an error, not a removal that went fine.
@@ -207,5 +230,28 @@ final class OutsideRunnerVolumeTests: XCTestCase {
         var info = stat()
         guard lstat(file.path, &info) == 0 else { throw POSIXError(.ENOENT) }
         return Int64(info.st_blocks) * 512
+    }
+}
+
+/// Answers the first call whose argv contains `failing` with exit 1, then hands every call to `shell`.
+private final class FailsOnce: ShellRunning {
+    private let failing: String
+    private let shell: FakeShell
+    private let failed = Mutex(false)
+
+    init(failing: String, shell: FakeShell) {
+        self.failing = failing
+        self.shell = shell
+    }
+
+    func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
+        let fail =
+            argv.contains(failing)
+            && failed.withLock { done in
+                defer { done = true }
+                return !done
+            }
+        let result = try await shell.run(argv, cwd: cwd, timeout: timeout)
+        return fail ? ShellResult(exitCode: 1, stdout: "", stderr: "hdiutil: create failed - Resource busy") : result
     }
 }

@@ -7,8 +7,9 @@ import Foundation
 /// reads them cannot fetch another. An older server ignores the flag and the credentials stay valid for good.
 /// `register` exits 0 either way and only logs it, so the script looks for that line and stops before any runner
 /// serves a job, except in a `strict` container, where the runner takes one job with its credential hidden
-/// (`RunnerBootstrap+GiteaCredential.swift`). The engine normally refuses such a server earlier on a VM or the host,
-/// from its release (`GiteaOneJobSupport`).
+/// (`RunnerBootstrap+GiteaCredential.swift`). The engine refuses such a server earlier on a VM or the host, from its
+/// release, and also one whose release it could not read (`FleetEngine.oneJobUnconfirmed`), so there this check is a
+/// second line.
 extension RunnerBootstrap {
     /// What the script writes to stderr when the server did not register the runner as ephemeral.
     static let oneJobRefusedNote =

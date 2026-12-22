@@ -189,6 +189,7 @@ struct KinhinCLI {
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
+            case "inspect": await ToolchainsInspectCommand.run(rest)
             case "helper": ToolchainsCommand.helper(rest)
             default: await ToolchainsCommand.run(args)
             }

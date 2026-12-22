@@ -57,6 +57,20 @@ const PAGES = [
   ["calculator.js", 'tablet("dark")', "dark", "Calculator / Tablet / dark", 768],
   ["calculator.js", 'mobile("dark")', "dark", "Calculator / Mobile / dark", 390],
   ["og.js", 'og("dark")', "dark", "Open Graph / dark", 1200],
+
+  ["community.js", 'communityDesktop("dark")', "dark", "Community / Desktop / dark", 1440],
+  ["community.js", 'communityTablet("dark")', "dark", "Community / Tablet / dark", 768],
+  ["community.js", 'communityMobile("dark")', "dark", "Community / Mobile / dark", 390],
+  ["community.js", 'communityDesktop("light")', "light", "Community / Desktop / light", 1440],
+  ["community.js", 'postEndDesktop("dark")', "dark", "Blog comments / Desktop / dark", 1440],
+  ["community.js", 'postEndTablet("dark")', "dark", "Blog comments / Tablet / dark", 768],
+  ["community.js", 'postEndMobile("dark")', "dark", "Blog comments / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("dark")', "dark", "Discussion / Desktop / dark", 1440],
+  ["community.js", 'discussionTablet("dark")', "dark", "Discussion / Tablet / dark", 768],
+  ["community.js", 'discussionMobile("dark")', "dark", "Discussion / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("light")', "light", "Discussion / Desktop / light", 1440],
+  ["community.js", 'contactDesktop("dark")', "dark", "Contact / Desktop / dark", 1440],
+  ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
 ];
 
 const filter = process.argv.slice(2);

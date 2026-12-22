@@ -196,6 +196,22 @@ On a Mac you need Apple Silicon, about 60 GB of free disk and an access token fo
 Apple `container` need macOS 26. The [Quick start](/guide/quick-start) goes from install to a running fleet, and the release
 is on [GitHub](https://github.com/RabinApps/kinhin/releases/tag/v0.0.1-beta-10).
 
+## What comes next
+
+Before v0.1.0: mixed fleets on one pool, a nightly end-to-end run on a dedicated Mac, and a release candidate with a long
+soak test ([beta roadmap](/guide/beta-roadmap)).
+
+After that, kinhin moves off Swift, which ties it to the Mac:
+
+- **A Rust core and CLI**, for speed: a faster `kinhin` command and daemon, and one engine for macOS, Linux and Windows.
+- **One Flutter app** for macOS, Linux and Windows, from one design.
+- **A small Swift helper** on the Mac, for the Keychain and other Apple-only APIs.
+
+You will not have to migrate. `config.yaml`, state, tokens and images keep working, the commands and their output stay
+the same, and the new engine arrives as an opt-in beta beside the current one. It is a plan: no Rust or Flutter code is in
+this release. The longer story of how kinhin got here and where it is going is
+[pinned in Announcements](https://github.com/RabinApps/kinhin/discussions/305).
+
 ## Where I need help
 
 1. **Upgrades.** Did anything get lost, or did the daemon fail to start?

@@ -37,6 +37,7 @@ on:
 #     with a policy for the team and the same service token, and store its AUD tag as PREVIEW_ACCESS_AUD.
 permissions:
   contents: read
+  discussions: read # /community and its thread pages read GitHub Discussions at build time (website/scripts/content/discussions.ts)
 
 concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || format('deploy-{0}', (github.ref_name == 'develop' || (github.event_name == 'workflow_dispatch' && inputs.target == 'dev')) && 'dev' || 'production') }}
@@ -267,6 +268,7 @@ jobs:
       started: ${{ steps.started.outputs.started }}
     permissions:
       contents: read
+      discussions: read # the build reads GitHub Discussions for /community
       pull-requests: write # the preview link is posted as a comment on the pull request
     steps:
       # Tells `cleanup` an approved preview that failed (keep the build, to run it again) from a rejected one (no step ran).

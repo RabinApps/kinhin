@@ -125,7 +125,7 @@ final class StrictRefusalTests: XCTestCase {
         XCTAssertTrue(config.hasStrictContainer(isMacOSHost: false), "Docker on a Linux host hides it too")
         XCTAssertEqual(
             config.strictOneJobRefusedEntries([account], isMacOSHost: true),
-            [.init(key: "accounts.\(account)", refusal: .oneJobServer)])
+            [.init(key: "accounts.\(account)", refusal: .oneJobServer())])
         XCTAssertEqual(config.strictOneJobRefusedEntries([], isMacOSHost: true), [])
         config.isolation = .shared
         XCTAssertEqual(config.strictOneJobRefusedEntries([account], isMacOSHost: true), [])

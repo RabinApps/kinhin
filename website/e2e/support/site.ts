@@ -29,6 +29,7 @@ export interface Manifest {
     install: string[]
     questions: { group: string; links: { text: string; href: string }[] }[]
   }
+  community: { threads: Record<string, { number: number; title: string; url: string }[]> | null }
 }
 
 export const manifest: Manifest = JSON.parse(readFileSync(path.join(root, '.generated/manifest.json'), 'utf8'))
