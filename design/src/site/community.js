@@ -1,6 +1,6 @@
 // The community page (/community) and a blog post's comments section. Desktop 1440, tablet 768 and mobile 390.
 // Both sit in the plain shell: one 880px column, centred. The community page has a card per GitHub Discussions category
-// (recent threads read at build time), the SupDesk link cards (ideas, private support), and the embedded General thread.
+// (recent threads read at build time), the help-desk link cards (ideas on SupDesk, private support on /contact), and the embedded General thread.
 const TOPICS = {
   announcements: { kicker: "ANNOUNCEMENTS", title: "Announcements", sub: "Releases and news from the team. Comment on any post.", rows: [["kinhin beta 6: strict isolation on Linux", "18"], ["What's next: forges, fleets and the Mac app", "9"]], links: ["All announcements  \u2192"] },
   qa: { kicker: "Q&A", title: "Questions", sub: "How do I\u2026? On macOS, Linux or WSL: ask, and mark the answer that worked.", rows: [["Runner stuck in \"waiting\" after a macOS update", "6"], ["Can one Mac serve two forges at once?", "3"], ["Sizing a VM for Xcode 17 builds", "8"]], links: ["All questions  \u2192", "Ask one  \u2192"] },
@@ -52,14 +52,6 @@ function thread(f, x, y, w, o = {}) {
   });
   return c;
 }
-// The site-wide chat button (SupDesk live chat, loaded on click): fixed bottom right of the viewport. Drawn on the first
-// screen of a frame (vh tall) since it does not scroll.
-function chatButton(f, W, vh) {
-  const narrow = W < 600, w = narrow ? 92 : 104, h = 44;
-  const b = frame(f, "Chat button", W - w - (narrow ? 16 : 24), vh - h - (narrow ? 16 : 24), w, h, { r: 22, fill: ACC() });
-  text(b, "Chat", 0, 12, { size: 15, weight: 500, color: "#04060B", w, align: "CENTER" });
-  return b;
-}
 function heading(f, s, sub, x, y, w) {
   text(f, s, x, y, { size: 28, weight: 700, ls: -2 });
   const t = text(f, sub, x, y + 40, { size: 15.5, color: K.mut, w, lh: 24 });
@@ -100,7 +92,6 @@ function communityAt(W, themeName, label) {
   y += heading(f, "General", "Say hello, or ask anything that doesn't fit above.", x0, y, col);
   thread(f, x0, y, col, { h: 310 });
   f.resize(W, y + 310 + 96);
-  chatButton(f, W, narrow ? 844 : 900);
   return f;
 }
 const communityDesktop = (t) => communityAt(1440, t, "Desktop");
@@ -158,37 +149,112 @@ function discussionAt(W, themeName, label) {
   y += 42 + sub.height + 24;
   thread(f, x0, y, col, { h: 310, count: "3 COMMENTS  \u00b7  6 REACTIONS" });
   f.resize(W, y + 310 + 96);
-  chatButton(f, W, narrow ? 844 : 900);
   return f;
 }
 const discussionDesktop = (t) => discussionAt(1440, t, "Desktop");
 const discussionTablet = (t) => discussionAt(768, t, "Tablet");
 const discussionMobile = (t) => discussionAt(390, t, "Mobile");
 
-// /contact: SupDesk's contact form, embedded. Drawn as a stand-in for its iframe, not a copy of its UI.
-function contactAt(W, themeName, label) {
-  const narrow = W < 600, col = Math.min(640, W - (narrow ? 40 : 80)), x0 = (W - Math.min(880, W - (narrow ? 40 : 80))) / 2;
-  const f = pageFrame(`Contact / ${label} / ${themeName}`, W, 1400, { gridH: 900 });
+// /contact: our own form. It posts to the site's Worker (/api/contact), which checks Cloudflare Turnstile and sends the
+// message to SupDesk's API. Name and subject are optional; the Turnstile widget (300 x 65, Cloudflare's own UI, drawn as a
+// stand-in) sits above Send, which stays disabled until the check passes.
+const CONTACT_LEDE = "A private question about your fleet or your account. We reply by email. A question others could use is better asked in Q&A.";
+function contactField(c, label, x, fy, w, fh, o = {}) {
+  text(c, label, x, fy, { size: 14, weight: 500 });
+  if (o.hint) mono(c, o.hint, x + w - o.hint.length * 7.4, fy + 2, { size: 12, color: K.dim });
+  const box = frame(c, label + " field", x, fy + 26, w, fh, { r: 8, fill: P(K.bg), stroke: o.error ? ACC() : BORDER() });
+  if (o.value) text(box, o.value, 14, 11, { size: 15, color: K.tx, w: w - 28, lh: 22 });
+  else if (o.placeholder) text(box, o.placeholder, 14, 11, { size: 15, color: K.dim, w: w - 28 });
+  let ny = fy + 26 + fh;
+  if (o.error) { const e = text(c, o.error, x, ny + 8, { size: 13.5, color: K.err, w }); ny += 8 + e.height; }
+  return ny + 20;
+}
+function turnstileSlot(c, x, y, o = {}) {
+  const t = frame(c, "Turnstile widget", x, y, 300, 65, { r: 4, fill: P(K.panel, K.pa * 2), stroke: BORDER() });
+  const box = frame(t, "Check", 16, 20, 24, 24, { r: 4, fill: o.passed ? ACC() : P(K.bg), stroke: BORDER() });
+  if (o.passed) text(box, "\u2713", 0, 2, { size: 15, weight: 700, color: "#04060B", w: 24, align: "CENTER" });
+  text(t, o.passed ? "Success!" : "Verify you are human", 52, 22, { size: 14, color: K.tx });
+  mono(t, "CLOUDFLARE", 200, 25, { size: 12, color: K.mut, weight: 500 });
+  return t;
+}
+// The form in one state: idle (empty), filled (check passed, ready), sending, fieldError, sendError.
+function contactForm(f, x, y, col, narrow, state = "idle") {
+  const c = panel(f, `Contact form / ${state}`, x, y, col, 700, { r: 12 });
+  const fw = col - 48, filled = state !== "idle";
+  const v = (s) => (filled ? s : undefined);
+  let fy = 24;
+  if (narrow) {
+    fy = contactField(c, "Name", 24, fy, fw, 44, { hint: "OPTIONAL", value: v("Mira Okafor") });
+    fy = contactField(c, "Email", 24, fy, fw, 44, { value: state === "fieldError" ? "mira@" : v("mira@example.com"), error: state === "fieldError" ? "Enter an email address we can reply to." : undefined });
+  } else {
+    const hw = (fw - 16) / 2;
+    contactField(c, "Name", 24, fy, hw, 44, { hint: "OPTIONAL", value: v("Mira Okafor") });
+    fy = contactField(c, "Email", 24 + hw + 16, fy, hw, 44, { value: state === "fieldError" ? "mira@" : v("mira@example.com"), error: state === "fieldError" ? "Enter an email address we can reply to." : undefined });
+  }
+  fy = contactField(c, "Subject", 24, fy, fw, 44, { hint: "OPTIONAL", value: v("Moving my license to a new Mac") });
+  fy = contactField(c, "Message", 24, fy, fw, 168, { hint: filled ? "142 / 5000" : "0 / 5000", value: v("I replaced my mini with a Studio. How do I move the license over, and do I need to deregister the old machine first?") });
+  // The honeypot field is in the code but hidden from people and screen readers: it is not drawn.
+  turnstileSlot(c, 24, fy, { passed: filled });
+  fy += 65 + 24;
+  if (state === "sendError") {
+    const n = frame(c, "Send error", 24, fy, fw, 10, { r: 8, fill: P(K.a1, 0.1), stroke: P(K.a1, 0.4) });
+    const t = text(n, "We couldn't send your message. Nothing was lost: try again in a minute, or open an issue if it keeps failing.", 16, 12, { size: 14, color: K.tx, w: fw - 32, lh: 21 });
+    n.resize(fw, t.height + 24);
+    fy += t.height + 24 + 20;
+  }
+  const label = state === "sending" ? "Sending\u2026" : "Send message";
+  // Disabled until the check passes: drawn as the secondary button, not a faded primary one (it keeps its contrast).
+  button(c, label, 24, fy, { primary: state !== "idle", w: narrow ? fw : 170, h: 44 });
+  fy += 44;
+  c.resize(col, fy + 28);
+  return c;
+}
+function contactSent(f, x, y, col) {
+  const c = panel(f, "Contact form / sent", x, y, col, 200, { r: 12 });
+  mono(c, "SENT", 24, 24, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(c, "Thanks, we have your message.", 24, 50, { size: 24, weight: 700, ls: -2, w: col - 48 });
+  const t = text(c, "We'll reply to mira@example.com. If you don't see it, check your spam folder.", 24, 88, { size: 15, color: K.mut, lh: 23, w: col - 48 });
+  mono(c, "Send another message  \u2192", 24, 88 + t.height + 20, { size: 13, color: K.a1, weight: 500 });
+  c.resize(col, 88 + t.height + 60);
+  return c;
+}
+function contactHead(f, W, narrow, x0, col) {
   nav(f, W, { active: 5 });
   let y = narrow ? 100 : 124;
   mono(f, "// CONTACT", x0, y, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   const h = text(f, "Contact kinhin.", x0, y + 28, { size: narrow ? 38 : 52, weight: 700, ls: -3.5, w: col, lh: narrow ? 44 : 58 });
   y += 28 + h.height + 16;
-  const s = text(f, "A private question about your fleet or your account. We reply by email. A question others could use is better asked in Q&A.", x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
-  y += s.height + 36;
-  const c = panel(f, "Contact form (SupDesk)", x0, y, col, 520, { r: 12 });
-  const field = (label, fy, fh) => {
-    text(c, label, 24, fy, { size: 14, weight: 500 });
-    frame(c, label + " field", 24, fy + 26, col - 48, fh, { r: 8, fill: P(K.bg2), stroke: BORDER() });
-    return fy + 26 + fh + 22;
-  };
-  let fy = field("Name", 24, 42);
-  fy = field("Email", fy, 42);
-  fy = field("Message", fy, 150);
-  button(c, "Send message", 24, fy, { primary: true, w: narrow ? col - 48 : 170, h: 44 });
-  f.resize(W, y + 520 + 96);
-  chatButton(f, W, narrow ? 844 : 900);
+  const s = text(f, CONTACT_LEDE, x0, y, { size: narrow ? 16 : 18, color: K.mut, lh: narrow ? 25 : 28, w: col });
+  return y + s.height + 36;
+}
+function contactAt(W, themeName, label) {
+  const narrow = W < 600, col = Math.min(640, W - (narrow ? 40 : 80)), x0 = (W - Math.min(880, W - (narrow ? 40 : 80))) / 2;
+  const f = pageFrame(`Contact / ${label} / ${themeName}`, W, 1600, { gridH: 900 });
+  const y = contactHead(f, W, narrow, x0, col);
+  const c = contactForm(f, x0, y, col, narrow, "idle");
+  f.resize(W, y + c.height + 96);
+  return f;
+}
+// Every state of the form side by side (desktop column width): ready, sending, a field error, a send error, sent, and a
+// field error at phone width. Idle (empty, Send dimmed until the check passes) is the page frames above.
+function contactStates(themeName) {
+  const W = 1440, col = 640, gap = 40;
+  const f = pageFrame(`Contact / States / ${themeName}`, W * 2, 2000, { gridH: 900 });
+  const states = [["Ready: the check passed, Send is enabled", "filled"], ["Sending", "sending"], ["Field error, from the browser or the server", "fieldError"], ["Send error: the form keeps what was typed", "sendError"]];
+  let maxH = 0;
+  states.forEach(([cap, st], i) => {
+    const x = 80 + i * (col + gap);
+    mono(f, cap.toUpperCase(), x, 60, { size: 12, color: K.dim, weight: 500, ls: 6, w: col });
+    maxH = Math.max(maxH, contactForm(f, x, 96, col, false, st).height);
+  });
+  const sy = 96 + maxH + 80;
+  mono(f, "SENT: REPLACES THE FORM, ANNOUNCED TO SCREEN READERS", 80, sy, { size: 12, color: K.dim, weight: 500, ls: 6 });
+  contactSent(f, 80, sy + 36, col);
+  mono(f, "A FIELD ERROR ON A PHONE", 80 + col + gap, sy, { size: 12, color: K.dim, weight: 500, ls: 6 });
+  const ph = contactForm(f, 80 + col + gap, sy + 36, 350, true, "fieldError");
+  f.resize(80 + 4 * col + 3 * gap + 80, sy + 36 + ph.height + 80);
   return f;
 }
 const contactDesktop = (t) => contactAt(1440, t, "Desktop");
+const contactTablet = (t) => contactAt(768, t, "Tablet");
 const contactMobile = (t) => contactAt(390, t, "Mobile");

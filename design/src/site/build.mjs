@@ -70,7 +70,10 @@ const PAGES = [
   ["community.js", 'discussionMobile("dark")', "dark", "Discussion / Mobile / dark", 390],
   ["community.js", 'discussionDesktop("light")', "light", "Discussion / Desktop / light", 1440],
   ["community.js", 'contactDesktop("dark")', "dark", "Contact / Desktop / dark", 1440],
+  ["community.js", 'contactTablet("dark")', "dark", "Contact / Tablet / dark", 768],
   ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
+  ["community.js", 'contactDesktop("light")', "light", "Contact / Desktop / light", 1440],
+  ["community.js", 'contactStates("dark")', "dark", "Contact / States / dark", 2880],
 ];
 
 const filter = process.argv.slice(2);
