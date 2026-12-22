@@ -46,3 +46,15 @@ export function removedSnapshotRedirect(pathname: string, versions: readonly str
  * has already resolved `..` and backslashes.
  */
 export const isPlatformPath = (pathname: string): boolean => /^\/cdn-cgi(\/|$)/i.test(pathname)
+
+/** A blog post's route (`blog/…`, no leading slash), not the blog index. */
+export const isBlogPost = (route: string): boolean => /^blog\/./.test(route.replace(/\/+$/, ''))
+
+/** /community and its thread pages (/community/<number>): app pages with no markdown copy. */
+export const isCommunityPage = (pathname: string): boolean => /^\/community(\/\d+)?$/.test(pathname.replace(/\/+$/, ''))
+
+/** Pages that embed a GitHub Discussions thread with giscus: /community, its thread pages and each blog post (src/components/Giscus.tsx). */
+export const embedsGiscus = (pathname: string): boolean => {
+  const p = pathname.replace(/\/+$/, '')
+  return isCommunityPage(p) || isBlogPost(p.replace(/^\//, ''))
+}

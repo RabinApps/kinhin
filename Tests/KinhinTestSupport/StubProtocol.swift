@@ -45,9 +45,21 @@ final class StubProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
+        answered.withLock { $0 = true }
     }
 
-    override func stopLoading() {}
+    /// Set once the stub has answered, which it does before `startLoading` returns.
+    private let answered = Mutex(false)
+
+    override func stopLoading() {
+        // On Linux, `URLSessionTask.cancel()` calls this and then the client's `didFailWithError`, even for a task that
+        // has already finished and left its session: that call ended the test process, or left a request waiting for
+        // good. A stub that has answered drops its client, so the late failure goes nowhere; one that has not keeps it,
+        // and the cancel still ends the request.
+        #if canImport(FoundationNetworking)
+            if answered.withLock({ $0 }) { client = nil }
+        #endif
+    }
 }
 
 /// The handler signature `StubProtocol.handler` accepts. Marked `@Sendable`

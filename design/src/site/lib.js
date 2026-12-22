@@ -164,10 +164,11 @@ function nav(parent, w, o = {}) {
   line(f, 0, h - 1, w, 1, BORDER(), "border");
   const px = w < 600 ? 20 : 40;
   logoMark(f, px - 6, 18, 32); text(f, "kinhin", px + 30, 21, { size: 19, weight: 700, ls: -2 });
-  if (w >= 600) {
+  if (w >= 900) { // the site folds its links into the menu below 900px
     chip(f, "BETA", px + 112, 21, { color: K.a2 });
-    const step = w < 900 ? 64 : 72; // keeps room for Search beside the four links at tablet width
-    ["Guide", "Blog", "Docs", "Calculator"].forEach((s, i) => mono(f, s, px + 196 + i * step, 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
+    // Six links fit beside the buttons only above 1180px; below that the site folds them into the menu.
+    if (w > 1180) ["Guide", "Blog", "Docs", "Calculator", "Community", "Contact"].forEach((s, i) => mono(f, s, px + 196 + [0, 72, 144, 216, 326, 426][i], 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
+    else { rect(f, w - px - 232, 28, 22, 2, { fill: P(K.tx) }); rect(f, w - px - 232, 38, 22, 2, { fill: P(K.tx) }); }
     if (w >= 900) { // the stars button drops out below 900 so the links never collide with the buttons
       const su = frame(f, "Support", w - px - 310, 16, 100, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
       text(su, "♥", 74, 8, { size: 14, color: K.a1 }); mono(su, "Support", 14, 10, { size: 13, color: K.mut });
