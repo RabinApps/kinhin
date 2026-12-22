@@ -109,13 +109,14 @@ For agents that shell out instead of speaking MCP:
 
 ## Run one-off commands in a sandbox
 
-An agent can hand an untrusted command to a [task](tasks.md) instead of running it on your Mac: `task add` defines it,
+An agent can hand an untrusted command to a [task](tasks.md) instead of running it on your machine: `task add` defines it,
 `task run NAME --json` runs it once and prints the run record (`status`, `exitCode`, `artifacts`), and `task logs NAME --json`
 returns its output. Without the daemon the record is the result; with it, `task run --json` only queues the run, so check
-`task history NAME --json` for the outcome. Two guides show the pattern:
+`task history NAME --json` for the outcome. On a Mac a task runs in a VM or a sandbox; on a Linux host it runs in Docker or
+the bubblewrap sandbox, because there are no VMs. Two guides show the pattern, one for each platform:
 
 - [How to run AI coding agent commands in a sandbox](/how-to-run-ai-coding-agent-commands-in-a-sandbox)
-- [Let Claude Code run sandboxed one-off tasks on your Mac](/let-claude-code-run-sandboxed-one-off-tasks)
+- [Let Claude Code run sandboxed one-off tasks on macOS or Linux](/let-claude-code-run-sandboxed-one-off-tasks)
 
 Tasks are not an MCP tool: the agent calls the CLI from a shell.
 

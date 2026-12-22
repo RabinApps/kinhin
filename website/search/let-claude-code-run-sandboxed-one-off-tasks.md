@@ -1,18 +1,18 @@
 ---
-title: Let Claude Code run sandboxed one-off tasks on your Mac
-description: Tell Claude Code to run untrusted installs, tests and fetches through kinhin task run, in a VM or sandbox, instead of on your Mac. A CLAUDE.md snippet and a worked example.
+title: Let Claude Code run sandboxed one-off tasks on macOS or Linux
+description: Tell Claude Code to run untrusted installs, tests and fetches through kinhin task run, in a VM, container or sandbox, on a Mac or a Linux host. A CLAUDE.md snippet and worked examples.
 head:
   - - link
     - rel: canonical
       href: https://kinhin.dev/let-claude-code-run-sandboxed-one-off-tasks.html
 ---
 
-# Let Claude Code run sandboxed one-off tasks on your Mac
+# Let Claude Code run sandboxed one-off tasks on macOS or Linux
 
 Claude Code runs shell commands through its Bash tool, with your user's permissions. Most of the time that is what you
 want. For a command you do not trust, such as an install script from a repository you just cloned, a test run against
-code the agent wrote, or a fetch from an unknown host, you want a boundary. kinhin tasks give Claude Code one: each
-command runs once in a fresh VM or a macOS sandbox user, and Claude Code reads the result back.
+code the agent wrote, or a fetch from an unknown host, you want a boundary. kinhin tasks give Claude Code one: each command
+runs once in an isolated place, and Claude Code reads the result back.
 
 ## Set the rule once in CLAUDE.md
 
@@ -23,20 +23,21 @@ first:
 ## Running untrusted commands
 
 - For an install script, a test run on code you have not read, or a network fetch, do not run it directly.
-  Run it as a kinhin task: `kinhin task add NAME --run '...' --runtime sandboxed --network HOST`, then
-  `kinhin task run NAME --json`, then `kinhin task logs NAME --json`.
+  Run it as a kinhin task, then `kinhin task run NAME --json`, then `kinhin task logs NAME --json`.
+  - On macOS: `kinhin task add NAME --run '...' --runtime sandboxed --network HOST`
+  - On Linux: `kinhin task add NAME --run '...' --runtime docker`
 - `kinhin task add` writes to `config.yaml`. Ask before adding a task.
 - Never use `--isolation none`, and never pass `--secret` or `--env-secret` values into a task without asking.
 - Read the run record's `status` and `exitCode` before you report a result.
 ```
 
 The rule keeps two decisions with you: whether a command is run at all, and whether a task is added to the config. The
-agent only does the work inside the sandbox.
+agent only does the work inside the isolated runtime.
 
 ## A worked example
 
-You ask Claude Code to check whether a new library's tests pass before you add it. It runs the check as a task, not on
-your Mac:
+You ask Claude Code to check whether a new library's tests pass before you add it. It runs the check as a task, not
+directly on your machine. On a Mac:
 
 ```bash
 kinhin task add check-lib --run 'git clone --depth 1 https://github.com/example/lib repo && cd repo && npm ci && npm test' \
@@ -45,30 +46,46 @@ kinhin task run check-lib --json
 kinhin task logs check-lib --json
 ```
 
-If the daemon is running, the first call only queues the run, so Claude Code waits for the outcome by checking
+On a Linux host, the same check runs in a Docker container. Docker cannot hold the task to a host list, so the `--network`
+flags are left out:
+
+```bash
+kinhin task add check-lib --run 'git clone --depth 1 https://github.com/example/lib repo && cd repo && npm ci && npm test' \
+  --runtime docker
+kinhin task run check-lib --json
+kinhin task logs check-lib --json
+```
+
+If the daemon is running, the first `task run` call only queues the run, so Claude Code waits for the outcome by checking
 `kinhin task history check-lib --json`. Without the daemon, the run record printed by `task run --json` already holds the
 result.
 
-## Set up the sandbox once
+## Set up the isolation once
 
-The sandbox runs each task as one of a pool of hidden macOS users. You create them once, with administrator rights:
+Each platform needs a one-time setup, and Claude Code cannot do it for you, because it needs administrator rights.
 
-```bash
-sudo "$(command -v kinhin)" sandbox setup
-```
+- **On a Mac**, the sandbox runs each task as one of a pool of hidden macOS users. Create them once:
 
-Claude Code cannot run this step for you: it needs your password. Run it yourself, then start the session.
+  ```bash
+  sudo "$(command -v kinhin)" sandbox setup
+  ```
 
-## Choose the strongest tier the command needs
+- **On a Linux host**, Docker is the simplest choice. For the bubblewrap sandbox, install bubblewrap, socat, ripgrep and
+  Node.js 22.12 or later. Ubuntu 23.10 and later also need an AppArmor profile. The
+  [tasks guide](/guide/tasks#sandboxed-runs-on-linux) has the exact commands, and `kinhin doctor` lists what is missing.
 
-| If the command | Use | Why |
-| -------------- | --- | --- |
-| installs packages, runs code it did not write, or builds a stranger's repository | the default VM (no `--runtime`) | a fresh VM is deleted after the run, with none of your files or Keychain in it |
-| runs a quick, known check against a few hosts | `--runtime sandboxed --network HOST` | faster, and limited to the hosts you list, but it shares your Mac's kernel |
-| needs your files or your Keychain | do not sandbox it: ask first | a task cannot see your home folder, so a task is the wrong tool |
+Run the setup yourself, then start the session.
 
-Hosts listed with `--network` are the only ones the sandbox reaches. A VM reaches the public internet and nothing on your
-local network.
+## Choose the strongest option the command needs
+
+| If the command | On a Mac | On a Linux host | Why |
+| -------------- | -------- | --------------- | --- |
+| installs packages, runs code it did not write, or builds a stranger's repository | the default VM (no `--runtime`) | `--runtime docker` | a Mac VM is deleted after the run and has none of your files; a Docker container has no host folder, but shares the host's kernel |
+| runs a quick, known check against a few hosts | `--runtime sandboxed --network HOST` | `--runtime sandboxed --isolation shared --network HOST` | reaches only the hosts you list; the Linux sandbox runs as your user |
+| needs your files or your credentials | do not sandbox it: ask first | do not sandbox it: ask first | a task cannot see your home folder, so routing it through a task is the wrong fix |
+
+On a Mac, hosts listed with `--network` are the only ones the sandbox reaches, and a VM reaches the public internet but
+not your local network. On Linux, Docker reaches any public IPv4 address, and the sandbox reaches only the listed hosts.
 
 ## What to check before you trust the result
 
