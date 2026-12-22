@@ -71,6 +71,14 @@ const PAGES = [
   ["community.js", 'discussionDesktop("light")', "light", "Discussion / Desktop / light", 1440],
   ["community.js", 'contactDesktop("dark")', "dark", "Contact / Desktop / dark", 1440],
   ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
+  ["community.js", 'categoryDesktop("dark")', "dark", "Category / Desktop / dark", 1440],
+  ["community.js", 'categoryMobile("dark")', "dark", "Category / Mobile / dark", 390],
+  ["community.js", 'categoryDesktop("light")', "light", "Category / Desktop / light", 1440],
+  ["community.js", 'newThreadDesktop("dark", "signed out")', "dark", "New thread / Desktop / signed out / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "form")', "dark", "New thread / Desktop / form / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "posted")', "dark", "New thread / Desktop / posted / dark", 1440],
+  ["community.js", 'newThreadMobile("dark", "form")', "dark", "New thread / Mobile / form / dark", 390],
+  ["community.js", 'newThreadDesktop("light", "form")', "light", "New thread / Desktop / form / light", 1440],
 ];
 
 const filter = process.argv.slice(2);
