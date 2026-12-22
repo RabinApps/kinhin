@@ -1,6 +1,7 @@
 /**
- * The community settings: GitHub Discussions (giscus) and SupDesk. Kept apart from site.config.ts, which the header and
- * sidebar import into every page's JavaScript; only the community pages, blog comments and the Chat button need these.
+ * The community settings: GitHub Discussions (giscus), the SupDesk feedback board and the contact form. Kept apart from
+ * site.config.ts, which the header and sidebar import into every page's JavaScript; only the community pages, blog comments
+ * and /contact need these.
  */
 import { repoURL } from './site.config.ts'
 
@@ -10,10 +11,9 @@ import { repoURL } from './site.config.ts'
  * of each category, read at build time (scripts/content/discussions.ts). The IDs come from giscus.app once the giscus app is installed
  * on the repo. While `repoId` is empty, pages show a plain link to Discussions instead of the embed.
  *
- * Feature ideas and private support live in SupDesk (https://supdesk.app): /community links to its feedback board, /contact
- * embeds its contact form, and every page has a Chat button for its live chat. Each SupDesk script loads only when the
- * reader asks (the chat on click, the form on /contact), so a page load still makes no third-party call. An empty URL hides
- * that card.
+ * Feature ideas and private support live in SupDesk (https://supdesk.app). /community links to its feedback board. /contact is
+ * our own form: its server action (src/app/contact/actions.ts) runs in the site's Worker, checks Cloudflare Turnstile and sends the
+ * message to SupDesk's API, so the reader's browser never talks to SupDesk. An empty URL hides that card.
  */
 export interface DiscussionCategory {
   /** The category's node ID (DIC_…), from giscus.app. */
@@ -46,12 +46,16 @@ export const community = {
   } satisfies Record<string, DiscussionCategory>,
   /** Bug reports: the issue chooser, not Discussions. */
   issuesURL: `${repoURL}/issues/new/choose`,
-  /** kinhin's SupDesk portal: chat.js and embed.js are served from it (src/components/SupportChat.tsx, src/app/contact). */
-  supdesk: 'https://kinhin.supdesk.app',
   /** The SupDesk feedback board (ideas, votes, roadmap). */
   feedbackURL: 'https://kinhin.supdesk.app/feedback',
-  /** Private support: the contact form, embedded on /contact. */
+  /** Private support: the contact form on /contact. */
   supportURL: '/contact',
+  /**
+   * The Cloudflare Turnstile widget on /contact (public; its secret is the Worker's TURNSTILE_SECRET_KEY). One widget serves
+   * kinhin.dev, dev.kinhin.dev and the pull-request previews on workers.dev. CI sets it from the repository variable
+   * TURNSTILE_SITE_KEY (.github/workflows/docs.yml). Unset (local builds, e2e) it is Cloudflare's always-pass test key.
+   */
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA',
 }
 export type CategoryKey = keyof typeof community.categories
 export const categoryURL = (c: DiscussionCategory) => `${community.discussionsURL}/categories/${c.slug}`

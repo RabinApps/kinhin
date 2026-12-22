@@ -1,5 +1,6 @@
 import { desktopOnly, expect, test } from './support/fixtures'
 import { manifest, pages, urlOf } from './support/site'
+import { failContactAction, stubTurnstile } from './support/turnstile'
 
 desktopOnly(test)
 
@@ -59,16 +60,41 @@ test.describe('the community page', () => {
     expect(problems, problems.join('\n')).toEqual([])
   })
 
-  test('/contact renders with the SupDesk contact form box', async ({ page, problems }) => {
-    // SupDesk is stubbed: CI has no network, and the page only has to place the form's script.
-    await page.route('https://kinhin.supdesk.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+  test('/contact: Send waits for the human check, and a failed send keeps what was typed', async ({ page, problems }) => {
+    const hits = await stubTurnstile(page)
+    await failContactAction(page)
     const res = await page.goto('/contact')
     expect(res?.status()).toBe(200)
     await expect(page).toHaveTitle('Contact · kinhin')
     await expect(page.locator('h1')).toHaveText('Contact kinhin.')
-    await expect(page.locator('.contact-form script[src="https://kinhin.supdesk.app/embed.js"]')).toHaveAttribute('data-supdesk', 'contact')
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact')
-    expect(problems, problems.join('\n')).toEqual([])
+    expect(hits[0]).toBe('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit')
+
+    const send = page.getByRole('button', { name: 'Send message' })
+    await expect(page.locator('.turnstile-stub')).toHaveText('Success!')
+    await expect(send).toBeEnabled()
+    await page.getByLabel('Email').fill('mira@example.com')
+    await page.getByLabel('Message').fill('How do I move my license to a new Mac?')
+    await expect(page.getByText('38 / 5000')).toBeVisible()
+    await send.click()
+    await expect(page.locator('.contact-alert')).toContainText("We couldn't send your message.")
+    await expect(page.locator('.contact-alert').getByRole('link', { name: 'Open an issue' })).toHaveAttribute('href', /\/issues\/new\/choose$/)
+    await expect(page.getByLabel('Message')).toHaveValue('How do I move my license to a new Mac?')
+    // The server error is the stubbed action's; anything else is a real problem.
+    expect(problems.filter((p) => !/500|Internal Server Error/.test(p)), problems.join('\n')).toEqual([])
+  })
+
+  test('/contact: the browser checks the fields before anything is sent', async ({ page }) => {
+    await stubTurnstile(page)
+    await failContactAction(page)
+    let posted = false
+    page.on('request', (r) => { if (r.method() === 'POST') posted = true })
+    await page.goto('/contact')
+    await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled()
+    await page.getByLabel('Email').fill('mira@')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    expect(await page.getByLabel('Email').evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false)
+    expect(posted).toBe(false)
   })
 
   test('a thread the build read has its own page, linked from its card', async ({ page, problems }) => {

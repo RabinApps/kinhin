@@ -35,6 +35,8 @@ on:
 #     waits for that approval. Each pull request gets a version alias pr-<number>-kinhin-site.<subdomain>.workers.dev (no custom
 #     domain), behind Cloudflare Access: create one Access application for *-kinhin-site.<subdomain>.workers.dev
 #     with a policy for the team and the same service token, and store its AUD tag as PREVIEW_ACCESS_AUD.
+#   * The contact form: the repository variable TURNSTILE_SITE_KEY, and the Worker secrets SUPDESK_API_KEY and
+#     TURNSTILE_SECRET_KEY on each Worker. See "The contact form" in CONTRIBUTING.md.
 permissions:
   contents: read
   discussions: read # /community and its thread pages read GitHub Discussions at build time (website/scripts/content/discussions.ts)
@@ -159,6 +161,8 @@ jobs:
           # A pull request's build is the one its preview serves, so it shows the blog posts that are not published
           # yet, marked as such. A build that is deployed to dev or production does not.
           BLOG_DRAFTS: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          # The contact form's Turnstile widget (public). Unset, the form uses Cloudflare's test key and can't send.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: scripts/build-site.sh
 
       - name: Check the Worker size and the JavaScript budgets

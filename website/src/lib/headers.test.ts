@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { giscusCSP, headersFor, pageCSP, securityHeaders, withSecurityHeaders } from './headers.ts'
+import { contactCSP, giscusCSP, headersFor, pageCSP, securityHeaders, withSecurityHeaders } from './headers.ts'
 
 /** The `/*` block of public/_headers as { lowercase name: value }. */
 function staticHeaders(): Record<string, string> {
@@ -42,24 +42,29 @@ test('a response gets every security header it lacks and keeps its own', async (
 test('giscus is allowed on /community, its thread pages, /community/new and blog posts only', () => {
   for (const p of ['/community', '/community/', '/community/300', '/community/300/', '/community/new', '/blog/beta-6', '/blog/beta-6/']) {
     const csp = headersFor(p)['content-security-policy']
-    assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/giscus\.app https:\/\/kinhin\.supdesk\.app;/, p)
+    assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
     assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app;/, p)
-    assert.match(csp, /frame-src https:\/\/giscus\.app https:\/\/kinhin\.supdesk\.app;/, p)
+    assert.match(csp, /frame-src https:\/\/giscus\.app;/, p)
     assert.match(csp, /connect-src 'self';/, p)
   }
-  for (const p of ['/', '/blog', '/blog/', '/guide/quick-start', '/cli/commands', '/communityx', '/community/q-a', '/community/general', '/community/newer', '/community/3/x', '/contact', '/v0.1.0-beta.6/blog/beta-6']) {
+  for (const p of ['/', '/blog', '/blog/', '/guide/quick-start', '/cli/commands', '/communityx', '/community/q-a', '/community/general', '/community/newer', '/community/3/x', '/contactx', '/v0.1.0-beta.6/blog/beta-6', '/v0.1.0-beta.6/contact']) {
     assert.equal(headersFor(p)['content-security-policy'], pageCSP, p)
     assert.doesNotMatch(headersFor(p)['content-security-policy'], /giscus/, p)
   }
 })
 
-test('every page allows SupDesk (chat on click, the contact form) and nothing else; static files stay strict', () => {
-  assert.match(pageCSP, /script-src 'self' 'unsafe-inline' https:\/\/kinhin\.supdesk\.app;/)
-  assert.match(pageCSP, /frame-src https:\/\/kinhin\.supdesk\.app;/)
-  assert.match(pageCSP, /style-src 'self' 'unsafe-inline';/)
-  assert.match(pageCSP, /connect-src 'self';/)
-  assert.doesNotMatch(pageCSP.replaceAll('https://kinhin.supdesk.app', ''), /https?:/)
-  assert.doesNotMatch(securityHeaders['content-security-policy'], /supdesk|giscus|frame-src/)
+test('/contact allows Turnstile and nothing else', () => {
+  for (const p of ['/contact', '/contact/']) assert.equal(headersFor(p)['content-security-policy'], contactCSP, p)
+  assert.match(contactCSP, /script-src 'self' 'unsafe-inline' https:\/\/challenges\.cloudflare\.com;/)
+  assert.match(contactCSP, /frame-src https:\/\/challenges\.cloudflare\.com;/)
+  assert.match(contactCSP, /connect-src 'self';/)
+  assert.doesNotMatch(contactCSP.replaceAll('https://challenges.cloudflare.com', ''), /https?:/)
+})
+
+test('every other page allows no third-party origin, like static files', () => {
+  assert.equal(pageCSP, securityHeaders['content-security-policy'])
+  assert.doesNotMatch(pageCSP, /https?:|frame-src/)
+  assert.doesNotMatch(giscusCSP, /supdesk|cloudflare/)
 })
 
 test('pages keep every other header', () => {
@@ -70,4 +75,5 @@ test('pages keep every other header', () => {
   }
   assert.equal(giscusCSP.includes("frame-ancestors 'none'"), true)
   assert.equal(pageCSP.includes("frame-ancestors 'none'"), true)
+  assert.equal(contactCSP.includes("frame-ancestors 'none'"), true)
 })

@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { stubTurnstile } from './support/turnstile'
 import { desktopOnly, expect, hydrated, openSearch, test } from './support/fixtures'
 import { latestPostRoute, manifest } from './support/site'
 
@@ -42,6 +43,8 @@ for (const scheme of ['dark', 'light'] as const) {
       test(name, async ({ page }) => {
         // giscus's frame is GitHub's markup, not ours, and its loading text would make the result depend on timing.
         await page.route('https://giscus.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
+        // Turnstile's frame is Cloudflare's, and CI has no network: the stand-in passes at once, so Send is enabled.
+        await stubTurnstile(page)
         await page.goto(url)
         await hydrated(page)
         await audit(page, `${name} (${scheme})`)

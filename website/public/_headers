@@ -1,8 +1,8 @@
 # Response headers for static files served by the Worker's assets binding (release snapshots, images, .md copies).
 # Cache-Control follows src/lib/cache.ts: an hour for files, a year for /_next/static (hashed); pages and /api are set in the Worker.
 # Pages served through the Worker get the same set from src/middleware.ts; keep the two in step (e2e/headers.spec.ts checks both).
-# Pages that embed giscus (/community, blog posts) are always Worker-served and get a wider CSP there (src/lib/headers.ts); no
-# static file needs it, so this file stays strict.
+# Pages that embed giscus (/community, blog posts) and /contact (Turnstile) are always Worker-served and get a wider CSP there
+# (src/lib/headers.ts); no static file needs it, so this file stays strict.
 /*
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff

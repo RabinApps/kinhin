@@ -11,7 +11,14 @@ const config: NextConfig = {
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_BASE_PATH: version ? `/${version}` : '', NEXT_PUBLIC_DOCS_VERSION: version },
   ...(version
-    ? { output: 'export' as const, basePath: `/${version}`, trailingSlash: false, distDir: `.snapshots/${version}` }
+    ? {
+        output: 'export' as const,
+        basePath: `/${version}`,
+        trailingSlash: false,
+        distDir: `.snapshots/${version}`,
+        // A static export can't hold a server action: the contact form's is swapped for one that says it can't send.
+        turbopack: { resolveAlias: { '@/app/contact/actions': './src/app/contact/actions.snapshot.ts' } },
+      }
     : {
         // The old VitePress site served `/page.html`, `/section/` (an index page) and `/guide/forges/` (the forge overview,
         // now /guide/forges/overview because /guide/forges is its own page). Search engines and ~200 links in the wild
