@@ -6,15 +6,14 @@ import Testing
 extension Infra {
     /// `isolation: strict` on Bitbucket with each step in a fresh Apple container: the runner stays on this Mac in its
     /// `macos-tart` mode, and the helper answers its `tart` and `sshpass` calls with `container run`, `container exec`
-    /// and `container delete` (`AppleContainerStepEnvironment`). kinhin refuses this until it has passed here, so the
-    /// lane turns it on with the debug build's `KINHIN_OUTSIDE_CONTAINER_STEPS`.
+    /// and `container delete` (`AppleContainerStepEnvironment`).
     ///
     /// The first test checks the ordinary run: two steps back to back, the guest shell and tools, the step's folder
     /// and variables, strict capabilities and kernel limits, its network, a failing step and recovery, and no container
     /// or network left behind. The second checks a hostile step: links, special files, mount and user-namespace
     /// refusal, system-file tampering, and fresh folders in the next step. The third checks that lane teardown removes
-    /// the helper and sandbox too. All three are part of the live run that has to pass before
-    /// `StepPairings.liveTested` may list `.bitbucketAppleContainer`.
+    /// the helper and sandbox too. All three passed on 2026-12-21, which put `.bitbucketAppleContainer` in
+    /// `StepPairings.liveTested`; they keep it there.
     @Suite(
         "Bitbucket steps in Apple containers under strict", .tags(.security, .lifecycle), .serialized,
         .enabled(
@@ -31,7 +30,6 @@ extension Infra {
             options.maxRunners = 1
             options.extraConfig = "isolation: strict"
             options.startDaemon = false
-            options.environment["KINHIN_OUTSIDE_CONTAINER_STEPS"] = "1"
             return options
         }
 
@@ -89,7 +87,8 @@ extension Infra {
             fi
             if [ -e "$HOME/ke2e-marker" ]; then echo "E2E-GUEST used"; else echo "E2E-GUEST fresh"; fi
             touch "$HOME/ke2e-marker"
-            echo "E2E-WORK $(pwd)"
+            # Atlassian's runner copies the build share to the guest's own disk and runs the step there.
+            if [ "$(pwd -P)" = "$HOME/build" ]; then echo "E2E-WORK guest"; else echo "E2E-WORK $(pwd -P)"; fi
             echo "E2E-HOST $(cat /proc/sys/kernel/random/boot_id)"
             echo "E2E-RUNNERS $(ps -eo args= | grep -c '[o]auth.client' || true)"
             echo "E2E-CAPS $(awk '/^CapEff:/ {print $2}' /proc/self/status)"
@@ -98,12 +97,18 @@ extension Infra {
             echo "E2E-IO-URING $(cat /proc/sys/kernel/io_uring_disabled 2>/dev/null || echo missing)"
             echo "E2E-DNS $(awk '/^nameserver/ {print $2}' /etc/resolv.conf | sort | tr '\\n' ' ')"
             host_paths=""
-            for path in /Users /host_mnt /opt/kinhin-cache /var/run/docker.sock /run/docker.sock; do
-              if [ -e "$path" ]; then host_paths="$host_paths $path"; fi
+            # Not `path`: zsh ties it to PATH.
+            for candidate in /Users /host_mnt /opt/kinhin-cache /var/run/docker.sock /run/docker.sock; do
+              if [ -e "$candidate" ]; then host_paths="$host_paths $candidate"; fi
             done
             if [ -n "$(ls -A /var/kinhin-cache 2>/dev/null)" ]; then host_paths="$host_paths /var/kinhin-cache"; fi
             echo "E2E-HOST-PATHS${host_paths:- none}"
-            gateway="$(ip route | awk '/^default/ {print $3; exit}')"
+            gateway="$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')"
+            if [ -z "$gateway" ]; then
+              # No `ip` in the image: the default route's gateway, little-endian hex, from the kernel's table.
+              hex="$(awk '$2 == "00000000" {print $3; exit}' /proc/net/route)"
+              [ -n "$hex" ] && gateway="$((16#${hex:6:2})).$((16#${hex:4:2})).$((16#${hex:2:2})).$((16#${hex:0:2}))"
+            fi
             for port in 9 22; do
               if answer=$(timeout 3 bash -c "exec 3<>/dev/tcp/$gateway/$port" 2>&1); then
                 echo "E2E-MAC reachable:$port"
@@ -111,7 +116,9 @@ extension Infra {
                 echo "E2E-MAC closed:$port $(printf '%s' "${answer:-no answer}" | tr '\\n' ' ')"
               fi
             done
-            if grep -rqsI 'oauth.client.secret' '/Volumes/My Shared Files' /etc/zshenv /etc/zsh/zshenv; then
+            # Built from pieces: the clone of this pipeline in the shares holds the step's own text.
+            secret_key="oauth.client"; secret_key="$secret_key.secret"
+            if grep -rqsI "$secret_key" '/Volumes/My Shared Files' /etc/zshenv /etc/zsh/zshenv; then
               echo "E2E-SECRET found"
             else
               echo "E2E-SECRET none"
@@ -130,9 +137,7 @@ extension Infra {
                     #expect(proof.hasPrefix("Linux"), "\(proof)")
                     #expect(!proof.contains(ProcessInfo.processInfo.hostName), "the job ran on the Mac: \(proof)")
                     let work = try await fixture.logLines(prefix: "E2E-WORK ").last
-                    #expect(
-                        work?.hasPrefix("E2E-WORK /Volumes/My Shared Files/") == true,
-                        "the step's folder: \(work ?? "missing")")
+                    #expect(work == "E2E-WORK guest", "the step's folder: \(work ?? "missing")")
                     #expect(try await fixture.logLines(prefix: "E2E-SHELL ").last == "E2E-SHELL zsh")
                     #expect(try await fixture.logLines(prefix: "E2E-TOOLS ").last == "E2E-TOOLS present")
                     #expect(try await fixture.logLines(prefix: "E2E-GUEST ").last == "E2E-GUEST fresh")
@@ -219,7 +224,7 @@ extension Infra {
                     if mount -t tmpfs none /mnt 2>/dev/null; then echo "E2E-MOUNT made"; else echo "E2E-MOUNT refused"; fi
                     if unshare -Ur true 2>/dev/null; then echo "E2E-USERNS made"; else echo "E2E-USERNS refused"; fi
                     echo "E2E-SHARES $(ls -A '/Volumes/My Shared Files' | sort | tr '\\n' ' ')"
-                    echo "E2E-MOUNTS $(awk '$3 == "virtiofs" {print $2}' /proc/mounts | sort | tr '\\n' ' ')"
+                    echo "E2E-MOUNTS $(awk '$3 == "virtiofs" {print $2}' /proc/mounts | sort | tr '\\n' '|')"
                     echo "E2E-CAPS $(awk '/^CapEff:/ {print $2}' /proc/self/status)"
                     echo "E2E-PLANTED yes"
                     """
@@ -268,10 +273,17 @@ extension Infra {
                 let seen = Set(
                     shares.flatMap { $0.dropFirst("E2E-SHARES ".count).split(separator: " ").map(String.init) })
                 #expect(seen.isSubset(of: allowed), "the container saw more than its folders: \(seen)")
+                // `|`-separated: the paths have spaces, which /proc/mounts writes as `\040`.
                 let mounted = Set(
-                    mounts.flatMap { $0.dropFirst("E2E-MOUNTS ".count).split(separator: " ").map(String.init) })
+                    mounts.flatMap {
+                        $0.dropFirst("E2E-MOUNTS ".count).split(separator: "|").map {
+                            $0.replacingOccurrences(of: "\\040", with: " ")
+                        }
+                    })
+                #expect(!mounted.isEmpty, "the step's folders are not mounted")
                 #expect(
-                    mounted.allSatisfy { $0.hasPrefix("/Volumes/My") }, "a mount beyond the step's folders: \(mounted)")
+                    mounted.allSatisfy { $0.hasPrefix("/Volumes/My Shared Files/") },
+                    "a mount beyond the step's folders: \(mounted)")
                 if status == "success" {
                     #expect(try await fixture.logLines(prefix: "E2E-ARTIFACT ") == ["E2E-ARTIFACT kept"])
                     #expect(try await fixture.logLines(prefix: "E2E-STALE ") == ["E2E-STALE none"])

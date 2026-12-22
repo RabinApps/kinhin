@@ -316,7 +316,7 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 | Forge | Why | What to do |
 | --- | --- | --- |
 | Gitea older than 1.24, Forgejo older than 15, in a Tart VM or on the host ([containers serve it](#how-strict-serves-an-old-gitea-or-forgejo-server)) | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted. In a VM the job can become root and read it; on the host it runs as the runner's user | Route those jobs to an Apple container pool (or Docker on a Linux host), or upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
-| Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status and a `state.cordoned` flag, but documents no request body, and a user ticket ([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it. Deleting a runner breaks the step it runs. Linux steps in fresh Tart VMs and Apple containers are built but not yet live-tested, so still refused | Use a macOS Tart VM, or `isolation: shared` for code you trust |
+| Bitbucket, except steps in fresh Tart VMs and Apple containers ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a VM or on the Mac itself that runs it, a job can read its secret. The public OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status and a `state.cordoned` flag, but documents no request body, and a user ticket ([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it. Deleting a runner breaks the step it runs | Route those jobs to a Tart VM or an Apple container pool, or `isolation: shared` for code you trust |
 
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
 that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
@@ -360,14 +360,12 @@ suite has not run this yet.
 ### How strict serves Bitbucket
 
 A Bitbucket runner's credential is good for more than one step, so under `strict` no guest gets it. Atlassian's runner stays
-on the Mac with its credential, and each step runs in a fresh macOS Tart VM that is deleted afterwards. The VM has the usual
-`strict` network, and kinhin connects to it only with a pinned SSH host key.
+on the Mac with its credential, and each step runs in a fresh macOS or Linux Tart VM, or a fresh Apple container, that is
+deleted afterwards. The guest has the usual `strict` network, and kinhin connects to a VM only with a pinned SSH host key.
 
-Linux steps in fresh Tart VMs and steps in fresh Apple containers use the same runner, helper and request checks, behind
-the `StepEnvironment` backend (`TartStepEnvironment` or `AppleContainerStepEnvironment`). Both are built and unit-tested
-but have not passed a live Bitbucket run, so `strict` still refuses them: `StepPairings.liveTested` lists only macOS Tart
-VMs. In a debug build `KINHIN_OUTSIDE_LINUX_STEPS=1` or `KINHIN_OUTSIDE_CONTAINER_STEPS=1` turns one on for the live run; a
-release build ignores them. An Apple container step mounts the step's folders at `/Volumes/My Shared Files/<name>`, runs
+All three use the same runner, helper and request checks, behind the `StepEnvironment` backend (`TartStepEnvironment` or
+`AppleContainerStepEnvironment`), and each passed a live Bitbucket run: macOS Tart VMs on 2026-12-20, Linux Tart VMs and
+Apple containers on 2026-12-21 (`StepPairings.liveTested`). An Apple container step mounts the step's folders at `/Volumes/My Shared Files/<name>`, runs
 commands through `container exec` with a helper-only token in place of an IP, and gets the same strict container flags,
 firewall and network as a strict Apple container runner ([Bitbucket Cloud](forges/bitbucket.md#apple-container-steps)).
 
@@ -376,10 +374,7 @@ the few requests a step needs and picks the image and size itself. Its connectio
 lets it open TCP connections to one port only, where the helper relays HTTPS (`CONNECT`) to port 443 of public addresses
 and refuses this Mac, private and link-local networks, CGNAT and multicast, whatever name leads there.
 
-Only macOS Tart VMs work this way today. Docker and host routes still need `isolation: shared` for Bitbucket. Linux steps
-in fresh Tart VMs and Apple containers are built but have not passed a live run against Bitbucket yet, so `strict` still
-refuses them ([Linux steps](forges/bitbucket.md#linux-steps),
-[Apple container steps](forges/bitbucket.md#apple-container-steps)). [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step)
+Docker and host routes still need `isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step)
 says how to set it up.
 
 What this leaves open:

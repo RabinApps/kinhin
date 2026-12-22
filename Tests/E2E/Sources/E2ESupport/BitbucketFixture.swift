@@ -160,9 +160,14 @@ public actor BitbucketFixture: RemoteFixture {
     public nonisolated func jobLabels(for runtime: RuntimeKind) -> [String] {
         let platform = runtime.guestKernel == "Linux" ? "linux.shell" : "macos"
         var labels = ["self.hosted", platform]
-        // Bitbucket's labels have dots where kinhin's have hyphens.
+        // Bitbucket's labels have dots where kinhin's have hyphens. A marker that is a Bitbucket platform label
+        // (a Tart Linux lane's `linux`) is not added: a runner has one platform label, so kinhin drops it
+        // (`BitbucketForge.runnerLabels`) and a step that asked for it would find no runner.
         let marker = runtime.runsOn.replacingOccurrences(of: "-", with: ".")
-        if !labels.contains(marker) { labels.append(marker) }
+        let platforms: Set<String> = [
+            "linux", "linux.shell", "linux.arm64", "linux.arm64.shell", "macos", "macos.tart", "windows",
+        ]
+        if !labels.contains(marker), !platforms.contains(marker) { labels.append(marker) }
         return labels
     }
 
