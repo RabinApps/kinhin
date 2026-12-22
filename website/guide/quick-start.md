@@ -1,9 +1,12 @@
 # Quick start
 
-Kinhin turns your Apple Silicon Mac into an autoscaling fleet of ephemeral self-hosted CI
+Kinhin turns your Apple Silicon Mac or Linux machine into an autoscaling fleet of ephemeral self-hosted CI
 runners. This page gets you from zero to a working fleet. New here? Read [why kinhin exists](/guide/why-kinhin).
 
 ## Requirements
+
+On **Linux** (arm64 or x86_64, glibc 2.35+) you need Docker and the command line tool only; skip Tart and Softnet below
+and see [Linux](/guide/install#linux). The rest of this list is for a **Mac**.
 
 - Apple Silicon Mac (arm64). Which macOS version each feature needs is in the [macOS requirements table](/guide/install#macos-requirements); the default settings, with Tart VMs, need macOS 26 or newer.
 - [Tart](https://tart.run) — macOS runner VMs. `kinhin setup repair tart` installs it (or the setup
