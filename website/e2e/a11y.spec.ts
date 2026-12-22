@@ -30,6 +30,8 @@ for (const scheme of ['dark', 'light'] as const) {
       ['a blog post', `/${latestPost}`],
       ['the community page', '/community'],
       ['the contact page', '/contact'],
+      ['a category page', '/community/q-a'],
+      ['the new-thread page, signed out', '/community/new'],
       ...(firstThread ? ([['a discussion thread page', `/community/${firstThread.number}`]] as const) : []),
       ['a search-intent page', '/how-many-macos-vms-can-run-at-once'],
       ['a page with tables and callouts', '/guide/runtimes'],

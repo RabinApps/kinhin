@@ -65,6 +65,7 @@ code, kbd, pre { font-family: var(--mono); }
 .btn:hover { text-decoration: none; border-color: var(--tint-line); }
 .btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn-primary:hover { filter: brightness(1.08); }
+button.btn { font: inherit; font-weight: 500; cursor: pointer; }
 .btn-sm { height: 36px; padding: 0 16px; font-size: 14px; }
 .chip-btn { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--mut); font: 500 13px var(--mono); cursor: pointer; }
 .chip-btn:hover { color: var(--tx); text-decoration: none; border-color: var(--tint-line); }
@@ -395,6 +396,35 @@ svg:has(.dg-card) text { stroke: none; } /* the halo is for labels that cross li
 .discussion-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: -4px 0 32px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
 .discussion-meta small { font: 12.5px var(--mono); color: var(--dim); }
 .discussion-badge { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-tx); padding: 4px 10px; border-radius: 12px; border: 1px solid var(--tint-line); background: var(--tint); }
+.category .community-cta { align-items: center; gap: 16px 28px; }
+.new-thread-card { margin-top: 36px; display: grid; gap: 22px; }
+.new-thread-card > p.muted { margin: 0; font-size: 15.5px; }
+.new-thread-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; margin: 0; }
+.new-thread-who { display: flex; justify-content: space-between; align-items: center; margin: 0; font: 500 12.5px var(--mono); color: var(--mut); }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-tx); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.field { display: grid; gap: 8px; }
+.field > span { font-weight: 500; font-size: 14px; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; padding: 11px 14px; background: var(--bg2, var(--bg)); color: var(--tx); border: 1px solid var(--line); border-radius: 8px; font: 15px/1.5 var(--font); }
+.field textarea { resize: vertical; min-height: 200px; }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
+.field .field-narrow { max-width: 280px; cursor: pointer; }
+.field small { font: 12px/1.5 var(--mono); color: var(--dim); }
+.new-thread-card .btn-primary { justify-self: start; }
+.new-thread-card .btn-primary[disabled] { opacity: 0.7; cursor: progress; }
+.form-error { margin: 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--danger, #e5484d); color: var(--tx); font-size: 14.5px; }
+.posted-note { margin: 0 0 32px; padding: 16px 20px; border: 1px solid var(--tint-line); background: var(--tint); border-radius: 12px; display: grid; gap: 8px; }
+.posted-note p { margin: 0; }
+.posted-body { white-space: pre-wrap; }
+@media (max-width: 700px) { .new-thread-card .btn-primary { justify-self: stretch; } .field .field-narrow { max-width: none; } }
+.article .category-count { font: 500 11.5px var(--mono); line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin: 48px 0 12px; }
+.category-list { list-style: none; margin: 0 0 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.category-list li { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: start; padding: 18px 24px; }
+.category-list li + li { border-top: 1px solid var(--line); }
+.category-list a { color: var(--tx); font-weight: 500; font-size: 16px; line-height: 1.45; grid-column: 1; }
+.category-list small { font: 12.5px var(--mono); color: var(--dim); grid-column: 1; }
+.category-list .discussion-badge { grid-column: 2; grid-row: 1; justify-self: end; }
+@media (max-width: 700px) { .category-list li { grid-template-columns: 1fr; } .category-list .discussion-badge { grid-column: 1; grid-row: auto; justify-self: start; } }
 .contact .lede { font-size: 18px; line-height: 1.55; margin: 0 0 36px; max-width: 640px; }
 .contact-form { max-width: 640px; min-height: 640px; }
 .chat-btn { position: fixed; right: 24px; bottom: 24px; z-index: 50; height: 44px; min-width: 104px; padding: 0 22px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }

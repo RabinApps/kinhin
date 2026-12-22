@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { categoryURL, community } from '../../../community.config.ts'
+import Link from 'next/link'
+import { categoryPath, community } from '../../../community.config.ts'
 import { ContactForm } from '../../components/ContactForm'
 import { DOCS_VERSION, canonical, ogImage } from '../../lib/seo'
 
@@ -27,7 +28,7 @@ export default function Page() {
         <h1>Contact kinhin.</h1>
         <p className="lede muted">
           A private question about your fleet or your account. We reply by email. A question others could use is better asked in{' '}
-          <a href={categoryURL(community.categories.qa)}>Q&amp;A</a>.
+          <Link href={categoryPath(community.categories.qa)}>Q&amp;A</Link>.
         </p>
         <ContactForm supdesk={community.supdesk} />
       </article>
