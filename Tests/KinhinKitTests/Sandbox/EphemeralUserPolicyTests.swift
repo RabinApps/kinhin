@@ -49,10 +49,13 @@ final class EphemeralUserPolicyTests: XCTestCase {
     }
 
     func testTheSharedScratchFoldersAreClosed() {
+        // macOS also closes /private/tmp/claude; Linux has no /private, so only /tmp/claude is closed there.
+        let expected = host.isMacOS ? ["/tmp/claude", "/private/tmp/claude"] : ["/tmp/claude"]
         for profile in SandboxProfile.allCases {
             let unwritable = policy(profile).unwritable
-            XCTAssertTrue(unwritable.contains("/tmp/claude"), "\(profile)")
-            XCTAssertTrue(unwritable.contains("/private/tmp/claude"), "\(profile)")
+            for folder in expected {
+                XCTAssertTrue(unwritable.contains(folder), "\(profile) \(folder)")
+            }
         }
     }
 }
