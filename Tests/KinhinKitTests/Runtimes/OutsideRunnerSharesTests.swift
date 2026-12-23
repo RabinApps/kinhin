@@ -170,7 +170,12 @@ final class OutsideRunnerSharesTests: XCTestCase {
             let folder = scratch.shares.runnerWork.appendingPathComponent(name)
             XCTAssertEqual(try manager.contentsOfDirectory(atPath: folder.path), [], name)
         }
-        XCTAssertNotEqual(["build", "cache"].map { scratch.shares.inode(of: $0) }, before)
+        #if canImport(Darwin)
+            XCTAssertNotEqual(["build", "cache"].map { scratch.shares.inode(of: $0) }, before)
+        #else
+            // The runner's sandbox has each mounted on itself: they are emptied where they are.
+            XCTAssertEqual(["build", "cache"].map { scratch.shares.inode(of: $0) }, before)
+        #endif
         XCTAssertFalse(manager.fileExists(atPath: scratch.layout.discarded.path))
         for target in outside { try assertUntouched(target) }
     }
@@ -246,5 +251,89 @@ final class OutsideRunnerSharesTests: XCTestCase {
         XCTAssertEqual(size(names[2]), 0)
         XCTAssertEqual(size(names[3]), 4 << 20)
         XCTAssertEqual(size(names[6]), 3)
+    }
+
+    // MARK: - No link anywhere, and emptying in place
+
+    /// A link as the last name, or as any folder above it, fails the open; the same path without one opens.
+    func testAnOpenWithoutLinksRefusesALinkAnywhereInThePath() throws {
+        // `realpath`ed: on macOS the temporary folder is below the link `/var`.
+        let base = scratch.layout.root
+        let inner = base.appendingPathComponent("a/b", isDirectory: true)
+        try manager.createDirectory(at: inner, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: inner.appendingPathComponent("file"))
+        try manager.createSymbolicLink(
+            at: base.appendingPathComponent("link"), withDestinationURL: base.appendingPathComponent("a"))
+        try manager.createSymbolicLink(
+            at: inner.appendingPathComponent("last"), withDestinationURL: inner.appendingPathComponent("file"))
+        let plain = OutsideRunnerShares.openWithoutLinks(
+            inner.appendingPathComponent("file").path, O_RDONLY | O_CLOEXEC)
+        XCTAssertGreaterThanOrEqual(plain, 0, "positive control: \(errno)")
+        _ = systemClose(plain)
+        for path in ["link/b/file", "link/b", "a/b/last"] {
+            let fd = OutsideRunnerShares.openWithoutLinks(base.appendingPathComponent(path).path, O_RDONLY | O_CLOEXEC)
+            XCTAssertEqual(fd, -1, path)
+            XCTAssertEqual(errno, ELOOP, path)
+            if fd >= 0 { _ = systemClose(fd) }
+        }
+    }
+
+    /// Links out of it to a file and to a folder, folders the step closed, a tree deeper than the walk holds folders
+    /// open, and names no other tool takes: all gone, the folder itself kept, and nothing a link led to touched.
+    func testEmptyingInPlaceKeepsTheFolderAndFollowsNoLink() throws {
+        let build = scratch.shares.runnerWork.appendingPathComponent("build", isDirectory: true)
+        let before = scratch.shares.inode(of: "build")
+        let victim = scratch.top.appendingPathComponent("victim", isDirectory: true)
+        try manager.createDirectory(at: victim, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: victim.appendingPathComponent("file"))
+        try manager.createSymbolicLink(at: build.appendingPathComponent("to-folder"), withDestinationURL: victim)
+        try manager.createSymbolicLink(
+            at: build.appendingPathComponent("to-file"), withDestinationURL: victim.appendingPathComponent("file"))
+        let closed = build.appendingPathComponent("closed/inner", isDirectory: true)
+        try manager.createDirectory(at: closed, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: closed.appendingPathComponent("file"))
+        XCTAssertEqual(chmod(closed.path, 0o500), 0)
+        XCTAssertEqual(chmod(closed.deletingLastPathComponent().path, 0), 0)
+        addTeardownBlock {
+            _ = chmod(closed.deletingLastPathComponent().path, 0o700)
+            _ = chmod(closed.path, 0o700)
+        }
+        var fd = systemOpen(build.path, O_RDONLY | O_DIRECTORY)
+        for level in 0..<(OutsideRunnerShares.deepest * 3) where fd >= 0 {
+            XCTAssertEqual(mkdirat(fd, "d", 0o700), 0)
+            let inner = openat(fd, "d", O_RDONLY | O_DIRECTORY)
+            _ = systemClose(fd)
+            fd = inner
+            if level % 50 == 0 { XCTAssertEqual(symlinkat(victim.path, fd, "link"), 0) }
+        }
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        _ = systemClose(fd)
+        #if os(Linux)
+            // Not UTF-8; macOS's file systems refuse such a name.
+            let odd: [CChar] = [0x6f, -1, -2, 0]
+            let folder = systemOpen(build.path, O_RDONLY | O_DIRECTORY)
+            let file = openat(folder, odd, O_WRONLY | O_CREAT, 0o600)
+            XCTAssertGreaterThanOrEqual(file, 0)
+            _ = systemClose(file)
+            _ = systemClose(folder)
+        #endif
+
+        try scratch.shares.emptyInPlace("build")
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: build.path), [])
+        XCTAssertEqual(scratch.shares.inode(of: "build"), before)
+        XCTAssertEqual(try String(contentsOf: victim.appendingPathComponent("file"), encoding: .utf8), "keep")
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: victim.path), ["file"])
+    }
+
+    /// The share folder itself must be reached without a link.
+    func testEmptyingInPlaceRefusesALinkedShare() throws {
+        let cache = scratch.shares.runnerWork.appendingPathComponent("cache")
+        let elsewhere = scratch.top.appendingPathComponent("elsewhere", isDirectory: true)
+        try manager.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: elsewhere.appendingPathComponent("file"))
+        try manager.removeItem(at: cache)
+        try manager.createSymbolicLink(at: cache, withDestinationURL: elsewhere)
+        XCTAssertThrowsError(try scratch.shares.emptyInPlace("cache"))
+        XCTAssertEqual(try manager.contentsOfDirectory(atPath: elsewhere.path), ["file"])
     }
 }

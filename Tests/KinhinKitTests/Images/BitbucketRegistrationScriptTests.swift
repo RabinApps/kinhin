@@ -478,6 +478,34 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(script.contains("JAVA_HOME"), "the wrapper exports JAVA_HOME")
     }
 
+    func testALinuxHostsInstallScriptLooksForItsJDKWhereTheLinuxTarballPutsIt() {
+        let script = RunnerBootstrap.bitbucketRunnerInstallScript(
+            version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "x64_linux", host: .linux)
+        XCTAssertTrue(script.contains(#"-x "$HOME/bitbucket-runner/jdk/bin/java""#), script)
+        XCTAssertFalse(script.contains("Contents/Home/bin/java"), "the Linux JDK is not nested in a bundle")
+        XCTAssertTrue(script.contains("OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz.sha256.txt"), script)
+        XCTAssertTrue(script.contains("sha256sum"), "Linux has sha256sum, not shasum")
+        let mac = RunnerBootstrap.bitbucketRunnerInstallScript(
+            version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "aarch64_mac")
+        XCTAssertEqual(
+            mac,
+            RunnerBootstrap.bitbucketRunnerInstallScript(
+                version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "aarch64_mac", host: .macOS))
+    }
+
+    func testTheJDKIsTheHostsSystemAndArchitecture() {
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .macOS, arm64: true), "aarch64_mac")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .macOS, arm64: false), "x64_mac")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .linux, arm64: true), "aarch64_linux")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .linux, arm64: false), "x64_linux")
+        let program = URL(fileURLWithPath: "/agents/bitbucket-runner")
+        XCTAssertEqual(
+            OutsideRunnerProgram.javaHome(program: program, host: .macOS).path,
+            "/agents/bitbucket-runner/jdk/Contents/Home")
+        XCTAssertEqual(
+            OutsideRunnerProgram.javaHome(program: program, host: .linux).path, "/agents/bitbucket-runner/jdk")
+    }
+
     func testLinuxInstallScriptUsesTheOptLayoutAndTheContainersArchitecture() {
         let arm = RunnerBootstrap.linuxBitbucketRunnerInstallScript(version: "6.0.8", jdkVersion: "25.0.4.1+1")
         XCTAssertTrue(arm.contains("/opt/bitbucket-runner/bin/start.sh"), arm)

@@ -4,7 +4,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// The watch over this Mac's disk while a step runs, how the VM of a step that must end ends, and what a step that
+/// The watch over the host's disk while a step runs, how the VM of a step that must end ends, and what a step that
 /// filled its disk is told. The disk itself is faked here; `OutsideRunnerVolumeTests` has a real one.
 /// Free functions: Swift 6.3 on Linux cannot check a `Task` that calls a static member of the test class.
 @discardableResult
@@ -191,7 +191,8 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         XCTAssertTrue(full.hasPrefix("dd: fill: No space left on device\n"), full)
         XCTAssertTrue(
             full.hasSuffix(
-                "kinhin: the step's folders on this Mac are full: together they hold at most 0.0 GB (vm.disk_gb)\n"),
+                "kinhin: the step's folders on this \(HostPlatform.noun) are full: together they hold at most 0.0 GB "
+                    + "(vm.disk_gb)\n"),
             full)
         let succeeded = try await stderr(exit: 0)
         XCTAssertFalse(succeeded.contains("kinhin:"), succeeded)
@@ -230,6 +231,26 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         _ = try await start(vm, "c")
         XCTAssertEqual(tart.runCalls.count, 2)
         await vm.removeEverything()
+    }
+
+    /// Each host is named as what it is.
+    func testTheMessagesNameTheHost() {
+        let low = OutsideRunnerDiskLimit.Excess.lowSpace(free: 1 << 30, floor: 2 << 30)
+        XCTAssertEqual(
+            low.message(isMacOSHost: true),
+            "this Mac has 1.0 GB of free disk space, less than the 2.0 GB to keep (reserve.disk_gb)")
+        XCTAssertEqual(
+            low.message(isMacOSHost: false),
+            "this Linux host has 1.0 GB of free disk space, less than the 2.0 GB to keep (reserve.disk_gb)")
+        let full = OutsideRunnerDiskLimit(
+            folder: scratch.layout.root, volume: scratch.layout.volume, limit: 3 << 30, floor: 0,
+            volumeSpace: { _, _ in 0 })
+        XCTAssertEqual(
+            full.fullMessage(isMacOSHost: true),
+            "kinhin: the step's folders on this Mac are full: together they hold at most 3.0 GB (vm.disk_gb)\n")
+        XCTAssertEqual(
+            full.fullMessage(isMacOSHost: false),
+            "kinhin: the step's folders on this Linux host are full: together they hold at most 3.0 GB (vm.disk_gb)\n")
     }
 
     func testWhatCannotBeMeasuredStopsTheStep() async throws {

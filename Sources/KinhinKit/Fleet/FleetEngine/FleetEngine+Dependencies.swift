@@ -53,6 +53,10 @@ extension FleetEngine {
         var containerCLIExists: @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
         /// The step pairings `strict` serves; nil → `StepPairings.served` (tests turn one on).
         var servedPairings: Set<StepPairing>?
+        /// Whether this host is a Mac, where `strict` refuses Docker; nil → this host's own answer (tests name one).
+        var isMacOSHost: Bool?
+        /// Whether the docker CLI is at a path; the filesystem unless a test, on a host without it, says so.
+        var dockerCLIExists: @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
         /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
         public var telemetry: Telemetry = .noop
         /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it

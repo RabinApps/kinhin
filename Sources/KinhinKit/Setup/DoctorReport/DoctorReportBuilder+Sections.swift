@@ -232,17 +232,20 @@ extension DoctorReportBuilder {
     /// What an outside runner account needs on this Mac; nil without a served strict account.
     static func outsideRunnerPrerequisiteMissing(
         config: KinhinConfig?, agentDirectory: URL = HostRuntime.defaultAgentDir,
-        served: Set<StepPairing> = StepPairings.served,
+        served: Set<StepPairing> = StepPairings.served, isMacOSHost: Bool = HostOS.current == .macOS,
         findExecutable: @escaping @Sendable (_ name: String, _ override: String?) -> String? = {
             Paths.findExecutable(named: $0, override: $1)
         }
     ) -> String? {
         guard let config,
             config.outsideRunnerAccounts.contains(where: {
-                config.outsideRunnerRefusal(account: $0, served: served) == nil
+                config.outsideRunnerRefusal(account: $0, served: served, isMacOSHost: isMacOSHost) == nil
             })
         else { return nil }
         let outside = LiveOutsideRunners(agentDirectory: agentDirectory, findExecutable: findExecutable)
+        if config.outsideRunnersOnDocker(served: served, isMacOSHost: isMacOSHost) {
+            return outside.missingDockerPrerequisite()
+        }
         return config.outsideRunnersInContainers(served: served)
             ? outside.missingContainerPrerequisite() : outside.missingAgent()
     }
