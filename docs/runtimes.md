@@ -548,7 +548,11 @@ docker:
   max_slots: 8 # hard cap on concurrent container slots
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
+  disk_gb: 50 # optional: the step folders' disk of a strict Bitbucket runner on a Linux host
 ```
+
+`disk_gb` sizes only the disk of a Bitbucket runner that `strict` keeps on a Linux host, outside its Docker steps
+([Docker steps on a Linux host](forges/bitbucket.md#docker-steps-on-a-linux-host)). It must be at least 1.
 
 On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
 shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.

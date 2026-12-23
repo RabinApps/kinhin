@@ -1,3 +1,4 @@
+import CKinhinSandbox
 import Foundation
 
 /// The folders of the runner's work directory that a guest may have: `work/<runner>/{tmp,build,artifact,cache,ssh}`.
@@ -17,9 +18,22 @@ struct OutsideRunnerShares: Sendable {
         else { throw refused }
         let folder = runnerWork.appendingPathComponent(share.name, isDirectory: true)
         guard Self.inode(ofFolder: layout.work) != nil, Self.inode(ofFolder: runnerWork) != nil,
-            let inode = Self.inode(ofFolder: folder), OutsideRunnerLayout.resolved(folder)?.path == folder.path
+            let inode = Self.inode(ofFolder: folder), Self.hasNoLink(folder, inode: inode)
         else { throw refused }
         return (folder, inode)
+    }
+
+    /// Whether the path to `folder` has no link in it and ends at `inode`.
+    private static func hasNoLink(_ folder: URL, inode: UInt64) -> Bool {
+        #if canImport(Darwin)
+            OutsideRunnerLayout.resolved(folder)?.path == folder.path
+        #else
+            let fd = openWithoutLinks(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+            guard fd >= 0 else { return false }
+            defer { _ = systemClose(fd) }
+            var info = stat()
+            return fstat(fd, &info) == 0 && UInt64(info.st_ino) == inode
+        #endif
     }
 
     func inode(of name: String) -> UInt64? { Self.inode(ofFolder: runnerWork.appendingPathComponent(name)) }
@@ -56,12 +70,13 @@ struct OutsideRunnerShares: Sendable {
         return (folders, inodes)
     }
 
-    /// Refuses a link anywhere in the path, where the system can.
-    static var followNoLink: Int32 {
+    /// Opens `path`, an absolute one, and fails with ELOOP when any part of it is a link: `O_NOFOLLOW_ANY` on macOS,
+    /// `openat2` with `RESOLVE_NO_SYMLINKS` on Linux, which fails on a kernel without it (before 5.6).
+    static func openWithoutLinks(_ path: String, _ flags: Int32) -> Int32 {
         #if canImport(Darwin)
-            O_NOFOLLOW_ANY
+            systemOpen(path, flags | O_NOFOLLOW_ANY)
         #else
-            O_NOFOLLOW
+            kinhin_open_without_links(AT_FDCWD, path, flags, 0)
         #endif
     }
 
@@ -71,20 +86,29 @@ struct OutsideRunnerShares: Sendable {
 
     /// Takes away what a step left in the folders its guest could write to, and puts empty ones there. `tmp` stays: the
     /// guest had only a copy, and the runner's scripts are in it.
+    ///
+    /// On Linux the folders stay and are emptied (`emptyInPlace`): the runner's sandbox has each mounted on itself, and
+    /// would keep the old one under a new name.
     func discardStepFolders() throws {
-        try RunDirectory.remove(layout.discarded)
-        try Paths.createPrivateDirectory(layout.discarded)
-        for name in OutsideRunnerRequest.shareNames.sorted() where name != "tmp" && inode(of: name) != nil {
-            let folder = runnerWork.appendingPathComponent(name, isDirectory: true)
-            guard rename(folder.path, layout.discarded.appendingPathComponent(name).path) == 0 else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        #if canImport(Darwin)
+            try RunDirectory.remove(layout.discarded)
+            try Paths.createPrivateDirectory(layout.discarded)
+            for name in OutsideRunnerRequest.shareNames.sorted() where name != "tmp" && inode(of: name) != nil {
+                let folder = runnerWork.appendingPathComponent(name, isDirectory: true)
+                guard rename(folder.path, layout.discarded.appendingPathComponent(name).path) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+                // The runner may have made it anew already.
+                guard mkdir(folder.path, 0o700) == 0 || errno == EEXIST else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
             }
-            // The runner may have made it anew already.
-            guard mkdir(folder.path, 0o700) == 0 || errno == EEXIST else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            try RunDirectory.remove(layout.discarded)
+        #else
+            for name in OutsideRunnerRequest.shareNames.sorted() where name != "tmp" && inode(of: name) != nil {
+                try emptyInPlace(name)
             }
-        }
-        try RunDirectory.remove(layout.discarded)
+        #endif
     }
 
     /// What the guest writes into `tmp` for the runner to read: the log of packing the caches. Written into the file
@@ -101,9 +125,8 @@ struct OutsideRunnerShares: Sendable {
             guard fstat(source, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, inode(of: "tmp") != nil else {
                 continue
             }
-            let target = systemOpen(
-                runnerWork.appendingPathComponent("tmp/\(name)").path,
-                O_WRONLY | O_TRUNC | Self.followNoLink | O_NONBLOCK | O_CLOEXEC)
+            let target = Self.openWithoutLinks(
+                runnerWork.appendingPathComponent("tmp/\(name)").path, O_WRONLY | O_TRUNC | O_NONBLOCK | O_CLOEXEC)
             guard target >= 0 else { continue }
             defer { _ = systemClose(target) }
             bestEffort("outside-runner", "returning the cache log") {

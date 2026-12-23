@@ -7,6 +7,8 @@ import Foundation
 /// an account configured, so a host route works on every forge in use.
 /// Downloads are SHA-256 verified against the vendors' published digests, the
 /// same way `image prepare` verifies them. Agents already present are skipped.
+/// On a Linux host only the agents that run there are covered: the Bitbucket
+/// runner, which a strict account runs outside its steps.
 ///
 /// The agents themselves are described by each forge's `RunnerAgentSpec`
 /// (`host`): this type only iterates them.
@@ -14,6 +16,7 @@ public struct HostAgentInstaller: Sendable {
     let shell: ShellRunning
     let agentDir: URL
     let arm64: Bool
+    let os: HostOS
     let latestVersions: @Sendable () async -> RunnerVersionResolver.Versions
     /// The forges whose agent is part of the install (and of `isInstalled`)
     /// beyond the always-installed ones (GitHub and Gitea).
@@ -23,12 +26,13 @@ public struct HostAgentInstaller: Sendable {
     ///   on-disk config). Agents that are always installed need no entry.
     public init(
         shell: ShellRunning = Shell(), agentDir: URL? = nil, arm64: Bool = ResourceProbe().snapshot().arm64,
-        latestVersions: (@Sendable () async -> RunnerVersionResolver.Versions)? = nil,
+        os: HostOS = .current, latestVersions: (@Sendable () async -> RunnerVersionResolver.Versions)? = nil,
         including forges: Set<ForgeID>? = nil
     ) {
         self.shell = shell
         self.agentDir = agentDir ?? HostRuntime.defaultAgentDir
         self.arm64 = arm64
+        self.os = os
         self.latestVersions = latestVersions ?? { await RunnerVersionResolver().resolve() }
         self.includedForges = forges ?? Self.configuredForges()
     }
@@ -40,7 +44,8 @@ public struct HostAgentInstaller: Sendable {
 
     /// The agents this installer covers, in install order.
     private var agents: [RunnerAgentSpec] {
-        RunnerAgentSpec.all.filter { $0.host.required || $0.forges.contains(where: includedForges.contains) }
+        RunnerAgentSpec.all.filter { os == .macOS || $0.host.linuxInstallScript != nil }
+            .filter { $0.host.required || $0.forges.contains(where: includedForges.contains) }
     }
 
     /// True when every agent in use is present.
@@ -52,7 +57,8 @@ public struct HostAgentInstaller: Sendable {
     func installScript(_ versions: RunnerVersionResolver.Versions) -> String {
         var parts = ["set -euo pipefail"]
         for agent in agents where !agent.host.isInstalled(in: agentDir) {
-            parts.append(agent.host.installScript(versions, arm64, agentDir))
+            let script = os == .macOS ? agent.host.installScript : agent.host.linuxInstallScript
+            if let script { parts.append(script(versions, arm64, agentDir)) }
         }
         return parts.joined(separator: "\n")
     }

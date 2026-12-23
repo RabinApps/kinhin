@@ -436,9 +436,12 @@ final class OutsideRunnerFleetTests: XCTestCase {
 }
 
 /// Bitbucket's runner endpoints over `StubProtocol`: what is created is online and idle until deleted.
-private final class BitbucketAPIStub: Sendable {
+final class BitbucketAPIStub: Sendable {
     private let runners = Locked<[String]>([])
+    private let labelsByName = Locked<[String: [String]]>([:])
     var created: [String] { runners.withLock { $0 } }
+    /// The labels each runner was created with.
+    var labels: [String: [String]] { labelsByName.withLock { $0 } }
     func add(_ name: String) { runners.withLock { $0.append(name) } }
 
     func answer(_ request: URLRequest) -> (Int, Data, [String: String]) {
@@ -451,8 +454,9 @@ private final class BitbucketAPIStub: Sendable {
         }
         switch request.httpMethod {
         case "POST":
-            let name = Self.name(in: request)
+            let (name, labels) = Self.created(by: request)
             add(name)
+            labelsByName.withLock { $0[name] = labels }
             return (201, Data(json(name).utf8), [:])
         case "DELETE":
             runners.withLock { $0.removeAll { path.contains("{r-\($0)}") } }
@@ -462,7 +466,7 @@ private final class BitbucketAPIStub: Sendable {
         }
     }
 
-    private static func name(in request: URLRequest) -> String {
+    private static func created(by request: URLRequest) -> (name: String, labels: [String]) {
         var body = request.httpBody ?? Data()
         if let stream = request.httpBodyStream {
             stream.open()
@@ -472,7 +476,11 @@ private final class BitbucketAPIStub: Sendable {
                 body.append(contentsOf: buffer[..<count])
             }
         }
-        struct Create: Decodable { let name: String }
-        return (try? JSONDecoder().decode(Create.self, from: body))?.name ?? "?"
+        struct Create: Decodable {
+            let name: String
+            let labels: [String]?
+        }
+        let create = try? JSONDecoder().decode(Create.self, from: body)
+        return (create?.name ?? "?", create?.labels ?? [])
     }
 }
