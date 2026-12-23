@@ -48,6 +48,8 @@ docker:
   cpus: 4
   memory_gb: 8
   max_slots: 4
+  disk_gb: 40
+  runtime_sandbox: gvisor
   base_image: ubuntu:24.04
   platform: linux/amd64
   fleet_labels: true

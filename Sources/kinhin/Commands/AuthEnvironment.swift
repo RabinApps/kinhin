@@ -79,6 +79,8 @@ struct AuthEnvironment: Sendable {
     /// file (tolerant of a missing one); a set value → use it instead, so
     /// tests never touch the developer's real config.
     var jsonConfig: KinhinConfig?? = nil
+    /// The host the config is judged on: the Mac this CLI runs on, or a test's named fleet.
+    var host: HostFacts = .current()
 
     /// Static so `live`'s initializer can reference them without touching
     /// instance state (Swift forbids instance members in property initializers).
@@ -123,11 +125,11 @@ struct AuthEnvironment: Sendable {
     /// job is to *report* what's missing, not die on it. A config that exists
     /// but does not load says so on stderr instead of reading as "no config".
     static func loadConfigTolerant(
-        at url: URL = Paths.config, warn report: (String) -> Void = { kinhin.warn($0) }
+        at url: URL = Paths.config, host: HostFacts = .current(), warn report: (String) -> Void = { kinhin.warn($0) }
     ) -> KinhinConfig? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
-            return try ConfigLoader.load(from: url)
+            return try ConfigLoader.load(from: url, host: host)
         } catch {
             report("could not read the config (\(error.localizedDescription)); reporting without it")
             return nil
@@ -137,7 +139,7 @@ struct AuthEnvironment: Sendable {
     /// The config account lookups read: the test fixture when set, else the
     /// live file (nil when missing or unreadable).
     var lookupConfig: KinhinConfig? {
-        if let fixture = jsonConfig { fixture } else { Self.loadConfigTolerant() }
+        if let fixture = jsonConfig { fixture } else { Self.loadConfigTolerant(host: host) }
     }
 
     static let live = AuthEnvironment(

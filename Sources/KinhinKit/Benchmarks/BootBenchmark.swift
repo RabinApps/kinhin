@@ -14,7 +14,7 @@ enum BootBenchmark {
         case .appleContainer: return [try await bootContainer(ctx, id, platform: nil)]
         case .docker:
             var results = [try await bootContainer(ctx, id, platform: nil)]
-            if ctx.options.intensity == .thorough { results.append(try await bootDockerAmd64(ctx)) }
+            if ctx.options.intensity == .thorough { results.append(try await bootDockerEmulated(ctx)) }
             return results
         case .host: return [try await bootHost(ctx)]
         }
@@ -112,12 +112,10 @@ enum BootBenchmark {
         guard let runtime = ctx.env.makeRuntime(id, platform) else {
             return .skipped("boot", runtime: id, reason: "\(id.rawValue) is not supported on this build")
         }
-        let label =
-            platform?.rawValue
-            ?? (id == .docker ? (ctx.env.config.docker?.platform.rawValue ?? "linux/arm64") : "linux/arm64")
+        let resolved = platform ?? nativePass(ctx, id)
         var start: [Double] = [], execReady: [Double] = [], total: [Double] = []
-        let notes = label == LinuxPlatform.amd64.rawValue ? ["emulated"] : []
-        return try await ctx.suite("boot", runtime: id, platform: label, notes: notes) { steps in
+        let notes = resolved.isEmulated ? ["emulated"] : []
+        return try await ctx.suite("boot", runtime: id, platform: resolved.rawValue, notes: notes) { steps in
             for iteration in 1...ctx.profile.iterations {
                 let name = BenchmarkNaming.instanceName(runShort: ctx.runShort, index: ctx.tracker.nextIndex())
                 ctx.tracker.track(name: name, runtime: runtime)
@@ -145,18 +143,33 @@ enum BootBenchmark {
         }
     }
 
-    /// The documented speed trap: the same image under amd64 emulation, when one is on this Mac.
-    private static func bootDockerAmd64(_ ctx: BenchmarkContext) async throws -> BenchmarkSuiteResult {
+    /// The platform a container runtime's native pass runs when it is not named: the platform production starts it
+    /// with (Docker's section, Apple container's default pool), else the host's native one.
+    private static func nativePass(_ ctx: BenchmarkContext, _ id: RuntimeID) -> LinuxPlatform {
+        switch id {
+        case .docker: return ctx.env.config.docker?.platform ?? .native
+        case .appleContainer: return ctx.env.config.container?.defaultPool.platform ?? .native
+        default: return .native
+        }
+    }
+
+    /// The platform the emulation pass runs: the one this host does not run natively (`linux/amd64` on Apple
+    /// Silicon, under Rosetta; `linux/arm64` on an amd64 host).
+    static var emulatedPlatform: LinuxPlatform { LinuxPlatform.native == .amd64 ? .arm64 : .amd64 }
+
+    /// The documented speed trap: the same image under emulation, when one is on this host.
+    private static func bootDockerEmulated(_ ctx: BenchmarkContext) async throws -> BenchmarkSuiteResult {
         let image = ctx.env.image(for: .docker)
-        guard ctx.env.config.docker?.platform != .amd64 else {
-            return .skipped("boot", runtime: .docker, reason: "the configured platform already is linux/amd64")
+        let emulated = emulatedPlatform
+        guard ctx.env.config.docker?.platform != emulated else {
+            return .skipped("boot", runtime: .docker, reason: "the configured platform already is \(emulated.rawValue)")
         }
-        guard await ctx.env.dockerImageArchitecture(image) == LinuxPlatform.amd64.dockerArchitecture else {
+        guard await ctx.env.dockerImageArchitecture(image) == emulated.dockerArchitecture else {
             return BenchmarkSuiteResult(
-                name: "boot", runtime: RuntimeID.docker.rawValue, platform: LinuxPlatform.amd64.rawValue,
-                status: .skipped, skipReason: "no linux/amd64 image '\(image)' on this Mac (emulation pass)")
+                name: "boot", runtime: RuntimeID.docker.rawValue, platform: emulated.rawValue, status: .skipped,
+                skipReason: "no \(emulated.rawValue) image '\(image)' on this \(HostPlatform.noun) (emulation pass)")
         }
-        return try await bootContainer(ctx, .docker, platform: .amd64)
+        return try await bootContainer(ctx, .docker, platform: emulated)
     }
 
     // MARK: - Host

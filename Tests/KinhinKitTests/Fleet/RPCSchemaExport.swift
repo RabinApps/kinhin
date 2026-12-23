@@ -1,204 +1,202 @@
-#if os(macOS)
-    import Foundation
+import Foundation
 
-    @testable import KinhinKit
+@testable import KinhinKit
 
-    /// Builds `docs/schema/rpc.schema.json`: a JSON Schema (2020-12) for the daemon's RPC envelope and for every
-    /// request and response payload of `docs/rpc-protocol.md`, plus the method table (`x-methods`).
-    ///
-    /// Nothing here lists a field. `RPCSchemaSamples` builds one fully filled instance of each payload type (every
-    /// optional set, every array and dictionary holding an entry), and this reflects over it: a property is required
-    /// when its Swift type is not optional, its type comes from the Swift type, and an enum's cases come from
-    /// `CaseIterable`. A sample that leaves something unset is a problem, so a new field cannot slip in unnoticed.
-    /// The tests then encode the samples with the RPC's own encoders and check the schema accepts them.
-    struct RPCSchemaExport {
-        /// How a `Date` is written: the RPC's default encoder writes seconds since 2001, `bench_status` ISO 8601.
-        enum Dates {
-            case reference, iso8601
-        }
+/// Builds `docs/schema/rpc.schema.json`: a JSON Schema (2020-12) for the daemon's RPC envelope and for every
+/// request and response payload of `docs/rpc-protocol.md`, plus the method table (`x-methods`).
+///
+/// Nothing here lists a field. `RPCSchemaSamples` builds one fully filled instance of each payload type (every
+/// optional set, every array and dictionary holding an entry), and this reflects over it: a property is required
+/// when its Swift type is not optional, its type comes from the Swift type, and an enum's cases come from
+/// `CaseIterable`. A sample that leaves something unset is a problem, so a new field cannot slip in unnoticed.
+/// The tests then encode the samples with the RPC's own encoders and check the schema accepts them.
+struct RPCSchemaExport {
+    /// How a `Date` is written: the RPC's default encoder writes seconds since 2001, `bench_status` ISO 8601.
+    enum Dates {
+        case reference, iso8601
+    }
 
-        private(set) var defs: [String: SchemaValue] = [:]
-        private(set) var problems: [String] = []
+    private(set) var defs: [String: SchemaValue] = [:]
+    private(set) var problems: [String] = []
 
-        /// The JSON key of a stored property the type's `CodingKeys` renames.
-        private static let renames: [String: [String: String]] = [
-            "PingReply": ["protocolVersion": "protocol"]
+    /// The JSON key of a stored property the type's `CodingKeys` renames.
+    private static let renames: [String: [String: String]] = [
+        "PingReply": ["protocolVersion": "protocol"]
+    ]
+
+    static let referenceDate = "ReferenceDate"
+    static let isoDate = "ISO8601Date"
+    static let base64 = "Base64JSON"
+
+    static func export() -> (schema: SchemaValue, problems: [String]) {
+        var builder = RPCSchemaExport()
+        builder.defs[referenceDate] = [
+            "type": "number",
+            "description":
+                "Seconds since 2001-01-01T00:00:00Z (Foundation's reference date), as a JSON number: Swift's default date encoding.",
         ]
-
-        static let referenceDate = "ReferenceDate"
-        static let isoDate = "ISO8601Date"
-        static let base64 = "Base64JSON"
-
-        static func export() -> (schema: SchemaValue, problems: [String]) {
-            var builder = RPCSchemaExport()
-            builder.defs[referenceDate] = [
-                "type": "number",
-                "description":
-                    "Seconds since 2001-01-01T00:00:00Z (Foundation's reference date), as a JSON number: Swift's default date encoding.",
-            ]
-            builder.defs[isoDate] = [
-                "type": "string",
-                "pattern": #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$"#,
-                "description": "UTC, whole seconds. Used only by the bench_status payload.",
-            ]
-            builder.defs[base64] = [
-                "type": "string", "contentEncoding": "base64", "contentMediaType": "application/json",
-                "description": "Base64 text of a UTF-8 JSON document, not a nested JSON object.",
-            ]
-            var methods: [String: SchemaValue] = [:]
-            // The envelope.
-            builder.define(RPCSchemaSamples.request, dates: .reference)
-            builder.define(RPCSchemaSamples.response, dates: .reference)
-            builder.defs["RPCResponse"]?.addCondition(
-                ifProperty: "ok", is: false, thenRequire: "error")
-            for method in RPCMethod.allCases {
-                let contract = RPCSchemaSamples.contract(for: method)
-                var entry: [String: SchemaValue] = ["gated": .bool(method.mutatesFleet)]
-                if let request = contract.request {
-                    entry["request"] = .string(builder.define(request, dates: .reference))
-                    if contract.requestOptional { entry["requestOptional"] = true }
-                }
-                if let response = contract.response {
-                    entry["response"] = .string(
-                        builder.define(response, named: contract.responseName, dates: contract.dates))
-                    if contract.responseOptional { entry["responseOptional"] = true }
-                }
-                methods[method.rawValue] = .object(entry)
+        builder.defs[isoDate] = [
+            "type": "string",
+            "pattern": #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$"#,
+            "description": "UTC, whole seconds. Used only by the bench_status payload.",
+        ]
+        builder.defs[base64] = [
+            "type": "string", "contentEncoding": "base64", "contentMediaType": "application/json",
+            "description": "Base64 text of a UTF-8 JSON document, not a nested JSON object.",
+        ]
+        var methods: [String: SchemaValue] = [:]
+        // The envelope.
+        builder.define(RPCSchemaSamples.request, dates: .reference)
+        builder.define(RPCSchemaSamples.response, dates: .reference)
+        builder.defs["RPCResponse"]?.addCondition(
+            ifProperty: "ok", is: false, thenRequire: "error")
+        for method in RPCMethod.allCases {
+            let contract = RPCSchemaSamples.contract(for: method)
+            var entry: [String: SchemaValue] = ["gated": .bool(method.mutatesFleet)]
+            if let request = contract.request {
+                entry["request"] = .string(builder.define(request, dates: .reference))
+                if contract.requestOptional { entry["requestOptional"] = true }
             }
-            var root: [String: SchemaValue] = [
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "$id": "https://kinhin.dev/schema/rpc.schema.json",
-                "title": "kinhin daemon RPC",
-                "description": .string(
-                    "Generated by RPCSchemaExport. Do not edit. The envelope (RPCRequest, RPCResponse) and every payload type of docs/rpc-protocol.md; x-methods maps each method to its request and response type. Objects are open: a reader ignores keys it does not know."
-                ),
-            ]
-            root["x-protocol"] = .int(PingReply.currentProtocol)
-            root["x-methods"] = .object(methods)
-            root["$defs"] = .object(builder.defs)
-            return (.object(root), builder.problems)
-        }
-
-        // MARK: - Reflection
-
-        /// Registers the type of `sample` (or an array of them, under `name`) and returns its definition's name.
-        @discardableResult
-        mutating func define(_ sample: Any, named name: String? = nil, dates: Dates) -> String {
-            let schema = schema(of: sample, dates: dates, path: Self.typeName(type(of: sample)))
-            let key = name ?? Self.typeName(type(of: sample))
-            if name != nil || Mirror(reflecting: sample).displayStyle != .struct { store(schema, as: key) }
-            return key
-        }
-
-        private mutating func store(_ schema: SchemaValue, as key: String) {
-            if let existing = defs[key], existing != schema {
-                problems.append("\(key) is defined twice with different shapes")
+            if let response = contract.response {
+                entry["response"] = .string(
+                    builder.define(response, named: contract.responseName, dates: contract.dates))
+                if contract.responseOptional { entry["responseOptional"] = true }
             }
-            defs[key] = schema
+            methods[method.rawValue] = .object(entry)
         }
+        var root: [String: SchemaValue] = [
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "https://kinhin.dev/schema/rpc.schema.json",
+            "title": "kinhin daemon RPC",
+            "description": .string(
+                "Generated by RPCSchemaExport. Do not edit. The envelope (RPCRequest, RPCResponse) and every payload type of docs/rpc-protocol.md; x-methods maps each method to its request and response type. Objects are open: a reader ignores keys it does not know."
+            ),
+        ]
+        root["x-protocol"] = .int(PingReply.currentProtocol)
+        root["x-methods"] = .object(methods)
+        root["$defs"] = .object(builder.defs)
+        return (.object(root), builder.problems)
+    }
 
-        /// `KinhinKit.FleetJobsReport.Entry` is `FleetJobsReportEntry`; `Daemon.StatusRequest` is `StatusRequest`.
-        static func typeName(_ type: Any.Type) -> String {
-            var parts = String(reflecting: type).split(separator: ".").map(String.init)
-            parts.removeFirst()
-            if parts.first == "Daemon" { parts.removeFirst() }
-            return parts.joined()
+    // MARK: - Reflection
+
+    /// Registers the type of `sample` (or an array of them, under `name`) and returns its definition's name.
+    @discardableResult
+    mutating func define(_ sample: Any, named name: String? = nil, dates: Dates) -> String {
+        let schema = schema(of: sample, dates: dates, path: Self.typeName(type(of: sample)))
+        let key = name ?? Self.typeName(type(of: sample))
+        if name != nil || Mirror(reflecting: sample).displayStyle != .struct { store(schema, as: key) }
+        return key
+    }
+
+    private mutating func store(_ schema: SchemaValue, as key: String) {
+        if let existing = defs[key], existing != schema {
+            problems.append("\(key) is defined twice with different shapes")
         }
+        defs[key] = schema
+    }
 
-        private func ref(_ name: String) -> SchemaValue { .object(["$ref": .string("#/$defs/\(name)")]) }
+    /// `KinhinKit.FleetJobsReport.Entry` is `FleetJobsReportEntry`; `Daemon.StatusRequest` is `StatusRequest`.
+    static func typeName(_ type: Any.Type) -> String {
+        var parts = String(reflecting: type).split(separator: ".").map(String.init)
+        parts.removeFirst()
+        if parts.first == "Daemon" { parts.removeFirst() }
+        return parts.joined()
+    }
 
-        private mutating func schema(of value: Any, dates: Dates, path: String) -> SchemaValue {
-            let mirror = Mirror(reflecting: value)
-            switch value {
-            case is Bool: return ["type": "boolean"]
-            case is UInt, is UInt8, is UInt16, is UInt32, is UInt64: return ["type": "integer", "minimum": 0]
-            case is Int, is Int8, is Int16, is Int32, is Int64: return ["type": "integer"]
-            case is Double, is Float: return ["type": "number"]
-            case is String: return ["type": "string"]
-            case is Date: return ref(dates == .reference ? Self.referenceDate : Self.isoDate)
-            case is Data: return ref(Self.base64)
-            default: break
-            }
-            switch mirror.displayStyle {
-            case .optional:
-                guard let inner = mirror.children.first?.value else {
-                    problems.append("\(path) is nil in the sample")
-                    return true
-                }
-                return schema(of: inner, dates: dates, path: path)
-            case .enum:
-                let name = Self.typeName(type(of: value))
-                guard let cases = Self.rawValues(of: type(of: value)) else {
-                    problems.append("\(path): enum \(name) is not CaseIterable with a String raw value")
-                    return true
-                }
-                store(["type": "string", "enum": .array(cases.map { .string($0) })], as: name)
-                return ref(name)
-            case .collection, .set:
-                guard let first = mirror.children.first?.value else {
-                    problems.append("\(path) is an empty collection in the sample")
-                    return true
-                }
-                return ["type": "array", "items": .object(schema(of: first, dates: dates, path: path + "[]").object!)]
-            case .dictionary:
-                guard let pair = mirror.children.first?.value else {
-                    problems.append("\(path) is an empty dictionary in the sample")
-                    return true
-                }
-                let parts = Mirror(reflecting: pair).children.map(\.value)
-                guard parts.count == 2, parts[0] is String else {
-                    problems.append("\(path): dictionary keys are not strings")
-                    return true
-                }
-                return [
-                    "type": "object",
-                    "additionalProperties": schema(of: parts[1], dates: dates, path: path + ".*"),
-                ]
-            case .struct:
-                return object(value, mirror: mirror, dates: dates, path: path)
-            default:
-                problems.append("\(path): unsupported \(type(of: value))")
+    private func ref(_ name: String) -> SchemaValue { .object(["$ref": .string("#/$defs/\(name)")]) }
+
+    private mutating func schema(of value: Any, dates: Dates, path: String) -> SchemaValue {
+        let mirror = Mirror(reflecting: value)
+        switch value {
+        case is Bool: return ["type": "boolean"]
+        case is UInt, is UInt8, is UInt16, is UInt32, is UInt64: return ["type": "integer", "minimum": 0]
+        case is Int, is Int8, is Int16, is Int32, is Int64: return ["type": "integer"]
+        case is Double, is Float: return ["type": "number"]
+        case is String: return ["type": "string"]
+        case is Date: return ref(dates == .reference ? Self.referenceDate : Self.isoDate)
+        case is Data: return ref(Self.base64)
+        default: break
+        }
+        switch mirror.displayStyle {
+        case .optional:
+            guard let inner = mirror.children.first?.value else {
+                problems.append("\(path) is nil in the sample")
                 return true
             }
-        }
-
-        private mutating func object(_ value: Any, mirror: Mirror, dates: Dates, path: String) -> SchemaValue {
+            return schema(of: inner, dates: dates, path: path)
+        case .enum:
             let name = Self.typeName(type(of: value))
-            var properties: [String: SchemaValue] = [:]
-            var required: [String] = []
-            for child in mirror.children {
-                guard let label = child.label else {
-                    problems.append("\(path) has an unlabeled property")
-                    continue
-                }
-                let key = Self.renames[name]?[label] ?? label
-                properties[key] = schema(of: child.value, dates: dates, path: "\(path).\(key)")
-                if Mirror(reflecting: child.value).displayStyle != .optional { required.append(key) }
+            guard let cases = Self.rawValues(of: type(of: value)) else {
+                problems.append("\(path): enum \(name) is not CaseIterable with a String raw value")
+                return true
             }
-            var result: [String: SchemaValue] = ["type": "object", "properties": .object(properties)]
-            if !required.isEmpty { result["required"] = .array(required.sorted().map { .string($0) }) }
-            store(.object(result), as: name)
+            store(["type": "string", "enum": .array(cases.map { .string($0) })], as: name)
             return ref(name)
-        }
-
-        private static func rawValues(of type: Any.Type) -> [String]? {
-            guard let cases = type as? any (CaseIterable & RawRepresentable).Type else { return nil }
-            return rawValues(cases)
-        }
-
-        private static func rawValues<T: CaseIterable & RawRepresentable>(_ type: T.Type) -> [String]? {
-            let values = type.allCases.map(\.rawValue)
-            return values.allSatisfy { $0 is String } ? values.compactMap { $0 as? String } : nil
+        case .collection, .set:
+            guard let first = mirror.children.first?.value else {
+                problems.append("\(path) is an empty collection in the sample")
+                return true
+            }
+            return ["type": "array", "items": .object(schema(of: first, dates: dates, path: path + "[]").object!)]
+        case .dictionary:
+            guard let pair = mirror.children.first?.value else {
+                problems.append("\(path) is an empty dictionary in the sample")
+                return true
+            }
+            let parts = Mirror(reflecting: pair).children.map(\.value)
+            guard parts.count == 2, parts[0] is String else {
+                problems.append("\(path): dictionary keys are not strings")
+                return true
+            }
+            return [
+                "type": "object",
+                "additionalProperties": schema(of: parts[1], dates: dates, path: path + ".*"),
+            ]
+        case .struct:
+            return object(value, mirror: mirror, dates: dates, path: path)
+        default:
+            problems.append("\(path): unsupported \(type(of: value))")
+            return true
         }
     }
 
-    extension SchemaValue {
-        /// Adds `if properties.<name> == value then required <field>` to an object schema.
-        fileprivate mutating func addCondition(ifProperty name: String, is value: Bool, thenRequire field: String) {
-            guard case .object(var object) = self else { return }
-            object["if"] = ["properties": [name: ["const": .bool(value)]], "required": [.string(name)]]
-            object["then"] = ["required": [.string(field)]]
-            self = .object(object)
+    private mutating func object(_ value: Any, mirror: Mirror, dates: Dates, path: String) -> SchemaValue {
+        let name = Self.typeName(type(of: value))
+        var properties: [String: SchemaValue] = [:]
+        var required: [String] = []
+        for child in mirror.children {
+            guard let label = child.label else {
+                problems.append("\(path) has an unlabeled property")
+                continue
+            }
+            let key = Self.renames[name]?[label] ?? label
+            properties[key] = schema(of: child.value, dates: dates, path: "\(path).\(key)")
+            if Mirror(reflecting: child.value).displayStyle != .optional { required.append(key) }
         }
+        var result: [String: SchemaValue] = ["type": "object", "properties": .object(properties)]
+        if !required.isEmpty { result["required"] = .array(required.sorted().map { .string($0) }) }
+        store(.object(result), as: name)
+        return ref(name)
     }
-#endif
+
+    private static func rawValues(of type: Any.Type) -> [String]? {
+        guard let cases = type as? any (CaseIterable & RawRepresentable).Type else { return nil }
+        return rawValues(cases)
+    }
+
+    private static func rawValues<T: CaseIterable & RawRepresentable>(_ type: T.Type) -> [String]? {
+        let values = type.allCases.map(\.rawValue)
+        return values.allSatisfy { $0 is String } ? values.compactMap { $0 as? String } : nil
+    }
+}
+
+extension SchemaValue {
+    /// Adds `if properties.<name> == value then required <field>` to an object schema.
+    fileprivate mutating func addCondition(ifProperty name: String, is value: Bool, thenRequire field: String) {
+        guard case .object(var object) = self else { return }
+        object["if"] = ["properties": [name: ["const": .bool(value)]], "required": [.string(name)]]
+        object["then"] = ["required": [.string(field)]]
+        self = .object(object)
+    }
+}

@@ -11,6 +11,8 @@ public struct CleanupPlan: Equatable, Sendable {
     /// Leftover image-build scratch VMs (`kinhin-prepare-tmp-*`) from a
     /// crashed or killed bake.
     public var scratchVMs: [String] = []
+    /// Instances whose runner stays on this Mac (`OutsideRunner`), with the VM a step may have made. Not in `vms`.
+    public var outsideRunners: [String] = []
     /// The configured base image and any named `images:` entries that exist
     /// locally and were requested.
     public var images: [String] = []
@@ -24,7 +26,9 @@ public struct CleanupPlan: Equatable, Sendable {
         self.cacheBytes = cacheBytes
     }
 
-    public var isEmpty: Bool { vms.isEmpty && scratchVMs.isEmpty && images.isEmpty && cacheBytes == nil }
+    public var isEmpty: Bool {
+        vms.isEmpty && scratchVMs.isEmpty && outsideRunners.isEmpty && images.isEmpty && cacheBytes == nil
+    }
 
     /// Which groups to include when planning. All false plans nothing —
     /// callers that mean "everything" use `.all`.
@@ -52,7 +56,18 @@ public struct CleanupPlan: Equatable, Sendable {
         namedImages: [String] = [],
         cacheRoot: URL
     ) async throws -> CleanupPlan {
+        try await plan(
+            targets: targets, tart: tart, baseImage: baseImage, namedImages: namedImages, cacheRoot: cacheRoot,
+            outside: LiveOutsideRunners())
+    }
+
+    static func plan(
+        targets: Targets, tart: (any TartControlling)?, baseImage: String, namedImages: [String] = [],
+        cacheRoot: URL, outside: any OutsideRunning
+    ) async throws -> CleanupPlan {
         var plan = CleanupPlan()
+        // Read without tart too: their processes run on this Mac whether or not it can be asked.
+        if targets.vms { plan.outsideRunners = try outside.existingIDs().filter(InstanceNaming.isOurs).sorted() }
         // Named `images:` entries are baked tart images too: they are never
         // runner VMs, and image targeting offers them alongside the base image.
         let baked = [baseImage] + namedImages
@@ -60,7 +75,9 @@ public struct CleanupPlan: Equatable, Sendable {
             let local = try await tart.list()
             if targets.vms {
                 let ours = local.map(\.name)
-                    .filter { InstanceNaming.isOurs($0) && !baked.contains($0) }
+                    .filter {
+                        InstanceNaming.isOurs($0) && !baked.contains($0) && !plan.outsideRunners.contains($0)
+                    }
                     .sorted()
                 // Build scratch VMs (`kinhin-prepare-tmp-*`) get their own
                 // line: they are leftovers from a crashed or killed bake, not
@@ -80,6 +97,12 @@ public struct CleanupPlan: Equatable, Sendable {
         return plan
     }
 
+    /// The instances of ours whose runner stays on this Mac; none when their folder cannot be read.
+    public static func outsideRunnerIDs() -> [String] {
+        // Only for a listing: what removes them reads the folder itself, and throws.
+        ((try? LiveOutsideRunners().existingIDs()) ?? []).filter(InstanceNaming.isOurs).sorted()
+    }
+
     /// The confirmation text: one line per group, "would remove" until
     /// `willDelete` flips the wording for the real run.
     public func describe(willDelete: Bool) -> String {
@@ -87,6 +110,11 @@ public struct CleanupPlan: Equatable, Sendable {
         var lines: [String] = []
         if !vms.isEmpty {
             lines.append("\(verb) \(vms.count) runner VM(s): \(vms.joined(separator: ", "))")
+        }
+        if !outsideRunners.isEmpty {
+            lines.append(
+                "\(verb) \(outsideRunners.count) Bitbucket runner(s) on this Mac and their VMs: "
+                    + outsideRunners.joined(separator: ", "))
         }
         if !scratchVMs.isEmpty {
             lines.append(
@@ -108,6 +136,11 @@ public struct CleanupPlan: Equatable, Sendable {
     /// stopped one is fine); the cache is emptied but its directory kept
     /// (guests mount the directory itself).
     public func execute(tart: (any TartControlling)?, cacheRoot: URL) async throws {
+        try await execute(tart: tart, cacheRoot: cacheRoot, outside: LiveOutsideRunners())
+    }
+
+    func execute(tart: (any TartControlling)?, cacheRoot: URL, outside: any OutsideRunning) async throws {
+        for id in outsideRunners { try await outside.remove(id: id, tart: tart) }
         if let tart {
             for vm in vms + scratchVMs {
                 // Not running (or already stopped) is exactly what we want.

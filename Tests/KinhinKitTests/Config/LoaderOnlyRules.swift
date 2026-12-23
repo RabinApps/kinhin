@@ -37,7 +37,8 @@ enum LoaderOnlyRules {
         "host-files": ["telemetry\\.ca_file"],
         "task-values": [
             "\\.cron: ", "is not an IANA", "\\.every(:| must)", "\\.timeout(:| must)", "both env and secrets",
-            "env: true needs isolation strict", "allow_read applies", "needs runtime tart", "private and local",
+            "env: true needs isolation strict", "allow_read applies", "inspect_tls (applies|needs)",
+            "needs runtime tart", "private and local",
             "needs a port", "use a host name", "\\.allow_read has", "must not contain NUL",
         ],
         "image-digest": ["base_image .*(digest|sha256)"],

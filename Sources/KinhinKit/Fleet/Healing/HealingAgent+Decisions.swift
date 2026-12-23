@@ -108,6 +108,8 @@ extension HealingAgent {
             return "\(signal.detail) — kinhin cannot remove \(fix.subject ?? "the instance"); "
                 + "delete it with its runtime (`tart delete`, `docker rm -f` or `container delete`), "
                 + "then `kinhin cleanup --vms`"
+        case .reviewSetup where fix.subject == "install_docker":
+            return "\(signal.detail) — run `kinhin setup repair docker` in a terminal (it needs sudo)"
         case .reviewSetup:
             return "\(signal.detail) — run `kinhin setup status` and use the fix it lists"
         default:

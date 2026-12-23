@@ -19,6 +19,7 @@ public struct TaskDraft: Sendable, Equatable {
     public var env: [String: String] = [:]
     public var secrets: [String: TaskSecret] = [:]
     public var network: [String] = []
+    public var inspectTLS: Bool?
     public var artifacts: [String] = []
     public var notify: Bool?
 
@@ -47,6 +48,7 @@ public struct TaskDraft: Sendable, Equatable {
         partial.env = env.isEmpty ? nil : env
         partial.secrets = secrets.isEmpty ? nil : secrets
         partial.network = network.isEmpty ? nil : network
+        partial.inspectTLS = inspectTLS
         partial.artifacts = artifacts.isEmpty ? nil : artifacts
         partial.notify = notify
         return try ConfigLoader.parseTask(partial, key: "task")

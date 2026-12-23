@@ -81,6 +81,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// A booted instance whose runner waits for a job to register for (`ForgeWithJobAcquisition`): it is `ready` and
     /// idle but not registered, so a restart registers it rather than watching for its runner.
     public var awaitingJob: Bool?
+    /// Its job is done and it stays online only until its replacement is (`FleetEngine.awaitsReplacement`). The scale
+    /// plan counts the room it takes, but not as a runner. Nil on every other record.
+    public var retiring: Bool?
     /// The derived per-project image this instance was cloned from (nil =
     /// the fleet's base image). Recovery re-derives the route from it.
     public var image: String?
@@ -95,6 +98,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     public var memoryGB: Int?
     /// The `isolation:` mode the instance was built with (see `FleetEngine+Isolation`). Nil on older records.
     public var isolation: String?
+    /// Its runner stays on this Mac and gets a fresh VM, under this id, for each step (`OutsideRunner`): between steps no
+    /// such VM exists. Nil on every other record.
+    public var outsideRunner: Bool?
     /// How many runners the instance registers. Nil on older records and adopted instances.
     public var runners: Int?
     /// What `tart_softnet`, `runner_sandbox` and `runner_user_sudo` came to for this instance: booted behind Softnet,
@@ -122,6 +128,11 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     public var error: String? {
         didSet { if let error, LogRedactor.redact(error) != error { self.error = LogRedactor.redact(error) } }
     }
+
+    /// Whether several runners share this instance's guest. In a shared macOS Tart VM kinhin stops the guest agent
+    /// (`RunnerBootstrap.stopGuestAgentScript`), so `tart exec` fails and kinhin works over SSH. The same rule serves
+    /// a shared Linux guest, which keeps its agent but answers on SSH as well.
+    var sharesGuest: Bool { (runners ?? 1) > 1 }
 
     public init(id: String, phase: VMPhase = .cloning, createdAt: Date = Date()) {
         self.id = id

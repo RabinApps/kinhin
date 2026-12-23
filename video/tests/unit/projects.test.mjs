@@ -70,15 +70,15 @@ test('output names carry a non-default theme or format', () => {
 
 test('VIDEO_SCENES builds only those scenes, in the video\'s order, under their own output name', () => {
   const all = loadProject('launch').scenes.map((s) => s.id);
-  assert.ok(all.includes('app') && all.includes('intro'));
+  assert.ok(all.includes('app') && all.includes('hook'));
   const saved = process.env.VIDEO_SCENES;
-  process.env.VIDEO_SCENES = 'app,intro';
+  process.env.VIDEO_SCENES = 'app,hook';
   try {
     const p = loadProject('launch');
-    assert.deepEqual(p.scenes.map((s) => s.id), all.filter((id) => id === 'intro' || id === 'app'));
-    assert.equal(p.outName, 'launch-scene-intro+app', 'a preview never overwrites the full video');
+    assert.deepEqual(p.scenes.map((s) => s.id), all.filter((id) => id === 'hook' || id === 'app'));
+    assert.equal(p.outName, 'launch-scene-hook+app', 'a preview never overwrites the full video');
     process.env.VIDEO_SCENES = 'nope';
-    assert.throws(() => loadProject('launch'), /no scene "nope" in this video \(its scenes: intro, /);
+    assert.throws(() => loadProject('launch'), /no scene "nope" in this video \(its scenes: hook, /);
   } finally {
     saved === undefined ? delete process.env.VIDEO_SCENES : (process.env.VIDEO_SCENES = saved);
   }
@@ -113,13 +113,12 @@ test('kinhin videos burn captions only in the vertical and square formats; every
   try { assert.equal(loadProject('launch').captions.burn, true); } finally { saved === undefined ? delete process.env.VIDEO_CAPTIONS : (process.env.VIDEO_CAPTIONS = saved); }
 });
 
-test('the kinhin adapter keeps First Light Particles, and a project can opt out or choose its own', async () => {
+test('the kinhin adapter selects its CC0 music file, and a project can opt out or choose its own', async () => {
   const {resolveMusic} = await import('../../shared/resolve.mjs');
   const adapter = readJson(join(root, 'adapters/kinhin/adapter.json'));
-  assert.equal(resolveMusic({project: {}, adapter, env: {}}).track, 'first-light-particles');
+  assert.equal(resolveMusic({project: {}, adapter, env: {}}).track, 'music/arplands-loop.mp3');
   assert.equal(resolveMusic({project: {music: false}, adapter, env: {}}).enabled, false);
-  const catalog = readJson(join(root, 'music/catalog.json')).tracks;
-  const t = catalog['first-light-particles'];
+  const t = readJson(join(root, 'music/arplands-loop.json'));
   assert.match(t.sha256, /^[0-9a-f]{64}$/);
   assert.equal(t.license, 'CC0-1.0');
 });
@@ -198,4 +197,14 @@ test('a broken theme file names the file and the problem, and without a reposito
   } finally { delete process.env.VIDEO_SOURCE; rmSync(dir, {recursive: true, force: true}); }
   assert.deepEqual(userThemeNames(), []);
   assert.ok('paper' in loadThemes());
+});
+
+// The launch video is cut to its music (120 bpm, so a beat is half a second): every scene is a whole number of seconds long,
+// so every cut lands on the beat, and the whole cut is short enough to watch to the end.
+test('the launch video cuts on whole seconds and stays under a minute', () => {
+  const scenes = loadProject('launch').scenes;
+  for (const s of scenes) assert.ok(Number.isInteger(s.minLength), `scene "${s.id}": minLength ${s.minLength} is not a whole second`);
+  for (const s of scenes) for (const c of s.cues ?? []) if (c.at !== undefined) assert.ok(Number.isInteger(c.at * 2), `scene "${s.id}": a cue at ${c.at} s is off the beat`);
+  const total = scenes.reduce((sum, s) => sum + s.minLength, 0);
+  assert.ok(total < 60, `the launch video is ${total} s`);
 });

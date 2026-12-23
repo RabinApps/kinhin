@@ -163,6 +163,24 @@ final class TaskRunnerTests: XCTestCase {
         XCTAssertTrue(executor.requests.isEmpty)
     }
 
+    func testEveryMissingSecretIsNamedInOneFailure() async throws {
+        let executor = FakeTaskExecutor()
+        let record = await harness(executor, secrets: ["present-item": "value-123456"]).runner.run(
+            task {
+                $0.secrets = [
+                    "ONE": TaskSecret(keychain: "absent-one"), "TWO": TaskSecret(keychain: "present-item"),
+                    "THREE": TaskSecret(keychain: "absent-three"),
+                ]
+                $0.retries = 3
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        let message = try XCTUnwrap(record.message)
+        XCTAssertTrue(message.contains("absent-one"), message)
+        XCTAssertTrue(message.contains("absent-three"), message)
+        XCTAssertFalse(message.contains("present-item"), message)
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
     func testASecretWithEnvIsAlsoExportedToTheEnvironment() async throws {
         let executor = FakeTaskExecutor(.init(output: ["token=s3cr3t-value-123\n"]))
         let (runner, store) = harness(executor, secrets: ["key-item": "s3cr3t-value-123"])
@@ -218,7 +236,7 @@ final class TaskRunnerTests: XCTestCase {
     }
 
     func testAnIsolationRefusalIsNotRetried() async throws {
-        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict)))
+        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict, isMacOSHost: true)))
         let record = await harness(executor).runner.run(task { $0.retries = 3 }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
         XCTAssertEqual(executor.requests.count, 1)
@@ -244,18 +262,17 @@ final class TaskRunnerTests: XCTestCase {
     func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
         let store = TaskStore(root: TaskTestDates.temporaryDirectory())
         let runner = TaskRunner(
-            executor: DefaultTaskExecutor(workRoot: TaskTestDates.temporaryDirectory()), store: store,
-            secrets: FakeTaskSecrets())
-        // Docker containers share a kernel. (Anything that would boot a VM is not tried here.)
-        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind.docker), (.shared, .docker)] {
-            let record = await runner.run(
-                task {
-                    $0.isolation = isolation
-                    $0.runtime = runtime
-                }, trigger: .manual)
-            XCTAssertEqual(record.status, .failed)
-            XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
-        }
+            executor: DefaultTaskExecutor(
+                host: FakeTaskExecutor(), sandbox: FakeTaskExecutor(), sandboxUser: FakeTaskExecutor(),
+                virtualMachine: FakeTaskExecutor(), isMacOSHost: true), store: store, secrets: FakeTaskSecrets())
+        // On a Mac, Docker containers share one VM.
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.runtime = .docker
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation 'strict'"))
     }
 
     /// Two runners on one store stand for the daemon and a `kinhin task run` beside it.

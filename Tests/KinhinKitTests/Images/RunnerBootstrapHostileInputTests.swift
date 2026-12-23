@@ -3,6 +3,12 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// Every forge's registration script is built from values an operator or a forge supplies (tokens, runner names,
 /// labels, URLs). Pushed through each generator, a hostile value must stay inert: the script parses, and the value
 /// only ever appears inside single quotes (where nothing expands). The mac registration flows are also run with
@@ -132,7 +138,8 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
             process.standardError = errors
             process.standardOutput = FileHandle.nullDevice
             try process.runWithClearSignalMask()
-            input.fileHandleForWriting.write(Data(script.utf8))
+            _ = signal(SIGPIPE, SIG_IGN)
+            try input.fileHandleForWriting.write(contentsOf: Data(script.utf8))
             try input.fileHandleForWriting.close()
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             process.waitForExit()
@@ -295,8 +302,14 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let log = home.appendingPathComponent("args.log")
         let config = directory.appendingPathComponent("config.sh")
-        try "#!/bin/bash\nprintf '%s\\0' \"$@\" >> '\(log.path)'\nprintf '\\0--\\0' >> '\(log.path)'\n".write(
-            to: config, atomically: true, encoding: .utf8)
+        // The token arrives in the environment (`githubConfigCommand`), recorded after the arguments.
+        try """
+        #!/bin/bash
+        printf '%s\\0' "$@" >> '\(log.path)'
+        printf '%s\\0%s\\0' ACTIONS_RUNNER_INPUT_TOKEN "${ACTIONS_RUNNER_INPUT_TOKEN-}" >> '\(log.path)'
+        printf '\\0--\\0' >> '\(log.path)'
+
+        """.write(to: config, atomically: true, encoding: .utf8)
         let run = directory.appendingPathComponent("run.sh")
         try "#!/bin/bash\nexit 0\n".write(to: run, atomically: true, encoding: .utf8)
         for file in [config, run] {
@@ -321,7 +334,8 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
                 words.firstIndex(of: flag).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil }
             }
             XCTAssertEqual(argument(after: "--url"), value)
-            XCTAssertEqual(argument(after: "--token"), value)
+            XCTAssertEqual(argument(after: "ACTIONS_RUNNER_INPUT_TOKEN"), value)
+            XCTAssertFalse(words.contains("--token"), "the token must not be passed as an argument")
             XCTAssertEqual(argument(after: "--name"), value)
             XCTAssertEqual(argument(after: "--labels"), "\(value),x")
             XCTAssertFalse(

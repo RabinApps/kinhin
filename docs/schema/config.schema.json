@@ -1536,6 +1536,13 @@
             "null"
           ]
         },
+        "disk_gb" : {
+          "minimum" : 1,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        },
         "enabled" : {
           "pattern" : "^([Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff])$",
           "type" : [
@@ -1596,6 +1603,13 @@
             "string",
             "number",
             "boolean",
+            "null"
+          ]
+        },
+        "runtime_sandbox" : {
+          "pattern" : "^([Gg][Vv][Ii][Ss][Oo][Rr])$",
+          "type" : [
+            "string",
             "null"
           ]
         },
@@ -2647,12 +2661,7 @@
       ]
     },
     "strict_runners_per_vm" : {
-      "maximum" : 8,
-      "minimum" : 1,
-      "type" : [
-        "integer",
-        "null"
-      ]
+      "type" : "null"
     },
     "tart_cache" : {
       "additionalProperties" : false,
@@ -2861,6 +2870,14 @@
               "string",
               "number",
               "boolean",
+              "null"
+            ]
+          },
+          "inspect_tls" : {
+            "pattern" : "^([Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff])$",
+            "type" : [
+              "boolean",
+              "string",
               "null"
             ]
           },

@@ -10,7 +10,7 @@ The window is 650-859pt wide in the Compact class: the sidebar is the 52pt icon 
 This script APPENDS to each page without clear(): the 1000pt frames and their vector icons stay. Each frame is named
 "<state> · Compact 650"; rerunning deletes its own old frames first and redraws them. Run from design/src:
 
-    KFILE=../kinhin-app.fig python3 compact.py [fleet tasks runtimes accounts toolchains isolation diagnostics settings setup components sheets]
+    KFILE=../kinhin-app.fig python3 compact.py [fleet tasks runtimes accounts isolation diagnostics settings setup components sheets]
     KFILE=../kinhin-app.fig python3 compact.py post     # fill the rail icons, size the rails, then bind/lint/export as usual
 
 Draw first, then run `post` once: it copies the traced icons into the rails and sets each rail's height to its window.
@@ -269,7 +269,7 @@ def forge_c(name,st,stk,instance,inst_dis,scope,btn_t,extra=""):
       +hrow(btn(btn_t,"p"),sbtn("Remove"),gap=8)
       +vcol(combo("Repository or org",scope,w=340),T("Pick from the repos your token can see, or type an org name.",11,400,TX2,fill=True),gap=6)+extra)
 def accounts():
-    chips_=vcol(T("Where does your code live?",13,600,fill=True),T("Select every forge kinhin should serve; each gets its own card below.",11,400,TX2,fill=True),wrapgrp(forgechip_c("GitHub",True),forgechip_c("GitLab",True),forgechip_c("Gitea",True),forgechip_c("Forgejo",False),forgechip_c("Buildkite",False,"Experimental"),forgechip_c("Azure DevOps",False,"Experimental"),forgechip_c("Bitbucket",False,"Experimental"),gap=8),gap=8)
+    chips_=vcol(T("Where does your code live?",13,600,fill=True),T("Select every forge kinhin should serve; each gets its own card below.",11,400,TX2,fill=True),wrapgrp(forgechip_c("GitHub",True),forgechip_c("GitLab",True),forgechip_c("Gitea",True),forgechip_c("Forgejo",False),forgechip_c("Buildkite",False),forgechip_c("Azure DevOps",False),forgechip_c("Bitbucket",False),maxw=CW,gap=8),gap=8)
     gh=forge_c("GitHub","Connected ✓ — 24 repositories visible. Pick one below.","ok","github.com (optional)",True,"acme","Replace",status("Token stored in your Keychain ✓ — paste a new one only to replace it.")+perm_c("Fine-grained token",["Repository: Actions (read), Administration (read & write)","Organization: Self-hosted runners (read & write)"]))
     gt=forge_c("Gitea","That token didn't work — 401 unauthorized. It needs: repo, read:org.","error","https://gitea.example.com",False,"Connect first to choose a repository","Connect",perm_c("Access token",["repository: read/write","organization: read","Create at https://gitea.example.com/user/settings/applications"]))
     more=cardc("More accounts…","Serve additional accounts (another org, a second server, a GitLab group) with their own tokens.",
@@ -278,33 +278,9 @@ def accounts():
       +T("Add an account",13,600,fill=True)+wrapgrp(combo("Forge","GitLab",w=160),field("Name","work",w=140),field("Group or project","acme/platform",w=240))
       +field("Server (required for Gitea, Forgejo, Azure DevOps)","https://gitlab.com (optional)",w=INNER))
     return hdr("Accounts","Where kinhin picks up jobs. Tokens live in your Keychain, never in a file.")+chips_+gh+gt+more
-def tcard_c(title,src,txt,tools,brew,stacks,base,derived):
-    chips_=lambda l,vals: hrow(T(l,11,600,TX2),*[chip(v,TX2) for v in vals],gap=6,fill=False) if vals else ""
-    return f'<Frame flex="col" w="fill" p={{12}} gap={{6}} rounded={{8}} bg="{BG}">{hrow(nm(title,wt=600),T(src,11,500,TX2),gap=8)}{T(txt,12,400,TX2,fill=True)}{chips_("Tools",tools)}{chips_("Homebrew",brew)}{chips_("Stacks",stacks)}{T(base,11,400,TX2,fill=True)}{"".join(T(d,11,400,TX2,fill=True) for d in derived)}</Frame>'
-def toolchains():
-    guide=cardc("How toolchains work","Nothing is chosen in this app — repos describe what they need.",
-      T("Every repo needs its own toolchains. kinhin reads them from the repo or from config.yaml and bakes a derived image.",12,400,TX2,fill=True)
-      +vcol(vcol(T(".kinhin/config.yml (in the repo)",11,600,fill=True),code("toolchains:\n  tools: [node@22, go@1.23]"),hrow(sbtn("Copy"),fill=False),gap=4),vcol(T("config.yaml: repo_file: true",11,600,fill=True),code("repo_file: true"),hrow(sbtn("Copy"),fill=False),gap=4),vcol(T("config.yaml: toolchains.specs",11,600,fill=True),code("toolchains:\n  specs: ..."),hrow(sbtn("Copy"),fill=False),gap=4),gap=10)
-      +T("Repos with neither get the plain base image.",11,400,TX2,fill=True)+status("Read the docs: per-project toolchains","info"),sbtn("Collapse"))
-    repos=cardc("Repos","3 repos use derived images",vcol(
-      tcard_c("acme/web",".kinhin/config.yml honored","Toolchains come from the repo's .kinhin/config.yml.",["node@22","pnpm"],["jq"],[],"Base image: kinhin-macos-15 · 62 GB",["Derived image: kinhin-web-abc123 · 9.1 GB · last used 2 hours ago"]),
-      tcard_c("acme/api","Project toolchains","Toolchains come from config.yaml.",["go@1.23"],[],["backend"],"Base image: kinhin-linux · 1.8 GB",["Derived image: kinhin-api-def456 · 0.9 GB · last used yesterday"]),
-      tcard_c("Other repos","No toolchains baked","These repos get the plain base image.",[],[],[],"Base image: kinhin-linux · 1.8 GB",[]),gap=8))
-    base=cardc("Base images","Rebuilt per runtime. The base image itself is chosen in Runtimes.",vcol(
-      arow(T("macOS image (Tart)",13,500),[sbtn("Rebuild base image…")]),arow(vcol(T("Linux image (Apple container)",13,500),T("Base image: kinhin-linux",11,400,TX2,fill=True),gap=2),[sbtn("Rebuild base image…")]),arow(vcol(T("Linux image (Docker)",13,500),T("Base image: kinhin-ci-linux",11,400,TX2,fill=True),gap=2),[sbtn("Rebuild base image…")]),
-      arow(T("Rebuilding the Linux image (Apple container)… this can take a while.",13,400,fill=True),[status("working"),btn("Cancel")]),gap=6))
-    cat_=cardc("Catalog","What you can ask for. Copy a line into a repo's .kinhin/config.yml.",
-      wrapgrp(chip("Languages",TX2),chip("Build tools",TX2),chip("Databases",TX2),chip("Stacks",TX2),chip("Examples",TX2),gap=6)
-      +vcol(arow(vcol(T("node",13,500),T("macOS · Linux · Requires: none",11,400,TX2,fill=True),gap=2),[T("22.x",13,400,TX2)]),arow(vcol(T("flutter (stack)",13,500),T("macOS only · needs Xcode image",11,400,TX2,fill=True),gap=2),[T("3.x",13,400,TX2)]),gap=6)
-      +wrapgrp(sbtn("Copy"),T("Examples: Go + Node · Web app with pnpm and Playwright · Flutter · Expo · JVM with Gradle",11,400,TX2))
-      +T("How images bake: first job for a repo builds a derived image from the base plus its toolchains; later jobs reuse it.",11,400,TX2,fill=True))
-    return hdr("Toolchains","What every runner image has installed.")+guide+repos+base+cat_
 def draw_accounts():
     page("Accounts");clear_mine("Accounts",None)
     win(2,"Accounts · full page",accounts(),X0,0,"acct")
-def draw_toolchains():
-    page("Toolchains");clear_mine("Toolchains",None)
-    win(3,"Toolchains · full page",toolchains(),X0,0,"tool")
 
 # ====================== ISOLATION ======================
 def tier_c(name,sel,badge,line,yes,no):
@@ -314,18 +290,18 @@ def tier_c(name,sel,badge,line,yes,no):
     return f'<Frame flex="col" w="fill" p={{16}} gap={{8}} rounded={{12}} bg="{SURF}" stroke="{ACC if sel else BOR}">{hrow(ring,T(name,13,700,fill=True),badge,gap=8)}{T(line,12,400,TX2,fill=True)}{ys}{ns}</Frame>'
 def isolation():
     tiers=cardc("Isolation level","What a job or task can see and touch. Set in config.yaml.",vcol(
-      tier_c("Virtual machine",True,chip("Default",OK),"A fresh Tart VM or Apple container. The default, isolation: strict.",["Own kernel, disk and processes","One runner per VM under strict","Tart VMs boot behind Softnet"],["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
+      tier_c("Virtual machine",True,chip("Default",OK),"A fresh Tart VM or Apple container. The default, isolation: strict.",["Own kernel, disk and processes","One runner per VM by default","Tart VMs boot behind Softnet"],["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
       tier_c("Sandboxed",False,chip("Tasks",ACC),"A task runs on this Mac in a sandbox with its own home and temp folders.",["Writes are limited to listed folders","Cannot read ~/.ssh or the Keychains folder","No network unless hosts are listed"],["Shares the Mac's kernel: not a VM boundary","No iOS Simulator or login-Keychain signing"]),
       tier_c("None",False,chip("Unisolated",ERR),"Runs as your user with full access.",["Xcode, simulators and Keychain work as for you"],["Anything it runs can read your files"]),gap=10))
     jobs=cardc("CI jobs","",vcol(arow(T("Fleet-wide isolation:",13,500),[chip("not set (strict)",OK)]),arow(T("Project acme/web",13,500),[chip("shared",TX2)]),
       arow(vcol(T("runner_sandbox",13,500),T("Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.",11,400,TX2,fill=True),gap=2),[chip("Off",TX2)]),gap=6)
-      +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
+      +T("Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
       +T("Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted.",12,400,TX2,fill=True))
     prof=cardc("Sandbox profile","A task picks one with profile: and adds hosts with network:.",seg(["generic","node","xcode"],"generic")
       +vcol(vcol(T("Can write",12,600,TX2),T("‹run›/work · ‹run›/home · ‹run›/tmp",12,400,fill=True),gap=4),vcol(T("Cannot read",12,600,TX2),T("~/.ssh · ~/Library/Keychains",12,400,fill=True),T("Other tasks' folders",12),gap=4),gap=10)
       +T("Everything else your user can read, including your documents, stays readable.",12,400,TX2,fill=True)+sec("Network allow-list")+T("No network.",12,400,TX2)+status("The iOS Simulator and code signing with the login Keychain are not available.","warn"))
     eng=cardc("Sandbox engine","kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.",vcol(arow(T("srt",13,500),[T("0.0.83 ✓",13,400,TX2)]),arow(vcol(T("Node.js",13,500),T("Needs 22.12 or newer",11,400,TX2,fill=True),gap=2),[T("22.14 ✓",13,400,TX2)]),arow(T("ripgrep",13,500),[T("14.1 ✓",13,400,TX2)]),gap=6)+T("Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships.",12,400,TX2,fill=True))
-    return (hdr("Isolation","How jobs and tasks are kept apart from your Mac and from each other.")+bannerc("warn","Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed.")
+    return (hdr("Isolation","How jobs and tasks are kept apart from your Mac and from each other.")+bannerc("info","Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",info_button())
       +tiers+jobs+prof+cardc("Shared toolchain cache","",T("Only for projects that turn share_cache on. Strict instances don't mount it; shared ones get a private copy, seeded read-only.",12,400,TX2,fill=True))+eng
       +cardc("Host (this Mac)","Tasks and routes that run directly on your Mac.",arow(T("legacy-script",13,500),[chip("Unisolated",ERR)])))
 def draw_isolation():
@@ -394,7 +370,7 @@ def wiz_c(step,title,sub,body,blocker="",cont="Continue",back=True,w=650):
 def draw_setup():
     page("Setup & Menu");clear_mine("Setup & Menu",None)
     W2=602  # 650 - 2 x 24 padding
-    s1=vcol(T("Where does your code live?",13,600),wrapgrp(forgechip_c("GitHub",True),forgechip_c("GitLab",False),forgechip_c("Gitea",False),forgechip_c("Forgejo",False),forgechip_c("Buildkite",False,"Experimental"),forgechip_c("Azure DevOps",False,"Experimental"),forgechip_c("Bitbucket",False,"Experimental"),maxw=W2,gap=8),
+    s1=vcol(T("Where does your code live?",13,600),wrapgrp(forgechip_c("GitHub",True),forgechip_c("GitLab",False),forgechip_c("Gitea",False),forgechip_c("Forgejo",False),forgechip_c("Buildkite",False),forgechip_c("Azure DevOps",False),forgechip_c("Bitbucket",False),maxw=W2,gap=8),
       cardc("GitHub","Not connected yet.",wrapgrp(field("Server address","github.com (optional)",ph=True,w=260),field("Access token","",secure=True,w=240),maxw=W2-32,align="end")+hrow(btn("Connect","p"),fill=False)+combo("Repository or org","Connect first to choose a repository",w=380)+status("Not connected yet.","warn")),gap=12)
     render(wiz_c(1,"Connect your code","Pick every forge kinhin should serve and paste a token. It stays in your Keychain.",s1,"Connect GitHub and choose a repository, project or group (step 1).",back=False),X0,0,"w1")
     s2=cardc("macOS jobs (optional)","Run macOS workflows in disposable virtual machines powered by tart. Skip this if you only need Linux jobs.",vcol(arow(vcol(T("tart",13,500),T("not installed",11,400,TX2),gap=2),[btn("Install…")],maxw=W2-52),arow(vcol(T("Base image",13,500),T("needs tart first",11,400,TX2),gap=2),[btn("Prepare image")],maxw=W2-52),gap=6)+status("Prepare takes 20–60 min and downloads about 60 GB."))+cardc("Linux jobs (optional)","Pick where Linux jobs run.",hrow(btn("Choose a Linux runtime…"),fill=False))
@@ -448,7 +424,7 @@ return {filled,rails,miss,have:Object.keys(src)};
 def post():
     r=lib._call(["eval","--args",json.dumps({"code":POST_JS}),"--json"]);print(r.stdout[-600:],r.stderr[-300:])
 
-ALL={"fleet":draw_fleet,"tasks":draw_tasks,"runtimes":draw_runtimes,"accounts":draw_accounts,"toolchains":draw_toolchains,"isolation":draw_isolation,"diagnostics":draw_diag,"settings":draw_settings,"setup":draw_setup,"components":draw_components,"sheets":draw_sheets}
+ALL={"fleet":draw_fleet,"tasks":draw_tasks,"runtimes":draw_runtimes,"accounts":draw_accounts,"isolation":draw_isolation,"diagnostics":draw_diag,"settings":draw_settings,"setup":draw_setup,"components":draw_components,"sheets":draw_sheets}
 if __name__=="__main__":
     args=sys.argv[1:] or list(ALL)
     for a in args:

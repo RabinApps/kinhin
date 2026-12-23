@@ -14,6 +14,32 @@ public enum SandboxDetach {
     /// The arguments that make `kinhin` do this and nothing else: `kinhin sandbox detach <program> [arguments…]`.
     public static let arguments = ["sandbox", "detach"]
 
+    /// This program, when it is one that answers `sandbox detach` (`kinhin` and the app both do, first thing in
+    /// `main`): what a run under the person's own user starts through. Nil elsewhere, in a test runner for one, and
+    /// then such runs keep their connection to `launchd`.
+    public static func helper() -> String? {
+        #if canImport(Darwin)
+            // The image itself, not the stable path a LaunchAgent gets: that one can name another release.
+            let image = (try? Daemon.executableImagePath()) ?? ""  // an unknown image is refused below
+            let path = URL(fileURLWithPath: image).standardizedFileURL.resolvingSymlinksInPath().path
+            guard !image.isEmpty, let helper = helper(executable: path) else {
+                Log.warn(
+                    "sandbox",
+                    "this program (\(image)) cannot start a run without launchd; generic and node runs keep "
+                        + "their connection to it")
+                return nil
+            }
+            return helper
+        #else
+            return nil
+        #endif
+    }
+
+    static func helper(executable path: String) -> String? {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        return path.hasPrefix("/") && (name == "kinhin" || name == "kinhin-app") ? path : nil
+    }
+
     /// Replaces this process with `argv`, without a bootstrap port. Returns only on failure, with the reason.
     public static func exec(_ argv: [String]) -> String {
         #if canImport(Darwin)

@@ -181,10 +181,10 @@ extension SetupStatusComputer {
     /// Scenario → evaluation. `.live` probes the real filesystem (and
     /// classifies a parsed file as template vs working); every other case
     /// maps directly to its evaluation.
-    static func resolve(_ config: ConfigScenario) -> ConfigEvaluation {
+    static func resolve(_ config: ConfigScenario, host: HostFacts) -> ConfigEvaluation {
         switch config {
         case .live:
-            if let cfg = liveConfig() {
+            if let cfg = liveConfig(host: host) {
                 return ConfigLoader.hasAnyForge(cfg) ? .parsed(cfg) : .templateConfig
             }
             return FileManager.default.fileExists(atPath: Paths.config.path) ? .invalidFile : .noFile

@@ -63,19 +63,24 @@ export interface Heading2 {
   id: string
 }
 
-/** h2/h3 with the same ids rehype-slug gives them at render time (both use github-slugger). */
-export function extractHeadings(md: string): { h1?: string; headings: Heading2[] } {
-  const tree = processor.parse(md) as Root
+/** Every heading, with the id rehype-slug gives it at render time (both use github-slugger) and the line it ends on (1-based). */
+export function headingLines(md: string): { depth: number; text: string; id: string; endLine: number }[] {
   const slugger = new GithubSlugger()
-  const headings: Heading2[] = []
-  let h1: string | undefined
-  visit(tree, 'heading', (node: Heading) => {
+  const found: { depth: number; text: string; id: string; endLine: number }[] = []
+  visit(processor.parse(md) as Root, 'heading', (node: Heading) => {
     const text = nodeText(node).trim()
-    const id = slugger.slug(text)
-    if (node.depth === 1 && h1 === undefined) h1 = text
-    else if (node.depth === 2 || node.depth === 3) headings.push({ depth: node.depth, text, id })
+    found.push({ depth: node.depth, text, id: slugger.slug(text), endLine: node.position!.end.line })
   })
-  return { h1, headings }
+  return found
+}
+
+/** The page's title (its first h1), and its h2/h3. */
+export function extractHeadings(md: string): { h1?: string; headings: Heading2[] } {
+  const all = headingLines(md)
+  return {
+    h1: all.find((h) => h.depth === 1)?.text,
+    headings: all.filter((h) => h.depth === 2 || h.depth === 3).map(({ depth, text, id }) => ({ depth, text, id })),
+  }
 }
 
 /** Plain text of a markdown page, for the search index. */

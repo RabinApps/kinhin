@@ -18,7 +18,7 @@ final class TartSoftnetRulesTests: XCTestCase {
         XCTAssertEqual(
             arguments,
             [
-                "run", "--no-graphics", "--net-softnet",
+                "run", "--no-graphics", "--no-clipboard", "--no-audio", "--net-softnet",
                 "--net-softnet-block=out @host,in 0.0.0.0/0,out 224.0.0.0/4,out 203.0.113.7/32",
                 "--net-softnet-allow=out proto udp @host port 53,out proto tcp @host port 53,"
                     + "out proto udp @host port 67,in @host",
@@ -28,7 +28,8 @@ final class TartSoftnetRulesTests: XCTestCase {
 
     func testAnUnsealedRunAddsNoRules() {
         let arguments = TartController.runArguments(name: "kinhin-1", mounts: [], softnet: true)
-        XCTAssertEqual(arguments, ["run", "--no-graphics", "--net-softnet", "kinhin-1"])
+        XCTAssertEqual(
+            arguments, ["run", "--no-graphics", "--no-clipboard", "--no-audio", "--net-softnet", "kinhin-1"])
     }
 
     func testAStrictTartRuntimeAsksForASealedVM() async throws {

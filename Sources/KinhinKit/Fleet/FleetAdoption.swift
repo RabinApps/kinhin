@@ -34,6 +34,13 @@ extension FleetEngine {
         return !watchesRunnerExit(of: record.id, on: forge)
     }
 
+    /// Whether `record` is a `strict` instance whose registration had started. Its runner takes one job and is gone from
+    /// the forge afterwards, so a runner missing from the list may have run its job while no daemon was watching, and
+    /// registering again would give the next job a used guest. A listed sibling (`listed`) proves the start too.
+    static func mayHaveRunItsJob(_ record: VMRecord, listed: Bool = false) -> Bool {
+        builtMode(record) == .strict && record.runtimeID != .host && (listed || record.phase == .registering)
+    }
+
     /// Reads each attached forge that holds a recovered instance, once. An account whose forge fails to answer has no
     /// entry, so its instances are held rather than guessed at.
     func adoptionListings(for records: [VMRecord]) async -> [String: AdoptionListing] {
@@ -88,7 +95,9 @@ extension FleetEngine {
             // VM once the scope goes quiet.
             // A ready classic runner (`checksForgeOnRecovery`) is registered only when the forge can list its runners:
             // here nothing says it is gone, and registering a live one again would duplicate it.
-            if running == 0, Self.needsForgeCheck(record) {
+            if running == 0, Self.mayHaveRunItsJob(record) {
+                await deleteVMRecord(id: id, reason: "its runner may have run a job already")
+            } else if running == 0, Self.needsForgeCheck(record) {
                 Log.info(id, "no job is running on \(forge.name): registering it")
                 spawnLifecycle(for: record)
             } else {
@@ -98,6 +107,10 @@ extension FleetEngine {
         }
         let present = listing.runners.filter { expected.contains($0.name) }
         guard !present.isEmpty else {
+            guard !Self.mayHaveRunItsJob(record) else {
+                await deleteVMRecord(id: id, reason: "its runner may have run a job already")
+                return
+            }
             Log.info(id, "no runner on \(forge.name): registering it")
             spawnLifecycle(for: record)
             return
@@ -108,6 +121,10 @@ extension FleetEngine {
         // runner never appears, so the VM is removed only at the watch deadline (see the docs).
         if present.count < expected.count, !busy {
             let count = "\(present.count) of \(expected.count)"
+            guard !Self.mayHaveRunItsJob(record, listed: true) else {
+                await deleteVMRecord(id: id, reason: "\(count) runners left; the others may have run a job already")
+                return
+            }
             Log.info(id, "\(count) runners on \(forge.name), none busy: registering them all")
             spawnLifecycle(for: record)
             return

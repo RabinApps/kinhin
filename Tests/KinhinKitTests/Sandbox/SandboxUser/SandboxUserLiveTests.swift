@@ -54,11 +54,23 @@ final class SandboxUserLiveTests: XCTestCase {
                 secrets: ["TOKEN": "live-secret"]))
         var output = ""
         for await chunk in execution.output { output += chunk }
-        let code = try await execution.wait()
+        let code: Int32
+        do {
+            code = try await execution.wait()
+        } catch {
+            try await execution.destroy()
+            throw error
+        }
         let destination = FileManager.default.temporaryDirectory.appendingPathComponent(marker, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: destination) }
-        let copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
-        await execution.destroy()
+        let copied: [String]
+        do {
+            copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
+        } catch {
+            try await execution.destroy()
+            throw error
+        }
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         let lines = output.split(separator: "\n").map(String.init)
@@ -87,7 +99,7 @@ final class SandboxUserLiveTests: XCTestCase {
                 runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         for await _ in failing.output {}
         let failed = try await failing.wait()
-        await failing.destroy()
+        try await failing.destroy()
         XCTAssertEqual(failed, 7)
 
         // A cancelled run leaves nothing running.
@@ -97,10 +109,42 @@ final class SandboxUserLiveTests: XCTestCase {
                 runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         for await chunk in long.output where chunk.contains("started") { break }
         await long.cancel()
-        await long.destroy()
+        try await long.destroy()
         for account in accounts {
             let left = try await Shell().run(["/usr/bin/pgrep", "-U", String(account.uid), "-x", "sleep"])
             XCTAssertEqual(left.exitCode, 1, "a cancelled run's process survived: \(left.stdout)")
         }
+    }
+
+    /// A sandbox user's run has no connection to `launchd`. SwiftPM builds a package all the same; `xcodebuild` opens
+    /// none (docs/isolation.md, "A separate macOS user"). If the last two assertions start failing, `xcodebuild`
+    /// works again, so update the docs with the test.
+    func testKnownLimitASandboxUserBuildsWithSwiftPMButNotWithXcodebuild() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(environment["KINHIN_LIVE_SANDBOX_USER"] == "1", "set KINHIN_LIVE_SANDBOX_USER=1")
+        let status = try await SandboxUserStatus.probe()
+        try XCTSkipUnless(status.installed, "the sandbox users are not installed")
+        let task = TaskDefinition(
+            name: "live",
+            run: """
+                mkdir -p p/Sources/hello && cd p || exit 1
+                printf '// swift-tools-version:6.0\\nimport PackageDescription\\n' > Package.swift
+                echo 'let package = Package(name: "hello", targets: [.executableTarget(name: "hello")])' >> Package.swift
+                echo 'print("BUILT-AND-RAN")' > Sources/hello/main.swift
+                swift run hello; echo "swift-run=$?"
+                xcodebuild -scheme hello -destination platform=macOS build; echo "xcodebuild=$?"
+                """,
+            runtime: .sandboxed, profile: .xcode)
+        let execution = try await SandboxUserTaskExecutor().start(
+            TaskExecutionRequest(
+                task: task, runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        _ = try await execution.wait()
+        try await execution.destroy()
+        XCTAssertTrue(output.contains("BUILT-AND-RAN"), output)
+        XCTAssertTrue(output.contains("swift-run=0"), output)
+        XCTAssertFalse(output.contains("** BUILD SUCCEEDED **"), output)
+        XCTAssertTrue(output.contains("xcodebuild=66"), output)
     }
 }

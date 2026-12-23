@@ -28,8 +28,8 @@ it; kinhin says how). The rules, the advisor and the config can lower what runs 
 | An account was refused (401/403, bad token) | `kinhin auth set --account NAME` | Yours |
 | A token is missing or the Keychain cannot be read | `kinhin auth set` | Yours |
 | The Apple container system is not running | `container system start` | Automatic |
-| A runtime is missing (its setup check fails, or its runners keep failing) | Install it, as `kinhin setup repair <runtime>` does | Approval |
-| Tart is killed on launch or broken | Reinstall, or roll back to the notarized build | Approval |
+| A runtime is missing (its setup check fails, or its runners keep failing) | Install it, as `kinhin setup repair <runtime>` does | Approval; yours for Docker on a Linux host, which needs `sudo` |
+| Tart is killed on launch or broken | Reinstall from the OpenAI tap | Approval |
 | An image is not prepared | `kinhin image prepare` | Yours |
 | Another runtime or image setup check fails | The fix `kinhin setup status` lists | Yours |
 | A teardown has kept failing for 10 minutes | Remove the instance with its runtime, then `kinhin cleanup --vms` | Yours |
@@ -48,6 +48,28 @@ The agent runs in its own loop beside the scaling loop, every 30 seconds, so a s
 scaling. On each pass it collects the current problems from the status alerts, the instance records, the spawn backoff
 and the setup checks, one entry per problem. The setup checklist runs once when the fleet starts, then again (at most
 every 5 minutes) only while it reports a problem or runners keep failing to start: a healthy fleet does not re-run it.
+
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="What happens to a problem"
+    problem["A problem lasts<br>past its waiting time"] --> left{"Any fix left to try?"}
+    left -- yes --> tier{"Who may run it?"}
+    left -- no --> advisor{"Advisor picks one?<br>asked once"}
+    advisor -- yes --> tier
+    advisor -- no --> shown["Shown to you"]
+    tier -- automatic --> run["kinhin runs it"]
+    tier -- approval --> approve["Waits for<br>your approval"]
+    tier -- yours --> shown
+    approve -- approved --> run
+    run -- "still there" --> left
+    %% kinhin: problem role=host icon=question
+    %% kinhin: left role=neutral
+    %% kinhin: tier role=neutral
+    %% kinhin: advisor role=neutral
+    %% kinhin: run role=kinhin icon=play
+    %% kinhin: approve role=host icon=lock
+    %% kinhin: shown role=host icon=user
+```
 
 - **It waits before acting.** An account must stay detached for a minute, a queue read or a reconcile pass must keep
   failing for 2 minutes, and a teardown for 10 minutes; a one-off failure heals by itself.
@@ -124,6 +146,8 @@ the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeed
 did not run because the moment was wrong, such as a reclaim on a fleet that became busy; its `detail` starts with
 `deferred:`, it does not count as an attempt and is asked again after the cooldown).
 
+The `pending` entry is shortened here; a real one has the same fields as the entry in `events`.
+
 ```json
 {
   "automatic" : true,
@@ -148,19 +172,8 @@ did not run because the moment was wrong, such as a reclaim on a fleet that beca
   ],
   "pending" : [
     {
-      "createdAt" : "2026-10-14T09:20:00Z",
-      "detail" : "prune unused images needs approval: disk pressure: 18 GB free, a new docker instance needs 8 GB + 20 GB reserve — holding spawns",
       "id" : "h-8d04e7c2",
-      "outcome" : "pending",
-      "remediation" : {
-        "kind" : "prune_images"
-      },
-      "signal" : {
-        "detail" : "disk pressure: 18 GB free, a new docker instance needs 8 GB + 20 GB reserve — holding spawns",
-        "kind" : "disk_pressure"
-      },
-      "source" : "playbook",
-      "updatedAt" : "2026-10-14T09:20:00Z"
+      "outcome" : "pending"
     }
   ],
   "surfaced" : [
@@ -192,8 +205,8 @@ kind is what `remediation.kind` says in the journal.
 | `reclaim_idle_instances` | Automatic (Approval with `idle_reclaim: approval`; not run with `idle_reclaim: off`) | Deletes every warm instance and the ready instances above `min_runners` and `min_idle` (the floors are kept, as scale-down keeps them), plus any leftover Tart VM with a generated instance name that no record tracks (never benchmark, image, image-bake scratch or hand-named VMs), only while the fleet has no busy runner, no queued job and no spawn in flight. It does not start while a teardown is in flight either (the idle grace period is not restarted); a teardown that has failed and is being retried does not count, and once the reclaim is under way only returning work stops it. A queue read counts as current for three polls at the slower of `poll_interval` and once a minute. Ready instances get the scale-down forge re-check first, and a busy one stops the whole reclaim before anything is deleted. Each ready instance's runner registrations on its own account are removed before its VM is torn down, so it cannot take a job during teardown; a busy runner, or a failed first removal, keeps that instance, while a failure after one of its registrations is gone still removes it. A busy fleet ends as `expired` (deferred), not counted as an attempt |
 | `start_container_system` | Automatic | `container system start` |
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
-| `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
-| `repair_tart` | Approval | The first repair the tart health check lists (reinstall, or roll back to the notarized build), each command allowed 30 minutes |
+| `repair_runtime` | Approval (not offered for Docker on a Linux host) | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
+| `repair_tart` | Approval | The first repair the tart health check lists (reinstall from the OpenAI tap), each command allowed 30 minutes; on a Mac below macOS 26 it refuses, because Tart's Softnet dependency needs macOS 26 |
 | `update_image` | Approval | The rebuild `kinhin image update --apply --image NAME` runs, for an image (macOS, or Linux as `container:NAME` / `docker:NAME`) whose update mode is `approve` and whose registry source has a newer version than the one it was baked from |
 | `replace_token` | Yours | Shown: `kinhin auth set --account NAME` |
 | `prepare_image` | Yours | Shown: `kinhin image prepare` |

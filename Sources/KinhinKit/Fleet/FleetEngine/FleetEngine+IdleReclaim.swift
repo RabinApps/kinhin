@@ -179,6 +179,7 @@ extension FleetEngine {
             namedImages: config.images.map(\.name), cacheRoot: URL(fileURLWithPath: "/"))
         // Read after the listing: a record created while it ran tracks its VM, which is then not a leftover.
         let tracked = Set(store.all.map(\.id))
+        // A VM of an outside runner is not in `vms`: its helper is stopped first, by the orphan sweep.
         return (plan?.vms ?? []).filter { name in
             Self.isGeneratedInstanceName(name) && !tracked.contains(name)
                 && !name.hasPrefix(BenchmarkNaming.instancePrefix) && !name.hasPrefix(ImagePreparer.scratchPrefix)

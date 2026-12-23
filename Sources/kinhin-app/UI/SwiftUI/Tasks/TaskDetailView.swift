@@ -263,6 +263,10 @@ struct TaskDetailView: View {
                 ? RowLabel("Isolation", detail: "A fresh Apple container per run, deleted afterwards")
                 : RowLabel("Isolation", detail: "A fresh Tart VM per run, deleted afterwards")
         }
+        if task.runMode == .dockerContainer {
+            return RowLabel(
+                "Isolation", detail: "A fresh Docker container per run, deleted afterwards · shares its kernel")
+        }
         switch task.sandboxAccount {
         case .separate:
             return RowLabel("Isolation", detail: "Profile: \(task.profile.rawValue) · runs as a separate sandbox user")

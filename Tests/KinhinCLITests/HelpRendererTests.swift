@@ -1,3 +1,4 @@
+import KinhinKit
 import XCTest
 
 @testable import kinhin
@@ -12,7 +13,7 @@ final class HelpRendererTests: XCTestCase {
                 visit(spec.subcommands, path)
             }
         }
-        visit(CommandCatalog.all, [])
+        visit(CommandCatalog.all(), [])
         return pages
     }
 
@@ -39,7 +40,7 @@ final class HelpRendererTests: XCTestCase {
                 visit(spec.subcommands, path)
             }
         }
-        visit(CommandCatalog.all, [])
+        visit(CommandCatalog.all(), [])
         XCTAssertFalse(help.contains("setup-status"), "the legacy spelling is not advertised")
         XCTAssertFalse(help.contains("--token "), "the discouraged flag is not advertised")
     }
@@ -49,8 +50,13 @@ final class HelpRendererTests: XCTestCase {
         for group in HelpGroup.allCases {
             XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
         }
-        // 125 lines: the task secrets and the sandbox setup command sets added sections.
-        XCTAssertLessThan(lines.count, 130, "the overview is a command index; details are in per-command help")
+        // 130 lines on Linux: the task secrets, the sandbox setup commands and toolchains inspect added rows.
+        // Both hosts are checked, so a Mac run catches the longer Linux overview.
+        for host in [HostOS.macOS, .linux] {
+            let count = HelpRenderer.overview(on: host).split(separator: "\n", omittingEmptySubsequences: false).count
+            XCTAssertLessThan(count, 135, "\(host): the overview is a command index; details are in per-command help")
+        }
+        XCTAssertLessThan(lines.count, 135, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {
@@ -94,12 +100,18 @@ final class HelpRendererTests: XCTestCase {
             .appendingPathComponent("scripts/golden/cli-help.txt")
     }
 
+    func testALinuxHostHelpNamesItsOwnHost() {
+        XCTAssertTrue(
+            HelpRenderer.overview(on: .linux).hasPrefix("kinhin — autoscaling CI runners on your Linux host."))
+    }
+
     /// `scripts/golden/cli-help.txt` is what `scripts/docs-sync.sh` copies into
     /// the website (it has no Swift toolchain), and what `skills-lint.sh`
     /// reads the command vocabulary from. Regenerate it with
     /// `KINHIN_UPDATE_GOLDEN=1 swift test --filter HelpRendererTests`.
     func testCheckedInHelpMatchesTheGeneratedHelp() throws {
-        let generated = helpText() + "\n"
+        // The checked-in copy is the Mac's wording, whatever host runs the test.
+        let generated = HelpRenderer.overview(on: .macOS) + "\n"
         if ProcessInfo.processInfo.environment["KINHIN_UPDATE_GOLDEN"] != nil {
             try generated.write(to: goldenURL, atomically: true, encoding: .utf8)
         }

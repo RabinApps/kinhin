@@ -86,8 +86,13 @@ struct TaskSecretsEditor: View {
         }
     }
 
-    /// What the Env toggle does, or why it is disabled under None. The same sentence is the hint above the rows.
+    /// What the Env toggle does, or why the chosen isolation disables it. The same sentence is the hint above the rows.
     private var envHelp: String {
+        if form.mode == .dockerContainer {
+            return String(
+                localized: "A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed.",
+                bundle: .l10n, comment: "Secrets card hint and Env tooltip when isolation is Docker")
+        }
         if !form.allowsEnvSecrets {
             return String(
                 localized:

@@ -40,12 +40,12 @@ final class ProjectImageBuilderTests: XCTestCase {
                 bakes.withLock { $0.append(baked) }
                 tart.vms[options.target] = TartVM(name: options.target, source: "local", status: "stopped")
             })
-        let first = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
-        let again = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        let first = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
+        let again = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         guard case .building(let name) = first else { return XCTFail("expected building, got \(first)") }
         XCTAssertEqual(again, .building(name: name))
         await builder.waitForBakes()
-        let ready = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        let ready = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         XCTAssertEqual(ready, .ready(name: name))
         let recorded = bakes.withLock { $0 }
         XCTAssertEqual(recorded.count, 1)
@@ -65,14 +65,14 @@ final class ProjectImageBuilderTests: XCTestCase {
                 count.withLock { $0 += 1 }
                 throw Boom()
             }, now: { clock.withLock { $0 } })
-        _ = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        _ = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         await builder.waitForBakes()
-        let result = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        let result = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         guard case .failed(_, let reason) = result else { return XCTFail("expected failed, got \(result)") }
         XCTAssertEqual(reason, "boom")
         XCTAssertEqual(count.withLock { $0 }, 1)
         clock.withLock { $0 = Date(timeIntervalSince1970: ProjectImageBuilder.retryAfter) }
-        _ = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        _ = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         await builder.waitForBakes()
         XCTAssertEqual(count.withLock { $0 }, 2)
     }
@@ -86,7 +86,7 @@ final class ProjectImageBuilderTests: XCTestCase {
         let builder = ProjectImageBuilder(
             tart: tart, store: ProjectImageStore(directory: dir), baseImage: "tahoe-base",
             bake: { _ in bakes.withLock { $0 += 1 } })
-        let result = try await builder.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        let result = try await builder.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         guard case .failed(_, let reason) = result else { return XCTFail("expected failed, got \(result)") }
         XCTAssertTrue(reason.hasPrefix("could not list tart images"), reason)
         await builder.waitForBakes()

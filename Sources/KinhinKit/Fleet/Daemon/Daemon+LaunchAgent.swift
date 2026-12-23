@@ -87,6 +87,29 @@ extension Daemon {
                 || path.contains("-linux-gnu/debug/"))
     }
 
+    /// Why a service must not name `binary`, or nil. launchd runs the path at every login, so it has to stay put and
+    /// stay this binary: a disk image or a translocated app goes away, and whoever mounts another image of the same
+    /// name then decides what runs.
+    public static func installRefusal(
+        binary: String, isReadOnlyVolume: (URL) -> Bool = Daemon.isOnReadOnlyVolume
+    ) -> String? {
+        guard isReadOnlyVolume(URL(fileURLWithPath: binary)) else { return nil }
+        return
+            "refusing to install a daemon from a read-only volume (\(binary)), such as a disk image; move kinhin.app "
+            + "to Applications, open it from there and try again"
+    }
+
+    /// A disk image or a translocated app (opened from where it was downloaded) is read-only and goes away, so nothing
+    /// may be pointed into it. Always false on Linux, where a read-only store (Nix) is a lasting install location.
+    public static func isOnReadOnlyVolume(_ url: URL) -> Bool {
+        #if os(Linux)
+            return false
+        #else
+            // A volume that can't say is treated as writable: the link or LaunchAgent step reports its own failure.
+            return (try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
+        #endif
+    }
+
     /// Loads the installed LaunchAgent, which starts the daemon. An agent that is already
     /// loaded is booted out first: `launchctl load` alone ignores it, so a re-install (an
     /// upgrade, a new binary path) kept the old daemon running. A failed bootout is fine
@@ -109,10 +132,19 @@ extension Daemon {
             [launchctlPath, "print", "\(domain)/\(label)"], cwd: nil, timeout: 30)
         guard status.succeeded, launchAgentStatusIsHealthy(status.stdout) else {
             let detail = status.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            let reason = detail.isEmpty ? status.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : detail
+            let reason = detail.isEmpty ? launchAgentStatusSummary(status.stdout) : detail
             throw DaemonError.agentStartFailed(reason.isEmpty ? "launchctl did not report a running daemon" : reason)
         }
         return status
+    }
+
+    /// The job's own `state` and `last exit code` lines of `launchctl print`. The rest must not reach an error: it lists
+    /// the agent's environment, where a collector's `OTEL_EXPORTER_OTLP_HEADERS` is kept.
+    static func launchAgentStatusSummary(_ output: String) -> String {
+        let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        return ["state = ", "last exit code = "]
+            .compactMap { prefix in lines.first { $0.hasPrefix(prefix) } }
+            .joined(separator: ", ")
     }
 
     /// launchctl's exit status is not enough: bootstrap can succeed even when
@@ -244,12 +276,11 @@ extension Daemon {
     }
 
     public static func uninstallAgent() throws {
-        let fm = FileManager.default
         let url = agentPlistPath()
-        if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
     }
 
-    /// Stops the LaunchAgent daemon and removes its plist — both labels.
+    /// Stops the LaunchAgent daemon and removes its plist.
     /// Shared by `kinhin daemon uninstall` and the reset's daemon scope.
     /// Tolerant of an agent that is not loaded or already gone (that is the
     /// normal case for a reset); the plist removal is the part that matters

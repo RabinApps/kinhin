@@ -78,7 +78,8 @@ final class FleetStatusFormatterTests: XCTestCase {
         status.jobCapacity = 6
         let text = FleetStatusFormatter.report(status)
         XCTAssertTrue(text.contains("queue: 4   desired: 2   capacity cap: 3"), text)
-        XCTAssertTrue(text.contains("job slots: 6 concurrent jobs (VM cap × runners_per_vm)"), text)
+        XCTAssertTrue(
+            text.contains("job slots: 6 concurrent jobs (VM cap × runners_per_vm, where isolation allows it)"), text)
     }
 
     func testQueueByRepoShownWhenDepthPositive() {

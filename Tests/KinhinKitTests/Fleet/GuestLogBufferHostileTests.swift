@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The tail stream carries a job's own output, so everything in it is hostile input: forged headers, endless
 /// lines, control bytes, names chosen by the job.
@@ -140,5 +141,90 @@ final class GuestLogBufferHostileTests: XCTestCase {
         XCTAssertNotNil(
             header.range(of: "^\(rs)KINHIN-STEP [0-9]+ [0-9]+ [A-Za-z0-9.-]+$", options: .regularExpression),
             "header: \(header.debugDescription)")
+    }
+
+    // MARK: links out of the runner's own directory
+
+    /// What a runner can plant in its own log directories to have kinhin, which can read more, read it out to its log.
+    func testTheScriptReadsNoPageThroughALink() async throws {
+        let (home, pages) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = FileManager.default
+        // The sibling's page is named like no page, so only a link can bring it into the stream.
+        let sibling = home.appendingPathComponent("sibling/_diag/pages")
+        try files.createDirectory(at: sibling, withIntermediateDirectories: true)
+        let secret = sibling.appendingPathComponent("secret.log")
+        try "SIBLING-SECRET\n".write(to: secret, atomically: true, encoding: .utf8)
+        try files.createSymbolicLink(at: pages.appendingPathComponent("a_link_1.log"), withDestinationURL: secret)
+        try files.linkItem(at: secret, to: pages.appendingPathComponent("a_hardlink_1.log"))
+        for (agent, linked, target) in [
+            ("opt/actions-runner-2", "_diag/pages", "sibling/_diag/pages"),
+            ("opt/actions-runner-3", "_diag", "sibling/_diag"),
+            ("opt/gitea-runner/run-1", "joblogs", "sibling/_diag/pages"),
+        ] {
+            let link = home.appendingPathComponent("\(agent)/\(linked)")
+            try files.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try files.createSymbolicLink(at: link, withDestinationURL: home.appendingPathComponent(target))
+        }
+        // Positive control: a page of the runner's own, read after the links above.
+        let own = home.appendingPathComponent("opt/kinhin-runners/one/_diag/pages")
+        try files.createDirectory(at: own, withIntermediateDirectories: true)
+        try "OWN\nEND-OF-PAGE\n".write(
+            to: own.appendingPathComponent("j_s_1.log"), atomically: true, encoding: .utf8)
+
+        let raw = try await runScript(home: home)
+        XCTAssertTrue(raw.contains("OWN\n"), raw.debugDescription)
+        XCTAssertFalse(raw.contains("SIBLING-SECRET"), raw.debugDescription)
+    }
+
+    /// The agent's own directory may be reached through a link: the runner cannot change what is above it.
+    func testTheScriptStillReadsAnAgentDirectoryThatIsItselfBehindALink() async throws {
+        let (home, _) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let real = home.appendingPathComponent("elsewhere")
+        let pages = real.appendingPathComponent("_diag/pages")
+        try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
+        try "LINKED-AGENT\nEND-OF-PAGE\n".write(
+            to: pages.appendingPathComponent("j_s_1.log"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: home.appendingPathComponent("actions-runner-2"), withDestinationURL: real)
+        let raw = try await runScript(home: home)
+        XCTAssertTrue(raw.contains("KINHIN-STEP 1 2 j\nLINKED-AGENT\n"), raw.debugDescription)
+    }
+
+    /// A job that swaps a page between a file and a link as fast as it can.
+    func testTheScriptIsNotRacedIntoReadingALink() async throws {
+        let (home, pages) = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try "SIBLING-SECRET\n".write(
+            to: home.appendingPathComponent("secret"), atomically: true, encoding: .utf8)
+        let swapper = Process()
+        swapper.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        swapper.arguments = [
+            "-e",
+            """
+            my ($dir, $secret) = @ARGV; my $n = 0;
+            while (1) {
+              $n++;
+              for my $i (1..20) {
+                open(my $f, ">", "$dir/tmp") or exit; print $f "x" x $n, "\\n"; close $f;
+                rename("$dir/tmp", "$dir/r_$i.log");
+                symlink($secret, "$dir/tmp"); rename("$dir/tmp", "$dir/r_$i.log");
+              }
+            }
+            """, pages.path, home.appendingPathComponent("secret").path,
+        ]
+        try swapper.runWithClearSignalMask()
+        defer {
+            swapper.terminate()
+            swapper.waitForExit()
+        }
+        let own = home.appendingPathComponent("opt/kinhin-runners/one/_diag/pages")
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        try "END-OF-PAGE\n".write(to: own.appendingPathComponent("j_s_1.log"), atomically: true, encoding: .utf8)
+        let raw = try await runScript(home: home)
+        XCTAssertTrue(swapper.isRunning, "positive control: the swapping job was at it")
+        XCTAssertTrue(raw.contains("END-OF-PAGE"))
+        XCTAssertFalse(raw.contains("SIBLING-SECRET"), raw.debugDescription)
     }
 }

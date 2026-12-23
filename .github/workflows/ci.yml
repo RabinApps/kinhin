@@ -274,7 +274,7 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   linux:
-    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs on a large Linux
+    # Builds and tests the engine and CLI on Linux (headless; the app is macOS only). Runs on a large Linux
     # runner of kinhin's own fleet, directly on it (its containers have no Docker for `container:`), so Swift is
     # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
     # runner.
@@ -303,10 +303,11 @@ jobs:
 
       - name: Run tests
         timeout-minutes: 40
-        # Most tests describe a Mac fleet (with fake runtimes); see HostPlatform.
-        env:
-          KINHIN_HOST_PLATFORM: macos
         run: scripts/linux-test.sh
+
+      - name: Run the Linux host suites
+        timeout-minutes: 10
+        run: scripts/linux-test.sh --linux-host
 
   linux-x86:
     # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
@@ -395,6 +396,9 @@ jobs:
 
       - name: Script tests (e2e spec selection)
         run: bash scripts/e2e-select-test.sh
+
+      - name: Script tests (CI artifact clean-up)
+        run: bash scripts/ci-delete-artifacts-test.sh
 
   gate:
     # The one job to mark required in branch protection. The jobs above can be skipped (no Swift changes, fork vs.

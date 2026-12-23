@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Yams ignores keys the typed decode does not know, so the loader checks the
 /// document against `ConfigSchema` itself: a typo is an error with a
@@ -15,7 +16,7 @@ final class ConfigUnknownKeysTests: XCTestCase {
 
     private func invalidMessage(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
             XCTFail("expected a ConfigError", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -123,7 +124,7 @@ final class ConfigUnknownKeysTests: XCTestCase {
               budget:
                 appleContainer: 0.5
             """
-        XCTAssertNoThrow(try ConfigLoader.parse(yaml))
+        XCTAssertNoThrow(try ConfigLoader.parse(yaml, host: .macOS()))
     }
 
     func testTopLevelUserPrefixIsIgnored() throws {
@@ -133,15 +134,15 @@ final class ConfigUnknownKeysTests: XCTestCase {
             \(Self.account)
             x-note: free text
             """
-        XCTAssertNoThrow(try ConfigLoader.parse(yaml))
+        XCTAssertNoThrow(try ConfigLoader.parse(yaml, host: .macOS()))
         // Only at the top level.
         XCTAssertTrue(invalidMessage("\(Self.account)\nvm:\n  x-note: 1\n").contains("vm.x-note"))
     }
 
     func testEmptyAndTemplateConfigsHaveNoUnknownKeys() throws {
         XCTAssertEqual(try ConfigSchema.unknownKeys(in: ""), [])
-        XCTAssertEqual(try ConfigSchema.unknownKeys(in: ConfigLoader.template()), [])
-        XCTAssertNoThrow(try ConfigLoader.parse(ConfigLoader.template()))
+        XCTAssertEqual(try ConfigSchema.unknownKeys(in: ConfigLoader.template(host: .macOS())), [])
+        XCTAssertNoThrow(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()))
     }
 
     func testEveryKnownKeyIsAccepted() throws {
@@ -198,14 +199,14 @@ final class ConfigUnknownKeysTests: XCTestCase {
                 toolchains: {specs: [go@1.23.4], brew: [wget], stacks: [flutter]}
             """
         XCTAssertEqual(try ConfigSchema.unknownKeys(in: yaml), [])
-        XCTAssertNoThrow(try ConfigLoader.parse(yaml))
+        XCTAssertNoThrow(try ConfigLoader.parse(yaml, host: .macOS()))
     }
 
     // MARK: - version
 
     func testVersionDefaultsToOneAndOneIsAccepted() throws {
-        XCTAssertNoThrow(try ConfigLoader.parse(Self.account))
-        XCTAssertNoThrow(try ConfigLoader.parse("version: 1\n\(Self.account)"))
+        XCTAssertNoThrow(try ConfigLoader.parse(Self.account, host: .macOS()))
+        XCTAssertNoThrow(try ConfigLoader.parse("version: 1\n\(Self.account)", host: .macOS()))
         XCTAssertEqual(ConfigLoader.currentVersion, 1)
     }
 
@@ -216,7 +217,8 @@ final class ConfigUnknownKeysTests: XCTestCase {
 
     func testNewerVersionToleratesUnknownKeysButStillValidatesKnownOnes() throws {
         let cfg = try ConfigLoader.parse(
-            "version: 2\n\(Self.account)\nmax_runners: 5\nfuture_section:\n  fancy: true\nvm:\n  gpu: 1\n")
+            "version: 2\n\(Self.account)\nmax_runners: 5\nfuture_section:\n  fancy: true\nvm:\n  gpu: 1\n",
+            host: .macOS())
         XCTAssertEqual(cfg.maxRunners, 5)
         XCTAssertTrue(
             invalidMessage("version: 2\n\(Self.account)\nmax_runners: 0\nfuture: 1\n").contains("max_runners"))

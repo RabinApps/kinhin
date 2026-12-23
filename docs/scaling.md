@@ -38,6 +38,25 @@ counted with the smallest pool's CPU and memory, an upper bound, and each runner
 
 ## The scaling loop
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="One pass of the scaling loop"
+    clean["Clean up<br>failed instances"] --> ask["Ask each forge<br>for queued jobs"]
+    ask --> route["Route each job<br>to a pool"]
+    route --> count["Work out how many<br>instances to run"]
+    count --> start["Start the missing ones<br>as far as the Mac has room"]
+    start --> remove["Remove idle ones<br>nothing needs"]
+    remove --> wait["Wait poll_interval<br>longer when idle"]
+    wait -- "next pass" --> clean
+    %% kinhin: clean role=kinhin icon=gear
+    %% kinhin: ask role=forge icon=queue
+    %% kinhin: route role=kinhin icon=cloud
+    %% kinhin: count role=kinhin icon=chip
+    %% kinhin: start role=host icon=play
+    %% kinhin: remove role=host icon=box
+    %% kinhin: wait role=neutral icon=clock
+```
+
 Every `poll_interval` seconds the engine:
 
 1. Cleans up any failed instances from the previous pass.
@@ -160,7 +179,8 @@ of them together (every container pool's counted) must fit in `max_runners`.
 Apple's limit of two macOS VMs per Mac covers idle runners too, so the `min_idle` values of macOS Tart images (the
 top-level image and every `images:` entry, unless their `base_image` is a curated Linux image) must add up to 2 or
 less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well. [Task](tasks.md#sharing-the-mac-with-ci)
-VMs share the limit, and the fleet gives an idle runner up to a waiting task.
+VMs share the limit, and the fleet gives an idle runner up to a waiting task. A Bitbucket runner under `strict` holds a slot all
+the time, also between steps, when `tart list` shows no VM ([why](forges/bitbucket.md#what-is-different)).
 
 That limit is the trade-off. With one idle runner for `macos-27` and one for `macos-27-xcode`, both macOS slots are
 taken by idle runners:
@@ -232,6 +252,7 @@ stays cold, or the other way round.
 - A named image that was never prepared gets no warm VMs. Its `warm_pool` is skipped, with a log line, until it exists. Kinhin reads `tart list` at most once a minute, so an
   image prepared while the fleet runs starts its warm pool within a minute.
 - The base `warm_pool` and every entry's `warm_pool` together must fit in `max_runners`.
+- Bitbucket accounts under `isolation: strict` do not use warm VMs.
 - A warm VM older than `warm_max_age_minutes` (default 60) is recycled, and so is one whose pool is turned off or whose
   `images:` entry was removed. After a restart, warm VMs are re-checked rather
   than trusted.
@@ -275,6 +296,9 @@ running on each runtime before it starts anything new.
 
   Beta 2 registered every re-adopted VM again, which could fail a running job (see the known issue in
   [GitHub forge notes](forges/github.md)). The fix shipped in beta 3; on beta 2, restart only when no jobs are running.
+- **A restart while a `strict` instance registers.** Its runner takes one job, so a runner the forge no longer lists may have
+  run one already. The instance is deleted instead of registered again, also when only some of its runners are left and none
+  is busy.
 - **Unlisted runtime.** If a runtime can't be listed (Tart wedged, a daemon down), its records are kept, and nothing is removed
   on a failed listing.
 - **Orphan sweep.** Only an instance with no record, under a name kinhin generates, is removed, and only after it stays
@@ -311,15 +335,15 @@ snapshot never looks fresh during an outage. `kinhin status --json` exposes `pau
 
 ## Job density
 
-`runners_per_vm` is the density knob. It takes effect under `isolation: shared` or `none`: `strict`, the default when
-`isolation:` is unset, runs one runner per VM ([Isolation](isolation.md)). With the default `1`, each job gets its own VM (most
+`runners_per_vm` is the density knob, in every isolation mode. With the default `1`, each job gets its own VM (most
 isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. In a Tart VM or Linux container, each of those runners
 runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); Bitbucket's OAuth secret stays readable by sibling runners' jobs. Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 
-Under `strict`, `strict_runners_per_vm` puts several runners in one Tart VM as separate guest users, without the VM
-boundary between those jobs ([Isolation](isolation.md#several-strict-runners-in-one-vm)).
+Under `strict` (the default), only macOS Tart VMs are shared; Linux Tart VMs and containers keep one runner each, and so
+does every VM if one account's forge cannot share. The scaler counts jobs per instance accordingly
+([Isolation](isolation.md#several-strict-runners-in-one-vm)).
 
 With a GitHub scale set (`scale_set:`), keep `runners_per_vm: 1`: GitHub does not hand a second job to another idle
 runner in the same VM, and the scaler counts those slots as capacity, so the job waits for the first one to finish

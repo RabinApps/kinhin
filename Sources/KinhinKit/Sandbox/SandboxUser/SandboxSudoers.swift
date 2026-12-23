@@ -40,6 +40,32 @@ public enum SandboxSudoers {
             """
     }
 
+    /// The rule for the ephemeral users (`EphemeralUserCommand`): the root helper's operations, each a whole command
+    /// with no free argument. `create` and `probe` take none. `run` and `remove` name one slot each, a literal in
+    /// `EphemeralUser.slots`: root reads the user from that slot's file, so nothing a caller types becomes a name.
+    /// `helper` must be an absolute path of plain characters, as sudoers reads it.
+    static func ephemeralRule(owner: String, helper: String) throws -> String {
+        guard SandboxUserLayout.isValidOwner(owner) else {
+            throw SandboxError.separateUser("the user name '\(owner)' cannot be written into a sudoers rule safely")
+        }
+        guard helper.range(of: #"^/[A-Za-z0-9_./-]+$"#, options: .regularExpression) != nil else {
+            throw SandboxError.separateUser("the helper path '\(helper)' cannot be written into a sudoers rule safely")
+        }
+        let prefix = "\(helper) \(EphemeralUserCommand.arguments.joined(separator: " "))"
+        var commands = ["\(prefix) create", "\(prefix) probe"]
+        for slot in EphemeralUser.slots {
+            commands += ["\(prefix) run \(slot)", "\(prefix) remove \(slot)"]
+        }
+        // Continued lines, so no one line grows with the slot count. Written into the same file as `rule`.
+        let alias = commands.joined(separator: ", \\\n    ")
+        return """
+            Cmnd_Alias KINHIN_EPHEMERAL = \(alias)
+            Defaults!KINHIN_EPHEMERAL env_reset, use_pty
+            \(owner) ALL = (root) NOPASSWD: NOSETENV: KINHIN_EPHEMERAL
+
+            """
+    }
+
     /// The command line that runs, as `account`, the script given on stdin. The environment is cleared first, so
     /// nothing of the caller's reaches even `sudo`.
     static func argv(_ account: SandboxUserAccount) -> [String] {

@@ -60,7 +60,7 @@ let package = Package(
             // in step, and Dependabot's bumps of that module need nothing else.
             resources: ["Dockerfile", "go.mod", "go.sum", "main.go"].map {
                 .embedInCode("Runtimes/GuestFirewall/firewall/\($0)")
-            }
+            } + [.embedInCode("Images/RunnerBootstrap/Netgate.pl")]
         ),
         // Headless CLI.
         .executableTarget(

@@ -1,15 +1,17 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Runs a real sandboxed command. Skipped unless the pinned `srt`, Node and ripgrep are installed;
 /// `KINHIN_SRT=/path/to/srt` points at an `srt` that is not on PATH.
 final class SandboxLiveTests: XCTestCase {
     func testASandboxedTaskCannotWriteOrReadOutsideItsRun() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
 
@@ -25,7 +27,8 @@ final class SandboxLiveTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }  // scratch directory
 
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         let task = TaskDefinition(
             name: "live",
             run: """
@@ -41,7 +44,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("inside"), output)
@@ -54,11 +57,29 @@ final class SandboxLiveTests: XCTestCase {
             "destroy removes the run's directory")
     }
 
+    /// A `generic` run has no connection to `launchd`, so nothing can look its user up: it is told who it is.
+    func testARunWithoutLaunchdStillCommitsAndKnowsItsUser() async throws {
+        let mac = try await SandboxHostileFixture()
+        defer { mac.remove() }
+        let output = try await mac.attack(
+            """
+            /bin/launchctl managername >/dev/null 2>&1 && echo LAUNCHD-ANSWERS
+            echo "user=$USER logname=$LOGNAME"
+            git init -q repo && cd repo && git commit -q --allow-empty -m first && echo COMMITTED
+            git log -1 --format='author=%an <%ae>'
+            """)
+        XCTAssertFalse(output.contains("LAUNCHD-ANSWERS"), output)
+        XCTAssertTrue(output.contains("user=\(NSUserName()) logname=\(NSUserName())"), output)
+        XCTAssertTrue(output.contains("COMMITTED"), output)
+        XCTAssertTrue(output.contains("<\(NSUserName())@"), output)
+    }
+
     func testASandboxedTaskCanCloneAndCommitButNotInstallHooks() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
 
@@ -75,7 +96,7 @@ final class SandboxLiveTests: XCTestCase {
         let before = try Data(contentsOf: sourceConfig)
 
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements),
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
             workRoot: base.appendingPathComponent("work root", isDirectory: true))
         let task = TaskDefinition(
             name: "live",
@@ -93,7 +114,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("second\nfirst"), output)
@@ -106,15 +127,17 @@ final class SandboxLiveTests: XCTestCase {
     /// temp directory, which this profile reads, `srt` would deny the run along with the other runs.
     func testTheXcodeProfileBuildsAPackage() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
         let workRoot = URL(fileURLWithPath: "/tmp/kinhin-live-\(UUID().uuidString.prefix(8))", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: workRoot) }  // scratch directory
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         let task = TaskDefinition(
             name: "live",
             run: """
@@ -130,7 +153,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("BUILT-AND-RAN"), output)
         XCTAssertTrue(output.contains("** BUILD SUCCEEDED **"), output)
@@ -138,16 +161,18 @@ final class SandboxLiveTests: XCTestCase {
 
     func testCancellingEndsTheTasksChildProcesses() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
         let workRoot = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin live \(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: workRoot) }  // scratch directory
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         // The child holds the output pipe: unless the whole group ends, the stream never finishes.
         let task = TaskDefinition(name: "live", run: "echo up; sleep 60; echo late", isolation: .shared)
         let execution = try await executor.start(
@@ -158,7 +183,7 @@ final class SandboxLiveTests: XCTestCase {
             output += chunk
             if output.contains("up") { await execution.cancel() }
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(output.contains("late"), output)
         XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }

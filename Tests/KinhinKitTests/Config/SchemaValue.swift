@@ -54,10 +54,13 @@ indirect enum SchemaValue: Equatable, Encodable, Sendable {
 
     private init(foundation: Any) {
         switch foundation {
-        case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID():
-            self = .bool(number.boolValue)
         case let number as NSNumber:
-            self = CFNumberIsFloatType(number) ? .double(number.doubleValue) : .int(number.intValue)
+            // The Objective-C type tells them apart on both hosts; CFNumber's own checks do not exist on Linux.
+            switch String(cString: number.objCType) {
+            case "c", "B": self = .bool(number.boolValue)
+            case "d", "f": self = .double(number.doubleValue)
+            default: self = .int(number.intValue)
+            }
         case let string as String: self = .string(string)
         case let array as [Any]: self = .array(array.map(Self.init(foundation:)))
         case let object as [String: Any]: self = .object(object.mapValues(Self.init(foundation:)))

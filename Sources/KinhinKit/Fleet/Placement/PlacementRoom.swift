@@ -22,7 +22,8 @@ struct PlacementRoom {
             record.phase.isActive && !(record.phase == .warm && ScalePlan.isStale(warm: record, input: input))
         }
         for record in records where record.phase != .busy {
-            free[key(of: record), default: 0] += max(1, input.runnersPerVM)
+            let key = self.key(of: record)
+            free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image)
         }
     }
 
@@ -52,7 +53,7 @@ struct PlacementRoom {
         record.image = key.image
         record.pool = key.pool
         records.append(record)
-        free[key, default: 0] += max(1, input.runnersPerVM) - 1
+        free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image) - 1
         return true
     }
 }

@@ -82,6 +82,8 @@ A JSON array of VM records, rewritten whole on every change (atomic write, then 
 | `createdAt`, `updatedAt` | date | `updatedAt` changes only when a field changes |
 | `runnerName`, `ip`, `platform`, `runtime`, `job`, `image`, `pool`, `isolation`, `unattributedReason` | string? | |
 | `pooled`, `awaitingJob`, `softnet`, `sandbox`, `runnerSudo` | bool? | |
+| `retiring` | bool? | its job is done and it stays online only until its replacement is |
+| `outsideRunner` | bool? | its runner stays on the host and gets a fresh instance, under this id, for each step |
 | `cpus`, `memoryGB`, `runners` | int? | |
 | `repos` | string array? | |
 | `runningJobs` | array? | `{runner, job, repo?, enqueuedAt?, startedAt?}` |
@@ -130,6 +132,7 @@ startup, `running` records whose marker lock is free become `failed` with an int
 | `restart-handoff.json` | `{paused, stopped, writtenAt}`; read once then deleted; ignored after 300 seconds |
 | `fleet-running` | text: the boot id (`kern.bootsessionuuid`; `boot_id` on Linux) while an engine runs a fleet; removed once a stop has torn the fleet down. A daemon starting in the same boot starts the fleet despite `autostart: false` |
 | `one-job-unenforced/<account>` | empty marker (account name percent-encoded); presence means one job per runner is not enforced |
+| `known-hosts/<instance>.known_hosts` | one line, `<instance> ssh-ed25519 <key>`, at most 4096 bytes; the pinned host key of a guest. Read back after a restart, and by the CLI, only from a private regular file (no symlink) of the same user; anything else is ignored with a warning |
 | `ssh-hostkey-unpinned` | text: why the last guest connection was unverified |
 | `logs/kinhin.log` | rotates at 5 MiB into `.1`, `.2`, `.3`; lines carry levels such as ` [error] ` which the restart code parses |
 
@@ -154,13 +157,14 @@ Generic password items, service `com.kinhin.runner` (deliberately not the bundle
 
 - The AES key is HKDF-SHA256 over the key material, empty salt, info `kinhin token file v1`, 32 bytes.
 - Key material, first match wins: `KINHIN_TOKEN_KEY` (its bytes), the file named by `KINHIN_TOKEN_KEY_FILE`, `$CREDENTIALS_DIRECTORY/kinhin-token-key`
-  (trailing newlines stripped from files), then `token-key.cred`, unsealed with `systemd-creds` when `KINHIN_TOKEN_SEAL=systemd-creds` was used to create it.
+  (trailing newlines stripped from files), then `token-key.cred`, unsealed with `systemd-creds` (made with `KINHIN_TOKEN_SEAL=systemd-creds`, or when the user accepts encryption at the
+  prompt), then `~/.config/kinhin/token-key` (made at the same prompt where `systemd-creds` cannot seal; trailing newlines stripped).
 - An encrypted file without a key is an error; it is never replaced by a plaintext one.
 
 ## 9. Not covered yet
 - `config.yaml` keys, validation and how it is written: the JSON Schema step of sub-plan 01.
 - Sandbox-user state outside the support directory, which stays with the macOS helper.
-- Internal layouts of `known-hosts/`, `host-runner/`, `host-instances/`, `registry-cache/`, `bench/` and `telemetry-queue/`.
+- Internal layouts of `host-runner/`, `host-instances/`, `registry-cache/`, `bench/` and `telemetry-queue/`.
 - Music and video caches.
 
 ## 10. Conformance checklist

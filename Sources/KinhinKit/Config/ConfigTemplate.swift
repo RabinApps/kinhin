@@ -2,8 +2,8 @@ import Foundation
 
 extension ConfigLoader {
     /// The commented default template written by `kinhin config init`.
-    public static func template() -> String {
-        RuntimeID.tart.runsOnThisHost ? macTemplate() : linuxTemplate()
+    public static func template(host: HostFacts = .current()) -> String {
+        RuntimeID.tart.isAvailable(on: host) ? macTemplate() : linuxTemplate()
     }
 
     private static func macTemplate() -> String {
@@ -58,6 +58,8 @@ extension ConfigLoader {
         # Runner processes per VM (many-to-one): each VM serves this many jobs
         # at once. 1 = one job per VM (default, most isolated). 2-3 works for
         # Xcode jobs on an 8 GB VM; higher densities suit lightweight jobs.
+        # Under isolation: strict, above 1 shares only macOS Tart VMs, as separate
+        # guest users without sudo.
         runners_per_vm: 1
 
         # How often to ask GitHub about queued jobs (seconds, >= 5).
@@ -136,7 +138,7 @@ extension ConfigLoader {
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).
         # runner_sandbox: true    # sandbox each runner in a shared Linux guest (needs isolation: shared)
         # runner_user_sudo: true  # give kinhin-rN users in shared guests passwordless sudo (default off; docs/security.md)
-        # isolation: strict   # strict | shared | none; also per project and per runtimes.routes entry. Unset: strict (one runner per VM, Softnet required, no shared cache)
+        # isolation: strict   # strict | shared | none; also per project and per runtimes.routes entry. Unset: strict (one job per runner, Softnet required, no shared cache)
         # token_ttl: 3000      # seconds to cache the runner registration token
 
         # Optional: keep the large trees on another volume (an external disk).

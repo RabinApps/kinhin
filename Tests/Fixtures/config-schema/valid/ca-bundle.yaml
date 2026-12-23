@@ -1,0 +1,6 @@
+accounts:
+  - {name: github, forge: github, scope: acme/widgets}
+telemetry:
+  enabled: true
+  endpoint: https://collector.example.com:4318
+  ca_file: /etc/ssl/cert.pem

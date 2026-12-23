@@ -10,11 +10,16 @@ final class ContainerPoolRoutingTests: XCTestCase {
     private static func pooledConfig(runtimes: KinhinConfig.RuntimeConfig? = nil) -> KinhinConfig {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64", "macos"]
+        // Both pools are pinned to arm64: the default platform is the host's own architecture.
         cfg.container = .init(
-            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7,
+            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, platform: .arm64,
             pools: [
-                .init(name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"], max: 2),
-                .init(name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"], minIdle: 1),
+                .init(
+                    name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"], max: 2,
+                    platform: .arm64),
+                .init(
+                    name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"], minIdle: 1,
+                    platform: .arm64),
             ])
         cfg.runtimes = runtimes
         return cfg
@@ -59,7 +64,8 @@ final class ContainerPoolRoutingTests: XCTestCase {
         var cfg = Self.pooledConfig()
         cfg.container?.pools = [
             .init(name: "android", image: "kinhin-ci-android", labels: ["linux"], platform: .amd64),
-            .init(name: "linux", image: "kinhin-ci-linux", labels: ["linux", "big"], isDefault: true),
+            .init(
+                name: "linux", image: "kinhin-ci-linux", labels: ["linux", "big"], platform: .arm64, isDefault: true),
         ]
         let table = RuntimeConfigModel(config: cfg).containerPools
         XCTAssertEqual(table.defaultName, "linux", "the mark beats the android pool's one label")
@@ -123,7 +129,8 @@ final class ContainerPoolRoutingTests: XCTestCase {
     func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
         var cfg = Self.pooledConfig()
         cfg.container?.pools = [
-            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(
+                name: "v1", image: "ci", labels: ["linux"], platform: .arm64, toolchains: .init(specs: ["go@1.22.0"])),
             .init(
                 name: "v2", image: "ci2", labels: ["linux"], platform: .amd64,
                 toolchains: .init(specs: ["go@1.23.4"])),

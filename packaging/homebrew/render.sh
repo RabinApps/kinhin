@@ -3,7 +3,8 @@
 #
 # Usage: packaging/homebrew/render.sh <version> <checksums.txt> <out-dir>
 #
-# Writes <out-dir>/Casks/kinhin.rb and <out-dir>/Formula/kinhin-cli.rb, with each sha256 taken from checksums.txt.
+# Writes <out-dir>/Casks/kinhin.rb and <out-dir>/Formula/kinhin-cli.rb, with each sha256 taken from checksums.txt, and
+# <out-dir>/README.md, the tap's front page.
 set -euo pipefail
 
 usage="usage: packaging/homebrew/render.sh <version> <checksums.txt> <out-dir>"
@@ -39,4 +40,5 @@ for file in Casks/kinhin.rb Formula/kinhin-cli.rb; do
         -e "s/@SHA256_LINUX_X86_64@/$linux_intel/g" \
         "$SRC/$file" > "$OUT/$file"
 done
+cp "$SRC/README.md" "$OUT/README.md"
 echo "rendered $VERSION into $OUT"

@@ -45,6 +45,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public var registryCache: RegistryCacheStatus? = nil
         /// Where `container` came from, its signature and where its data lives; nil when not probed (#106).
         public var install: AppleContainerInstall? = nil
+        /// The Linux kernel its VMs boot and how old it is; nil when not probed.
+        public var kernel: AppleContainerKernel? = nil
     }
 
     /// kinhin's Docker Hub pull-through cache (`registry-cache-kinhin`). Not running is not a failure: the first
@@ -128,6 +130,14 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let imageArchitecture: String?
         /// Emulation disclosure, present only for `linux/amd64`.
         public let note: String?
+        /// The daemon's Docker Desktop and runc versions; nil when not probed or unreadable.
+        public var versions: DockerVersions? = nil
+        /// `docker.runtime_sandbox` as configured ("gvisor"); nil when no sandbox is set. Reported in files from before
+        /// it existed as nil.
+        public var runtimeSandbox: String? = nil
+        /// Whether the sandbox's binary (`runsc`) is installed; nil when no sandbox is set. False is the gap `kinhin
+        /// doctor` names: `strict` containers refuse to start until it is installed.
+        public var sandboxFound: Bool? = nil
     }
 
     /// Whether Docker is installed and can run on this Mac, reported whether
@@ -170,7 +180,7 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let fits: Bool
         /// maxConcurrent × the effective runners per VM (`runners_per_vm` after the isolation cap) — concurrent jobs.
         public let jobSlots: Int
-        /// `runners_per_vm` is above 1 but strict isolation holds it to 1, so the setting changes nothing.
+        /// `runners_per_vm` is above 1 but strict isolation holds every instance to 1, so the setting changes nothing.
         public let runnersPerVMIgnored: Bool
 
         public init(maxConcurrent: Int, bindingConstraint: String, fits: Bool, jobSlots: Int, runnersPerVMIgnored: Bool)

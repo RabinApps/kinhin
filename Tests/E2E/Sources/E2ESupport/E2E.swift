@@ -1,5 +1,10 @@
-import Darwin
 import Foundation
+
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
 
 /// What this machine can run, and which parts of the suite the operator switched on.
 public enum E2E {
@@ -63,6 +68,9 @@ public enum E2E {
     /// keep the default `isolation: strict` (a Mac refuses Docker under it). See docs/e2e-testing.md.
     public static let linuxHost = flag("KINHIN_E2E_LINUX_HOST") != nil
 
+    /// `KINHIN_E2E_ISOLATION=shared`: lanes that do not set `isolation:` themselves run under `shared`, not the default.
+    public static let sharedIsolation = flag("KINHIN_E2E_ISOLATION") == "shared"
+
     /// Where the sandboxes go (`KINHIN_E2E_SUPPORT_ROOT`, default `/tmp`).
     public static let supportRoot = flag("KINHIN_E2E_SUPPORT_ROOT") ?? "/tmp"
 
@@ -81,7 +89,7 @@ public enum E2E {
 
     /// A currently free TCP port on this machine.
     public static func freePort() throws -> Int {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd = socket(AF_INET, tcpSocketType, 0)
         guard fd >= 0 else { throw E2EError.failed("socket() failed") }
         defer { close(fd) }
         var address = sockaddr_in()

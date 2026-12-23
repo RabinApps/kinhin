@@ -8,6 +8,7 @@ import Synchronization
 /// human surfaces it mirrors.
 public struct DoctorReportBuilder: Sendable {
     let host: HostResources?
+    let hostOS: HostOS?
     let clt: CLTState?
     let tartHealth: TartHealth?
     let tartList: [TartVM]?
@@ -53,6 +54,10 @@ public struct DoctorReportBuilder: Sendable {
     /// The `container` install source and signature (fixture). nil probes it live, but only when the container
     /// health is live too, so a test that injects the health never runs `codesign`.
     let containerInstall: AppleContainerInstall?
+    /// The container kernel and the Docker versions (fixtures). nil probes each live, but only when that runtime's
+    /// health is live too, so a test that injects the health never runs the real CLI.
+    let containerKernel: AppleContainerKernel?
+    let dockerVersions: DockerVersions?
     /// The derived-image index; nil reads the live store. Records classify
     /// configured-derived tart images (never prunable) and mark stale index
     /// entries — again, the `image list` read.
@@ -76,6 +81,7 @@ public struct DoctorReportBuilder: Sendable {
 
     public init(
         host: HostResources? = nil,
+        hostOS: HostOS? = nil,
         clt: CLTState? = nil,
         tartHealth: TartHealth? = nil,
         tartList: [TartVM]? = nil,
@@ -106,6 +112,8 @@ public struct DoctorReportBuilder: Sendable {
         bakedRecords: [BakedImageRecord]? = nil,
         registryCache: DoctorReport.RegistryCacheStatus? = nil,
         containerInstall: AppleContainerInstall? = nil,
+        containerKernel: AppleContainerKernel? = nil,
+        dockerVersions: DockerVersions? = nil,
         alertsTokenStored: @escaping @Sendable (String) throws -> Bool = {
             try KeychainTokenStore.alertsTokenStored(account: $0)
         },
@@ -129,6 +137,7 @@ public struct DoctorReportBuilder: Sendable {
         self.sandboxUserStatus = sandboxUserStatus
         self.dockerInstalled = dockerInstalled
         self.osVersion = osVersion
+        self.hostOS = hostOS
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
         self.oneJobDirectory = oneJobDirectory
@@ -140,6 +149,8 @@ public struct DoctorReportBuilder: Sendable {
         self.bakedRecords = bakedRecords
         self.registryCache = registryCache
         self.containerInstall = containerInstall
+        self.containerKernel = containerKernel
+        self.dockerVersions = dockerVersions
     }
 
     /// Memoizes a Keychain read so the checklist and the auth report share one
@@ -161,7 +172,7 @@ public struct DoctorReportBuilder: Sendable {
         // The tart probe must honor the config's tart_path override, exactly
         // like the checklist does — the scenario is resolved through the same
         // shared code, so doctor and checklist can never disagree.
-        let evaluation = SetupStatusComputer.resolve(config)
+        let evaluation = SetupStatusComputer.resolve(config, host: hostFacts(resolvedHost))
         // Immutable: the probes below capture it in concurrent `async let`s.
         let parsed: KinhinConfig?
         if case .parsed(let cfg) = evaluation {
@@ -291,7 +302,8 @@ public struct DoctorReportBuilder: Sendable {
             dockerHealth: resolvedDockerHealth,
             dockerImages: resolvedDockerImages?.names,
             dockerImageArchitecture: dockerArchitecture,
-            hostHealth: resolvedHostHealth
+            hostHealth: resolvedHostHealth,
+            hostOS: hostOS
         ).computeDetailed()
         let status = detailed.status
 
@@ -309,12 +321,26 @@ public struct DoctorReportBuilder: Sendable {
         if resolvedInstall == nil, containerHealth == nil, wantsContainer {
             resolvedInstall = await AppleContainerInstall.probe()
         }
+        // A task can use either runtime without its config section; then only a real report probes it.
+        let tasks = softnetInstalled == nil ? parsed?.tasks ?? [] : []
+        var resolvedKernel = containerKernel
+        if resolvedKernel == nil, containerHealth == nil,
+            resolvedContainerHealth?.isReady ?? tasks.contains(where: { $0.runtime == .container })
+        {
+            resolvedKernel = await AppleContainerKernel.probe()
+        }
+        var resolvedVersions = dockerVersions
+        if resolvedVersions == nil, dockerHealth == nil,
+            resolvedDockerHealth?.isReady ?? tasks.contains(where: { $0.runtime == .docker })
+        {
+            resolvedVersions = await DockerVersions.probe()
+        }
         let containerSection = Self.containerSection(
             config: parsed, health: resolvedContainerHealth, images: resolvedContainerImages, host: resolvedHost,
-            registryCache: resolvedRegistryCache, install: resolvedInstall)
+            registryCache: resolvedRegistryCache, install: resolvedInstall, kernel: resolvedKernel)
         let dockerSection = Self.dockerSection(
             config: parsed, health: resolvedDockerHealth, images: resolvedDockerImages,
-            imageArchitecture: dockerArchitecture)
+            imageArchitecture: dockerArchitecture, versions: resolvedVersions)
         let dockerAvailability = dockerAvailabilitySection(host: resolvedHost)
         let hostSection = Self.hostSection(config: parsed, health: resolvedHostHealth)
         var resolvedSandboxChecks = sandboxChecks
@@ -379,7 +405,11 @@ public struct DoctorReportBuilder: Sendable {
             usesTart: parsed?.usesTart(host: resolvedHost) ?? true, softnetHasRules: softnetHasRules,
             oneJobUnenforced: Self.oneJobUnenforcedAccounts(
                 config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory),
-            softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit)
+            hostScopeRefused: HostScopeRecord.refusedAccounts(
+                config: parsed, in: oneJobDirectory ?? OneJobEnforcement.directory),
+            softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit,
+            runtimeAdvisories: (resolvedVersions?.warnings ?? []) + [resolvedKernel?.warning].compactMap { $0 },
+            outsideRunnerPrerequisiteMissing: Self.outsideRunnerPrerequisiteMissing(config: parsed))
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =

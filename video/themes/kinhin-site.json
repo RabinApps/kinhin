@@ -1,0 +1,42 @@
+{
+  "name": "kinhin-site",
+  "description": "The website's dark look: near-black ground, blue accent, the same muted grey text.",
+  "font": {
+    "family": "Inter",
+    "fallback": "-apple-system, \"SF Pro Display\", \"Helvetica Neue\", Helvetica, Arial, sans-serif",
+    "weight": 700,
+    "mono": "DejaVu Sans Mono"
+  },
+  "colors": {
+    "ink": "#eaeef6",
+    "muted": "#8b93a7",
+    "paper": "#05060a",
+    "accent": "#3d8bff",
+    "card": "#0d1019",
+    "track": "#161b29",
+    "line": "#2b3a5c"
+  },
+  "background": {
+    "from": "#05060a",
+    "to": "#0d1019"
+  },
+  "device": {
+    "wallpaper": {
+      "from": "#0b1020",
+      "to": "#1a2a52"
+    },
+    "lid": "#0b0b0c",
+    "baseFrom": "#8b93a7",
+    "baseTo": "#4b5366",
+    "thumb": "#3a4157",
+    "windowBar": "#dedee0",
+    "windowBody": "#0d1019",
+    "shadow": 0.6,
+    "terminal": "light"
+  },
+  "caption": {
+    "text": "#ffffff",
+    "outline": "#000000",
+    "size": 11
+  }
+}

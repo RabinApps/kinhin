@@ -36,7 +36,7 @@ public struct FleetStatus: Codable, Sendable, Equatable {
     public var queueDepth: Int
     public var desired: Int
     public var capacityCap: Int
-    /// Total concurrent job slots: VM cap × runners_per_vm (many-to-one).
+    /// Total concurrent job slots: VM cap × runners_per_vm, where isolation lets runners share.
     public var jobCapacity: Int
     /// Queued jobs grouped by repository (org scope only; empty for a
     /// single-repo fleet where the breakdown carries no information).

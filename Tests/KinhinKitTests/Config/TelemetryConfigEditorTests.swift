@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The app's Telemetry card edits `telemetry:` through this: one key's line changes, everything else (comments, other
 /// keys, other sections) survives, and an edit that would not validate is never written.
@@ -25,7 +26,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
     private func edit(_ field: TelemetryConfigEditor.Field, _ yaml: String) throws -> (text: String, url: URL) {
         let url = try tempConfig(yaml)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        let text = try TelemetryConfigEditor.apply(field, to: url)
+        let text = try TelemetryConfigEditor.apply(field, to: url, host: .macOS())
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
         return (text, url)
     }
@@ -53,7 +54,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let (text, url) = try edit(.enabled(true), base)
         XCTAssertTrue(text.hasSuffix("telemetry:\n  enabled: true"), text)
         XCTAssertTrue(text.contains("# kinhin configuration"))
-        XCTAssertTrue(try ConfigLoader.load(from: url).telemetry.enabled)
+        XCTAssertTrue(try ConfigLoader.load(from: url, host: .macOS()).telemetry.enabled)
     }
 
     func testDisableWithoutASectionChangesNothing() throws {
@@ -75,7 +76,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let (text, url) = try edit(.enabled(true), yaml)
         XCTAssertEqual(
             text, yaml.replacingOccurrences(of: "enabled: false   # turn me on", with: "enabled: true # turn me on"))
-        let config = try ConfigLoader.load(from: url)
+        let config = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertTrue(config.telemetry.enabled)
         XCTAssertEqual(config.telemetry.endpoint, "http://localhost:4318")
         XCTAssertEqual(config.maxRunners, 2)
@@ -92,7 +93,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let yaml = base + "\ntelemetry:  # off for now\n"
         let (text, url) = try edit(.enabled(true), yaml)
         XCTAssertTrue(text.contains("telemetry:  # off for now\n  enabled: true"), text)
-        XCTAssertTrue(try ConfigLoader.load(from: url).telemetry.enabled)
+        XCTAssertTrue(try ConfigLoader.load(from: url, host: .macOS()).telemetry.enabled)
     }
 
     func testFollowsTheSectionsOwnIndent() throws {
@@ -104,14 +105,14 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let yaml = base + "\ntelemetry:\n  resource_attributes:\n    enabled: nope\n  signals: [metrics]\n"
         let (text, url) = try edit(.enabled(true), yaml)
         XCTAssertTrue(text.contains("    enabled: nope"), "the nested attribute is left alone")
-        XCTAssertTrue(try ConfigLoader.load(from: url).telemetry.enabled)
+        XCTAssertTrue(try ConfigLoader.load(from: url, host: .macOS()).telemetry.enabled)
     }
 
     func testFlowStyleSectionIsRefusedAndNotWritten() throws {
         let yaml = base + "\ntelemetry: {enabled: false}\n"
         let url = try tempConfig(yaml)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.enabled(true), to: url)) { error in
+        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.enabled(true), to: url, host: .macOS())) { error in
             guard case ConfigEditError.unsupported = error else { return XCTFail("\(error)") }
         }
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), yaml)
@@ -119,7 +120,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
 
     func testMissingFileIsNotFound() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("nope-\(UUID().uuidString).yaml")
-        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.enabled(true), to: url)) { error in
+        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.enabled(true), to: url, host: .macOS())) { error in
             guard case ConfigEditError.notFound = error else { return XCTFail("\(error)") }
         }
     }
@@ -130,28 +131,30 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let yaml = base + "\ntelemetry:\n  enabled: true\n  signals: [metrics]\n"
         let (set, url) = try edit(.prometheusListen(" 127.0.0.1:9464 "), yaml)
         XCTAssertTrue(set.contains("telemetry:\n  prometheus_listen: \"127.0.0.1:9464\"\n  enabled: true"), set)
-        XCTAssertEqual(try ConfigLoader.load(from: url).telemetry.prometheusListen, "127.0.0.1:9464")
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).telemetry.prometheusListen, "127.0.0.1:9464")
 
-        let removed = try TelemetryConfigEditor.apply(.prometheusListen(nil), to: url)
+        let removed = try TelemetryConfigEditor.apply(.prometheusListen(nil), to: url, host: .macOS())
         XCTAssertEqual(removed, yaml)
-        XCTAssertNil(try ConfigLoader.load(from: url).telemetry.prometheusListen)
+        XCTAssertNil(try ConfigLoader.load(from: url, host: .macOS()).telemetry.prometheusListen)
     }
 
     func testBareNumberPortIsQuotedSoItStaysAString() throws {
         let (text, url) = try edit(.prometheusListen("9464"), base + "\ntelemetry:\n  enabled: true\n")
         XCTAssertTrue(text.contains("prometheus_listen: \"9464\""), text)
-        XCTAssertEqual(try ConfigLoader.load(from: url).telemetry.prometheusListen, "9464")
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).telemetry.prometheusListen, "9464")
     }
 
     func testInvalidAddressIsRejectedAndNothingIsWritten() throws {
         let yaml = base + "\ntelemetry:\n  enabled: true\n"
         let url = try tempConfig(yaml)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.prometheusListen("not an address"), to: url)) { error in
+        XCTAssertThrowsError(
+            try TelemetryConfigEditor.apply(.prometheusListen("not an address"), to: url, host: .macOS())
+        ) { error in
             guard case ConfigEditError.validation(let why) = error else { return XCTFail("\(error)") }
             XCTAssertTrue(why.contains("prometheus_listen"), why)
         }
-        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.prometheusListen("  "), to: url))
+        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.prometheusListen("  "), to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), yaml)
     }
 
@@ -159,7 +162,7 @@ final class TelemetryConfigEditorTests: XCTestCase {
         let yaml = base + "\ntelemetry:\n  enabled: true\n  signals: [traces]\n"
         let url = try tempConfig(yaml)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.prometheusListen("9464"), to: url))
+        XCTAssertThrowsError(try TelemetryConfigEditor.apply(.prometheusListen("9464"), to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), yaml)
     }
 }

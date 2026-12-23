@@ -181,6 +181,9 @@ extension ConfigSchemaExport {
         word.map { $0.isLetter ? "[\($0.uppercased())\($0)]" : String($0) }.joined()
     }
     private static let atLeastOne = integer(1)
+    /// `ContainerSandbox` in any letter case, as the loader lowercases it.
+    private static let runtimeSandbox = text(
+        "^(\(ContainerSandbox.allCases.map { anyCase($0.rawValue) }.joined(separator: "|")))$")
 
     private static func makeRules() -> [String: SchemaValue] {
         var rules = topLevel()
@@ -209,7 +212,7 @@ extension ConfigSchemaExport {
             "warm_max_age_minutes": integer(5),
             "runners_per_vm": integer(1, 8),
             "isolation": text(isolationPattern),
-            "strict_runners_per_vm": integer(1, 8),
+            "strict_runners_per_vm": removed,
             "poll_interval": integer(5),
             "auto_resume": boolean,
             "autostart": boolean,
@@ -318,6 +321,8 @@ extension ConfigSchemaExport {
         rules["docker.cpus"] = atLeastOne
         rules["docker.memory_gb"] = atLeastOne
         rules["docker.max_slots"] = atLeastOne
+        rules["docker.disk_gb"] = atLeastOne
+        rules["docker.runtime_sandbox"] = runtimeSandbox
         rules["docker.base_image"] = baseImage
         rules["docker.platform"] = platform
         rules["docker.fleet_labels"] = boolean
@@ -478,6 +483,7 @@ extension ConfigSchemaExport {
             "tasks[].network": list(notBlank),
             "tasks[].artifacts": list(pattern("^\\s*[^/~\\s]")),
             "tasks[].allow_read": list(text("^\\s*(/|~/|~\\s*$)[^*?\\[\\]]*$")),
+            "tasks[].inspect_tls": boolean,
             "tasks[].notify": boolean,
         ]
     }

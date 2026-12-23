@@ -1,17 +1,22 @@
 # Quick start
 
-Kinhin turns your Apple Silicon Mac into an autoscaling fleet of ephemeral self-hosted CI
+Kinhin turns your Apple Silicon Mac or Linux machine into an autoscaling fleet of ephemeral self-hosted CI
 runners. This page gets you from zero to a working fleet. New here? Read [why kinhin exists](/guide/why-kinhin).
 
 ## Requirements
 
-- Apple Silicon Mac (arm64), macOS 15+
+On **Linux** (arm64 or x86_64, glibc 2.35+) you need Docker and the command line tool only; skip Tart and Softnet below
+and see [Linux](/guide/install#linux). The rest of this list is for a **Mac**.
+
+- Apple Silicon Mac (arm64). Which macOS version each feature needs is in the [macOS requirements table](/guide/install#macos-requirements); the default settings, with Tart VMs, need macOS 26 or newer.
 - [Tart](https://tart.run) — macOS runner VMs. `kinhin setup repair tart` installs it (or the setup
   window does); manual commands are in [Installing Tart](/guide/install#installing-tart)
-- An access token for at least one CI platform: GitHub, Gitea, Forgejo or GitLab CE (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
+- [Softnet](/guide/install#installing-softnet) — keeps jobs away from your network. The default settings need it: without it
+  no Tart VM starts. It comes with Tart from Homebrew but needs a one-time setup
+- An access token for at least one CI platform: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps or Buildkite (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
 - Optional — Linux jobs. Three options: [apple/container](https://github.com/apple/container)
-  microVMs (recommended; `kinhin setup repair container`), Docker containers, or
-  [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need nothing beyond tart itself.
+  microVMs (recommended; `kinhin setup repair container`, see the [requirements table](/guide/install#macos-requirements) for the macOS version), Docker containers (on a Mac these need `isolation: shared`), or
+  [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need only Tart and Softnet.
   See [installing a Linux runtime](/guide/install#installing-a-linux-runtime) and the
   [comparison](/guide/runtimes#choosing-a-linux-runtime) (macOS jobs always need Tart)
 - ~60 GB free disk for the base image plus per-VM scratch
@@ -21,11 +26,29 @@ Sizing the fleet — CPU, memory, and storage recommendations — is covered in
 
 ## Install (one line)
 
+::::::platform-tabs
+:::platform{which=script label="Script"}
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
 ```
+:::
+:::platform{which=homebrew label="Homebrew"}
+```bash
+brew install --cask rabinapps/tap/kinhin
+```
 
-Pinned version, or from a local DMG (air-gapped machines):
+The cask installs the app and the CLI. For the command line alone, or on Linux, use `brew install rabinapps/tap/kinhin-cli`.
+:::
+:::platform{which=npx label="npx"}
+```bash
+npx kinhin
+```
+
+On Linux and WSL there is no app, so add `--cli-only`: `npx kinhin --cli-only`. You can also install the command line with `npm i -g @kinhin/cli`.
+:::
+::::::
+
+Script install: pinned version, or from a local DMG (air-gapped machines):
 
 ```bash
 curl -fsSL ... | bash -s -- v0.1.0
@@ -37,9 +60,9 @@ to /Applications, and symlinks the `kinhin` CLI into your bin dir. Release artif
 Developer ID signed and notarized, so the app launches with **no Gatekeeper prompts** — the
 Open-Anyway dance only applies to old releases or locally built copies.
 
-::: tip From the next release
-kinhin will also install with `npx` or Homebrew, or as the command line alone, and update itself with
-`kinhin update`. See [Ways to install](/guide/install#ways-to-install).
+::: tip Updating
+Since v0.0.1-beta-10, kinhin updates itself with `kinhin update`, whichever way you installed it. See
+[Ways to install](/guide/install#ways-to-install) for what each route updates by.
 :::
 
 ## Pick your forge
@@ -48,10 +71,12 @@ One fleet can serve several forges at once. Start with one; you can add more lat
 
 | Forge | Scope | Token | Store it with |
 | ----- | ----- | ----- | ------------- |
-| GitHub Actions | `owner/name` repo or org | PAT with `repo` scope | `kinhin auth set` |
+| GitHub Actions | `owner/name` repo or org | [Fine-grained token](/guide/forges#github), or a classic one with `repo` (and `admin:org` for an org) | `kinhin auth set` |
 | Gitea | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --gitea` |
 | Forgejo | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --forgejo` |
 | GitLab CE | `group/project` or group path, plus `instance` URL | Access token with `create_runner`, `manage_runner`, `read_api` | `kinhin auth set --gitlab` |
+| Azure Pipelines | agent pool name, plus `instance` (organization URL) | Personal access token with Agent Pools (read and manage) | `kinhin auth set --azuredevops` |
+| Buildkite | `org-slug/cluster` | REST API access token with the [scopes kinhin needs](/guide/forges#buildkite) | `kinhin auth set --buildkite` |
 
 GitHub is the default account. Every other forge is an entry under `accounts:` in `config.yaml`, or
 you can create it from the CLI:
@@ -70,7 +95,11 @@ accounts:
 
 ::: warning Beta
 Gitea, Forgejo and GitLab CE have run real jobs on every runtime; GitHub Actions on Tart macOS VMs and
-apple/container. Azure Pipelines, Buildkite and Bitbucket Pipelines are experimental: not tested by the project. See
+apple/container. Azure Pipelines has run on Azure DevOps Services with apple/container, Tart macOS and Linux VMs and Docker;
+to scale from zero it needs an [offline placeholder agent](/guide/forges#azure-pipelines) in the pool. Buildkite has run
+on apple/container and Tart macOS and Linux VMs under `isolation: strict`. Bitbucket Pipelines has run
+on Docker and apple/container with `isolation: shared`; the default, `strict`, serves it in Tart VMs
+(macOS and Linux) and apple/container, where it has run too. See
 [what has been tested](/guide/forges#what-has-been-tested), and please report how it goes.
 :::
 
@@ -87,8 +116,10 @@ the token.
 ### From the terminal
 
 ```bash
-# 0. Install tart (skipped if already installed)
+# 0. Install tart (skipped if already installed), then set up Softnet, which the default settings need
 kinhin setup repair tart
+brew install openai/tools/softnet
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 
 # 1. Create a starter config
 kinhin config init
@@ -96,7 +127,7 @@ kinhin config init
 #    -> set the accounts: entry (name/forge/scope) and the labels jobs will request
 
 # 2. Store a token for your forge — it goes in your Keychain, not a file
-kinhin auth set                  # GitHub PAT (repo scope)
+kinhin auth set                  # GitHub token
 kinhin auth set --gitlab         # or --gitea, --forgejo
 
 # 3. Check prerequisites and see how many VMs your Mac can host
@@ -106,7 +137,7 @@ kinhin doctor
 kinhin image prepare
 
 # 5. Go
-kinhin start          # foreground, Ctrl-C to stop
+kinhin start          # no daemon yet: foreground, Ctrl-C to stop
 # or
 kinhin daemon install # headless LaunchAgent, survives reboots
 ```
@@ -173,8 +204,8 @@ Install kinhin on this Mac and set up a CI fleet for:
   <GitHub org "acme"  |  GitHub repo acme/app  |  Gitea https://git.example.com, repo acme/app  |  GitLab group acme>
 
 Use the kinhin skills (kinhin-install, kinhin-configure, kinhin-add-forge-account).
-- First check the Mac qualifies (arm64, macOS 15+, about 60 GB free disk). Stop and tell me if it does not.
-- Install kinhin and Tart, write the config, and run `kinhin config validate`.
+- First check the Mac qualifies (arm64, the macOS version the default settings need per the macOS requirements table in the install guide, about 60 GB free disk). Stop and tell me if it does not. If it is on an older macOS, Linux jobs can run in Docker instead; ask me first.
+- Install kinhin, Tart and Softnet (I will run the sudo step for Softnet myself), write the config, and run `kinhin config validate`.
 - Never ask me to paste a token into this chat. When a token is needed, tell me which permissions it needs,
   ask me to run `kinhin auth set --account <name>` in my own terminal, and wait until I say it is done.
 - Ask me before `kinhin image prepare` (it downloads tens of GB) and before `kinhin daemon install`.

@@ -13,6 +13,7 @@
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {checkLook} from './check-look.mjs';
 
 const probe = (file, entries, select) =>
   JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...(select ? ['-select_streams', select] : []), '-show_entries', entries, '-of', 'json', file]).toString());
@@ -108,6 +109,11 @@ export function verifyVideo(file, {timeline, maxMB, maxSeconds, loudnessTarget =
   // Any half second of black is a bug (the fades at the ends are 0.25 s, through the backdrop, and never register).
   const black = blackSpans(file);
   if (black.length) fail(`black frames at ${black.map(([s, e]) => `${s.toFixed(1)}-${e.toFixed(1)} s`).join(', ')}`);
+
+  // Look checks (scripts/check-look.mjs): the drawn Fleet panel is its card colour.
+  if (timeline?.scenes?.fleet) {
+    for (const r of checkLook(file, timeline)) if (!r.ok) fail(`${r.name}: ${r.detail}`);
+  }
 
   const srt = `${base}.srt`;
   if (existsSync(srt)) {

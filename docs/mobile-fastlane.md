@@ -117,7 +117,7 @@ keeps the screenshots. The script takes the platform and lane: `bash .kinhin/mob
 | --- | --- | --- | --- |
 | `gitea`, `forgejo` | `.gitea/workflows/mobile-release.yml`, `.forgejo/workflows/mobile-release.yml` | `runs-on: [kinhin-xcode]` | Actions > mobile-release > Run workflow |
 | `gitlab` | `.gitlab/mobile-release.yml`, included from `.gitlab-ci.yml` | `tags: [kinhin-xcode]` | Build > Pipelines > Run pipeline (set `MOBILE_LANE`) |
-| `bitbucket` | `bitbucket-pipelines.yml` (a custom pipeline) | `runs-on: [self.hosted, macos, kinhin-xcode]` | Pipelines > Run pipeline > custom: mobile-release |
+| `bitbucket` | `bitbucket-pipelines.yml` (a custom pipeline) | `runs-on: [self.hosted, macos, kinhin.xcode]` | Pipelines > Run pipeline > custom: mobile-release |
 | `azure` | `.azure-pipelines/mobile-release.yml` | the `kinhin` pool, `demands: [kinhin_xcode]` | a pipeline made from that file |
 | `buildkite` | `.buildkite/mobile-release.yml` | `agents: { queue: kinhin }` | a pipeline whose steps upload that file |
 
@@ -237,22 +237,9 @@ most common ones:
 | `dotnet publish wrote no IPA` / `no AAB` | fastlane | The MAUI build produced no artifact. Read the `dotnet publish` output above it. |
 | `Cannot locate tasks that match ':androidApp:bundleRelease'` | fastlane | Kotlin Multiplatform: the Gradle task name is set by the lane. Check `ANDROID_GRADLE_MODULE`. |
 
-The `MobileScaffoldTests` Swift tests cover the scaffolding logic. They run in `swift test`, which CI and `scripts/check.sh` both run.
-
 ## Verification
 
-Two checks cover the integration:
-
-- The `MobileScaffoldTests` Swift tests cover the scaffolding: detection, keep and force, dry run, monorepo paths and the
-  error paths. They run in `swift test`, which `scripts/check.sh` and CI both run.
-- `scripts/mobile-e2e.sh` runs against a clean copy of the committed examples. It checks the templates still generate
-  the committed examples, runs `bundle install` and lists the lanes, checks the secret errors in an empty environment,
-  lints the generated workflows with actionlint, and confirms every fastlane option the templates use exists.
-  `--with-builds` adds the native, Flutter and React Native builds and the signed-bundle check. It needs Ruby 3.2+ (set
-  `RUBY_BIN` if it is not on the usual path). Building the binary needs Swift; the builds need JDK 17, an Android SDK,
-  Xcode, Flutter, XcodeGen, and `jarsigner` (part of the JDK). The React Native steps need npm and CocoaPods.
-
-The e2e script does not upload anything and does not read credentials. The store and runner steps still need a real
+The repository's end-to-end script, `scripts/mobile-e2e.sh`, does not upload anything and does not read credentials. The store and runner steps still need a real
 project. The checklist in `docs/plans/mobile-fastlane-test-checklist.md` lists what is covered and what is not.
 
 Run this checklist on a fixture project before you trust a release:

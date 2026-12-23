@@ -10,7 +10,7 @@ warm_pool: 1
 warm_max_age_minutes: 60
 runners_per_vm: 1
 isolation: shared
-strict_runners_per_vm: 1
+strict_runners_per_vm:
 poll_interval: 30
 auto_resume: yes
 autostart: false

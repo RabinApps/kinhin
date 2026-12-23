@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane and the setup
@@ -11,7 +12,8 @@ import XCTest
 ///
 /// Not a regression test: it asserts nothing and is skipped unless `KINHIN_CAPTURE_OUT` names a folder. Run it
 /// through `scripts/capture-ui.sh`, which points the app at a throwaway config and keeps tokens out of the Keychain.
-/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages.
+/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages. The setup
+/// wizard is `wizard`, the sheets are `sheet-<name>` and the menu is `menu`; without the variable all are rendered.
 ///
 /// Add a screen or a Diagnostics pane to `pages` below when you add one to the app.
 @MainActor
@@ -90,11 +92,16 @@ final class UICaptureTests: MainWindowTestCase {
                     name: "\(page.name)-\(variant.tag)", variant: variant)
             }
         }
-        for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
-            await captureWizard(variant)
+        if onlyPages?.contains("wizard") ?? true {
+            for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
+                await captureWizard(variant)
+            }
         }
-        for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
-            await captureSheets(variant)
+        // Sheets are named `sheet-<name>`: the whole pass is skipped unless one is asked for.
+        if onlyPages?.contains(where: { $0.hasPrefix("sheet-") }) ?? true {
+            for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
+                await captureSheets(variant)
+            }
         }
         captureMenus()
     }
@@ -141,8 +148,26 @@ final class UICaptureTests: MainWindowTestCase {
             AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
         isolation.configURL = isolationConfig
         isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
+        isolation.ownUserProbe = { false }
+        // Fixed as the sandbox users are: the export shows a Mac without runsc, whatever the rendering Mac has.
+        isolation.gvisorProbe = { false }
+        // Doctor's report of per-task users (the export shows it available).
+        isolation.ephemeralUserProbe = { true }
+        // The sandbox engine's tools, fixed to the versions the export shows, so the rows do not depend on what this
+        // Mac has installed.
+        isolation.probe = { Self.sandboxEngineChecks }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
+    }
+
+    /// The New Task sheet started from the API report template, as the gallery's Customize opens it.
+    private static func sampleTemplateForm() -> NewTaskForm {
+        let form = NewTaskForm()
+        form.sandboxUserProbe = { sandboxUsers(installed: true) }
+        if let template = TaskTemplateCatalog.all.first(where: { $0.id == "api-report" }) {
+            form.applyTemplate(template, name: "api-report")
+        }
+        return form
     }
 
     private static let taskYAML = """
@@ -170,6 +195,14 @@ final class UICaptureTests: MainWindowTestCase {
             runtime: tart
 
         """
+
+    /// The sandbox engine's checks, as the export shows them. sandbox-exec is needed on macOS and is not in the export.
+    private nonisolated static let sandboxEngineChecks: [SandboxRequirements.Check] = [
+        .init(name: "srt", ok: true, detail: "0.0.83"),
+        .init(name: "node", ok: true, detail: "v22.14.0"),
+        .init(name: "ripgrep", ok: true, detail: "14.1"),
+        .init(name: "sandbox-exec", ok: true, detail: "/usr/bin/sandbox-exec"),
+    ]
 
     /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
     private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
@@ -255,6 +288,10 @@ final class UICaptureTests: MainWindowTestCase {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select(nil)
             },
+            Page(name: "tasks-gallery", height: 1100, allVariants: true) {
+                tabs.select(.tasks)
+                self.window.models.tasksModel?.galleryOpen = true
+            },
             Page(name: "tasks-detail", height: 1500, allVariants: false) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select("nightly-backup")
@@ -267,7 +304,7 @@ final class UICaptureTests: MainWindowTestCase {
                 model.select("nightly-backup")
                 await model.checkSelected()
             },
-            Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
+            Page(name: "isolation", height: 2600, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
             Page(name: "runtimes", height: 3300, allVariants: true) { tabs.select(.runtimes) },
             Page(name: "accounts", height: 1500, allVariants: false) { tabs.select(.accounts) },
@@ -318,7 +355,7 @@ final class UICaptureTests: MainWindowTestCase {
         await waitForLoads()
         guard let runtimes = models.runtimesModel else { return }
         let tool = InstallableTool.docker
-        let options = RuntimeInstaller.options(for: tool)
+        let options = RuntimeInstaller.options(for: tool, host: .macOS())
         var sheets: [(String, AnyView)] = [
             ("sponsor", AnyView(SponsorSheet(close: {}))),
             ("workflow-test", AnyView(WorkflowTestView(model: WorkflowTestModel(), onClose: {}))),
@@ -365,6 +402,15 @@ final class UICaptureTests: MainWindowTestCase {
                     NewTaskSheet(
                         form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
+        let docker = Self.sampleForm()
+        docker.mode = .dockerContainer
+        sheets.append(
+            (
+                "new-task-docker",
+                AnyView(
+                    NewTaskSheet(
+                        form: docker, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
         let sandboxed = Self.sampleForm()
         sandboxed.mode = .sandboxed
         sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
@@ -374,6 +420,28 @@ final class UICaptureTests: MainWindowTestCase {
                 AnyView(
                     NewTaskSheet(
                         form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
+        let inspected = Self.sampleForm()
+        inspected.mode = .sandboxed
+        inspected.network = "api.github.com, registry.npmjs.org"
+        inspected.inspectTLS = true
+        inspected.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
+        sheets.append(
+            (
+                "new-task-sandboxed-inspect",
+                AnyView(
+                    NewTaskSheet(
+                        form: inspected, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
+        // The popover the Isolation banner's info button opens.
+        sheets.append(("sandbox-reach", AnyView(SandboxReachPopover())))
+        let template = Self.sampleTemplateForm()
+        sheets.append(
+            (
+                "new-task-template",
+                AnyView(
+                    NewTaskSheet(
+                        form: template, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
         sheets.append(
             (

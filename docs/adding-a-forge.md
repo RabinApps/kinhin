@@ -253,7 +253,7 @@ The runner has to be installed (in the base image, or on the host) and started f
   `projects[].toolchains` or the base image.
 - **Label routing.** Check `docs/runtimes.md` for which forges honor `runs-on` label selection. A forge that registers
   with the fleet labels only cannot route by label.
-- **Status honesty.** Document a new forge as experimental until it has run for real (see `docs/forges.md`, Experimental forges).
+- **Status honesty.** Document a new forge as experimental until it has run for real, and let the app badge it until then.
 - **Dirty trees.** Check `git status` first. Do not mix unrelated changes into the forge commits.
 
 ## Completeness check

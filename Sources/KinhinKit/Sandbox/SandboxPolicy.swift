@@ -30,11 +30,14 @@ public struct SandboxPolicy: Sendable, Equatable {
     public var allowedDomains: [String]
     /// Names of variables taken over from the caller's environment; every other one is dropped.
     public var environmentAllowList: [String]
+    /// The proxy decrypts HTTPS and refuses a request that names another host than the one it is sent to.
+    public var inspectsTLS: Bool
 
     public init(
         profile: SandboxProfile, unreadable: [String], readable: [String], writable: [String], unwritable: [String],
-        allowsGitConfig: Bool, allowedDomains: [String], environmentAllowList: [String]
+        allowsGitConfig: Bool, allowedDomains: [String], environmentAllowList: [String], inspectsTLS: Bool = false
     ) {
+        self.inspectsTLS = inspectsTLS
         self.profile = profile
         self.unreadable = unreadable
         self.readable = readable
@@ -50,6 +53,16 @@ public struct SandboxPolicy: Sendable, Equatable {
     /// `srt` makes this writable for every command, so runs could talk through it unless it is denied.
     static let sharedScratch = ["/tmp/claude", "/private/tmp/claude"]
 
+    /// What no run on this host may read, whoever started it.
+    static func unreadable(on host: SandboxHost) -> [String] {
+        let secrets = SandboxReadRules.secrets(home: host.home, isMacOS: host.isMacOS)
+        guard host.isMacOS else {
+            // By name too: a Linux account's home can be anywhere.
+            return SandboxReadRules.deniedOnLinux + [host.home] + secrets
+        }
+        return SandboxReadRules.denied + secrets + ["/private/tmp/claude"]
+    }
+
     /// Without `launchd`, `confstr` names no directory of the user's, and Swift's linker step, which the build service
     /// starts without `TMPDIR`, makes its temporary directory in `/private/tmp`. The second entry is what is inside.
     static let detachedLinkerScratch = [
@@ -62,12 +75,13 @@ public struct SandboxPolicy: Sendable, Equatable {
     /// keys or a home folder is left out.
     public static func make(
         _ profile: SandboxProfile, directory: SandboxTaskDirectory, host: SandboxHost,
-        allowedDomains: [String] = [], isolatedFrom: [String] = [], tools: [String] = [], allowRead: [String] = []
+        allowedDomains: [String] = [], isolatedFrom: [String] = [], tools: [String] = [], allowRead: [String] = [],
+        inspectTLS: Bool = false
     ) -> SandboxPolicy {
         var writable = [directory.work.path, directory.home.path, directory.temporary.path]
         var domains: [String] = []
         var darwin: [String] = []
-        var unwritable = sharedScratch
+        var unwritable = host.isMacOS ? sharedScratch : ["/tmp/claude"]
         switch profile {
         case .generic:
             break
@@ -90,20 +104,21 @@ public struct SandboxPolicy: Sendable, Equatable {
             }
         }
         for domain in allowedDomains where !domains.contains(domain) { domains.append(domain) }
-        let secrets = ["\(host.home)/.ssh", "\(host.home)/Library/Keychains", "/private/tmp/claude"]
         let extra = allowRead.map { SandboxReadRules.expanded($0, home: host.home) }.filter {
-            SandboxReadRules.refusal(of: $0, home: host.home, supportDirectory: host.supportDirectory) == nil
+            SandboxReadRules.refusal(
+                of: $0, home: host.home, supportDirectory: host.supportDirectory, isMacOS: host.isMacOS) == nil
         }
         // `/usr/bin/git` and the other Xcode shims look their tools up here, and complain on every call without it.
         let toolCache = host.darwinTemp.isEmpty ? [] : ["\(host.darwinTemp)/xcrun_db"]
         // The secrets stay listed by name: `srt` denies a path nested in a re-allowed one only when it is named.
         return SandboxPolicy(
             profile: profile,
-            unreadable: SandboxReadRules.denied + secrets + [host.supportDirectory] + isolatedFrom
+            unreadable: unreadable(on: host) + [host.supportDirectory] + isolatedFrom
                 + [directory.outsideMarker.path],
-            readable: [directory.root.path] + darwin + toolCache
+            readable: (host.isMacOS ? [directory.root] : directory.readOnlyParts).map(\.path) + darwin + toolCache
                 + SandboxReadRules.toolRoots(of: tools, home: host.home) + extra,
             writable: writable.filter { !$0.isEmpty }, unwritable: unwritable,
-            allowsGitConfig: true, allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList)
+            allowsGitConfig: true, allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList,
+            inspectsTLS: inspectTLS)
     }
 }

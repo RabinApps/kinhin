@@ -96,6 +96,10 @@ test('build.sh stamps the version everywhere and pins the platform packages', ()
     assert.deepStrictEqual(Object.values(cli.optionalDependencies), [VERSION, VERSION, VERSION]);
     for (const dir of fs.readdirSync(out)) {
         assert.strictEqual(require(path.join(out, dir, 'package.json')).version, VERSION);
+        const readme = fs.readFileSync(path.join(out, dir, 'README.md'), 'utf8');
+        assert.match(readme, /kinhin\.dev/);
+        assert.match(readme, /Sponsored by \[SupDesk\]/);
+        assert.doesNotMatch(readme, /@NAME@|@PLATFORM@/);
     }
 });
 

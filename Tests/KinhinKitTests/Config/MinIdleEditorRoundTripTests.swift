@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The scalar `min_idle` family through the editors: each value lands in its own key, comments survive, and a
 /// combination the loader rejects never reaches the disk.
@@ -71,7 +72,7 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
             .imageMinIdle(1), .containerMinIdle(1), .dockerMinIdle(1), .dockerMaxSlots(6), .reserveDiskGB(20),
             .warmMaxAgeMinutes(90),
         ]
-        for field in edits { try GeneralConfigEditor.apply(field, to: file) }
+        for field in edits { try GeneralConfigEditor.apply(field, to: file, host: .macOS()) }
 
         let snapshot = try GeneralConfigEditor.snapshot(from: text())
         XCTAssertEqual(snapshot.imageMinIdle, 1)
@@ -87,12 +88,12 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
         ] {
             XCTAssertTrue(written.contains(comment), "\(comment) was dropped")
         }
-        XCTAssertEqual(try ConfigLoader.parse(written).docker?.minIdle, 1)
+        XCTAssertEqual(try ConfigLoader.parse(written, host: .macOS()).docker?.minIdle, 1)
     }
 
     func testAnEditedKeyKeepsItsTrailingComment() throws {
         try seed()
-        try GeneralConfigEditor.apply(.dockerMaxSlots(3), to: file)
+        try GeneralConfigEditor.apply(.dockerMaxSlots(3), to: file, host: .macOS())
         let line = try XCTUnwrap(text().components(separatedBy: "\n").first { $0.contains("max_slots:") })
         XCTAssertTrue(line.hasPrefix("  max_slots: 3") && line.hasSuffix("# docker slots"), line)
     }
@@ -103,7 +104,7 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
         XCTAssertEqual(images.first?.minIdle, 1)
         var edited = images
         edited[0].minIdle = 2
-        try ImagesConfigEditor.apply(edited, to: file)
+        try ImagesConfigEditor.apply(edited, to: file, host: .macOS())
         XCTAssertEqual(try ImagesConfigEditor.parsed(from: text()).first?.minIdle, 2)
         XCTAssertTrue(try text().contains("# fleet cap"), "the rest of the file keeps its comments")
     }
@@ -115,7 +116,9 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
     ) throws {
         try seed()
         let before = try text()
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(field, to: self.file), file: file, line: line) { error in
+        XCTAssertThrowsError(
+            try GeneralConfigEditor.apply(field, to: self.file, host: .macOS()), file: file, line: line
+        ) { error in
             guard case ConfigEditError.validation = error else {
                 return XCTFail("expected a validation error, got \(error)", file: file, line: line)
             }
@@ -131,19 +134,19 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
 
     func testFloorsThatTogetherExceedMaxRunnersAreRejected() throws {
         try seed()
-        try GeneralConfigEditor.apply(.containerMinIdle(2), to: file)
-        try GeneralConfigEditor.apply(.dockerMinIdle(1), to: file)
+        try GeneralConfigEditor.apply(.containerMinIdle(2), to: file, host: .macOS())
+        try GeneralConfigEditor.apply(.dockerMinIdle(1), to: file, host: .macOS())
         let before = try text()
         // 1 (xcode) + 2 + 1 + 1 = 5 > max_runners 4
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.imageMinIdle(1), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.imageMinIdle(1), to: file, host: .macOS()))
         XCTAssertEqual(try text(), before)
     }
 
     func testDockerMinIdleAboveMaxSlotsIsRejected() throws {
         try seed()
-        try GeneralConfigEditor.apply(.dockerMaxSlots(1), to: file)
+        try GeneralConfigEditor.apply(.dockerMaxSlots(1), to: file, host: .macOS())
         let before = try text()
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.dockerMinIdle(2), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.dockerMinIdle(2), to: file, host: .macOS()))
         XCTAssertEqual(try text(), before)
     }
 
@@ -161,10 +164,10 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
             scope: "acme"
         """.write(to: file, atomically: true, encoding: .utf8)
         let before = try text()
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.dockerMinIdle(1), to: file)) { error in
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.dockerMinIdle(1), to: file, host: .macOS())) { error in
             guard case ConfigEditError.unsupported = error else { return XCTFail("got \(error)") }
         }
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.containerMinIdle(1), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.containerMinIdle(1), to: file, host: .macOS()))
         XCTAssertEqual(try text(), before)
     }
 }
