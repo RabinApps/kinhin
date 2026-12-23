@@ -154,11 +154,11 @@ final class AppleContainerOutsideInstanceTests: XCTestCase {
 
     // MARK: - The pairing table
 
-    func testEveryBuiltBitbucketPairingIsLiveTested() {
+    func testEveryBuiltMacPairingIsLiveTestedAndDockerWaits() {
         let all: Set<StepPairing> = [.bitbucketMacOSTart, .bitbucketLinuxTart, .bitbucketAppleContainer]
         XCTAssertEqual(StepPairings.liveTested, all)
-        XCTAssertEqual(StepPairings.built, all)
-        XCTAssertTrue(StepPairings.trialSwitches.isEmpty, "nothing waits for a live run")
+        XCTAssertEqual(StepPairings.built, all.union([.bitbucketDocker]))
+        XCTAssertEqual(Set(StepPairings.trialSwitches.keys), [.bitbucketDocker], "only Docker waits for a live run")
         for pairing in all { XCTAssertTrue(StepPairings.serves(pairing, environment: [:]), "\(pairing)") }
         XCTAssertTrue(StepPairings.serves(.atlassianTart, in: .appleContainer, environment: [:]))
         XCTAssertTrue(StepPairings.serves(.atlassianTart, in: .tartVM, environment: [:]))

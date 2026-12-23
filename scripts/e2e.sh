@@ -6,12 +6,14 @@
 #
 #   scripts/e2e.sh                 quick tier: CLI, security and coverage guards (no Docker needed)
 #   scripts/e2e.sh --local         + Gitea/Forgejo lifecycle, fleet behavior, smoke toolchains (Docker/container)
-#   scripts/e2e.sh --full          + GitLab CE, the Tart macOS/Linux and host lanes, the whole toolchain catalog (hours, GBs)
+#   scripts/e2e.sh --full          + GitLab CE, the Tart macOS/Linux, Linux host VM and host lanes, the whole toolchain
+#                                  catalog (hours, GBs)
 #   scripts/e2e.sh --local -- --filter LifecycleTests     extra args after -- go to `swift test`
 #
 # Narrow the matrix with KINHIN_E2E_FORGES=gitea,forgejo and KINHIN_E2E_RUNTIMES=docker,appleContainer.
 # Other switches: KINHIN_E2E_KEEP=1 (keep sandboxes), KINHIN_E2E_TART_BASE=<macOS tart image> (Tart macOS lane),
 # KINHIN_E2E_TART_LINUX_BASE=<Linux tart image> (Tart Linux lane), KINHIN_E2E_HOST=1 (host lane),
+# KINHIN_E2E_LINUX_HOST_VM=<VM from scripts/e2e-linux-host-setup.sh provision> (kinhin on a Linux host, in that VM),
 # KINHIN_E2E_GITHUB_TOKEN + KINHIN_E2E_GITHUB_REPO (the gated GitHub lane),
 # KINHIN_E2E_BUILDKITE_TOKEN + KINHIN_E2E_BUILDKITE_SCOPE (the gated Buildkite lane),
 # KINHIN_E2E_BITBUCKET_TOKEN + KINHIN_E2E_BITBUCKET_SCOPE (the gated Bitbucket lane),
@@ -29,7 +31,7 @@ while [ $# -gt 0 ]; do
     --local) tier=local ;;
     --full) tier=full ;;
     --) shift; extra=("$@"); break ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -84,7 +86,7 @@ export KINHIN_E2E=1
 export KINHIN_E2E_BIN="$PWD/.build/debug/kinhin"
 
 case "$tier" in
-  quick) filter=(--filter 'CLITests|SecurityTests|CoverageTests|TartGuardTests|TelemetryTests') ;;
+  quick) filter=(--filter 'CLITests|SecurityTests|CoverageTests|TartGuardTests|LinuxHostLaneTests|TelemetryTests') ;;
   local) filter=() ;;
   full)
     filter=()
@@ -96,8 +98,18 @@ case "$tier" in
       export KINHIN_E2E_TART_LINUX_BASE="${KINHIN_E2E_TART_LINUX_BASE:-ghcr.io/cirruslabs/ubuntu:latest}"
     fi
     export KINHIN_E2E_HOST="${KINHIN_E2E_HOST:-1}"
+    # The Linux host lane, when its base VM was provisioned (scripts/e2e-linux-host-setup.sh provision).
+    if command -v tart >/dev/null 2>&1 && tart list --source local --quiet 2>/dev/null | grep -qx linux-host-e2e; then
+      export KINHIN_E2E_LINUX_HOST_VM="${KINHIN_E2E_LINUX_HOST_VM:-linux-host-e2e}"
+    fi
     ;;
 esac
+
+# The Linux host lane runs a debug Linux kinhin of this checkout inside its VM, built in Docker on this Mac.
+if [ -n "${KINHIN_E2E_LINUX_HOST_VM:-}" ] && [ -z "${KINHIN_E2E_LINUX_HOST_BIN:-}" ]; then
+  echo "==> building kinhin (debug) for the Linux host lane"
+  "$root/scripts/e2e-linux-host-setup.sh" build
+fi
 
 echo "==> running the $tier tier"
 cd Tests/E2E

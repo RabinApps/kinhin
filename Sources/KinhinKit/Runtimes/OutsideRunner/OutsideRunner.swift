@@ -19,6 +19,11 @@ enum OutsideRunner {
     /// containers (`StrictRefusal.outsideRunner(on:)`) and the helper refuses to start a step's container.
     static var servesContainerSteps: Bool { StepPairings.serves(.bitbucketAppleContainer) }
 
+    /// Whether `strict` serves Bitbucket steps in Docker containers on a Linux host (`DockerStepEnvironment`): a Docker
+    /// pool there may then serve a Bitbucket account under `strict`. Docker on macOS never does: its containers share
+    /// one VM (`StrictRefusal.outsideRunner(on:served:isMacOSHost:)`).
+    static var servesDockerSteps: Bool { StepPairings.serves(.bitbucketDocker) }
+
     /// What the helper needs, written to `spec.json` in the instance's directory. No secret.
     struct Spec: Codable, Equatable, Sendable {
         let id: String
@@ -36,7 +41,8 @@ enum OutsideRunner {
         let program: String
         /// What each step runs in (`StepEnvironments`); nil in a spec of an earlier kinhin, which meant a Tart VM.
         var environment: StepEnvironmentKind?
-        /// Of an Apple container: `container`'s path (nil searches PATH) and the platform (`linux/arm64`; nil is native).
+        /// Of an Apple or Docker container: the `container` or `docker` CLI's path (nil searches PATH) and the platform
+        /// (`linux/arm64`; nil is native).
         var containerPath: String?
         var platform: String?
     }

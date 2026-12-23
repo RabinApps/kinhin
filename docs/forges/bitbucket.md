@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported.** The default, `isolation: strict`, serves steps in fresh macOS and Linux Tart VMs and in fresh Apple containers ([how](#how-strict-runs-a-step)); Docker and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
+> **Supported.** The default, `isolation: strict`, serves steps in fresh macOS and Linux Tart VMs and in fresh Apple containers ([how](#how-strict-runs-a-step)); Docker steps on a Linux host are built but wait for a live run ([Docker steps](#docker-steps-on-a-linux-host)); Docker and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -244,6 +244,70 @@ and a hostile root step's links to a Mac canary, special files, mount attempts a
 the Mac or the next step. Teardown leaves no container, network, helper or sandbox.
 
 Not checked yet: the bind mounts, the `tmp` copy, the inode checks and the disk-limit watch with real concurrent steps.
+
+### Docker steps on a Linux host
+
+**Not served yet.** On a Linux host kinhin can keep the runner on the host and run each step in a fresh Docker container.
+It is built and unit-tested but has not passed a live run against Bitbucket, so `strict` still refuses Bitbucket on
+Docker. A debug build serves it for that run when `KINHIN_TRIAL_BITBUCKET_DOCKER=1` is set
+(`BitbucketStrictDockerTests` in the [end-to-end suite](../e2e-testing.md)). Docker on a Mac stays refused: every
+container there shares one VM's kernel.
+
+How it works. It is the same outside runner, helper and request checks as above, with a Linux sandbox for the runner and
+`DockerStepEnvironment` for the steps:
+
+- **The runner in bubblewrap.** Atlassian's runner starts in a `bwrap` sandbox with its own user, process, network, IPC
+  and host-name namespaces. The sandbox sees only:
+  - a short list of commands;
+  - the JDK and the runner package;
+  - its empty home and Atlassian's log configuration;
+  - `/etc` files kinhin writes for it: this user alone, and `localhost`;
+  - the work and temporary folders, the only ones it can write.
+
+  Before Java starts, kinhin applies a Landlock ruleset. Only those commands, the JDK and the shims can run. Only the work
+  and temporary folders can be written. Nothing outside the listed folders can be read, `/proc` included, so a link a
+  step leaves in its folders cannot have the runner upload its own memory, environment or open files.
+- **Network to the relay only.** The sandbox's network namespace has nothing but its own loopback. `socat` in the
+  sandbox passes the proxy port on to the helper's relay over a Unix socket, so the runner reaches port 443 of public
+  addresses and nothing else, not even the host. On kernels with Landlock ABI 4 or later, TCP is also limited to that
+  port.
+- **The share folders stay put.** The sandbox mounts the work folder, the runner's folder and each of the five step
+  folders onto themselves. The kernel refuses to rename, remove or replace a mount point, so the runner cannot put a link
+  where Docker will mount a folder. The helper opens each folder with `openat2` and refuses a link anywhere in its path.
+- **The disk limit.** The instance's disk is a sparse ext4 image mounted with `fuse2fs` as your user, `noexec`, `nosuid`
+  and `nodev`. A write past `docker.disk_gb` fails with "No space left on device", and nothing written there can run.
+  Writing through FUSE is slower than the plain disk (about 4 times for large files, 15 times for many small ones in a
+  first measurement).
+- **One fresh container per step.** It uses the Docker pool's image, with strict's container hardening:
+  - `--cap-drop ALL` and strict's kept capabilities;
+  - `no-new-privileges`;
+  - the firewall that keeps it off the host and private networks.
+
+  The step folders are bind mounts at `/Volumes/My Shared Files/<name>`. Steps run as root in the container. After every
+  command, and once more from a throwaway container with no network before the step container is deleted, kinhin gives
+  everything in the step folders back to your user, so the runner can read and delete what the step wrote.
+- **A helper that outlives the daemon.** Where your user's systemd answers, each helper runs in a unit of its own,
+  `kinhin-outside-<id>`, so restarting `kinhin.service` does not end it. Its credential reaches it through a FIFO that
+  systemd opens as its input: never in its arguments, environment, unit file or the journal.
+
+What the host needs, which `kinhin doctor` checks:
+
+- Docker, with your user in the `docker` group;
+- `bubblewrap` and `socat`;
+- `fuse2fs`, and `user_allow_other` in `/etc/fuse.conf` (`dockerd` runs as root and must see the mounted disk);
+- a kernel with Landlock enabled;
+- the runner package and its Linux JDK: `kinhin setup repair host-agent`;
+- `loginctl enable-linger` on a host nobody logs in to.
+
+Ubuntu 24.04 lets only the distribution's own `/usr/bin/bwrap` make user namespaces. Give the Docker pool a `linux`
+label, set `docker.disk_gb`, and ask for `runs-on: [self.hosted, linux.shell]`.
+
+Not checked yet:
+- Atlassian's runner itself in this sandbox;
+- Docker mounting folders from a `fuse2fs` disk;
+- the systemd hand-over on a real host;
+- a runner kept across a daemon restart;
+- the speed of real builds on the FUSE disk.
 
 ### What does not work
 

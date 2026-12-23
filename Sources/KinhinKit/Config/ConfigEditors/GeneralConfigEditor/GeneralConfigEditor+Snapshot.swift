@@ -136,13 +136,16 @@ extension GeneralConfigEditor {
             public var toolchains: KinhinConfig.ToolchainsConfig?
             /// `docker.runtime_sandbox` as written, carried so a rewrite keeps the sandbox.
             public var runtimeSandbox: ContainerSandbox?
+            /// `docker.disk_gb`, carried so a rewrite keeps it.
+            public var diskGB: Int?
             public init(
                 image: String, cpus: Int, memoryGB: Int, maxSlots: Int, baseImage: String? = nil,
                 platform: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
                 toolchains: KinhinConfig.ToolchainsConfig? = nil, provisionScript: String? = nil,
-                runtimeSandbox: ContainerSandbox? = nil
+                runtimeSandbox: ContainerSandbox? = nil, diskGB: Int? = nil
             ) {
                 self.runtimeSandbox = runtimeSandbox
+                self.diskGB = diskGB
                 self.provisionScript = provisionScript
                 self.enabled = enabled
                 self.toolchains = toolchains
@@ -215,7 +218,7 @@ extension GeneralConfigEditor {
                     maxSlots: $0.maxSlots ?? 8, baseImage: $0.baseImage, platform: $0.platform,
                     fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, enabled: $0.enabled ?? true,
                     toolchains: KinhinConfig.ToolchainsConfig(raw: $0.toolchains), provisionScript: $0.provisionScript,
-                    runtimeSandbox: $0.runtimeSandbox.flatMap(ContainerSandbox.init(rawValue:)))
+                    runtimeSandbox: $0.runtimeSandbox.flatMap(ContainerSandbox.init(rawValue:)), diskGB: $0.diskGB)
             },
             // Every per-image key is carried: the app rewrites the whole `images:` section from this list.
             images: (partial.images ?? []).compactMap { entry in

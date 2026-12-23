@@ -101,6 +101,8 @@ public final class FleetEngine: Sendable {
     let oneJobDirectory: URL?
     /// The step pairings `strict` serves (`StepPairings.served`), read once.
     let servedPairings: Set<StepPairing>
+    /// Whether this host is a Mac: `strict` refuses Docker there, so no Bitbucket step runs in it.
+    let isMacOSHost: Bool
     /// Whether a Tart VM or image runs macOS.
     let isMacOSGuest: @Sendable (String) async -> Bool
     /// The same, but nil when it cannot be read: sharing a `strict` VM needs a known macOS guest.
@@ -242,6 +244,8 @@ public final class FleetEngine: Sendable {
         self.oneJobDirectory = dependencies.oneJobDirectory
         let served = dependencies.servedPairings ?? StepPairings.served
         self.servedPairings = served
+        let isMacOSHost = dependencies.isMacOSHost ?? (HostOS.current == .macOS)
+        self.isMacOSHost = isMacOSHost
         let tartPath = config.tartPath
         self.isMacOSGuest =
             dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
@@ -287,9 +291,15 @@ public final class FleetEngine: Sendable {
         // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
         // their containers. New work never routes there (see `activeDocker`).
         if let docker = config.docker {
-            runtimes[.docker] = DockerRuntime(
+            var runtime = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
-                platform: docker.platform, sandbox: docker.runtimeSandbox)
+                platform: docker.platform, sandbox: docker.runtimeSandbox, exists: dependencies.dockerCLIExists)
+            runtime.isMacOSHost = isMacOSHost
+            runtime.outside = dependencies.outsideRunners
+            runtime.servesOutsideSteps = served.contains(.bitbucketDocker)
+            runtime.reserveDiskGB = config.reserve.diskGB
+            runtime.diskGB = docker.diskGB
+            runtimes[.docker] = runtime
         }
         if config.hostRoutesConfigured {
             runtimes[.host] = HostRuntime(shell: shell, sandboxMode: config.hostSandboxMode)

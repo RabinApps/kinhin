@@ -38,9 +38,10 @@ extension KinhinConfig {
             baseImage: String? = nil,
             platform: LinuxPlatform = .native, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
             provisionScript: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
-            runtimeSandbox: ContainerSandbox? = nil
+            runtimeSandbox: ContainerSandbox? = nil, diskGB: Int? = nil
         ) {
             self.runtimeSandbox = runtimeSandbox
+            self.diskGB = diskGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
@@ -63,6 +64,10 @@ extension KinhinConfig {
         /// count. 0 = off.
         public var minIdle: Int
 
+        /// What the steps of a `strict` Bitbucket runner kept outside its containers may write to their folders on
+        /// this Linux host (`docker.disk_gb`); nil = the default per-instance disk. Sizes nothing else.
+        public var diskGB: Int?
+
         /// `docker.enabled` (default true). false keeps the settings but takes the Docker pool out of routing,
         /// scheduling and the Fleet page; running instances drain.
         public var enabled: Bool
@@ -75,6 +80,7 @@ extension KinhinConfig {
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
             case runtimeSandbox = "runtime_sandbox"
+            case diskGB = "disk_gb"
         }
     }
 }

@@ -100,7 +100,8 @@ public struct HealingHostActions: Sendable {
         },
         repairRuntime: { runtime in
             if runtime == .host {
-                let installer = HostAgentInstaller()
+                // The host runtime is a Mac's: its agents are the macOS ones.
+                let installer = HostAgentInstaller(os: .macOS)
                 guard !installer.isInstalled else { return "host runner agent already installed" }
                 return "installed \(installer.installedSummary(try await installer.install()))"
             }
