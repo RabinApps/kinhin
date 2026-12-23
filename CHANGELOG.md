@@ -127,6 +127,7 @@
 **Fixed**
 
 - `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
+- Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
 - Telemetry reports an Azure DevOps job's result (success, failure) instead of unknown. Azure's pool lists no finished job, so kinhin now reads the result from the agent's last job just before it deletes the agent. A failed read is now a warning in the log.
 - A Tart VM that boots with Softnet (every VM under `strict`) no longer waits 5 minutes and fails when macOS refuses its network. Softnet picks a random address range, which another VM or container network may hold; kinhin now starts the VM again with another range, up to 6 times in all, then says why.
 - The config editors now work on a `config.yaml` with CRLF line endings, and keep them. An edit could fail as "not valid YAML", report success without changing anything (switching alerts off) or leave mixed endings.

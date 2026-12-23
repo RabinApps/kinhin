@@ -180,8 +180,12 @@ extension FleetEngine {
         guard !job.isAssigned, pinned.contains(job.queueKey(account: account)),
             routerState.model.runtime(for: job) == .tart
         else { return nil }
+        // The base image's runners register with its `image_labels` too (the synthesized entry named after
+        // `image:`), so a job asking for only some of them runs there, as it does unpinned.
+        let base = routerState.images.first { $0.name == routerState.baseImage }?.advertisedLabels ?? []
         return ImageRouting.unservableReason(
-            labels: job.labels, images: routerState.images, poolLabels: routerState.model.pools[.tart]?.labels ?? [])
+            labels: job.labels, images: routerState.images,
+            poolLabels: (routerState.model.pools[.tart]?.labels ?? []) + base)
     }
 
     /// The jobs that count toward this pass's demand: all but the pinned ones no image can run, which start no VM.
