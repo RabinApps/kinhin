@@ -230,13 +230,12 @@ jobs:
           KINHIN_SPARKLE_PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
         run: ./scripts/release-artifacts.sh "$VERSION"
 
-      # The notes are the version's CHANGELOG section, as in a local publish.
+      # The notes are the version's CHANGELOG section plus GitHub's generated "What's changed" list, as in a local publish.
       - name: Release notes
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          awk -v h="## v$VERSION" '$0 == h {f=1; next} /^## /{f=0} f' CHANGELOG.md > dist/release-notes.md
-          [ -s dist/release-notes.md ] || { echo "::error::CHANGELOG.md has no '## v$VERSION' section"; exit 1; }
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-notes.sh "$VERSION" > dist/release-notes.md
 
       # Not a prerelease, even for -beta-N: GitHub's releases/latest, which the
       # install URL and install.sh resolve, never returns a prerelease. Revisit
@@ -256,6 +255,16 @@ jobs:
           body_path: dist/release-notes.md
           prerelease: false
           make_latest: true
+
+      # The same notes as an entry of kinhin's SupDesk changelog (published, which emails its subscribers once).
+      # Does nothing until the `release` environment has SUPDESK_API_KEY. A failure warns and leaves the release
+      # as it is: run scripts/supdesk-changelog.sh by hand to retry (same Idempotency-Key, so never twice).
+      - name: Publish the SupDesk changelog entry
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          SUPDESK_API_KEY: ${{ secrets.SUPDESK_API_KEY }}
+        run: scripts/supdesk-changelog.sh "$VERSION" dist/release-notes.md
 
       - name: Remove signing material
         if: always()
