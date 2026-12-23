@@ -223,6 +223,30 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx opennextjs-cloudflare deploy
 
+      # kinhin.dev must be public and indexable after a deploy. Pull-request previews upload versions of this same Worker with
+      # SITE_ENV=preview and REQUIRE_ACCESS=true; on 2026-12-23 a deploy carried those vars over and kinhin.dev answered noindex
+      # and 403. If the live site is not right, roll back to the version before this deploy, then fail the job.
+      - name: Check kinhin.dev is public, or roll back
+        if: steps.target.outputs.target == 'production'
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bad=""
+          for page in / /guide/quick-start; do
+            headers=$(curl -sS -D - -o /dev/null --retry 5 --retry-delay 5 --retry-all-errors "https://kinhin.dev$page?deploy-check=$GITHUB_RUN_ID") || { bad="$page did not answer"; break; }
+            code=$(head -n 1 <<<"$headers" | awk '{print $2}')
+            [ "$code" = 200 ] || { bad="$page answered $code"; break; }
+            if grep -qi '^x-robots-tag:.*noindex' <<<"$headers"; then bad="$page is noindex"; break; fi
+            echo "$page: 200, indexable"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error::kinhin.dev is not public after the deploy ($bad); rolling back to the previous version"
+            npx wrangler rollback --name kinhin-site --message "deploy check failed: $bad (run $GITHUB_RUN_ID)" -y
+            exit 1
+          fi
+
       # dev.kinhin.dev: the same build under the `dev` wrangler environment. The Worker refuses requests without a valid
       # Cloudflare Access token (REQUIRE_ACCESS), so it never runs open, even before the Access application exists.
       - name: Deploy to dev (dev.kinhin.dev)

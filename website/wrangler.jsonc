@@ -14,7 +14,7 @@
   // CONTACT_LIMIT: the contact form's per-IP limit (src/lib/contact.ts), 5 sends a minute. Its secrets, SUPDESK_API_KEY and
   // TURNSTILE_SECRET_KEY, are set per Worker with `wrangler secret put` (see "The contact form" in CONTRIBUTING.md).
   // POST_LIMIT: threads posted from /community/new, per GitHub user (src/lib/community-api.ts), 3 a minute. GITHUB_APP_CLIENT_ID
-  // (the kinhin.dev GitHub App's, public) is a var here as well as in the dashboard; GITHUB_APP_CLIENT_SECRET and SESSION_KEY
+  // (the kinhin.dev GitHub App's, public) is a var here; GITHUB_APP_CLIENT_SECRET and SESSION_KEY
   // are Worker secrets, set per environment with `wrangler secret put`. Without all three posting is off and the page links to
   // GitHub's form.
   "ratelimits": [
@@ -22,9 +22,10 @@
     { "name": "POST_LIMIT", "namespace_id": "1004", "simple": { "limit": 3, "period": 60 } }
   ],
   "vars": { "GITHUB_APP_CLIENT_ID": "Iv23li6li8AVcnJvvB3Y" },
-  // Keep vars set in the Cloudflare dashboard on deploy (wrangler otherwise deletes any not listed here). Top-level only:
-  // wrangler applies it to every environment.
-  "keep_vars": true,
+  // Never set "keep_vars": a deploy must replace every var with the ones here. Pull-request previews upload versions of this
+  // same Worker with SITE_ENV=preview and REQUIRE_ACCESS=true, and keep_vars carried them into a production deploy: on
+  // 2026-12-23 kinhin.dev answered noindex and 403 until it was rolled back. Set a var here, or as a secret; never only in the
+  // dashboard. src/lib/wrangler-config.test.ts checks this.
   "routes": [{ "pattern": "kinhin.dev", "custom_domain": true }],
 
   "env": {
