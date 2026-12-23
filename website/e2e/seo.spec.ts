@@ -14,6 +14,8 @@ const newUrl = (route: string) => `${ORIGIN}/${route}`
 /** App routes that are not content pages, so they are not in the manifest: the sitemap lists them too. */
 // A page per GitHub Discussions thread the build read is in the sitemap too.
 const THREAD_ROUTES = Object.values(manifest.community?.threads ?? {}).flat().map((t) => `community/${t.number}`)
+// And a page per Discussions category (src/app/community/[slug]).
+const CATEGORY_ROUTES = ['announcements', 'general', 'developers', 'q-a', 'show-and-tell', 'polls'].map((s) => `community/${s}`)
 
 const oldVitePressUrl = (route: string): string =>
   route === '' ? `${ORIGIN}/` : route === 'blog' ? `${ORIGIN}/blog/` : route === 'guide/forges/overview' ? `${ORIGIN}/guide/forges/` : `${ORIGIN}/${route}.html`
@@ -30,6 +32,7 @@ test.describe('sitemap', () => {
     const expected = [
       ...pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))),
       ...staticRoutes.map((route) => newUrl(route)),
+      ...CATEGORY_ROUTES.map((route) => newUrl(route)),
       ...THREAD_ROUTES.map((route) => newUrl(route)),
     ]
     expect([...locs].sort()).toEqual(expected.sort())
@@ -42,7 +45,7 @@ test.describe('sitemap', () => {
     const xml = await (await request.get('/sitemap.xml')).text()
     const listed = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]))
     const old = pages.map((p) => oldVitePressUrl(p.route))
-    expect(listed.size).toBe(old.length + staticRoutes.length + THREAD_ROUTES.length)
+    expect(listed.size).toBe(old.length + staticRoutes.length + CATEGORY_ROUTES.length + THREAD_ROUTES.length)
     for (const url of old) {
       const path = new URL(url).pathname
       const res = await request.get(path, { maxRedirects: 0 })

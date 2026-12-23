@@ -1,15 +1,18 @@
 'use client'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { int, mins, num, pct, plural, usd } from '../lib/ci-cost-format'
-import type { FormState } from '../lib/ci-cost-form'
-import type { Os, RunnerID, ScenarioResult } from '../lib/ci-cost'
+import type { CalculatorResult, FormState } from '../lib/ci-cost-form'
+import type { Os, RunnerID } from '../lib/ci-cost'
+import type { FitResult, HostOS } from '../lib/ci-cost-machines'
 
 // The CI cost calculator (/calculator): the GitHub-hosted bill against a
-// self-hosted fleet sized with Erlang C. Everything runs in the browser; no
-// input leaves the page. The maths, prices, machines and defaults live in
-// src/lib/ci-cost.ts (tested by ci-cost.test.ts). The first paint uses the
-// server's result; the maths and the collapsed Customise panel load in their
-// own chunks on first interaction, so they add nothing to the first load.
+// self-hosted fleet sized with Erlang C and checked against Kinhin's host
+// capacity rules. Everything runs in the browser; no input leaves the page.
+// The maths, prices, machines and defaults live in src/lib/ci-cost.ts and
+// src/lib/ci-cost-machines.ts (tested by their *.test.ts files). The first
+// paint uses the server's result; the maths and the collapsed Customise panel
+// load in their own chunks on first interaction, so they add nothing to the
+// first load.
 
 const Customise = lazy(() => import('./CostCalculatorCustomise').then((m) => ({ default: m.CostCalculatorCustomise })))
 
@@ -28,9 +31,28 @@ function loadFormModule(): Promise<FormModule> {
 
 const OS_LABELS: Record<Os, string> = { linux: 'Linux', windows: 'Windows', macos: 'macOS' }
 
+function fitOverValue(fit: FitResult, hostOs: HostOS): string {
+  const parts: string[] = []
+  if (fit.overCpu > 0) parts.push(`${int(fit.overCpu)} vCPU`)
+  if (fit.overRamGb > 0) parts.push(`${int(fit.overRamGb)} GB RAM`)
+  if (parts.length > 0) return `Over by ${parts.join(' and ')}`
+  if (fit.macosVms > fit.macosVmCap) return `Max ${fit.macosVmCap} macOS VMs`
+  if (fit.dockerSlots > fit.dockerSlotCap) return `Max ${fit.dockerSlotCap} Docker slots`
+  if (fit.incompatible.length > 0) return hostOs === 'linux' ? 'Linux host: Docker only' : 'Not supported on this host'
+  return 'Does not fit'
+}
+
+function fitProblemLine(fit: FitResult): string {
+  if (fit.overCpu > 0 || fit.overRamGb > 0) return 'Reduce a runner size, the runner count, or pick a bigger machine under Customise.'
+  if (fit.macosVms > fit.macosVmCap) return `Apple allows ${fit.macosVmCap} macOS Tart VMs per Mac. Lower the VM count under Customise.`
+  if (fit.dockerSlots > fit.dockerSlotCap) return `Docker allows ${fit.dockerSlotCap} slots per machine (docker.max_slots). Lower the count under Customise.`
+  if (fit.incompatible.length > 0) return 'Tart VMs and Apple containers need a Mac host. Linux hosts run Docker only. Fix the setup under Customise.'
+  return 'Fix the runner setup under Customise.'
+}
+
 interface Props {
   initialForm: FormState
-  initialResult: ScenarioResult
+  initialResult: CalculatorResult
   osRunners: Record<Os, RunnerID>
   sliderSteps: number
   ticks: { label: string; at: number }[]
@@ -38,7 +60,7 @@ interface Props {
 
 export function CostCalculator({ initialForm, initialResult, osRunners, sliderSteps, ticks }: Props) {
   const [form, setForm] = useState<FormState>(initialForm)
-  const [result, setResult] = useState<ScenarioResult>(initialResult)
+  const [result, setResult] = useState<CalculatorResult>(initialResult)
   const [dirty, setDirty] = useState(false)
   const [customiseRequested, setCustomiseRequested] = useState(false)
 
@@ -64,10 +86,14 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
   const s = result
   const minutes = num(form.minutesText)
   const duration = num(form.duration)
-  const machineMonthly = num(form.machineMonthly)
-  const runnersPerMachine = num(form.runnersPerMachine)
 
-  const target = s.sizing ? Math.abs(s.savings ?? 0) : 0
+  const invalid = !s.sizing
+  const available = !invalid && s.plan.available
+  const over = !invalid && s.plan.reason === 'not-fit'
+  const hostedOnly = !invalid && (s.plan.reason === 'windows' || s.plan.reason === 'no-runners')
+  const neutral = invalid || over || hostedOnly || (available && s.plan.savings < 0)
+  const savings = available ? s.plan.savings : 0
+  const target = available ? Math.abs(savings) : 0
   const [shown, setShown] = useState(target)
   const shownRef = useRef(target)
   const frameRef = useRef(0)
@@ -100,27 +126,40 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
     return () => cancelAnimationFrame(frameRef.current)
   }, [target])
 
-  const isMac = form.machine === 'macmini'
-  const machineWord = isMac ? 'Mac mini' : 'Linux computer'
+  const machineWord = form.hostOs === 'macos' ? 'Mac mini' : 'Linux mini PC'
+  const machineWords = form.hostOs === 'macos' ? 'Mac minis' : 'Linux mini PCs'
+  const selfMonthly = available ? s.plan.monthly : 0
+  const selfName = available ? `${plural(s.plan.machines, machineWord, machineWords)} of your own` : 'Your own machines'
   const hostedName = `GitHub-hosted ${OS_LABELS[form.os]}`
   const blacksmithName = `Blacksmith ${OS_LABELS[form.os]}`
-  const selfName = s.sizing ? `${plural(s.machines ?? 0, machineWord, `${machineWord}s`)} of your own` : 'Your own machines'
-  const assume = `Assumes ${duration}-minute jobs, short queues, and ${isMac ? 'Mac minis' : 'Linux computers'} at ${usd(machineMonthly)}/month financed with ${runnersPerMachine} runners each. Change any of it under Customise.`
 
-  const top = s.sizing ? Math.max(s.hosted, s.blacksmith, s.selfHosted ?? 0) : 0
-  const hostedShare = s.sizing ? (top > 0 ? s.hosted / top : 0) : s.hosted > 0 ? 1 : 0
-  const blacksmithShare = s.sizing ? (top > 0 ? s.blacksmith / top : 0) : s.blacksmith > 0 ? 1 : 0
-  const selfShare = s.sizing && top > 0 ? (s.selfHosted ?? 0) / top : 0
-  const neutral = !s.sizing || (s.savings ?? 0) < 0
-  const savings = s.savings ?? 0
-  const savingsLabel = s.sizing && savings < 0 ? 'Hosted is cheaper by' : 'You save'
-  const savingsLine = !s.sizing
+  const heroLabel = invalid ? 'You save' : over ? 'Setup does not fit' : hostedOnly ? 'Cheapest hosted bill' : savings < 0 ? 'Hosted is cheaper by' : 'You save'
+  const heroLine = invalid
     ? s.invalid
       ? 'Check Customise: job length, busy days and hours, and both queue targets must be above 0.'
       : 'More than 100,000 runners: check Customise.'
-    : savings >= 0
-      ? `${usd(savings * 12)} a year${s.bestHosted > 0 ? `, ${pct(savings / s.bestHosted)} off your CI bill` : ''}.`
-      : 'at these inputs.'
+    : over
+      ? fitProblemLine(s.fit)
+      : hostedOnly
+        ? s.plan.reason === 'windows'
+          ? 'Windows needs hosted runners. Kinhin runs macOS and Linux CI only.'
+          : form.os === 'macos'
+            ? 'This setup has no macOS runners. Under Customise, set Setup preset to macOS only.'
+            : 'This setup has no Linux runners. Under Customise, set Setup preset to Linux containers.'
+        : savings >= 0
+          ? `${usd(savings * 12)} a year${s.bestHosted > 0 ? `, ${pct(savings / s.bestHosted)} off your CI bill` : ''}.`
+          : 'at these inputs.'
+
+  const top = available ? Math.max(s.hosted, s.blacksmith, selfMonthly) : invalid ? 0 : Math.max(s.hosted, s.blacksmith)
+  const hostedShare = invalid ? (s.hosted > 0 ? 1 : 0) : top > 0 ? s.hosted / top : 0
+  const blacksmithShare = invalid ? (s.blacksmith > 0 ? 1 : 0) : top > 0 ? s.blacksmith / top : 0
+  const selfShare = available && top > 0 ? selfMonthly / top : 0
+
+  const months = s.financeMonths
+  const hostPlural = form.hostOs === 'macos' ? 'Mac minis' : 'Linux mini PCs'
+  const runnerPhrase = available && s.plan.runnersPerMachine > 0 ? `, with ${plural(s.plan.runnersPerMachine, 'runner', 'runners')} per machine` : ''
+  const assume = `Assumes ${duration}-minute jobs, short queues, and ${hostPlural} at ${usd(s.hostMonthly)}/month over ${plural(months, 'month', 'months')} (0% APR)${runnerPhrase}. Change any of it under Customise.`
+
   const stats = s.sizing
     ? `${plural(s.sizing.runners, 'runner', 'runners')}: ${pct(s.sizing.waitProb)} of jobs wait, ${mins(s.sizing.meanWait)} on average, runners ${pct(s.sizing.utilisation)} busy at the peak.`
     : ''
@@ -129,6 +168,16 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
     const commit = (m: FormModule) => apply({ sliderPos: pos, minutesText: int(m.sliderToMinutes(pos)) })
     if (formModule) commit(formModule)
     else void loadFormModule().then(commit)
+  }
+
+  const onOsChange = (os: Os) => {
+    apply({ os, runner: osRunners[os] })
+    const adapt = (m: FormModule) => {
+      const setupPatch = m.setupForJobOs(os, form)
+      if (Object.keys(setupPatch).length > 0) apply({ ...setupPatch, os, runner: osRunners[os] })
+    }
+    if (formModule) adapt(formModule)
+    else void loadFormModule().then(adapt)
   }
 
   return (
@@ -174,7 +223,7 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
                   name="os"
                   value={os}
                   checked={form.os === os}
-                  onChange={() => apply({ os, runner: osRunners[os] })}
+                  onChange={() => onOsChange(os)}
                 />
                 <span>{OS_LABELS[os]}</span>
               </label>
@@ -183,13 +232,19 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
         </fieldset>
       </div>
 
-      <section className={`cc-hero${neutral ? ' cc-neutral' : ''}`} aria-live="polite">
-        <p className="cc-hero-label">{savingsLabel}</p>
+      <section className={`cc-hero${neutral ? ' cc-neutral' : ''}${over ? ' cc-fit-error' : ''}`} aria-live="polite">
+        <p className="cc-hero-label">{heroLabel}</p>
         <p className="cc-hero-value">
-          <output>{usd(shown)}</output>
-          <span className="cc-unit">/month</span>
+          {over ? (
+            <output>{fitOverValue(s.fit, form.hostOs)}</output>
+          ) : (
+            <>
+              <output>{usd(invalid ? 0 : hostedOnly ? s.bestHosted : shown)}</output>
+              <span className="cc-unit">/month</span>
+            </>
+          )}
         </p>
-        <p className="cc-hero-line">{savingsLine}</p>
+        <p className="cc-hero-line">{heroLine}</p>
         <div className="cc-bars">
           <div className="cc-bar-row">
             <span className="cc-bar-name">{hostedName}</span>
@@ -207,7 +262,7 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
           </div>
           <div className="cc-bar-row">
             <span className="cc-bar-name">{selfName}</span>
-            <span className="cc-bar-value">{s.sizing ? `${usd(s.selfHosted ?? 0)}/mo` : '–'}</span>
+            <span className="cc-bar-value">{s.sizing && available ? `${usd(selfMonthly)}/mo` : '–'}</span>
             <span className="cc-bar-track" aria-hidden="true">
               <span className="cc-bar cc-bar-self" style={{ width: `${Math.max(0, Math.min(1, selfShare)) * 100}%` }} />
             </span>
@@ -226,7 +281,7 @@ export function CostCalculator({ initialForm, initialResult, osRunners, sliderSt
         <summary>Customise</summary>
         {customiseRequested && (
           <Suspense fallback={<p className="cc-fine">Loading…</p>}>
-            <Customise form={form} stats={stats} onChange={apply} />
+            <Customise form={form} stats={stats} fit={s.fit} onChange={apply} />
           </Suspense>
         )}
       </details>

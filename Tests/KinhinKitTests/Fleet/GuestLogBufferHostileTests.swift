@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The tail stream carries a job's own output, so everything in it is hostile input: forged headers, endless
 /// lines, control bytes, names chosen by the job.
@@ -213,8 +214,11 @@ final class GuestLogBufferHostileTests: XCTestCase {
             }
             """, pages.path, home.appendingPathComponent("secret").path,
         ]
-        try swapper.run()
-        defer { swapper.terminate() }
+        try swapper.runWithClearSignalMask()
+        defer {
+            swapper.terminate()
+            swapper.waitForExit()
+        }
         let own = home.appendingPathComponent("opt/kinhin-runners/one/_diag/pages")
         try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
         try "END-OF-PAGE\n".write(to: own.appendingPathComponent("j_s_1.log"), atomically: true, encoding: .utf8)

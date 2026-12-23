@@ -103,7 +103,8 @@ jobs:
           mkdir -p Casks Formula
           cp "$RUNNER_TEMP/rendered/Casks/kinhin.rb" Casks/
           cp "$RUNNER_TEMP/rendered/Formula/kinhin-cli.rb" Formula/
-          git add Casks/kinhin.rb Formula/kinhin-cli.rb
+          cp "$RUNNER_TEMP/rendered/README.md" README.md
+          git add Casks/kinhin.rb Formula/kinhin-cli.rb README.md
           if git diff --cached --quiet; then
             echo "::notice::the tap already has $VERSION"
             exit 0

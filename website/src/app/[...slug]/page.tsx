@@ -71,6 +71,8 @@ export default async function Page({ params }: Props) {
             </>
           ) : route.startsWith('blog') ? (
             <Link href="/blog">{'// BLOG'}</Link>
+          ) : meta.src?.startsWith('website/legal/') ? (
+            '// LEGAL'
           ) : (
             '// GUIDE'
           )}

@@ -50,7 +50,7 @@ struct OutsideRunnerSandbox: Sendable {
         .union(["/", "/var", "/tmp", "/etc", "/private", "/private/var", "/private/etc", layout.link.path])
         let runner = layout.work.appendingPathComponent(runnerFolder).path
         let shares = OutsideRunnerRequest.shareNames.sorted().map { "\(runner)/\($0)" }
-        let java = program.appendingPathComponent("jdk/Contents/Home").path
+        let java = OutsideRunnerProgram.javaHome(program: program, host: .macOS).path
         return """
             (version 1)
             (deny default)

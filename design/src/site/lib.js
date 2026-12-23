@@ -136,7 +136,7 @@ function panel(parent, name, x, y, w, h, o = {}) {
 }
 // terminal / code block. lines: array of [text, color?]. o.title: a window bar; o.tabs: a window bar with tabs, o.open the one showing
 function codeBlock(parent, x, y, w, lines, o = {}) {
-  const lh = 22, pad = 18, head = o.tabs ? 45 : o.title ? 38 : 0, h = lines.length * lh + pad * 2 + head;
+  const lh = 22, pad = 18, head = o.tabs ? 45 : o.title ? 38 : 0, mh = o.methods ? 44 : 0, h = lines.length * lh + pad * 2 + head + mh;
   const f = frame(parent, o.name || "Code", x, y, w, h, { r: 12, fill: P(K.code), stroke: BORDER(),  });
   if (o.title) {
     line(f, 0, head - 1, w, 1, BORDER(), "sep");
@@ -153,9 +153,17 @@ function codeBlock(parent, x, y, w, lines, o = {}) {
       tx += tw;
     });
   }
+  if (o.methods) { // a second row of tabs under the first: how to install, on the system above
+    let mx = pad;
+    o.methods.forEach((s, i) => {
+      const on = i === (o.method ?? 0), t = mono(f, s, mx + 12, head + 14, { size: 12, color: on ? "#EAEEF6" : "#8B93A7", weight: 500 }), tw = Math.ceil(t.width) + 24;
+      if (on) { rect(f, mx, head + 8, tw, 28, { r: 8, fill: P("#FFFFFF", 0.1), name: "open method" }); f.appendChild(t); } // the pill under its label
+      mx += tw + 4;
+    });
+  }
   lines.forEach((l, i) => {
     const [s, c] = Array.isArray(l) ? l : [l];
-    mono(f, s, pad, head + pad + i * lh, { size: 13.5, color: c || "#C8D0E0", lh });
+    mono(f, s, pad, head + mh + pad + i * lh, { size: 13.5, color: c || "#C8D0E0", lh });
   });
   return f;
 }

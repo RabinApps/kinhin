@@ -88,6 +88,9 @@ struct RunnerAgentSpec: Sendable {
         /// The shell that downloads and unpacks the agent into the agent directory.
         let installScript:
             @Sendable (_ versions: RunnerVersionResolver.Versions, _ arm64: Bool, _ agentDir: URL) -> String
+        /// The same on a Linux host; nil for an agent that only a Mac runs.
+        var linuxInstallScript:
+            (@Sendable (_ versions: RunnerVersionResolver.Versions, _ arm64: Bool, _ agentDir: URL) -> String)? = nil
 
         func isInstalled(in agentDir: URL) -> Bool {
             let path = agentDir.appendingPathComponent(installedPath).path

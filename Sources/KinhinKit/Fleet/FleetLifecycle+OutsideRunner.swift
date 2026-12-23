@@ -4,12 +4,14 @@ import Foundation
 extension FleetEngine {
     var tartRuntime: TartRuntime? { runtimesByRuntime[.tart] as? TartRuntime }
 
-    /// Whether a new instance of `runtime` for `account` keeps its runner on this Mac: `strict` serves the account's
-    /// front end in some environment of that runtime (a Tart VM; an Apple container once that is live-tested).
+    /// Whether a new instance of `runtime` for `account` keeps its runner on this host: `strict` serves the account's
+    /// front end in some environment of that runtime (a Tart VM; an Apple container; a Docker container, on a Linux
+    /// host only, once that is live-tested).
     func keepsRunnerOutside(runtime: RuntimeID, account: String?) -> Bool {
         guard config.needsOutsideRunner(account: account), let account,
             let frontEnd = config.accounts.first(where: { $0.name == account })?.forge.stepFrontEnd
         else { return false }
+        if runtime == .docker, isMacOSHost { return false }
         return servedPairings.contains { $0.frontEnd == frontEnd && $0.environment.runtime == runtime }
     }
 

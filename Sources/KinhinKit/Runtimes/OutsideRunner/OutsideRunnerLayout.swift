@@ -32,13 +32,17 @@ struct OutsideRunnerLayout: Sendable, Equatable {
     var shims: URL { root.appendingPathComponent("shims", isDirectory: true) }
     var control: URL { root.appendingPathComponent("control", isDirectory: true) }
     var socket: URL { control.appendingPathComponent("broker") }
+    /// The network relay's unix socket, which the runner reaches from its own network on Linux.
+    var relaySocket: URL { control.appendingPathComponent("relay") }
     /// A FIFO Java reads its secret from; gone once it has.
     var secretArguments: URL { control.appendingPathComponent("arguments") }
     /// The copy of the runner's `tmp` folder that the guest gets (`OutsideRunnerShares`).
     var guestTemporary: URL { volume.appendingPathComponent("guest-tmp", isDirectory: true) }
-    /// Where a step's folders go to be deleted: out of the reach of the runner, which could put a link in the way. On
-    /// the same disk as `work`, since they are moved there.
+    /// Where a step's folders go to be deleted, on macOS: out of the reach of the runner, which could put a link in the
+    /// way. On the same disk as `work`, since they are moved there. Linux empties them in place.
     var discarded: URL { volume.appendingPathComponent("discarded", isDirectory: true) }
+    /// On Linux, the first process of the runner's sandbox, which `OutsideRunnerReaper` ends.
+    var sandboxProcess: URL { root.appendingPathComponent("sandbox.json") }
     /// What `OutsideRunnerReaper` tells this runner's processes by: they may read the first and not the second.
     var insideMarker: URL { root.appendingPathComponent("inside-marker") }
     var outsideMarker: URL { root.appendingPathComponent("outside-marker") }
@@ -61,19 +65,52 @@ struct OutsideRunnerLayout: Sendable, Equatable {
         }
         self.root = root
         let digest = SHA256.hash(data: Data(root.path.utf8)).map { String(format: "%02x", $0) }.joined()
-        link = Self.linkDirectory.appendingPathComponent("kinhin-or-\(digest.prefix(16))")
+        link = try Self.linkDirectory().appendingPathComponent("kinhin-or-\(digest.prefix(16))")
     }
 
     /// The user's own temporary folder (0700), whatever `TMPDIR` says: two processes must arrive at the same link.
-    private static var linkDirectory: URL {
+    private static func linkDirectory() throws -> URL {
         #if canImport(Darwin)
             var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
             if confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 {
                 let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
                 return resolved(URL(fileURLWithPath: path)) ?? URL(fileURLWithPath: path)
             }
+            return FileManager.default.temporaryDirectory
+        #else
+            return try linuxLinkDirectory(environment: ProcessInfo.processInfo.environment, user: geteuid())
         #endif
-        return FileManager.default.temporaryDirectory
+    }
+
+    /// On Linux: `$XDG_RUNTIME_DIR`, else `/run/user/<uid>`, when it is a folder of this user's alone (0700), as
+    /// systemd makes it for a login or a lingering user; else `/tmp/kinhin-<uid>`, made so if it is missing. The
+    /// second keeps a process started without the variable (`sudo -u`, `su`) at the same link as one started with it.
+    /// Anything else is refused: whoever else could write the folder could put their own link in its place.
+    static func linuxLinkDirectory(
+        environment: [String: String], user: uid_t, runtimes: URL = URL(fileURLWithPath: "/run/user"),
+        temporary: URL = URL(fileURLWithPath: "/tmp")
+    ) throws -> URL {
+        let candidates: [String?] = [environment["XDG_RUNTIME_DIR"], runtimes.appendingPathComponent("\(user)").path]
+        for case let path? in candidates
+        where path.hasPrefix("/") && !path.contains(where: \.isWhitespace) && isFolderOfItsOwn(path, user: user) {
+            return URL(fileURLWithPath: path)
+        }
+        let fallback = temporary.appendingPathComponent("kinhin-\(user)")
+        guard mkdir(fallback.path, 0o700) == 0 || errno == EEXIST else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        guard isFolderOfItsOwn(fallback.path, user: user) else {
+            throw TartError.outsideRunnerUnavailable(
+                vm: fallback.lastPathComponent, reason: "\(fallback.path) is not a folder of this user's alone (0700)")
+        }
+        return fallback
+    }
+
+    /// A folder itself, not a link to one, that `user` owns and nobody else may enter.
+    private static func isFolderOfItsOwn(_ path: String, user: uid_t) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && info.st_uid == user
+            && info.st_mode & 0o777 == 0o700
     }
 
     /// `realpath`; Foundation's own resolving strips `/private`.

@@ -160,6 +160,8 @@ export const footer = {
     { text: 'Who uses kinhin', href: '/guide/used-by' },
     { text: 'Contact', href: '/contact' },
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
+    { text: 'Privacy', href: '/privacy' },
+    { text: 'Terms', href: '/terms' },
   ],
 }
 

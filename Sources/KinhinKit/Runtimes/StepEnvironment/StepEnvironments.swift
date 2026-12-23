@@ -19,12 +19,21 @@ enum StepEnvironments {
         case .appleContainer:
             return AppleContainerStepEnvironment(
                 id: spec.id, runtime: containerRuntime(spec), bootTimeout: spec.bootTimeout)
+        case .docker:
+            return DockerStepEnvironment(id: spec.id, runtime: dockerRuntime(spec), bootTimeout: spec.bootTimeout)
         }
     }
 
     /// The `container` CLI as the pool's runtime drives it: its image, size and platform, no Docker and no flags.
     private static func containerRuntime(_ spec: OutsideRunner.Spec) -> AppleContainerRuntime {
         AppleContainerRuntime(
+            image: spec.image, cpus: spec.cpu, memoryGB: max(1, spec.memoryMB / 1024),
+            platform: spec.platform.flatMap(LinuxPlatform.init(rawValue:)) ?? .native, binPath: spec.containerPath)
+    }
+
+    /// The `docker` CLI as the pool's runtime drives it: its image, size and platform.
+    private static func dockerRuntime(_ spec: OutsideRunner.Spec) -> DockerRuntime {
+        DockerRuntime(
             image: spec.image, cpus: spec.cpu, memoryGB: max(1, spec.memoryMB / 1024),
             platform: spec.platform.flatMap(LinuxPlatform.init(rawValue:)) ?? .native, binPath: spec.containerPath)
     }
@@ -40,6 +49,10 @@ enum StepEnvironments {
             guard let spec else { return }
             try await AppleContainerStepEnvironment(id: id, runtime: containerRuntime(spec), bootTimeout: 0)
                 .destroy(force: true)
+        case .docker:
+            // A new process knows no mounts, so no janitor runs: only the step's container goes.
+            guard let spec else { return }
+            try await DockerStepEnvironment(id: id, runtime: dockerRuntime(spec), bootTimeout: 0).destroy(force: true)
         }
     }
 }

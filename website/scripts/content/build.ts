@@ -329,7 +329,12 @@ function homeMarkdown(): string {
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
   lines.push('', '## Up and running', '')
-  for (const s of h.setups) lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '', ...note(s.note))
+  for (const s of h.setups) {
+    lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '')
+    // Each other way to install, with the same steps around it.
+    for (const m of (s.methods ?? []).filter((x: any) => x.name !== (s.open ?? s.methods?.[0]?.name))) lines.push(`${s.name} with ${m.name}:`, '', '```console', ...s.lines.map((l: string, i: number) => (i === (s.at ?? 0) ? m.line : l)), '```', '')
+    lines.push(...note(s.note))
+  }
   lines.push(...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')

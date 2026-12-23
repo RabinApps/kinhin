@@ -65,7 +65,19 @@ which fails when the headings are malformed (a missing or misplaced `## Unreleas
 
 At release time, `scripts/changelog.sh promote <version>` renames `## Unreleased` to `## v<version>` and leaves a fresh
 empty Unreleased section above it. It refuses an empty section and a version that already has a heading. The release
-notes are that version's section, so they come from the bullets written during development.
+notes start with that version's section, so they come from the bullets written during development.
+
+## Release notes and SupDesk
+
+`scripts/release-notes.sh <version>` writes the notes: the version's CHANGELOG section, then GitHub's generated
+"What's changed" list (PRs and contributors since the previous release). Without a CHANGELOG section the generated list
+stands alone, with a warning. The GitHub Release body is that text.
+
+The tag workflow then runs `scripts/supdesk-changelog.sh`, which posts the same text as a published entry of the
+[SupDesk changelog](https://docs.supdesk.app/en/api/changelog) (title `v<version>`, labels from the CHANGELOG groups).
+Publishing emails SupDesk's changelog subscribers once. It needs the `SUPDESK_API_KEY` secret in the `release`
+environment, a SupDesk project API key with the `write` scope; without it the step does nothing. A repeat for a version
+returns the first answer (the script sends an `Idempotency-Key`), so a retry never makes a second entry.
 
 ## The two paths
 
@@ -110,7 +122,7 @@ git push origin v<version>
 The tag triggers `.github/workflows/release.yml`, which builds the Linux archives on Linux runners, runs the tests,
 stamps the version and public key from the tag, requires the signing secrets, rebuilds, and runs **the same
 `scripts/release-artifacts.sh`** your local run executed — so a checkout release and a tag publish cannot drift apart.
-It then uploads the files to a GitHub Release, with the version's CHANGELOG section as its notes, and deletes the
+It then uploads the files to a GitHub Release, with the notes from `scripts/release-notes.sh`, and deletes the
 workflow artifacts that carried the Linux archives between its jobs (the release has them now). The workflow
 runs in the protected `release` environment, so secrets are only reachable after a reviewer approves.
 It needs a runner labelled `kinhin-xcode` (a Tart pool on a kinhin fleet).
@@ -124,13 +136,17 @@ leaves the site with no update feed.
 
 ```bash
 [ -s dist/appcast.xml ] && [ -s dist/checksums.txt.sig ] || { echo "dist/ is unsigned: rebuild with the signing pair" >&2; exit 1; }
-awk -v h="## v<version>" '$0 == h {f=1; next} /^## /{f=0} f' CHANGELOG.md > dist/release-notes.md
+GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=RabinApps/kinhin scripts/release-notes.sh <version> > dist/release-notes.md
 gh release create v<version> --target "$(git rev-parse HEAD)" --latest --title "v<version>" \
   --notes-file dist/release-notes.md \
   dist/kinhin-<version>-arm64.dmg dist/kinhin-arm64.dmg dist/kinhin-cli-<version>-arm64.zip \
   dist/kinhin-cli-<version>-linux-arm64.tar.gz dist/kinhin-cli-<version>-linux-x86_64.tar.gz \
   dist/install.sh dist/checksums.txt dist/checksums.txt.sig dist/appcast.xml
 git fetch --tags
+
+# The tag workflow skips a release that exists, so post the SupDesk entry yourself (SUPDESK_API_KEY from SupDesk's
+# Settings > API keys):
+SUPDESK_API_KEY=sd_live_... scripts/supdesk-changelog.sh <version> dist/release-notes.md
 ```
 
 ## The scripts
@@ -282,7 +298,9 @@ Each channel is skipped until it is set up.
 2. Create a fine-grained token with **Contents: write** on that repository only, and store it as the secret
    `HOMEBREW_TAP_TOKEN` in the `release` environment.
 
-The cask and formula are rendered from `packaging/homebrew/`. Edit them there, not in the tap.
+The cask, formula and the tap's README are rendered from `packaging/homebrew/`. Edit them there, not in the tap. The
+npm packages' READMEs live in `npm/` (`npm/shared/README-platform.md` for the three platform packages), and
+`npm/build.sh` copies them in.
 
 **npm, one time:**
 

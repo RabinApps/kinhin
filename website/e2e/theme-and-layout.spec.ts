@@ -2,7 +2,7 @@ import { expect, hydrated, mobileOnly, test } from './support/fixtures'
 import { latestPostRoute } from './support/site'
 
 const latestPost = latestPostRoute
-const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac', 'guide/tasks', 'community', 'contact', 'no-such-page']
+const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac', 'guide/tasks', 'community', 'community/q-a', 'community/new', 'contact', 'privacy', 'no-such-page']
 
 test.describe('theme', () => {
   test('follows the system colour scheme until you choose', async ({ page }) => {
