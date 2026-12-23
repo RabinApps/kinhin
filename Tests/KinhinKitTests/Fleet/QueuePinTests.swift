@@ -150,6 +150,32 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(snapshot.entries.first?.pinned, true)
     }
 
+    /// A pinned Tart job asking only for one of the base image's `image_labels` runs on the base image, as it does
+    /// unpinned: the base runners register with those labels. `LabelMatch` does not pick the synthesized base entry
+    /// (the job names only one of its two labels), so the check must count the labels its runners carry.
+    func testAPinnedJobAskingForOneOfTheBaseImageLabelsIsServable() {
+        var cfg = makeTestConfig()
+        cfg.image = "xcode"
+        cfg.imageLabels = ["xcode", "kinhin-xcode"]
+        cfg.labels = ["self-hosted", "arm64", "kinhin-large", "kinhin-macos"]
+        let routerState = Router.Snapshot.make(config: cfg, host: testHost)
+        let job = ForgeJob(
+            name: "release", runnerName: nil, repository: "RabinApps/kinhin", labels: ["kinhin-xcode"],
+            correlation: JobCorrelation(jobID: "9", enqueuedAt: Date(timeIntervalSince1970: 1)))
+        let account = "kinhin-docker"
+        XCTAssertEqual(routerState.model.runtime(for: job), .tart)
+        XCTAssertNil(
+            FleetEngine.pinnedUnservableReason(
+                job, account: account, routerState: routerState, pinned: [job.queueKey(account: account)]))
+        let lost = ForgeJob(
+            name: "lost", runnerName: nil, repository: "RabinApps/kinhin", labels: ["kinhin-nope"],
+            correlation: JobCorrelation(jobID: "10", enqueuedAt: Date(timeIntervalSince1970: 2)))
+        XCTAssertNotNil(
+            FleetEngine.pinnedUnservableReason(
+                lost, account: account, routerState: routerState, pinned: [lost.queueKey(account: account)]),
+            "a label neither the pool nor the base image carries is still unservable")
+    }
+
     /// The image each servable pinned Tart job needs, in pin order: "" for the base image.
     func testPinnedImagesFollowThePinOrderAndSkipUnservableJobs() {
         let xcode = ForgeJob(
