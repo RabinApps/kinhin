@@ -282,7 +282,9 @@ Each channel is skipped until it is set up.
 2. Create a fine-grained token with **Contents: write** on that repository only, and store it as the secret
    `HOMEBREW_TAP_TOKEN` in the `release` environment.
 
-The cask and formula are rendered from `packaging/homebrew/`. Edit them there, not in the tap.
+The cask, formula and the tap's README are rendered from `packaging/homebrew/`. Edit them there, not in the tap. The
+npm packages' READMEs live in `npm/` (`npm/shared/README-platform.md` for the three platform packages), and
+`npm/build.sh` copies them in.
 
 **npm, one time:**
 
