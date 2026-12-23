@@ -5,8 +5,10 @@ import XCTest
 
 /// Where `strict` serves Bitbucket from outside the guest, and what it says where it cannot.
 final class OutsideRunnersConfigTests: XCTestCase {
-    private static let withLinux = StepPairings.liveTested.union([.bitbucketLinuxTart])
-    private static let withContainers = StepPairings.liveTested.union([.bitbucketAppleContainer])
+    /// A build that serves Bitbucket steps in macOS Tart VMs only, as before the Linux and container live runs.
+    private static let macOSOnly: Set<StepPairing> = [.bitbucketMacOSTart]
+    private static let withLinux = macOSOnly.union([.bitbucketLinuxTart])
+    private static let withContainers = macOSOnly.union([.bitbucketAppleContainer])
     private func config(isolation: IsolationMode? = nil) -> KinhinConfig {
         var config = makeTestConfig()
         config.isolation = isolation
@@ -37,8 +39,10 @@ final class OutsideRunnersConfigTests: XCTestCase {
 
         var containers = config()
         containers.container = .init(image: "kinhin-ci")
+        XCTAssertNil(containers.strictForgeRefusal(account: "bb"), "a container pool serves it")
         XCTAssertEqual(
-            containers.strictForgeRefusal(account: "bb"), .outsideRunnerWithoutTart, "one pool, no runtimes:")
+            containers.outsideRunnerRefusal(account: "bb", served: Self.macOSOnly),
+            .outsideRunnerWithoutPool(served: Self.macOSOnly), "without container steps: one pool, no runtimes:")
     }
 
     func testLinuxImagesAreRefusedByBaseNameOrLabel() {
@@ -57,16 +61,17 @@ final class OutsideRunnersConfigTests: XCTestCase {
         XCTAssertNotNil(config().outsideRunnerRefusal(account: "bb", linuxImages: [""]), "as Tart said")
     }
 
-    /// The gate is off until kinhin's Linux step VMs have passed a live run: the default still refuses every Linux image.
-    func testLinuxStepsAreOffAndTheRefusalSaysWhy() throws {
-        XCTAssertFalse(OutsideRunner.linuxStepsLiveTested)
-        try XCTSkipIf(OutsideRunner.servesLinuxSteps, "\(OutsideRunner.linuxStepsTrial) is set")
+    /// Linux step VMs passed their live run, so the default serves a labelled Linux image. Without them, every Linux
+    /// image is refused and the refusal says why.
+    func testLinuxStepsAreOnAndWithoutThemTheRefusalSaysWhy() throws {
+        XCTAssertTrue(StepPairings.liveTested.contains(.bitbucketLinuxTart))
+        XCTAssertTrue(OutsideRunner.servesLinuxSteps)
         var strict = config()
         strict.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
         strict.labels = ["linux"]
-        XCTAssertEqual(strict.outsideRefusedImages(account: "bb"), [""])
-        let refusal = StrictRefusal.outsideRunnerOnLinuxVM
-        XCTAssertEqual(refusal, .outsideImageRefusal(served: StepPairings.liveTested))
+        XCTAssertEqual(strict.outsideRefusedImages(account: "bb"), [])
+        XCTAssertEqual(strict.outsideRefusedImages(account: "bb", served: Self.macOSOnly), [""])
+        let refusal = StrictRefusal.outsideImageRefusal(served: Self.macOSOnly)
         XCTAssertTrue(refusal.reasons[0].contains("live run"), refusal.reasons[0])
         XCTAssertTrue(refusal.remedy.contains("macOS Tart VM"), refusal.remedy)
     }
@@ -85,7 +90,7 @@ final class OutsideRunnersConfigTests: XCTestCase {
             strict.outsideRefusedImages(account: "bb", linuxImages: ["mac"], served: Self.withLinux),
             ["", "mac", "mislabelled"], "Linux as Tart said, without the label")
         XCTAssertEqual(
-            strict.outsideRefusedImages(account: "bb", served: StepPairings.liveTested), ["", "noble", "mislabelled"])
+            strict.outsideRefusedImages(account: "bb", served: Self.macOSOnly), ["", "noble", "mislabelled"])
 
         var linuxOnly = config()
         linuxOnly.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
@@ -94,7 +99,7 @@ final class OutsideRunnersConfigTests: XCTestCase {
             .outsideImageRefusal(served: Self.withLinux))
         linuxOnly.accounts[0].labels = ["linux"]
         XCTAssertNil(linuxOnly.outsideRunnerRefusal(account: "bb", served: Self.withLinux))
-        XCTAssertNotNil(linuxOnly.outsideRunnerRefusal(account: "bb", served: StepPairings.liveTested))
+        XCTAssertNotNil(linuxOnly.outsideRunnerRefusal(account: "bb", served: Self.macOSOnly))
         XCTAssertTrue(
             StrictRefusal.outsideImageRefusal(served: Self.withLinux).remedy.contains("linux label"),
             StrictRefusal.outsideImageRefusal(served: Self.withLinux).remedy)
@@ -104,16 +109,17 @@ final class OutsideRunnersConfigTests: XCTestCase {
         var strict = config()
         strict.container = .init(image: "kinhin-ci")
         strict.runtimes = .init(routes: [.init(pattern: "acme/web", runtime: .host)], tartEnabled: true)
+        // The container pool serves it (container steps are live-tested); the host route does not.
         let entries = strict.strictRefusedEntries(isMacOSHost: true)
-        XCTAssertEqual(entries.map(\.key), ["accounts.bb on container", "accounts.bb on host"])
+        XCTAssertEqual(entries.map(\.key), ["accounts.bb on host"])
         XCTAssertTrue(entries.allSatisfy(\.isPartial))
-        XCTAssertTrue(entries[0].refusal.reasons[0].contains("container"))
-        XCTAssertTrue(entries[1].refusal.reasons[0].contains("host"))
+        XCTAssertTrue(try XCTUnwrap(entries.first).refusal.reasons[0].contains("host"))
 
         let report = try XCTUnwrap(
             DoctorReportBuilder.securitySection(config: strict, softnetInstalled: true, isMacOSHost: true))
         XCTAssertTrue(report.ok)
-        XCTAssertTrue(report.warnings.contains { $0.hasPrefix("accounts.bb on container") })
+        XCTAssertTrue(report.warnings.contains { $0.hasPrefix("accounts.bb on host") })
+        XCTAssertFalse(report.warnings.contains { $0.hasPrefix("accounts.bb on container") })
     }
 
     func testTheDoctorNamesTheMissingRunnerAndItsRepair() throws {
@@ -163,22 +169,23 @@ final class OutsideRunnersConfigTests: XCTestCase {
 
     // MARK: - Apple container steps
 
-    /// Off until a live run has passed: a container pool still serves no strict Bitbucket account, and every text says
-    /// what it said before.
-    func testContainerStepsAreOffAndNothingChanges() throws {
-        XCTAssertFalse(StepPairings.liveTested.contains(.bitbucketAppleContainer))
-        try XCTSkipIf(OutsideRunner.servesContainerSteps, "\(OutsideRunner.containerStepsTrial) is set")
-        XCTAssertEqual(StepPairings.trialSwitches[.bitbucketAppleContainer], OutsideRunner.containerStepsTrial)
+    /// Container steps passed their live run, so the default serves a container pool. Without them, a container pool
+    /// serves no strict Bitbucket account, and every text says what it said before.
+    func testContainerStepsAreOnAndWithoutThemNothingChanges() throws {
+        XCTAssertTrue(StepPairings.liveTested.contains(.bitbucketAppleContainer))
+        XCTAssertTrue(OutsideRunner.servesContainerSteps)
         var containers = config()
         containers.hostRunsTart = false
         containers.container = .init(image: "kinhin-ci")
-        XCTAssertEqual(containers.strictForgeRefusal(account: "bb"), .outsideRunnerWithoutTart)
+        XCTAssertNil(containers.strictForgeRefusal(account: "bb"))
+        XCTAssertNotNil(containers.outsideRunnerRefusal(account: "bb", served: Self.macOSOnly))
         XCTAssertEqual(
-            StrictRefusal.outsideRunnerWithoutTart.errorDescription,
+            StrictRefusal.outsideRunnerWithoutPool(served: Self.macOSOnly).errorDescription,
             "isolation: strict refuses this: strict Bitbucket jobs run only in macOS Tart VMs, and this fleet has no "
                 + "Tart pool. Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, or set "
                 + "isolation: shared to use it (docs/isolation.md)")
-        let onContainer = try XCTUnwrap(StrictRefusal.outsideRunner(on: .appleContainer))
+        XCTAssertNil(StrictRefusal.outsideRunner(on: .appleContainer))
+        let onContainer = try XCTUnwrap(StrictRefusal.outsideRunner(on: .appleContainer, served: Self.macOSOnly))
         XCTAssertEqual(
             onContainer.reasons,
             [

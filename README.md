@@ -2,14 +2,15 @@
 
 # kinhin ○
 
-**Every job on your Mac, in its own clean room.**
+**Every job on your Mac or Linux machine, in its own clean room.**
 
-A runner manager for your Mac: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps,
-Buildkite and Bitbucket, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your repo.
-No cloud bill, no watermark.
+Run parallel, isolated CI jobs on your own Mac or Linux host, without paying for hosted runner minutes. kinhin is a
+runner manager: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and
+Bitbucket, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your
+repo. No cloud bill, no watermark.
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
-[Beta 10](https://kinhin.dev/blog/beta-10)
+[Why kinhin](docs/why.md) · [Compare](docs/compare.md) · [Beta 10](https://kinhin.dev/blog/beta-10)
 
 <!-- docs-sync:begin release-banner -->
 > **Beta (`v0.0.1-beta-10`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. See
@@ -37,9 +38,20 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
 
+## Mac and Linux
+
+- **Mac (Apple Silicon).** Tart VMs, one per job by default, with several runners per VM if you choose
+  (`runners_per_vm`). Apple allows two macOS VMs per Mac at a time, so kinhin also runs several jobs inside shared
+  VMs, each as its own user ([How to run more jobs](https://kinhin.dev/how-many-macos-vms-can-run-at-once)).
+- **Linux host.** The command line only, no app. Linux jobs run in Docker containers; Tart, apple/container and host
+  mode are Mac-only. Scheduled and ad-hoc
+  tasks run in Docker or in the sandbox, which uses bubblewrap. The install script sets up Docker on Ubuntu. See
+  [Runtimes](docs/runtimes.md) and [Install](docs/install.md).
+
 ## Requirements
 
-- Apple Silicon Mac, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
+- **Mac:** Apple Silicon, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
+- **Linux:** arm64 or x86_64, glibc 2.35+, Docker ([Linux](docs/install.md#linux))
 - An access token for your [forge](docs/forges.md), such as a GitHub PAT with `repo` scope
 
 ## Install

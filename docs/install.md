@@ -25,7 +25,7 @@ Every route serves the same files from GitHub Releases. Use one route per machin
 
 ## macOS requirements
 
-Every route needs an Apple Silicon (arm64) Mac. This table gives the macOS version each feature needs; other pages link here
+On a Mac, every route needs an Apple Silicon (arm64) machine; for Linux see [Linux](#linux). This table gives the macOS version each feature needs; other pages link here
 rather than repeating it.
 
 | Feature | Needs | Notes |
@@ -198,7 +198,7 @@ script also needs curl, tar and OpenSSL 3, and jobs need Docker. On Debian or Ub
 
 ```bash
 sudo apt-get install -y ca-certificates curl openssl libcurl4 zlib1g libstdc++6
-curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only
 ```
 
 On Linux the script always installs the CLI only, and it refuses a release it cannot verify with OpenSSL. Run the copy

@@ -8,21 +8,21 @@ Contributor conventions (layout, style, error handling, formatting) are in [CONT
 
 ## High-level overview
 
-A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket. The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
+A fleet runs on a Mac or a Linux host. The app (macOS only) or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket. The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
 
 ```mermaid
 flowchart LR
-  %% kinhin: view=flat title="The fleet engine on your Mac turns queued jobs into runners"
+  %% kinhin: view=flat title="The fleet engine on your Mac or Linux host turns queued jobs into runners"
   subgraph providers["CI providers"]
     forge["CI provider APIs"]
   end
-  subgraph mac["Your Mac"]
+  subgraph mac["Your Mac or Linux host"]
     operator["Menu bar app or CLI"]
     daemon["kinhin daemon<br>optional"]
     engine["FleetEngine"]
-    capacity["Mac capacity<br>CPU, memory, disk"]
+    capacity["Host capacity<br>CPU, memory, disk"]
     adapters["Forge adapters<br>scale-set listener"]
-    runners["Runner instances<br>Tart, Apple container,<br>Docker, host"]
+    runners["Runner instances<br>Mac: Tart, Apple container,<br>Docker, host<br>Linux: Docker"]
   end
   operator -- "in process" --> engine
   operator -- "Unix socket" --> daemon
@@ -287,7 +287,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6956 test methods (6814 XCTest + 142 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6979 test methods (6837 XCTest + 142 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):

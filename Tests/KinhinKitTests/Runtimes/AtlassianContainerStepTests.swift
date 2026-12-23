@@ -63,10 +63,12 @@ final class AtlassianContainerStepTests: XCTestCase {
         let work = scratch.shares.runnerWork.path
         XCTAssertTrue(argv.contains("\(work)/build:/Volumes/My Shared Files/build"), "\(argv)")
         XCTAssertTrue(argv.contains("\(scratch.layout.guestTemporary.path):/Volumes/My Shared Files/tmp"), "a copy")
-        // The Linux preparation, without Tart's virtiofs mount, then the command as sshd would run it.
+        // The Linux preparation, with the chmod wrapper and without Tart's virtiofs mount, then the command as sshd
+        // would run it.
         let scripts = shell.calls.compactMap { call in call.firstIndex(of: "<stdin>").map { call[$0 + 1] } }
         let prepared = try XCTUnwrap(scripts.first { $0.hasPrefix("failed()") })
         XCTAssertEqual(prepared, OutsideRunnerLinuxGuest.script(mounting: ""))
+        XCTAssertTrue(prepared.contains(OutsideRunnerLinuxGuest.chmodWrapperPath))
         XCTAssertFalse(prepared.contains("virtiofs"))
         XCTAssertEqual(streamed.calls.last?.last, "exec /bin/zsh -c 'cd /x && it'\\''s' </dev/null\n")
         XCTAssertFalse(deletes.isEmpty, "deleted at the end of the step")

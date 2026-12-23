@@ -16,6 +16,15 @@ each job between them.
 | **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
+## Which runtimes each host has
+
+| Runtime             | Mac (Apple Silicon) | Linux (arm64 or x86_64) |
+| ------------------- | ------------------- | ----------------------- |
+| **Tart**            | Yes                 | No                      |
+| **apple/container** | Yes                 | No                      |
+| **Docker**          | Yes                 | Yes                     |
+| **Host**            | Yes                 | No                      |
+
 Each runner is bound to the image its job resolved to: the base image, or a derived image for the project's
 [toolchains](toolchains.md#per-project-toolchains). Neither Linux container runtime bakes toolchains; jobs install them
 with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Baked Linux container images (Apple container and

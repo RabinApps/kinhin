@@ -101,15 +101,18 @@ struct GiteaForge: Forge {
     let oneJobSupport = GiteaOneJobSupport()
 
     var runnersLimitedToOneJob: Bool? { oneJobSupport.supported }
+    let oneJobDependsOnRelease = true
 
     func markRunnersNotLimitedToOneJob() { oneJobSupport.record(false) }
 
-    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown.
+    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown, which `strict`
+    /// treats as "cannot" until a later check reads it.
     func checkOneJobSupport() async {
         do {
             let version = try await client.serverVersion()
             oneJobSupport.record(GiteaOneJobSupport.limitsRunnersToOneJob(version: version, forge: id))
         } catch {
+            oneJobSupport.record(nil)
             Log.debug(name, "could not read the server version: \(error.localizedDescription)")
         }
     }
@@ -298,7 +301,7 @@ struct GiteaForge: Forge {
     }
 
     func queuedJobs() async throws -> [ForgeJob] {
-        // A refused server may have been upgraded since.
+        // A refused server may have been upgraded since, and an unread release may be readable now.
         if oneJobSupport.needsRecheck { await checkOneJobSupport() }
         // Preferred: the server's own queue endpoint when it exists (Gitea
         // 1.25+, Forgejo 11+). It reports real queued jobs, so the floor is

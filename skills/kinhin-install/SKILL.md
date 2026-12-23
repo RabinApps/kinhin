@@ -1,25 +1,27 @@
 ---
 name: kinhin-install
-description: Install kinhin and its prerequisites (Tart) on an Apple Silicon Mac, locally or on a rented or remote Mac, and run the first-time setup sequence. Use when the user wants to install, set up or bootstrap kinhin, or get a new Mac serving CI jobs.
+description: Install kinhin and its prerequisites (Tart) on an Apple Silicon Mac or a Linux machine, locally or on a rented or remote Mac, and run the first-time setup sequence. Use when the user wants to install, set up or bootstrap kinhin, or get a new Mac serving CI jobs.
 ---
 
 # Install kinhin
 
-kinhin turns an Apple Silicon Mac into an autoscaling pool of ephemeral self-hosted CI runners: one fresh VM or
+kinhin turns an Apple Silicon Mac or a Linux machine into an autoscaling pool of ephemeral self-hosted CI runners: one fresh VM or
 container per job, deleted afterwards. This skill covers install and first run.
 
 **Beta status (tell the user):** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS VMs under `strict`. Findings are welcome as GitHub issues ("Forge report").
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps on apple/container, Tart macOS and Linux VMs and Docker; Buildkite on apple/container and Tart macOS and Linux VMs; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS and Linux VMs and apple/container under `strict`. Findings are welcome as GitHub issues ("Forge report").
 
 ## Requirements
 
-- Apple Silicon (Intel is unsupported) and macOS 26 or newer, which Tart and Apple container need. kinhin itself runs on
+- **Linux:** arm64 or x86_64, glibc 2.35 or newer, and Docker. The CLI only: no app, Tart or macOS jobs. Skip the Tart and
+  Softnet steps and follow `docs/install.md#linux`.
+- **Mac:** Apple Silicon (Intel is unsupported) and macOS 26 or newer, which Tart and Apple container need. kinhin itself runs on
   macOS 15, where Linux jobs can run in Docker with `isolation: shared`.
 - About 60 GB free disk and at least 16 GB RAM. An 8 GB Mac should use Linux containers only.
 - A forge token (see the `kinhin-configure` skill).
-- Tart, for macOS VMs, and Softnet, which the default `isolation: strict` needs for every Tart VM.
+- On a Mac: Tart, for macOS VMs, and Softnet, which the default `isolation: strict` needs for every Tart VM.
 
-Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 26 or newer
+Check the machine first. On a Mac, `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 26 or newer
 (15 is enough for Linux jobs in Docker).
 
 ## 1. Install Tart and Softnet

@@ -26,28 +26,3 @@ accerr=head("Accounts","")+banner("error","config.yaml has a problem — account
 render(window(2,"Accounts · config error",accerr,h=380),1100,0,"acct-err")
 confirm=alert("Remove confirmation","Stop serving GitHub?","This removes its account and token.",[btn("Remove account and token","x"),btn("Cancel")])
 render(confirm,1100,500,"confirm")
-# ---- toolchains
-def tcard(title,src,txt,tools,brew,stacks,base,derived):
-    chips=lambda l,vals: hrow(T(l,11,600,TX2),*[chip(v,TX2) for v in vals],gap=6,fill=False)
-    body=T(txt,12,400,TX2)+(chips("Tools",tools) if tools else "")+(chips("Homebrew",brew) if brew else "")+(chips("Stacks",stacks) if stacks else "")+T(base,11,400,TX2)+"".join(T(d,11,400,TX2) for d in derived)
-    return f'<Frame flex="col" w="fill" p={{12}} gap={{6}} rounded={{8}} bg="{BG}">{hrow(T(title,13,600),sp(),T(src,11,500,TX2))}{body}</Frame>'
-guide=card("How toolchains work","Nothing is chosen in this app — repos describe what they need.",
-  T("Every repo needs its own toolchains. kinhin reads them from the repo or from config.yaml and bakes a derived image.",12,400,TX2)
- +hrow(vcol(T(".kinhin/config.yml (in the repo)",11,600),code("toolchains:\n  tools: [node@22, go@1.23]"),sbtn("Copy"),gap=4),vcol(T("config.yaml: repo_file: true",11,600),code("repo_file: true"),sbtn("Copy"),gap=4),vcol(T("config.yaml: toolchains.specs",11,600),code("toolchains:\n  specs: ..."),sbtn("Copy"),gap=4),gap=12,items="start")
- +hrow(T("Repos with neither get the plain base image.",11,400,TX2),status("Read the docs: per-project toolchains","info"),gap=12),sbtn("Collapse"))
-repos=card("Repos","3 repos use derived images",
-  tcard("acme/web",".kinhin/config.yml honored","Toolchains come from the repo's .kinhin/config.yml.",["node@22","pnpm"],["jq"],[],"Base image: kinhin-macos-15 · 62 GB",["Derived image: kinhin-web-abc123 · 9.1 GB · last used 2 hours ago"])
- +tcard("acme/api","Project toolchains","Toolchains come from config.yaml.",["go@1.23"],[],["backend"],"Base image: kinhin-linux · 1.8 GB",["Derived image: kinhin-api-def456 · 0.9 GB · last used yesterday"])
- +tcard("Other repos","No toolchains baked","These repos get the plain base image.",[],[],[],"Base image: kinhin-linux · 1.8 GB",[])
- +status("config.yaml could not be read; see the message below.","error"))
-rfi=card("Images from .kinhin/config.yml files","Derived images that no fixed toolchain list accounts for.",row("kinhin-tools-9f2a","1.1 GB","Last used 3 days ago"))
-base=card("Base images","Rebuilt per runtime. The base image itself is chosen in Runtimes.",
-  row("macOS image (Tart)",sbtn("Rebuild base image…"))+row("Linux image (Apple container)",sbtn("Rebuild base image…"),"Base image: kinhin-linux")+row("Linux image (Docker)",sbtn("Rebuild base image…"),"Base image: kinhin-ci-linux")
- +hrow(T("Rebuilding the Linux image (Apple container)… this can take a while.",13),status("working"),sp(),btn("Cancel"),gap=10)+status("Rebuilt the Linux image ✓ · Cancelled — the previous image is untouched · Not rebuilt — …","info"))
-cat=card("Catalog","What you can ask for. Copy a line into a repo's .kinhin/config.yml.",
-  hrow(chip("Languages",TX2),chip("Build tools",TX2),chip("Databases",TX2),chip("Stacks",TX2),chip("Examples",TX2),gap=6)
- +row("node","22.x",  "macOS · Linux · Requires: none")+row("flutter (stack)","3.x","macOS only · needs Xcode image")+hrow(sbtn("Copy"),T("Examples: Go + Node · Web app with pnpm and Playwright · Flutter · Expo · JVM with Gradle",11,400,TX2),gap=10)
- +T("How images bake: first job for a repo builds a derived image from the base plus its toolchains; later jobs reuse it.",11,400,TX2))
-tool=head("Toolchains","What every runner image has installed.")+guide+repos+rfi+base+cat
-page("Toolchains");clear("Toolchains")
-render(window(3,"Toolchains · full page",tool,h=1350),0,0,"tool")

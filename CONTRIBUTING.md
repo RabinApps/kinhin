@@ -332,6 +332,35 @@ Test it yourself: `E2E_BASE_URL=https://dev.kinhin.dev E2E_EXPECT_ACCESS=1 CF_AC
 runs the whole browser suite through Access (the access spec checks that anonymous requests are refused). To exercise the Worker's own check
 locally: `npx wrangler dev --env dev --var ACCESS_TEAM_DOMAIN:team.example.com --var ACCESS_AUD:test` should answer 403 to every page.
 
+## The contact form
+
+`/contact` is the site's own form (`website/src/components/ContactForm.tsx`). Its server action
+(`website/src/app/contact/actions.ts`) runs in the Worker. It checks the fields, a honeypot, a per-IP rate limit and
+Cloudflare Turnstile, then sends the message to SupDesk's API (`website/src/lib/contact.ts`). SupDesk's API does no spam
+checking of its own and takes only server-side calls. The reader's browser talks to the site and to Turnstile, never to
+SupDesk. Release snapshots can't hold a server action, so their builds swap in `actions.snapshot.ts` (`website/next.config.ts`).
+
+One-time setup:
+
+1. **Turnstile:** in the Cloudflare dashboard, under Turnstile, add a widget in Managed mode for the hostnames `kinhin.dev`,
+   `dev.kinhin.dev` and `<subdomain>.workers.dev` (the pull-request previews). Store its site key, which is public, as the
+   repository **variable** `TURNSTILE_SITE_KEY`; the Docs workflow builds with it. Builds without it use Cloudflare's
+   always-pass test key, which no real secret accepts.
+2. **SupDesk:** in kinhin's SupDesk workspace, go to Settings → API keys and create an **integration** key with the `write`
+   scope. Keys expire (30, 90 or 365 days), so note when to rotate it. Use a separate test project's key for dev and
+   previews, so that they never open real threads.
+3. **Worker secrets**, for each Worker (`kinhin-site`, then `--env dev`, then `--env preview`):
+   ```sh
+   cd website
+   npx wrangler secret put SUPDESK_API_KEY [--env dev|preview]
+   npx wrangler secret put TURNSTILE_SECRET_KEY [--env dev|preview]
+   ```
+   Without them the form says it couldn't send, and the Worker logs `contact: SUPDESK_API_KEY or TURNSTILE_SECRET_KEY is
+   not set`. The rate limit is the `CONTACT_LIMIT` binding in `website/wrangler.jsonc`: 5 sends a minute per IP.
+
+Try it locally: copy `website/.dev.vars.example` to `website/.dev.vars`, fill in a test project's SupDesk key, then run
+`npm run cf:preview`. With `TURNSTILE_SECRET_KEY=2x0000000000000000000000000000000AA`, every check fails.
+
 ## Blog posts
 
 A post is `website/blog/<slug>.md` with a `title`, a `description` and one of these in its frontmatter:
@@ -605,6 +634,16 @@ Keep mechanical changes (moves, renames, formatting) in separate commits from be
 Before opening a PR, run `scripts/check.sh`; it includes `bash scripts/docs-lint.sh` and `bash scripts/docs-sync.sh
 --check`, which you must also run if you touched docs or any code they are generated from. When you edit `docs/` or
 `website/`, verify the site with `scripts/website-check.sh` (fails on dead links).
+
+## Pull requests
+
+A pull request that changes what someone sees (the website, the desktop app, CLI or TUI output, a design frame) has
+screenshots in its description before it is ready for review: each changed page or screen, at the widths it was designed
+for (390, 768 and 1440 for the site), in dark and light where both exist, and the state the change is about (a menu
+open, a section loaded). Take them from the built change, not the design export. `gh` cannot upload images, so host them
+on the `pr-assets` branch with `scripts/pr-screenshots.sh <pr-number> <image>...`, which prints the Markdown to paste.
+Say what a screenshot cannot show (data you faked, a state you could not reach). A PR with no visible change says so
+instead.
 
 ## Cutting a release
 

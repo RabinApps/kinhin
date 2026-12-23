@@ -13,6 +13,10 @@ struct OutsideRunnerVolume: Sendable {
     let layout: OutsideRunnerLayout
     var shell: any ShellRunning = Shell()
 
+    /// How often `create` tries to make and mount the disk, and the pause between tries.
+    var attempts = 3
+    var retryDelay: Duration = .seconds(1)
+
     static let hdiutil = "/usr/bin/hdiutil"
     /// Less than this left on the disk is a full disk. APFS keeps about 34 MB to itself on a full one, at every size
     /// tried from 1 to 50 GB.
@@ -33,16 +37,27 @@ struct OutsideRunnerVolume: Sendable {
         // Read-only while nothing is mounted on it, so that nothing lands on this Mac's disk through it: the runner may
         // write below it, and could not make it writable again.
         guard chmod(layout.volume.path, 0o500) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        try await hdiutil(
-            [
-                "create", "-quiet", "-size", "\(bytes >> 20)m", "-type", "SPARSE", "-fs", "APFS", "-volname",
-                "kinhin-\(layout.root.lastPathComponent)", layout.image.path,
-            ], "making the runner's disk")
-        try await hdiutil(
-            [
-                "attach", "-quiet", "-nobrowse", "-noautoopen", "-noverify", "-owners", "on", "-mountpoint",
-                layout.volume.path, layout.image.path,
-            ], "mounting the runner's disk")
+        // hdiutil now and then exits 1 on a busy Mac and passes when asked again, so a failed try is undone and repeated.
+        // Not `-quiet`: it hides hdiutil's own error, and a failure then says only "exit 1".
+        for attempt in 1...max(1, attempts) {
+            do {
+                try await hdiutil(
+                    [
+                        "create", "-size", "\(bytes >> 20)m", "-type", "SPARSE", "-fs", "APFS", "-volname",
+                        "kinhin-\(layout.root.lastPathComponent)", layout.image.path,
+                    ], "making the runner's disk")
+                try await hdiutil(
+                    [
+                        "attach", "-nobrowse", "-noautoopen", "-noverify", "-owners", "on", "-mountpoint",
+                        layout.volume.path, layout.image.path,
+                    ], "mounting the runner's disk")
+                break
+            } catch let error as TartError where attempt < attempts {
+                Log.warn(layout.root.lastPathComponent, "\(error.localizedDescription); trying again")
+                try await remove()
+                try await Task.sleep(for: retryDelay)
+            }
+        }
         guard try Self.available(at: layout.volume, below: layout.root) != nil else {
             throw unavailable("its disk was not mounted")
         }

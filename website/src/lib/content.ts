@@ -19,6 +19,11 @@ export interface PageMeta {
 /** One tab of the install terminal. Each line starts with its prompt ("$ ", "> "), "# " for a comment or "✓ " for the result. */
 export interface Setup {
   name: string
+  /** The tabs under the terminal's: each way to install. Each swaps line `at` of `lines` for its `line`; the one named by `open` (the first by default) is open to begin with and `lines` shows it. */
+  methods?: { name: string; line: string }[]
+  open?: string
+  /** The line of `lines` a method replaces. Defaults to 0. */
+  at?: number
   lines: string[]
   /** What the commands leave out, right under the terminal. */
   note?: { text: string; link: string; linkText: string }
@@ -44,6 +49,24 @@ export interface Manifest {
   stars: number | null
   pages: PageMeta[]
   home: HomeData
+  /** GitHub Discussions threads per category, newest first, read at build time; null without GITHUB_TOKEN or on error. */
+  community: { threads: Record<string, DiscussionSummary[]> | null }
+}
+export interface DiscussionSummary {
+  number: number
+  title: string
+  url: string
+  author: string | null
+  comments: number
+  createdAt: string
+  updatedAt: string
+  upvotes: number
+  answered: boolean
+}
+/** A thread page's data: its summary, category key, a one-line description and the rendered opening post. */
+export interface DiscussionMeta extends DiscussionSummary {
+  category: string
+  description: string
 }
 
 let cached: Manifest | undefined
@@ -58,6 +81,15 @@ export function getPage(route: string): { meta: PageMeta; tree: Root } | undefin
   if (!meta) return undefined
   const tree = JSON.parse(fs.readFileSync(path.join(dir, 'pages', fileName(route) + '.json'), 'utf8')) as Root
   return { meta, tree }
+}
+
+/** Every thread with a page (/community/<number>), from the manifest. */
+export function discussionNumbers(): number[] {
+  return Object.values(getManifest().community?.threads ?? {}).flatMap((list) => list.map((t) => t.number))
+}
+export function getDiscussion(n: number): { meta: DiscussionMeta; tree: Root } | undefined {
+  const file = path.join(dir, 'discussions', `${n}.json`)
+  return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { meta: DiscussionMeta; tree: Root }) : undefined
 }
 
 export function getMarkdown(route: string): string | undefined {

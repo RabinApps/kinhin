@@ -76,6 +76,20 @@ struct GiteaDescriptor: ForgeDescriptor {
                         token: token, scope: "", instance: account.instance ?? "",
                         allowInsecureHTTP: account.allowInsecureHTTP ?? false)
                 ).listRepositories()
+            },
+            paths: { repository, ref in
+                try await GiteaClient(
+                    credentials: GiteaCredentials(
+                        token: token, scope: "", instance: account.instance ?? "",
+                        allowInsecureHTTP: account.allowInsecureHTTP ?? false)
+                ).repositoryPaths(repository: repository, ref: ref)
+            },
+            file: { repository, ref, path in
+                try await GiteaClient(
+                    credentials: GiteaCredentials(
+                        token: token, scope: "", instance: account.instance ?? "",
+                        allowInsecureHTTP: account.allowInsecureHTTP ?? false)
+                ).repositoryFile(repository: repository, ref: ref, path: path)
             })
     }
 }

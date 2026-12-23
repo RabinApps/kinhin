@@ -1,0 +1,8 @@
+# Copy to .dev.vars for `npx wrangler dev` (npm run e2e, npm run cf:preview), or export them for `next dev`.
+# Cloudflare's Turnstile test secret that always passes (it pairs with the test site key the build uses when
+# NEXT_PUBLIC_TURNSTILE_SITE_KEY is unset). 2x0000000000000000000000000000000AA always fails, to try the error path.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# A SupDesk API key (integration, `write` scope) for a test project, never production's: every send opens a real thread.
+SUPDESK_API_KEY=
+# Lets a token solved on localhost through.
+SITE_ENV=local

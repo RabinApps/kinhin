@@ -81,6 +81,7 @@ struct AppleContainerStepEnvironment: StepEnvironment {
     /// From TEST-NET-1 (RFC 5737), which no packet goes to: the runner only hands it back to the helper.
     static func address(_ count: Int) -> String { "192.0.2.\(1 + (count - 1) % 254)" }
 
+    /// The shares are mounted by `start`.
     func mountCommands(for system: StepSystem, root: String) -> String { "" }
 
     func exec(

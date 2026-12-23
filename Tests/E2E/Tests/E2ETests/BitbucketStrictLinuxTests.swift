@@ -5,11 +5,10 @@ import Testing
 
 extension Infra {
     /// `isolation: strict` on Bitbucket with Linux steps: the runner stays on this Mac in its `macos-tart` mode, created
-    /// with the `linux.shell` label, and each step gets a fresh Linux Tart VM (`OutsideRunnerLinuxGuest`). kinhin refuses
-    /// this until it has passed here, so the lane turns it on with the debug build's `KINHIN_OUTSIDE_LINUX_STEPS`.
+    /// with the `linux.shell` label, and each step gets a fresh Linux Tart VM (`OutsideRunnerLinuxGuest`).
     ///
-    /// The first test is the ordinary run; the second is a hostile step. Both are the live run that has to pass before
-    /// `OutsideRunner.linuxStepsLiveTested` may be set.
+    /// The first test is the ordinary run; the second is a hostile step. Both passed on 2026-12-21, which put
+    /// `.bitbucketLinuxTart` in `StepPairings.liveTested`; they keep it there.
     @Suite(
         "Bitbucket Linux steps under strict", .tags(.security, .lifecycle), .serialized,
         .enabled(
@@ -22,7 +21,6 @@ extension Infra {
             options.maxRunners = 1
             options.extraConfig = "isolation: strict"
             options.startDaemon = false
-            options.environment["KINHIN_OUTSIDE_LINUX_STEPS"] = "1"
             return options
         }
 
@@ -41,7 +39,9 @@ extension Infra {
             echo "E2E-RUNNERS $(ps -eo args= | grep -c '[o]auth.client' || true)"
             gateway="$(ip route | awk '/^default/ {print $3; exit}')"
             if timeout 3 bash -c "</dev/tcp/$gateway/22" 2>/dev/null; then echo "E2E-MAC reachable"; else echo "E2E-MAC closed"; fi
-            if sudo -n grep -rqsI 'oauth.client.secret' '/Volumes/My Shared Files' /etc/zshenv; then
+            # Built from pieces: the clone of this pipeline in the shares holds the step's own text.
+            secret_key="oauth.client"; secret_key="$secret_key.secret"
+            if sudo -n grep -rqsI "$secret_key" '/Volumes/My Shared Files' /etc/zshenv; then
               echo "E2E-SECRET found"
             else
               echo "E2E-SECRET none"

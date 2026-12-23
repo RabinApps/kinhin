@@ -193,6 +193,7 @@ struct KinhinCLI {
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
+            case "inspect": await ToolchainsInspectCommand.run(rest)
             case "helper": ToolchainsCommand.helper(rest)
             default: await ToolchainsCommand.run(args)
             }
@@ -253,10 +254,10 @@ struct KinhinCLI {
             try await ResetCommand.run(args)
 
         case .requeue:
-            try await RunCommands.requeueQueuedJobs(args)
+            try await RunCommands.requeueQueuedJobs(rest)
 
         case .skip:
-            try await RunCommands.skipQueuedJobs(args)
+            try await RunCommands.skipQueuedJobs(rest)
 
         case .heal:
             try await HealCommand.run(args, subcommand: invocation.subcommand)

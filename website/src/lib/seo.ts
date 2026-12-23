@@ -79,7 +79,7 @@ export function homeLd(): object[] {
       description: siteDescription,
       url: siteURL,
       applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'macOS 15 or later (Apple Silicon)',
+      operatingSystem: 'macOS 15 or later (Apple Silicon), Linux (arm64, x86_64)',
       license: 'https://www.apache.org/licenses/LICENSE-2.0',
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

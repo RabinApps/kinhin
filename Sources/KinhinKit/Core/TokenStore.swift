@@ -99,10 +99,18 @@ public enum KeychainTokenStore {
 
     /// Belt and braces for `serviceOverride`: inside a test process the real
     /// services are never touched, even by a test that forgot the override.
-    static let isTestProcess =
-        NSClassFromString("XCTestCase") != nil
-        // Linux has no Objective-C class lookup; the test bundle is the executable there.
-        || ProcessInfo.processInfo.arguments.first?.hasSuffix(".xctest") == true
+    static let isTestProcess: Bool = {
+        #if canImport(Darwin)
+            return NSClassFromString("XCTestCase") != nil
+        #else
+            // Linux has no Objective-C class lookup, so ask the loader whether XCTest is in the process. Not the
+            // executable's name: `kinhinPackageTests.xctest` natively, `KinhinKitTests-test-runner` under
+            // `--build-system swiftbuild`.
+            guard let xctest = dlopen("libXCTest.so", RTLD_LAZY | RTLD_NOLOAD) else { return false }
+            dlclose(xctest)
+            return true
+        #endif
+    }()
     static let testFallbackService = "com.kinhin.runner.tests.unscoped"
 
     /// True only in a real kinhin process with no test override: the one case

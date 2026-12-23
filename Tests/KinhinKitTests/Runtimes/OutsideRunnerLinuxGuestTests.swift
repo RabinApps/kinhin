@@ -120,6 +120,8 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
         XCTAssertEqual(
             OutsideRunnerLinuxGuest.shares, OutsideRunnerClone.folder.replacingOccurrences(of: "/build", with: ""))
         XCTAssertTrue(script.contains("[ -x /bin/zsh ]"))
+        XCTAssertTrue(
+            script.contains("sudo -n tee \(OutsideRunnerLinuxGuest.chmodWrapperPath)"), "a share's top folder")
         XCTAssertTrue(script.contains("for tool in git rsync"))
         XCTAssertTrue(script.contains("/etc/zsh/zshenv"))
         XCTAssertTrue(script.contains("$HOME/.zprofile"))
