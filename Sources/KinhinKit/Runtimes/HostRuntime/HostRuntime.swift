@@ -36,7 +36,8 @@ final class HostRuntime: Runtime {
     // MARK: - Runtime protocol
 
     func health() async -> RuntimeHealth {
-        guard HostAgentInstaller(shell: shell, agentDir: agentDir).isInstalled else {
+        // Host routes run on a Mac only, so their agents are the Mac's whatever this process runs on.
+        guard HostAgentInstaller(shell: shell, agentDir: agentDir, os: .macOS).isInstalled else {
             return .missing(
                 tool: "host runner agents",
                 fix: "kinhin setup repair host-agent (installs the GitHub and Gitea runner agents on this Mac)")

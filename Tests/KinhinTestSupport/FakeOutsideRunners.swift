@@ -49,6 +49,7 @@ final class FakeOutsideRunners: OutsideRunning, Sendable {
 
     func missingPrerequisite(tartPath: String?) -> String? { missing }
     func missingContainerPrerequisite() -> String? { missing }
+    func missingDockerPrerequisite() -> String? { missing }
     func prepare(_ spec: OutsideRunner.Spec) throws {
         state.withLock {
             $0.specs[spec.id] = spec

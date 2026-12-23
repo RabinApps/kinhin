@@ -206,6 +206,8 @@ public struct PartialConfig: Decodable {
         var platform: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) the steps of a strict Bitbucket runner on this Linux host may write (`disk_gb`).
+        var diskGB: Int?
         /// `false` turns the Docker pool off without dropping the section (default true).
         var enabled: Bool?
         /// Host path of a script run as root in the Docker image after the agents install.
@@ -222,6 +224,7 @@ public struct PartialConfig: Decodable {
             case platform
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case provisionScript = "provision_script"
             case toolchains
         }

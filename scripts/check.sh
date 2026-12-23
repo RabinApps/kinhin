@@ -227,6 +227,9 @@ bash scripts/video-check.sh
 stage "CI change selection (scripts/ci-changes.sh table test)"
 bash scripts/ci-changes-test.sh
 
+stage "release notes and SupDesk changelog (scripts/release-notes-test.sh)"
+bash scripts/release-notes-test.sh
+
 stage "e2e spec selection (scripts/e2e-select.sh table test)"
 bash scripts/e2e-select-test.sh
 

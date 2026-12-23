@@ -82,6 +82,16 @@ public struct DockerRuntime: Runtime {
         hardensSharedTask ? nil : StrictRefusal.docker(isMacOSHost: isMacOSHost)
     }
 
+    /// The instances whose runner stays on this Linux host, each step in a fresh container
+    /// (`DockerRuntime+OutsideRunner`).
+    var outside: any OutsideRunning = LiveOutsideRunners()
+    /// `reserve.disk_gb`, which such an instance's steps keep free on this host; nil = the default.
+    var reserveDiskGB: Int?
+    /// `docker.disk_gb`: what a step of such an instance may write to its folders on this host; nil = the default.
+    var diskGB: Int?
+    /// `OutsideRunner.servesDockerSteps`; the engine's own (tests turn it on).
+    var servesOutsideSteps = OutsideRunner.servesDockerSteps
+
     /// This host's addresses, which a `strict` container must not reach (tests inject).
     var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
 
@@ -143,6 +153,7 @@ public struct DockerRuntime: Runtime {
     // MARK: - Lifecycle (the shared container CLI)
 
     public func provision(id: String, route: RepoRoute) async throws {
+        if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
         try await cli.provision(id: id, route: route)
     }
 
@@ -152,12 +163,16 @@ public struct DockerRuntime: Runtime {
         forge: Forge, token: String, runnerTokens: [String: String], name: String,
         runnerCount: Int, route: RepoRoute, labels: [String]?
     ) async throws -> String {
-        try cli.registrationScript(
+        if route.outsideRunner {
+            throw TartError.outsideRunnerUnavailable(vm: name, reason: "no script registers it")
+        }
+        return try cli.registrationScript(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
             route: route, labels: labels)
     }
 
     public func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {
+        if isOutsideInstance(id) { return nil }
         try await cli.awaitRunning(id, timeout: timeout)
         return nil  // exec transport: no address to dial
     }
@@ -165,28 +180,37 @@ public struct DockerRuntime: Runtime {
     public func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
-        try await cli.exec(id, script, timeout: timeout)
+        // Never a guest script on this host, nor in a container that belongs to the helper.
+        if isOutsideInstance(id) {
+            throw TartError.outsideRunnerUnavailable(vm: id, reason: "no script can run in it")
+        }
+        return try await cli.exec(id, script, timeout: timeout)
     }
 
     public func streamExec(
         _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws {
+        if isOutsideInstance(id) { throw StepLogStreamError.unsupported }
         try await cli.stream(id, script, timeout: timeout, onOutput: onOutput)
     }
 
     public func teardown(id: String) async throws {
+        if isOutsideInstance(id) { return try await teardownOutside(id: id) }
         try await cli.teardown(id: id)
     }
 
     /// All container ids known to the CLI (running + stopped) — the
     /// recovery path's instance enumeration.
     public func existingInstanceIDs() async throws -> [String] {
-        try await cli.containerIDs(all: true)
+        let outsideIDs = try outsideInstanceIDs()
+        let listed = try await cli.containerIDs(all: true)
+        return listed + Set(outsideIDs).subtracting(listed).sorted()
     }
 
     public func state(id: String) async throws -> InstanceState {
-        try await cli.state(id: id)
+        if isOutsideInstance(id) { return outsideState(id) }
+        return try await cli.state(id: id)
     }
 
     /// The CPU architecture of a local image (`arm64`/`amd64`), nil when the

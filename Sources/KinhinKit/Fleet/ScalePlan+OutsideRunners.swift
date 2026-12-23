@@ -1,8 +1,8 @@
 import Foundation
 
 // ScalePlan — accounts whose runners stay outside the guest (`OutsideRunner`): only the Tart images `strict` does not
-// refuse them (`KinhinConfig.outsideRefusedImages`) serve them, and Apple containers once `strict` serves their steps
-// there (`outsideRunnersInContainers`).
+// refuse them (`KinhinConfig.outsideRefusedImages`) serve them, and Apple or Docker containers once `strict` serves
+// their steps there (`outsideRunnersInContainers`, `outsideRunnersOnDocker`).
 extension ScalePlan.Input {
     /// The attached accounts a new instance of `runtime` (and, for Tart, of `image`) may be registered with. All of
     /// them when none may: the spawn then drops the slot.
@@ -10,8 +10,12 @@ extension ScalePlan.Input {
         guard !outsideRunners.isEmpty else { return attached }
         let able = attached.filter { account in
             guard let refused = outsideRunners[account] else { return true }
-            return runtime == .tart
-                ? !refused.contains(image) : runtime == .appleContainer && outsideRunnersInContainers
+            switch runtime {
+            case .tart: return !refused.contains(image)
+            case .appleContainer: return outsideRunnersInContainers
+            case .docker: return outsideRunnersOnDocker
+            case .host: return false
+            }
         }
         return able.isEmpty ? attached : able
     }

@@ -42,6 +42,12 @@ struct OutsideRunnerProgram: Sendable {
     let credential: OutsideRunnerCredential
     /// The relay every connection of the runner goes through (`OutsideRunnerTunnel`).
     let relayPort: UInt16
+    /// Seatbelt on a Mac, bubblewrap on Linux.
+    var host: HostOS = .current
+    /// What the bubblewrap line names; a Linux host needs it.
+    var bubblewrap: OutsideRunnerBubblewrap.Tools?
+    /// Where bubblewrap writes its child's process ID (`--info-fd`).
+    var infoDescriptor: Int32?
 
     /// The one argument that comes through the FIFO, in the quoting of a Java argument file.
     var secretArgument: String {
@@ -50,7 +56,31 @@ struct OutsideRunnerProgram: Sendable {
         return "\"-Dbitbucket.pipelines.runner.oauth.client.secret=\(value)\"\n"
     }
 
+    var launcher: String {
+        get throws { host == .macOS ? OutsideRunnerSandbox.launcher : try sandbox().launcher }
+    }
+
+    /// The launcher's arguments: the sandbox, and Java in it.
     var arguments: [String] {
+        get throws {
+            guard host == .linux else {
+                let java = Self.javaHome(program: program, host: .macOS).appendingPathComponent("bin/java").path
+                return ["-f", layout.profile.path, java] + javaArguments
+            }
+            return try sandbox().runnerArguments(java: javaArguments, infoDescriptor: infoDescriptor)
+        }
+    }
+
+    private func sandbox() throws -> OutsideRunnerBubblewrap {
+        guard let bubblewrap else {
+            throw OutsideRunnerRequest.Refused(what: "a runner on Linux without bubblewrap and socat")
+        }
+        return OutsideRunnerBubblewrap(
+            layout: layout, program: program, runnerFolder: credential.folder, relayPort: relayPort, tools: bubblewrap)
+    }
+
+    /// Java's arguments, after `java` itself.
+    var javaArguments: [String] {
         let link = layout.link.path
         var settings = [
             ("account.uuid", credential.workspace), ("uuid", credential.runner),
@@ -62,7 +92,6 @@ struct OutsideRunnerProgram: Sendable {
         ]
         if !credential.repository.isEmpty { settings.append(("repository.uuid", credential.repository)) }
         return [
-            "-f", layout.profile.path, program.appendingPathComponent("jdk/Contents/Home/bin/java").path,
             "@\(link)/control/arguments", "-XX:-UsePerfData", "-XX:+DisableAttachMechanism",
             "-Djava.io.tmpdir=\(layout.linkedTemporary.path)", "-Duser.home=\(link)/home",
             "-Dlogback.configurationFile=\(link)/logback.xml", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8",
@@ -77,12 +106,17 @@ struct OutsideRunnerProgram: Sendable {
         ["http", "https"].flatMap { ["-D\($0).proxyHost=127.0.0.1", "-D\($0).proxyPort=\(relayPort)"] }
     }
 
-    var environment: [String: String] {
+    /// The launcher's environment. Bubblewrap sets the runner's own.
+    var environment: [String: String] { host == .macOS ? Self.environment(layout: layout, host: .macOS) : [:] }
+
+    /// What the runner's environment holds.
+    static func environment(layout: OutsideRunnerLayout, host: HostOS) -> [String: String] {
         let link = layout.link.path
+        let mac = host == .macOS
         return [
-            "PATH": "\(link)/shims:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "\(link)/home",
+            "PATH": "\(link)/shims:/usr/bin:/bin" + (mac ? ":/usr/sbin:/sbin" : ""), "HOME": "\(link)/home",
             "TMPDIR": layout.linkedTemporary.path,
-            "USER": NSUserName(), "LOGNAME": NSUserName(), "LANG": "en_US.UTF-8",
+            "USER": NSUserName(), "LOGNAME": NSUserName(), "LANG": mac ? "en_US.UTF-8" : "C.UTF-8",
         ]
     }
 
