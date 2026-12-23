@@ -1,0 +1,21 @@
+# The part of kinhin's config.yaml that serves e2e-style web jobs. Merge it into yours; it is not a complete file on
+# its own (your accounts, repositories and runtimes stay as they are).
+#
+# Bake the image once, and again whenever provision-web-ci.sh changes:
+#   kinhin image prepare --container --pool web-e2e
+#
+# Then a workflow job asks for it with:  runs-on: kinhin-container-web-e2e
+container:
+  pools:
+    web-e2e:
+      # An image of its own, so this pool's PostgreSQL and browser libraries do not land on your other Linux jobs.
+      image: kinhin-ci-web
+      base_image: "ubuntu:24.04" # provision-web-ci.sh refuses any other release
+      labels: [linux, web-e2e]
+      cpus: 4
+      memory_gb: 8
+      # Chromium shares /dev/shm between its processes; the default is too small and tabs crash under load.
+      flags: ["--shm-size", "2g"]
+      # Runs once as root after the runner agents install: PostgreSQL, Playwright's system libraries.
+      provision_script: "~/kinhin/provision-web-ci.sh"
+      min_idle: 0

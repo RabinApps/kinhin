@@ -3,7 +3,7 @@ import Synchronization
 
 /// Whether the server can hold a `strict` runner to one job: Gitea 1.24+ and Forgejo 15+ register it as ephemeral.
 /// An older one ignores the flag and keeps the runner's credentials good for any later job, also after its instance is
-/// deleted, so `strict` starts no runner for it.
+/// deleted, so `strict` starts no runner for it. A release kinhin could not read counts the same way, in the engine.
 ///
 /// A reference type so the copies of the forge struct share one answer.
 final class GiteaOneJobSupport: Sendable {
@@ -14,15 +14,24 @@ final class GiteaOneJobSupport: Sendable {
 
     private let state = Mutex(State())
     private let recheckAfter: Duration
+    private let recheckUnreadAfter: Duration
 
-    init(recheckAfter: Duration = .seconds(600)) { self.recheckAfter = recheckAfter }
+    init(recheckAfter: Duration = .seconds(600), recheckUnreadAfter: Duration = .seconds(60)) {
+        self.recheckAfter = recheckAfter
+        self.recheckUnreadAfter = recheckUnreadAfter
+    }
 
-    /// nil while nobody knows: the registration script then decides (`RunnerBootstrap+GiteaOneJob.swift`).
+    /// nil while nobody knows: the engine then starts no `strict` runner in a VM or on the host, and in a container the
+    /// registration script decides (`RunnerBootstrap+GiteaOneJob.swift`).
     var supported: Bool? { state.withLock { $0.supported } }
 
-    /// True when a "no" is old enough to ask again (a server upgrade).
+    /// True when a "no" is old enough to ask again (a server upgrade), or an unread release is (a passing failure).
     var needsRecheck: Bool {
-        state.withLock { $0.supported == false && ContinuousClock.now - $0.checked >= recheckAfter }
+        state.withLock { state in
+            guard state.supported != true else { return false }
+            let wait = state.supported == nil ? recheckUnreadAfter : recheckAfter
+            return ContinuousClock.now - state.checked >= wait
+        }
     }
 
     func record(_ supported: Bool?) { state.withLock { $0 = State(supported: supported) } }

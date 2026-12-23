@@ -2,7 +2,7 @@ import { expect, hydrated, mobileOnly, test } from './support/fixtures'
 import { latestPostRoute } from './support/site'
 
 const latestPost = latestPostRoute
-const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac', 'guide/tasks', 'no-such-page']
+const SAMPLE = ['', 'guide/quick-start', 'cli/commands', latestPost, 'guide/architecture', 'how-to-run-github-actions-on-a-self-hosted-mac', 'guide/tasks', 'community', 'community/q-a', 'community/new', 'contact', 'privacy', 'no-such-page']
 
 test.describe('theme', () => {
   test('follows the system colour scheme until you choose', async ({ page }) => {
@@ -43,7 +43,7 @@ test.describe('theme', () => {
 })
 
 const BASE_WIDTHS = [390, 768, 1440]
-// The breakpoints (900 and 901 for the menu, 1000 for the header, 1180 and 1181 for the table of contents) and the extremes.
+// The breakpoints (900 and 901 for the docs menu, 1000 for the header, 1180 and 1181 for the header links and the table of contents) and the extremes.
 const EDGE_WIDTHS = [320, 900, 901, 1000, 1024, 1180, 1181, 1920, 2560]
 const EDGE_ROUTES = ['', 'guide/quick-start', 'cli/commands']
 

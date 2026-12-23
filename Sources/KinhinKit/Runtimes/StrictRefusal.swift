@@ -39,16 +39,22 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
                 + "register")
     }
 
-    private static let oneJobReason =
-        "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+    /// Why the server may let a runner take more than one job: it said so, or kinhin could not read its release.
+    private static func oneJobReason(releaseUnread: Bool) -> String {
+        releaseUnread
+            ? "kinhin could not read this server's release (GET /api/v1/version), so it cannot tell whether the server "
+                + "limits a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+            : "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+)"
+    }
 
-    /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`), in a fleet
-    /// with no `strict` container, the only place kinhin hides the runner's credential from its job.
-    static var oneJobServer: StrictRefusal {
+    /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`), or one whose
+    /// release kinhin could not read, in a fleet with no `strict` container, the only place kinhin hides the runner's
+    /// credential from its job.
+    static func oneJobServer(releaseUnread: Bool = false) -> StrictRefusal {
         refusedForge(
-            "\(oneJobReason), and this fleet has no strict container (an Apple container pool, or Docker on a Linux "
-                + "host) to hide the runner's credential from its job in, so a job could read it and take other jobs, "
-                + "also after the instance is deleted",
+            "\(oneJobReason(releaseUnread: releaseUnread)), and this fleet has no strict container (an Apple container "
+                + "pool, or Docker on a Linux host) to hide the runner's credential from its job in, so a job could "
+                + "read it and take other jobs, also after the instance is deleted",
             remedy:
                 "Add an Apple container pool (or Docker on a Linux host), upgrade the server (Forgejo 11 LTS can go "
                 + "straight to 15 LTS), or set")
@@ -56,15 +62,15 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
 
     /// Such a server's `strict` jobs on a VM or the host, where the job can read the runner's credential. Its
     /// containers still serve it.
-    static func oneJobServerInVM(on runtime: RuntimeID) -> StrictRefusal {
+    static func oneJobServerInVM(on runtime: RuntimeID, releaseUnread: Bool = false) -> StrictRefusal {
         let reader =
             runtime == .host
             ? "a job on the host runs as its runner's user and can read it"
             : "a job in a VM can be root and read it"
         return StrictRefusal(
             reasons: [
-                "\(oneJobReason); kinhin hides the runner's credential from its job only in a strict container, and "
-                    + reader
+                "\(oneJobReason(releaseUnread: releaseUnread)); kinhin hides the runner's credential from its job "
+                    + "only in a strict container, and " + reader
             ],
             remedy: "Route its jobs to an Apple container (or Docker on a Linux host), upgrade the server (Forgejo 11 "
                 + "LTS can go straight to 15 LTS), or set isolation: shared to use this one (at the top level for an "
@@ -134,12 +140,14 @@ extension KinhinConfig {
 
     /// Why `account` gets no runner at all: `strict` cannot serve it, and its instances would be `strict`. nil `account`
     /// (a warm instance) is refused only when every account is.
-    func strictForgeRefusal(account: String?) -> StrictRefusal? {
+    func strictForgeRefusal(account: String?, isMacOSHost: Bool = HostOS.current == .macOS) -> StrictRefusal? {
         guard let account else {
-            let all = accounts.map { strictForgeRefusal(account: $0.name) }
+            let all = accounts.map { strictForgeRefusal(account: $0.name, isMacOSHost: isMacOSHost) }
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
-        if needsOutsideRunner(account: account) { return outsideRunnerRefusal(account: account) }
+        if needsOutsideRunner(account: account) {
+            return outsideRunnerRefusal(account: account, isMacOSHost: isMacOSHost)
+        }
         guard let entry = accounts.first(where: { $0.name == account }),
             !hasHostRoute(scope: entry.scope),
             let refusal = StrictRefusal.privateForge(instance: entry.instance),
@@ -168,7 +176,9 @@ extension KinhinConfig {
     func strictRefusedEntries(isMacOSHost: Bool, oneJobUnenforced: Set<String> = []) -> [StrictRefusedEntry] {
         guard runnerIsolationModes.contains(.strict) else { return [] }
         var entries: [StrictRefusedEntry] = accounts.compactMap { account in
-            strictForgeRefusal(account: account.name).map { .init(key: "accounts.\(account.name)", refusal: $0) }
+            strictForgeRefusal(account: account.name, isMacOSHost: isMacOSHost).map {
+                .init(key: "accounts.\(account.name)", refusal: $0)
+            }
         }
         for pool in activeContainer?.enabledPools ?? [] {
             guard let refusal = StrictRefusal.containerPool(docker: pool.docker, flags: pool.flags) else { continue }
@@ -179,7 +189,8 @@ extension KinhinConfig {
         }
         let dockerRefused = entries.contains { $0.key == "docker" }
         let oneJob = strictOneJobRefusedEntries(oneJobUnenforced, isMacOSHost: isMacOSHost)
-        return entries + oneJob.filter { !$0.isPartial } + strictOutsideRefusedEntries(dockerRefused: dockerRefused)
+        return entries + oneJob.filter { !$0.isPartial }
+            + strictOutsideRefusedEntries(dockerRefused: dockerRefused, isMacOSHost: isMacOSHost)
             + oneJob.filter(\.isPartial)
     }
 
@@ -199,10 +210,10 @@ extension KinhinConfig {
         let containers = hasStrictContainer(isMacOSHost: isMacOSHost)
         let tart = tartEnabled && RuntimeConfigModel(config: self).pools[.tart] != nil
         return accounts.filter {
-            unenforced.contains($0.name) && strictForgeRefusal(account: $0.name) == nil
+            unenforced.contains($0.name) && strictForgeRefusal(account: $0.name, isMacOSHost: isMacOSHost) == nil
                 && FleetEngine.requiredMode(config: self, account: $0.name) == .strict
         }.flatMap { account -> [StrictRefusedEntry] in
-            guard containers else { return [.init(key: "accounts.\(account.name)", refusal: .oneJobServer)] }
+            guard containers else { return [.init(key: "accounts.\(account.name)", refusal: .oneJobServer())] }
             var entries: [StrictRefusedEntry] = []
             if tart {
                 entries.append(

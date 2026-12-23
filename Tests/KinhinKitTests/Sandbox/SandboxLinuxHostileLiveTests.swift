@@ -3,6 +3,7 @@
     import XCTest
 
     @testable import KinhinKit
+    @testable import KinhinTestSupport
 
     /// Hostile sandboxed tasks on a real Linux host, through the real executor. Skipped unless everything
     /// `SandboxRequirements` asks for is there, python3 included. Each attack first runs outside the sandbox, where it has
@@ -30,8 +31,12 @@
             let log = fixture.url("background-\(UUID().uuidString.prefix(6))")
             FileManager.default.createFile(atPath: log.path, contents: nil)
             process.standardOutput = try FileHandle(forWritingTo: log)
-            try process.run()
-            addTeardownBlock { if process.isRunning { process.terminate() } }
+            try process.runWithClearSignalMask()
+            addTeardownBlock {
+                guard process.isRunning else { return }
+                process.terminate()
+                process.waitForExit()
+            }
             for _ in 0..<100 {
                 if try String(contentsOf: log, encoding: .utf8).contains(ready) { return }
                 try await Task.sleep(nanoseconds: 100_000_000)

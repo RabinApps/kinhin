@@ -42,7 +42,7 @@ That keeps most of beta 9's behaviour. You can also set it on one account only. 
 | Apple `container` | Needs version 1.7 or later. Pools with `docker: true`, and `container.flags` that widen access, are refused | Upgrade `container`; use `shared` for those pools |
 | A forge, registry or mirror on a private address | Containers cannot reach it, and a forge on a private address gets no runner | Use `shared` |
 | Gitea older than 1.24, or Forgejo older than 15 | Runners only in Apple `container` (or Docker on Linux), with the runner's credential hidden from the job: these servers cannot limit a runner to one job | Run `kinhin image prepare` again for the container image, upgrade the server, or use `shared` |
-| Bitbucket | Steps run in fresh macOS or Linux VMs or Apple containers; Docker and jobs directly on the Mac are refused | [Set up the runner on your Mac](/guide/forges/bitbucket#how-strict-runs-a-step) and give those steps no `image:`. For Docker, use `shared`, for code you trust |
+| Bitbucket | Steps run in fresh macOS or Linux VMs or Apple containers, or in fresh Docker containers on a Linux host; Docker on a Mac and jobs directly on the Mac are refused | [Set up the runner on your Mac](/guide/forges/bitbucket#how-strict-runs-a-step) and give those steps no `image:`. For Docker, use `shared`, for code you trust |
 | Tools that build their own sandbox in an Apple `container` (Chromium's sandbox, `bwrap`, rootless Podman) | They fail when not run as root | Use a VM, or `shared` |
 | GitLab jobs that use `run:` (CI/CD steps) | The job fails | Use `shared` |
 | `runners_per_vm` above 1 for Linux VMs or containers | Each takes one job at a time | Use `shared` to keep several |
@@ -139,8 +139,10 @@ These were experimental in beta 9. Each has now run real jobs against the real s
 - **Buildkite.** Create a self-hosted queue in your cluster first. Under `strict`, each agent gets a token for one job, not
   your cluster's token. [Set it up](/guide/forges#buildkite).
 - **Bitbucket Cloud.** Under `strict` the runner and its credential stay on your Mac, and each step gets a fresh macOS or
-  Linux VM or Apple container. Docker and jobs directly on the Mac need `isolation: shared`, where a job can read its runner's
-  credential and take more work with it, so serve only code you trust there. Bitbucket fails a step when no runner is online, so also set `min_runners: 1` and
+  Linux VM or Apple container. On a Linux host the runner stays on the host in a sandbox, and each step gets a fresh Docker
+  container ([how](/guide/forges/bitbucket#docker-steps-on-a-linux-host)). Docker on a Mac and jobs directly on the Mac need
+  `isolation: shared`, where a job can read its runner's credential and take more work with it, so serve only code you
+  trust there. Bitbucket fails a step when no runner is online, so also set `min_runners: 1` and
   `max_runners: 2`. If you have a Bitbucket runner image from beta 9, rebuild it.
   [Set it up](/guide/forges#bitbucket-pipelines).
 
@@ -193,6 +195,22 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
 On a Mac you need Apple Silicon, about 60 GB of free disk and an access token for your forge. The app needs macOS 15; VMs and
 Apple `container` need macOS 26. The [Quick start](/guide/quick-start) goes from install to a running fleet, and the release
 is on [GitHub](https://github.com/RabinApps/kinhin/releases/tag/v0.0.1-beta-10).
+
+## What comes next
+
+Before v0.1.0: mixed fleets on one pool, a nightly end-to-end run on a dedicated Mac, and a release candidate with a long
+soak test ([beta roadmap](/guide/beta-roadmap)).
+
+After that, kinhin moves off Swift, which ties it to the Mac:
+
+- **A Rust core and CLI**, for speed: a faster `kinhin` command and daemon, and one engine for macOS, Linux and Windows.
+- **One Flutter app** for macOS, Linux and Windows, from one design.
+- **A small Swift helper** on the Mac, for the Keychain and other Apple-only APIs.
+
+You will not have to migrate. `config.yaml`, state, tokens and images keep working, the commands and their output stay
+the same, and the new engine arrives as an opt-in beta beside the current one. It is a plan: no Rust or Flutter code is in
+this release. The longer story of how kinhin got here and where it is going is
+[pinned in Announcements](https://github.com/RabinApps/kinhin/discussions/305).
 
 ## Where I need help
 

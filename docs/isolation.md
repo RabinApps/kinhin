@@ -330,7 +330,8 @@ that token has not been run ([how it works](forges/buildkite.md#one-job-per-agen
 ### How strict serves an old Gitea or Forgejo server
 
 Gitea before 1.24 and Forgejo before 15 keep a runner's credential valid after its job, so under `strict` kinhin keeps
-that credential away from the job instead. This works only in a `strict` container: an Apple container pool, or Docker on
+that credential away from the job instead. A server whose release kinhin cannot read (`GET /api/v1/version` fails, or
+answers something kinhin does not recognise) is treated as one of these until a later check reads it. This works only in a `strict` container: an Apple container pool, or Docker on
 a Linux host. There the job is root but has no `CAP_SYS_PTRACE`, so it cannot read a process that has made itself
 non-dumpable:
 
@@ -373,6 +374,11 @@ The runner itself runs in a macOS sandbox. It cannot call Tart or SSH directly: 
 the few requests a step needs and picks the image and size itself. Its connections go through the same helper: the sandbox
 lets it open TCP connections to one port only, where the helper relays HTTPS (`CONNECT`) to port 443 of public addresses
 and refuses this Mac, private and link-local networks, CGNAT and multicast, whatever name leads there.
+
+On a Linux host a fourth pairing is built and waits for its live run (`StepPairing.bitbucketDocker`): the runner runs
+in a bubblewrap sandbox with Landlock and a network of its own, and each step runs in a fresh strict Docker container
+([Bitbucket Cloud](forges/bitbucket.md#docker-steps-on-a-linux-host)). Until that run passes, `strict` refuses it
+outside a debug build's trial.
 
 Docker and host routes still need `isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step)
 says how to set it up.

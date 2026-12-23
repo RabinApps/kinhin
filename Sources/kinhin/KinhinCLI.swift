@@ -26,8 +26,12 @@ struct KinhinCLI {
             exit(98)
         }
         // Run by kinhin itself, never typed: the helper of a runner that stays outside its VM, and that runner's `tart`
-        // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`).
+        // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`). On a Linux host
+        // the sandbox starts with the exec command, which confines itself and becomes the runner's shell.
         if args.first == OutsideRunnerRelay.command { exit(OutsideRunnerRelay.run(Array(args.dropFirst()))) }
+        if args.first == OutsideRunnerExecCommand.command {
+            exit(OutsideRunnerExecCommand.run(Array(args.dropFirst())))
+        }
         ProcessHardening.markRestricted()
         if args.first == OutsideRunnerCommand.command {
             exit(await OutsideRunnerCommand.run(Array(args.dropFirst())))
@@ -185,6 +189,7 @@ struct KinhinCLI {
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
+            case "inspect": await ToolchainsInspectCommand.run(rest)
             case "helper": ToolchainsCommand.helper(rest)
             default: await ToolchainsCommand.run(args)
             }

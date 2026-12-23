@@ -71,24 +71,64 @@ final class OutsideRunnerRequestTests: XCTestCase {
     func testTheSecretIsInNoArgumentAndNoEnvironment() throws {
         let scratch = try OutsideRunnerScratch()
         defer { scratch.remove() }
-        let program = OutsideRunnerProgram(
-            layout: scratch.layout, program: scratch.program,
-            credential: try OutsideRunnerCredential(bundle: OutsideRunnerScratch.bundle), relayPort: 61_443)
-        XCTAssertTrue(program.secretArgument.contains(OutsideRunnerScratch.secret))
-        let visible = program.arguments + program.environment.map { "\($0)=\($1)" }
-        XCTAssertFalse(visible.contains { $0.contains(OutsideRunnerScratch.secret) })
-        XCTAssertTrue(program.arguments.contains("-Dbitbucket.pipelines.runner.runtime=macos-tart"))
-        // Every connection goes through the relay; as properties, which the runner does not pass on to a step.
-        for scheme in ["http", "https"] {
-            XCTAssertTrue(program.arguments.contains("-D\(scheme).proxyHost=127.0.0.1"))
-            XCTAssertTrue(program.arguments.contains("-D\(scheme).proxyPort=61443"))
+        // Files every host has, for the Linux line built on a Mac too.
+        let tools = OutsideRunnerBubblewrap.Tools(bubblewrap: "/usr/bin/bwrap", socat: "/bin/cat", cli: "/bin/echo")
+        for host in [HostOS.macOS, .linux] {
+            let program = OutsideRunnerProgram(
+                layout: scratch.layout, program: scratch.program,
+                credential: try OutsideRunnerCredential(bundle: OutsideRunnerScratch.bundle), relayPort: 61_443,
+                host: host, bubblewrap: tools)
+            XCTAssertTrue(program.secretArgument.contains(OutsideRunnerScratch.secret))
+            let arguments = try program.arguments
+            let visible = arguments + program.environment.map { "\($0)=\($1)" }
+            XCTAssertFalse(visible.contains { $0.contains(OutsideRunnerScratch.secret) }, "\(host)")
+            XCTAssertTrue(arguments.contains("-Dbitbucket.pipelines.runner.runtime=macos-tart"))
+            XCTAssertTrue(arguments.contains("@\(scratch.layout.link.path)/control/arguments"))
+            // Every connection goes through the relay; as properties, which the runner does not pass on to a step.
+            for scheme in ["http", "https"] {
+                XCTAssertTrue(arguments.contains("-D\(scheme).proxyHost=127.0.0.1"))
+                XCTAssertTrue(arguments.contains("-D\(scheme).proxyPort=61443"))
+            }
+            XCTAssertFalse(program.environment.keys.contains { $0.lowercased().hasSuffix("_proxy") })
+            let jar = try XCTUnwrap(arguments.firstIndex(of: "-jar"))
+            XCTAssertLessThan(try XCTUnwrap(arguments.firstIndex(of: "-Dhttps.proxyPort=61443")), jar)
         }
-        XCTAssertFalse(program.environment.keys.contains { $0.lowercased().hasSuffix("_proxy") })
-        let jar = try XCTUnwrap(program.arguments.firstIndex(of: "-jar"))
-        XCTAssertLessThan(try XCTUnwrap(program.arguments.firstIndex(of: "-Dhttps.proxyPort=61443")), jar)
         // Atlassian's runner splits its commands at spaces.
         XCTAssertFalse(scratch.layout.linkedWork.path.contains(" "))
         XCTAssertTrue(scratch.layout.work.path.contains(" "))
+    }
+
+    /// On a Mac, the line that passed the live runs; on Linux, bubblewrap, and nothing without it.
+    func testTheLauncherByHost() throws {
+        let scratch = try OutsideRunnerScratch()
+        defer { scratch.remove() }
+        let credential = try OutsideRunnerCredential(bundle: OutsideRunnerScratch.bundle)
+        let mac = OutsideRunnerProgram(
+            layout: scratch.layout, program: scratch.program, credential: credential, relayPort: 61_443, host: .macOS)
+        XCTAssertEqual(try mac.launcher, "/usr/bin/sandbox-exec")
+        XCTAssertEqual(
+            Array(try mac.arguments.prefix(4)),
+            [
+                "-f", scratch.layout.profile.path, scratch.program.path + "/jdk/Contents/Home/bin/java",
+                "@\(scratch.layout.link.path)/control/arguments",
+            ])
+        XCTAssertEqual(try mac.arguments.dropFirst(3).map { $0 }, mac.javaArguments)
+        XCTAssertEqual(mac.environment["PATH"], "\(scratch.layout.link.path)/shims:/usr/bin:/bin:/usr/sbin:/sbin")
+        XCTAssertEqual(mac.environment["LANG"], "en_US.UTF-8")
+
+        var linux = OutsideRunnerProgram(
+            layout: scratch.layout, program: scratch.program, credential: credential, relayPort: 61_443, host: .linux)
+        XCTAssertThrowsError(try linux.arguments)
+        XCTAssertThrowsError(try linux.launcher)
+        linux.bubblewrap = .init(bubblewrap: "/usr/bin/bwrap", socat: "/bin/cat", cli: "/bin/echo")
+        XCTAssertEqual(try linux.launcher, "/usr/bin/bwrap")
+        XCTAssertEqual(linux.environment, [:], "bubblewrap sets the runner's environment")
+        let arguments = try linux.arguments
+        XCTAssertEqual(Array(arguments.suffix(linux.javaArguments.count)), linux.javaArguments)
+        XCTAssertTrue(arguments.contains(scratch.program.path + "/jdk"), "the JDK of Temurin's Linux archive")
+        XCTAssertEqual(
+            OutsideRunnerProgram.javaHome(program: scratch.program, host: .macOS).path,
+            scratch.program.appendingPathComponent("jdk/Contents/Home").path)
     }
 
     func testFrames() throws {

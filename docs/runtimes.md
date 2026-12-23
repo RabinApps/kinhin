@@ -16,6 +16,15 @@ each job between them.
 | **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
+## Which runtimes each host has
+
+| Runtime             | Mac (Apple Silicon) | Linux (arm64 or x86_64) |
+| ------------------- | ------------------- | ----------------------- |
+| **Tart**            | Yes                 | No                      |
+| **apple/container** | Yes                 | No                      |
+| **Docker**          | Yes                 | Yes                     |
+| **Host**            | Yes                 | No                      |
+
 Each runner is bound to the image its job resolved to: the base image, or a derived image for the project's
 [toolchains](toolchains.md#per-project-toolchains). Neither Linux container runtime bakes toolchains; jobs install them
 with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Baked Linux container images (Apple container and
@@ -539,7 +548,11 @@ docker:
   max_slots: 8 # hard cap on concurrent container slots
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
+  disk_gb: 50 # optional: the step folders' disk of a strict Bitbucket runner on a Linux host
 ```
+
+`disk_gb` sizes only the disk of a Bitbucket runner that `strict` keeps on a Linux host, outside its Docker steps
+([Docker steps on a Linux host](forges/bitbucket.md#docker-steps-on-a-linux-host)). It must be at least 1.
 
 On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
 shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.

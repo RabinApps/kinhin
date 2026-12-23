@@ -26,9 +26,10 @@ test.describe('home page', () => {
   test('the terminal has a tab for macOS, Linux and WSL, and opens on macOS', async ({ page }) => {
     await page.goto('/')
     const term = page.locator('.hero .terminal')
-    await expect(term.getByRole('tab')).toHaveText(['macOS', 'Linux', 'WSL'])
-    await expect(term.getByRole('tab', { name: 'macOS' })).toHaveAttribute('aria-selected', 'true')
-    await expect(term.getByRole('tabpanel')).toHaveCount(1)
+    const systems = term.getByRole('tablist', { name: 'Your system' })
+    await expect(systems.getByRole('tab')).toHaveText(['macOS', 'Linux', 'WSL'])
+    await expect(systems.getByRole('tab', { name: 'macOS' })).toHaveAttribute('aria-selected', 'true')
+    await expect(term.getByRole('tabpanel', { name: 'macOS', exact: true })).toBeVisible()
     await expect(page.locator('.install-note:visible')).toHaveCount(1)
   })
 
@@ -38,10 +39,9 @@ test.describe('home page', () => {
       await hydrated(page)
       const term = page.locator('.hero .terminal')
       await term.getByRole('tab', { name: setup.name }).click()
-      const panel = term.getByRole('tabpanel')
-      await expect(panel).toHaveCount(1)
-      await expect(panel).toHaveAccessibleName(setup.name)
-      expect((await panel.locator('pre').textContent())!.trim().split('\n')).toEqual(setup.lines)
+      const panel = term.getByRole('tabpanel', { name: setup.name, exact: true })
+      await expect(panel).toBeVisible()
+      expect((await panel.locator('pre:visible').textContent())!.trim().split('\n')).toEqual(setup.lines)
       const note = page.locator('.install-note:visible')
       await expect(note).toContainText(setup.note!.text.replaceAll('**', ''))
       await note.getByRole('link').click()
@@ -50,6 +50,33 @@ test.describe('home page', () => {
       if (hash) await expect(page.locator(`[id="${hash}"]`)).toBeInViewport()
     })
   }
+
+  test('each system opens on its own install method, and a pick follows to the next system with that method', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const term = page.locator('.hero .terminal')
+    const shown = () => term.locator('[role=tabpanel][id^="panel-setup-"]:visible pre:visible')
+    const system = (name: string) => term.getByRole('tablist', { name: 'Your system' }).getByRole('tab', { name })
+    const how = (name: string) => term.getByRole('tablist', { name: 'How to install' }).getByRole('tab', { name, exact: true })
+    // Each system opens on its own method: Homebrew on macOS, npx on Linux and WSL.
+    for (const [name, first] of [['macOS', 'Homebrew'], ['Linux', 'npx'], ['WSL', 'npx']]) {
+      await system(name).click()
+      await expect(how(first)).toHaveAttribute('aria-selected', 'true')
+    }
+    for (const setup of setups.filter((s: any) => s.methods)) {
+      await system(setup.name).click()
+      await expect(term.getByRole('tablist', { name: 'How to install' }).getByRole('tab')).toHaveText(setup.methods.map((m: any) => m.name))
+      for (const m of setup.methods) {
+        await how(m.name).click()
+        expect((await shown().textContent())!.trim().split('\n')).toEqual(setup.lines.map((l: string, i: number) => (i === (setup.at ?? 0) ? m.line : l)))
+      }
+    }
+    // A pick on one system follows to the next that has the same method.
+    await system('macOS').click()
+    await how('Script').click()
+    await system('Linux').click()
+    await expect(how('Script')).toHaveAttribute('aria-selected', 'true')
+  })
 
   test('arrow keys, Home and End move between the terminal tabs and wrap around', async ({ page }) => {
     await page.goto('/')
@@ -230,7 +257,7 @@ test.describe('home page', () => {
   test('the header and footer links work', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('footer')).toContainText('Apache License 2.0')
-    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['llms.txt', '/llms.txt']]) {
+    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['llms.txt', '/llms.txt']]) {
       await expect(page.locator('footer').getByRole('link', { name })).toHaveAttribute('href', href)
     }
     await expect(page.locator('footer').getByRole('link', { name: 'SupDesk' })).toHaveAttribute('href', 'https://supdesk.app/en')
@@ -242,8 +269,9 @@ test.describe('home page', () => {
     else await expect(page.locator('.brand .badge')).toHaveCount(0)
     // The section links sit next to the logo, and there is no CLI entry.
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
-    if (page.viewportSize()!.width > 900) {
-      await expect(links).toHaveText(['Guide', 'Blog', 'Docs'])
+    // The six links sit in the header from 1181px; below that they are in the menu.
+    if (page.viewportSize()!.width > 1180) {
+      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Calculator', 'Community', 'Contact'])
       const brand = (await page.locator('header .brand').boundingBox())!
       const guide = (await links.first().boundingBox())!
       expect(guide.x).toBeGreaterThan(brand.x + brand.width)

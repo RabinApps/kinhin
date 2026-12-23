@@ -1,9 +1,11 @@
 import Foundation
 
-/// The instance's own disk: a sparse APFS disk image a little smaller than `vm.disk_gb`, mounted at `layout.volume`.
+/// The instance's own disk: a sparse disk image a little smaller than `vm.disk_gb`, mounted at `layout.volume`. On
+/// macOS it is an APFS image that `hdiutil` attaches (`+HDIUtil`), on Linux an ext4 image that `fuse2fs` mounts as this
+/// user (`+Fuse2fs`).
 ///
 /// Every folder a guest or the runner can write to is on it, so a write past the limit fails with "No space left on
-/// device" instead of reaching this Mac's disk, however fast or short the step. The image file takes only what was
+/// device" instead of reaching the host's disk, however fast or short the step. The image file takes only what was
 /// written, and with its own overhead never more than the limit. It does not give back what is deleted on it while it
 /// is mounted, so it keeps the size of the instance's fullest step until the instance ends.
 ///
@@ -12,41 +14,28 @@ import Foundation
 struct OutsideRunnerVolume: Sendable {
     let layout: OutsideRunnerLayout
     var shell: any ShellRunning = Shell()
+    /// Which kind of disk: the host's own, unless a test asks for the other.
+    var host: HostOS = .current
+    /// The mount table of this process's mount namespace, on Linux.
+    var mountInfo: @Sendable () throws -> String = {
+        try String(contentsOfFile: "/proc/self/mountinfo", encoding: .utf8)
+    }
 
-    static let hdiutil = "/usr/bin/hdiutil"
+    /// How often `create` tries to make and mount the disk, and the pause between tries.
+    var attempts = 3
+    var retryDelay: Duration = .seconds(1)
+
     /// Less than this left on the disk is a full disk. APFS keeps about 34 MB to itself on a full one, at every size
-    /// tried from 1 to 50 GB.
+    /// tried from 1 to 50 GB; ext4 made without reserved blocks keeps nothing.
     static let fullMargin: Int64 = 128 << 20
 
-    /// What the image's own maps and bands take beyond the disk's size: a full 300 MB disk's image measured 4 MB more
-    /// than 300 MB. The disk is made this much smaller than the limit, so that the image file stays within it.
-    static func margin(for limit: Int64) -> Int64 { limit / 64 + (16 << 20) }
-
-    /// A new, empty disk whose image takes at most `limit` bytes of this Mac when full, mounted. What an earlier one held
-    /// is gone.
+    /// A new, empty disk whose image takes at most `limit` bytes of the host when full, mounted. What an earlier one
+    /// held is gone.
     func create(limit: Int64) async throws {
-        let bytes = limit - Self.margin(for: limit)
-        try await remove()
-        // What was written into the folder while nothing was mounted on it.
-        try RunDirectory.remove(layout.volume)
-        try Paths.createPrivateDirectory(layout.volume)
-        // Read-only while nothing is mounted on it, so that nothing lands on this Mac's disk through it: the runner may
-        // write below it, and could not make it writable again.
-        guard chmod(layout.volume.path, 0o500) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        try await hdiutil(
-            [
-                "create", "-quiet", "-size", "\(bytes >> 20)m", "-type", "SPARSE", "-fs", "APFS", "-volname",
-                "kinhin-\(layout.root.lastPathComponent)", layout.image.path,
-            ], "making the runner's disk")
-        try await hdiutil(
-            [
-                "attach", "-quiet", "-nobrowse", "-noautoopen", "-noverify", "-owners", "on", "-mountpoint",
-                layout.volume.path, layout.image.path,
-            ], "mounting the runner's disk")
-        guard try Self.available(at: layout.volume, below: layout.root) != nil else {
-            throw unavailable("its disk was not mounted")
+        switch host {
+        case .macOS: try await createImage(limit: limit)
+        case .linux: try await createExt4(limit: limit)
         }
-        guard chmod(layout.volume.path, 0o700) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
     }
 
     /// Unmounts the disk and deletes it. Nothing when there is none.
@@ -55,45 +44,20 @@ struct OutsideRunnerVolume: Sendable {
         try RunDirectory.remove(layout.image)
     }
 
-    /// Detaches the image wherever it is attached, also when only its volume was unmounted, and whatever is mounted at
-    /// `volume`. Throws unless both are gone afterwards.
+    /// Unmounts the image wherever it is mounted, and whatever is mounted at `volume`. Throws unless both are gone
+    /// afterwards.
     func detach() async throws {
-        for device in try await attachments() {
-            try await detach(device)
-        }
-        if try Self.available(at: layout.volume, below: layout.root) != nil {
-            try await detach(layout.volume.path)
-        }
-        guard try await attachments().isEmpty, try Self.available(at: layout.volume, below: layout.root) == nil else {
-            throw unavailable("its disk could not be unmounted")
+        switch host {
+        case .macOS: try await detachImage()
+        case .linux: try await unmountExt4()
         }
     }
 
-    private func detach(_ target: String) async throws {
-        // A file the runner's processes still had open keeps it busy for a moment.
-        if try await shell.run([Self.hdiutil, "detach", "-quiet", target], cwd: nil, timeout: 60).succeeded { return }
-        _ = try await shell.run([Self.hdiutil, "detach", "-quiet", "-force", target], cwd: nil, timeout: 60)
-    }
-
-    /// The whole-disk device of each attachment of the image.
+    /// Where the image is attached: the whole-disk device of each attachment on macOS, each mount point on Linux.
     func attachments() async throws -> [String] {
-        let result = try await shell.run([Self.hdiutil, "info", "-plist"], cwd: nil, timeout: 60)
-        guard result.succeeded else { throw unavailable("hdiutil info failed: \(result.failureExcerpt)") }
-        return try Self.devices(of: layout.image, inInfo: Data(result.stdout.utf8))
-    }
-
-    /// From `hdiutil info -plist`: the first entity of an image is its whole disk, and detaching it detaches the rest.
-    static func devices(of image: URL, inInfo plist: Data) throws -> [String] {
-        guard
-            let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any],
-            let images = info["images"] as? [[String: Any]]
-        else { throw TartError.outsideRunnerUnavailable(vm: image.path, reason: "hdiutil info said nothing readable") }
-        let wanted = Set([image.path, OutsideRunnerLayout.resolved(image)?.path].compactMap { $0 })
-        return images.compactMap { attached in
-            guard let path = attached["image-path"] as? String, wanted.contains(path),
-                let entities = attached["system-entities"] as? [[String: Any]]
-            else { return nil }
-            return entities.compactMap { $0["dev-entry"] as? String }.first
+        switch host {
+        case .macOS: try await imageAttachments()
+        case .linux: try ext4MountPoints()
         }
     }
 
@@ -119,12 +83,7 @@ struct OutsideRunnerVolume: Sendable {
         #endif
     }
 
-    private func hdiutil(_ arguments: [String], _ what: String) async throws {
-        let result = try await shell.run([Self.hdiutil] + arguments, cwd: nil, timeout: 120)
-        guard result.succeeded else { throw unavailable("\(what) failed: \(result.failureExcerpt)") }
-    }
-
-    private func unavailable(_ reason: String) -> TartError {
+    func unavailable(_ reason: String) -> TartError {
         TartError.outsideRunnerUnavailable(vm: layout.root.lastPathComponent, reason: reason)
     }
 }

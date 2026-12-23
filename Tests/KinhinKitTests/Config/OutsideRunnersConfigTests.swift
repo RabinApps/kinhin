@@ -160,7 +160,7 @@ final class OutsideRunnersConfigTests: XCTestCase {
     func testTheHostAgentRepairInstallsTheBitbucketRunner() {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString)")
         func script(_ forges: Set<ForgeID>) -> String {
-            HostAgentInstaller(agentDir: directory, arm64: true, including: forges)
+            HostAgentInstaller(agentDir: directory, arm64: true, os: .macOS, including: forges)
                 .installScript(.init(github: "1", gitea: "1"))
         }
         XCTAssertTrue(script([.bitbucket]).contains("bitbucket-runner/jdk/Contents/Home/bin/java"))

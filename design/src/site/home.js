@@ -165,26 +165,35 @@ function isolationNote(p, x, y, w, size = 15) {
 
 // The install terminal's tabs (website/index.md, setups): name, lines, the note under it. The page opens on the first.
 const CURL = "$ curl -fsSL …/install.sh | bash";
+const CURL_CLI = "$ curl -fsSL …/install.sh | bash -s -- --cli-only", NPX_CLI = "$ npx kinhin --cli-only";
+const BREW = "$ brew install --cask rabinapps/tap/kinhin", BREW_CLI = "$ brew install rabinapps/tap/kinhin-cli", NPX = "$ npx kinhin";
+// [name, lines (what the open method shows), note, methods (the tabs under, in order), the line a method replaces, the open method]
 const SETUPS = [
-  ["macOS", [CURL, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
-    "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]"],
-  ["Linux", [CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
-    "**First time?** Linux needs Docker and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
-  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
-    "**Not tested yet.** WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]"],
+  ["macOS", [BREW, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
+    "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]",
+    [["Homebrew", BREW], ["npx", NPX], ["Script", CURL]], 0, 0],
+  ["Linux", [NPX_CLI, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
+    "**CLI only on Linux:** there is no app. It also needs Docker, Node.js and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]",
+    [["Homebrew", BREW_CLI], ["npx", NPX_CLI], ["Script", CURL_CLI]], 0, 1],
+  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", NPX_CLI, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
+    "**Not tested yet.** CLI only, with no app. WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]",
+    [["npx", NPX_CLI], ["Script", CURL_CLI]], 3, 0],
 ];
 const lineColor = (l) => (l[0] === "✓" ? K.a1 : l[0] === "#" ? "#8B93A7" : "#EAEEF6");
 // The terminal with one tab open and its note. Returns the bottom edge.
-function installTerminal(f, x, y, w, size, align = "CENTER", open = 0) {
-  const [name, lines, note] = SETUPS[open];
-  const tm = codeBlock(f, x, y, w, lines.map((l) => [l, lineColor(l)]), { tabs: SETUPS.map((s) => s[0]), open, name: `Install terminal / ${name}` });
+function installTerminal(f, x, y, w, size, align = "CENTER", open = 0, method) {
+  const [name, base, note, methods, at, first] = SETUPS[open];
+  method = method ?? first; // the one the page opens on
+  const lines = base.map((l, i) => (i === at ? methods[method][1] : l));
+  const tm = codeBlock(f, x, y, w, lines.map((l) => [l, lineColor(l)]), { tabs: SETUPS.map((s) => s[0]), open, methods: methods.map((m) => m[0]), method, name: `Install terminal / ${name} / ${methods[method][0]}` });
   const n = rich(f, note, x, tm.y + tm.height + 16, { size, lh: size + 8, w, align, name: "Install note" });
   return n.y + n.height;
 }
-// The other tabs, open: a reference frame, not a page.
+// The other tabs, open: a reference frame, not a page. A system, then which install method is open.
 function terminals(themeName) {
   const f = pageFrame(`Home / Terminal tabs / ${themeName}`, 1440, 400, { grid: false });
-  const ends = SETUPS.map((_, i) => installTerminal(f, 40 + i * 460, 40, 440, 14.5, "LEFT", i));
+  const shown = [[0, 0], [1, 1], [2, 0], [0, 1], [0, 2], [1, 2]];
+  const ends = shown.map(([s, m], i) => installTerminal(f, 40 + (i % 3) * 460, 40 + Math.floor(i / 3) * 380, 440, 14.5, "LEFT", s, m));
   f.resize(1440, Math.max(...ends) + 40); return f;
 }
 // Beside or above the isolation diagram: kicker, heading, what the diagram shows and a link. Returns the bottom edge.
@@ -255,7 +264,7 @@ function desktop(themeName) {
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 40, W, 110, {});
   line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 114, 34, 32); text(ft, "kinhin", 150, 38, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by · SupDesk", 120, 76, { size: 12.5, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Used by · SupDesk · Privacy · Terms", 120, 76, { size: 12.5, color: K.dim });
   mono(ft, "Your Mac is your CI.", 1000, 40, { size: 13, color: K.mut, w: 320, align: "RIGHT" });
   f.resize(W, ft.y + ft.height); return f;
 }
@@ -296,7 +305,7 @@ function mobile(themeName) {
   codeBlock(sp, 16, 124, 318, [["$ curl -H 'Accept: \\", "#EAEEF6"], ["  text/markdown' kinhin.dev/…", "#EAEEF6"]], { name: "curl" });
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 58, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 14, 28, 32); text(ft, "kinhin", 50, 32, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by", 20, 72, { size: 12, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Privacy · Terms", 20, 72, { size: 12, color: K.dim });
   f.resize(W, ft.y + ft.height); return f;
 }
 
@@ -336,6 +345,6 @@ function tablet(themeName) {
   codeBlock(sp, 32, 112, 576, [["$ curl -H 'Accept: text/markdown' \\", "#EAEEF6"], ["    https://kinhin.dev/guide/quick-start", "#EAEEF6"]], { name: "curl" });
   const ft = frame(f, "Footer", 0, sp.y + sp.height + 60, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 58, 34, 32); text(ft, "kinhin", 94, 38, { size: 17, weight: 700 });
-  mono(ft, "Apache-2.0 · Support · Used by · SupDesk", M, 76, { size: 12.5, color: K.dim });
+  mono(ft, "Apache-2.0 · Support · Used by · SupDesk · Privacy · Terms", M, 76, { size: 12.5, color: K.dim });
   f.resize(W, ft.y + ft.height); return f;
 }

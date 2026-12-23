@@ -28,9 +28,9 @@ function article(f, x, y, w, mobile, badge) {
   const b2 = frame(act, "View md", 170, 0, 90, 34, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
   mono(b2, "View .md", 0, 9, { size: 12, color: K.mut, w: 90, align: "CENTER" });
   let yy = y + (mobile ? 148 : 168);
-  const p = text(f, "Kinhin turns your Apple Silicon Mac into an autoscaling fleet of ephemeral self-hosted CI runners. This page gets you from zero to a working fleet.", x, yy, { size: mobile ? 16 : 18, color: K.mut, lh: mobile ? 26 : 30, w }); yy += p.height + 32;
+  const p = text(f, "Kinhin turns your Apple Silicon Mac or Linux machine into an autoscaling fleet of ephemeral self-hosted CI runners. This page gets you from zero to a working fleet.", x, yy, { size: mobile ? 16 : 18, color: K.mut, lh: mobile ? 26 : 30, w }); yy += p.height + 32;
   text(f, "Requirements", x, yy, { size: 28, weight: 700, ls: -2 }); yy += 48;
-  ["Apple Silicon Mac (arm64) on macOS 26 or newer", "Tart for macOS runner VMs: kinhin setup repair tart installs it", "An access token for at least one forge: GitHub, Gitea, Forgejo or GitLab CE", "About 60 GB free disk for the base image plus per-VM scratch"].forEach((s) => {
+  ["Apple Silicon Mac on macOS 26 or newer, or a Linux machine with Docker", "On a Mac, Tart for macOS runner VMs: kinhin setup repair tart installs it", "An access token for at least one forge: GitHub, Gitea, Forgejo or GitLab CE", "About 60 GB free disk for the base image plus per-VM scratch"].forEach((s) => {
     oval(f, x + 2, yy + 9, 6, 6, { fill: P(K.a1) }); const t = text(f, s, x + 22, yy, { size: 15.5, lh: 25, w: w - 22 }); yy += t.height + 10;
   });
   yy += 18;
@@ -41,7 +41,7 @@ function article(f, x, y, w, mobile, badge) {
   mono(c, "TIP", 22, 16, { size: 11.5, color: K.a1, weight: 500, ls: 10 });
   text(c, "One fleet can serve several forges at once. Start with one; you can add more later.", 22, 38, { size: 14.5, color: K.tx, lh: 22, w: w - 44 }); yy += ch + 32;
   text(f, "Install (one line)", x, yy, { size: 28, weight: 700, ls: -2 }); yy += 48;
-  const cb = codeBlock(f, x, yy, w, (mobile ? [["curl -fsSL …/install.sh | bash", "#EAEEF6"]] : [["curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/\\", "#EAEEF6"], ["  install.sh | bash", "#EAEEF6"]]), { name: "Code" });
+  const cb = codeBlock(f, x, yy, w, (mobile ? [["curl -fsSL …/install.sh | bash", "#EAEEF6"]] : [["curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/\\", "#EAEEF6"], ["  install.sh | bash", "#EAEEF6"]]), { name: "Code", tabs: ["Script", "Homebrew", "npx"], open: 0 });
   yy += cb.height + 32;
   text(f, "Pick your forge", x, yy, { size: 28, weight: 700, ls: -2 }); yy += 48;
   const rows = [["Forge", "Scope", "Store it with"], ["GitHub Actions", "owner/name or org", "kinhin auth set"], ["Gitea", "owner/name + instance", "kinhin auth set --gitea"], ["GitLab CE", "group/project + instance", "kinhin auth set --gitlab"]];

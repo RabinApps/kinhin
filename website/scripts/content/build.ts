@@ -12,8 +12,10 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
-import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { community } from '../../community.config.ts'
+import { sidebar, siteDescription, siteURL, searchNextSteps, staticRoutes, type SidebarItem } from '../../site.config.ts'
 import { platforms, type Platform } from '../../platforms.ts'
+import { imagesToLinks, recentDiscussions, type DiscussionSummary } from './discussions.ts'
 import { outsideFences, stripVue } from './fences.ts'
 import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
@@ -103,6 +105,8 @@ const ctx: LinkContext = { root, routes, ref, origin: siteURL }
 
 // Files served from website/public (assets, appcast, llms files) that links may point at.
 const publicDir = path.join(siteDir, 'public')
+// Pages that are Next.js routes in src/app rather than Markdown: links to them are not dead.
+const appPages = new Set(staticRoutes.map((r) => `/${r}`))
 const generatedPaths = new Set(['/llms.txt', '/llms-full.txt', '/appcast.xml', '/sitemap.xml', '/robots.txt', '/search-index.json'])
 const assetsCopied = new Map<string, string>()
 
@@ -144,7 +148,7 @@ function htmlBody(src: string, body: string, errors: string[]): string {
       if (!h.startsWith('/') || h.startsWith('//')) return h
       const [p, ...rest] = h.split(/(?=[#?])/)
       const clean = cleanSitePath(p)
-      const known = routeSet.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
+      const known = routeSet.has(clean) || appPages.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
       if (!known) errors.push(`${src}: dead link ${href} → ${clean}`)
       const hash = rest.find((r) => r.startsWith('#'))
       if (hash && hash.length > 1 && routeSet.has(clean)) anchorLinks.push({ from: src, route: clean.slice(1), id: safeDecode(hash.slice(1)) })
@@ -325,7 +329,12 @@ function homeMarkdown(): string {
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
   lines.push('', '## Up and running', '')
-  for (const s of h.setups) lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '', ...note(s.note))
+  for (const s of h.setups) {
+    lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '')
+    // Each other way to install, with the same steps around it.
+    for (const m of (s.methods ?? []).filter((x: any) => x.name !== (s.open ?? s.methods?.[0]?.name))) lines.push(`${s.name} with ${m.name}:`, '', '```console', ...s.lines.map((l: string, i: number) => (i === (s.at ?? 0) ? m.line : l)), '```', '')
+    lines.push(...note(s.note))
+  }
   lines.push(...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
@@ -404,7 +413,25 @@ async function stargazers(): Promise<number | null> {
   }
 }
 const stars = await stargazers()
-writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home }, null, 1))
+// GitHub Discussions threads for /community's cards and their own pages, /community/<number> (a snapshot is old docs: none).
+// Each opening post goes through the same sanitizing renderer as the docs; its images become links (same-origin images only).
+const fetched = snapshot ? null : await recentDiscussions(community.repo, community.categories)
+rmSync(path.join(out, 'discussions'), { recursive: true, force: true })
+let threads: Record<string, DiscussionSummary[]> | null = null
+if (fetched) {
+  threads = {}
+  mkdirSync(path.join(out, 'discussions'), { recursive: true })
+  for (const [category, list] of Object.entries(fetched)) {
+    threads[category] = list.map(({ body: _body, ...summary }) => summary)
+    for (const { body, ...summary } of list) {
+      const md = imagesToLinks(body)
+      const description = plainText(firstParagraph(md)).replace(/\s+/g, ' ').trim().slice(0, 300)
+      const tree = await toHast(md)
+      writeFileSync(path.join(out, 'discussions', `${summary.number}.json`), JSON.stringify({ meta: { ...summary, category, description }, tree: JSON.parse(hastJSON(tree)) }))
+    }
+  }
+}
+writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { threads } }, null, 1))
 
 for (const [from, to] of assetsCopied) {
   mkdirSync(path.dirname(to), { recursive: true })

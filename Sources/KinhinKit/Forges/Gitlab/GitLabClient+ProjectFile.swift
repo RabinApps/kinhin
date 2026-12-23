@@ -10,6 +10,11 @@ extension GitLabClient {
         return nil
     }
 
+    /// Any file of `repository` at `ref`, for the repo inspection; nil when the file is absent.
+    public func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data? {
+        try await projectFile(repository: repository, ref: ref, path: path)
+    }
+
     private func projectFile(repository: String, ref: String?, path filePath: String) async throws -> Data? {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")

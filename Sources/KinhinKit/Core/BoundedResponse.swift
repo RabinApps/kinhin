@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -28,7 +29,7 @@ extension URLSession {
     func boundedData(for request: URLRequest, maxBytes: Int) async throws -> (Data, URLResponse) {
         #if canImport(FoundationNetworking)
             // FoundationNetworking has no streaming `bytes(for:)`: the cap applies after the read there.
-            let (data, response) = try await self.data(for: request)
+            let (data, response) = try await cancellableData(for: request)
             guard data.count <= maxBytes else { throw ResponseTooLarge(limit: maxBytes) }
             return (data, response)
         #else
@@ -53,3 +54,61 @@ extension URLSession {
         #endif
     }
 }
+
+#if canImport(FoundationNetworking)
+    extension URLSession {
+        /// `data(for:)` without its deadlock on Linux. There, cancelling the caller's task cancels the transfer while
+        /// Swift still holds that task's lock, and the cancel waits for the session's queue; if that queue is just then
+        /// finishing the same request, it waits for the lock to resume the caller, and both wait for good. Here the
+        /// cancel is sent from another queue, once the lock is released, and the answer comes through a completion
+        /// handler. The session's delegate, the redirect guard, still applies.
+        fileprivate func cancellableData(for request: URLRequest) async throws -> (Data, URLResponse) {
+            let transfer = Transfer()
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let task = dataTask(with: request) { data, response, error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                        } else if let response {
+                            continuation.resume(returning: (data ?? Data(), response))
+                        } else {
+                            continuation.resume(throwing: URLError(.badServerResponse))
+                        }
+                    }
+                    transfer.start(task)
+                }
+            } onCancel: {
+                transfer.cancel()
+            }
+        }
+    }
+
+    /// One transfer and whether its caller was cancelled, which can happen before the transfer exists.
+    private final class Transfer: Sendable {
+        private let state = Mutex<(task: URLSessionDataTask?, cancelled: Bool)>((nil, false))
+
+        func start(_ task: URLSessionDataTask) {
+            let cancelled = state.withLock { state in
+                state.task = task
+                return state.cancelled
+            }
+            // Started even when cancelled already: a cancelled task still calls its completion handler, which ends
+            // the wait, and one never started would not.
+            task.resume()
+            if cancelled { Self.cancel(task) }
+        }
+
+        func cancel() {
+            let task = state.withLock { state in
+                state.cancelled = true
+                return state.task
+            }
+            if let task { Self.cancel(task) }
+        }
+
+        private static func cancel(_ task: URLSessionDataTask) {
+            // Not as a lock: `cancel()` blocks on the session's queue, so it runs on a plain thread, off Swift's own.
+            DispatchQueue.global().async { task.cancel() }  // rules-lint: allow legacy-sync
+        }
+    }
+#endif
