@@ -15,11 +15,15 @@
 | Swift after cutover | A thin macOS helper only: Keychain, sandbox checks, service registration | 2026-12-18 |
 | Migration style | Strangler: Rust and Swift share the RPC and on-disk state; no big-bang rewrite | 2026-12-18 |
 | Hosts | macOS, Linux and Windows | 2026-12-18 |
+| Windows runtimes | Docker and host mode now; Windows VMs later | 2026-12-23 |
+| Tests | 100% coverage of the new code; e2e for happy and unhappy paths ([test strategy](test-strategy.md)) | 2026-12-23 |
 
 **Out of scope for this plan:**
 
 - Windows guests on Apple Silicon ([windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md)). It becomes a Rust runtime provider after
   gate G5. Nothing is built for it in Swift, and the Rust `Runtime` trait must not make it hard.
+- Windows VMs on a Windows host (Hyper-V or a WSL2 provider). Windows ships with Docker and host mode ([14](14-windows-host.md)); VMs get their own
+  sub-plan later, behind the same `Runtime` trait.
 - New product features. Behavior is frozen during a port; features land in Rust once the slice that owns them has cut over.
 - Changes to the shell bootstrap scripts, the Go guest firewall, skills, templates, examples and the launch video pipeline, other than rebuilding
   against the new binaries.
@@ -31,6 +35,7 @@
 3. **State is compatible both ways** until cutover: a fleet started by Swift can be adopted by Rust and the reverse, with no migration step.
 4. **The helper API stays tiny.** Only Keychain, sandbox probes and service registration cross it ([09](09-macos-helper.md)).
 5. **A slice ships with its tests.** Code is not ported without the Swift tests for it, or a recorded equivalent ([appendix-test-migration.md](appendix-test-migration.md)).
+   New Rust and Dart code has 100% coverage from its first PR, and each slice adds its happy and unhappy e2e cases ([test-strategy.md](test-strategy.md)).
 6. **Swift is bug-fix-only** for a slice once that slice reaches shadow mode.
 7. **Every step is one PR** and has an exit criterion a reviewer can run.
 8. **Docs move with code.** A slice is not done until its docs, `docs-sync` source and skills are updated.
@@ -117,13 +122,15 @@ Critical path: 01, 02, 03, 04 or 05, 06, 08, 12. The Flutter app (10) and the he
 | Gate | Owner doc | Exit criteria (all measurable) |
 |---|---|---|
 | G0 Contracts frozen | [01](01-contracts.md) | RPC wire spec, config JSON Schema and on-disk formats are in `docs/` and versioned; `scripts/golden` covers every CLI command; the app has zero in-process `FleetEngine` uses; contract tests run against the Swift daemon |
-| G1 Harness ready | [02](02-workspace-harness.md) | Cargo workspace builds and tests on macOS, Linux and Windows CI; codegen emits Rust and Dart from `kinhin-schema`; the contract runner passes against the Swift daemon; the trace recorder produces traces from a live fleet; core language confirmed |
-| G2 Engine parity | [06](06-fleet-engine.md) | Rust engine in shadow mode shows zero decision diffs over 7 days of traces; fixture suites for forges and runtimes green on three OSes; a Swift-started fleet is adopted by Rust and the reverse with no state migration; acting mode runs a real fleet for 7 days with no regressions in the e2e suite |
+| G1 Harness ready | [02](02-workspace-harness.md) | Cargo workspace builds and tests on macOS, Linux and Windows CI; codegen emits Rust and Dart from `kinhin-schema`; the 100% coverage gate fails a PR that misses a line, on all three OSes; the contract runner passes against the Swift daemon; the trace recorder produces traces from a live fleet; core language confirmed |
+| G2 Engine parity | [06](06-fleet-engine.md) | Rust engine in shadow mode shows zero decision diffs over 7 days of traces; fixture suites for forges and runtimes green on three OSes; a Swift-started fleet is adopted by Rust and the reverse with no state migration; acting mode runs a real fleet for 7 days with no regressions in the e2e suite; the macOS e2e matrix passes, happy and unhappy |
 | G3 CLI parity | [08](08-cli.md) | `scripts/golden` diff is empty; every command in `kinhin --help` exists with the same flags and exit codes; `scripts/e2e.sh` green with the Rust CLI |
-| G4 App parity | [10](10-flutter-app.md) | Every page and dialog in `design/kinhin-flutter.fig` is implemented; golden screenshot tests match `design/exports/flutter/` within tolerance; l10n and RTL checks pass; macOS beta runs beside SwiftUI |
+| G4 App parity | [10](10-flutter-app.md) | Every page and dialog in `design/kinhin-flutter.fig` is implemented; golden screenshot tests match `design/exports/flutter/` within tolerance; l10n and RTL checks pass; app e2e passes on macOS, happy and unhappy; macOS beta runs beside SwiftUI |
 | G5 Cutover | [12](12-cutover-removal.md) | Rust daemon, Rust CLI and Flutter app are the default on macOS; features sub-plan complete; packaging produces signed, notarized artifacts; Swift engine, CLI and SwiftUI deleted in a separate commit after one full release cycle on the new default |
-| G6 Linux host | [13](13-linux-host.md) | Linux fleet runs jobs on at least one non-Apple provider; deb and rpm install, upgrade and uninstall cleanly; Flutter runs on Linux |
-| G7 Windows host | [14](14-windows-host.md) | Windows fleet runs jobs on at least one provider; MSI installs and upgrades cleanly; Flutter runs on Windows |
+| G6 Linux host | [13](13-linux-host.md) | Linux fleet runs jobs on at least one non-Apple provider; the Linux e2e matrix passes, happy and unhappy; deb and rpm install, upgrade and uninstall cleanly; Flutter runs on Linux |
+| G7 Windows host | [14](14-windows-host.md) | Windows fleet runs jobs in Docker and in host mode; the Windows e2e matrix passes, happy and unhappy; MSI installs and upgrades cleanly; Flutter runs on Windows |
+
+G1 to G7 also need the 100% coverage gate green on every OS the gate covers ([test-strategy.md](test-strategy.md#coverage-100)).
 
 A gate is passed when its owner doc's Definition of done is fully checked and its criteria above are shown in CI or a recorded run, not by assertion.
 
@@ -145,6 +152,8 @@ A gate is passed when its owner doc's Definition of done is fully checked and it
 | Helper boundary grows | Fixed method list, versioned, reviewed in each PR that touches it | [09](09-macos-helper.md) |
 | Flutter menu bar and native feel on macOS | Prototype the tray in 10 step 1; keep a small native status item if it falls short | [10](10-flutter-app.md) |
 | Signing, notarization and updater assume Swift binaries | Budgeted as its own sub-plan, run in parallel from G1 | [11](11-packaging-release.md) |
+| 100% coverage is met with tests that assert nothing | Error paths assert message and state; reviewers reject coverage-only tests; the exclusion list is reviewed | [test strategy](test-strategy.md) |
+| Windows e2e needs a machine that runs Linux containers | Settled in 14 step 1; a self-hosted Windows machine if hosted runners cannot | [14](14-windows-host.md) |
 | Credential storage differs per OS | `CredentialStore` trait with per-OS backends and a shared conformance suite | [03](03-core-config-state.md) |
 | Schedule risk from the size (121k lines) | Critical path is explicit; non-engine features follow cutover order | this README |
 
@@ -156,7 +165,8 @@ shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([
 1. Every `NN-*.md` follows this template, in this order: **Header** (Phase, Status, Blocked-by, Blocks, Gate, Primary sources with line counts,
    Destination); **Goal** and **Non-goals**; **Keep / replace**; **Interfaces and contracts**; **Work breakdown**; **Test migration**; **Shadow, cutover
    and rollback**; **Risks**; **Definition of done** and **Open questions**.
-2. A work-breakdown step names its deliverable, its exit criterion and the test that proves it, and is small enough to be one PR.
+2. A work-breakdown step names its deliverable, its exit criterion and the test that proves it, and is small enough to be one PR. The coverage and
+   e2e rules in [test-strategy.md](test-strategy.md) apply to every step without being repeated in it.
 3. Only this README defines order, dependencies and gates. A sub-plan may state its own header values but must match the index in section 5.
 4. A sub-plan changes through a PR that also updates its Status here.
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.

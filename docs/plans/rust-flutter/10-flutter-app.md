@@ -31,10 +31,10 @@ RPC client generated from `kinhin-schema`; the app never links the engine. UI fo
 5. Pages: Runtimes, Accounts, Toolchains, Isolation, Diagnostics (six tabs), Settings. Exit: match exports. Test: goldens.
 6. Setup wizard, every sheet and dialog, alerts, menu states. Exit: match exports. Test: goldens.
 7. Localization (ARB, German), RTL mirroring, accessibility (labels, focus order, contrast). Exit: l10n lint and a11y checks pass. Test: golden RTL and German frames, `flutter test`.
-8. macOS beta beside SwiftUI, then Linux and Windows builds. Exit: G4 criteria. Test: smoke run on each OS.
+8. macOS beta beside SwiftUI, then Linux and Windows builds. Exit: G4 criteria. Test: `integration_test` on each OS against a real daemon, with the app cases in [test-strategy.md](test-strategy.md).
 
 ## Test migration
-`KinhinAppTests` state and presenter tests ported to Dart; AppKit-specific tests dropped. Goldens are new.
+`KinhinAppTests` state and presenter tests ported to Dart; AppKit-specific tests dropped. Goldens and app e2e are new. Dart code is at 100% line coverage from the first page.
 
 ## Shadow, cutover and rollback
 Starts against the Swift daemon (RPC compatible), so it ships independently of the engine. SwiftUI remains the default until G5. Rollback: keep shipping SwiftUI.
@@ -50,5 +50,6 @@ Starts against the Swift daemon (RPC compatible), so it ships independently of t
 - [ ] Every frame in `kinhin-flutter.fig` has an implemented screen with a passing golden.
 - [ ] English, German and RTL checks pass.
 - [ ] Runs on macOS, Linux and Windows.
+- [ ] App e2e passes on each OS, happy and unhappy.
 
 **Open questions:** State management library; tray plugin choice.

@@ -1,35 +1,40 @@
 # 14 Windows host
 
 > **Phase:** P8 · **Status:** Not started · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
-> **Primary sources:** none in Swift (new platform); [windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md) is separate and out of scope
-> **Destination:** `kinhin-runtimes` providers, `kinhin-daemon` service and named-pipe RPC, MSI
+> **Primary sources:** none in Swift for the platform; `Runtimes/HostRuntime/` (per-forge host agents) and `Runtimes/Docker*` for the behavior; [windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md) is separate and out of scope
+> **Destination:** `kinhin-runtimes` providers (`::docker`, `::host`), `kinhin-daemon` service and named-pipe RPC, MSI
 
 ## Goal
-Run the fleet on a Windows host with at least one provider and ship Flutter on Windows.
+Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the Flutter app, daemon and CLI on Windows.
 
-**Non-goals:** Windows guests on Apple Silicon (a later Rust provider, built after G5).
+**Non-goals:** any Windows VM provider for now (Hyper-V, a WSL2 provider, Windows guests on Apple Silicon). VMs are a later sub-plan behind the same `Runtime` trait.
 
 ## Keep / replace
 | Item | Fate |
 |---|---|
-| Docker provider with Windows or Linux containers | Reused |
-| New: Hyper-V or WSL2 provider | Added behind the `Runtime` trait |
+| Docker provider (from [05](05-runtimes-images.md)) | Reused, running Linux containers through Docker Desktop |
+| Host provider (from [05](05-runtimes-images.md)) | Extended: Windows runner agents, process tree and paths |
 | Credential backend: Credential Manager | From [03](03-core-config-state.md) |
 | Windows service and named-pipe RPC | New in `kinhin-daemon` |
 
 ## Interfaces and contracts
-RPC identical, transport is a named pipe with ACLs equal to the Unix socket's `0600` rule; config paths under `%LOCALAPPDATA%`.
+- RPC is identical. The transport is a named pipe whose ACL equals the Unix socket's `0600` rule. Config lives under `%LOCALAPPDATA%`.
+- Host mode keeps today's rules: opt-in per route, `consent: true`, repo-scoped accounts, never a default or a fallback, refused under `isolation: strict`.
+- Docker on Windows means Linux containers first. WSL2 is only what Docker Desktop runs on, not a kinhin provider.
+- A config that asks for a runtime Windows does not have (`tart`, `container`) is refused with a message that names the ones it has.
 
 ## Work breakdown
-1. Support matrix (Windows 10, 11, Server) and CI images. Exit: documented, CI on one client and one server. Test: CI.
-2. Named-pipe RPC and Windows service. Exit: contract suite green on Windows. Test: contract suite.
-3. Process and path handling differences (shell, signals, file locking). Exit: core parity suites green. Test: `kinhin-core` suite on Windows.
-4. Docker-backed fleet on Windows. Exit: jobs run. Test: Windows e2e.
-5. Hyper-V or WSL2 provider: spike then implement. Exit: conformance green. Test: provider conformance suite.
-6. MSI, winget and the Flutter Windows app. Exit: clean install and upgrade; app runs. Test: packaging smoke tests.
+1. Support matrix (Windows 10, 11, Server; x64, arm64; Docker Desktop versions; which forges ship a Windows runner) and CI machines, including one that can run Linux containers. Exit: documented, CI on one client and one server. Test: CI.
+2. Named-pipe RPC and Windows service. Exit: contract suite green on Windows; another user is refused on the pipe. Test: contract suite.
+3. Process and path handling differences (shell, signals, file locking, long paths). Exit: core parity suites green. Test: `kinhin-core` suite on Windows.
+4. Docker-backed fleet on Windows. Exit: provider conformance green and jobs run for every forge that Docker serves on Linux. Test: conformance suite, Windows Docker e2e.
+5. Host agents: install and verify each forge's Windows runner by SHA-256, register, run one job, scrub the work folder. Exit: a job runs per supported forge. Test: Windows host e2e per forge.
+6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children.
+7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
+8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
 
 ## Test migration
-Windows variants of the contract, conformance and packaging suites are new.
+Windows variants of the contract, conformance and packaging suites are new. Coverage and the happy and unhappy e2e cases follow [test-strategy.md](test-strategy.md); the Windows columns there are this plan's.
 
 ## Shadow, cutover and rollback
 New platform; beta first. Rollback is not shipping.
@@ -37,11 +42,14 @@ New platform; beta first. Rollback is not shipping.
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Licensing and image availability for Windows guests | Scope to runners on the host and containers first |
+| Hosted Windows CI runners may be unable to run Linux containers | Settle it in step 1; plan for a self-hosted Windows machine with Docker Desktop |
+| Host jobs have no isolation and the machine is not reset | Same consent and scoping rules as on macOS; Job Objects end leftovers; documented in the Windows guide |
+| A forge has no Windows runner | Step 1 lists it; host mode refuses that forge with a clear message |
 | Antivirus and SmartScreen friction | Signing plan from [11](11-packaging-release.md) |
 
 ## Definition of done
 - [ ] G7 criteria in [README.md](README.md#7-gates) shown in CI.
-- [ ] Docs for Windows hosts written.
+- [ ] Every Windows cell of the e2e matrix in [test-strategy.md](test-strategy.md) passes, happy and unhappy.
+- [ ] Docs for Windows hosts written, with host mode's lack of isolation stated.
 
-**Open questions:** Hyper-V versus WSL2 first; whether Windows guests on Windows hosts are in G7.
+**Open questions:** Windows containers (Windows Server images) after Linux containers; Docker Engine without Docker Desktop; whether the daemon runs as a service account or as the signed-in user, which decides what host jobs and Docker Desktop can reach.

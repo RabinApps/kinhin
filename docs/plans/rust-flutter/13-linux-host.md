@@ -42,6 +42,7 @@ New platform: no shadowing. Ship as beta; rollback is not shipping the packages.
 
 ## Definition of done
 - [ ] G6 criteria in [README.md](README.md#7-gates) shown in CI.
+- [ ] Every Linux cell of the e2e matrix in [test-strategy.md](test-strategy.md) passes, happy and unhappy.
 - [ ] Docs for Linux hosts updated.
 
-**Open questions:** KVM versus Firecracker first; Podman support.
+**Open questions:** KVM versus Firecracker first; Podman support; whether host mode, which Windows gets in [14](14-windows-host.md), also comes to Linux (today a Linux host runs CI jobs in Docker only).

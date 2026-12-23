@@ -26,7 +26,9 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 4. Add the trace recorder to the Swift engine (opt-in `KINHIN_TRACE_DIR`), recording inputs (forge demand, runtime states, config) and decisions per reconcile tick. Exit: a live fleet writes replayable traces. Test: replay on the Swift side reproduces decisions.
 5. Add `kinhin-testkit` fakes mirroring `Tests/KinhinTestSupport/`. Exit: fakes cover the `Runtime` and forge transports. Test: unit tests.
 6. Wire `scripts/check.sh --rust` and `--flutter`; add `cargo clippy -D warnings`, `cargo fmt --check`, `flutter analyze`. Exit: CI green. Test: CI.
-7. Confirm the core language (Rust or Go) with a one-week spike: a fake `Runtime` provider and a Windows named-pipe RPC server. Exit: decision recorded in the README. Test: spike demo.
+7. Add the coverage gate from [test-strategy.md](test-strategy.md#coverage-100): `cargo llvm-cov` and the Dart lcov check at 100%, with the reviewed exclusion list. Exit: a PR with an untested line fails on each OS. Test: a script test with a covered and an uncovered fixture.
+8. Point `Tests/E2E` at any engine and host: the binary under test, the OS and the runtime are inputs, and the unhappy cases are one shared list. Exit: the suite runs against the Swift daemon and reports each missing cell. Test: quick tier on three OSes.
+9. Confirm the core language (Rust or Go) with a one-week spike: a fake `Runtime` provider and a Windows named-pipe RPC server. Exit: decision recorded in the README. Test: spike demo.
 
 ## Test migration
 Nothing ports yet. `KinhinTestSupport` fakes are catalogued in the testkit README.
@@ -37,12 +39,13 @@ CI only. Rollback is deleting the workspace.
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Windows CI flakiness | Pin toolchain versions; start with build-only on Windows and add tests per slice |
+| Windows CI flakiness | Pin toolchain versions; tests and the coverage gate run on Windows from the first crate, so gaps show at once |
 | Codegen friction between serde and Dart | Prove a round trip in step 2 before more types are added |
 
 ## Definition of done
 - [ ] Workspace builds and tests on all three OSes.
 - [ ] Codegen, contract runner, trace recorder and testkit exist.
+- [ ] The 100% coverage gate and the engine-neutral e2e suite run in CI.
 - [ ] Language decision recorded.
 - [ ] G1 criteria shown in CI.
 

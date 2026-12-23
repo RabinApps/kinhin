@@ -7,7 +7,7 @@
 ## Goal
 Port the `Runtime` abstraction, the four existing providers and image preparation so Rust provisions, watches and tears down instances exactly as Swift does.
 
-**Non-goals:** new providers (Linux KVM in [13](13-linux-host.md), Windows in [14](14-windows-host.md), Windows guests on Apple Silicon later).
+**Non-goals:** new providers (Linux KVM in [13](13-linux-host.md), Windows VMs and Windows guests on Apple Silicon later). Docker and host must not assume macOS: [14](14-windows-host.md) extends both to Windows.
 
 ## Keep / replace
 | Swift | Fate | Destination |
@@ -48,7 +48,7 @@ Rust lists and reads runtime state in shadow ([06](06-fleet-engine.md)) and comp
 
 ## Definition of done
 - [ ] Conformance suite green for all four providers where the OS allows.
-- [ ] e2e green with `KINHIN_ENGINE=rust` for each runtime.
+- [ ] e2e green with `KINHIN_ENGINE=rust` for each runtime, happy and unhappy ([test-strategy.md](test-strategy.md)).
 - [ ] Adoption both ways tested.
 
 **Open questions:** Whether `FoundationModels`-based healing needs any runtime hooks (see [07](07-features.md)).
