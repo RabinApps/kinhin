@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { latestPostRoute, manifest } from './support/site'
+import { stubTurnstile } from './support/turnstile'
 
 const firstThread = Object.values(manifest.community?.threads ?? {}).flat()[0] as { number: number } | undefined
 
@@ -82,33 +83,58 @@ test.describe('security headers', () => {
   })
 })
 
-test.describe('giscus (GitHub Discussions) and SupDesk', () => {
-  // Every page may load SupDesk's script and iframe (the chat, on click; the contact form, on /contact). Only /community, its
-  // thread pages and blog posts may also load giscus.app's script, stylesheet and iframe. Nothing else, and no fetches.
-  const SUPDESK = 'https://kinhin.supdesk.app'
-  const expectOrigins = (h: Record<string, string>, where: string, giscus: boolean) => {
+test.describe('giscus (GitHub Discussions) and Turnstile', () => {
+  // Only /community, its thread pages and blog posts may load giscus.app's script, stylesheet and iframe, and only /contact
+  // may load Cloudflare Turnstile's script and iframe. Every other page allows no other origin, and no page allows fetches.
+  const expectOrigins = (h: Record<string, string>, where: string, other: '' | 'https://giscus.app' | 'https://challenges.cloudflare.com') => {
     const csp = h['content-security-policy'] ?? ''
-    const others = giscus ? `https://giscus.app ${SUPDESK}` : SUPDESK
-    expect(csp, where).toContain(`script-src 'self' 'unsafe-inline' ${others}`)
-    expect(csp, where).toContain(`frame-src ${others}`)
-    expect(csp, where).toMatch(giscus ? /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/ : /style-src 'self' 'unsafe-inline'(;|$)/)
+    // Exact directive, so no RegExp is built from the origin (its dots would match any character).
+    const script = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src '))
+    expect(script, where).toBe(`script-src 'self' 'unsafe-inline'${other ? ' ' + other : ''}`)
+    if (other) expect(csp, where).toContain(`frame-src ${other}`)
+    else expect(csp, where).not.toContain('frame-src')
+    expect(csp, where).toMatch(other === 'https://giscus.app' ? /style-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/ : /style-src 'self' 'unsafe-inline'(;|$)/)
     expect(csp, `${where}: no third-party fetches`).toMatch(/connect-src 'self'(;|$)/)
     expect(csp, `${where}: images are same-origin only`).toMatch(/img-src 'self' data:(;|$)/)
-    expect(csp.replaceAll('https://giscus.app', '').replaceAll(SUPDESK, ''), `${where}: no other origin`).not.toMatch(/https?:/)
+    expect(other ? csp.replaceAll(other, '') : csp, `${where}: no other origin`).not.toMatch(/https?:/)
   }
-  const giscusPages = ['/community', `/${latestPostRoute}`, ...(firstThread ? [`/community/${firstThread.number}`] : [])]
+  const giscusPages = ['/community', '/community/new', `/${latestPostRoute}`, ...(firstThread ? [`/community/${firstThread.number}`] : [])]
   for (const path of giscusPages) {
-    test(`${path} allows giscus.app and SupDesk, nothing else`, async ({ request }) => {
+    test(`${path} allows giscus.app, nothing else`, async ({ request }) => {
       const h = (await request.get(path)).headers()
-      expectOrigins(h, path, true)
+      expectOrigins(h, path, 'https://giscus.app')
       expect(h['x-frame-options'], path).toBe('DENY')
     })
   }
-  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands', '/contact']) {
-    test(`${path} allows SupDesk only`, async ({ request }) => {
-      expectOrigins((await request.get(path)).headers(), path, false)
+  test('/contact allows Turnstile, nothing else', async ({ request }) => {
+    expectOrigins((await request.get('/contact')).headers(), '/contact', 'https://challenges.cloudflare.com')
+  })
+  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands', '/community/q-a']) {
+    test(`${path} allows no other origin`, async ({ request }) => {
+      expectOrigins((await request.get(path)).headers(), path, '')
     })
   }
+})
+
+// The caching table in src/lib/cache.ts, as the Worker and the assets layer actually answer.
+test.describe('caching', () => {
+  test('pages revalidate on every visit (no year-long s-maxage)', async ({ request }) => {
+    for (const path of ['/', '/guide/quick-start', '/community', '/community/q-a', '/community/new', ...(firstThread ? [`/community/${firstThread.number}`] : [])]) {
+      expect((await request.get(path)).headers()['cache-control'], path).toBe('public, max-age=0, must-revalidate')
+    }
+  })
+  test('the API is never stored', async ({ request }) => {
+    for (const path of ['/api/me', '/api/nope']) expect((await request.get(path)).headers()['cache-control'], path).toBe('no-store')
+    const login = await request.get('/api/auth/login', { maxRedirects: 0 })
+    expect(login.headers()['cache-control']).toBe('no-store')
+  })
+  test('hashed build files are immutable, other files cached an hour, the markdown copies as before', async ({ page, request }) => {
+    await page.goto('/')
+    const js = await page.evaluate(() => (document.querySelector('script[src^="/_next/static/"]') as HTMLScriptElement).getAttribute('src')!)
+    expect((await request.get(js)).headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+    expect((await request.get('/og.png')).headers()['cache-control']).toBe('public, max-age=3600')
+    expect((await request.get('/guide/quick-start.md')).headers()['cache-control']).toBe('public, max-age=300, s-maxage=3600')
+  })
 })
 
 test.describe('privacy', () => {
@@ -167,45 +193,24 @@ test.describe('privacy', () => {
     expect(foreign).toEqual([])
   })
 
-  // kinhin.supdesk.app is stubbed like giscus.app: chat.js's stand-in adds a launcher like the real one, which the Chat button
-  // clicks to open the chat.
-  const stubSupDesk = async (page: import('@playwright/test').Page) => {
-    const hits: string[] = []
-    await page.route('https://kinhin.supdesk.app/**', (r) => {
-      hits.push(r.request().url())
-      const body = r.request().url().endsWith('/chat.js')
-        ? `const b=document.createElement('button');b.setAttribute('data-supdesk-chat-widget','launcher');b.textContent='SupDesk chat';b.onclick=()=>b.setAttribute('aria-expanded','true');document.body.appendChild(b)`
-        : ''
-      return r.fulfill({ status: 200, contentType: 'text/javascript', body })
-    })
-    return hits
-  }
-
-  test('the Chat button loads SupDesk only when clicked, and opens it', async ({ page, baseURL }) => {
-    const hits = await stubSupDesk(page)
+  test('/contact requests nothing from other origins except Turnstile', async ({ page, baseURL }) => {
+    const hits = await stubTurnstile(page)
     const foreign: string[] = []
     page.on('request', (r) => {
-      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://kinhin.supdesk.app/')) foreign.push(r.url())
-    })
-    await page.goto('/guide/quick-start')
-    await page.waitForLoadState('networkidle')
-    expect(hits).toEqual([])
-    await page.getByRole('button', { name: 'Chat with kinhin' }).click()
-    await expect(page.locator('[data-supdesk-chat-widget="launcher"]')).toHaveAttribute('aria-expanded', 'true')
-    expect(hits[0]).toBe('https://kinhin.supdesk.app/chat.js')
-    await expect(page.getByRole('button', { name: 'Chat with kinhin' })).toBeHidden()
-    expect(foreign).toEqual([])
-  })
-
-  test('/contact requests nothing from other origins except SupDesk', async ({ page, baseURL }) => {
-    const hits = await stubSupDesk(page)
-    const foreign: string[] = []
-    page.on('request', (r) => {
-      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://kinhin.supdesk.app/')) foreign.push(r.url())
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://challenges.cloudflare.com/')) foreign.push(r.url())
     })
     await page.goto('/contact')
     await page.waitForLoadState('networkidle')
-    expect(hits).toContain('https://kinhin.supdesk.app/embed.js')
+    expect(hits).toContain('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit')
     expect(foreign).toEqual([])
+  })
+
+  test('no page has a Chat button or loads SupDesk', async ({ page }) => {
+    const supdesk: string[] = []
+    page.on('request', (r) => { if (r.url().includes('supdesk.app')) supdesk.push(r.url()) })
+    await page.goto('/guide/quick-start')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('button', { name: /chat/i })).toHaveCount(0)
+    expect(supdesk).toEqual([])
   })
 })

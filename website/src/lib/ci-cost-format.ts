@@ -15,3 +15,12 @@ export const pct = (v: number): string => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}
 export const mins = (v: number): string => (v < 1 ? `${Math.round(v * 60)} s` : `${v.toFixed(1)} min`)
 
 export const plural = (n: number, one: string, many: string): string => `${int(n)} ${n === 1 ? one : many}`
+
+export function dateLabel(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+}

@@ -1,9 +1,12 @@
 # Quick start
 
-Kinhin turns your Apple Silicon Mac into an autoscaling fleet of ephemeral self-hosted CI
+Kinhin turns your Apple Silicon Mac or Linux machine into an autoscaling fleet of ephemeral self-hosted CI
 runners. This page gets you from zero to a working fleet. New here? Read [why kinhin exists](/guide/why-kinhin).
 
 ## Requirements
+
+On **Linux** (arm64 or x86_64, glibc 2.35+) you need Docker and the command line tool only; skip Tart and Softnet below
+and see [Linux](/guide/install#linux). The rest of this list is for a **Mac**.
 
 - Apple Silicon Mac (arm64). Which macOS version each feature needs is in the [macOS requirements table](/guide/install#macos-requirements); the default settings, with Tart VMs, need macOS 26 or newer.
 - [Tart](https://tart.run) — macOS runner VMs. `kinhin setup repair tart` installs it (or the setup
@@ -23,11 +26,29 @@ Sizing the fleet — CPU, memory, and storage recommendations — is covered in
 
 ## Install (one line)
 
+::::::platform-tabs
+:::platform{which=script label="Script"}
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
 ```
+:::
+:::platform{which=homebrew label="Homebrew"}
+```bash
+brew install --cask rabinapps/tap/kinhin
+```
 
-Pinned version, or from a local DMG (air-gapped machines):
+The cask installs the app and the CLI. For the command line alone, or on Linux, use `brew install rabinapps/tap/kinhin-cli`.
+:::
+:::platform{which=npx label="npx"}
+```bash
+npx kinhin
+```
+
+On Linux and WSL there is no app, so add `--cli-only`: `npx kinhin --cli-only`. You can also install the command line with `npm i -g @kinhin/cli`.
+:::
+::::::
+
+Script install: pinned version, or from a local DMG (air-gapped machines):
 
 ```bash
 curl -fsSL ... | bash -s -- v0.1.0
@@ -39,9 +60,9 @@ to /Applications, and symlinks the `kinhin` CLI into your bin dir. Release artif
 Developer ID signed and notarized, so the app launches with **no Gatekeeper prompts** — the
 Open-Anyway dance only applies to old releases or locally built copies.
 
-::: tip Other ways to install
-Since v0.0.1-beta-10, kinhin also installs with `npx` or Homebrew, or as the command line alone, and updates itself with
-`kinhin update`. See [Ways to install](/guide/install#ways-to-install).
+::: tip Updating
+Since v0.0.1-beta-10, kinhin updates itself with `kinhin update`, whichever way you installed it. See
+[Ways to install](/guide/install#ways-to-install) for what each route updates by.
 :::
 
 ## Pick your forge

@@ -73,3 +73,9 @@ test('the assets layer leaves platform paths to the Worker in every environment'
   assert.equal(lists.length, 3)
   for (const list of lists) assert.ok(list.includes('/cdn-cgi/*'), JSON.stringify(list))
 })
+
+test('community pages: the index, threads, categories and the new-thread form have no markdown copy', async () => {
+  const { isCommunityPage } = await import('./route.ts')
+  for (const p of ['/community', '/community/', '/community/300', '/community/q-a', '/community/show-and-tell', '/community/new']) assert.equal(isCommunityPage(p), true, p)
+  for (const p of ['/communityx', '/community/3/x', '/community/Q-A', '/guide/community', '/community/a.b']) assert.equal(isCommunityPage(p), false, p)
+})
