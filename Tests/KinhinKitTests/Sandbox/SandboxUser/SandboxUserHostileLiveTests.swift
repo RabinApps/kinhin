@@ -41,10 +41,10 @@ final class SandboxUserHostileLiveTests: XCTestCase {
             for await chunk in execution.output { output += chunk }
             code = try await execution.wait()
         } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("ATTACK-RAN"), output)
         return output
@@ -352,11 +352,11 @@ final class SandboxUserHostileLiveTests: XCTestCase {
                 """)
         } catch {
             await victim.cancel()
-            await victim.destroy()
+            try await victim.destroy()
             throw error
         }
         await victim.cancel()
-        await victim.destroy()
+        try await victim.destroy()
         print(output)
 
         let controlLine = output.split(separator: "\n").first { $0.hasPrefix("control-search=") }

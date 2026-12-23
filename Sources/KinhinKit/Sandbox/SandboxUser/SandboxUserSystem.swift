@@ -56,6 +56,8 @@ public protocol SandboxUserSystem: Sendable {
 /// `commands`, so the two cannot differ.
 public enum SandboxInstallStep: Sendable, Equatable {
     case directory(path: String, owner: UInt32, group: UInt32, mode: UInt16)
+    /// An empty root-only file made only if nothing is at `path` (`O_EXCL`), so two callers cannot both take it.
+    case claim(path: String)
     /// Written beside the target and renamed over it.
     case file(path: String, contents: String, owner: UInt32, group: UInt32, mode: UInt16)
     /// As `file` (root, 0440), checked with `visudo -cf` before it is put in place.
@@ -111,7 +113,7 @@ public enum SandboxInstallStep: Sendable, Equatable {
         case .removeTree(let path):
             // `-P`: never through a link. `-x`: never onto another volume.
             return [["/usr/bin/chflags", "-R", "-P", "nouchg,nouappnd", path], ["/bin/rm", "-rf", "-x", path]]
-        case .directory, .file, .sudoers, .removeFile, .removeEmptyDirectory, .copyExecutable, .passwd:
+        case .directory, .claim, .file, .sudoers, .removeFile, .removeEmptyDirectory, .copyExecutable, .passwd:
             return []
         }
     }
@@ -122,6 +124,8 @@ public enum SandboxInstallStep: Sendable, Equatable {
         switch self {
         case .directory(let path, let owner, let group, let mode):
             return "mkdir \(path) (owner \(owner):\(group), mode \(octal(mode)))"
+        case .claim(let path):
+            return "create \(path) (owner 0:0, mode 0600), only if nothing is there"
         case .file(let path, let contents, let owner, let group, let mode):
             return "write \(path) (owner \(owner):\(group), mode \(octal(mode))):\n\(Self.indented(contents))"
         case .sudoers(let path, let contents):

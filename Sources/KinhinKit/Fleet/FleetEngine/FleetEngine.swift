@@ -293,7 +293,7 @@ public final class FleetEngine: Sendable {
         if let docker = config.docker {
             var runtime = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
-                platform: docker.platform, exists: dependencies.dockerCLIExists)
+                platform: docker.platform, sandbox: docker.runtimeSandbox, exists: dependencies.dockerCLIExists)
             runtime.isMacOSHost = isMacOSHost
             runtime.outside = dependencies.outsideRunners
             runtime.servesOutsideSteps = served.contains(.bitbucketDocker)

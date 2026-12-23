@@ -34,7 +34,7 @@ final class TaskRunLeftoversTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         _ = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         return output
     }
 
