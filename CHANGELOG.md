@@ -4,6 +4,21 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- Bitbucket under `strict` on a Linux host: the runner can stay on the host and run each step in a fresh Docker container. Atlassian's runner is in a bubblewrap sandbox with Landlock and a network of its own, and its step folders are on an ext4 disk of `docker.disk_gb` mounted with `fuse2fs`. It is not served yet: it waits for a live run, and only a debug build with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` tries it. `kinhin doctor` lists what the host needs ([Docker steps on a Linux host](docs/forges/bitbucket.md#docker-steps-on-a-linux-host)).
+- `docker.disk_gb` sets the size of the step folders' disk for a Bitbucket runner kept outside its Docker steps.
+
+**Changed**
+
+- **The desktop app no longer runs the fleet in its own process; it always drives the background daemon.** Once setup is complete it installs the daemon (a LaunchAgent) if none is running, so the fleet now starts at every login, and quitting the app no longer stops VMs. The **Start the fleet when kinhin opens** switch is now **Start the fleet at login**, stored as `autostart:` in config.yaml (default `true`; a daemon that crashed still takes back a running fleet). An upgrade with no daemon installed and the old switch off writes `autostart: false`, so it starts no VMs. An app update relaunches at once instead of waiting for jobs. **Uninstall daemon** asks first and stops the fleet. Debug and unbundled builds need `kinhin daemon`. Requeue and Skip are back on the Fleet screen (`status` gains `forges`). See [The background daemon](docs/app.md#the-background-daemon).
+
+**Fixed**
+
+- Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
+
+## v0.0.1-beta-10
+
 **Security**
 
 - A GitLab account whose path is a subgroup no longer gets host runners when a `runtime: host` route exists: any project in the subgroup could have run jobs unisolated on the Mac. Status and `kinhin doctor` name the account; its VM jobs go on. A GitLab job whose origin the server does not state is treated as untrusted, and runtime routes match repositories whatever their case.
@@ -26,8 +41,6 @@
 
 **Added**
 
-- Bitbucket under `strict` on a Linux host: the runner can stay on the host and run each step in a fresh Docker container. Atlassian's runner is in a bubblewrap sandbox with Landlock and a network of its own, and its step folders are on an ext4 disk of `docker.disk_gb` mounted with `fuse2fs`. It is not served yet: it waits for a live run, and only a debug build with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` tries it. `kinhin doctor` lists what the host needs ([Docker steps on a Linux host](docs/forges/bitbucket.md#docker-steps-on-a-linux-host)).
-- `docker.disk_gb` sets the size of the step folders' disk for a Bitbucket runner kept outside its Docker steps.
 - Bitbucket under `strict` also serves steps in fresh Linux Tart VMs and in fresh Apple containers, as it does in macOS Tart VMs: the runner and its credential stay on the Mac, and each step gets a guest of its own, deleted afterwards. Give the Linux image or the container pool a `linux` label and ask for `runs-on: [self.hosted, linux.shell]`; a container pool must not have `docker: true` or widening `flags:`. Both passed live runs against Bitbucket Cloud, including a hostile step ([Linux steps](docs/forges/bitbucket.md#linux-steps), [Apple container steps](docs/forges/bitbucket.md#apple-container-steps)).
 - The baked Linux container image now includes `zsh` and `rsync`, as well as `git`, `jq`, `sudo` and `unzip`, so the default pool satisfies Bitbucket's non-interactive Linux guest preparation. Existing images need a re-bake with `kinhin image prepare --container` (or `--docker` for Docker pools).
 - `inspect_tls: true` on a sandboxed [task](docs/tasks.md#inspecting-https): the sandbox's proxy decrypts HTTPS to the hosts in `network:` and refuses a request meant for another site the same server hosts. It is off by default, because programs that pin certificates stop working. `kinhin task add --inspect-tls` sets it, and the New Task sheet gains an **Inspect HTTPS** checkbox under the network hosts.
@@ -44,7 +57,6 @@
 
 **Changed**
 
-- **The desktop app no longer runs the fleet in its own process; it always drives the background daemon.** Once setup is complete it installs the daemon (a LaunchAgent) if none is running, so the fleet now starts at every login, and quitting the app no longer stops VMs. The **Start the fleet when kinhin opens** switch is now **Start the fleet at login**, stored as `autostart:` in config.yaml (default `true`; a daemon that crashed still takes back a running fleet). An upgrade with no daemon installed and the old switch off writes `autostart: false`, so it starts no VMs. An app update relaunches at once instead of waiting for jobs. **Uninstall daemon** asks first and stops the fleet. Debug and unbundled builds need `kinhin daemon`. Requeue and Skip are back on the Fleet screen (`status` gains `forges`). See [The background daemon](docs/app.md#the-background-daemon).
 - The README, install, hardware, runtimes and architecture docs, the quick start, the install skill, the site metadata and the docs design now say kinhin runs on an Apple Silicon Mac or a Linux machine, and which runtimes each host has (Docker on Linux; Tart, apple/container, Docker and host mode on a Mac).
 - Azure Pipelines is supported on Azure DevOps Services, no longer experimental: `kinhin auth add` stops warning about it and the app drops its badge. It runs under `isolation: strict`: a job can read its agent's credential, so kinhin holds each job until Azure confirms that its agent is disabled. A hostile job can then not read or run another job, but it can still take jobs away from its pool, so give code you do not trust a pool of its own ([how it works](docs/forges/azuredevops.md#how-strict-serves-azure-devops)). Scale from zero needs an offline [placeholder agent](docs/forges/azuredevops.md#empty-pools) in the pool. Tested live under `strict` on apple/container and on Tart macOS and Linux VMs, with a hostile job on each, and under `shared` on Docker; Azure DevOps Server, several Macs on one pool and real application builds are untested. See [what has been tested](docs/forges/azuredevops.md#what-has-been-tested).
 - Buildkite is supported, no longer experimental: `kinhin auth add` stops warning about it and the app drops its badge. Tested live against Buildkite on apple/container and on Tart macOS and Linux VMs under `isolation: strict`, scaled from zero. Docker and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token. See [what has been tested](docs/forges/buildkite.md#what-has-been-tested).
@@ -126,7 +138,6 @@
 
 **Fixed**
 
-- Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
 - Telemetry reports an Azure DevOps job's result (success, failure) instead of unknown. Azure's pool lists no finished job, so kinhin now reads the result from the agent's last job just before it deletes the agent. A failed read is now a warning in the log.
 - A Tart VM that boots with Softnet (every VM under `strict`) no longer waits 5 minutes and fails when macOS refuses its network. Softnet picks a random address range, which another VM or container network may hold; kinhin now starts the VM again with another range, up to 6 times in all, then says why.
 - The config editors now work on a `config.yaml` with CRLF line endings, and keep them. An edit could fail as "not valid YAML", report success without changing anything (switching alerts off) or leave mixed endings.
