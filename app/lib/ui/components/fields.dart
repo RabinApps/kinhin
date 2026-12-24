@@ -58,6 +58,35 @@ BoxDecoration _box(BuildContext context, {required bool error}) => BoxDecoration
   border: Border.all(color: error ? context.colors.error : context.colors.line),
 );
 
+/// The box around the text of a field, with [hint] in [style] while it is empty.
+InputDecoration fieldDecoration(
+  BuildContext context, {
+  required String? hint,
+  required TextStyle style,
+  bool hasError = false,
+}) {
+  final colors = context.colors;
+  OutlineInputBorder border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(8),
+    borderSide: BorderSide(color: color),
+  );
+  final rest = border(hasError ? colors.error : colors.line);
+  return InputDecoration(
+    isDense: true,
+    filled: true,
+    fillColor: colors.surface,
+    hoverColor: Colors.transparent,
+    hintText: hint,
+    hintStyle: style.copyWith(color: colors.textMuted),
+    hintMaxLines: 1,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    border: rest,
+    enabledBorder: rest,
+    disabledBorder: rest,
+    focusedBorder: border(hasError ? colors.error : colors.accent),
+  );
+}
+
 /// A text field. The page owns the [value]; the field keeps the cursor.
 class AppTextField extends StatefulWidget {
   /// Creates a field. A null [onChanged] disables it.
@@ -156,11 +185,6 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final style = widget.mono ? monoStyle(context, size: 13) : Theme.of(context).textTheme.bodyMedium!;
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: color),
-    );
-    final rest = border(widget.error == null ? colors.line : colors.error);
     return Labelled(
       label: widget.label,
       help: widget.help,
@@ -180,29 +204,18 @@ class _AppTextFieldState extends State<AppTextField> {
           maxLines: widget.lines,
           inputFormatters: [if (widget.digitsOnly) FilteringTextInputFormatter.digitsOnly],
           style: style,
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: colors.surface,
-            hoverColor: Colors.transparent,
-            hintText: widget.hint,
-            hintStyle: style.copyWith(color: colors.textMuted),
-            hintMaxLines: 1,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            border: rest,
-            enabledBorder: rest,
-            disabledBorder: rest,
-            focusedBorder: border(widget.error == null ? colors.accent : colors.error),
-            suffixIconConstraints: const BoxConstraints.tightFor(width: 34, height: 32),
-            suffixIcon: widget.secret
-                ? IconButton(
-                    padding: EdgeInsets.zero,
-                    tooltip: _hidden ? context.t.common.showValue : context.t.common.hideValue,
-                    onPressed: _toggle,
-                    icon: LineIconView(LineIcon.eye, color: _hidden ? null : colors.accentText),
-                  )
-                : null,
-          ),
+          decoration: fieldDecoration(context, hint: widget.hint, style: style, hasError: widget.error != null)
+              .copyWith(
+                suffixIconConstraints: const BoxConstraints.tightFor(width: 34, height: 32),
+                suffixIcon: widget.secret
+                    ? IconButton(
+                        padding: EdgeInsets.zero,
+                        tooltip: _hidden ? context.t.common.showValue : context.t.common.hideValue,
+                        onPressed: _toggle,
+                        icon: LineIconView(LineIcon.eye, color: _hidden ? null : colors.accentText),
+                      )
+                    : null,
+              ),
         ),
       ),
     );

@@ -268,6 +268,16 @@ void main() {
   });
 
   group('routes', () {
+    testWidgets('say what is a workflow and what has nothing around it', (tester) async {
+      await open(tester);
+      expect(_inCard('Routes', find.text('(workflow)')), findsOneWidget);
+      expect(_inCard('Routes', find.text('Host · unisolated')), findsOneWidget);
+      await resize(tester, const Size(350, 3000));
+      expect(_inCard('Routes', find.text('(workflow)')), findsOneWidget);
+      expect(_inCard('Routes', find.text('Host')), findsOneWidget);
+      expect(_inCard('Routes', find.text('unisolated')), findsOneWidget);
+    });
+
     testWidgets('are added and removed', (tester) async {
       await open(tester);
       await _tap(tester, _button('Add Route…'));

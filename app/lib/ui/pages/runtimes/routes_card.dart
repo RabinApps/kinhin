@@ -121,16 +121,26 @@ class _RouteRow extends StatelessWidget {
           if (other.pattern == route.pattern) RemoveValue(['runtimes', 'routes', index]),
       ],
     ).ignore();
+    final onHost = route.runtime == RuntimeId.host;
+    final unisolated = t.runtimesPage.card.unisolated;
+    final name = t.runtimeShortName(route.runtime);
+    final narrow = widthClass.isNarrow;
     final runtime = AppBadge(
-      t.runtimeShortName(route.runtime),
-      color: route.runtime == RuntimeId.host ? context.colors.error : null,
+      onHost && !narrow ? '$name · $unisolated' : name,
+      color: onHost ? context.colors.error : null,
     );
+    final workflow = t.runtimesPage.routes.workflow;
     return AppRow(
       leading: RuntimeTile(route.runtime, small: true),
       title: route.pattern,
       // At the end of the line, unless that leaves too little room for the pattern.
-      badge: widthClass.isNarrow ? runtime : null,
-      trailing: widthClass.isNarrow ? null : runtime,
+      badge: switch ((narrow, route.isWorkflow)) {
+        (true, _) => runtime,
+        (false, true) => Text(workflow, style: Theme.of(context).textTheme.bodySmall),
+        _ => null,
+      },
+      trailing: narrow ? null : runtime,
+      lines: [if (narrow && route.isWorkflow) workflow, if (narrow && onHost) unisolated],
       buttons: [
         AppButton(
           t.common.remove,

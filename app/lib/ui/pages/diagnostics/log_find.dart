@@ -7,6 +7,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/log_buffer.dart';
 import '../../../schema/host_info.dart';
 import '../../../state/host_controller.dart';
+import '../../components/fields.dart';
 import '../../components/line_icon.dart';
 import '../../theme/colors.dart';
 
@@ -173,6 +174,7 @@ class _LogFindBarState extends State<LogFindBar> {
     final t = context.t.diagnostics.logs.find;
     final find = widget.find;
     final any = find.matches.isNotEmpty;
+    final style = Theme.of(context).textTheme.bodyMedium!;
     final field = Semantics(
       label: t.field,
       child: TextField(
@@ -181,8 +183,8 @@ class _LogFindBarState extends State<LogFindBar> {
         autocorrect: false,
         enableSuggestions: false,
         onChanged: (text) => find.text = text,
-        decoration: InputDecoration(hintText: t.field),
-        style: Theme.of(context).textTheme.bodyMedium,
+        decoration: fieldDecoration(context, hint: t.field, style: style),
+        style: style,
       ),
     );
     final count = Semantics(

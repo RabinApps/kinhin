@@ -30,10 +30,10 @@ final class Webhook {
   /// Where its token is stored; null when it has none.
   String? get account => _entry.headersKeychain?.value.toString();
 
-  /// The host it sends to. The rest of the address is often a secret, so nothing shows it.
-  String get host => switch (Uri.tryParse(_entry.url ?? '')?.host) {
-    null || '' => '?',
-    final host => host,
+  /// Where it sends to: `https://hooks.slack.com`. The rest of the address is often a secret, so nothing shows it.
+  String get endpoint => switch (Uri.tryParse(_entry.url ?? '')) {
+    Uri(:final scheme, :final host) when host.isNotEmpty => '$scheme://$host',
+    _ => '?',
   };
 
   /// Whether it is the single `webhook:` of an older file, whose name is always `default`.

@@ -91,7 +91,7 @@ void main() {
       'Exported by the daemon.',
       'http://127.0.0.1:9464/metrics',
       'No export problems reported.',
-      'hooks.slack.com · warning+ · all events',
+      'slack · https://hooks.slack.com · warning+ · all events',
       'Serving the fleet',
       'Sandbox users',
     ]) {
@@ -335,7 +335,7 @@ void main() {
       client.config.check = (_) => null;
       await _tap(tester, _onTop('Add'));
       expect(find.text('Webhook ops saved.'), findsOneWidget);
-      expect(find.text('chat.example.com · critical+ · disk'), findsOneWidget);
+      expect(find.text('generic · https://chat.example.com · critical+ · disk'), findsOneWidget);
       expect(client.settings.tokenAccounts, {'ops'});
       expect((await client.config.read()).text, isNot(contains('very-secret')));
     });

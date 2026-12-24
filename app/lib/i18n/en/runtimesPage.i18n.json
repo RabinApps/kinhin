@@ -236,6 +236,7 @@
     "add": "Add Route…",
     "none": "No routes — every job uses the default pool.",
     "removeNamed": "Remove route {pattern}",
+    "workflow": "(workflow)",
     "defaultRuntime": "Jobs with no route run on",
     "defaultHelp": "The default pool also keeps whatever share the others leave.",
     "unmatched": "Unmatched jobs → {name}",

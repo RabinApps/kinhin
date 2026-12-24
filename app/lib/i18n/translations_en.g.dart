@@ -4016,6 +4016,9 @@ class Translations$runtimesPage$routes$en {
   /// en: 'Remove route {pattern}'
   String removeNamed({required Object pattern}) => 'Remove route ${pattern}';
 
+  /// en: '(workflow)'
+  String get workflow => '(workflow)';
+
   /// en: 'Jobs with no route run on'
   String get defaultRuntime => 'Jobs with no route run on';
 

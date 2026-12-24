@@ -100,7 +100,8 @@ class _AlertsCardState extends State<AlertsCard> {
             title: webhook.name,
             lines: [
               [
-                webhook.host,
+                webhook.format.raw,
+                webhook.endpoint,
                 // It also receives what is worse.
                 '${webhook.minSeverity.raw}+',
                 webhook.events?.map((event) => event.raw).join(', ') ?? t.allEvents,

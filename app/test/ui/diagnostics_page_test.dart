@@ -567,6 +567,18 @@ void main() {
       expect(find.text('redis-test'), findsOneWidget);
     });
 
+    testWidgets('offers only the tools that are installed', (tester) async {
+      client.diagnostics.containerTools = [RuntimeId.appleContainer, RuntimeId.docker];
+      await open(tester, DiagnosticsPane.containers);
+      await _tap(tester, find.widgetWithText(TextButton, 'Docker'));
+      expect(find.text('redis-test'), findsOneWidget);
+      // Docker is removed while the page shows it.
+      client.diagnostics.containerTools = [RuntimeId.appleContainer];
+      await _tap(tester, _button('Refresh'));
+      expect(find.widgetWithText(TextButton, 'Docker'), findsNothing);
+      expect(find.text('postgres-dev'), findsOneWidget);
+    });
+
     testWidgets('elsewhere than on a Mac there is only Docker', (tester) async {
       client.host.system = HostSystem.linux;
       client.diagnostics.containerTools = [];
