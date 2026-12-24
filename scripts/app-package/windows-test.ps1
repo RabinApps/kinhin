@@ -1,0 +1,149 @@
+# Installs the MSI, upgrades it while the app and the daemon run, and removes it. It changes this machine, so it runs only
+# where CI is set, or with -Force. Needs an administrator.
+#
+#   scripts/app-package/windows-test.ps1 -Old <msi> -New <msi of a higher version> -Failing <msi that fails> -Version <old version>
+param(
+    [Parameter(Mandatory)][string]$Old,
+    [Parameter(Mandatory)][string]$New,
+    [Parameter(Mandatory)][string]$Failing,
+    [Parameter(Mandatory)][string]$Version,
+    [switch]$Force
+)
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI -and -not $Force) { throw 'this changes the machine: run it in CI, or with -Force' }
+
+$app = "$env:ProgramFiles\kinhin"
+$data = "$env:LOCALAPPDATA\Kinhin"
+$shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\kinhin.lnk"
+$key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+$work = Join-Path ([IO.Path]::GetTempPath()) "kinhin-test-$([guid]::NewGuid())"
+New-Item -ItemType Directory $work | Out-Null
+
+function Ok($text) { Write-Output "  ok: $text" }
+function Check($condition, $text) { if (-not $condition) { throw "FAIL: $text" } }
+# Without the names of variables in it being replaced.
+function MachinePath { (Get-Item $key).GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+function PathEntries { @((MachinePath) -split ';' | Where-Object { $_.TrimEnd('\') -eq $app }).Count }
+function Entries {
+    @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'kinhin' })
+}
+
+# Runs Windows Installer without windows, and returns its exit code. 3010 means that it is done, and that a file in use goes
+# at the next start of Windows.
+function Installer($verb, $file) {
+    $log = "$work\msi.log"
+    $process = Start-Process msiexec.exe -PassThru -ArgumentList @($verb, "`"$file`"", '/qn', '/norestart', '/l*v', "`"$log`"")
+    if (-not $process.WaitForExit(300000)) { $process.Kill(); throw "FAIL: msiexec $verb did not end" }
+    $process.WaitForExit()
+    $process.ExitCode
+}
+function Expect($code, $allowed, $text) {
+    if ($code -in $allowed) { return }
+    Get-Content "$work\msi.log" -ErrorAction SilentlyContinue | Select-String 'Return value 3|Error \d+|MainEngineThread' -Context 5, 1 |
+        Select-Object -Last 10 | Out-String | Write-Output
+    throw "FAIL: $text ended with $code"
+}
+
+# The command, found on the PATH that a new terminal has.
+function Cli([string[]]$arguments) {
+    $kept = $env:Path
+    try {
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        $found = (Get-Command kinhin -ErrorAction Stop).Source
+        Check ($found -eq "$app\kinhin.exe") "kinhin on the PATH is $found"
+        & $found @arguments 2>&1 | Out-String
+    } finally { $env:Path = $kept }
+}
+# Start-Process hands over to the shell of Windows, so the program inherits no output, and the step can end while it runs.
+function Launch($program, $arguments) {
+    $options = if ($arguments) { @{ ArgumentList = $arguments; WindowStyle = 'Hidden' } } else { @{} }
+    (Start-Process $program -PassThru @options).Id
+}
+function Lives($id) { $null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue) }
+function Answers { (Cli @('status', '--json')) -match '"daemonRunning": true' }
+
+$appId = $null
+$daemonId = $null
+try {
+    Check (-not (Test-Path $app)) "$app is there already"
+    Check (-not (Test-Path $data)) "$data is there already"
+    $before = MachinePath
+
+    $broken = "$work\broken.msi"
+    [IO.File]::WriteAllBytes($broken, [byte[]](Get-Content $Old -AsByteStream -TotalCount 1000000))
+    Check ((Installer '/i' $broken) -ne 0) 'a broken file was installed'
+    Check (-not (Test-Path $app)) 'a broken file left something'
+    Ok 'a broken file is refused and leaves nothing'
+
+    Expect (Installer '/i' $Old) @(0) 'the install'
+    Check ((Entries).Count -eq 1) 'it is not in the list of apps'
+    Ok "installed $((Entries)[0].DisplayVersion)"
+    Check (-not (Get-Process kinhin, kinhin_app -ErrorAction SilentlyContinue)) 'the install started something'
+    Check (-not (Get-Service '*kinhin*')) 'the install added a service'
+    Check (-not (Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like '*kinhin*' })) 'the install added a task'
+    Check (-not (Test-Path $data)) 'the install made files of the user'
+    Ok 'nothing was started'
+    Check ((PathEntries) -eq 1) "the PATH has $(PathEntries) entries: $(MachinePath)"
+    $said = (Cli @('--version')).Trim()
+    Check ($said.Split(' ')[-1] -eq $Version) "the CLI says '$said', not $Version"
+    Ok "$said, from the PATH"
+    $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+    Check ($target -eq "$app\kinhin_app.exe") "the start menu opens '$target'"
+    Ok 'the start menu has the app'
+
+    New-Item -ItemType Directory $data | Out-Null
+    Set-Content "$data\mine.txt" 'mine'
+    $daemonId = Launch "$app\kinhin.exe" 'daemon'
+    for ($i = 0; $i -lt 30 -and -not (Answers); $i++) { Start-Sleep -Seconds 1 }
+    Check (Answers) 'the daemon does not answer'
+    $appId = Launch "$app\kinhin_app.exe"
+    Start-Sleep -Seconds 20
+    Check (Lives $appId) 'the app ended by itself'
+    $log = "$data\logs\kinhin-app.log"
+    Check ((Test-Path $log) -and (Select-String -Quiet 'the app starts' $log)) 'the app did not get to its start'
+    Ok 'the app and the daemon run'
+
+    $installed = (Entries)[0].DisplayVersion
+    Expect (Installer '/i' $Failing) @(1603) 'the upgrade that must fail'
+    Check ((Entries).Count -eq 1 -and (Entries)[0].DisplayVersion -eq $installed) 'a failed upgrade changed the installed version'
+    Check ((PathEntries) -eq 1 -and (Test-Path $shortcut)) 'a failed upgrade took the PATH or the start menu'
+    Check ((Cli @('--version')).Trim() -eq $said) 'the CLI is broken after a failed upgrade'
+    Check ((Lives $appId) -and (Lives $daemonId) -and (Answers)) 'a failed upgrade ended the app or the daemon'
+    Ok "a failed upgrade leaves $installed, and what runs"
+
+    $code = Installer '/i' $New
+    Expect $code @(0, 3010) 'the upgrade'
+    Check ((Entries).Count -eq 1 -and (Entries)[0].DisplayVersion -ne $installed) 'the old version is still in the list of apps'
+    Check ((PathEntries) -eq 1) "after the upgrade the PATH has $(PathEntries) entries"
+    Check ((Test-Path "$app\kinhin.exe") -and (Test-Path "$app\kinhin_app.exe")) 'the upgrade moved the programs'
+    Check (Lives $daemonId) 'the upgrade ended the daemon'
+    Check (Lives $appId) 'the upgrade ended the app'
+    Check (Answers) 'the old daemon does not answer the new CLI'
+    Ok "upgraded to $((Entries)[0].DisplayVersion) (exit code $code); the app and the daemon run on"
+
+    Check ((Installer '/i' $Old) -ne 0) 'an older version was installed over a newer one'
+    Check ((Entries).Count -eq 1 -and (Test-Path "$app\kinhin.exe")) 'the refused downgrade changed something'
+    Ok 'an older version is refused'
+
+    Stop-Process -Id $appId, $daemonId -Force
+    Start-Sleep -Seconds 2
+    $appId = Launch "$app\kinhin_app.exe"
+    Start-Sleep -Seconds 15
+    Check (Lives $appId) 'the app of the new version ended by itself'
+    Ok 'the app of the new version runs'
+    Stop-Process -Id $appId -Force
+    Start-Sleep -Seconds 2
+
+    Expect (Installer '/x' $New) @(0, 3010) 'the removal'
+    Check ((Entries).Count -eq 0) 'it is still in the list of apps'
+    Check (-not (Test-Path $app)) "left behind: $((Get-ChildItem -Recurse $app -ErrorAction SilentlyContinue).FullName -join ', ')"
+    Check (-not (Test-Path $shortcut)) 'the start menu still has it'
+    Check ((MachinePath) -eq $before) "the PATH was '$before' and is '$(MachinePath)'"
+    Check ((Get-Content "$data\mine.txt") -eq 'mine') "the removal took the user's files"
+    Ok "removed; nothing is left but the user's files"
+} finally {
+    foreach ($id in $appId, $daemonId) { if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
+    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+}
+Write-Output 'package test: passed'

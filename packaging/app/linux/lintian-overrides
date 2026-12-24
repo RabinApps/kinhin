@@ -1,0 +1,8 @@
+# Flutter's engine is one file, built by Google with its own copies of these.
+kinhin: embedded-library *libflutter_linux_gtk.so*
+# Dart's code, which needs no library.
+kinhin: shared-library-lacks-prerequisites *libapp.so*
+# It only prints the command that a user can run.
+kinhin: maintainer-script-calls-systemctl *
+# Each program finds the app's own libraries beside itself.
+kinhin: custom-library-search-path RUNPATH $ORIGIN*

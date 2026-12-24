@@ -75,6 +75,7 @@ expect false "" false Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml cli
 expect false "" false scripts/rust-check.sh scripts/rust/coverage.mjs .github/workflows/rust.yml
 # Neither does the Flutter app.
 expect false "" false app/lib/main.dart app/macos/Runner/MainFlutterWindow.swift scripts/app-check.sh .github/workflows/app.yml
+expect false "" false packaging/app/linux/control scripts/app-package.sh scripts/app-package/linux.sh scripts/app-package-test.sh
 expect true "KinhinCLITests" false crates/kinhin-cli/src/main.rs Sources/kinhin/Main.swift
 expect true "" false crates/kinhin-core/src/lib.rs Package.swift
 # website-check script itself.
@@ -119,6 +120,7 @@ expect_jobs true false false docs/guide.md
 expect_jobs true false false video/script/launch.json
 expect_jobs false true false npm/cli/bin/kinhin.js
 expect_jobs false true false packaging/homebrew/Casks/kinhin.rb
+expect_jobs false false false packaging/app/windows/kinhin.wxs scripts/app-package/windows.sh
 expect_jobs false true false LICENSE
 expect_jobs false false false Sources/kinhin/Main.swift
 expect_jobs true true true Sources/KinhinKit/Core/Thing.swift

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# dpkg calls this for an upgrade and a purge too, and those have nothing to say.
+if [ "$1" = remove ]; then
+cat <<'REMOVED'
+@REMOVED@
+REMOVED
+fi

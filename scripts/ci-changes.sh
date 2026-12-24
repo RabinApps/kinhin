@@ -82,6 +82,8 @@ while IFS= read -r path; do
         video/*)
             video=true
             ;;
+        # The packages of the Flutter app. .github/workflows/app-packages.yml builds and tests them.
+        packaging/app/* | scripts/app-package*) ;;
         npm/* | packaging/*)
             npm=true
             ;;

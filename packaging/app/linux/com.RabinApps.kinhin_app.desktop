@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=kinhin
+GenericName=CI runner manager
+Comment=Run CI jobs on this machine, each in its own clean room
+Exec=/usr/lib/kinhin/kinhin_app
+TryExec=/usr/lib/kinhin/kinhin_app
+Icon=com.RabinApps.kinhin_app
+Terminal=false
+Categories=Development;
+Keywords=CI;runner;actions;pipeline;docker;
+StartupNotify=true
+StartupWMClass=com.RabinApps.kinhin_app
