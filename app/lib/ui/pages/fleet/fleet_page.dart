@@ -9,11 +9,14 @@ import '../../../schema/queue_eta.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/eta_controller.dart';
 import '../../../state/fleet_controller.dart';
+import '../../../state/host_controller.dart';
+import '../../../state/shell_model.dart';
 import '../../components/app_banner.dart';
 import '../../components/basics.dart';
 import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
+import '../../sheets/edit_config_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'eta_card.dart';
@@ -91,7 +94,7 @@ class FleetPage extends StatelessWidget {
     final t = context.t;
     final colors = context.colors;
     final status = fleet.value;
-    final configProblem = context.select((ConfigController config) => config.notInUse);
+    final configWarning = t.configWarning(status, reason: context.select((ConfigController config) => config.notInUse));
     Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
     Widget error(String text) => AppBanner(text, widthClass: widthClass, color: colors.error);
     return [
@@ -108,9 +111,14 @@ class FleetPage extends StatelessWidget {
             onPressed: fleet.dismissDiskPressure,
           ),
         ),
-      // Without a fleet the last error says it, and no earlier config is in use.
-      if (configProblem != null && !hasNoFleet(status)) error(t.fleet.notes.configProblem(reason: configProblem)),
-      if (status?.lastError case final text?) error(text),
+      if (configWarning != null) error(configWarning),
+      if (fleetError(status) case final text?)
+        AppBanner(
+          text,
+          widthClass: widthClass,
+          color: colors.error,
+          action: hasNoFleet(status) ? _repair(context) : null,
+        ),
       ...daemonBanners(context, widthClass: widthClass),
       if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),
       if (fleet.state == FleetState.starting) note(t.fleet.notes.starting),
@@ -119,6 +127,24 @@ class FleetPage extends StatelessWidget {
       if (status case FleetStatus(paused: true, autoResume: true, :final pollInterval))
         note(pollInterval == null ? t.fleet.notes.autoResume : t.fleet.notes.autoResumeEvery(seconds: pollInterval)),
     ];
+  }
+
+  /// Leads to what a daemon without a fleet lacks; null when no page has it.
+  Widget? _repair(BuildContext context) {
+    final t = context.t;
+    return switch (context.select((HostController host) => host.value?.setupProblem)) {
+      SetupProblem.noAccounts || SetupProblem.noToken => AppButton(
+        t.sections.accounts,
+        small: true,
+        onPressed: () => context.read<ShellModel>().select(Section.accounts),
+      ),
+      SetupProblem.configInvalid || SetupProblem.unsupported => AppButton(
+        t.runtimesPage.editYaml,
+        small: true,
+        onPressed: () => showEditConfig(context),
+      ),
+      _ => null,
+    };
   }
 
   /// The cards of each column (`flutter-design.md`, "Desktop widths"). A card keeps its column when its content changes.

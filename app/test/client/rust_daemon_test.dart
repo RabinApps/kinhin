@@ -19,6 +19,7 @@ void main() {
       'config_validate': ConfigValidation.fromJson,
       'doctor': DoctorReply.fromJson,
     };
+    const needsFleet = {'eta_status': EtaStatus.fromJson, 'healing_status': HealingSnapshot.fromJson};
     void check(Object Function(Object?) read, RecordedDaemon daemon, String answer) {
       final payload = daemon.payload(answer);
       expect(jsonDecode(jsonEncode(read(payload))), payload, reason: answer);
@@ -28,7 +29,10 @@ void main() {
       final daemon = RecordedDaemon(name);
       readers.forEach((method, read) => check(read, daemon, method));
     }
-    check(HealingSnapshot.fromJson, RecordedDaemon('ready'), 'healing_status');
+    for (final name in ['ready', 'not_in_use', 'live']) {
+      needsFleet.forEach((method, read) => check(read, RecordedDaemon(name), method));
+    }
+    check(PipelineDetail.fromJson, RecordedDaemon('live'), 'pipeline_detail');
     for (final moment in ['waiting', 'running', 'done']) {
       check(HealingSnapshot.fromJson, RecordedDaemon('healing'), moment);
     }
@@ -46,17 +50,24 @@ void main() {
     }
   });
 
-  test('only a config that is missing or has no accounts leaves setup unfinished', () async {
-    final complete = {
-      for (final name in recordings) name: (await RpcKinhinClient(RecordedDaemon(name)).host.info()).setupComplete, //
-    };
-    expect(complete, {
-      'ready': true,
-      'webhook': true,
-      'no_config': false,
-      'no_accounts': false,
-      'broken_config': true,
-      'no_token': true,
+  test('the daemon says why there is no fleet, and only two reasons leave setup unfinished', () async {
+    final said = <String, (bool, String?)>{};
+    for (final name in recordings) {
+      final info = await RpcKinhinClient(RecordedDaemon(name)).host.info();
+      said[name] = (info.setupComplete, info.setupProblem?.raw);
+      final doctor = DoctorReply.fromJson(RecordedDaemon(name).payload('doctor'));
+      expect(doctor.setupProblem?.raw, info.setupProblem?.raw, reason: name);
+    }
+    expect(said, {
+      'ready': (true, null),
+      'webhook': (true, null),
+      'no_config': (false, 'config_missing'),
+      'no_accounts': (false, 'no_accounts'),
+      'broken_config': (true, 'config_invalid'),
+      'no_token': (true, 'no_token'),
+      'unsupported': (true, 'unsupported'),
+      'not_in_use': (true, null),
+      'live': (true, null),
     });
     final info = await RpcKinhinClient(RecordedDaemon('ready')).host.info();
     expect(info.system, HostSystem.linux);

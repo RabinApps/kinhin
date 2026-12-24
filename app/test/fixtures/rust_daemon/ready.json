@@ -31,6 +31,9 @@
         "config_get",
         "config_validate",
         "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
         "host_info"
       ],
       "pong": true,
@@ -52,6 +55,10 @@
         "automatic": true,
         "enabled": true,
         "events": []
+      },
+      "host": {
+        "memoryTotalGB": 15.7099609375,
+        "memoryUsedGB": 0.623046875
       },
       "jobCapacity": 1,
       "paused": false,
@@ -122,11 +129,8 @@
       ],
       "labels": [
         "self-hosted",
-        "macos",
-        "arm64"
-      ],
-      "notes": [
-        "image: is not set, so macOS runners use the default image 'tahoe-base'; set image: to name the image you prepared"
+        "kinhin-docker",
+        "x64"
       ],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -138,7 +142,7 @@
       "auth": {
         "accounts": [
           {
-            "detail": "stored in the token file · scope: acme/api",
+            "detail": "stored in the environment · scope: acme/api",
             "forge": "gitea",
             "instance": "https://git.example.com",
             "name": "gitea",
@@ -156,7 +160,7 @@
           },
           {
             "configured": true,
-            "detail": "stored in the token file · scope: acme/api @ https://git.example.com",
+            "detail": "stored in the environment · scope: acme/api @ https://git.example.com",
             "id": "gitea",
             "instance": "https://git.example.com",
             "scope": "acme/api",
@@ -179,26 +183,26 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 49 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 48 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
         },
         {
-          "detail": "gitea: acme/api @ https://git.example.com · labels: self-hosted,macos,arm64",
+          "detail": "gitea: acme/api @ https://git.example.com · labels: self-hosted,kinhin-docker,x64",
           "id": "config",
           "ok": true,
           "title": "Config created"
         },
         {
-          "detail": "the daemon has loaded the config and the tokens",
+          "detail": "the config and the tokens are what it needs",
           "id": "daemon",
           "ok": true,
           "title": "Daemon can run the fleet"
         },
         {
           "action": "replace_account_token",
-          "detail": "stored in the token file",
+          "detail": "stored in the environment",
           "id": "account-token-gitea",
           "ok": true,
           "title": "Gitea token stored (gitea)"
@@ -231,19 +235,16 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 49,
+        "freeDiskGB": 48,
         "logicalCores": 4,
         "memoryGB": 15
       },
       "notChecked": [
-        "alerts",
-        "container",
         "hostRuntime",
         "imagePrune",
         "imageTotalGB",
         "install",
         "sandbox",
-        "sandboxUser",
         "security",
         "storage",
         "toolchainCache"
@@ -263,5 +264,14 @@
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "eta_status": {
+    "payload": {
+      "enabled": false,
+      "lookbackDays": 30,
+      "minSamples": 20,
+      "samples": 0,
+      "storeBuilt": false
+    }
   }
 }

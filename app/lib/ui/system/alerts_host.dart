@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -62,7 +63,10 @@ class _AlertsHostState extends State<AlertsHost> {
     FleetNeedsAttention(:final error, :final isRejectedToken) => Notice(
       title: t.system.needsAttention,
       body: error,
-      onOpened: () => _open((shell) => shell.select(isRejectedToken ? Section.accounts : Section.fleet)),
+      onOpened: () => _open((shell) {
+        final lacksToken = _host.value?.setupProblem == SetupProblem.noToken;
+        shell.select(isRejectedToken || lacksToken ? Section.accounts : Section.fleet);
+      }),
     ),
     FleetNotResponding(:final failure) => Notice(
       title: t.system.notResponding,

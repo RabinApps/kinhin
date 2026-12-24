@@ -203,6 +203,20 @@ void main() {
     );
   });
 
+  testWidgets('Start opens the page that says why there is no fleet', (tester) async {
+    final daemon = RecordedDaemon('no_token');
+    daemon.answers['start'] = {'error': 'no account has a token'};
+    await openApp(
+      tester,
+      RpcKinhinClient(daemon),
+      services: SystemServices(window: window, tray: tray),
+    );
+    shellOf(tester).select(Section.settings);
+    await choose(tester, 'Start Fleet');
+    // Once for the page, and once for the dialog with the failure.
+    expect((shellOf(tester).section, window.opened), (Section.fleet, 2));
+  });
+
   testWidgets('starts the daemon and then the fleet, and says why there is none', (tester) async {
     final client = await open(tester, DemoFleet.idle);
     client

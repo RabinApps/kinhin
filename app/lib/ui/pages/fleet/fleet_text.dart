@@ -132,6 +132,14 @@ extension FleetText on Translations {
     (final total, final pinned) => fleet.queue.totalPinned(pinned: pinned, total: total),
   };
 
+  /// That the fleet of [status] does not use `config.yaml` as it is; null when it does. The daemon says whether, and
+  /// [reason] is why, as far as the app knows more than the daemon's sentence.
+  String? configWarning(FleetStatus? status, {required String? reason}) => switch ((configAlert(status), reason)) {
+    (null, _) => null,
+    (_, final reason?) => fleet.notes.configProblem(reason: reason),
+    (final alert, null) => alert,
+  };
+
   /// The line under "Queue ETA": what the estimate rests on, or why there is none.
   String etaSummary(QueueEta eta) => switch (eta.state) {
     EtaState.off => fleet.eta.off,

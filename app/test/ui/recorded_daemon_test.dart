@@ -6,6 +6,7 @@ import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
+import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
@@ -21,6 +22,8 @@ import '../support/recorded_daemon.dart';
 const _tooOld = 'This page needs a newer daemon. Update the daemon to use it.';
 
 Finder _banner(String text) => find.descendant(of: find.byType(AppBanner), matching: find.textContaining(text));
+
+Finder save() => find.widgetWithText(AppButton, 'Save');
 
 /// The whole app on the daemons that there are, which have some methods and not others.
 void main() {
@@ -48,6 +51,25 @@ void main() {
       await visitAll(tester);
     });
   }
+
+  testWidgets('a job at work has its load and its estimates', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon('live')), size: const Size(1000, 2400));
+    await tester.pumpAndSettle();
+    for (final text in const [
+      '≈ 1m 05s to clear 1 queued job',
+      'From 2 finished jobs · last 30 days',
+      'Medium confidence',
+      '≈ 32s left',
+      '≈ 1m 05s left',
+      'gitea-task · CPU 1% · RAM 0.0/1 GB',
+      'Host · CPU 2% · RAM 0.9/15.7 GB',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    await tester.tap(find.widgetWithText(AppButton, 'Pipeline'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(AppSheet), matching: find.text('≈ 32s left')), findsOneWidget);
+  });
 
   testWidgets('a daemon without the new methods keeps what it has', (tester) async {
     final swift = RecordedDaemon('ready');
@@ -85,14 +107,13 @@ void main() {
 
   testWidgets('settings are shown and saved, also when the fleet does not take them', (tester) async {
     final daemon = RecordedDaemon('webhook');
-    // This config has a fleet, which `webhook` has not.
-    daemon.answers['status'] = RecordedDaemon('ready').answers['status'];
     daemon.answers['config_edit'] = RecordedDaemon('edits').answers['not_reloaded'];
     await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
     await goTo(tester, Section.runtimes);
     expect(find.text('Fleet capacity'), findsOneWidget);
     await goTo(tester, Section.settings);
     final row = find.ancestor(of: find.text('Send alerts'), matching: find.byType(AppRow));
+    daemon.answers['status'] = RecordedDaemon('not_in_use').answers['status'];
     await tester.tap(find.descendant(of: row, matching: find.byType(AppSwitch)));
     await tester.pumpAndSettle();
     final (_, request) = daemon.calls.singleWhere((call) => call.$1 == 'config_edit');
@@ -110,7 +131,7 @@ void main() {
   });
 
   testWidgets('without a fleet no page speaks of an earlier config', (tester) async {
-    final daemon = RecordedDaemon('webhook');
+    final daemon = RecordedDaemon('no_token');
     daemon.answers['config_edit'] = RecordedDaemon('edits').answers['not_reloaded'];
     await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
     final config = tester.element(find.byType(AppShell)).read<ConfigController>();
@@ -124,7 +145,42 @@ void main() {
     }
   });
 
-  Finder save() => find.widgetWithText(AppButton, 'Save');
+  testWidgets('an app that was started again still knows that the fleet does not use its file', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon('not_in_use')), size: const Size(1000, 2400));
+    for (final page in [Section.fleet, Section.accounts, Section.runtimes, Section.isolation, Section.settings]) {
+      await goTo(tester, page);
+      expect(_banner('config.yaml is not in use: '), findsOneWidget, reason: page.name);
+      expect(_banner('asks for more: warm_pool'), findsOneWidget, reason: page.name);
+    }
+  });
+
+  testWidgets('without a fleet the page says why once, and leads to what is missing', (tester) async {
+    Future<void> open(String name, String reason) async {
+      await tester.pumpWidget(const SizedBox());
+      await openApp(tester, RpcKinhinClient(RecordedDaemon(name)));
+      await tester.pumpAndSettle();
+      expect(_banner(reason), findsOneWidget, reason: name);
+    }
+
+    Finder button(String label) =>
+        find.descendant(of: find.byType(AppBanner), matching: find.widgetWithText(AppButton, label));
+
+    for (final (name, reason) in [('no_accounts', 'no forge ready'), ('no_token', 'no account has a token')]) {
+      await open(name, reason);
+      await tester.tap(button('Accounts'));
+      await tester.pumpAndSettle();
+      expect(shellOf(tester).section, Section.accounts);
+    }
+    for (final (name, reason) in [('broken_config', 'must be Int'), ('unsupported', 'more: warm_pool')]) {
+      await open(name, reason);
+      await tester.tap(button('Edit YAML…'));
+      await tester.pumpAndSettle();
+      expect(save(), findsOneWidget);
+    }
+    // Nothing in the app writes the first file yet, so there is nowhere to go.
+    await open('no_config', 'config not found');
+    expect(find.descendant(of: find.byType(AppBanner), matching: find.byType(AppButton)), findsNothing);
+  });
 
   Future<void> openEditor(WidgetTester tester) async {
     await goTo(tester, Section.runtimes);
@@ -225,7 +281,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not checked'), findsOneWidget);
     expect(find.textContaining('Toolchain cache, '), findsNothing);
-    expect(find.textContaining('This daemon does not check: Alerts'), findsOneWidget);
+    expect(find.textContaining('This daemon does not check: Jobs on the machine itself'), findsOneWidget);
     expect(find.text('Toolchain cache'), findsNothing);
     shellOf(tester).showDiagnostics(DiagnosticsPane.isolation);
     await tester.pumpAndSettle();

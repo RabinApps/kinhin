@@ -5,9 +5,9 @@
       "enabled": true,
       "events": [
         {
-          "createdAt": 819804114.3815877,
+          "createdAt": 819808695.0649338,
           "detail": "install host needs approval: Host runner agent: the runner agent isn't installed (host routes run directly on this machine)",
-          "id": "h-a09d019b",
+          "id": "h-253b6a9c",
           "outcome": "pending",
           "remediation": {
             "kind": "repair_runtime",
@@ -20,7 +20,7 @@
             "subject": "host-agent"
           },
           "source": "playbook",
-          "updatedAt": 819804114.3815877
+          "updatedAt": 819808695.0649338
         }
       ]
     }
@@ -32,9 +32,9 @@
       "enabled": true,
       "events": [
         {
-          "createdAt": 819804114.3815877,
+          "createdAt": 819808695.0649338,
           "detail": "approved: install host",
-          "id": "h-a09d019b",
+          "id": "h-253b6a9c",
           "outcome": "running",
           "remediation": {
             "kind": "repair_runtime",
@@ -47,7 +47,7 @@
             "subject": "host-agent"
           },
           "source": "playbook",
-          "updatedAt": 819804122.8761694
+          "updatedAt": 819808710.6255746
         }
       ]
     }
@@ -58,9 +58,9 @@
       "enabled": true,
       "events": [
         {
-          "createdAt": 819804114.3815877,
+          "createdAt": 819808695.0649338,
           "detail": "https://gitea.com/gitea/runner/releases/download/v3.5.0/checksums.txt: error sending request: client error (Connect): tunnel error: failed to create underlying connection: tcp connect error: Connection refused (os error 111)",
-          "id": "h-a09d019b",
+          "id": "h-253b6a9c",
           "outcome": "failed",
           "remediation": {
             "kind": "repair_runtime",
@@ -73,13 +73,13 @@
             "subject": "host-agent"
           },
           "source": "playbook",
-          "updatedAt": 819804122.8901038
+          "updatedAt": 819808710.6430991
         }
       ]
     }
   },
   "closed": {
-    "error": "healing event h-a09d019b is failed, not waiting on you"
+    "error": "healing event h-253b6a9c is failed, not waiting on you"
   },
   "unknown": {
     "error": "'none' is not a healing event — see `kinhin heal` for the open ones"

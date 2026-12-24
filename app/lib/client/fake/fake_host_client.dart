@@ -18,6 +18,9 @@ final class FakeHostClient implements HostClient {
   /// Whether the wizard was finished.
   bool setupComplete = true;
 
+  /// Why there is no fleet; null while there is one.
+  SetupProblem? setupProblem;
+
   @override
   Future<HostInfo> info() async {
     connection.check();
@@ -30,6 +33,7 @@ final class FakeHostClient implements HostClient {
       memoryGb: 32,
       runtimes: [if (mac) RuntimeId.tart, if (mac) RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host],
       setupComplete: setupComplete,
+      setupProblem: setupProblem,
       daemonVersion: '1.8.0',
     );
   }

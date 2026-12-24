@@ -31,6 +31,9 @@
         "config_get",
         "config_validate",
         "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
         "host_info"
       ],
       "pong": true,
@@ -40,21 +43,31 @@
   },
   "status": {
     "payload": {
-      "alerts": [
-        {
-          "message": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: alerts. Remove these settings or use the Swift engine",
-          "source": "startup"
-        }
-      ],
-      "capacityCap": 0,
+      "autoResume": false,
+      "capacityByRuntime": {
+        "docker": "1"
+      },
+      "capacityCap": 1,
       "desired": 0,
-      "jobCapacity": 0,
-      "lastError": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: alerts. Remove these settings or use the Swift engine",
+      "draining": false,
+      "forges": [],
+      "healing": {
+        "automatic": true,
+        "enabled": true,
+        "events": []
+      },
+      "host": {
+        "memoryTotalGB": 15.7099609375,
+        "memoryUsedGB": 0.6328125
+      },
+      "jobCapacity": 1,
       "paused": false,
+      "pollInterval": 20,
       "queueDepth": 0,
       "records": [],
       "running": false,
       "runningTasks": 0,
+      "runtime": "docker",
       "updatedAt": 788000000.5
     }
   },
@@ -69,7 +82,7 @@
         "docker",
         "host"
       ],
-      "setupComplete": false,
+      "setupComplete": true,
       "system": "linux"
     }
   },
@@ -111,7 +124,7 @@
       },
       "masked": true,
       "path": "/home/me/.local/share/kinhin/config.yaml",
-      "revision": "e6d74b1f2e8bdd70",
+      "revision": "214cae3452257bcd",
       "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nalerts: {enabled: true, webhooks: [{name: chat, format: slack, url: 'https://hooks.example.com/[REDACTED]'}]}\n"
     }
   },
@@ -126,12 +139,8 @@
       ],
       "labels": [
         "self-hosted",
-        "macos",
-        "arm64"
-      ],
-      "notes": [
-        "image: is not set, so macOS runners use the default image 'tahoe-base'; set image: to name the image you prepared",
-        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: alerts. Remove these settings or use the Swift engine"
+        "kinhin-docker",
+        "x64"
       ],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -140,10 +149,22 @@
   },
   "doctor": {
     "payload": {
+      "alerts": {
+        "enabled": true,
+        "ok": true,
+        "webhooks": [
+          {
+            "endpoint": "https://hooks.example.com",
+            "format": "slack",
+            "name": "chat",
+            "ok": true
+          }
+        ]
+      },
       "auth": {
         "accounts": [
           {
-            "detail": "stored in the token file · scope: acme/api",
+            "detail": "stored in the environment · scope: acme/api",
             "forge": "gitea",
             "instance": "https://git.example.com",
             "name": "gitea",
@@ -161,7 +182,7 @@
           },
           {
             "configured": true,
-            "detail": "stored in the token file · scope: acme/api @ https://git.example.com",
+            "detail": "stored in the environment · scope: acme/api @ https://git.example.com",
             "id": "gitea",
             "instance": "https://git.example.com",
             "scope": "acme/api",
@@ -184,26 +205,26 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 49 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 48 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
         },
         {
-          "detail": "gitea: acme/api @ https://git.example.com · labels: self-hosted,macos,arm64",
+          "detail": "gitea: acme/api @ https://git.example.com · labels: self-hosted,kinhin-docker,x64",
           "id": "config",
           "ok": true,
           "title": "Config created"
         },
         {
-          "detail": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: alerts. Remove these settings or use the Swift engine",
+          "detail": "the config and the tokens are what it needs",
           "id": "daemon",
-          "ok": false,
+          "ok": true,
           "title": "Daemon can run the fleet"
         },
         {
           "action": "replace_account_token",
-          "detail": "stored in the token file",
+          "detail": "stored in the environment",
           "id": "account-token-gitea",
           "ok": true,
           "title": "Gitea token stored (gitea)"
@@ -236,19 +257,16 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 49,
+        "freeDiskGB": 48,
         "logicalCores": 4,
         "memoryGB": 15
       },
       "notChecked": [
-        "alerts",
-        "container",
         "hostRuntime",
         "imagePrune",
         "imageTotalGB",
         "install",
         "sandbox",
-        "sandboxUser",
         "security",
         "storage",
         "toolchainCache"
@@ -260,9 +278,22 @@
     "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
   },
   "healing_status": {
-    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: alerts. Remove these settings or use the Swift engine"
+    "payload": {
+      "automatic": true,
+      "enabled": true,
+      "events": []
+    }
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "eta_status": {
+    "payload": {
+      "enabled": false,
+      "lookbackDays": 30,
+      "minSamples": 20,
+      "samples": 0,
+      "storeBuilt": false
+    }
   }
 }

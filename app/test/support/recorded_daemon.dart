@@ -5,8 +5,19 @@ import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-/// The recordings of `tool/record_daemon.dart`: a daemon with a good config, one without any, and so on.
-const recordings = ['ready', 'webhook', 'no_config', 'no_accounts', 'broken_config', 'no_token'];
+/// The recordings of `tool/record_daemon.dart`: a daemon with a good config, one without any, one with a job at
+/// work (`live`), and so on.
+const recordings = [
+  'ready',
+  'webhook',
+  'no_config',
+  'no_accounts',
+  'broken_config',
+  'no_token',
+  'unsupported',
+  'not_in_use',
+  'live',
+];
 
 /// A daemon that gives the answers that a real one gave. It does not know the methods without a recording.
 final class RecordedDaemon implements RpcChannel {

@@ -178,6 +178,7 @@ final class FakeSettingsClient implements SettingsClient {
     daemonInstalled = true;
     daemonBinaryMissing = false;
     mismatch = null;
+    _config.onFleetStarted();
     if (!endsAtOnce) connection.failure = null;
   }
 

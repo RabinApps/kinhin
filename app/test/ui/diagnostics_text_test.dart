@@ -6,6 +6,8 @@ import 'package:kinhin_app/ui/pages/diagnostics/diagnostics_text.dart';
 import 'package:kinhin_app/ui/pages/diagnostics/health_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+import '../support/recorded_daemon.dart';
+
 const _docker = DoctorReplyDockerAvailability(installed: true, supported: true);
 
 DoctorReply _reply({
@@ -60,6 +62,18 @@ void main() {
     expect(_row(health(report), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free · Intel');
     expect(_row(health(report, onMac: false), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free');
     expect(_row(health(demoReport), 'Host'), endsWith('Apple silicon'));
+  });
+
+  test('says why the daemon has no fleet, and nothing when it has one', () {
+    for (final (name, row) in [
+      ('no_config', startsWith('bad | config not found at ')),
+      ('unsupported', allOf(startsWith('bad | the Rust engine'), contains('warm_pool'))),
+    ]) {
+      final report = DoctorReport(DoctorReply.fromJson(RecordedDaemon(name).payload('doctor')));
+      expect(_row(health(report), 'Daemon can run the fleet'), row, reason: name);
+    }
+    final fine = DoctorReport(DoctorReply.fromJson(RecordedDaemon('ready').payload('doctor')));
+    expect(health(fine).map((row) => row.title), isNot(contains('Daemon can run the fleet')));
   });
 
   test('a check that does not apply has no row', () {
