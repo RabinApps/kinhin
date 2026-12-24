@@ -3,10 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{CategorizedError, ErrorCategory, Forge, Secret};
+use kinhin_domain::{CategorizedError, ErrorCategory, Forge, RedactedText, Secret};
 use tokio::time::Instant;
 
-use crate::error::{ActionError, ConnectError};
+use crate::board::Obstacle;
+use crate::error::ActionError;
 use crate::fleet::{Fleet, supervised};
 use crate::lock::lock;
 use crate::settings::AccountSettings;
@@ -50,6 +51,14 @@ impl Retry {
         self.next = Some(began + first);
         self.is_running = false;
     }
+}
+
+/// Why an account was not attached.
+struct NotAttached {
+    problem: RedactedText,
+    category: ErrorCategory,
+    /// The forge was not even asked: there is no token to show it.
+    is_about_token: bool,
 }
 
 impl Fleet {
@@ -104,7 +113,7 @@ impl Fleet {
                     // A new token may have attached it meanwhile. It cleared the alert after that, so one of the two sees
                     // the other.
                     if self.forge(&name).is_some() {
-                        self.board.alert(&source_of(&name), None);
+                        self.board.show_account(&name, None);
                     }
                 }
             }
@@ -126,7 +135,8 @@ impl Fleet {
             }
             Err(problem) => {
                 self.not_attached(&name, &problem);
-                Err(problem)
+                let NotAttached { problem, category, .. } = problem;
+                Err(ActionError::NotAttached { problem, category })
             }
         }
     }
@@ -145,12 +155,18 @@ impl Fleet {
             forge.credentials().scope
         );
         self.info("engine", &text);
-        self.board.alert(&source_of(name), None);
+        self.board.show_account(name, None);
     }
 
-    fn not_attached(&self, name: &str, problem: &ActionError) {
-        self.error("engine", &problem.to_string());
-        self.board.alert(&source_of(name), Some(problem.to_string()));
+    fn not_attached(&self, name: &str, why: &NotAttached) {
+        let problem = why.problem.as_str();
+        self.error("engine", problem);
+        let obstacle = if why.is_about_token {
+            Obstacle::Token(problem)
+        } else {
+            Obstacle::Forge(problem)
+        };
+        self.board.show_account(name, Some(obstacle));
     }
 
     /// Connects one account, or says why not.
@@ -158,35 +174,33 @@ impl Fleet {
         self: &Arc<Self>,
         account: AccountSettings,
         token: Option<Secret<String>>,
-    ) -> Result<Arc<dyn Forge>, ActionError> {
+    ) -> Result<Arc<dyn Forge>, NotAttached> {
         let name = account.name().to_owned();
         let fleet = Arc::clone(self);
         let connect = async move {
             let parts = &fleet.parts;
             parts.connector.connect(&account, &parts.settings, token).await
         };
-        let (problem, category) = match supervised(&self.tasks, connect).await {
+        let (problem, category, is_about_token) = match supervised(&self.tasks, connect).await {
             Ok(Ok(forge)) => return Ok(forge),
             Ok(Err(error)) => {
-                let text = match &error {
+                let is_about_token = error.is_about_token();
+                let text = if is_about_token {
                     // This text names the account already.
-                    ConnectError::NoToken(_) | ConnectError::UnreadableToken { .. } => error.to_string(),
-                    ConnectError::Forge(_) => format!("account '{name}': {error}"),
+                    error.to_string()
+                } else {
+                    format!("account '{name}': {error}")
                 };
-                (text, error.category())
+                (text, error.category(), is_about_token)
             }
-            Err(panic) => (format!("account '{name}': {panic}"), ErrorCategory::Runtime),
+            Err(panic) => (format!("account '{name}': {panic}"), ErrorCategory::Runtime, false),
         };
-        Err(ActionError::NotAttached {
+        Err(NotAttached {
             problem: self.redacted(&problem),
             category,
+            is_about_token,
         })
     }
-}
-
-/// The source of the alert about an account that is not attached.
-fn source_of(account: &str) -> String {
-    format!("account:{account}")
 }
 
 #[cfg(test)]

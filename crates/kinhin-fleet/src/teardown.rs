@@ -88,6 +88,7 @@ impl Fleet {
         match result {
             Ok(()) => {
                 self.store.remove(id.as_str());
+                lock(&self.ordered).remove(id);
                 self.info(id.as_str(), "instance deleted");
             }
             Err(problem) => {

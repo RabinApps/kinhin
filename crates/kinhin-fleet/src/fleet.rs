@@ -47,6 +47,8 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `held` | the recovered instances nothing drives yet, and since when | to copy it, or add or remove one |
 /// | `lifecycles` | how to end each lifecycle and see its end | to add, find or remove one; cancelling under it wakes tasks and runs nothing |
 /// | `teardowns` | the instances that are being torn down | to add, find or remove one |
+/// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
+/// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -72,6 +74,8 @@ pub(crate) struct Fleet {
     pub(crate) held: Mutex<BTreeMap<InstanceId, Instant>>,
     pub(crate) lifecycles: Mutex<BTreeMap<InstanceId, Life>>,
     pub(crate) teardowns: Mutex<BTreeSet<InstanceId>>,
+    pub(crate) spared: Mutex<BTreeMap<InstanceId, Instant>>,
+    pub(crate) ordered: Mutex<BTreeSet<InstanceId>>,
     pub(crate) sightings: Mutex<Sightings>,
     pub(crate) tasks: TaskTracker,
     /// One permit for each teardown that may run.
@@ -117,6 +121,8 @@ impl Fleet {
             held: Mutex::default(),
             lifecycles: Mutex::default(),
             teardowns: Mutex::default(),
+            spared: Mutex::default(),
+            ordered: Mutex::default(),
             sightings: Mutex::default(),
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),

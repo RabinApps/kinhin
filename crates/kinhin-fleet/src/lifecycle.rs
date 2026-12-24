@@ -15,6 +15,7 @@ use crate::error::LifecycleError;
 use crate::fleet::{Fleet, Life, supervised};
 use crate::isolation::{is_strict, runner_names, runtime_of};
 use crate::lock::lock;
+use crate::reconcile::forget_jobs;
 
 /// Where a lifecycle begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +82,7 @@ impl Fleet {
         match result {
             _ if cancel.is_cancelled() => self.info(id.as_str(), "lifecycle cancelled"),
             Ok(reason) => {
+                self.update(id, forget_jobs);
                 self.schedule_teardown(id, reason);
             }
             Err(problem) => {
@@ -146,10 +148,14 @@ impl Worker {
         self.forge.removes_one_job_runners() && is_strict(&self.record) && runtime_of(&self.record) != RuntimeId::Host
     }
 
-    /// Moves the record on, unless someone removes the instance already.
+    /// Moves the record on, unless someone removes the instance already. An instance that was busy and is not any more
+    /// shows no job: the next look at the running ones can be minutes away.
     fn enter(&self, phase: VmPhase) {
         self.fleet.update(&self.id, |record| {
             if record.phase.is_active() {
+                if record.phase == VmPhase::Busy && phase != VmPhase::Busy {
+                    forget_jobs(record);
+                }
                 record.phase = phase;
             }
         });

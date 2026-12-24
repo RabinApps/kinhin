@@ -4,8 +4,9 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use kinhin_config::{Edit, EntryList, Setting};
 use kinhin_core::clock::{Clock, SystemClock};
-use kinhin_daemon::{Answer, Call, DRAIN_LEASE, Handler, Refusal};
+use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, Refusal};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
@@ -72,6 +73,16 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::ConfigValidate, Call::ConfigValidate { text: None }),
         (RpcMethod::Doctor, Call::Doctor { check_tokens: false }),
     ]
+}
+
+/// `config_edit` with the whole file.
+fn config_text() -> (RpcMethod, Option<Value>, Call) {
+    let call = Call::ConfigEdit {
+        revision: id("1"),
+        change: ConfigChange::Text(id("accounts: []")),
+    };
+    let asked = json!({"revision": "1", "text": "accounts: []"});
+    (RpcMethod::ConfigEdit, Some(asked), call)
 }
 
 /// The methods that take parameters, with some and the call that the engine gets.
@@ -167,6 +178,7 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
                 text: Some(id("accounts: []")),
             },
         ),
+        config_text(),
         (
             RpcMethod::Doctor,
             Some(json!({"checkTokens": true})),
@@ -400,4 +412,79 @@ async fn a_text_to_check_has_to_be_a_text() {
     let answer = daemon.call(RpcMethod::ConfigValidate, Some(json!({"text": 1})));
     assert_eq!(shown(&answer.await.unwrap()), refused(r#"expected {"text": "..."}"#));
     assert_eq!(daemon.engine.calls(), []);
+}
+
+#[tokio::test]
+async fn an_edit_of_the_config_says_one_thing() {
+    let daemon = Daemon::start();
+    let values = json!([
+        {"key": "a", "flag": true},
+        {"key": "b", "number": 2},
+        {"key": "c", "text": "x"},
+        {"key": "d", "list": ["x"]},
+        {"key": "e", "shares": {"docker": 0.5}},
+        {"key": "f"},
+    ]);
+    let entry = |action: &str, list: &str| json!({"action": action, "list": list, "name": "n"});
+    let edits = json!([
+        {"action": "set", "values": values},
+        entry("add", "accounts"),
+        entry("add", "images"),
+        entry("add", "routes"),
+        {"action": "update", "list": "containerPools", "name": "n", "newName": "m"},
+        entry("remove", "webhooks"),
+    ]);
+    let asked = json!({"revision": "1", "edits": edits});
+    daemon.call(RpcMethod::ConfigEdit, Some(asked)).await.unwrap();
+    let key = |key: &str, setting| (id(key), setting);
+    let add = |list| Edit::Add {
+        list,
+        name: id("n"),
+        values: Vec::new(),
+    };
+    let edits = vec![
+        Edit::Set(vec![
+            key("a", Some(Setting::Flag(true))),
+            key("b", Some(Setting::Number(2))),
+            key("c", Some(Setting::Text(id("x")))),
+            key("d", Some(Setting::List(vec![id("x")]))),
+            key("e", Some(Setting::Shares([(id("docker"), 0.5)].into()))),
+            key("f", None),
+        ]),
+        add(EntryList::Accounts),
+        add(EntryList::Images),
+        add(EntryList::Routes),
+        Edit::Update {
+            list: EntryList::ContainerPools,
+            name: id("n"),
+            new_name: Some(id("m")),
+            values: Vec::new(),
+        },
+        Edit::Remove {
+            list: EntryList::Webhooks,
+            name: id("n"),
+        },
+    ];
+    let expected = Call::ConfigEdit {
+        revision: id("1"),
+        change: ConfigChange::Edits(edits),
+    };
+    assert_eq!(daemon.engine.calls(), std::slice::from_ref(&expected));
+
+    let hint = r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#;
+    let edit = |edit: Value| json!({"revision": "1", "edits": [edit]});
+    for wrong in [
+        json!({"text": "a"}),
+        json!({"revision": "1"}),
+        json!({"revision": "1", "text": "a", "edits": []}),
+        edit(json!({"action": "set", "values": [{"key": "a", "flag": true, "number": 1}]})),
+        edit(json!({"action": "set", "list": "images", "name": "n"})),
+        edit(json!({"action": "add", "list": "images"})),
+        edit(entry("add", "tasks")),
+        edit(entry("move", "images")),
+    ] {
+        let answer = daemon.call(RpcMethod::ConfigEdit, Some(wrong)).await.unwrap();
+        assert_eq!(shown(&answer), refused(hint));
+    }
+    assert_eq!(daemon.engine.calls(), [expected]);
 }

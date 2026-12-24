@@ -36,7 +36,7 @@
 //!
 //! | Module | What it does |
 //! |---|---|
-//! | `transport` | The Unix socket behind the traits [`Listen`] and [`Connect`]. Windows has no transport yet |
+//! | `transport` | The Unix socket, or the named pipe on Windows, behind the traits [`Listen`] and [`Connect`] |
 //! | `wire` | One JSON line each way, with its size limits |
 //! | `call` | Turns a request into a [`Call`] with its parameters checked |
 //! | `dispatch` | Runs calls: reads at once, changes in order, each with a time limit |
@@ -75,7 +75,7 @@ use std::path::PathBuf;
 
 use kinhin_core::paths::Paths;
 
-pub use call::{Call, DRAIN_LEASE};
+pub use call::{Call, ConfigChange, DRAIN_LEASE};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
@@ -89,6 +89,8 @@ pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 pub use kinhin_fleet::Timings;
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+// For the command that installs the runner agent of host mode, which needs no daemon.
+pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
 pub use workshop::{Built, DockerFindings, ImageFound, Outside, SetupError, ThisMachine, Workshop};
 
 /// The daemon's socket.

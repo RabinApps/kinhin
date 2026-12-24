@@ -1,5 +1,6 @@
 //! What can go wrong in the engine.
 
+use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{
     AccountName, CategorizedError, DateError, ErrorCategory, ForgeError, ForgeId, RedactedText, RuntimeError,
 };
@@ -33,22 +34,42 @@ pub enum ConnectError {
     #[error("account '{0}' has no token stored — run: kinhin auth set --account {0}")]
     NoToken(AccountName),
     /// The stored token could not be read.
-    #[error("the token of account '{account}' could not be read: {source}")]
+    #[error("the token of account '{account}' could not be read: {}", .source.reason())]
     UnreadableToken {
         /// The account.
         account: AccountName,
         /// Why.
-        source: kinhin_core::Error,
+        source: CredentialError,
+    },
+    /// Looking for the token broke down.
+    #[error("the token of account '{account}' could not be read: {source}")]
+    TokenReadFailed {
+        /// The account.
+        account: AccountName,
+        /// How.
+        source: tokio::task::JoinError,
     },
     /// The forge refused it or did not answer.
     #[error(transparent)]
     Forge(ForgeError),
 }
 
+impl ConnectError {
+    /// Whether the forge was not even asked, because there is no token to show it.
+    pub(crate) const fn is_about_token(&self) -> bool {
+        match self {
+            Self::NoToken(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => true,
+            Self::Forge(_) => false,
+        }
+    }
+}
+
 impl CategorizedError for ConnectError {
     fn category(&self) -> ErrorCategory {
         match self {
-            Self::NoToken(_) | Self::UnreadableToken { .. } => ErrorCategory::Auth,
+            Self::NoToken(_) => ErrorCategory::Auth,
+            Self::UnreadableToken { source, .. } => source.category(),
+            Self::TokenReadFailed { .. } => ErrorCategory::Runtime,
             Self::Forge(error) => error.category(),
         }
     }

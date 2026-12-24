@@ -5,6 +5,7 @@ use std::io;
 use kinhin_core::clock::SystemClock;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::redact::LogRedactor;
+use kinhin_domain::{CategorizedError, ErrorCategory};
 use kinhin_forges::SystemPacer;
 use wiremock::matchers::{header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -12,15 +13,22 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::*;
 use crate::settings::tests::settings_of;
 
-/// Has a token for `main`, none for `new`, and cannot be read for any other account.
+/// Has a token for `main`, none for `new`, breaks down for `broken`, and cannot be read for any other account.
 struct Tokens;
 
 impl TokenSource for Tokens {
-    fn token(&self, account: &AccountName) -> Result<Option<Secret<String>>, kinhin_core::Error> {
-        match account.as_str() {
+    fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError> {
+        // It may wait, which nothing on an async thread may do.
+        tokio::runtime::Handle::current().block_on(tokio::task::yield_now());
+        match name.as_str() {
             "main" => Ok(Some(Secret::new("token-of-main".to_owned()))),
             "new" => Ok(None),
-            _ => Err(io::Error::from(io::ErrorKind::PermissionDenied).into()),
+            "broken" => panic!("the store panics"),
+            _ => Err(CredentialError::Unreadable {
+                account: format!("{}-pat:{name}", forge.as_str()),
+                place: "the Keychain",
+                source: io::Error::from(io::ErrorKind::PermissionDenied).into(),
+            }),
         }
     }
 }
@@ -102,9 +110,22 @@ async fn an_account_that_cannot_be_connected_says_why() {
         no_token,
         "account 'new' has no token stored — run: kinhin auth set --account new"
     );
-    let unreadable = fixture.connect("odd", good).await.err().unwrap().to_string();
-    let start = "the token of account 'odd' could not be read: ";
-    assert!(unreadable.starts_with(start));
+    let unreadable = fixture.connect("odd", good).await.err().unwrap();
+    assert_eq!(unreadable.category(), ErrorCategory::Auth);
+    assert_eq!(
+        unreadable.to_string(),
+        "the token of account 'odd' could not be read: permission denied"
+    );
+    // The store was asked for the token of the right forge.
+    let source = std::error::Error::source(&unreadable).unwrap().to_string();
+    assert!(source.contains("gitea-pat:odd"), "{source}");
+    let broken = fixture.connect("broken", good).await.err().unwrap();
+    assert_eq!(broken.category(), ErrorCategory::Runtime);
+    let text = broken.to_string();
+    assert!(
+        text.starts_with("the token of account 'broken' could not be read: task "),
+        "{text}"
+    );
     let refused = fixture.connect("main", &no_server).await.err().unwrap();
     assert!(refused.to_string().contains("404"));
 }

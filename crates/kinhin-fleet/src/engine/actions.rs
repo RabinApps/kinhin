@@ -6,6 +6,7 @@ use kinhin_domain::{ForgeId, PipelineDetail, PipelineLog, Secret};
 
 use super::Engine;
 use crate::error::ActionError;
+use crate::lock::lock;
 use crate::status::QueuedJob;
 
 impl Engine {
@@ -28,6 +29,7 @@ impl Engine {
             return Ok(());
         }
         fleet.info("engine", &format!("manual delete of {id}"));
+        lock(&fleet.ordered).insert(id.clone());
         let teardown = fleet.schedule_teardown(&id, "manual delete");
         drop(control);
         if let Some(ended) = teardown {

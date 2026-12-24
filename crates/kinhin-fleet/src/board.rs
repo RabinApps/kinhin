@@ -26,9 +26,34 @@ pub(crate) struct Board {
 struct State {
     status: FleetStatus,
     pins: Pins,
+    /// Why the token of an account cannot be used, by account. They share one alert.
+    tokens: BTreeMap<String, String>,
+}
+
+/// The source of the alert about tokens that are missing or cannot be read. Healing and the alert rules know it by this
+/// name, as in Swift.
+const CREDENTIALS: &str = "credentials";
+
+/// What keeps an account from its forge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Obstacle<'a> {
+    /// Its token is missing or cannot be read.
+    Token(&'a str),
+    /// Its forge refused it or did not answer.
+    Forge(&'a str),
 }
 
 impl State {
+    /// Raises the alert of `source` as the newest, or clears it with `None`.
+    fn alert(&mut self, source: &str, message: Option<RedactedText>) {
+        let alerts = &mut self.status.alerts;
+        alerts.retain(|alert| alert.source != source);
+        alerts.extend(message.map(|message| Alert {
+            source: source.to_owned(),
+            message,
+        }));
+    }
+
     /// Lists `jobs` by the pins. Returns where the pinned ones run, in their order.
     fn list(&mut self, jobs: Vec<QueuedJob>) -> Vec<RuntimeId> {
         self.status.queued_jobs = self.pins.arrange(jobs);
@@ -70,6 +95,7 @@ impl Board {
             state: Mutex::new(State {
                 status,
                 pins: Pins::default(),
+                tokens: BTreeMap::new(),
             }),
             redactor,
             changes: watch::Sender::new(0),
@@ -99,14 +125,37 @@ impl Board {
 
     /// Raises the alert of `source` as the newest, or clears it with `None`.
     pub(crate) fn alert(&self, source: &str, message: Option<String>) {
-        let message = message.map(|message| RedactedText::new(&message, &*self.redactor));
-        self.change(|status| {
-            status.alerts.retain(|alert| alert.source != source);
-            status.alerts.extend(message.map(|message| Alert {
-                source: source.to_owned(),
-                message,
-            }));
-        });
+        let message = message.map(|message| self.redacted(&message));
+        lock(&self.state).alert(source, message);
+        self.touch();
+    }
+
+    /// Shows what keeps `account` from its forge; with `None`, nothing does any more. The accounts whose token cannot be
+    /// used share an alert, which stays until each of them has one.
+    pub(crate) fn show_account(&self, account: &str, obstacle: Option<Obstacle<'_>>) {
+        let (token, forge) = match obstacle {
+            Some(Obstacle::Token(problem)) => (Some(problem), None),
+            Some(Obstacle::Forge(problem)) => (None, Some(problem)),
+            None => (None, None),
+        };
+        let mut state = lock(&self.state);
+        state.tokens.remove(account);
+        state
+            .tokens
+            .extend(token.map(|problem| (account.to_owned(), problem.to_owned())));
+        let problems: Vec<_> = state.tokens.values().map(String::as_str).collect();
+        let all = (!problems.is_empty()).then(|| self.redacted(&problems.join("; ")));
+        state.alert(CREDENTIALS, all);
+        state.alert(
+            &format!("account:{account}"),
+            forge.map(|problem| self.redacted(problem)),
+        );
+        drop(state);
+        self.touch();
+    }
+
+    fn redacted(&self, text: &str) -> RedactedText {
+        RedactedText::new(text, &*self.redactor)
     }
 
     /// Shows `jobs`, which wait, with the pinned ones first. When they are all there are (`is_complete`), the pins of

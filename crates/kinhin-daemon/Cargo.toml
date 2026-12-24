@@ -30,8 +30,15 @@ tokio-util = { workspace = true, features = ["rt"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
+[target.'cfg(windows)'.dependencies]
+interprocess.workspace = true
+sha2.workspace = true
+widestring.workspace = true
+winsafe.workspace = true
+
 [dev-dependencies]
 kinhin-testkit.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

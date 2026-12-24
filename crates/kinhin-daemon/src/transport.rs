@@ -4,6 +4,9 @@
 #[cfg_attr(unix, path = "transport/unix.rs")]
 #[cfg_attr(windows, path = "transport/windows.rs")]
 mod platform;
+// Only Windows uses it, but the tests of every system cover it.
+#[cfg(any(windows, test))]
+mod pipe;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -52,11 +55,12 @@ pub trait Connect: Send + Sync {
 /// Listens on the daemon's socket at `path`, which only this user can reach: its directory gets the mode `0700`, the
 /// socket `0600`, and the listener tells other users apart. A socket that nobody answers on is replaced.
 ///
+/// On Windows a named pipe takes the place of the socket. Its name follows from `path`, where nothing is then.
+///
 /// # Errors
 ///
 /// When a process answers on the socket, when something else is at the path or its directory, such as a symbolic link or a
-/// file of another user, which is then left alone, or when the machine refuses a step. Always [`Error::NoTransport`] on
-/// Windows.
+/// file of another user, which is then left alone, or when the machine refuses a step.
 pub async fn bind(os: Arc<dyn Os>, path: &Path) -> Result<Box<dyn Listen>, Error> {
     platform::bind(os, path).await
 }
@@ -76,7 +80,7 @@ impl DaemonSocket {
 
 #[async_trait]
 impl Connect for DaemonSocket {
-    /// A daemon that is only busy refuses too, so a refusal is tried once more. Always [`Error::NoTransport`] on Windows.
+    /// A daemon that is only busy refuses too, so a refusal is tried once more.
     async fn connect(&self) -> Result<Box<dyn Stream>, Error> {
         platform::connect(&self.path).await
     }

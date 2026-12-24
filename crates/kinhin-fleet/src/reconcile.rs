@@ -4,6 +4,7 @@ mod attribution;
 mod demand;
 mod queue;
 mod scale;
+mod spare;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,6 +17,8 @@ use tokio_util::sync::CancellationToken;
 use crate::fleet::{Fleet, supervised};
 use crate::isolation::{UNFIT, runtime_of};
 use crate::lock::lock;
+
+pub(crate) use attribution::forget_jobs;
 
 impl Fleet {
     /// Runs one pass after another until `run` is cancelled. A pass that began is finished.
@@ -44,7 +47,7 @@ impl Fleet {
         self.retry_accounts();
         self.settle().await;
         self.retire_unfit().await;
-        self.clean_up();
+        self.clean_up().await;
         let is_paused = self.board.is_paused();
         let demand = self.poll_demand(is_paused).await;
         let plan = self.plan(&demand);
@@ -73,11 +76,10 @@ impl Fleet {
     }
 
     /// Removes the instances that failed, and tries again the teardowns that did.
-    fn clean_up(self: &Arc<Self>) {
+    async fn clean_up(self: &Arc<Self>) {
+        self.retry_teardowns().await;
         for (id, record) in self.records() {
-            if record.phase == VmPhase::Deleting {
-                self.schedule_teardown(&id, "retrying failed teardown");
-            } else if record.phase == VmPhase::Failed {
+            if record.phase == VmPhase::Failed {
                 let runtime = runtime_of(&record);
                 let problem = record
                     .error
