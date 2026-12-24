@@ -109,17 +109,19 @@ class AppSheet extends StatelessWidget {
                     child: SingleChildScrollView(
                       primary: false,
                       padding: narrow ? const EdgeInsets.all(12) : const EdgeInsets.fromLTRB(20, 6, 20, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 12,
-                        children: [
-                          if (subtitle case final subtitle?)
-                            Selectable(
-                              child: Text(subtitle, style: text.bodyMedium!.copyWith(color: colors.textMuted)),
-                            ),
-                          ...children,
-                        ],
+                      child: _FirstField(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 12,
+                          children: [
+                            if (subtitle case final subtitle?)
+                              Selectable(
+                                child: Text(subtitle, style: text.bodyMedium!.copyWith(color: colors.textMuted)),
+                              ),
+                            ...children,
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -144,4 +146,39 @@ class AppSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gives the keyboard to the first text field of [child] when the sheet opens, so that the user can type at once.
+class _FirstField extends StatefulWidget {
+  const _FirstField({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FirstField> createState() => _FirstFieldState();
+}
+
+class _FirstFieldState extends State<_FirstField> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nodeIn(context)?.requestFocus();
+    });
+  }
+
+  /// The node of the first field with one line in [element]. In an editor the keyboard would be a trap: Tab writes.
+  static FocusNode? _nodeIn(BuildContext element) {
+    FocusNode? found;
+    element.visitChildElements((child) {
+      found ??= switch (child.widget) {
+        EditableText(:final focusNode, readOnly: false, maxLines: 1) => focusNode,
+        _ => _nodeIn(child),
+      };
+    });
+    return found;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
