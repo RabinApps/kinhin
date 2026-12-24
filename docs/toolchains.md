@@ -24,11 +24,14 @@ downloading the toolchain in every job. The [shared cache](#the-shared-download-
 managed toolchains) are installed. Every runner then starts with whatever the script installed. A failure aborts the
 prepare and leaves the previous image intact.
 
-- **Tart VM:** the top-level `provision_script` runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
+- **Tart VM:** `tart.macos.provision_script` runs in every macOS image and `tart.linux.provision_script` in every
+  Linux one, as the `admin` user; the bake picks one by the OS it finds in the VM. An `images:` entry's own
+  `provision_script` replaces it for that image.
 - **Docker and Apple container:** `docker.provision_script` and `container.provision_script` run as `root` in a
   Debian/Ubuntu image, so write them for `apt-get` (and `mise`), not `brew`. The container key applies to every pool's
-  image unless a `container.pools:` entry sets its own `provision_script`. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
+  image unless a `container.pools:` entry sets its own `provision_script`. The `tart:` keys are never used for these.
 - `--provision-script FILE` overrides the key for the runtime being prepared.
+- The top-level `provision_script` of earlier versions is refused: `kinhin config migrate` moves it under `tart:`.
 
 ```bash
 #!/bin/bash
@@ -46,7 +49,9 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 
 ```yaml
 # config.yaml
-provision_script: "~/kinhin/provision.sh"
+tart:
+  macos:
+    provision_script: "~/kinhin/provision.sh"
 ```
 
 ## Toolchains in images

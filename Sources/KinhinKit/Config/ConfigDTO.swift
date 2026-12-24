@@ -43,7 +43,10 @@ public struct PartialConfig: Decodable {
     var container: PartialContainer?
     var docker: PartialDocker?
     var runtimes: PartialRuntimes?
+    /// Removed: decoded only so the loader can reject it with a pointer to `tart:` and `images:`.
     var provisionScript: String?
+    /// `tart:` — the Tart VM images' provision scripts, per guest OS.
+    var tart: PartialTart?
     /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
@@ -244,6 +247,23 @@ public struct PartialConfig: Decodable {
         }
     }
 
+    /// `tart:` — one `provision_script` per guest OS.
+    struct PartialTart: Decodable {
+        var macos: PartialTartGuest?
+        var linux: PartialTartGuest?
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case macos, linux
+        }
+    }
+
+    /// `tart.macos:` / `tart.linux:`.
+    struct PartialTartGuest: Decodable {
+        var provisionScript: String?
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case provisionScript = "provision_script"
+        }
+    }
+
     /// `runtimes.tart:` — the Tart VM pool's on/off switch.
     struct PartialRuntimeTart: Decodable {
         var enabled: Bool?
@@ -353,6 +373,7 @@ public struct PartialConfig: Decodable {
         case docker
         case runtimes
         case provisionScript = "provision_script"
+        case tart
         case toolchains
         case toolchainCache = "toolchain_cache"
         case tartCache = "tart_cache"

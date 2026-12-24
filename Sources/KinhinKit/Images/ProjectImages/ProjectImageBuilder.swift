@@ -120,6 +120,7 @@ actor ProjectImageBuilder {
                 source: base, target: name, toolchains: toolchains, shareCache: cacheRepository != nil,
                 cacheScope: cacheRepository != nil ? key : nil, stepTimeout: stepTimeout)
             options.provisionScriptPath = nil
+            options.provisionScriptsByOS = [:]
             let started = ContinuousClock.now
             func elapsed() -> Double { (ContinuousClock.now - started) / .seconds(1) }
             do {

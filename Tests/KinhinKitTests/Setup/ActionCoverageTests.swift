@@ -99,11 +99,11 @@ final class ActionCoverageTests: XCTestCase {
         return cfg
     }
 
-    /// A config that also declares `provision_script` (adds the
+    /// A config that also declares `tart.macos.provision_script` (adds the
     /// provision-script row).
     private func provisionScriptConfig(path: String) -> KinhinConfig {
         var cfg = fixtureConfig
-        cfg.provisionScript = path
+        cfg.tart.macOSProvisionScript = path
         return cfg
     }
 

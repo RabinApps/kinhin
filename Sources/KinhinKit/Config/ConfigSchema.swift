@@ -79,6 +79,13 @@ struct ConfigSchema {
                 .init(PartialConfig.PartialDocker.CodingKeys.self, ["toolchains": toolchains])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
             "tart_cache": .object(.init(PartialConfig.PartialTartCache.CodingKeys.self)),
+            "tart": .object(
+                .init(
+                    PartialConfig.PartialTart.CodingKeys.self,
+                    [
+                        "macos": .object(.init(PartialConfig.PartialTartGuest.CodingKeys.self)),
+                        "linux": .object(.init(PartialConfig.PartialTartGuest.CodingKeys.self)),
+                    ])),
             "runtimes": .object(
                 .init(
                     PartialConfig.PartialRuntimes.CodingKeys.self,

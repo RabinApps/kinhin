@@ -30,16 +30,27 @@ extension SetupStatusComputer {
         )
     }
 
-    /// The provision-script row: green when the configured script exists and
-    /// is non-empty — exactly what `image prepare` will validate — otherwise
-    /// a fix row pointing at config.yaml. Only called for configs that
-    /// declare `provision_script`.
-    static func provisionScriptCheck(_ cfg: KinhinConfig) -> SetupCheckResult {
-        provisionScriptCheck(
-            script: cfg.provisionScript, key: "provision_script", id: "provision-script", title: "Provision script")
+    /// The Tart provision-script rows: one per `tart:` guest OS script and per `images:` entry's own script, in
+    /// that order. None when the config declares none.
+    static func tartProvisionScriptChecks(_ cfg: KinhinConfig) -> [SetupCheckResult] {
+        let byOS = cfg.tart.provisionScripts.map { script in
+            provisionScriptCheck(
+                script: script.path, key: script.key,
+                id: script.os == .macOS ? "tart-macos-provision-script" : "tart-linux-provision-script",
+                title: script.os == .macOS ? "macOS VM provision script" : "Linux VM provision script")
+        }
+        let perImage = cfg.images.compactMap { image in
+            image.provisionScript.map {
+                provisionScriptCheck(
+                    script: $0, key: "provision_script on images: \(image.name)",
+                    id: "image-provision-script-\(image.name)", title: "Image \(image.name) provision script")
+            }
+        }
+        return byOS + perImage
     }
 
-    /// The same row for one Linux runtime's own key (`docker.provision_script`, `container.provision_script`).
+    /// The provision-script row for one key: green when the configured script exists and is non-empty — exactly
+    /// what `image prepare` will validate — otherwise a fix row pointing at that key in config.yaml.
     static func provisionScriptCheck(script: String?, key: String, id: String, title: String) -> SetupCheckResult {
         func broken(_ detail: String) -> SetupCheckResult {
             SetupCheckResult(id: id, title: title, ok: false, detail: detail, action: "repair_provision_script")
