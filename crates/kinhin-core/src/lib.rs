@@ -3,6 +3,7 @@
 
 pub mod clock;
 pub mod command;
+pub mod credentials;
 mod error;
 pub mod executable;
 pub mod file_lock;

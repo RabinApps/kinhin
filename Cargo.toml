@@ -26,9 +26,12 @@ kinhin-daemon = { path = "crates/kinhin-daemon" }
 kinhin-cli = { path = "crates/kinhin-cli" }
 kinhin-testkit = { path = "crates/kinhin-testkit" }
 
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 async-trait = "0.1"
 base64 = "0.23"
+clap = { version = "4", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
 getrandom = { version = "0.4", features = ["std"] }
+hkdf = "0.13"
 httpdate = "1"
 if-addrs = "0.16"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
