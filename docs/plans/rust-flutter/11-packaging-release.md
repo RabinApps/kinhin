@@ -36,7 +36,7 @@ Apple documents only the type's part (`persistentIdentifier`); the rest is what 
 |---|---|---|---|
 | Files, for version `V` | `kinhin-app-V-linux-x86_64.tar.gz`, `kinhin_V_amd64.deb`, `kinhin-V.x86_64.rpm` | `kinhin-app-V-macos-arm64.dmg` | `kinhin-app-V-windows-x64.msi` |
 | App and CLI | `/usr/lib/kinhin`, and the link `/usr/bin/kinhin` | `kinhin_app.app` | `C:\Program Files\kinhin`, on the `PATH` of the system |
-| Tried | Install, broken file, upgrade, removal and purge in containers of Ubuntu 24.04, Debian 13 and Fedora 43 | Not yet: needs the workflow | Not yet: needs the workflow. The source of the MSI was compiled with WiX 3.14.1 |
+| Tried | Install, broken file, upgrade, removal and purge in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora 43, with packages built on Ubuntu 22.04 | Not yet: needs the workflow | Not yet: needs the workflow. The source of the MSI was compiled with WiX 3.14.1 |
 
 **One version.** `Version.swift`, which `stamp-version.sh` stamps, is the source for all. The script writes it into `[workspace.package]` of `Cargo.toml` while the CLI is built and puts the file back, so no crate has to change for it. It gives it to
 Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another version. Each package manager gets the form that it compares correctly (`scripts/app-package/version.sh`): `0.9.3-beta-2` is `0.9.3~beta2` on Linux, `0.9.3.2` on macOS and `0.9.3002` in the MSI.

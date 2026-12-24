@@ -101,7 +101,7 @@ old_version="$(installed)"
 verify || fail "files differ from the package"
 ok "installed $old_version"
 [[ "$(data)" == "$before" ]] || fail "the install changed the user's files"
-! pgrep -x 'kinhin|kinhin_app|kinhin-rs' >/dev/null || fail "the install started something"
+! { pgrep -x kinhin || pgrep -x kinhin_app; } >/dev/null || fail "the install started something"
 ! find /etc/systemd /usr/lib/systemd /etc/xdg -iname '*kinhin*' 2>/dev/null | grep -q . || fail "the install added a service"
 ok "nothing was started, and the user's files are as they were"
 

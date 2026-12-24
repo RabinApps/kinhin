@@ -130,7 +130,13 @@ package_system() {
     step "$name"
     ln -s /Applications "$stage/Applications"
     rm -f "$OUT/$name"
-    hdiutil create -volname "kinhin $VERSION" -srcfolder "$stage" -ov -format UDZO "$OUT/$name"
+    local attempt
+    for attempt in 1 2 3; do
+        # "Resource busy" now and then, while the system still looks at the files that were just written.
+        hdiutil create -volname "kinhin $VERSION" -srcfolder "$stage" -ov -format UDZO "$OUT/$name" && break
+        [[ $attempt -lt 3 ]] || die "hdiutil made no disk image"
+        sleep 10
+    done
     if [[ "$IDENTITY" != - ]]; then
         codesign --force --sign "$IDENTITY" --timestamp "$OUT/$name"
         codesign --verify --strict "$OUT/$name"
