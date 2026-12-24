@@ -162,14 +162,18 @@ pub(super) async fn connect(path: &Path) -> Result<Box<dyn Stream>, Error> {
     check_length(path)?;
     let mut refused = false;
     loop {
-        match UnixStream::connect(path).await.map_err(|error| (error.kind(), error)) {
+        let source = match UnixStream::connect(path).await {
             Ok(stream) => return Ok(Box::new(stream)),
-            // Linux: its queue is full, so there is a daemon. The caller's time limit ends this.
-            Err((io::ErrorKind::WouldBlock, _)) => {}
-            // Either there is no daemon or, on macOS, its queue is full.
-            Err((io::ErrorKind::ConnectionRefused, _)) if !refused => refused = true,
-            Err((_, source)) => return Err(failed(Some(source))),
+            Err(source) => source,
+        };
+        // Linux: the queue of a busy daemon is full. The caller's time limit ends the wait.
+        let is_busy = source.kind() == io::ErrorKind::WouldBlock;
+        // Either there is no daemon or, on macOS, its queue is full: worth one more try.
+        let is_refused = source.kind() == io::ErrorKind::ConnectionRefused;
+        if !is_busy && (refused || !is_refused) {
+            return Err(failed(Some(source)));
         }
+        refused = is_refused;
         sleep(RETRY_DELAY).await;
     }
 }
