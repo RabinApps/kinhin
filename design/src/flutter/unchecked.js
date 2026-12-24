@@ -212,9 +212,9 @@ function isolationLinux(w, ready) {
     y = nCard(b, y, "Sandbox profile", "A task picks one with profile:, and adds hosts with network: and paths with allow_read:.", (k, by) => { segmented(k, ["generic", "node"], 0, NP, by, { iw: 72 }); by += 42; for (const [t, v] of [["Can write", "<run>/work · <run>/home · <run>/tmp"], ["Cannot read", "/home · /root · /media · /mnt · /srv · /tmp · /var/tmp · /run · Other tasks' folders"]]) { by = nLabel(k, by, t) - 2; by = para(k, v, NP, by, IW, { color: K.tx }) + 8; }
       by = nNote(k, by, "The run’s own folder, its tools and what allow_read: names can still be read."); by = nLabel(k, by, "Network allow-list") - 2; return nNote(k, by, "No network.") - 8; });
     y = nCard(b, y, "Sandbox engine", "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.", (k, by) => {
-      if (!ready) by = sBanner(k, by, "err", "Sandboxed tasks can't start until everything below is installed.", null, { w: IW });
-      for (const [n, v, min] of [["node", "22.24.0", "22.12"], ["ripgrep", "14.1.0"], ["srt", ready && "0.0.83"], ["bubblewrap", ready && "0.9.0"], ["socat", ready && "1.8.0.0"]]) by = sRow(k, by, n, { sub: min && `Needs ${min} or newer`, value: v ? `${v} ✓` : "not installed" });
-      if (ready) return by - 8; by = mono(k, by, INSTALL); return flow(k, NP, by, IW, [["Copy command"]]); });
+      if (!ready) { by = sBanner(k, by, "warn", "Sandboxed tasks can't start until everything below is installed.", "Copy command", { w: IW }); by = mono(k, by, INSTALL); }
+      for (const [n, v, min] of [["node", "22.24.0", "22.12"], ["ripgrep", "14.1.0"], ["srt", ready && "0.0.83"], ["bubblewrap", ready && "0.9.0"], ["socat", ready && "1.8.0.0"], ...(ready ? [["seccomp", "installed"], ["self-check", "the sandbox holds"]] : [])]) by = sRow(k, by, n, { sub: min && `Needs ${min} or newer`, value: v ? `${v} ✓` : "not installed" });
+      return by - 8; });
     return hostCard(b, y);
   }));
 }
