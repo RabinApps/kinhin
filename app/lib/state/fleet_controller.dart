@@ -50,6 +50,12 @@ enum FleetAction {
 
   /// Give a pinned job its old place back.
   unpinJob,
+
+  /// Start the queued jobs of a forge again.
+  requeue,
+
+  /// Cancel the queued jobs of a forge.
+  skip,
 }
 
 /// The fleet. The shell and the Fleet page read this object and act through it, so they cannot disagree.
@@ -105,9 +111,25 @@ final class FleetController extends LiveController<FleetStatus> {
   /// Removes the instance [id] and any job on it.
   Future<void> deleteInstance(String id) => act(FleetAction.deleteInstance, () => _client.deleteVm(id));
 
-  /// Runs the queued job [id] next.
-  Future<void> pinJob(String id) => act(FleetAction.pinJob, () => _client.pinQueuedJob(id));
+  /// Runs the queued job [id] next, after the other pinned jobs, or at the place [index] among them.
+  Future<void> pinJob(String id, {int? index}) => act(FleetAction.pinJob, () => _client.pinQueuedJob(id, index: index));
 
   /// Puts the queued job [id] back in its place.
   Future<void> unpinJob(String id) => act(FleetAction.unpinJob, () => _client.unpinQueuedJob(id));
+
+  /// Starts the queued jobs of [account] again.
+  Future<void> requeue(AttachedForge account) =>
+      act(FleetAction.requeue, () => _forEachForge(account, _client.pipelines.requeue));
+
+  /// Cancels the queued jobs of [account].
+  Future<void> skip(AttachedForge account) =>
+      act(FleetAction.skip, () => _forEachForge(account, _client.pipelines.skip));
+
+  /// An account of a whole organization stands for every forge of the fleet.
+  Future<void> _forEachForge(AttachedForge account, Future<void> Function(ForgeId) work) async {
+    final forges = account.attributesByRepo ? {for (final it in value!.forges!) it.forge} : {account.forge};
+    for (final forge in forges) {
+      await work(forge);
+    }
+  }
 }

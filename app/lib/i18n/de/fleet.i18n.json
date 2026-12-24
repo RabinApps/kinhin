@@ -11,19 +11,29 @@
     "pause": "Pause",
     "resume": "Fortsetzen",
     "runNext": "Als Nächstes",
-    "clearNext": "Zurücksetzen"
+    "clearNext": "Zurücksetzen",
+    "pipeline": "Pipeline",
+    "viewJob": "Job ansehen",
+    "requeue": "Neu einreihen",
+    "skip": "Überspringen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten"
   },
   "actionFailed": {
     "start": "Flotte konnte nicht gestartet werden",
     "stop": "Flotte konnte nicht gestoppt werden",
     "pause": "Flotte konnte nicht pausiert werden",
     "resume": "Flotte konnte nicht fortgesetzt werden",
-    "deleteInstance": "{id} konnte nicht gelöscht werden"
+    "deleteInstance": "{id} konnte nicht gelöscht werden",
+    "requeue": "Wartende Jobs konnten nicht erneut eingereiht werden",
+    "skip": "Wartende Jobs konnten nicht übersprungen werden"
   },
   "notes": {
     "checking": "Flotte wird geprüft…",
-    "unreachable": "Flotte antwortet nicht – {reason}",
-    "autoResume": "Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist."
+    "autoResume": "Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.",
+    "startDaemon": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal.",
+    "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.",
+    "daemonDiffers": "Der Hintergrunddienst läuft mit {daemon}, diese App ist {app}."
   },
   "deleteInstance": {
     "title": "{id} löschen?",
@@ -53,6 +63,13 @@
     "empty": "Älteste zuerst",
     "total": "Älteste zuerst · {total} wartend",
     "totalPinned": "Älteste zuerst · {pinned} vorgemerkt · {total} wartend",
-    "next": "Als Nächstes"
+    "next": "Als Nächstes",
+    "noForges": "Keine Forges verbunden – die Warteschlange bleibt immer leer.",
+    "pinnedNote": "Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
+    "dragNote": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+  },
+  "daemonBadge": "Hintergrund-Daemon",
+  "eta": {
+    "off": "Aus"
   }
 }

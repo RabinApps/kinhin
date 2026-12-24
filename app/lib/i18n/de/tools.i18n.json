@@ -1,0 +1,33 @@
+{
+  "workflow": {
+    "choose": "Workflow-Datei wählen…",
+    "job": "Job",
+    "jobLabel": "Workflow-Job",
+    "allJobs": "Alle Jobs",
+    "noJobs": "Keine Jobs zum Ausführen",
+    "run": "Workflow ausführen",
+    "runAgain": "Erneut ausführen",
+    "done": "Fertig",
+    "running": "läuft",
+    "partial": "teilweise – {n} als nicht unterstützt übersprungen",
+    "failedJobs": "{n} fehlgeschlagen"
+  },
+  "video": {
+    "chooseRepository": "Repository wählen…",
+    "changeRepository": "Repository ändern…",
+    "repositoryHint": "Wähle das Repository, dessen Ordner .kinhin/videos/ deine Videos enthält.",
+    "video": "Video",
+    "none": "Noch keine Videos hier. Erstelle unten eines.",
+    "newName": "Name des neuen Videos (Standard: launch)",
+    "create": "Neues Video",
+    "fast": "Schnellvorschau",
+    "build": "Bauen",
+    "imageNote": "Builds laufen in einem Container (Apple-Container oder Docker); der erste Build lädt das Video-Image herunter.",
+    "searchHint": "Freie Musik suchen (CC0 und gemeinfrei)",
+    "search": "Suchen",
+    "addToVideo": "Zum Video hinzufügen",
+    "added": "„{title}“ zu {video} hinzugefügt.",
+    "saved": "„{title}“ gesichert. Füge dies zur Konfiguration des Videos hinzu:\n{lines}",
+    "license": "Lizenzen entsprechen den Angaben der Quelle. Du bist selbst dafür verantwortlich, wie du einen Titel verwendest."
+  }
+}

@@ -97,10 +97,19 @@ final class FakeKinhinClient implements KinhinClient {
   late final FakeSettingsClient settings = FakeSettingsClient(connection);
 
   @override
-  late final FakePipelinesClient pipelines = FakePipelinesClient(connection);
+  late final FakePipelinesClient pipelines = FakePipelinesClient(connection, _records, _queue, jobs, now: _now);
 
   /// The disk warning in the status; null once space is free again.
   String? diskPressureNotice = 'Disk is almost full — new VMs are held until space frees up.';
+
+  /// The note about an image that is being made; null when none is.
+  String? imageNotice = 'Baking image for acme/api (go@1.22.5), using base meanwhile';
+
+  /// The accounts the fleet serves.
+  List<AttachedForge> forges = const [
+    AttachedForge(account: 'github', attributesByRepo: false, forge: ForgeId.github),
+    AttachedForge(account: 'gitlab', attributesByRepo: false, forge: ForgeId.gitlab),
+  ];
 
   ReferenceDate _ago(Duration age) => ReferenceDate.fromDateTime(_started.subtract(age));
 
@@ -118,6 +127,8 @@ final class FakeKinhinClient implements KinhinClient {
       jobCapacity: 8,
       capacityByRuntime: const {'tart': '2', 'appleContainer': '4', 'docker': '2'},
       diskPressureNotice: _records.isEmpty ? null : diskPressureNotice,
+      imageNotice: _records.isEmpty ? null : imageNotice,
+      forges: forges,
       queuePolledAt: ReferenceDate.fromDateTime(_now().subtract(const Duration(seconds: 42))),
       currentPollInterval: 5,
       queueByRepo: _count(_queue.map((job) => job.repo!)),
@@ -171,21 +182,22 @@ final class FakeKinhinClient implements KinhinClient {
   }
 
   @override
-  Future<void> pinQueuedJob(String id) => _setPinned(id, pinned: true);
+  Future<void> pinQueuedJob(String id, {int? index}) => _setPinned(id, pinned: true, place: index);
 
   @override
   Future<void> unpinQueuedJob(String id) => _setPinned(id, pinned: false);
 
-  Future<void> _setPinned(String id, {required bool pinned}) async {
+  /// Pinned jobs come first, in the order the user gave them. The others keep their order in the queue.
+  Future<void> _setPinned(String id, {required bool pinned, int? place}) async {
     connection.check();
     final index = _queue.indexWhere((job) => job.id == id);
     if (index < 0) throw DaemonRefused("no queued job matches '$id'");
-    _queue[index] = FleetJobsReportEntry.fromJson({..._queue[index].toJson(), 'pinned': pinned});
-    // Pinned jobs first, as the daemon lists them; the position each job has in the queue stays.
-    _queue.sort((a, b) {
-      if (a.pinned != b.pinned) return a.pinned ?? false ? -1 : 1;
-      return a.position!.compareTo(b.position!);
-    });
+    final job = FleetJobsReportEntry.fromJson({..._queue.removeAt(index).toJson(), 'pinned': pinned});
+    final pins = _queue.where((job) => job.pinned!).length;
+    final before = pinned
+        ? place ?? pins
+        : _queue.where((other) => other.pinned! || other.position! < job.position!).length;
+    _queue.insert(before, job);
   }
 
   List<VmRecord> _demoRecords() {
@@ -210,7 +222,7 @@ final class FakeKinhinClient implements KinhinClient {
       updatedAt: _ago(Duration.zero),
     );
     RunningJobStamp job(String runner, String name, String repo) =>
-        RunningJobStamp(runner: runner, job: name, repo: repo, startedAt: _ago(const Duration(seconds: 30)));
+        RunningJobStamp(runner: runner, job: name, repo: repo, startedAt: _ago(const Duration(seconds: 130)));
     return [
       record(
         'vm-a1',

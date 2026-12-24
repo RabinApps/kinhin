@@ -62,8 +62,43 @@ void main() {
     expect(fleet.value!.records.map((record) => record.id), isNot(contains('vm-a1')));
     await fleet.pinJob('job-4');
     expect(fleet.value!.queuedJobs![1].id, 'job-4');
+    await fleet.pinJob('job-3', index: 0);
+    expect(fleet.value!.queuedJobs!.first.id, 'job-3');
+    await fleet.unpinJob('job-3');
     await fleet.unpinJob('job-4');
     expect(fleet.value!.queuedJobs!.last.id, 'job-4');
+  });
+
+  test('starts or cancels the waiting jobs of an account, one action at a time', () async {
+    final client = FakeKinhinClient(DemoFleet.running);
+    final fleet = FleetController(client);
+    addTearDown(fleet.dispose);
+    await fleet.refresh();
+    final [github, gitlab] = fleet.value!.forges!;
+    final requeue = fleet.requeue(github);
+    expect((fleet.pending, fleet.canAct), (FleetAction.requeue, false));
+    await fleet.skip(github);
+    await requeue;
+    expect((fleet.pending, fleet.value!.queueDepth), (null, 4));
+    await fleet.skip(github);
+    expect(fleet.value!.queueDepth, lessThan(4));
+    await expectLater(fleet.requeue(gitlab), throwsA(isA<DaemonRefused>()));
+    expect(fleet.pending, isNull);
+  });
+
+  test('an account of a whole organization stands for every forge', () async {
+    final client = FakeKinhinClient(DemoFleet.running);
+    client.forges = const [
+      AttachedForge(account: 'acme', attributesByRepo: true, forge: ForgeId.github),
+      AttachedForge(account: 'acme-2', attributesByRepo: true, forge: ForgeId.github),
+      AttachedForge(account: 'gitlab', attributesByRepo: false, forge: ForgeId.gitlab),
+    ];
+    final fleet = FleetController(client);
+    addTearDown(fleet.dispose);
+    await fleet.refresh();
+    // GitLab is asked too, and refuses.
+    await expectLater(fleet.skip(client.forges.first), throwsA(isA<DaemonRefused>()));
+    expect(fleet.value!.queuedJobs!.map((job) => job.forge), isNot(contains('github')));
   });
 
   test('keeps the last status while the daemon does not answer', () async {

@@ -11,19 +11,29 @@
     "pause": "Pause",
     "resume": "Reprendre",
     "runNext": "Lancer ensuite",
-    "clearNext": "Retirer"
+    "clearNext": "Retirer",
+    "pipeline": "Pipeline",
+    "viewJob": "Voir le job",
+    "requeue": "Remettre en file",
+    "skip": "Ignorer",
+    "moveUp": "Monter",
+    "moveDown": "Descendre"
   },
   "actionFailed": {
     "start": "Impossible de démarrer la flotte",
     "stop": "Impossible d’arrêter la flotte",
     "pause": "Impossible de mettre la flotte en pause",
     "resume": "Impossible de reprendre la flotte",
-    "deleteInstance": "Impossible de supprimer {id}"
+    "deleteInstance": "Impossible de supprimer {id}",
+    "requeue": "Impossible de remettre en file les jobs en attente",
+    "skip": "Impossible d’ignorer les jobs en attente"
   },
   "notes": {
     "checking": "Vérification de la flotte…",
-    "unreachable": "La flotte ne répond pas — {reason}",
-    "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide."
+    "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide.",
+    "startDaemon": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.",
+    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
+    "daemonDiffers": "Le démon en arrière-plan exécute la version {daemon}, cette app est en {app}."
   },
   "deleteInstance": {
     "title": "Supprimer {id} ?",
@@ -55,6 +65,13 @@
     "empty": "Les plus anciens d’abord",
     "total": "Les plus anciens d’abord · {total} en file",
     "totalPinned": "Les plus anciens d’abord · {pinned} épinglés · {total} en file",
-    "next": "Suivant"
+    "next": "Suivant",
+    "noForges": "Aucune forge reliée — la file sera toujours vide.",
+    "pinnedNote": "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
+    "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
+  },
+  "daemonBadge": "daemon en arrière-plan",
+  "eta": {
+    "off": "Désactivé"
   }
 }

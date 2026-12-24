@@ -11,19 +11,29 @@
     "pause": "Pausar",
     "resume": "Reanudar",
     "runNext": "Ejecutar siguiente",
-    "clearNext": "Quitar"
+    "clearNext": "Quitar",
+    "pipeline": "Pipeline",
+    "viewJob": "Ver trabajo",
+    "requeue": "Reponer en cola",
+    "skip": "Omitir",
+    "moveUp": "Subir",
+    "moveDown": "Bajar"
   },
   "actionFailed": {
     "start": "No se pudo iniciar la flota",
     "stop": "No se pudo detener la flota",
     "pause": "No se pudo pausar la flota",
     "resume": "No se pudo reanudar la flota",
-    "deleteInstance": "No se pudo eliminar {id}"
+    "deleteInstance": "No se pudo eliminar {id}",
+    "requeue": "No se pudieron reponer en cola los trabajos en cola",
+    "skip": "No se pudieron omitir los trabajos en cola"
   },
   "notes": {
     "checking": "Comprobando la flota…",
-    "unreachable": "La flota no responde: {reason}",
-    "autoResume": "La reanudación automática está activada: la flota se libera sola cuando la cola está vacía."
+    "autoResume": "La reanudación automática está activada: la flota se libera sola cuando la cola está vacía.",
+    "startDaemon": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en Terminal para iniciarlo.",
+    "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior.",
+    "daemonDiffers": "El daemon en segundo plano ejecuta la versión {daemon} y esta app es la {app}."
   },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",
@@ -55,6 +65,13 @@
     "empty": "Las más antiguas primero",
     "total": "Las más antiguas primero · {total} en cola",
     "totalPinned": "Las más antiguas primero · {pinned} fijados · {total} en cola",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "noForges": "No hay forjas conectadas: la cola siempre estará vacía.",
+    "pinnedNote": "Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.",
+    "dragNote": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner."
+  },
+  "daemonBadge": "daemon en segundo plano",
+  "eta": {
+    "off": "Desactivado"
   }
 }

@@ -35,6 +35,9 @@ void main() {
     Future<List<String>> names() async => [for (final job in (await statusOf(client)).queuedJobs!) job.name];
     await client.pinQueuedJob('job-4');
     expect(await names(), ['e2e', 'deploy', 'build', 'test']);
+    await client.pinQueuedJob('job-3', index: 0);
+    expect(await names(), ['test', 'e2e', 'deploy', 'build']);
+    await client.unpinQueuedJob('job-3');
     await client.unpinQueuedJob('job-1');
     expect(await names(), ['deploy', 'e2e', 'build', 'test']);
   });

@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
+import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
+import 'package:kinhin_app/client/pipelines_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
@@ -44,7 +47,9 @@ void main() {
       'ctr-a1 · Linux (Apple container) · busy',
       'Oldest first · 1 pinned · 4 queued',
       'acme/infra · Docker',
-      'waiting 8m',
+      'waiting 8m · ≈ 1m 48s left',
+      'background daemon',
+      'Baking image for acme/api (go@1.22.5), using base meanwhile',
     ]) {
       expect(find.text(text), findsAtLeast(1), reason: text);
     }
@@ -124,7 +129,8 @@ void main() {
     client.failure = const DaemonNotRunning();
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
-    expect(find.text("Fleet not responding — the daemon isn't running"), findsOneWidget);
+    expect(find.textContaining("Fleet not responding — the daemon isn't running"), findsOneWidget);
+    expect(find.textContaining('Run `kinhin daemon` in Terminal'), findsOneWidget);
     expect(find.text('Not responding'), findsOneWidget);
     expect(find.text('vm-a1'), findsOneWidget);
     for (final label in const ['Pause', 'Stop', 'Delete', 'Run next']) {
@@ -198,6 +204,15 @@ final class _SilentClient implements KinhinClient {
   HostClient get host => const NotInDaemon();
 
   @override
+  ConfigClient get config => const NotInDaemon();
+
+  @override
+  JobsClient get jobs => const NotInDaemon();
+
+  @override
+  PipelinesClient get pipelines => const NotInDaemon();
+
+  @override
   Future<FleetStatus> status({required bool includeUsage}) => Completer<FleetStatus>().future;
 
   @override
@@ -208,6 +223,15 @@ final class _SilentClient implements KinhinClient {
 final class _FixedClient implements KinhinClient {
   @override
   HostClient get host => const NotInDaemon();
+
+  @override
+  ConfigClient get config => const NotInDaemon();
+
+  @override
+  JobsClient get jobs => const NotInDaemon();
+
+  @override
+  PipelinesClient get pipelines => const NotInDaemon();
 
   _FixedClient(this._status);
 

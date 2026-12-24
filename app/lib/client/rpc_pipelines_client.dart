@@ -1,0 +1,70 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../rpc/rpc_channel.dart';
+import '../rpc/rpc_failure.dart';
+import '../schema/pipeline.dart';
+import '../schema/queue_eta.dart';
+import '../schema/video.dart';
+import '../schema/workflow_test.dart';
+import 'pipelines_client.dart';
+
+/// The pipelines of a daemon. The methods that no daemon has yet throw [DaemonTooOld].
+final class RpcPipelinesClient implements PipelinesClient {
+  /// Creates a client that calls over [_channel].
+  const RpcPipelinesClient(this._channel);
+
+  final RpcChannel _channel;
+
+  @override
+  Future<Pipeline?> pipeline(String instance) =>
+      _read(RpcMethod.pipelineDetail, VmDeleteRequest(id: instance).toJson(), Pipeline.fromJson);
+
+  @override
+  Future<PipelineLog?> output(String instance, PipelineStage stage) => _read(
+    RpcMethod.pipelineLog,
+    PipelineLogRequest(id: instance, jobId: stage.job, stepIndex: stage.step).toJson(),
+    PipelineLog.fromJson,
+  );
+
+  /// No payload means that there is nothing to show, which is not an error.
+  Future<T?> _read<T extends Object>(RpcMethod method, Object payload, T Function(Object? json) reader) async {
+    final answer = await _channel.call(method, payload: payload);
+    if (answer == null) return null;
+    try {
+      return reader(answer);
+    } on FormatException catch (error) {
+      throw UnreadableAnswer('${method.raw}: ${error.message}');
+    }
+  }
+
+  @override
+  Future<void> requeue(ForgeId forge) =>
+      _channel.call(RpcMethod.requeueQueuedJobs, payload: ForgeJobsRequest(forge: forge).toJson());
+
+  @override
+  Future<void> skip(ForgeId forge) =>
+      _channel.call(RpcMethod.skipQueuedJobs, payload: ForgeJobsRequest(forge: forge).toJson());
+
+  @override
+  Future<QueueEta> eta() => _missing();
+
+  @override
+  Future<WorkflowFile> workflow(String path) => _missing();
+
+  @override
+  Future<WorkflowReport> workflowReport(String path) => _missing();
+
+  @override
+  Future<VideoFolder> videos(String repository) => _missing();
+
+  @override
+  Future<VideoFolder> createVideo(String repository, String name) => _missing();
+
+  @override
+  Future<MusicSearch> searchMusic(String query) => _missing();
+
+  @override
+  Future<String?> addMusic(String repository, String video, MusicTrack track) => _missing();
+
+  Future<Never> _missing() async => throw const DaemonTooOld();
+}

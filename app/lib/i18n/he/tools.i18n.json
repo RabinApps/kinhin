@@ -1,0 +1,33 @@
+{
+  "workflow": {
+    "choose": "בחירת קובץ workflow…",
+    "job": "משימה",
+    "jobLabel": "משימת workflow",
+    "allJobs": "כל המשימות",
+    "noJobs": "אין משימות להרצה",
+    "run": "הרצת Workflow",
+    "runAgain": "הרצה מחדש",
+    "done": "סיום",
+    "running": "פועל",
+    "partial": "חלקי — {n} דולגו כלא נתמכים",
+    "failedJobs": "{n} נכשלו"
+  },
+  "video": {
+    "chooseRepository": "בחירת מאגר קוד…",
+    "changeRepository": "החלפת מאגר קוד…",
+    "repositoryHint": "בחרו את המאגר שתיקיית .kinhin/videos/ שלו מכילה את הסרטונים שלכם.",
+    "video": "סרטון",
+    "none": "אין כאן עדיין סרטונים. צרו אחד למטה.",
+    "newName": "שם סרטון חדש (ברירת מחדל: launch)",
+    "create": "סרטון חדש",
+    "fast": "תצוגה מקדימה מהירה",
+    "build": "בנייה",
+    "imageNote": "בנייה רצה בקונטיינר (Apple container או Docker); הבנייה הראשונה מורידה את אימג' הווידאו.",
+    "searchHint": "חיפוש מוזיקה חופשית (CC0 ונחלת הכלל)",
+    "search": "חיפוש",
+    "addToVideo": "הוספה לסרטון",
+    "added": "“{title}” נוסף ל-{video}.",
+    "saved": "“{title}” נשמר. הוסיפו זאת לתצורת הסרטון:\n{lines}",
+    "license": "הרישיונות הם כפי שהמקור הצהיר. האחריות לשימוש ברצועה היא עליכם."
+  }
+}
