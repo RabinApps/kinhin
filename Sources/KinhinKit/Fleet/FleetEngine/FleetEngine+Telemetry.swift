@@ -127,9 +127,6 @@ extension FleetEngine {
         }
     }
 
-    /// Whether jobs are followed from pickup to verdict: for telemetry, or for the ETA store, which works on its own.
-    var tracksJobs: Bool { telemetry.isEnabled || etaStore.enabled }
-
     /// A runner took a job (or, for a short job that finished between polls, is known to have).
     /// Counts the pickup once per instance and opens the run span.
     func noteJobPickedUp(id: String, observed: Bool = true, trace given: JobTrace? = nil) {

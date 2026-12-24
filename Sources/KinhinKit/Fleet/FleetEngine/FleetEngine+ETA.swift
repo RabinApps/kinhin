@@ -4,6 +4,9 @@ import Synchronization
 // MARK: - ETA surface on FleetEngine
 
 extension FleetEngine {
+    /// Whether jobs are followed from pickup to verdict: for telemetry, or for the ETA store, which works on its own.
+    var tracksJobs: Bool { telemetry.isEnabled || etaStore.enabled }
+
     /// The daemon's `eta_status` answer: whether the store is enabled, whether
     /// it has been built, and the queue-clear ETA estimate.
     public func etaStatus() async throws -> ETAStatus {
