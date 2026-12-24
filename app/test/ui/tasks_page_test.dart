@@ -280,6 +280,14 @@ void main() {
       expect(find.text('finished'), findsOneWidget);
     });
 
+    testWidgets('a run that has printed nothing yet does not look like a silent one', (tester) async {
+      client.tasks.waitsForSlot = true;
+      await open(tester, size: const Size(1000, 1700), task: 'db-vacuum');
+      await _tap(tester, _button('Run now'));
+      expect(find.text('● live'), findsOneWidget);
+      expect(find.text('No output yet.'), findsOneWidget);
+    });
+
     testWidgets('counts the retries of a run once the daemon has', (tester) async {
       client.tasks.output = [for (var line = 0; line < 99; line++) '$line'];
       client.tasks
@@ -298,7 +306,6 @@ void main() {
         ..setLog('flaky', 'f', []);
       await open(tester, task: 'flaky');
       expect(find.textContaining('1 of 3 retries used'), findsOneWidget);
-      expect(find.text('No output yet.'), findsOneWidget, reason: 'it may still wait for a slot');
     });
 
     testWidgets('stops a run, or says why it did not', (tester) async {

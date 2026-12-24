@@ -38,6 +38,9 @@ final class FakeTasksClient implements TasksClient {
   /// What a run prints.
   List<String> output = const ['starting…', 'fetching 214 assets…', 'halfway…', 'done · exit 0'];
 
+  /// Whether runs wait for a free slot, and print nothing.
+  bool waitsForSlot = false;
+
   /// The exit code of the runs that start from now on.
   int exitCode = 0;
 
@@ -141,7 +144,7 @@ final class FakeTasksClient implements TasksClient {
 
   void _advance(_FakeTask task) {
     for (final (index, run) in task.runs.indexed) {
-      if (!run.isRunning) continue;
+      if (!run.isRunning || waitsForSlot) continue;
       final printed = task.logs[run.id]!..add(output[task.logs[run.id]!.length]);
       if (printed.length < output.length) continue;
       exitCode == 0 ? _succeeded++ : _failed++;
