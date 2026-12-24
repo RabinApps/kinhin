@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The installer of the Flutter app and the kinhin command, for WiX Toolset 3.14. scripts/app-package/windows.sh builds it;
+     docs/plans/rust-flutter/11-packaging-release.md says why it is as it is. It starts nothing, and never touches
+     %LOCALAPPDATA%\Kinhin, where a user's settings, tokens and logs are. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- The upgrade code is how a new version finds the old one. It must never change. -->
+  <Product Id="*" Name="kinhin" Language="1033" Codepage="1252" Version="$(var.MsiVersion)"
+           Manufacturer="Rabin Apps, LLC" UpgradeCode="0E69C52F-E68C-4A73-8469-A212150E9E92">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             Description="kinhin $(var.Version)" Manufacturer="Rabin Apps, LLC" />
+    <Media Id="1" Cabinet="kinhin.cab" EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The old version is removed inside the transaction, so a failed upgrade puts it back. -->
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of kinhin is installed. Remove it first to install this one." />
+    <Condition Message="kinhin needs Windows 10 or newer."><![CDATA[Installed OR VersionNT >= 603]]></Condition>
+
+    <!-- Close only programs that asked to be started again. The daemon did not, so it runs on: Windows sets its file aside,
+         and the new one is used from its next start. A silent install would end it otherwise, with its jobs. -->
+    <Property Id="MSIRMSHUTDOWN" Value="2" />
+    <Property Id="ARPPRODUCTICON" Value="kinhin.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://kinhin.dev" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Icon Id="kinhin.ico" SourceFile="$(var.Icon)" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <!-- The path never changes: what starts kinhin by itself points into it. -->
+        <Directory Id="INSTALLFOLDER" Name="kinhin">
+          <Component Id="App" Guid="*">
+            <File Id="App" Source="$(var.Stage)/kinhin_app.exe" KeyPath="yes">
+              <!-- The id is the one that the app shows notifications with (lib/desktop/native_notifier.dart). -->
+              <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="kinhin" WorkingDirectory="INSTALLFOLDER"
+                        Description="Run CI jobs on this machine">
+                <ShortcutProperty Key="System.AppUserModel.ID" Value="com.RabinApps.kinhinApp" />
+              </Shortcut>
+            </File>
+          </Component>
+          <Component Id="Cli" Guid="*">
+            <File Id="Cli" Source="$(var.Stage)/kinhin.exe" KeyPath="yes" />
+            <!-- One entry of the system's PATH. Windows Installer adds and removes just this one. -->
+            <Environment Id="Path" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes"
+                         Permanent="no" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <Feature Id="Main" Title="kinhin" Level="1">
+      <ComponentRef Id="App" />
+      <ComponentRef Id="Cli" />
+      <ComponentGroupRef Id="Files" />
+    </Feature>
+
+    <?ifdef FailsForTest ?>
+    <!-- Only in the package that scripts/app-package/windows-test.ps1 has fail, after the files were copied. -->
+    <CustomAction Id="Fail" Directory="INSTALLFOLDER" ExeCommand="&quot;[SystemFolder]cmd.exe&quot; /c exit 1"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="Fail" Before="InstallFinalize">NOT REMOVE</Custom>
+    </InstallExecuteSequence>
+    <?endif ?>
+  </Product>
+</Wix>
