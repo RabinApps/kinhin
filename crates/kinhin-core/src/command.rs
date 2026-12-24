@@ -235,12 +235,8 @@ impl SystemRunner {
                 () = cancel.cancelled(), if stop.is_none() => Stop::Cancelled,
                 () = sleep_until(deadline) => Stop::TimedOut,
             };
-            if stop.is_none() {
-                stop = Some(reason);
-                signals.ask_to_end(child);
-            } else {
-                signals.kill(child);
-            }
+            signals.stop(child, stop.is_some());
+            stop.get_or_insert(reason);
             deadline = Instant::now() + self.grace;
         }
     }

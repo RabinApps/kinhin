@@ -28,14 +28,15 @@ mod platform {
             }
         }
 
-        /// Asks a command that has not been waited for to end.
-        pub(in super::super) fn ask_to_end(&self, _child: &mut Child) {
-            self.send(Signal::TERM);
-        }
-
-        /// Ends a command that has not been waited for.
-        pub(in super::super) fn kill(&self, _child: &mut Child) {
-            self.send(Signal::KILL);
+        /// Asks a command that has not been waited for to end, or, when it did not listen, ends it.
+        pub(in super::super) fn stop(&self, _child: &mut Child, was_asked: bool) {
+            let signal = if was_asked { Signal::KILL } else { Signal::TERM };
+            let send = match self.reach {
+                Reach::Process => kill_process,
+                Reach::Group => kill_process_group,
+            };
+            // It fails when the command has just ended.
+            let _ = self.leader.map(|leader| send(leader, signal));
         }
 
         /// Ends what the command left behind in its group. The group's number stays taken while it has members.
@@ -43,15 +44,6 @@ mod platform {
             let group = self.leader.filter(|_| self.reach == Reach::Group);
             // It fails when nothing was left.
             let _ = group.map(|group| kill_process_group(group, Signal::KILL));
-        }
-
-        fn send(&self, signal: Signal) {
-            let send = match self.reach {
-                Reach::Process => kill_process,
-                Reach::Group => kill_process_group,
-            };
-            // It fails when the command has just ended.
-            let _ = self.leader.map(|leader| send(leader, signal));
         }
     }
 
@@ -82,12 +74,8 @@ mod platform {
             Self
         }
 
-        pub(in super::super) fn ask_to_end(&self, child: &mut Child) {
-            self.kill(child);
-        }
-
         #[allow(clippy::unused_self, reason = "the same interface as on Unix")]
-        pub(in super::super) fn kill(&self, child: &mut Child) {
+        pub(in super::super) fn stop(&self, child: &mut Child, _was_asked: bool) {
             // It fails when the command has just ended.
             let _ = child.start_kill();
         }
