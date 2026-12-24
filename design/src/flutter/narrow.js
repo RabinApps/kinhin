@@ -8,6 +8,7 @@ function iconBtn(p, name, x, y, label) { const f = frame(p, "Icon button/" + lab
 function nToggle(p, x, y, on) { const f = frame(p, on ? "Switch/on" : "Switch/off", x, y, 42, 24, { r: 12, fill: on ? P(K.acc) : P(K.line, 0.2) }); oval(f, on ? 20 : 2, 2, 20, 20, { fill: P("#FFFFFF") }); return f; }
 function nCheck(p, x, y, w, s, on) { const f = frame(p, "Checkbox row", x, y, w, 100, {}); check(f, 0, 3, on); const h = Math.max(24, para(f, s, 28, 4, w - 28, { size: 13, color: K.tx }) + 4); f.resize(w, h); return y + h + 4; }
 let german = false; // nDe() sets it, so buttons are laid out at their translated width
+const tr = (s) => (german && DE[s]) || s;
 const nDe = (fn) => { german = true; try { return de(fn()); } finally { german = false; } };
 // Buttons side by side, wrapping to the next line when the row is full.
 function flow(p, x, y, w, list) { let cx = x, cy = y; for (const [s, o] of list) { const b = button(p, german ? DE[s] || s : s, 0, 0, o || {}); if (cx > x && cx + b.width > x + w) { cx = x; cy += 40; } b.x = cx; b.y = cy; cx += b.width + 8; } return cy + 32; }
@@ -25,16 +26,16 @@ function narrow(section, o, fn) {
   return win;
 }
 function nCard(b, y, title, sub, fn, o = {}) {
-  const k = card(b, "Card/" + title, NP, y, CW, 5000); let by = NP, rw = 0;
-  if (o.toggle !== undefined) { nToggle(k, CW - NP - 42, by - 2, o.toggle); rw = 50; }
-  if (title) by = para(k, title, NP, by, IW - rw, { size: 15, weight: 600, color: K.tx }) + 4;
+  const k = card(b, "Card/" + title, NP, y, CW, 5000); let by = NP, rw = 0, tx = NP; if (o.rt || o.eta) { if (o.eta) { etaTile(k, NP, NP); infoBtn(k, CW - NP - 24, NP - 4); } else runtimeTile(k, o.rt, NP, NP); tx += 46; rw = o.eta ? 76 : 46; }
+  if (o.toggle !== undefined) { nToggle(k, CW - NP - 42, by - 2, o.toggle); rw += 50; }
+  if (title) by = para(k, title, tx, by, IW - rw, { size: 15, weight: 600, color: K.tx }) + 4;
   if (o.badge) { badge(k, o.badge[0], NP, by + 2, o.badge[1]); by += 30; }
-  if (sub) by = para(k, sub, NP, by, IW) + 8;
+  if (sub) by = para(k, tr(sub), tx, by, IW - tx + NP - (o.eta ? 30 : 0)) + 8;
   by = fn ? fn(k, by + 2) : by; k.resize(CW, by + NP); return y + by + NP + NP;
 }
 // Row: title with an optional dot and badge, wrapped detail lines below, then buttons on their own line.
 function nRow(k, y, title, o = {}) {
-  const r = frame(k, "Row", NP, y, IW, 2000, { r: 8, fill: P(o.sel ? K.acc : K.surf2, o.sel ? 0.1 : 1) }); let x = 10, right = 0;
+  const r = frame(k, "Row", NP, y, IW, 2000, { r: 8, fill: P(o.sel ? K.acc : K.surf2, o.sel ? 0.1 : 1) }); let x = 10, right = 0; if (o.rt) { runtimeTile(r, o.rt, 10, 11, 28); x = 48; }
   if (o.dot) { statusDot(r, 10, 15, o.dot); x = 26; }
   if (o.badge) { const b = badge(r, o.badge[0], 0, 8, o.badge[1]); const beside = o.btns && IW >= 440; b.x = beside ? x + tw(title, 13) + 6 : IW - 10 - b.width; right = beside ? 0 : b.width + 8; }
   if (o.toggle !== undefined) { nToggle(r, IW - 52, 8, o.toggle); right = 50; }
@@ -59,13 +60,14 @@ function nFleet(o = {}) {
     y = flow(b, NP, y, CW, [["Pause"], ["Stop"]]) + 12;
     y = nBanner(b, y, "warn", "Disk is almost full — new VMs are held until space frees up.", "Dismiss");
     y = nBanner(b, y, "err", "Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.");
-    y = nCard(b, y + 4, "Queue: 3 · Desired 4 · Cap 6 · 8 job slots", null, (k, by) => { by = nNote(k, by, "Queue age 42s · checking every 5s"); by = nNote(k, by, "→ queued: acme/api ×2, acme/web ×1"); return nNote(k, by, "→ running: acme/api ×1, acme/web ×2") - 8; });
+    y = nCard(b, y + 4, "Queue: 3 · Desired 4 · Cap 6 · 8 job slots", null, (k, by) => { by = nNote(k, by, "Queue age 42s · checking every 5s"); by = nNote(k, by, "→ queued: acme/web ×2, acme/infra ×1"); return nNote(k, by, "→ running: acme/api ×1, acme/web ×2") - 8; });
+    y = nCard(b, y, "Queue ETA", ETA[o.eta || "ready"][0], (k, by) => etaBody(k, NP, by, IW, o.eta || "ready"), { eta: true });
     y = para(b, "Baking image for acme/api (go@1.22.5), using base meanwhile", NP + 4, y, CW - 8) + 12;
-    y = nCard(b, y, "macOS (Tart)", "3 instances · cap 2", (k, by) => { by = nRow(k, by, "vm-a1", { dot: "ok", badge: ["busy", "ok"], sub: ["acme/web (build)", "CPU 120% · RAM 3.2/8 GB"], btns: ["Pipeline", "Delete"] }); by = nRow(k, by, "vm-a2", { dot: "warn", badge: ["warm", "neutral"], sub: "ready to claim", btns: ["Delete"] }); return nRow(k, by, "vm-b2", { dot: "acc", badge: ["booting", "neutral"], sub: "cloning image…", btns: ["Delete"] }) - 8; });
-    y = nCard(b, y, "Linux (Apple container)", "2 instances · cap 4", (k, by) => { by = nRow(k, by, "ctr-a1", { dot: "ok", badge: ["busy", "ok"], sub: ["pool big · acme/api · 2 jobs · test, lint", "CPU 90% · RAM 1.4/4 GB"], btns: ["Pipeline", "Delete"] }); return nRow(k, by, "ctr-b2", { dot: "err", badge: ["failed", "err"], sub: "⚠ image not found: kinhin-linux", subColor: K.err, btns: ["Delete"] }) - 8; });
-    y = nCard(b, y, "Docker", "idle");
-    y = nCard(b, y, "Current jobs", null, (k, by) => { [["build — acme/web", "vm-a1 · macOS (Tart) · busy"], ["test — acme/api", "ctr-a1 · Linux (Apple container) · busy"]].forEach((r) => by = nRow(k, by, r[0], { sub: r[1], btns: ["View job"] })); return by - 8; });
-    return nCard(b, y, "Queued work", "Oldest first · 3 queued", (k, by) => { by = nRow(k, by, "e2e", { sel: true, badge: ["Next", "acc"], sub: ["acme/web · macOS (Tart)", "waiting 8m"], btns: ["Clear"] }); [["build", "acme/web · macOS (Tart)", "waiting 4m"], ["deploy", "acme/infra · Docker", "waiting 40s"]].forEach((r) => by = nRow(k, by, r[0], { sub: [r[1], r[2]], btns: ["Run next"] })); return by - 8; });
+    y = nCard(b, y, "macOS (Tart)", "3 instances · cap 2", (k, by) => { by = nRow(k, by, "vm-a1", { dot: "ok", badge: ["busy", "ok"], sub: ["acme/web (build)", "CPU 120% · RAM 3.2/8 GB"], btns: ["Pipeline", "Delete"] }); by = nRow(k, by, "vm-a2", { dot: "warn", badge: ["warm", "neutral"], sub: "ready to claim", btns: ["Delete"] }); return nRow(k, by, "vm-b2", { dot: "acc", badge: ["booting", "neutral"], sub: "cloning image…", btns: ["Delete"] }) - 8; }, { rt: "macos" });
+    y = nCard(b, y, "Linux (Apple container)", "2 instances · cap 4", (k, by) => { by = nRow(k, by, "ctr-a1", { dot: "ok", badge: ["busy", "ok"], sub: ["pool big · acme/api · 2 jobs · test, lint", "CPU 90% · RAM 1.4/4 GB"], btns: ["Pipeline", "Delete"] }); return nRow(k, by, "ctr-b2", { dot: "err", badge: ["failed", "err"], sub: "⚠ image not found: kinhin-linux", subColor: K.err, btns: ["Delete"] }) - 8; }, { rt: "linux" });
+    y = nCard(b, y, "Docker", "idle", null, { rt: "docker" });
+    y = nCard(b, y, "Current jobs", null, (k, by) => { [["build — acme/web", "vm-a1 · macOS (Tart) · busy", "≈ 48s left"], ["test — acme/api", "ctr-a1 · Linux (Apple container) · busy", "≈ 26s left"]].forEach((r) => by = nRow(k, by, r[0], { rt: runtimeOf(r[1]), sub: [r[1], r[2]], btns: ["View job"] })); return by - 8; });
+    return nCard(b, y, "Queued work", "Oldest first · 3 queued", (k, by) => { by = nRow(k, by, "e2e", { rt: "macos", sel: true, badge: ["Next", "acc"], sub: ["acme/web · macOS (Tart)", "waiting 8m · ≈ 1m 48s left"], btns: ["Clear"] }); [["build", "acme/web · macOS (Tart)", "waiting 4m · ≈ 2m 36s left"], ["deploy", "acme/infra · Docker", "waiting 40s · ≈ 1m 18s left"]].forEach((r) => by = nRow(k, by, r[0], { rt: runtimeOf(r[1]), sub: [r[1], r[2]], btns: ["Run next"] })); return by - 8; });
   });
 }
 function nDrawer(os = "macOS") { // the sidebar over a dimmed page, opened from the header's menu button
@@ -192,6 +194,12 @@ function nNewTask(h) { // a sheet takes the whole window in this class: back but
     y = para(b, "Secrets", NP, y, CW, { size: 13, weight: 600, color: K.tx }) + 4; y = para(b, "Values go to the Keychain, never to a file.", NP, y, CW) + 8; field(b, "", "API_TOKEN", NP, y, 140, { mono: true }); field(b, "", "Paste value", NP + 148, y, CW - 148, { ph: true }); y += 44; return nCheck(b, NP, y, CW, "Also pass secrets as environment variables", true) + 8;
   });
 }
+function nEtaHelp() { // the Queue ETA explanation: in this class a dialog over the dimmed page instead of a popover
+  const win = nFleet({ h: 500 }), th = win.children[0].height, c = frame(win, "Dialog layer", 0, th, NW, 500 - th, {}); rect(c, 0, 0, NW, 500 - th, { fill: P("#000000", K.scrim), name: "scrim" });
+  const d = etaHelp(c, 16, 0, NW - 32), h = d.height; d.resize(NW - 32, h + 44); const b = button(d, "Close", 14, h - 2, { w: NW - 60 }); d.y = Math.round((500 - th - d.height) / 2); return win;
+}
+// The Fleet page scrolled to its ETA card, in one of the card's other states.
+function nEta(state) { return narrow("Fleet", { status: ["Running", "ok"], h: 500 }, (b, y) => { y = flow(b, NP, y, CW, [["Pause"], ["Stop"]]) + 12; y = nCard(b, y, "Queue: 0 · Desired 1 · Cap 6 · 8 job slots", null, (k, by) => nNote(k, by, "checking every 5s") - 8); return nCard(b, y, "Queue ETA", ETA[state][0], (k, by) => etaBody(k, NP, by, IW, state), { eta: true }); }); }
 function nDialog() { // dialogs stay dialogs: window width less 16 on each side, buttons stacked, Cancel last
   const win = nFleet({ h: 500 }), th = win.children[0].height, c = frame(win, "Dialog layer", 0, th, NW, 500 - th, {}); rect(c, 0, 0, NW, 500 - th, { fill: P("#000000", K.scrim), name: "scrim" });
   const d = frame(c, "Dialog", 16, 0, NW - 32, 400, { r: 14, fill: P(K.surf), stroke: LINE() }), w = NW - 64; let y = para(d, "Delete vm-b2?", 16, 16, w, { size: 17, weight: 600, color: K.tx }) + 6; y = para(d, "This VM is running a job. The job will fail.", 16, y, w, { size: 13 }) + 16; button(d, "Delete", 16, y, { danger: true, w }); button(d, "Cancel", 16, y + 40, { w }); y += 88; d.resize(NW - 32, y); d.y = Math.round((500 - th - y) / 2); return win;

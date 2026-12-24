@@ -21,7 +21,7 @@ const PAGES = [];
 for (const theme of ["light", "dark"]) {
   const add = (name, call, w, h, row) => PAGES.push([`${name} / ${theme}`, call, theme, w, h, row]);
   add("Tokens and components", "tokensSheet()", 1240, 1180, 0);
-  add("Fleet", 'fleet("macOS", 1000, 1250)', 1000, 1250, 1); add("Fleet / Paused", 'fleet("macOS", 1000, 520, "paused")', 1000, 520, 1); add("Fleet / Needs setup", 'fleet("macOS", 1000, 520, "setup")', 1000, 520, 1); add("Fleet / Not responding", 'fleet("macOS", 1000, 520, "error")', 1000, 520, 1); add("Fleet / compact 650", 'fleet("macOS", 650, 1250)', 650, 1250, 1);
+  add("Fleet", 'fleet("macOS", 1000, 1720)', 1000, 1720, 1); add("Fleet / Paused", 'fleet("macOS", 1000, 520, "paused")', 1000, 520, 1); add("Fleet / Needs setup", 'fleet("macOS", 1000, 520, "setup")', 1000, 520, 1); add("Fleet / Not responding", 'fleet("macOS", 1000, 520, "error")', 1000, 520, 1); add("Fleet / compact 650", 'fleet("macOS", 650, 1830)', 650, 1830, 1);
   add("Tasks", 'tasks("macOS")', 1000, 780, 2); add("Tasks / Empty", 'tasks("macOS", "empty")', 1000, 720, 2); add("Tasks / Daemon stopped", 'tasks("macOS", "daemon")', 1000, 720, 2); add("Tasks / Detail", 'tasks("macOS", "detail")', 1000, 1500, 2); add("Tasks / Running", 'tasks("macOS", "running")', 1000, 520, 2);
   add("Runtimes", 'runtimes("macOS")', 1000, 1900, 3); add("Accounts", 'accounts("macOS")', 1000, 1500, 3); add("Toolchains", 'toolchains("macOS")', 1000, 1500, 3); add("Isolation", 'isolation("macOS")', 1000, 1900, 3);
   ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation tab"].forEach((t, i) => add(`Diagnostics / ${t}`, `diagnostics("macOS", ${i})`, 1000, i === 0 ? 1500 : 640, 4));
@@ -39,15 +39,15 @@ for (const theme of ["light", "dark"]) {
   add("Runtimes / Config problem", 'configProblem("Runtimes", "config.yaml has a problem — runtimes: unknown key \u2018docker.max_slot\u2019. Fix it with Edit YAML…", "Edit YAML…", "Capacity and routing are read-only until config.yaml loads.")', 1000, 360, 15);
   add("Accounts / Config problem", 'configProblem("Accounts", "config.yaml has a problem — accounts: duplicate name \u2018github\u2019. Fix it in Runtimes → Edit YAML.", "Open config", "More accounts… The add form is hidden until config.yaml loads.")', 1000, 360, 15);
   add("Isolation / Engine missing", "isolationEngine()", 1000, 360, 15); add("Isolation / Runners shared", "isolationRunners(0)", 1000, 380, 15); add("Isolation / Runners held", "isolationRunners(1)", 1000, 380, 15);
-  add("Fleet / Idle", "fleetIdle()", 1000, 480, 16); add("Fleet / Pinned queue", "fleetPinned()", 1000, 520, 16);
-  add("Fleet / German", 'de(fleet("macOS", 1000, 1250))', 1000, 1250, 17); add("Tasks / German", 'de(tasks("macOS"))', 1000, 780, 17);
-  add("Fleet / RTL", 'rtl(fleet("macOS", 1000, 1250))', 1000, 1250, 18); add("Tasks / RTL", 'rtl(tasks("macOS"))', 1000, 780, 18); add("Settings / RTL", 'rtl(settings("macOS"))', 1000, 2300, 18);
+  add("Fleet / Idle", "fleetIdle()", 1000, 480, 16); add("Fleet / Queue ETA states", "fleetEta()", 1000, 960, 16); add("Fleet / Pinned queue", "fleetPinned()", 1000, 520, 16);
+  add("Fleet / German", 'nDe(() => fleet("macOS", 1000, 1720))', 1000, 1720, 17); add("Tasks / German", 'nDe(() => tasks("macOS"))', 1000, 780, 17);
+  add("Fleet / RTL", 'rtl(fleet("macOS", 1000, 1720))', 1000, 1720, 18); add("Tasks / RTL", 'rtl(tasks("macOS"))', 1000, 780, 18); add("Settings / RTL", 'rtl(settings("macOS"))', 1000, 2300, 18);
   // Narrow class: every page at 350, the minimum width. "min window" frames are the whole 350 x 500 minimum window.
   const n = (name, call, h, row) => add(`Narrow 350 / ${name}`, call, 350, h, row);
   n("Fleet", "nFleet()", 2100, 19); n("Tasks", "nTasks()", 1300, 19); n("Tasks detail", "nTaskDetail()", 1900, 19); n("Runtimes", "nRuntimes()", 2900, 19); n("Accounts", "nAccounts()", 1900, 19);
   n("Toolchains", "nToolchains()", 1700, 20); n("Isolation", "nIsolation()", 2100, 20); n("Settings", "nSettings()", 1900, 20);
   ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation tab"].forEach((t, i) => n(`Diagnostics ${t}`, `nDiagnostics(${i})`, 1300, 21));
-  n("min window Fleet", "nFleet({ h: 500 })", 500, 22); for (const os of ["macOS", "Windows", "Linux"]) n(`min window drawer ${os}`, `nDrawer("${os}")`, 500, 22); n("min window Runtimes", "nRuntimes({ h: 500 })", 500, 22); n("min window sheet", "nNewTask(500)", 500, 22); n("min window dialog", "nDialog()", 500, 22);
+  n("min window Fleet", "nFleet({ h: 500 })", 500, 22); for (const os of ["macOS", "Windows", "Linux"]) n(`min window drawer ${os}`, `nDrawer("${os}")`, 500, 22); n("min window Runtimes", "nRuntimes({ h: 500 })", 500, 22); n("min window sheet", "nNewTask(500)", 500, 22); n("min window dialog", "nDialog()", 500, 22); n("min window ETA help", "nEtaHelp()", 500, 22); for (const st of ["building", "empty", "off"]) n(`min window ETA ${st}`, `nEta("${st}")`, 500, 22);
   [1, 2, 3].forEach((s) => n(`min window setup ${s}`, `nWizard(${s})`, 500, 22)); n("New Task sheet", "nNewTask()", 900, 20);
   n("Fleet German", "nDe(() => nFleet())", 2100, 23); n("Fleet RTL", "nRtl(nFleet())", 2100, 23); n("drawer RTL", 'nRtl(nDrawer())', 500, 23);
   // Larger classes from the same builders: Compact 650, Wide 1440 (two columns), Extra wide 1920 (three columns).

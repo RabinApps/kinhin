@@ -5,15 +5,15 @@ const PAD = 24;
 function scr(section, os, w, h, fn) { const s = shell("w", w, h, { os, section }); fn(s.content, s.cw, s.ch, s); return s.win; }
 // ---- layout helpers ----
 function sec(c, y, title, sub, fn, o = {}) { // card with title, optional sub, body fn(card, w, y) returning the y after the body
-  const m = (o.m || c.width - PAD * 2), k = card(c, "Card/" + title, PAD, y, m, 4000); let by = 16;
-  if (title) { text(k, title, 16, by, { size: 15, weight: 600 }); by += 24; }
-  if (sub) { const t = text(k, sub, 16, by, { size: 12, color: K.mut, w: m - 32 }); by += t.height + 8; }
+  const m = (o.m || c.width - PAD * 2), k = card(c, "Card/" + title, PAD, y, m, 4000); let by = 16; const tx = o.rt || o.eta ? 62 : 16; if (o.rt) runtimeTile(k, o.rt, 16, 15); if (o.eta) { etaTile(k, 16, 15); infoBtn(k, m - 42, 12); }
+  if (title) { text(k, title, tx, by, { size: 15, weight: 600 }); by += 24; }
+  if (sub) { const t = text(k, sub, tx, by, { size: 12, color: K.mut, w: m - 16 - tx }); by += t.height + (tx > 16 ? 12 : 8); }
   by = fn ? fn(k, m, by) : by; k.resize(m, by + 14); return y + by + 14 + 14;
 }
 function rbtn(k, s, w, y) { const b = button(k, s, 0, y, { h: 28 }); b.x = w - 16 - b.width; return b; }
 function item(k, y, w, label, o = {}) { // grey row: label (+sub) left, value / badge / button right
   const h = o.h || (o.sub ? 52 : 38), r = frame(k, "Row", 16, y, w - 32, h, { r: 8, fill: P(K.surf2) });
-  text(r, label, 12, o.sub ? 8 : 10, { size: 13, weight: 500, color: o.dim ? K.dim : K.tx, w: o.lw || w - 140 }); if (o.sub) text(r, o.sub, 12, 28, { size: 12, color: o.subColor || K.mut, w: o.lw || w - 140 });
+  const lx = o.rt ? 48 : 12; if (o.rt) runtimeTile(r, o.rt, 10, (h - 28) / 2, 28); const lt = text(r, label, lx, o.sub ? 8 : 10, { size: 13, weight: 500, color: o.dim ? K.dim : K.tx, w: o.after ? undefined : o.lw || w - 128 - lx }); if (o.after) text(r, o.after, lx + Math.ceil(lt.width) + 10, o.sub ? 9 : 11, { size: 12, color: K.mut }); if (o.sub) text(r, o.sub, lx, 28, { size: 12, color: o.subColor || K.mut, w: o.lw || w - 128 - lx });
   const rw = w - 32; let rx = rw - 12; if (o.btn) { const b = button(r, o.btn, 0, (h - 28) / 2, { h: 28, primary: o.primary }); b.x = rw - 8 - b.width; rx = b.x - 12; }
   if (o.value) text(r, o.value, rx - 280, (h - 16) / 2, { size: 13, color: K.mut, w: 280, align: "RIGHT", mono: o.mono });
   if (o.badge) { const b = badge(r, o.badge[0], 0, (h - 22) / 2, o.badge[1]); b.x = rw - 12 - b.width; }
@@ -31,6 +31,7 @@ function tabs(c, items, i, y) { segmented(c, items, i, PAD, y, { iw: 92 }); retu
 function codeBox(k, x, y, w, lines) { const f = frame(k, "code", x, y, w, lines.length * 18 + 16, { r: 8, fill: P(K.surf2), stroke: LINE() }); lines.forEach((l, i) => text(f, l, 10, 8 + i * 18, { size: 12, mono: true, color: K.mut })); return f.height; }
 
 // ---------------- Fleet ----------------
+function etaCard(c, y, state, head, o = {}) { return sec(c, y, "Queue ETA", ETA[state][0], (k, w, by) => etaBody(k, 16, by, w - 32, state, head), { eta: true, ...o }); }
 function fleet(os = "macOS", w = 1000, h = 1250, mode = "running") {
   return scr("Fleet", os, w, h, (c, cw, ch, s) => {
     const m = cw - PAD * 2, pill = { running: ["Running", "ok"], paused: ["Paused", "warn"], setup: ["Needs setup", "warn"], error: ["Not responding", "err"] }[mode];
@@ -41,14 +42,15 @@ function fleet(os = "macOS", w = 1000, h = 1250, mode = "running") {
     if (mode === "error") { banner(c, "err", "Fleet not responding — the daemon socket did not answer within 5s.", PAD, y, m); return; }
     if (mode === "paused") { text(c, "Auto-resume is on — the engine resumes on its own once the queue is empty.", PAD, y, { size: 12, color: K.mut }); y += 24; }
     else { y += banner(c, "warn", "Disk is almost full — new VMs are held until space frees up.", PAD, y, m, "Dismiss").height + 8; y += banner(c, "err", "Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.", PAD, y, m).height + 8; y += banner(c, "warn", "Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.", PAD, y, m).height + 12; }
-    y = sec(c, y, "Queue: 3 · Desired 4 · Cap 6 · 8 job slots", null, (k, w, by) => { by = note(k, by, w, "Queue age 42s · checking every 5s"); by = note(k, by, w, "→ queued: acme/api ×2, acme/web ×1   → running: acme/api ×1, acme/web ×2"); return by; });
+    y = sec(c, y, "Queue: 4 · Desired 4 · Cap 6 · 8 job slots", null, (k, w, by) => { by = note(k, by, w, "Queue age 42s · checking every 5s"); by = note(k, by, w, "→ queued: acme/web ×2, acme/api ×1, acme/infra ×1   → running: acme/api ×1, acme/web ×2"); return by; });
+    y = etaCard(c, y, "ready", "≈ 2m 36s to clear 4 queued jobs");
     text(c, "Baking image for acme/api (go@1.22.5), using base meanwhile", PAD, y - 6, { size: 12, color: K.mut }); y += 20;
-    const grp = (title, sub, kind, rows) => { y = sec(c, y, title, sub, (k, w, by) => { statusDot(k, w - 24, 22, kind); rows.forEach((r) => { const f = frame(k, "Instance", 16, by, w - 32, 44, { r: 8, fill: P(K.surf2) }); statusDot(f, 12, 18, r[1]); text(f, r[0], 28, 6, { size: 13, weight: 500 }); badge(f, r[2], 28 + tw(r[0], 13) + 8, 4, r[1] === "err" ? "err" : r[1] === "ok" ? "ok" : "neutral"); { const t = text(f, r[3], 28, 25, { size: 12, color: r[1] === "err" ? K.err : K.mut, w: w - 250 }); f.resize(w - 32, Math.max(44, 25 + Math.ceil(t.height) + 6)); } if (r[4]) { button(f, "Pipeline", w - 32 - 190, 8, { h: 28 }); button(f, "Delete", w - 32 - 92, 8, { h: 28 }); } else button(f, "Delete", w - 32 - 92, 8, { h: 28 }); by += f.height + 8; }); return by; }); };
+    const grp = (title, sub, kind, rows) => { y = sec(c, y, title, sub, (k, w, by) => { statusDot(k, w - 24, 22, kind); rows.forEach((r) => { const f = frame(k, "Instance", 16, by, w - 32, 44, { r: 8, fill: P(K.surf2) }); statusDot(f, 12, 18, r[1]); text(f, r[0], 28, 6, { size: 13, weight: 500 }); badge(f, r[2], 28 + tw(r[0], 13) + 8, 4, r[1] === "err" ? "err" : r[1] === "ok" ? "ok" : "neutral"); { const t = text(f, r[3], 28, 25, { size: 12, color: r[1] === "err" ? K.err : K.mut, w: w - 250 }); f.resize(w - 32, Math.max(44, 25 + Math.ceil(t.height) + 6)); } if (r[4]) { button(f, "Pipeline", w - 32 - 190, 8, { h: 28 }); button(f, "Delete", w - 32 - 92, 8, { h: 28 }); } else button(f, "Delete", w - 32 - 92, 8, { h: 28 }); by += f.height + 8; }); return by; }, { rt: runtimeOf(title) }); };
     grp("macOS (Tart)", "3 instances · cap 2", "ok", [["vm-a1", "ok", "busy", "acme/web (build) · CPU 120% · RAM 3.2/8 GB", true], ["vm-a2", "warn", "warm", "ready to claim", false], ["vm-b2", "acc", "booting", "cloning image…", false]]);
     grp("Linux (Apple container)", "2 instances · cap 4", "acc", [["ctr-a1", "ok", "busy", "pool big · acme/api · 2 jobs · test, lint · CPU 90% · RAM 1.4/4 GB", true], ["ctr-b2", "err", "failed", "⚠ image not found: kinhin-linux", false]]);
-    y = sec(c, y, "Docker", "idle", null);
-    y = sec(c, y, "Current jobs", null, (k, w, by) => { [["build — acme/web", "vm-a1 · macOS (Tart) · busy"], ["test — acme/api", "ctr-a1 · Linux (Apple container) · busy"], ["lint — acme/api", "ctr-a1 · Linux (Apple container) · busy"]].forEach((r) => by = item(k, by, w, r[0], s.compact ? { sub: r[1], btn: "View job" } : { value: r[1], btn: "View job" })); return by; });
-    if (y < ch - 260) y = sec(c, y, "Queued work", "Oldest first · 5 queued", (k, w, by) => { [["e2e", "acme/web", "macOS (Tart)", "waiting 8m"], ["build", "acme/web", "macOS (Tart)", "waiting 4m"], ["test", "acme/api", "Linux (Apple container)", "waiting 2m"], ["deploy", "acme/infra", "Docker", "waiting 40s"]].forEach((r, i) => { const f = frame(k, "Queued", 16, by, w - 32, 46, { r: 8, fill: i === 0 ? P(K.acc, 0.1) : P(K.surf2) }); text(f, r[0], 12, 6, { size: 13, weight: 500 }); if (i === 0) badge(f, "Next", 12 + tw(r[0], 13) + 8, 4, "acc"); text(f, r[1], 12, 25, { size: 12, color: K.mut }); badge(f, r[2], w - 32 - 330, 12, "acc"); text(f, r[3], w - 32 - 220, 15, { size: 12, color: K.dim }); button(f, i === 0 ? "Clear" : "Run next", w - 32 - 84, 9, { h: 28 }); by += 54; }); return by; });
+    y = sec(c, y, "Docker", "idle", null, { rt: "docker" });
+    y = sec(c, y, "Current jobs", null, (k, w, by) => { [["build — acme/web", "vm-a1 · macOS (Tart) · busy", "≈ 48s left"], ["test — acme/api", "ctr-a1 · Linux (Apple container) · busy", "≈ 26s left"], ["lint — acme/api", "ctr-a1 · Linux (Apple container) · busy", "≈ 31s left"]].forEach((r) => by = item(k, by, w, r[0], { rt: runtimeOf(r[1]), after: r[2], [s.compact ? "sub" : "value"]: r[1], btn: "View job" })); return by; });
+    if (mode === "running") y = sec(c, y, "Queued work", "Oldest first · 4 queued", (k, w, by) => { [["e2e", "acme/web", "macOS (Tart)", "waiting 8m · ≈ 1m 48s left"], ["build", "acme/web", "macOS (Tart)", "waiting 4m · ≈ 2m 36s left"], ["test", "acme/api", "Linux (Apple container)", "waiting 2m · ≈ 1m 44s left"], ["deploy", "acme/infra", "Docker", "waiting 40s · ≈ 1m 18s left"]].forEach((r, i) => { const f = frame(k, "Queued", 16, by, w - 32, 64, { r: 8, fill: i === 0 ? P(K.acc, 0.1) : P(K.surf2) }); runtimeTile(f, runtimeOf(r[2]), 10, 9, 28); text(f, r[0], 48, 6, { size: 13, weight: 500 }); if (i === 0) badge(f, "Next", 48 + tw(r[0], 13) + 8, 4, "acc"); text(f, `${r[1]} · ${r[2]}`, 48, 25, { size: 12, color: K.mut }); text(f, r[3], 48, 43, { size: 12, color: K.mut }); { const b = button(f, i === 0 ? "Clear" : "Run next", 0, 9, { h: 28 }); b.x = w - 40 - b.width; } by += 72; }); return by; });
   });
 }
 // ---------------- Tasks ----------------
