@@ -40,6 +40,7 @@ import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
+import 'package:kinhin_app/state/setup_edits.dart';
 import 'package:kinhin_app/state/split_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -177,7 +178,7 @@ CliRunner _cli(Directory folder) {
 }
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
-final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or on the machine itself');
+final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo');
 
 void main() {
   test('settings of every page', () async {
@@ -274,9 +275,9 @@ void main() {
   test('the choices of the wizard', () async {
     final it = await _World.start('accounts: [] # none yet\n');
     if (Platform.isLinux) {
-      // Here a file without Docker does not load. So there are no settings, and the wizard has nothing to show.
+      // Here a file without Docker does not load. The wizard needs its settings all the same.
       expect(it.config.value!.problem, contains('runs jobs in Docker'));
-      expect(it.config.value!.config, isNull);
+      expect(it.config.value!.config, isNotNull);
     }
     await it.config.edit(const [
       SetValues({'docker.enabled': true}),
@@ -313,6 +314,61 @@ void main() {
     expect(it.settings.budget, {'docker': 1.0});
     await it.config.edit([plan().switchEdit(LinuxChoice.tart, on: false)]);
     expect(it.config.value!.config!.baseImage, isNull);
+  });
+
+  test('the first file, and tokens in the store of the daemon', () async {
+    final it = await _World.start(null, environment: const {'KINHIN_TOKEN_STORE': '', 'KINHIN_TOKEN_GITEA': ''});
+    expect((it.config.value!.isMissing, it.host.value!.setupProblem), (true, SetupProblem.configMissing));
+    final accounts = it.client.accounts;
+    final everyForge = {for (final forge in ForgeId.known) forge.raw: CredentialState.missing};
+    Future<Map<String, CredentialState>> tokens() async => {
+      for (final token in await accounts.credentialStatus()) '${token.name ?? token.webhook}': token.state,
+    };
+    expect(await tokens(), everyForge);
+    expect((await accounts.setupStatus()).tools.map((tool) => tool.runtime), [RuntimeId.docker]);
+    expect((await it.client.runtimes.runtimesStatus()).tools.keys, [RuntimeId.docker]);
+
+    // A forge that does not answer is an answer, without the token. Asking keeps nothing.
+    final answer = await accounts.probeForge(
+      const ForgeProbeRequest(forge: ForgeId.gitea, name: 'gitea', instance: 'http://127.0.0.1:9', token: 'hush-1'),
+    );
+    expect(answer.problem, allOf(startsWith('Gitea did not answer'), isNot(contains('hush-1'))));
+    expect(await tokens(), everyForge);
+
+    // There is no fleet yet to use the token. It is stored all the same.
+    expect(await accounts.setCredential(ForgeId.gitea, 'gitea', 'hush-1'), isNot(contains('hush-1')));
+    expect(await tokens(), {...everyForge, 'gitea': CredentialState.present});
+
+    // The first file, with the fleet held back until the user starts it.
+    await editInSetup(
+      it.config,
+      (config) => [
+        const SetValues({'docker.enabled': true}),
+        ...saveAccountEdits(
+          config,
+          forge: ForgeId.gitea,
+          name: 'gitea',
+          scope: 'acme/web',
+          server: 'http://127.0.0.1:9',
+        ),
+      ],
+    );
+    expect(it.text, allOf(contains('autostart: false'), contains('scope: "acme/web"')));
+    expect(it.config.value!.problem, isNull);
+    expect((await it.host.look()).setupComplete, isTrue);
+    expect((await it.fleet.look()).running, isFalse);
+
+    // The token of a webhook. One of an account in the file is asked about too.
+    await it.config.edit(const [
+      AddEntry(ConfigList.webhooks, 'ops', {'url': _secret, 'headers_keychain': 'ops'}),
+    ]);
+    await it.client.settings.storeAlertToken('ops', 'hush-2');
+    expect((await tokens())['ops'], CredentialState.present);
+
+    await accounts.deleteCredential(ForgeId.gitea, 'gitea');
+    expect((await tokens())['gitea'], CredentialState.missing);
+    // One that is not there is no error.
+    await accounts.deleteCredential(ForgeId.gitea, 'gitea');
   });
 
   test('accounts', () async {
