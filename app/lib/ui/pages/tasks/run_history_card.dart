@@ -1,3 +1,4 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
@@ -63,10 +64,10 @@ class RunHistoryCard extends StatelessWidget {
     );
   }
 
-  bool _isShown(TaskRun run) => run.id == open.run?.id;
+  bool _isShown(TaskRunRecord run) => run.id == open.run?.id;
 
-  String _duration(BuildContext context, TaskRun run) => switch (run.endedAt) {
-    final end? => context.t.runTime(end.difference(run.startedAt)),
+  String _duration(BuildContext context, TaskRunRecord run) => switch (run.endedAt) {
+    final end? => context.t.runTime(end.toDateTime().difference(run.startedAt.toDateTime())),
     null => '—',
   };
 
@@ -87,7 +88,7 @@ class RunHistoryCard extends StatelessWidget {
     ),
   );
 
-  Widget _tableRow(BuildContext context, TaskRun run, double scale) {
+  Widget _tableRow(BuildContext context, TaskRunRecord run, double scale) {
     final text = Theme.of(context).textTheme;
     return Semantics(
       button: true,
@@ -101,29 +102,29 @@ class RunHistoryCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
           ),
           child: _row(scale, [
-            Text(context.dayAndTime(run.startedAt, now: now), style: text.labelLarge),
+            Text(context.dayAndTime(run.startedAt.local, now: now), style: text.labelLarge),
             AppBadge(context.t.triggerWord(run.trigger)),
             Text(_duration(context, run), style: text.bodySmall),
             Text(context.t.exitText(run), style: text.bodySmall),
-            RunStateBadge(run.state),
+            RunStateBadge(run.status),
           ]),
         ),
       ),
     );
   }
 
-  Widget _block(BuildContext context, TaskRun run) {
+  Widget _block(BuildContext context, TaskRunRecord run) {
     final t = context.t;
     final exit = run.exitCode == null ? t.exitText(run) : t.tasks.history.exitCode(code: run.exitCode!);
     return Semantics(
       selected: _isShown(run),
       child: AppRow(
         highlighted: _isShown(run),
-        title: context.dayAndTime(run.startedAt, now: now),
+        title: context.dayAndTime(run.startedAt.local, now: now),
         lines: [
           t.tasks.history.line(trigger: t.triggerWord(run.trigger), duration: _duration(context, run), exit: exit),
         ],
-        trailing: RunStateBadge(run.state),
+        trailing: RunStateBadge(run.status),
         onTap: () => onSelected(run.id),
       ),
     );

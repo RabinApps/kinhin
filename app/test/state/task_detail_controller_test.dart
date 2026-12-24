@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_connection.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
-import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/task_detail_controller.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 void main() {
   late FakeTasksClient client;
@@ -25,7 +25,7 @@ void main() {
     await task.refresh();
     expect(task.value!.run!.id, 'backup-3', reason: 'a new run does not take the page away');
     await task.showNewest();
-    expect(task.value!.run!.state, TaskRunState.running);
+    expect(task.value!.run!.status, TaskRunRecordStatus.running);
   });
 
   test('reads the output of a run again only while it is going', () async {
@@ -56,6 +56,6 @@ void main() {
     await task.refresh();
     await task.check();
     expect(task.checker.report!.tools, hasLength(2));
-    expect(task.value!.run!.trigger, TaskTrigger.check);
+    expect(task.value!.run!.trigger, TaskRunRecordTrigger.check);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../client/tasks_client.dart';
 import '../rpc/rpc_failure.dart';
@@ -31,7 +32,7 @@ final class TaskChecker extends ChangeNotifier {
   /// Checks [task] and ends with its report or failure in place. When the daemon has taken the check, and with it the
   /// [secretValues], it calls [onAccepted]. Does nothing while a check is going.
   Future<void> start(
-    TaskDefinition task, {
+    ConfiguredTask task, {
     Map<String, String> secretValues = const {},
     VoidCallback? onAccepted,
   }) async {

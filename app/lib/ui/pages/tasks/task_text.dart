@@ -13,13 +13,15 @@ import '../../theme/colors.dart';
 /// The words of the Tasks page and its sheets.
 extension TaskText on Translations {
   /// Where a task runs.
-  String placeWord(TaskPlace place) => switch (place) {
-    TaskPlace.virtualMachine => tasks.places.vm,
-    TaskPlace.docker => tasks.places.docker,
-    TaskPlace.sandboxUser => tasks.places.sandboxUser,
-    TaskPlace.sandboxYou => tasks.places.sandboxYou,
-    TaskPlace.unisolated => tasks.places.unisolated,
-    TaskPlace.unavailable => tasks.places.unavailable,
+  String placeWord(TaskListReplyTaskPlace place) => switch (place) {
+    TaskListReplyTaskPlace.virtualMachine => tasks.places.vm,
+    TaskListReplyTaskPlace.docker => tasks.places.docker,
+    TaskListReplyTaskPlace.sandboxUser => tasks.places.sandboxUser,
+    TaskListReplyTaskPlace.sandboxYou => tasks.places.sandboxYou,
+    TaskListReplyTaskPlace.unisolated => tasks.places.unisolated,
+    TaskListReplyTaskPlace.unavailable => tasks.places.unavailable,
+    // A newer daemon has a place that this version does not know.
+    _ => place.raw,
   };
 
   /// A mode of the form.
@@ -90,53 +92,58 @@ extension TaskText on Translations {
   };
 
   /// How a run ended; null for no run yet.
-  String runStateWord(TaskRunState? state) => switch (state) {
+  String runStateWord(TaskRunRecordStatus? state) => switch (state) {
     null => tasks.states.neverRun,
-    TaskRunState.running => tasks.states.running,
-    TaskRunState.succeeded => tasks.states.succeeded,
-    TaskRunState.failed => tasks.states.failed,
-    TaskRunState.timedOut => tasks.states.timedOut,
-    TaskRunState.cancelled => tasks.states.cancelled,
-    TaskRunState.skipped => tasks.states.skipped,
-    TaskRunState.missed => tasks.states.missed,
+    TaskRunRecordStatus.running => tasks.states.running,
+    TaskRunRecordStatus.succeeded => tasks.states.succeeded,
+    TaskRunRecordStatus.failed => tasks.states.failed,
+    TaskRunRecordStatus.timedOut => tasks.states.timedOut,
+    TaskRunRecordStatus.cancelled => tasks.states.cancelled,
+    TaskRunRecordStatus.skipped => tasks.states.skipped,
+    TaskRunRecordStatus.missed => tasks.states.missed,
+    _ => state!.raw,
   };
 
   /// What started a run.
-  String triggerWord(TaskTrigger trigger) => switch (trigger) {
-    TaskTrigger.schedule => tasks.triggers.schedule,
-    TaskTrigger.manual => tasks.triggers.manual,
-    TaskTrigger.catchUp => tasks.triggers.catchUp,
-    TaskTrigger.check => tasks.triggers.check,
+  String triggerWord(TaskRunRecordTrigger trigger) => switch (trigger) {
+    TaskRunRecordTrigger.schedule => tasks.triggers.schedule,
+    TaskRunRecordTrigger.manual => tasks.triggers.manual,
+    TaskRunRecordTrigger.catchUp => tasks.triggers.catchUp,
+    TaskRunRecordTrigger.check => tasks.triggers.check,
+    _ => trigger.raw,
   };
 
-  /// Why a run did not succeed.
-  String runReason(TaskRunReason reason) => switch (reason) {
-    RunExited(:final code) => tasks.reasons.exited(code: code),
-    RunTimedOut(:final limit) => tasks.reasons.timedOut(limit: runTime(limit)),
-    RunInterrupted() => tasks.reasons.interrupted,
-    RunOverlapped() => tasks.reasons.overlapped,
-    RunQueueFull() => tasks.reasons.queueFull,
-    RunsMissed(:final count, :final since) => tasks.reasons.missed(
-      n: count,
-      time: since.toIso8601String().substring(0, 16).replaceFirst('T', ' '),
+  /// Why a run did not succeed: in this app's words where it has them, else in the daemon's.
+  String runReason(TaskRunRecordReason reason) => switch (reason) {
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.exited, :final code?) => tasks.reasons.exited(code: code),
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.timedOut, :final limitSeconds?) => tasks.reasons.timedOut(
+      limit: runTime(Duration(seconds: limitSeconds)),
     ),
-    RunFailed(:final message) => message,
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.cancelled) => tasks.states.cancelled,
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.interrupted) => tasks.reasons.interrupted,
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.overlapped) => tasks.reasons.overlapped,
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.queueFull) => tasks.reasons.queueFull,
+    TaskRunRecordReason(kind: TaskRunRecordReasonKind.missed, :final count?, :final since?) => tasks.reasons.missed(
+      n: count,
+      time: since.local.toIso8601String().substring(0, 16).replaceFirst('T', ' '),
+    ),
+    _ => reason.message,
   };
 
   /// What to say about a run that went wrong or printed nothing.
-  String runMessage(TaskRun run) => switch (run.reason) {
+  String runMessage(TaskRunRecord run) => switch (run.reason) {
     final reason? => runReason(reason),
-    null => runStateWord(run.state),
+    null => runStateWord(run.status),
   };
 
   /// When a task runs by itself.
-  String scheduleText(TaskSchedule? schedule) => switch (schedule) {
-    null => tasks.schedule.byHand,
-    IntervalSchedule(:final every) => tasks.schedule.every(time: every),
-    CronSchedule(:final expression, :final timeZone) => tasks.schedule.inZone(
-      schedule: cronText(expression),
-      zone: timeZone,
+  String scheduleText(ConfiguredTaskSchedule? schedule) => switch (schedule) {
+    ConfiguredTaskSchedule(:final every?) => tasks.schedule.every(time: every),
+    ConfiguredTaskSchedule(:final cron?, :final timeZone) => tasks.schedule.inZone(
+      schedule: cronText(cron),
+      zone: timeZone ?? 'UTC',
     ),
+    _ => tasks.schedule.byHand,
   };
 
   /// A cron expression in words, or itself when there is no short way to say it.
@@ -198,9 +205,9 @@ extension TaskText on Translations {
   }
 
   /// What a run returned: its exit code, or that it took too long.
-  String exitText(TaskRun run) => switch (run) {
-    TaskRun(state: TaskRunState.timedOut) => tasks.history.timeout,
-    TaskRun(:final exitCode?) => '$exitCode',
+  String exitText(TaskRunRecord run) => switch (run) {
+    TaskRunRecord(status: TaskRunRecordStatus.timedOut) => tasks.history.timeout,
+    TaskRunRecord(:final exitCode?) => '$exitCode',
     _ => '—',
   };
 
@@ -248,13 +255,14 @@ extension TaskText on Translations {
         final count => t.allFound(n: count),
       },
       run: switch (report.runState) {
-        TaskRunState.succeeded => t.succeeded,
-        TaskRunState.failed => t.failed(code: report.exitCode ?? '?'),
-        TaskRunState.timedOut => t.timedOut,
-        TaskRunState.cancelled => t.cancelled,
-        TaskRunState.skipped => t.skipped,
-        TaskRunState.running => t.running,
-        TaskRunState.missed => t.missed,
+        TaskRunRecordStatus.succeeded => t.succeeded,
+        TaskRunRecordStatus.failed => t.failed(code: report.exitCode ?? '?'),
+        TaskRunRecordStatus.timedOut => t.timedOut,
+        TaskRunRecordStatus.cancelled => t.cancelled,
+        TaskRunRecordStatus.skipped => t.skipped,
+        TaskRunRecordStatus.running => t.running,
+        TaskRunRecordStatus.missed => t.missed,
+        _ => runStateWord(report.runState),
       },
     );
   }
@@ -282,7 +290,7 @@ class PlaceBadge extends StatelessWidget {
   const PlaceBadge(this.place, {super.key});
 
   /// Where the task runs.
-  final TaskPlace place;
+  final TaskListReplyTaskPlace place;
 
   @override
   Widget build(BuildContext context) {
@@ -290,11 +298,11 @@ class PlaceBadge extends StatelessWidget {
     return AppBadge(
       context.t.placeWord(place),
       color: switch (place) {
-        TaskPlace.virtualMachine => colors.ok,
-        TaskPlace.sandboxUser => colors.accentText,
-        TaskPlace.docker || TaskPlace.sandboxYou => null,
-        TaskPlace.unisolated => colors.error,
-        TaskPlace.unavailable => colors.warn,
+        TaskListReplyTaskPlace.virtualMachine => colors.ok,
+        TaskListReplyTaskPlace.sandboxUser => colors.accentText,
+        TaskListReplyTaskPlace.docker || TaskListReplyTaskPlace.sandboxYou => null,
+        TaskListReplyTaskPlace.unisolated => colors.error,
+        _ => colors.warn,
       },
     );
   }
@@ -306,7 +314,7 @@ class RunStateBadge extends StatelessWidget {
   const RunStateBadge(this.state, {super.key});
 
   /// How it ended.
-  final TaskRunState? state;
+  final TaskRunRecordStatus? state;
 
   @override
   Widget build(BuildContext context) {
@@ -314,11 +322,11 @@ class RunStateBadge extends StatelessWidget {
     return AppBadge(
       context.t.runStateWord(state),
       color: switch (state) {
-        TaskRunState.running => colors.accentText,
-        TaskRunState.succeeded => colors.ok,
-        TaskRunState.failed || TaskRunState.timedOut => colors.error,
-        TaskRunState.missed => colors.warn,
-        null || TaskRunState.cancelled || TaskRunState.skipped => null,
+        TaskRunRecordStatus.running => colors.accentText,
+        TaskRunRecordStatus.succeeded => colors.ok,
+        TaskRunRecordStatus.failed || TaskRunRecordStatus.timedOut => colors.error,
+        TaskRunRecordStatus.missed => colors.warn,
+        _ => null,
       },
     );
   }

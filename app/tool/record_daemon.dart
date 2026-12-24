@@ -4,11 +4,13 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --edits
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --healing
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tokens
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tasks
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
 // so give it one in a folder of its own. With `--healing` it approves the first fix that waits, so the fleet has to have
 // one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. With `--tokens` it stores and
-// removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. The name, the chip
+// removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. With `--tasks` it runs
+// the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. The name, the chip
 // and the folders of the machine are replaced, and so is the time. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
@@ -40,6 +42,8 @@ Future<void> main(List<String> arguments) async {
       ? await _healing(socket)
       : flags.contains('--tokens')
       ? await _tokens(socket)
+      : flags.contains('--tasks')
+      ? await _tasks(socket)
       : {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
@@ -116,6 +120,58 @@ Future<Map<String, Object?>> _tokens(String socket) async {
     'set': await _ask(socket, RpcMethod.credentialSet, payload: token),
     'present': await _ask(socket, RpcMethod.credentialStatus),
     'deleted': await _ask(socket, RpcMethod.credentialDelete, payload: account),
+  };
+}
+
+/// The answers about tasks: one that works, one that fails, one that is stopped while it runs, and two that cannot run.
+Future<Map<String, Object?>> _tasks(String socket) async {
+  Future<Map<String, Object?>> ask(RpcMethod method, [Map<String, Object?>? payload]) =>
+      _ask(socket, method, payload: payload);
+  Future<Map<String, Object?>> list() async {
+    final answer = await ask(RpcMethod.taskList);
+    // Hundreds of names, which are those of the machine.
+    (answer['payload']! as Map<String, Object?>)['timeZones'] = ['Europe/Berlin', 'UTC'];
+    return answer;
+  }
+
+  Future<TaskListReply> settled() async {
+    while (true) {
+      final reply = TaskListReply.fromJson((await list())['payload']);
+      if (reply.tasks.every((task) => task.running == 0)) return reply;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  final first = await list();
+  for (final name in ['works', 'fails', 'boxed', 'walled']) {
+    await ask(RpcMethod.taskRun, {'name': name});
+  }
+  final failed = (await settled()).tasks.firstWhere((task) => task.task.name == 'fails').lastRun!;
+  final started = await ask(RpcMethod.taskRun, {'name': 'counts'});
+  await Future<void>.delayed(const Duration(milliseconds: 2500));
+  final running = await list();
+  final detail = await ask(RpcMethod.taskDetail, {'name': 'counts'});
+  final id = TaskDetailReply.fromJson(detail['payload']).runs.first.id;
+  final answers = {
+    RpcMethod.ping.raw: await ask(RpcMethod.ping),
+    RpcMethod.telemetryStatus.raw: await ask(RpcMethod.telemetryStatus),
+    'first_list': first,
+    'running_list': running,
+    'running_detail': detail,
+    'running_log': await ask(RpcMethod.taskLog, {'id': id}),
+    'overlapping': await ask(RpcMethod.taskRun, {'name': 'counts'}),
+    RpcMethod.taskRun.raw: started,
+    RpcMethod.taskCancel.raw: await ask(RpcMethod.taskCancel, {'id': id}),
+  };
+  await settled();
+  return {
+    ...answers,
+    'cancel_again': await ask(RpcMethod.taskCancel, {'id': id}),
+    'unknown_task': await ask(RpcMethod.taskRun, {'name': 'none'}),
+    RpcMethod.taskSetEnabled.raw: await ask(RpcMethod.taskSetEnabled, {'name': 'works', 'enabled': false}),
+    RpcMethod.taskList.raw: await list(),
+    RpcMethod.taskDetail.raw: await ask(RpcMethod.taskDetail, {'name': 'fails'}),
+    RpcMethod.taskLog.raw: await ask(RpcMethod.taskLog, {'id': failed.id}),
   };
 }
 

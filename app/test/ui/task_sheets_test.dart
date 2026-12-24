@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  TaskDefinition saved(String name) => client.tasks.saved.singleWhere((task) => task.name == name);
+  ConfiguredTask saved(String name) => client.tasks.saved.singleWhere((task) => task.name == name);
 
   group('New Task', () {
     testWidgets('says what is missing, then adds the task', (tester) async {
@@ -119,8 +119,8 @@ void main() {
       await _type(tester, 'Cron expression', '5 4 * * *');
       await _select(tester, 'Europe/Berlin', 'Asia/Tokyo');
       await _tap(tester, _button('Add Task'));
-      final cron = saved('report').schedule! as CronSchedule;
-      expect((cron.expression, cron.timeZone), ('5 4 * * *', 'Asia/Tokyo'));
+      final cron = saved('report').schedule!;
+      expect((cron.cron, cron.timeZone), ('5 4 * * *', 'Asia/Tokyo'));
     });
 
     testWidgets('has the rest of the schedule and the limits', (tester) async {
@@ -133,12 +133,15 @@ void main() {
       await _tap(tester, find.byTooltip('Retries: more'));
       await _select(tester, 'Every day at 02:00', 'Every…');
       expect(find.text('Time zone'), findsNothing);
+      await _type(tester, 'Interval (for example 30m or 6h)', 'often');
+      await _tap(tester, _button('Add Task'));
+      expect(find.text('Enter a number and a unit, such as 30m or 6h.'), findsOneWidget);
       await _type(tester, 'Interval (for example 30m or 6h)', '30m');
       await _tap(tester, _button('Add Task'));
       final task = saved('report');
-      expect((task.schedule! as IntervalSchedule).every, '30m');
+      expect(task.schedule!.every, '30m');
       expect(
-        (task.concurrency, task.missed, task.timeout.inMinutes, task.retries),
+        (task.whenOverlapping, task.whenMissed, task.timeout.inMinutes, task.retries),
         (ConfigTaskConcurrency.queue, ConfigTaskMissed.runOnce, 35, 1),
       );
     });
@@ -308,8 +311,8 @@ void main() {
       ]) {
         expect(find.text(text), findsAtLeast(1), reason: text);
       }
-      client.tasks.analysis = const TaskAnalysis(
-        task: TaskDefinition(name: 'x', run: 'make\nmake test'),
+      client.tasks.analysis = TaskAnalysis(
+        task: taskWith(name: 'x', run: 'make\nmake test'),
       );
       await _tap(tester, _button('Choose a File or Folder…'));
       await _tap(tester, find.text('Choose a File…'));

@@ -65,7 +65,7 @@ enum TaskMode {
   ];
 
   /// The mode that [task] was saved with.
-  static TaskMode ofTask(TaskDefinition task) => switch ((task.isolation, task.runtime)) {
+  static TaskMode ofTask(ConfiguredTask task) => switch ((task.level, task.runsIn)) {
     (ConfigTaskIsolation.none, _) => none,
     (_, ConfigTaskRuntime.sandboxed) || (ConfigTaskIsolation.shared, null) => sandboxed,
     (_, ConfigTaskRuntime.docker) => docker,
@@ -127,6 +127,9 @@ enum DraftProblem {
   /// The task has no command.
   noCommand,
 
+  /// The interval is not a number and a unit.
+  noInterval,
+
   /// A variable has a value and no name.
   envWithoutName,
 
@@ -146,16 +149,16 @@ final class TaskDraft {
       vmRuntime = TaskMode.vmRuntimes(host).firstOrNull ?? ConfigTaskRuntime.tart;
 
   /// Creates the draft of a change to [task].
-  TaskDraft.edit(TaskDefinition task, {required this.host, required this.timeZone})
+  TaskDraft.edit(ConfiguredTask task, {required this.host, required this.timeZone})
     : original = task,
       _mode = TaskMode.ofTask(task),
       vmRuntime = ConfigTaskRuntime.tart,
       name = task.name,
       // A task that has it was confirmed when it was added.
-      consent = task.isolation == ConfigTaskIsolation.none,
+      consent = task.level == ConfigTaskIsolation.none,
       retries = task.retries,
-      concurrency = task.concurrency,
-      missed = task.missed,
+      concurrency = task.whenOverlapping,
+      missed = task.whenMissed,
       artifacts = task.artifacts {
     _takeRunner(task);
     _takeRest(task);
@@ -165,7 +168,7 @@ final class TaskDraft {
   final HostInfo host;
 
   /// The task that is changed; null for a new one.
-  final TaskDefinition? original;
+  final ConfiguredTask? original;
 
   /// Its name.
   String name = '';
@@ -244,8 +247,8 @@ final class TaskDraft {
     return switch (original) {
       final task?
           when TaskMode.ofTask(task) == mode &&
-              (task.isolation != ConfigTaskIsolation.strict || usual == ConfigTaskIsolation.strict) =>
-        task.isolation,
+              (task.level != ConfigTaskIsolation.strict || usual == ConfigTaskIsolation.strict) =>
+        task.level,
       _ => usual,
     };
   }
@@ -272,6 +275,7 @@ final class TaskDraft {
   Set<DraftProblem> get problems => {
     if (name.trim().isEmpty) DraftProblem.noName,
     if (command.trim().isEmpty) DraftProblem.noCommand,
+    if (schedule == SchedulePreset.every && intervalSeconds(every) == null) DraftProblem.noInterval,
     if (envRows.any((row) => !row.isEmpty && row.name.trim().isEmpty)) DraftProblem.envWithoutName,
     if (secretRows.any((row) => !row.isEmpty && row.name.trim().isEmpty)) DraftProblem.secretWithoutName,
     if (mode == TaskMode.none && !consent) DraftProblem.noConsent,
@@ -292,7 +296,7 @@ final class TaskDraft {
 
   /// Takes over what [proposal] says. A name that the user typed stays; one from [earlier], the proposal before, does
   /// not.
-  void apply(TaskDefinition proposal, {TaskDefinition? earlier}) {
+  void apply(ConfiguredTask proposal, {ConfiguredTask? earlier}) {
     if (name.isEmpty || name == earlier?.name) name = proposal.name;
     final proposed = TaskMode.ofTask(proposal);
     mode = TaskMode.of(host).contains(proposed) ? proposed : mode;
@@ -300,14 +304,14 @@ final class TaskDraft {
   }
 
   /// Fills in all but the name with [template], the task of a ready-made one.
-  void fill(TaskDefinition template) {
+  void fill(ConfiguredTask template) {
     mode = TaskMode.ofTask(template);
     _takeRunner(template);
     _takeRest(template);
     artifacts = template.artifacts;
   }
 
-  void _takeRest(TaskDefinition task) {
+  void _takeRest(ConfiguredTask task) {
     envRows = [for (final MapEntry(:key, :value) in task.env.entries) EnvRow(name: key, value: value)];
     if (envRows.isEmpty) envRows.add(EnvRow());
     secretRows = [
@@ -317,40 +321,40 @@ final class TaskDraft {
     switch (task.schedule) {
       case null:
         schedule = SchedulePreset.byHand;
-      case IntervalSchedule(:final every):
+      case ConfiguredTaskSchedule(every: final interval?):
         schedule = SchedulePreset.every;
-        this.every = every;
-      case CronSchedule(:final expression, :final timeZone):
+        every = interval;
+      case ConfiguredTaskSchedule(:final cron, :final timeZone):
         schedule = SchedulePreset.values.firstWhere(
-          (preset) => preset.expression == expression,
+          (preset) => preset.expression == cron,
           orElse: () => SchedulePreset.cron,
         );
-        cron = expression;
-        this.timeZone = timeZone;
+        this.cron = cron ?? '';
+        this.timeZone = timeZone ?? this.timeZone;
     }
   }
 
-  void _takeRunner(TaskDefinition task) {
+  void _takeRunner(ConfiguredTask task) {
     command = task.run;
-    if (task.runtime case final runtime? when mode == TaskMode.virtualMachine) vmRuntime = runtime;
+    if (task.runsIn case final runtime? when mode == TaskMode.virtualMachine) vmRuntime = runtime;
     image = task.image ?? '';
-    profile = task.profile;
+    profile = task.allows;
     network = task.network.join(', ');
     inspectTls = task.inspectTls;
     timeout = task.timeout;
   }
 
   /// The task as it would be saved.
-  TaskDefinition get task {
+  ConfiguredTask get task {
     final sandboxed = mode == TaskMode.sandboxed;
     final trimmedImage = image.trim();
-    return TaskDefinition(
+    return taskWith(
       name: name.trim(),
       run: command.trim(),
       schedule: switch (schedule) {
         SchedulePreset.byHand => null,
-        SchedulePreset.every => IntervalSchedule(every.trim()),
-        _ => CronSchedule(schedule.expression ?? cron.trim(), timeZone: timeZone),
+        SchedulePreset.every => ConfiguredTaskSchedule(everySeconds: intervalSeconds(every)),
+        _ => ConfiguredTaskSchedule(cron: schedule.expression ?? cron.trim(), timeZone: timeZone),
       },
       runtime: switch (mode) {
         TaskMode.virtualMachine => vmRuntime,
@@ -371,7 +375,7 @@ final class TaskDraft {
       },
       secrets: {
         for (final row in secretRows)
-          if (row.name.trim().isNotEmpty) row.name.trim(): TaskSecret(item: itemOf(row), env: row.env),
+          if (row.name.trim().isNotEmpty) row.name.trim(): ConfiguredTaskSecret(item: itemOf(row), env: row.env),
       },
       network: sandboxed ? hosts : const [],
       inspectTls: sandboxed && inspectTls && canInspectTls,

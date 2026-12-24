@@ -20,7 +20,7 @@ void main() {
   TaskDraft draft([HostInfo? host]) => TaskDraft(host: host ?? mac, timeZone: 'Europe/Berlin')
     ..name = ' nightly '
     ..command = ' ./backup.sh ';
-  TaskDraft edit(TaskDefinition task, [HostInfo? host]) => TaskDraft.edit(task, host: host ?? mac, timeZone: 'UTC');
+  TaskDraft edit(ConfiguredTask task, [HostInfo? host]) => TaskDraft.edit(task, host: host ?? mac, timeZone: 'UTC');
 
   test('a machine offers the modes it has', () {
     expect(TaskMode.of(mac), TaskMode.values);
@@ -32,7 +32,7 @@ void main() {
 
   test('the mode follows the runtime and isolation of a task', () {
     TaskMode of(ConfigTaskRuntime? runtime, ConfigTaskIsolation isolation) =>
-        TaskMode.ofTask(TaskDefinition(name: 'a', run: 'b', runtime: runtime, isolation: isolation));
+        TaskMode.ofTask(taskWith(name: 'a', run: 'b', runtime: runtime, isolation: isolation));
     expect(of(null, ConfigTaskIsolation.strict), TaskMode.virtualMachine);
     expect(of(ConfigTaskRuntime.container, ConfigTaskIsolation.shared), TaskMode.virtualMachine);
     expect(of(null, ConfigTaskIsolation.shared), TaskMode.sandboxed);
@@ -48,7 +48,7 @@ void main() {
                 ..image = ' my-image '
                 ..mode = mode)
               .task;
-      return (task.runtime, task.isolation, task.image);
+      return (task.runsIn, task.level, task.image);
     }
 
     expect(saved(mac, TaskMode.virtualMachine), (ConfigTaskRuntime.tart, ConfigTaskIsolation.strict, 'my-image'));
@@ -58,19 +58,19 @@ void main() {
     expect(saved(linux, TaskMode.sandboxed), (ConfigTaskRuntime.sandboxed, ConfigTaskIsolation.shared, null));
     expect(saved(mac, TaskMode.none), (null, ConfigTaskIsolation.none, null));
     final container = draft()..vmRuntime = ConfigTaskRuntime.container;
-    expect(container.task.runtime, ConfigTaskRuntime.container);
+    expect(container.task.runsIn, ConfigTaskRuntime.container);
   });
 
   test('every way to say when becomes a schedule', () {
     final some = draft();
-    TaskSchedule? of(SchedulePreset preset) => (some..schedule = preset).task.schedule;
-    final nightly = of(SchedulePreset.nightly)! as CronSchedule;
-    expect((nightly.expression, nightly.timeZone), ('0 2 * * *', 'Europe/Berlin'));
+    ConfiguredTaskSchedule? of(SchedulePreset preset) => (some..schedule = preset).task.schedule;
+    final nightly = of(SchedulePreset.nightly)!;
+    expect((nightly.cron, nightly.timeZone), ('0 2 * * *', 'Europe/Berlin'));
     some.cron = ' 5 4 * * * ';
-    expect((of(SchedulePreset.cron)! as CronSchedule).expression, '5 4 * * *');
+    expect(of(SchedulePreset.cron)!.cron, '5 4 * * *');
     expect(some.usesTimeZone, isTrue);
     some.every = ' 30m ';
-    expect((of(SchedulePreset.every)! as IntervalSchedule).every, '30m');
+    expect(of(SchedulePreset.every)!.every, '30m');
     expect(some.usesTimeZone, isFalse);
     expect(of(SchedulePreset.byHand), isNull);
   });
@@ -85,7 +85,13 @@ void main() {
     expect(some.problems, {DraftProblem.envWithoutName, DraftProblem.secretWithoutName});
     some.envRows.single.name = 'APP_ENV';
     some.secretRows.single.name = 'TOKEN';
-    some.mode = TaskMode.none;
+    some
+      ..schedule = SchedulePreset.every
+      ..every = 'often';
+    expect(some.problems, {DraftProblem.noInterval});
+    some
+      ..every = '2h'
+      ..mode = TaskMode.none;
     expect(some.problems, {DraftProblem.noConsent});
     some.consent = true;
     expect(some.problems, isEmpty);
@@ -132,13 +138,13 @@ void main() {
   });
 
   group('an analysis', () {
-    const proposal = TaskDefinition(
+    final proposal = taskWith(
       name: 'web-app',
       run: 'pnpm test',
       runtime: ConfigTaskRuntime.docker,
       isolation: ConfigTaskIsolation.shared,
       image: 'node:22',
-      timeout: Duration(minutes: 20),
+      timeout: const Duration(minutes: 20),
     );
 
     test('fills the draft in and leaves a typed name and the VM runtime alone', () {
@@ -148,7 +154,7 @@ void main() {
         ..apply(proposal);
       expect((some.name, some.command, some.image), ('web-app', 'pnpm test', 'node:22'));
       expect((some.mode, some.vmRuntime, some.timeout.inMinutes), (TaskMode.docker, ConfigTaskRuntime.container, 20));
-      const second = TaskDefinition(name: 'api', run: 'go test', runtime: ConfigTaskRuntime.container);
+      final second = taskWith(name: 'api', run: 'go test', runtime: ConfigTaskRuntime.container);
       some.apply(second, earlier: proposal);
       expect((some.name, some.mode), ('api', TaskMode.virtualMachine));
       some
@@ -158,26 +164,26 @@ void main() {
     });
 
     test('cannot choose a mode that the machine lacks', () {
-      final some = draft(windows)..apply(const TaskDefinition(name: 'a', run: 'b', runtime: ConfigTaskRuntime.tart));
+      final some = draft(windows)..apply(taskWith(name: 'a', run: 'b', runtime: ConfigTaskRuntime.tart));
       expect(some.mode, TaskMode.docker);
     });
   });
 
   group('a change', () {
     test('that changes nothing keeps everything', () {
-      const task = TaskDefinition(
+      final task = taskWith(
         name: 'sync',
         run: './sync.sh',
-        schedule: CronSchedule('5 4 * * *', timeZone: 'Asia/Tokyo'),
+        schedule: const ConfiguredTaskSchedule(cron: '5 4 * * *', timeZone: 'Asia/Tokyo'),
         runtime: ConfigTaskRuntime.sandboxed,
         isolation: ConfigTaskIsolation.shared,
         profile: ConfigTaskProfile.node,
-        timeout: Duration(minutes: 7),
+        timeout: const Duration(minutes: 7),
         retries: 2,
         concurrency: ConfigTaskConcurrency.queue,
         missed: ConfigTaskMissed.runOnce,
         env: {'A': '1'},
-        secrets: {'T': TaskSecret(item: 'token')},
+        secrets: {'T': const ConfiguredTaskSecret(item: 'token', env: false)},
         network: ['github.com'],
         inspectTls: true,
         artifacts: ['dist'],
@@ -204,21 +210,21 @@ void main() {
     });
 
     test('knows the other schedules', () {
-      final interval = edit(const TaskDefinition(name: 'a', run: 'b', schedule: IntervalSchedule('2h')));
+      final interval = edit(taskWith(name: 'a', run: 'b', schedule: const ConfiguredTaskSchedule(everySeconds: 7200)));
       expect((interval.schedule, interval.every), (SchedulePreset.every, '2h'));
-      expect(edit(const TaskDefinition(name: 'a', run: 'b')).schedule, SchedulePreset.byHand);
-      const weekly = CronSchedule('0 9 * * 1', timeZone: 'UTC');
-      expect(edit(const TaskDefinition(name: 'a', run: 'b', schedule: weekly)).schedule, SchedulePreset.weekly);
+      expect(edit(taskWith(name: 'a', run: 'b')).schedule, SchedulePreset.byHand);
+      const weekly = ConfiguredTaskSchedule(cron: '0 9 * * 1', timeZone: 'UTC');
+      expect(edit(taskWith(name: 'a', run: 'b', schedule: weekly)).schedule, SchedulePreset.weekly);
     });
 
     test('gives another mode the isolation it needs', () {
-      const shared = TaskDefinition(name: 'a', run: 'b', isolation: ConfigTaskIsolation.shared);
+      final shared = taskWith(name: 'a', run: 'b', isolation: ConfigTaskIsolation.shared);
       final some = edit(shared)..mode = TaskMode.virtualMachine;
       expect(some.isolation, ConfigTaskIsolation.strict);
-      const refused = TaskDefinition(name: 'a', run: 'b', runtime: ConfigTaskRuntime.docker);
+      final refused = taskWith(name: 'a', run: 'b', runtime: ConfigTaskRuntime.docker);
       expect(edit(refused).isolation, ConfigTaskIsolation.shared, reason: 'a Mac refuses strict Docker');
       expect(edit(refused, linux).isolation, ConfigTaskIsolation.strict);
-      const open = TaskDefinition(name: 'a', run: 'b', isolation: ConfigTaskIsolation.none);
+      final open = taskWith(name: 'a', run: 'b', isolation: ConfigTaskIsolation.none);
       expect(edit(open).problems, isEmpty, reason: 'it was confirmed before');
     });
   });

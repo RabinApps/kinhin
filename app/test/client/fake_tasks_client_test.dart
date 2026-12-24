@@ -17,59 +17,64 @@ void main() {
     await client.run('db-vacuum');
     expect((await client.list()).tasks[3].running, 1);
     final going = (await client.detail('db-vacuum')).runs.first;
-    expect(going.state, TaskRunState.running);
+    expect(going.status, TaskRunRecordStatus.running);
     expect((await client.log(going.id)).lines, ['one']);
     expect((await client.list()).succeeded, 39);
-    expect((await client.detail('db-vacuum')).runs.first.state, TaskRunState.succeeded);
+    expect((await client.detail('db-vacuum')).runs.first.status, TaskRunRecordStatus.succeeded);
     client.exitCode = 3;
     await client.run('db-vacuum');
     await client.list();
     expect((await client.list()).failed, 2);
-    expect(((await client.detail('db-vacuum')).runs.first.reason! as RunExited).code, 3);
+    expect(((await client.detail('db-vacuum')).runs.first.reason!).code, 3);
     await client.run('db-vacuum');
     await client.cancel((await client.detail('db-vacuum')).runs.first.id);
-    expect((await client.detail('db-vacuum')).runs.first.state, TaskRunState.cancelled);
+    final stopped = (await client.detail('db-vacuum')).runs.first;
+    expect(stopped.status, TaskRunRecordStatus.cancelled);
+    expect(client.cancel(stopped.id), refused("no run '${stopped.id}' is going"));
   });
 
   test('refuses what the daemon would refuse', () async {
-    const task = TaskDefinition(name: 'new', run: 'true');
+    final task = taskWith(name: 'new', run: 'true');
     expect(client.run('nope'), refused("no task named 'nope'"));
-    expect(client.save(const TaskDefinition(name: 'db-vacuum', run: 'true')), refused('already exists'));
-    const cron = CronSchedule('0 2', timeZone: 'UTC');
-    final preview = await client.preview(const TaskDefinition(name: 'new', run: 'true', schedule: cron));
+    expect(client.save(taskWith(name: 'db-vacuum', run: 'true')), refused('already exists'));
+    const cron = ConfiguredTaskSchedule(cron: '0 2', timeZone: 'UTC');
+    final preview = await client.preview(taskWith(name: 'new', run: 'true', schedule: cron));
     expect(preview.problem, contains('needs 5 fields'));
     expect(preview.nextRuns, isEmpty);
     client.refuse = (task) => 'not today';
     expect(client.save(task), refused('not today'));
     expect(client.checkReport('check-9'), refused('no check matches'));
-    client.add(const TaskDefinition(name: 'lint', run: 'true', runtime: ConfigTaskRuntime.docker));
+    client.add(taskWith(name: 'lint', run: 'true', runtime: ConfigTaskRuntime.docker));
     expect(client.run('lint'), refused('cannot run lint'));
   });
 
   test('says where each kind of task runs', () async {
-    TaskDefinition task(ConfigTaskRuntime? runtime, ConfigTaskIsolation isolation) =>
-        TaskDefinition(name: '$runtime$isolation', run: 'true', runtime: runtime, isolation: isolation);
+    ConfiguredTask task(ConfigTaskRuntime? runtime, ConfigTaskIsolation isolation) =>
+        taskWith(name: '$runtime$isolation', run: 'true', runtime: runtime, isolation: isolation);
     client
       ..clear()
       ..add(task(ConfigTaskRuntime.docker, ConfigTaskIsolation.shared))
       ..add(task(ConfigTaskRuntime.docker, ConfigTaskIsolation.strict))
-      ..add(task(ConfigTaskRuntime.docker, ConfigTaskIsolation.strict), place: TaskPlace.docker)
+      ..add(task(ConfigTaskRuntime.docker, ConfigTaskIsolation.strict), place: TaskListReplyTaskPlace.docker)
       ..add(task(null, ConfigTaskIsolation.strict));
     expect(
       [for (final task in (await client.list()).tasks) task.place],
       [
-        TaskPlace.docker, TaskPlace.unavailable, TaskPlace.docker, TaskPlace.virtualMachine, //
+        TaskListReplyTaskPlace.docker,
+        TaskListReplyTaskPlace.unavailable,
+        TaskListReplyTaskPlace.docker,
+        TaskListReplyTaskPlace.virtualMachine, //
       ],
     );
   });
 
   test('keeps the values of secrets, all of them or none', () async {
-    const task = TaskDefinition(
+    final task = taskWith(
       name: 'new',
       run: 'true',
       secrets: {
-        'A': TaskSecret(item: 'a'),
-        'B': TaskSecret(item: 'b'),
+        'A': const ConfiguredTaskSecret(item: 'a', env: false),
+        'B': const ConfiguredTaskSecret(item: 'b', env: false),
       },
     );
     await expectLater(client.save(task, secretValues: {'a': '1'}), refused('secret B is not stored'));

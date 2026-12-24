@@ -787,6 +787,12 @@ class Translations$system$en {
   /// en: 'kinhin fixed a problem'
   String get fixedProblem => 'kinhin fixed a problem';
 
+  /// en: 'The task {name} failed'
+  String taskFailed({required Object name}) => 'The task ${name} failed';
+
+  /// en: 'The task {name} missed a run'
+  String taskMissed({required Object name}) => 'The task ${name} missed a run';
+
   /// en: 'kinhin is serving CI jobs'
   String get servingJobs => 'kinhin is serving CI jobs';
 
@@ -822,6 +828,10 @@ class Translations$tasks$en {
 
   /// en: 'Open config.yaml'
   String get openConfig => 'Open config.yaml';
+
+  /// en: 'Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.'
+  String get needsNewer =>
+      'Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.';
 
   late final Translations$tasks$empty$en empty = Translations$tasks$empty$en.internal(_root);
 
@@ -5833,6 +5843,9 @@ class Translations$tasks$check$en {
   String get never =>
       'Not checked yet. A check starts the task\'s VM, container or sandbox once and runs the command as written.';
 
+  /// en: 'Checking a task needs a newer daemon.'
+  String get needsNewer => 'Checking a task needs a newer daemon.';
+
   /// en: 'The check did not work: {reason}'
   String failed({required Object reason}) => 'The check did not work: ${reason}';
 
@@ -5991,6 +6004,9 @@ class Translations$tasks$settings$en {
 
   /// en: '{env} · {state}'
   String secretState({required Object env, required Object state}) => '${env} · ${state}';
+
+  /// en: 'Something here looked like a credential, so the daemon hides it.'
+  String get masked => 'Something here looked like a credential, so the daemon hides it.';
 }
 
 // Path: tasks.isolationDetail
@@ -8095,6 +8111,9 @@ class Translations$tasks$form$problems$en {
 
   /// en: 'Enter a command or script.'
   String get noCommand => 'Enter a command or script.';
+
+  /// en: 'Enter a number and a unit, such as 30m or 6h.'
+  String get noInterval => 'Enter a number and a unit, such as 30m or 6h.';
 
   /// en: 'Each environment variable needs a name.'
   String get envWithoutName => 'Each environment variable needs a name.';

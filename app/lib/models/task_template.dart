@@ -145,13 +145,13 @@ enum TaskTemplate {
   Map<TemplateField, String> get initialValues => {for (final field in fields) field: field.initial};
 
   /// Its task, with [values] for all [fields], on the clock of [timeZone].
-  TaskDefinition task(Map<TemplateField, String> values, {required String timeZone}) {
+  ConfiguredTask task(Map<TemplateField, String> values, {required String timeZone}) {
     String value(TemplateField field) => values[field]!;
     String word(TemplateField field) => _quoted(value(field));
     String host(TemplateField field) => Uri.tryParse(value(field))?.host ?? '';
     const npm = 'registry.npmjs.org';
 
-    TaskDefinition sandboxed(
+    ConfiguredTask sandboxed(
       String run, {
       String? cron,
       ConfigTaskProfile profile = ConfigTaskProfile.generic,
@@ -159,11 +159,11 @@ enum TaskTemplate {
       List<String> artifacts = const [],
       required Duration timeout,
       Map<String, String> env = const {},
-      Map<String, TaskSecret> secrets = const {},
-    }) => TaskDefinition(
+      Map<String, ConfiguredTaskSecret> secrets = const {},
+    }) => taskWith(
       name: taskName,
       run: run,
-      schedule: cron == null ? null : CronSchedule(cron, timeZone: timeZone),
+      schedule: cron == null ? null : ConfiguredTaskSchedule(cron: cron, timeZone: timeZone),
       runtime: ConfigTaskRuntime.sandboxed,
       profile: profile,
       // Each host once: two repositories are often on the same forge.
@@ -231,7 +231,7 @@ enum TaskTemplate {
         'curl -fsS -H @- ${word(TemplateField.reportUrl)} -o report.json',
         cron: '0 6 * * *',
         network: [host(TemplateField.reportUrl)],
-        secrets: {'API_TOKEN': TaskSecret(item: value(TemplateField.tokenItem))},
+        secrets: {'API_TOKEN': ConfiguredTaskSecret(item: value(TemplateField.tokenItem), env: false)},
         artifacts: const ['report.json'],
         timeout: const Duration(minutes: 15),
       ),

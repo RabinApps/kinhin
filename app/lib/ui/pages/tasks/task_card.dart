@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../i18n/translations.g.dart';
 import '../../components/app_card.dart';
+import '../../components/basics.dart';
+import '../../sheets/edit_config_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 
@@ -74,6 +77,22 @@ class PlainCard extends StatelessWidget {
     ),
     child: child,
   );
+}
+
+/// Opens the YAML editor, where tasks are written for a daemon that cannot save them for the app.
+class EditTasksButton extends StatelessWidget {
+  /// Creates the button.
+  const EditTasksButton({super.key, this.kind = ButtonKind.plain, this.small = false});
+
+  /// How much it stands out.
+  final ButtonKind kind;
+
+  /// Whether it is in a card.
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) =>
+      AppButton(context.t.runtimesPage.editYaml, kind: kind, small: small, onPressed: () => showEditConfig(context));
 }
 
 /// The name of a column over a table.

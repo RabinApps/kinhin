@@ -2,6 +2,8 @@
   "needsAttention": "kinhin needs attention",
   "notResponding": "kinhin fleet not responding",
   "fixedProblem": "kinhin fixed a problem",
+  "taskFailed": "The task {name} failed",
+  "taskMissed": "The task {name} missed a run",
   "servingJobs": "kinhin is serving CI jobs",
   "failure": {
     "title": "kinhin hit a problem",

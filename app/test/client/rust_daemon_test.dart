@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/models/telemetry_overview.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -45,6 +46,17 @@ void main() {
     check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'not_answering');
     check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'wrong_address');
     check(CredentialSetReply.fromJson, RecordedDaemon('tokens'), 'set');
+    final tasks = RecordedDaemon('tasks');
+    for (final list in ['first_list', 'running_list', 'task_list']) {
+      check(TaskListReply.fromJson, tasks, list);
+    }
+    for (final detail in ['running_detail', 'task_detail']) {
+      check(TaskDetailReply.fromJson, tasks, detail);
+    }
+    for (final log in ['running_log', 'task_log']) {
+      check(TaskLogReply.fromJson, tasks, log);
+    }
+    check(TelemetryStatus.fromJson, tasks, 'telemetry_status');
     for (final outcome in ['saved', 'unchanged', 'conflict', 'not_reloaded']) {
       check(ConfigEditReply.fromJson, RecordedDaemon('edits'), outcome);
     }
@@ -108,6 +120,30 @@ void main() {
     final present = (await client.credentialStatus()).where((token) => token.state == CredentialState.present);
     expect(present.map((token) => token.forge), [ForgeId.gitea]);
     await client.deleteCredential(ForgeId.gitea, 'gitea');
+  });
+
+  test('it lists the methods of tasks and telemetry', () {
+    final daemon = RecordedDaemon('tasks');
+    final capabilities = PingReply.fromJson(daemon.payload('ping')).capabilities!;
+    expect(capabilities, containsAll(daemon.answers.keys.where((key) => RpcMethod.known.any((it) => it.raw == key))));
+    expect(capabilities.where((method) => method.startsWith('task_')), hasLength(6));
+  });
+
+  test('telemetry says where each signal goes, and what failed', () async {
+    final daemon = RecordedDaemon('tasks');
+    final overview = TelemetryOverview(
+      await RpcKinhinClient(daemon).settings.telemetry(),
+      configured: true,
+      now: DateTime.utc(2027),
+    );
+    expect(overview.state, TelemetryState.on);
+    expect(overview.destinations, {
+      for (final signal in ['logs', 'metrics', 'traces']) signal: 'http://127.0.0.1:9/v1/$signal',
+    });
+    expect(overview.prometheusUrl, 'http://127.0.0.1:19465/metrics');
+    expect(overview.problem!.message, contains('Connection refused'));
+    expect(overview.problem!.count, isPositive);
+    expect(overview.problem!.age, greaterThan(const Duration(days: 1)));
   });
 
   test('the config comes as text and settings, with what is wrong and what is hidden', () async {

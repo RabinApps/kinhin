@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../client/tasks_client.dart';
 import '../models/task_draft.dart';
 import '../models/task_template.dart';
@@ -9,15 +11,28 @@ import 'task_detail_controller.dart';
 import 'task_form_controller.dart';
 
 /// The tasks. The list, the open task and the form all act through this object, so the list is right after each action.
-final class TasksController extends LiveController<TaskList> {
+final class TasksController extends LiveController<TaskListReply> {
   /// Creates the controller of the tasks behind [_client]. The [_log] never shows a secret of a form.
   TasksController(this._client, {this._log});
 
   final TasksClient _client;
   final AppLog? _log;
 
+  Set<TaskWork> _work = const {};
+
+  /// Whether the daemon can add and change tasks. Until then that is done in `config.yaml`.
+  bool get canSave => _work.contains(TaskWork.save);
+
+  /// Whether the daemon can try a task and say which tools it finds.
+  bool get canCheck => _work.contains(TaskWork.check);
+
   @override
-  Future<TaskList> fetch() => _client.list();
+  Future<TaskListReply> fetch() async {
+    final list = await _client.list();
+    // With each look, because another daemon may answer now.
+    _work = await _client.abilities();
+    return list;
+  }
 
   /// Runs the task [name] now.
   Future<void> run(String name) => act(#run, () => _client.run(name));
@@ -34,7 +49,7 @@ final class TasksController extends LiveController<TaskList> {
 
   /// The form of a new task, filled in by [template] if there is one, or of a change to [task]. The sheet disposes of
   /// it.
-  TaskFormController form({required HostInfo host, TaskDefinition? task, TaskTemplate? template}) {
+  TaskFormController form({required HostInfo host, ConfiguredTask? task, TaskTemplate? template}) {
     final zone = value?.localTimeZone ?? 'UTC';
     final draft = task == null
         ? TaskDraft(host: host, timeZone: zone)
@@ -45,7 +60,7 @@ final class TasksController extends LiveController<TaskList> {
 
   /// [name], with a number after it when a task has it already.
   String _freeName(String name) {
-    final taken = {for (final it in value?.tasks ?? const <TaskSummary>[]) it.task.name};
+    final taken = {for (final it in value?.tasks ?? const <TaskListReplyTask>[]) it.task.name};
     var free = name;
     for (var number = 2; taken.contains(free); number++) {
       free = '$name-$number';

@@ -51,7 +51,7 @@ class _RunCommandSheetState extends State<_RunCommandSheet> {
           JobKind.runCommand,
           arguments: {
             'command': _command.trim(),
-            'runtime': draft.task.runtime!.raw,
+            'runtime': draft.task.runtime!,
             'isolation': draft.isolation.raw,
             'timeout': '${_minutes}m',
           },

@@ -49,7 +49,7 @@ class TaskDetailView extends StatelessWidget {
       if (open != null) ?_failedRun(context, controller, open),
     ];
     final newest = open?.detail.runs.firstOrNull;
-    final running = newest?.state == TaskRunState.running;
+    final running = newest?.isRunning ?? false;
     final cards = [
       for (final card in open == null ? const <Widget>[] : _cards(context, controller, open, running: running))
         Opacity(opacity: controller.failure == null ? 1 : 0.5, child: card),
@@ -102,16 +102,19 @@ class TaskDetailView extends StatelessWidget {
     final summary = open.detail.summary;
     if (running) {
       final run = open.detail.runs.first;
+      final start = run.startedAt.local;
       return [
-        t.tasks.running.since(time: t.clock(run.startedAt.hour, run.startedAt.minute)),
-        if (summary.task.retries > 0) t.tasks.running.retries(used: run.attempts - 1, all: summary.task.retries),
+        t.tasks.running.since(time: t.clock(start.hour, start.minute)),
+        // The daemon counts the attempts when the run ends. Before that it says 0, which is not a number to show.
+        if (summary.task.retries > 0 && run.attempts > 0)
+          t.tasks.running.retries(used: run.attempts - 1, all: summary.task.retries),
       ].join(' · ');
     }
     final schedule = t.scheduleText(summary.task.schedule);
     return switch (summary.nextRun) {
       final next? => t.tasks.nextRunAt(
         schedule: schedule,
-        time: t.untilText(next, now: now()),
+        time: t.untilText(next.local, now: now()),
       ),
       null => schedule,
     };
@@ -150,11 +153,13 @@ class TaskDetailView extends StatelessWidget {
 
   Widget _editButton(BuildContext context, OpenTask open, {bool small = false}) {
     final host = context.select((HostController host) => host.value);
-    final canAct = context.select((TasksController tasks) => tasks.canAct);
+    final (canAct, canSave) = context.select((TasksController tasks) => (tasks.canAct, tasks.canSave));
+    if (!canSave) return EditTasksButton(small: small);
     return AppButton(
       context.t.tasks.edit,
       small: small,
-      onPressed: host == null || !canAct
+      // What is hidden in it would be saved as it is shown.
+      onPressed: host == null || !canAct || open.detail.summary.task.masked
           ? null
           : () => showTaskSheet(context, host: host, task: open.detail.summary.task),
     );
@@ -168,7 +173,7 @@ class TaskDetailView extends StatelessWidget {
       context.t.runMessage(run),
       widthClass: widthClass,
       color: context.colors.error,
-      action: open.detail.summary.place == TaskPlace.unavailable
+      action: open.detail.summary.place == TaskListReplyTaskPlace.unavailable
           ? null
           : RunNowButton(
               open.detail.summary,
@@ -182,6 +187,7 @@ class TaskDetailView extends StatelessWidget {
   List<Widget> _cards(BuildContext context, TaskDetailController controller, OpenTask open, {required bool running}) {
     final t = context.t.tasks;
     final run = open.run;
+    final canCheck = context.select((TasksController tasks) => tasks.canCheck);
     final log = [
       if (run != null) _LogCard(run, open.log, widthClass: widthClass),
       if (running) Text(t.running.note, style: Theme.of(context).textTheme.bodySmall),
@@ -199,11 +205,14 @@ class TaskDetailView extends StatelessWidget {
             t.check.button,
             small: true,
             onPressed:
-                controller.checker.isRunning || !controller.canAct || open.detail.summary.place == TaskPlace.unavailable
+                !canCheck ||
+                    controller.checker.isRunning ||
+                    !controller.canAct ||
+                    open.detail.summary.place == TaskListReplyTaskPlace.unavailable
                 ? null
                 : controller.check,
           ),
-          children: [CheckResult(controller.checker, never: t.check.never)],
+          children: [CheckResult(controller.checker, never: canCheck ? t.check.never : t.check.needsNewer)],
         ),
       ),
       RunHistoryCard(open, widthClass: widthClass, now: now(), onSelected: controller.show),
@@ -231,12 +240,13 @@ class TaskDetailView extends StatelessWidget {
   Widget _settings(BuildContext context, OpenTask open) {
     final t = context.t;
     final s = t.tasks.settings;
-    final TaskDetail(:summary, :storedSecrets) = open.detail;
+    final TaskDetailReply(:summary, :storedSecrets, :secretsProblem) = open.detail;
     final task = summary.task;
-    final profile = task.profile.raw;
+    final profile = task.profile;
     final d = t.tasks.isolationDetail;
-    final hosts = {if (task.profile == ConfigTaskProfile.node) 'registry.npmjs.org', ...task.network};
-    final sandboxed = summary.place == TaskPlace.sandboxUser || summary.place == TaskPlace.sandboxYou;
+    final hosts = {if (task.allows == ConfigTaskProfile.node) 'registry.npmjs.org', ...task.network};
+    final sandboxed =
+        summary.place == TaskListReplyTaskPlace.sandboxUser || summary.place == TaskListReplyTaskPlace.sandboxYou;
     return ActionCard(
       widthClass: widthClass,
       title: s.title,
@@ -249,17 +259,18 @@ class TaskDetailView extends StatelessWidget {
           title: s.isolation,
           lines: [
             switch (summary.place) {
-              TaskPlace.virtualMachine => task.runtime == ConfigTaskRuntime.container ? d.container : d.vm,
-              TaskPlace.docker => d.docker,
-              TaskPlace.sandboxUser => d.sandboxUser(profile: profile),
-              TaskPlace.sandboxYou => d.sandboxYou(profile: profile),
-              TaskPlace.unisolated || TaskPlace.unavailable => '',
+              TaskListReplyTaskPlace.virtualMachine => task.runsIn == ConfigTaskRuntime.container ? d.container : d.vm,
+              TaskListReplyTaskPlace.docker => d.docker,
+              TaskListReplyTaskPlace.sandboxUser => d.sandboxUser(profile: profile),
+              TaskListReplyTaskPlace.sandboxYou => d.sandboxYou(profile: profile),
+              TaskListReplyTaskPlace.unavailable => summary.placeProblem ?? '',
+              _ => '',
             },
           ],
           trailing: PlaceBadge(summary.place),
         ),
-        AppRow(title: s.overlap, value: t.overlapText(task.concurrency)),
-        AppRow(title: s.missed, value: t.missedText(task.missed)),
+        AppRow(title: s.overlap, value: t.overlapText(task.whenOverlapping)),
+        AppRow(title: s.missed, value: t.missedText(task.whenMissed)),
         AppRow(title: s.timeout, value: t.runTime(task.timeout)),
         if (sandboxed) AppRow(title: s.network, value: hosts.isEmpty ? s.noNetwork : hosts.join(', ')),
         if (task.artifacts.isNotEmpty) AppRow(title: s.artifacts, value: task.artifacts.join(', ')),
@@ -267,11 +278,17 @@ class TaskDetailView extends StatelessWidget {
         for (final MapEntry(key: name, value: secret) in task.secrets.entries)
           AppRow(
             title: s.secret(name: name),
-            value: switch (storedSecrets.contains(secret.item) ? s.stored : s.missing) {
+            value: switch (storedSecrets.contains(secret.item)
+                ? s.stored
+                : secretsProblem == null
+                ? s.missing
+                : t.tasks.check.unknown) {
               final state when secret.env => s.secretState(env: s.alsoEnv, state: state),
               final state => state,
             },
           ),
+        if (secretsProblem != null) Note(secretsProblem, color: context.colors.warn),
+        if (task.masked) Note(s.masked),
       ],
     );
   }
@@ -302,14 +319,14 @@ class BackToTasks extends StatelessWidget {
 class _LogCard extends StatelessWidget {
   const _LogCard(this.run, this.log, {required this.widthClass});
 
-  final TaskRun run;
-  final TaskLog log;
+  final TaskRunRecord run;
+  final TaskLogReply log;
   final WidthClass widthClass;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.tasks.log;
-    final live = run.state == TaskRunState.running;
+    final live = run.isRunning;
     return AppCard(
       widthClass: widthClass,
       title: t.title,

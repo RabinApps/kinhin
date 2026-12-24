@@ -1,3 +1,4 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,7 @@ class TaskTiles extends StatelessWidget {
   static const _roomForThree = 600.0;
 
   /// The tasks.
-  final TaskList list;
+  final TaskListReply list;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -39,17 +40,17 @@ class TaskTiles extends StatelessWidget {
     final t = context.t;
     final tiles = t.tasks.tiles;
     final overview = TaskOverview(list);
-    final docker = overview.running[TaskPlace.docker]!;
+    final docker = overview.running[TaskListReplyTaskPlace.docker]!;
     final places = tiles.places(
       sandboxed: overview.runningSandboxed,
-      vm: overview.running[TaskPlace.virtualMachine]!,
-      unisolated: overview.running[TaskPlace.unisolated]!,
+      vm: overview.running[TaskListReplyTaskPlace.virtualMachine]!,
+      unisolated: overview.running[TaskListReplyTaskPlace.unisolated]!,
     );
     final parts = [
       (
         tiles.nextRun,
         switch (overview.next?.nextRun) {
-          final time? => t.untilText(time, now: now),
+          final time? => t.untilText(time.local, now: now),
           null => '—',
         },
         overview.next?.task.name ?? '—',
@@ -156,7 +157,7 @@ class TaskListCard extends StatelessWidget {
   static const _roomForTable = 700.0;
 
   /// The tasks.
-  final TaskList list;
+  final TaskListReply list;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -204,11 +205,14 @@ class TaskListCard extends StatelessWidget {
                   ? _TableRow(task, key: ValueKey(task.task.name), now: now, scale: scale)
                   : _BlockRow(task, key: ValueKey(task.task.name), now: now, open: task.task.name == openTask),
             for (final task in list.tasks)
-              if (task.place == TaskPlace.unisolated)
+              if (task.place == TaskListReplyTaskPlace.unisolated)
                 Note(t.unisolated(name: task.task.name), color: context.colors.warn)
-              else if (task.place == TaskPlace.unavailable)
+              else if (task.place == TaskListReplyTaskPlace.unavailable)
                 Note(
-                  onMac ? t.cannotRunMac(name: task.task.name) : t.cannotRun(name: task.task.name),
+                  // The daemon knows why. Of a Mac with strict Docker so does the app, in the user's language.
+                  onMac && task.task.level == ConfigTaskIsolation.strict && task.task.runsIn == ConfigTaskRuntime.docker
+                      ? t.cannotRunMac(name: task.task.name)
+                      : [t.cannotRun(name: task.task.name), ?task.placeProblem].join('\n'),
                   color: context.colors.warn,
                 ),
           ],
@@ -270,7 +274,7 @@ class TaskSwitch extends StatelessWidget {
   const TaskSwitch(this.task, {super.key});
 
   /// The task.
-  final TaskSummary task;
+  final TaskListReplyTask task;
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +309,7 @@ class RunNowButton extends StatelessWidget {
   });
 
   /// The task.
-  final TaskSummary task;
+  final TaskListReplyTask task;
 
   /// The label, "Run now" without one.
   final String? label;
@@ -330,7 +334,7 @@ class RunNowButton extends StatelessWidget {
       semanticLabel: label == null ? t.runNamed(name: name) : null,
       kind: kind,
       small: small,
-      onPressed: canAct && task.place != TaskPlace.unavailable
+      onPressed: canAct && task.place != TaskListReplyTaskPlace.unavailable
           ? () async {
               final started = await runAction(
                 context,
@@ -344,18 +348,18 @@ class RunNowButton extends StatelessWidget {
   }
 }
 
-String _scheduleLine(BuildContext context, TaskSummary task) =>
+String _scheduleLine(BuildContext context, TaskListReplyTask task) =>
     task.enabled ? context.t.scheduleText(task.task.schedule) : context.t.tasks.list.disabled;
 
-String _nextRun(BuildContext context, TaskSummary task, DateTime now) => switch (task.nextRun) {
-  final time? => context.t.untilText(time, now: now),
+String _nextRun(BuildContext context, TaskListReplyTask task, DateTime now) => switch (task.nextRun) {
+  final time? => context.t.untilText(time.local, now: now),
   null => '—',
 };
 
 class _TableRow extends StatelessWidget {
   const _TableRow(this.task, {super.key, required this.now, required this.scale});
 
-  final TaskSummary task;
+  final TaskListReplyTask task;
   final DateTime now;
   final double scale;
 
@@ -390,7 +394,7 @@ class _TableRow extends StatelessWidget {
               ),
               place: PlaceBadge(task.place),
               next: Text(_nextRun(context, task, now), style: text.bodySmall),
-              last: RunStateBadge(task.lastRun?.state),
+              last: RunStateBadge(task.lastRun?.status),
               enabled: TaskSwitch(task),
               action: RunNowButton(task, small: true),
             ),
@@ -404,7 +408,7 @@ class _TableRow extends StatelessWidget {
 class _BlockRow extends StatelessWidget {
   const _BlockRow(this.task, {super.key, required this.now, required this.open});
 
-  final TaskSummary task;
+  final TaskListReplyTask task;
   final DateTime now;
   final bool open;
 
@@ -414,9 +418,9 @@ class _BlockRow extends StatelessWidget {
     final isolationLine = t.tasks.list.line(
       place: t.placeWord(task.place),
       next: _nextRun(context, task, now),
-      last: t.runStateWord(task.lastRun?.state),
+      last: t.runStateWord(task.lastRun?.status),
     );
-    final danger = task.place == TaskPlace.unisolated;
+    final danger = task.place == TaskListReplyTaskPlace.unisolated;
     return AppRow(
       highlighted: open,
       title: task.task.name,

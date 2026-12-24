@@ -1,12 +1,14 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/task_template.dart';
 import '../../../rpc/rpc_failure.dart';
-import '../../../schema/tasks.dart';
+import '../../../schema/background_job.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
+import '../../../state/jobs_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/task_detail_controller.dart';
 import '../../../state/tasks_controller.dart';
@@ -115,13 +117,18 @@ class _TasksPageState extends State<TasksPage> {
     final host = context.select((HostController host) => host.value);
     final actions = [
       if (list != null && host != null && !stopped) ...[
-        AppButton(
-          t.newTask,
-          kind: ButtonKind.primary,
-          onPressed: () => showTaskSheet(context, host: host),
-        ),
-        AppButton(t.runCommand, onPressed: () => showRunCommandSheet(context, host: host)),
-        if (TaskTemplate.of(host).isNotEmpty) AppButton(t.gallery.button, onPressed: _shell.showGallery),
+        if (tasks.canSave)
+          AppButton(
+            t.newTask,
+            kind: ButtonKind.primary,
+            onPressed: () => showTaskSheet(context, host: host),
+          )
+        else
+          const EditTasksButton(kind: ButtonKind.primary),
+        if (context.read<JobsController>().canStart(JobKind.runCommand))
+          AppButton(t.runCommand, onPressed: () => showRunCommandSheet(context, host: host)),
+        if (tasks.canSave && TaskTemplate.of(host).isNotEmpty)
+          AppButton(t.gallery.button, onPressed: _shell.showGallery),
       ],
     ];
     final banners = _banners(
@@ -229,7 +236,17 @@ class _TasksPageState extends State<TasksPage> {
       ];
     }
     return [
-      ...connectionBanners(context, [tasks], widthClass: widthClass),
+      // It answers, but no config with tasks ever loaded. An empty list would hide that.
+      if (tasks.failure case DaemonRefused(:final message))
+        // The banner below has the reason already.
+        if (config?.problem == null)
+          AppBanner(message, widthClass: widthClass, color: colors.error)
+        else
+          ...const <Widget>[]
+      else
+        ...connectionBanners(context, [tasks], widthClass: widthClass),
+      if (tasks.value != null && tasks.failure == null && !tasks.canSave)
+        AppBanner(t.needsNewer, widthClass: widthClass, color: colors.accentText),
       if (config?.problem case final problem?)
         AppBanner(
           problem,
@@ -239,7 +256,7 @@ class _TasksPageState extends State<TasksPage> {
         ),
       if (tasks.value?.missedRun case final run?)
         AppBanner(
-          run.trigger == TaskTrigger.catchUp ? t.caughtUp(name: run.task) : t.missedRun(name: run.task),
+          run.trigger == TaskRunRecordTrigger.catchUp ? t.caughtUp(name: run.task) : t.missedRun(name: run.task),
           widthClass: widthClass,
           color: colors.warn,
           action: AppButton(t.seeRun, small: true, onPressed: () => _seeRun(run)),
@@ -247,7 +264,7 @@ class _TasksPageState extends State<TasksPage> {
     ];
   }
 
-  void _seeRun(TaskRun run) {
+  void _seeRun(TaskRunRecord run) {
     _shell.showTask(run.task);
     _open!.show(run.id).ignore();
   }
