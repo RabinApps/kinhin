@@ -1,0 +1,168 @@
+//! What holds for every fleet.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kinhin_domain::{RuntimeId, VmPhase, VmRecord};
+use kinhin_plan::scale::{Budget, Input, Plan, SingleRunnerTargets};
+use proptest::prelude::*;
+
+use crate::fleets;
+use crate::support::{claims, count_on, deleted};
+
+fn len<T>(items: &[T]) -> i64 {
+    i64::try_from(items.len()).unwrap()
+}
+
+fn is_pooled(record: &VmRecord) -> bool {
+    record.pooled == Some(true)
+}
+
+/// The records that count against the limits: all that are active, but no warm ones, which give way.
+fn occupying(input: &Input) -> Vec<&VmRecord> {
+    let records = input.records.iter();
+    records
+        .filter(|record| record.phase.is_active() && record.phase != VmPhase::Warm)
+        .collect()
+}
+
+fn ids(input: &Input, matches: impl Fn(&VmRecord) -> bool) -> BTreeSet<&str> {
+    let records = input.records.iter().filter(|record| matches(record));
+    records.map(|record| record.id.as_str()).collect()
+}
+
+/// The same map, filled in the opposite order.
+fn refilled<K: Ord, V>(map: BTreeMap<K, V>) -> BTreeMap<K, V> {
+    let mut entries: Vec<(K, V)> = map.into_iter().collect();
+    let mut refilled = BTreeMap::new();
+    while let Some((key, value)) = entries.pop() {
+        refilled.insert(key, value);
+    }
+    refilled
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(1024))]
+
+    #[test]
+    fn starts_never_pass_the_fleets_cap(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let taken = len(&occupying(&input));
+        if !plan.slots.is_empty() {
+            prop_assert!(taken + len(&plan.slots) <= input.bounds.cap());
+        }
+        if !plan.warm_spawn.is_empty() {
+            let warm = ids(&input, |record| record.phase == VmPhase::Warm).len();
+            let kept = i64::try_from(warm).unwrap() - len(&plan.evict);
+            prop_assert!(plan.slots.is_empty());
+            prop_assert!(taken + kept + plan.warm_spawn.values().sum::<i64>() <= input.bounds.cap());
+        }
+    }
+
+    /// `min_runners` may pass the cap of the default runtime, as in Swift. So may the instances that images of different
+    /// density add to the desired count. While borrowing, only Tart has a cap that is no share.
+    #[test]
+    fn starts_for_jobs_and_floors_never_pass_a_runtimes_cap(mut input in fleets::input()) {
+        input.bounds.min_runners = 0;
+        input.single_runner = SingleRunnerTargets::default();
+        let plan = Plan::make(&input);
+        for (runtime, cap) in &input.runtime_caps {
+            let started = i64::try_from(count_on(&plan, *runtime)).unwrap();
+            let binds = input.borrow.is_none() || matches!(runtime, RuntimeId::Tart | RuntimeId::Host);
+            if binds && started > 0 {
+                let mut running = occupying(&input);
+                running.retain(|record| input.runtime_of(record) == *runtime);
+                prop_assert!(len(&running) + started <= *cap, "{:?}", runtime);
+            }
+        }
+    }
+
+    #[test]
+    fn starts_stay_within_the_container_pools(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let mut used = Budget::default();
+        for (name, pool) in &input.containers.pools {
+            let mut running = occupying(&input);
+            running.retain(|record| {
+                let is_container = input.runtime_of(record) == RuntimeId::AppleContainer;
+                is_container && !is_pooled(record) && input.container_pool_of(record) == name
+            });
+            for record in &running {
+                used.cpu += record.cpus.unwrap_or(pool.shape.cpu);
+                used.memory_gb += record.memory_gb.unwrap_or(pool.shape.memory_gb);
+            }
+            let started = plan.slots.iter().filter(|slot| slot.pool.as_ref() == Some(name)).count();
+            let started = i64::try_from(started).unwrap();
+            used = used + pool.shape * started;
+            if started > 0 {
+                prop_assert!(!input.containers.unavailable.contains(name));
+                prop_assert!(pool.max.is_none_or(|max| len(&running) + started <= max));
+            }
+        }
+        let budget = input.containers.budget.filter(|_| input.borrow.is_none());
+        if plan.slots.iter().any(|slot| slot.pool.is_some()) {
+            prop_assert!(budget.is_none_or(|budget| budget.holds(used)));
+        }
+    }
+
+    #[test]
+    fn a_held_runtime_starts_nothing(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        for runtime in &input.held_runtimes {
+            prop_assert_eq!(count_on(&plan, *runtime), 0);
+        }
+    }
+
+    #[test]
+    fn only_idle_instances_are_deleted_and_each_one_once(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let idle = ids(&input, |record| {
+            record.phase == VmPhase::Ready && record.retiring != Some(true) && !is_pooled(record)
+        });
+        let deleted = deleted(&plan);
+        let distinct: BTreeSet<&str> = deleted.iter().copied().collect();
+        prop_assert_eq!(distinct.len(), deleted.len());
+        prop_assert!(distinct.is_subset(&idle));
+        if !input.failed_accounts.is_empty() {
+            prop_assert!(deleted.is_empty());
+        }
+
+        let reclaimable = input.idle_reclaimable();
+        let distinct: BTreeSet<&str> = reclaimable.iter().map(String::as_str).collect();
+        let warm = ids(&input, |record| record.phase == VmPhase::Warm);
+        prop_assert_eq!(distinct.len(), reclaimable.len());
+        prop_assert!(distinct.is_superset(&warm));
+        prop_assert!(distinct.difference(&warm).all(|id| idle.contains(id)));
+    }
+
+    #[test]
+    fn a_warm_vm_is_claimed_or_evicted_at_most_once(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let mut used = claims(&plan);
+        used.extend(plan.evict.iter().map(String::as_str));
+        let distinct: BTreeSet<&str> = used.iter().copied().collect();
+        prop_assert_eq!(distinct.len(), used.len());
+        prop_assert!(distinct.is_subset(&ids(&input, |record| record.phase == VmPhase::Warm)));
+    }
+
+    #[test]
+    fn the_plan_does_not_depend_on_the_order_of_the_input(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let mut other = input.clone();
+        // Every generated record has its own age.
+        other.records.reverse();
+        other.demand = refilled(other.demand);
+        other.queue_dates = refilled(other.queue_dates);
+        other.per_account.container_pools = refilled(other.per_account.container_pools);
+        other.per_account.images = refilled(other.per_account.images);
+        other.per_account.dates = refilled(other.per_account.dates);
+        other.image_demand = refilled(other.image_demand);
+        other.runtime_caps = refilled(other.runtime_caps);
+        other.shapes = refilled(other.shapes);
+        other.min_idle = refilled(other.min_idle);
+        other.warm.targets = refilled(other.warm.targets);
+        other.containers.pools = refilled(other.containers.pools);
+        other.containers.demand = refilled(other.containers.demand);
+        prop_assert_eq!(&Plan::make(&other), &plan);
+        prop_assert_eq!(&Plan::make(&input), &plan);
+    }
+}
