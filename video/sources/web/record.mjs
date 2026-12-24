@@ -8,10 +8,12 @@
 //
 // A scenario is JSON (see adapters/kinhin/scenarios/site.json and docs/videos-for-your-project.md):
 //   { "baseUrl": "...", "viewport": {"width":1920,"height":1080}, "colorScheme": "light", "steps": [ ... ] }
+// Optional: "scale" (default 1) zooms the page, so everything on it is that many times its size and still sharp:
+// at scale 1.35 a 1920x1080 viewport shows what a 1422x800 window would. Positions in steps are viewport pixels.
 // Steps: goto, wait, move, hover, click, type, press, scroll. The page gets a visible cursor, because
 // Playwright's recording does not draw one.
 import { chromium } from 'playwright-core';
-import { mkdirSync, readFileSync, renameSync, rmSync, mkdtempSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -24,6 +26,11 @@ if (!scenarioPath) {
 const scenario = JSON.parse(readFileSync(scenarioPath, 'utf8'));
 const baseUrl = (process.env.BASE_URL ?? scenario.baseUrl ?? '').replace(/\/$/, '');
 const viewport = scenario.viewport ?? { width: 1920, height: 1080 };
+const scale = Number(scenario.scale ?? 1);
+if (!(scale >= 1 && scale <= 4)) {
+  console.error('scenario: "scale" must be a number from 1 to 4');
+  process.exit(2);
+}
 const pace = Number(process.env.PACE ?? 1);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms * pace));
 
@@ -58,6 +65,11 @@ const context = await browser.newContext({
   recordVideo: { dir: workDir, size: viewport },
 });
 await context.addInitScript(CURSOR);
+// Chromium's page zoom: the layout sees a window `scale` times smaller, and the picture stays as sharp as the viewport.
+if (scale !== 1) await context.addInitScript((z) => {
+  const zoom = () => { document.documentElement.style.zoom = String(z); };
+  if (document.documentElement) zoom(); else addEventListener('DOMContentLoaded', zoom);
+}, scale);
 const page = await context.newPage();
 let mouse = { x: viewport.width / 2, y: viewport.height / 2 };
 
@@ -152,6 +164,6 @@ if (failure) {
   process.exit(1);
 }
 mkdirSync(dirname(outPath), { recursive: true });
-renameSync(await video.path(), outPath);
+copyFileSync(await video.path(), outPath); // a copy, not a rename: in a container the output is on another volume
 rmSync(workDir, { recursive: true, force: true });
 console.log(`wrote ${outPath}`);

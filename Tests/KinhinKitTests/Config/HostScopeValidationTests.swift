@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The host runner registers at the account's scope, so a host route is only
 /// safe when every account is scoped to a single repository.
@@ -25,7 +26,7 @@ final class HostScopeValidationTests: XCTestCase {
     }
 
     func testOrgScopedAccountIsRefusedWithAHostRoute() {
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml(scope: "acme"))) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(scope: "acme"), host: .macOS())) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("single-repository"), message)
             XCTAssertTrue(message.contains("'main'"), message)
@@ -33,16 +34,26 @@ final class HostScopeValidationTests: XCTestCase {
     }
 
     func testClusterAndPoolScopesAreRefusedWithAHostRoute() {
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "buildkite", scope: "acme/ci")))
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "azuredevops", scope: "Default")))
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "buildkite", scope: "acme/ci"), host: .macOS()))
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "azuredevops", scope: "Default"), host: .macOS()))
     }
 
     func testRepoScopedAccountIsAllowedWithAHostRoute() throws {
-        XCTAssertTrue(try ConfigLoader.parse(yaml(scope: "acme/scripts")).hostRoutesConfigured)
+        XCTAssertTrue(try ConfigLoader.parse(yaml(scope: "acme/scripts"), host: .macOS()).hostRoutesConfigured)
+    }
+
+    /// The config cannot tell a nested project from a subgroup, so both load: the engine refuses the subgroup once the
+    /// server has said what it is (`HostScopeEngineTests`). A top-level group is plainly not a project.
+    func testGitLabNestedPathsLoadAndATopLevelGroupDoesNot() throws {
+        for scope in ["acme/scripts", "acme/platform/api"] {
+            XCTAssertTrue(
+                try ConfigLoader.parse(yaml(forge: "gitlab", scope: scope), host: .macOS()).hostRoutesConfigured, scope)
+        }
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "gitlab", scope: "acme"), host: .macOS()))
     }
 
     func testOrgScopeStillWorksWithoutAHostRoute() throws {
-        XCTAssertFalse(try ConfigLoader.parse(yaml(scope: "acme", host: false)).hostRoutesConfigured)
+        XCTAssertFalse(try ConfigLoader.parse(yaml(scope: "acme", host: false), host: .macOS()).hostRoutesConfigured)
     }
 }
 

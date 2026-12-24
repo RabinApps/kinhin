@@ -21,6 +21,7 @@ final class IsolationModelAccountsTests: XCTestCase {
     func testChoosingAnAccountsLevelWritesItAndTellsTheEngine() async throws {
         let model = try await makeModel(
             """
+            base_image: ghcr.io/cirruslabs/ubuntu:latest
             accounts:
               - name: team
                 forge: bitbucket

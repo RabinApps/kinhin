@@ -69,6 +69,7 @@ public final class Lane: @unchecked Sendable {
         do {
             let account = await fixture.account
             let sandbox = try Sandbox()
+            (fixture as? any RemoteFixture)?.remember("sandbox", sandbox.supportDirectory.path)
             let image: String
             if runtime == .host {
                 // Nothing to bake: the "image" of a host lane is its sandbox, where the agents and work dirs live.
@@ -144,8 +145,14 @@ public final class Lane: @unchecked Sendable {
         guard !tornDown else { return }
         tornDown = true
         await daemon?.stop()
+        await endOutsideRunners()
         await Instances.removeAll(runtime, image: image)
         var cleanup: Error?
+        if let remote = fixture as? any RemoteFixture {
+            // A daemon that was killed or timed out leaves its runners registered.
+            for name in Instances.named(in: sandbox.log()) { await remote.adopt(remote.entry("runner", name)) }
+            remote.forget("sandbox", sandbox.supportDirectory.path)
+        }
         do {
             try await fixture.stop()
         } catch {
@@ -154,6 +161,15 @@ public final class Lane: @unchecked Sendable {
         // KINHIN_E2E_KEEP=1 leaves the sandbox (config, logs) behind for debugging a failed run.
         if E2E.flag("KINHIN_E2E_KEEP") == nil { sandbox.dispose() }
         if let cleanup { throw cleanup }
+    }
+
+    /// The helper of a runner outside its VM outlives the daemon, as in a real fleet, and would start another VM.
+    private func endOutsideRunners() async {
+        let pattern = "__outside-runner /.*/\(sandbox.supportDirectory.lastPathComponent)/outside-runners/"
+        guard let ended = try? await Shell.run("pkill", ["-f", pattern], timeout: 10), ended.ok else { return }
+        _ = try? await eventually("the outside runners to end", timeout: 40, interval: 1) {
+            try await Shell.run("pgrep", ["-f", pattern], timeout: 10).ok ? nil : true
+        }
     }
 
     /// The last lines of kinhin's own log, for failure messages.

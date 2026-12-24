@@ -244,6 +244,25 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(result.output.contains("ARGS=--a b c"), result.output)
     }
 
+    /// The package's `start.sh` runs `java -jar ./runner.jar`, so it works only from `bin/`. Kinhin starts each runner
+    /// from that runner's own directory: without the wrapper's `cd`, the real runner exits with "Unable to access
+    /// jarfile ./runner.jar".
+    func testWrapperStartsThePackageFromItsBinDirectory() throws {
+        let root = scratch.appendingPathComponent("bitbucket runner", isDirectory: true)
+        let bin = root.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try Data().write(to: bin.appendingPathComponent("runner.jar"))
+        let start = bin.appendingPathComponent("start.sh")
+        try "#!/bin/sh\n[ -f ./runner.jar ] || { echo 'Unable to access jarfile ./runner.jar'; exit 1; }\n".write(
+            to: start, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: start.path)
+
+        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: RunnerBootstrap.shellQuote(root.path))
+        XCTAssertEqual(try run("cd \(RunnerBootstrap.shellQuote(root.path))\n\(launcher)").status, 0)
+        let result = try run("cd /\n\(RunnerBootstrap.shellQuote(root.appendingPathComponent("runner.sh").path))")
+        XCTAssertEqual(result.status, 0, result.output)
+    }
+
     func testWrapperFindsTheLinuxJDKLayout() throws {
         let root = scratch.appendingPathComponent("bitbucket-runner", isDirectory: true)
         let bin = root.appendingPathComponent("bin", isDirectory: true)
@@ -320,9 +339,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
                 os: os,
                 startScript: """
                     #!/bin/bash
-                    printf '%s\\n' "$@" > argv
-                    echo "$0" > launched
-                    echo "${KINHIN_BITBUCKET_BUNDLE:-unset}" > bundle
+                    printf '%s\\n' "$@" > ../argv
+                    echo "$PWD/$(basename "$0")" > ../launched
+                    echo "${KINHIN_BITBUCKET_BUNDLE:-unset}" > ../bundle
                     exec sleep 4
                     """)
             XCTAssertEqual(outcome.status, 0, "\(os): \(outcome.output)")
@@ -457,6 +476,34 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             script.contains(#"-x "$HOME/bitbucket-runner/jdk/Contents/Home/bin/java""#),
             "the macOS JDK nests under Contents/Home; checking jdk/bin/java re-downloaded it every install")
         XCTAssertTrue(script.contains("JAVA_HOME"), "the wrapper exports JAVA_HOME")
+    }
+
+    func testALinuxHostsInstallScriptLooksForItsJDKWhereTheLinuxTarballPutsIt() {
+        let script = RunnerBootstrap.bitbucketRunnerInstallScript(
+            version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "x64_linux", host: .linux)
+        XCTAssertTrue(script.contains(#"-x "$HOME/bitbucket-runner/jdk/bin/java""#), script)
+        XCTAssertFalse(script.contains("Contents/Home/bin/java"), "the Linux JDK is not nested in a bundle")
+        XCTAssertTrue(script.contains("OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz.sha256.txt"), script)
+        XCTAssertTrue(script.contains("sha256sum"), "Linux has sha256sum, not shasum")
+        let mac = RunnerBootstrap.bitbucketRunnerInstallScript(
+            version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "aarch64_mac")
+        XCTAssertEqual(
+            mac,
+            RunnerBootstrap.bitbucketRunnerInstallScript(
+                version: "6.0.8", jdkVersion: "25.0.4.1+1", jdkPlatform: "aarch64_mac", host: .macOS))
+    }
+
+    func testTheJDKIsTheHostsSystemAndArchitecture() {
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .macOS, arm64: true), "aarch64_mac")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .macOS, arm64: false), "x64_mac")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .linux, arm64: true), "aarch64_linux")
+        XCTAssertEqual(RunnerBootstrap.temurinPlatform(host: .linux, arm64: false), "x64_linux")
+        let program = URL(fileURLWithPath: "/agents/bitbucket-runner")
+        XCTAssertEqual(
+            OutsideRunnerProgram.javaHome(program: program, host: .macOS).path,
+            "/agents/bitbucket-runner/jdk/Contents/Home")
+        XCTAssertEqual(
+            OutsideRunnerProgram.javaHome(program: program, host: .linux).path, "/agents/bitbucket-runner/jdk")
     }
 
     func testLinuxInstallScriptUsesTheOptLayoutAndTheContainersArchitecture() {

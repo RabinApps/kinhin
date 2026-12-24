@@ -145,6 +145,8 @@ final class JobTrace: Sendable {
         var root: any TelemetrySpan
         var open: [String: any TelemetrySpan] = [:]
         var correlation: JobCorrelation?
+        /// The job the runner registered for, which may finish before the forge is seen running it.
+        var assigned: JobCorrelation?
         /// Jobs already attached (a multi-runner instance carries several; the first owns the root span).
         var seenJobs: Set<String> = []
         var ended = false
@@ -339,5 +341,20 @@ final class JobTrace: Sendable {
         return (ContinuousClock.now - start) / .seconds(1)
     }
 
+    /// The run span of a job no poll saw running, from the times its runner logged.
+    func addRun(from start: Date, to end: Date) {
+        let root = state.withLock { $0.ended ? nil : $0.root }
+        root?.startChild(Metric.Phase.run.rawValue, start: start, attributes: ["kinhin.source": "guest"])
+            .end(at: end, error: nil)
+    }
+
     var correlation: JobCorrelation? { state.withLock { $0.correlation } }
+
+    func assign(_ correlation: JobCorrelation) { state.withLock { $0.assigned = correlation } }
+
+    /// The assigned job becomes the trace's job when the forge was never seen running one.
+    func attachAssignedIfUnseen() {
+        guard let assigned = state.withLock({ $0.correlation == nil ? $0.assigned : nil }) else { return }
+        attach(assigned)
+    }
 }

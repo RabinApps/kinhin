@@ -85,11 +85,7 @@ Downloads the latest `actions-runner-osx-arm64` release into `~/actions-runner-e
 time.
 
 The registration token lasts one hour, is never printed or stored. Get it from an account that is a repository admin
-(`gh` is not needed in the runner account at all):
-
-```bash
-scripts/e2e-mac-setup.sh token | scripts/e2e-mac-setup.sh register --token-stdin   # same account: needs admin gh
-```
+(`gh` is not needed in the runner account at all). The command is the `token | register --token-stdin` pipeline in the steps above.
 
 When `token` runs in your admin account and `register` in the runner account, run `token` there and paste the line into
 the runner account's terminal, or move it with `ssh`. Without `--token-stdin`, `register` uses the `gh` login of the

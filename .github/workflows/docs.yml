@@ -4,8 +4,10 @@ on:
   push:
     branches: [main, develop]
     paths: ["website/**", "docs/**"]
-  # Pull requests build and smoke-test the site but never deploy it.
+  # Pull requests build and smoke-test the site. A pull request from this repository also gets a preview, once a
+  # reviewer approves it (the `preview` job): a version of kinhin-site under the alias pr-<number>.
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ["website/**", "docs/**", ".github/workflows/docs.yml", "scripts/website-check.sh", "scripts/e2e-select.sh"]
   # A release (tag push) deploys the site after it is published, so the signed
   # appcast the release made is on the site. Deploying on the tag push itself
@@ -27,8 +29,17 @@ on:
 #   * Dev (dev.kinhin.dev, deployed from `develop`) is behind Cloudflare Access: run website/scripts/cloudflare-access.mjs once, then store
 #     the variables DEV_ACCESS_TEAM_DOMAIN and DEV_ACCESS_AUD and the secrets CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET
 #     (a service token, used only for the post-deploy check). See "Dev environment" in CONTRIBUTING.md.
+#   * Previews (`preview` below): a GitHub environment named `preview` with alexrabin as a required
+#     reviewer, holding the secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET
+#     (a service token), and the variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD. Every preview deploy and every
+#     waits for that approval. Each pull request gets a version alias pr-<number>-kinhin-site.<subdomain>.workers.dev (no custom
+#     domain), behind Cloudflare Access: create one Access application for *-kinhin-site.<subdomain>.workers.dev
+#     with a policy for the team and the same service token, and store its AUD tag as PREVIEW_ACCESS_AUD.
+#   * The contact form: the repository variable TURNSTILE_SITE_KEY, and the Worker secrets SUPDESK_API_KEY and
+#     TURNSTILE_SECRET_KEY on each Worker. See "The contact form" in CONTRIBUTING.md.
 permissions:
   contents: read
+  discussions: read # /community and its thread pages read GitHub Discussions at build time (website/scripts/content/discussions.ts)
 
 concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || format('deploy-{0}', (github.ref_name == 'develop' || (github.event_name == 'workflow_dispatch' && inputs.target == 'dev')) && 'dev' || 'production') }}
@@ -36,13 +47,20 @@ concurrency:
 
 jobs:
   site:
+    # A workflow_run deploys production, so only a release pushed to this repository may start one.
     if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      github.event.action != 'closed'
+      && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # Runs on any large target of kinhin's own fleet, Linux or macOS (`kinhin-large`), for deploys and pull requests
     # alike. Pull requests are limited to branches of this repository (the `if` above), and the
     # Cloudflare secrets are only passed to the deploy steps, which never run for a pull request.
     runs-on: kinhin-large
+    outputs:
+      e2e: ${{ steps.e2e_select.outputs.e2e }}
+      specs: ${{ steps.e2e_select.outputs.specs }}
     steps:
       - name: Check toolchain
         # The per-tag worktrees need git (Node comes from setup-node below). Fail with the fix instead of
@@ -97,6 +115,16 @@ jobs:
           npm run typecheck
           npm test
 
+      # Blog posts are checked both ways: with the unpublished ones, so a dead link in one is found now and not by the
+      # deploy that publishes it, and without them, so a published page that links to one fails here.
+      - name: Check the blog posts, published and not
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          BLOG_DRAFTS=1 npm run content
+          npm run content
+
       # The updater's feed (SUFeedURL points at https://kinhin.dev/appcast.xml). The release workflow signs it
       # into the latest release, so every site build copies that copy in. Before the first signed release there
       # is none, and the site simply goes out without one.
@@ -130,6 +158,11 @@ jobs:
         env:
           SNAPSHOT_STRICT: "1"
           GITHUB_TOKEN: ${{ github.token }} # the star count is read at build time; the anonymous API limit is easy to hit on a shared runner
+          # A pull request's build is the one its preview serves, so it shows the blog posts that are not published
+          # yet, marked as such. A build that is deployed to dev or production does not.
+          BLOG_DRAFTS: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          # The contact form's Turnstile widget (public). Unset, the form uses Cloudflare's test key and can't send.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: scripts/build-site.sh
 
       - name: Check the Worker size and the JavaScript budgets
@@ -150,69 +183,37 @@ jobs:
         working-directory: website
         run: scripts/smoke.sh
 
-      # The browser suite (website/e2e): runs on pull requests, installing Chromium when the
-      # runner does not carry one. It serves the same build the smoke test just checked, with a server of its own.
-      # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
-      # out of the PR path after the first run. Keyed on the lockfile, so a Playwright bump downloads it again.
+      # The browser suite runs in the `e2e` jobs below, on this build: they download it instead of rebuilding the site
+      # (about 2 minutes on kinhin-large, and the build is 82 MB). The `preview` job uploads this same build. The `cleanup`
+      # job deletes it when both are done; retention covers a run that failed, so its failed jobs can be run again, and a
+      # preview that waits some days for its approval.
+      - name: Upload the built site for the browser suite
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-build
+          path: website/.open-next
+          include-hidden-files: true
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+
+      # The specs read the list of pages from it, and the build writes it outside `.open-next`.
+      - name: Upload the page list for the browser suite
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-manifest
+          path: website/.generated/manifest.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
       # A pull request runs only the specs it changes when nothing but specs changed; any other docs/ or website/ change
-      # runs the whole suite (scripts/e2e-select.sh). Pushes to `develop` always run everything (job `e2e` below).
+      # runs the whole suite (scripts/e2e-select.sh). The choice reaches the `e2e` job as an output. Pushes to `develop`
+      # always run everything.
       - name: Select the end-to-end specs
         id: e2e_select
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash scripts/e2e-select.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Playwright's browser folder differs: the first is Linux's, the second macOS's.
-          path: |
-            ~/.cache/ms-playwright
-            ~/Library/Caches/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
-
-      - name: Install Chromium for the end-to-end tests
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        working-directory: website
-        # The fleet's Linux runners are a non-root user with no password for
-        # switching user, so Playwright's `--with-deps` — which switches to root
-        # to install the browser's system libraries — dies before installing
-        # anything ("Password: authentication failure"). The kinhin-large image
-        # already carries those libraries, so only root installs deps; everyone
-        # else installs the browser alone.
-        run: |
-          if [ "$(id -u)" = 0 ]; then
-            npx playwright install --with-deps chromium
-          else
-            npx playwright install chromium
-          fi
-
-      - name: End-to-end tests (Playwright)
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        working-directory: website
-        env:
-          E2E: ${{ steps.e2e_select.outputs.e2e }}
-          SPECS: ${{ steps.e2e_select.outputs.specs }}
-        run: |
-          if [ "$E2E" = specs ]; then
-            echo "running only: $SPECS"
-            # shellcheck disable=SC2086 # the spec paths are space-separated and contain no spaces
-            npx playwright test $SPECS
-          else
-            npm run e2e
-          fi
-
-      - name: Upload the Playwright report
-        if: failure() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report
-          path: |
-            website/playwright-report
-            website/.e2e-results
-          retention-days: 7
 
       - name: Deploy to production (kinhin.dev)
         if: steps.target.outputs.target == 'production'
@@ -221,6 +222,30 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx opennextjs-cloudflare deploy
+
+      # kinhin.dev must be public and indexable after a deploy. Pull-request previews upload versions of this same Worker with
+      # SITE_ENV=preview and REQUIRE_ACCESS=true; on 2026-12-23 a deploy carried those vars over and kinhin.dev answered noindex
+      # and 403. If the live site is not right, roll back to the version before this deploy, then fail the job.
+      - name: Check kinhin.dev is public, or roll back
+        if: steps.target.outputs.target == 'production'
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bad=""
+          for page in / /guide/quick-start; do
+            headers=$(curl -sS -D - -o /dev/null --retry 5 --retry-delay 5 --retry-all-errors "https://kinhin.dev$page?deploy-check=$GITHUB_RUN_ID") || { bad="$page did not answer"; break; }
+            code=$(head -n 1 <<<"$headers" | awk '{print $2}')
+            [ "$code" = 200 ] || { bad="$page answered $code"; break; }
+            if grep -qi '^x-robots-tag:.*noindex' <<<"$headers"; then bad="$page is noindex"; break; fi
+            echo "$page: 200, indexable"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error::kinhin.dev is not public after the deploy ($bad); rolling back to the previous version"
+            npx wrangler rollback --name kinhin-site --message "deploy check failed: $bad (run $GITHUB_RUN_ID)" -y
+            exit 1
+          fi
 
       # dev.kinhin.dev: the same build under the `dev` wrangler environment. The Worker refuses requests without a valid
       # Cloudflare Access token (REQUIRE_ACCESS), so it never runs open, even before the Access application exists.
@@ -253,16 +278,35 @@ jobs:
             echo "service token: 200"
           fi
 
-  # The browser suite (website/e2e) also runs on every `develop` push, as its own job (it installs Chromium
-  # itself):  a link only a component generates should fail here rather than be found on dev.kinhin.dev. Pull
-  # requests run it inside the `site` job above, against the Worker that job already built.
-  e2e:
-    if: github.event_name == 'push' && github.ref_name == 'develop'
+  # A pull request from this repository gets a preview of the kinhin-site Worker: a version uploaded under the alias pr-<number>
+  # (the `preview` environment in website/wrangler.jsonc: no route, no custom domain). The `preview` environment holds the
+  # Cloudflare secrets and a required reviewer, so the job waits for approval before it starts any step. Forks get no preview
+  # (the `if`). The approval is the only gate: there is no exception for admins or labels.
+  preview:
+    # Waits for the browser shards too (a failed shard leaves no preview). Skipped shards (`e2e` = none) do not block it.
+    # !cancelled(), not always(): a newer push must be able to cancel a preview that is still waiting for approval.
+    if: >-
+      !cancelled() && needs.site.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+      && github.event_name == 'pull_request' && github.event.action != 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [site, e2e]
     runs-on: kinhin-large
+    environment: preview
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    permissions:
+      contents: read
+      discussions: read # the build reads GitHub Discussions for /community
+      pull-requests: write # the preview link is posted as a comment on the pull request
     steps:
+      # Tells `cleanup` an approved preview that failed (keep the build, to run it again) from a rejected one (no step ran).
+      - name: Mark the preview as started
+        id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      # For wrangler.jsonc and the lockfile. The site itself is not built again: this is the build the `site` job
+      # smoke-tested and the browser shards ran against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # release snapshots are built from tags
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -274,8 +318,122 @@ jobs:
         working-directory: website
         run: npm ci
 
+      - name: Download the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: website/.open-next
+
+      - name: Upload the preview version
+        id: deploy
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.PREVIEW_ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.PREVIEW_ACCESS_AUD }}
+        run: |
+          [ -n "$ACCESS_TEAM_DOMAIN" ] && [ -n "$ACCESS_AUD" ] || { echo "::error::set the environment variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD in the preview environment"; exit 1; }
+          # The preview is a version of the kinhin-site Worker, uploaded with a preview alias. It does not change what
+          # kinhin.dev serves. The alias is <alias>-kinhin-site.<account subdomain>.workers.dev (the account subdomain is
+          # rabinapps). The Access application covers *-kinhin-site.rabinapps.workers.dev.
+          alias="pr-$PR_NUMBER"
+          url="https://$alias-kinhin-site.rabinapps.workers.dev"
+          set -o pipefail
+          log="$RUNNER_TEMP/preview-upload.log"
+          npx opennextjs-cloudflare upload --env preview -- --name kinhin-site --preview-alias "$alias" --message "pr-$PR_NUMBER-${GITHUB_SHA::7}" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "preview: $url"
+
+      # Being turned away is the pass: the public must not be able to open a preview. Only a page that opens (or no answer at
+      # all) fails. Where the service token is let in, the page must also carry the noindex header that SITE_ENV=preview sends.
+      # Retried: a new Worker can take a moment to answer.
+      - name: Check the preview is closed to the public
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          # /guide/quick-start is a page the Worker serves, the same one the dev check reads (e2e/access.spec.ts).
+          page="$PREVIEW_URL/guide/quick-start"
+          closed() { case "$1" in 401*|403*|"302 https://"*".cloudflareaccess.com/"*) return 0;; *) return 1;; esac; }
+          ask() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --retry 5 --retry-delay 5 --retry-all-errors "$@" "$page" || true; }
+          anon=$(ask)
+          closed "$anon" || { echo "::error::the preview is not closed: an anonymous request got ${anon%% *}"; exit 1; }
+          echo "anonymous request: ${anon%% *} (closed)"
+          if [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ]; then echo "no service token; done"; exit 0; fi
+          token=(-H "CF-Access-Client-Id: $CLIENT_ID" -H "CF-Access-Client-Secret: $CLIENT_SECRET")
+          authed=$(ask "${token[@]}")
+          if closed "$authed"; then echo "service token: ${authed%% *} (closed to it too)"; exit 0; fi
+          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors "${token[@]}" "$page" | tr -d '\r')
+          grep -qi '^x-robots-tag: .*noindex' <<< "$headers" || { echo "::error::$page has no noindex x-robots-tag"; exit 1; }
+          echo "service token: ${authed%% *}, x-robots-tag noindex present"
+
+      # One comment per pull request, updated in place on every push (found by its marker line).
+      - name: Post the preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(printf '%s\n' \
+            "<!-- kinhin-preview -->" \
+            "Preview of this pull request (commit ${GITHUB_SHA::7}): $PREVIEW_URL" \
+            "Each push uploads a new version under the same address.")
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json")
+          id=$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$PR_NUMBER/comments?per_page=100" \
+            | node -e 'let s = ""; process.stdin.on("data", d => s += d).on("end", () => { const c = JSON.parse(s).filter(c => c.body.includes("<!-- kinhin-preview -->")).pop(); if (c) console.log(c.id) })')
+          payload=$(BODY="$body" node -e 'console.log(JSON.stringify({ body: process.env.BODY }))')
+          if [ -n "$id" ]; then
+            curl -fsSL --retry 3 -X PATCH "${auth[@]}" -d "$payload" "$api/issues/comments/$id" >/dev/null
+          else
+            curl -fsSL --retry 3 -X POST "${auth[@]}" -d "$payload" "$api/issues/$PR_NUMBER/comments" >/dev/null
+          fi
+          { echo "### Preview"; echo; echo "$PREVIEW_URL"; } >> "$GITHUB_STEP_SUMMARY"
+
+  # The browser suite (website/e2e), split across two shards: each runs its share of the specs against the build the `site` job
+  # uploaded and smoke-tested, so the shards do not rebuild the site. Pull requests run it when the `site` job did not
+  # select none; pushes to `develop` always run everything. The shards are not gates of the deploys: a `develop` push
+  # deploys to dev.kinhin.dev in `site`, as before. A failed shard fails the run, and blocks `preview`.
+  e2e:
+    needs: site
+    if: >-
+      needs.site.result == 'success'
+      && ((github.event_name == 'push' && github.ref_name == 'develop') || (github.event_name == 'pull_request' && needs.site.outputs.e2e != 'none'))
+    runs-on: kinhin-large
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Download the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: website/.open-next
+
+      - name: Download the page list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-manifest
+          path: website/.generated
+
       # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
-      # out of the `develop` path after the first run, keyed on the lockfile so a Playwright bump refreshes it.
+      # out of the run after the first time, keyed on the lockfile so a Playwright bump refreshes it.
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -285,7 +443,7 @@ jobs:
             ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
 
-      - name: Install Chromium
+      - name: Install Chromium for the end-to-end tests
         working-directory: website
         # The fleet's Linux runners are a non-root user with no password for
         # switching user, so Playwright's `--with-deps` — which switches to root
@@ -300,23 +458,122 @@ jobs:
             npx playwright install chromium
           fi
 
-      - name: Build the site
+      # Runners on one machine can share its ports, and two shards may run on one: ask the OS for a free one.
+      - name: Choose a port for the local Worker
+        run: |
+          port=$(node -e 'const s = require("net").createServer(); s.listen(0, () => { console.log(s.address().port); s.close() })')
+          echo "PORT=$port" >> "$GITHUB_ENV"
+          echo "serving on port $port"
+
+      - name: End-to-end tests (Playwright, shard ${{ matrix.shard }} of 2)
         working-directory: website
         env:
-          SNAPSHOT_STRICT: "1"
-          GITHUB_TOKEN: ${{ github.token }} # the star count is read at build time; the anonymous API limit is easy to hit on a shared runner
-        run: scripts/build-site.sh
+          E2E: ${{ needs.site.outputs.e2e }}
+          SPECS: ${{ needs.site.outputs.specs }}
+          E2E_BLOB: "1" # write this shard's report as a blob; e2e-report merges them
+        run: |
+          shard="--shard=${{ matrix.shard }}/2"
+          if [ "$E2E" = specs ]; then
+            echo "running only: $SPECS, shard ${{ matrix.shard }} of 2"
+            # shellcheck disable=SC2086 # the spec paths are space-separated and contain no spaces
+            npx playwright test $SPECS "$shard"
+          else
+            npx playwright test "$shard"
+          fi
 
-      - name: End-to-end tests (Playwright)
-        working-directory: website
-        run: npm run e2e
+      - name: Upload this shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: website/blob-report
+          if-no-files-found: ignore
+          retention-days: 7
 
-      - name: Upload the Playwright report
+      - name: Upload the traces of this shard
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-develop
-          path: |
-            website/playwright-report
-            website/.e2e-results
+          name: e2e-results-${{ matrix.shard }}
+          path: website/.e2e-results
+          if-no-files-found: ignore
           retention-days: 7
+
+  # Merges the shards' blob reports into one HTML report when the browser suite fails, so it reads as one run.
+  e2e-report:
+    needs: e2e
+    if: always() && needs.e2e.result == 'failure'
+    runs-on: kinhin-large
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Download the shards' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blob-report-*
+          path: website/all-blob
+          merge-multiple: true
+
+      - name: Merge the reports
+        working-directory: website
+        run: npx playwright merge-reports --reporter html ./all-blob
+
+      - name: Upload the Playwright report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: website/playwright-report
+          retention-days: 7
+
+  # Deletes the artifacts that only carried files between this run's jobs, once nothing reads them again: the built site
+  # and the page list (82 MB a run) and the shards' blob reports. `retention-days` on the uploads is only the fallback.
+  # Kept for people: the traces of a failed shard and the merged Playwright report.
+  cleanup:
+    needs: [site, e2e, e2e-report, preview]
+    if: always() && needs.site.result != 'skipped'
+    runs-on: kinhin
+    permissions:
+      actions: write # delete this run's artifacts
+      contents: read
+    steps:
+      # No checkout: the script alone is fetched. A sparse checkout here left the runner's work folder sparse, and the
+      # next job on that runner then checked out a tree with files missing. A work folder still in that state is emptied,
+      # so the next checkout starts from a full clone.
+      - name: Fetch the clean-up script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git -C "$GITHUB_WORKSPACE" config --local core.sparseCheckout 2>/dev/null)" = true ]; then
+            echo "::notice::emptying a work folder that an earlier sparse checkout left incomplete"
+            find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+          fi
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+            -o "$RUNNER_TEMP/ci-delete-artifacts.sh" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/ci-delete-artifacts.sh?ref=$GITHUB_SHA"
+
+      - name: Delete the artifacts the run is done with
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E: ${{ needs.e2e.result }}
+          REPORT: ${{ needs.e2e-report.result }}
+          PREVIEW: ${{ needs.preview.result }}
+          PREVIEW_STARTED: ${{ needs.preview.outputs.started }}
+        run: |
+          names=()
+          # The build stays after a failed shard or a preview that started and failed: running the failed jobs again downloads
+          # it, and `site` does not run again. A preview that was skipped, rejected or cancelled by a newer push keeps nothing.
+          [ "$E2E" = failure ] || { [ "$PREVIEW" = failure ] && [ "$PREVIEW_STARTED" = true ]; } || names+=(site-build site-manifest)
+          # The blob reports are read only by e2e-report, which runs only after a failure.
+          if [ "$E2E" != failure ] || [ "$REPORT" = success ]; then names+=(blob-report-1 blob-report-2); fi
+          if [ "${#names[@]}" -eq 0 ]; then echo "a shard failed and its report was not merged: nothing deleted"; exit 0; fi
+          bash "$RUNNER_TEMP/ci-delete-artifacts.sh" "${names[@]}"

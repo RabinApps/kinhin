@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `tart_home:`, `container_app_root:`, `registry_cache_path:` and `toolchain_cache_path:`: absolute, distinct,
 /// non-nested directories, all optional.
@@ -13,7 +14,7 @@ final class StorageConfigTests: XCTestCase {
         """
 
     private func parse(_ storage: String) throws -> KinhinConfig {
-        try ConfigLoader.parse("\(Self.account)\n\(storage)\n")
+        try ConfigLoader.parse("\(Self.account)\n\(storage)\n", host: .macOS())
     }
 
     private func invalidMessage(_ storage: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -87,7 +88,7 @@ final class StorageConfigTests: XCTestCase {
     }
 
     func testTheTemplateStillParsesWithTheStorageKeysCommentedOut() throws {
-        XCTAssertTrue(ConfigLoader.template().contains("# tart_home: /Volumes/Storage/tart"))
-        XCTAssertTrue(try ConfigLoader.parse(ConfigLoader.template()).storage.isEmpty)
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("# tart_home: /Volumes/Storage/tart"))
+        XCTAssertTrue(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).storage.isEmpty)
     }
 }

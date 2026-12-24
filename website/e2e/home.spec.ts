@@ -1,17 +1,16 @@
-import { desktopOnly, expect, test } from './support/fixtures'
-import { hasPublic, latestPostRoute, manifest, releaseVersion, stage } from './support/site'
+import { desktopOnly, expect, hydrated, test } from './support/fixtures'
+import { hasPublic, manifest, stage } from './support/site'
 
-const { hero, features, install, questions } = manifest.home
-const latestPost = '/' + latestPostRoute
+const { hero, features, setups, fleetNote, isolationNote, questions } = manifest.home
 
 test.describe('home page', () => {
   test('the hero comes from website/index.md', async ({ page }) => {
     await page.goto('/')
     const h1 = page.locator('h1')
     await expect(h1).toContainText(hero.text.replace(/\s+/g, ' ').split('. ')[0])
-    const last = hero.text.split(/(?<=\.)\s+/).pop()!
+    const last = hero.text.split(/(?<=[.,])\s+/).pop()!
     await expect(h1.locator('.accent')).toHaveText(last)
-    await expect(page.locator('.hero .lead')).toHaveText(hero.tagline)
+    await expect(page.locator('.hero .lead')).toHaveText(hero.tagline.replaceAll('**', ''))
   })
 
   test('the call-to-action buttons go where index.md says', async ({ page }) => {
@@ -24,21 +23,101 @@ test.describe('home page', () => {
     await expect(page.locator('h1')).toBeVisible()
   })
 
-  test('the terminal shows the install commands', async ({ page }) => {
+  test('the terminal has a tab for macOS, Linux and WSL, and opens on macOS', async ({ page }) => {
     await page.goto('/')
     const term = page.locator('.hero .terminal')
-    for (const line of install) await expect(term).toContainText(line)
-    await expect(term).toContainText('fleet online')
+    const systems = term.getByRole('tablist', { name: 'Your system' })
+    await expect(systems.getByRole('tab')).toHaveText(['macOS', 'Linux', 'WSL'])
+    await expect(systems.getByRole('tab', { name: 'macOS' })).toHaveAttribute('aria-selected', 'true')
+    await expect(term.getByRole('tabpanel', { name: 'macOS', exact: true })).toBeVisible()
+    await expect(page.locator('.install-note:visible')).toHaveCount(1)
   })
 
-  test('the beta banner names the current release and links to the newest post', async ({ page, request }) => {
+  for (const setup of setups) {
+    test(`the ${setup.name} tab shows its commands, and its note links to the guide`, async ({ page }) => {
+      await page.goto('/')
+      await hydrated(page)
+      const term = page.locator('.hero .terminal')
+      await term.getByRole('tab', { name: setup.name }).click()
+      const panel = term.getByRole('tabpanel', { name: setup.name, exact: true })
+      await expect(panel).toBeVisible()
+      expect((await panel.locator('pre:visible').textContent())!.trim().split('\n')).toEqual(setup.lines)
+      const note = page.locator('.install-note:visible')
+      await expect(note).toContainText(setup.note!.text.replaceAll('**', ''))
+      await note.getByRole('link').click()
+      await expect(page).toHaveURL(new RegExp(`${setup.note!.link}$`))
+      const hash = setup.note!.link.split('#')[1]
+      if (hash) await expect(page.locator(`[id="${hash}"]`)).toBeInViewport()
+    })
+  }
+
+  test('each system opens on its own install method, and a pick follows to the next system with that method', async ({ page }) => {
     await page.goto('/')
-    const warn = page.locator('aside.callout-warning')
-    await expect(warn.locator('.callout-title')).toHaveText(stage ? `${stage[0]}${stage.slice(1).toLowerCase()} (v${releaseVersion})` : `v${releaseVersion}`)
-    const post = warn.getByRole('link', { name: stage ? `${stage.toLowerCase()} announcement` : 'release announcement' })
-    await expect(post).toHaveAttribute('href', latestPost)
-    expect((await request.get(latestPost)).status()).toBe(200)
-    await expect(page.locator('aside.callout-tip')).toContainText('donate or sponsor')
+    await hydrated(page)
+    const term = page.locator('.hero .terminal')
+    const shown = () => term.locator('[role=tabpanel][id^="panel-setup-"]:visible pre:visible')
+    const system = (name: string) => term.getByRole('tablist', { name: 'Your system' }).getByRole('tab', { name })
+    const how = (name: string) => term.getByRole('tablist', { name: 'How to install' }).getByRole('tab', { name, exact: true })
+    // Each system opens on its own method: Homebrew on macOS, npx on Linux and WSL.
+    for (const [name, first] of [['macOS', 'Homebrew'], ['Linux', 'npx'], ['WSL', 'npx']]) {
+      await system(name).click()
+      await expect(how(first)).toHaveAttribute('aria-selected', 'true')
+    }
+    for (const setup of setups.filter((s: any) => s.methods)) {
+      await system(setup.name).click()
+      await expect(term.getByRole('tablist', { name: 'How to install' }).getByRole('tab')).toHaveText(setup.methods.map((m: any) => m.name))
+      for (const m of setup.methods) {
+        await how(m.name).click()
+        expect((await shown().textContent())!.trim().split('\n')).toEqual(setup.lines.map((l: string, i: number) => (i === (setup.at ?? 0) ? m.line : l)))
+      }
+    }
+    // A pick on one system follows to the next that has the same method.
+    await system('macOS').click()
+    await how('Script').click()
+    await system('Linux').click()
+    await expect(how('Script')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('arrow keys, Home and End move between the terminal tabs and wrap around', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const tab = (name: string) => page.locator('.hero .terminal').getByRole('tab', { name })
+    await tab('macOS').focus()
+    for (const [key, name] of [['ArrowRight', 'Linux'], ['ArrowRight', 'WSL'], ['ArrowRight', 'macOS'], ['ArrowLeft', 'WSL'], ['Home', 'macOS'], ['End', 'WSL']]) {
+      await page.keyboard.press(key)
+      await expect(tab(name)).toBeFocused()
+      await expect(tab(name)).toHaveAttribute('aria-selected', 'true')
+    }
+  })
+
+  test('the macOS VM limit line links to its page', async ({ page }) => {
+    await page.goto('/')
+    const line = page.locator('main figcaption small:visible', { hasText: fleetNote!.text })
+    await expect(line).toBeVisible()
+    await line.getByRole('link').click()
+    await expect(page).toHaveURL(new RegExp(`${fleetNote!.link}$`))
+  })
+
+  test('the platform tabs each show their own fleet and follow the install tabs', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const tabs = page.locator('.platform-tabs')
+    const fleet = page.locator('.diagram-home:visible')
+    for (const name of ['Linux', 'WSL', 'macOS']) {
+      await page.locator('.hero .terminal').getByRole('tab', { name }).click()
+      await expect(tabs.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.getByRole('tabpanel', { name })).toBeVisible()
+      await expect(fleet).toHaveCount(1)
+    }
+    for (const tab of await tabs.getByRole('tab').all()) await expect(page.locator(`[id="${await tab.getAttribute('aria-controls')}"]`)).toHaveCount(1)
+  })
+
+  test('every feature card draws its own icon', async ({ page, request }) => {
+    await page.goto('/')
+    const masks = await page.locator('.feature .icon i').evaluateAll((els) => els.map((e) => getComputedStyle(e).maskImage))
+    expect(masks).toHaveLength(features.length)
+    expect(new Set(masks).size).toBe(features.length)
+    for (const f of features) expect((await request.get(f.icon.src)).status()).toBe(200)
   })
 
   test('the launch video appears only when the file is there', async ({ page }) => {
@@ -54,14 +133,100 @@ test.describe('home page', () => {
     await expect(video).toHaveAttribute('loop', '')
     await expect(video.locator('source[type="video/webm"]')).toHaveAttribute('src', '/launch.webm')
     await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute('src', '/launch.mp4')
-    // Only one clip is shown, so there are no tabs.
-    await expect(section.getByRole('tab')).toHaveCount(0)
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
+  })
+
+  test('the "Sponsored by" panel is right under the video and shows SupDesk with the logo for the theme', async ({ page }) => {
+    await page.goto('/')
+    const row = page.locator('.sponsored-by')
+    await expect(row.getByRole('heading', { name: 'Sponsored by' })).toBeVisible()
+    const link = row.getByRole('link', { name: 'SupDesk', exact: true })
+    await expect(link).toHaveAttribute('href', 'https://supdesk.app')
+    const before = (await row.boundingBox())!
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const logo = link.getByRole('img', { name: 'SupDesk' })
+      await logo.scrollIntoViewIfNeeded()
+      await expect(logo).toHaveCount(1)
+      await expect(logo).toHaveAttribute('src', `/sponsors/supdesk-on-${theme}.png`)
+      await expect.poll(() => logo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+    }
+    const bottom = (l: import('@playwright/test').Locator) => l.boundingBox().then((b) => b!.y + b!.height)
+    expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(await bottom(row.getByRole('heading')))
+    // The logo's size is set before it loads, so the panel keeps its height.
+    expect((await row.boundingBox())!.height).toBe(before.height)
+    await link.focus()
+    await expect(link).toBeFocused()
+    if (hasPublic('launch.mp4')) {
+      const video = (await page.locator('.video-frame').boundingBox())!
+      const bar = (await page.locator('.sponsored-by-panel').boundingBox())!
+      expect(Math.round(bar.y - video.y - video.height)).toBe(24)
+      expect([bar.x, bar.width]).toEqual([video.x, video.width])
+    }
+  })
+
+  test('"Become a sponsor" opens the steps for sponsors', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.sponsored-by').getByRole('link', { name: 'Become a sponsor' }).click()
+    await expect(page).toHaveURL(/\/guide\/support#become-a-sponsor$/)
+    await expect(page.locator('#become-a-sponsor')).toBeInViewport()
+  })
+
+  test('the fleet sits beside the headline or, on a phone, under it; the install commands are under the buttons', async ({ page }) => {
+    await page.goto('/')
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!
+    const [text, fleet, isolation, terminal] = [await box('.hero-text'), await box('.diagram-home'), await box('.section .diagram'), await box('.hero .terminal')]
+    if (hasPublic('launch.mp4')) {
+      const video = await box('.video-frame')
+      expect(video.y).toBeGreaterThanOrEqual(fleet.y + fleet.height)
+      expect(isolation.y).toBeGreaterThanOrEqual(video.y + video.height)
+    } else expect(isolation.y).toBeGreaterThanOrEqual(fleet.y + fleet.height)
+    if (page.viewportSize()!.width >= 1180) {
+      expect(fleet.x).toBeGreaterThanOrEqual(text.x + text.width)
+      expect(fleet.y).toBeLessThan(text.y + text.height)
+      const [pill, kicker] = [await box('.pill'), await box('.hero .kicker')]
+      expect(Math.abs(pill.y + pill.height / 2 - (kicker.y + kicker.height / 2))).toBeLessThanOrEqual(1)
+    } else expect(fleet.y).toBeGreaterThanOrEqual(text.y + text.height)
+    const buttons = await box('.hero .cta')
+    expect(terminal.y).toBeGreaterThanOrEqual(buttons.y + buttons.height)
+  })
+
+  test('the isolation diagram shows who shares a kernel and links to sandboxed tasks', async ({ page }) => {
+    await page.goto('/')
+    const drawing = page.locator('.section .dg-drawing:visible')
+    await expect(drawing.locator('text', { hasText: /own kernel/i })).toHaveCount(2)
+    await expect(drawing.locator('text', { hasText: /shared linux kernel/i })).toHaveCount(1)
+    await expect(drawing.locator('text', { hasText: 'Docker job' })).toHaveCount(2)
+    await page.locator('.section figcaption').getByRole('link', { name: isolationNote.linkText }).click()
+    await expect(page).toHaveURL(new RegExp(`${isolationNote.link}$`))
+    await expect(page.locator(`[id="${isolationNote.link.split('#')[1]}"]`)).toBeVisible()
+  })
+
+  test('jobs move along the tracks while the fleet is on screen, and Pause stops them', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const fleet = page.locator('.diagram-home:visible')
+    const job = fleet.locator('.dg-drawing:visible .dg-job').first()
+    const spot = () => job.evaluate((e) => getComputedStyle(e).offsetDistance)
+    await fleet.scrollIntoViewIfNeeded()
+    const before = await spot()
+    await expect.poll(spot).not.toBe(before)
+    await fleet.getByRole('button', { name: 'Pause the moving jobs' }).click()
+    const play = fleet.getByRole('button', { name: 'Play the moving jobs' })
+    await expect(play).toBeVisible()
+    // A pause takes effect on the next frame: a position read before that is one frame old.
+    await job.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.ready)).then(() => undefined))
+    const held = await spot()
+    await page.waitForTimeout(300)
+    expect(await spot()).toBe(held)
+    await play.click()
+    await expect.poll(spot).not.toBe(held)
   })
 
   test('the fleet diagram and the agents section are present', async ({ page }) => {
     await page.goto('/')
-    for (const node of ['FORGES', 'KINHIN', 'JOBS']) await expect(page.locator('.fleet-node h3', { hasText: node })).toBeVisible()
+    for (const label of ['kinhin', 'macOS VM', 'Linux container', 'Docker']) await expect(page.locator('.diagram-home .dg-drawing:visible text', { hasText: label }).first()).toBeVisible()
+    await expect(page.locator('.diagram-home:visible .dg-legend li')).toHaveText(['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'Azure Pipelines', 'Buildkite', 'Bitbucket'])
     await expect(page.locator('section.agents')).toContainText('Every page is also markdown.')
     await expect(page.locator('section.agents').getByRole('link', { name: 'llms.txt' })).toHaveAttribute('href', '/llms.txt')
   })
@@ -92,7 +257,7 @@ test.describe('home page', () => {
   test('the header and footer links work', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('footer')).toContainText('Apache License 2.0')
-    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['llms.txt', '/llms.txt']]) {
+    for (const [name, href] of [['Support kinhin', '/guide/support'], ['Who uses kinhin', '/guide/used-by'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['llms.txt', '/llms.txt']]) {
       await expect(page.locator('footer').getByRole('link', { name })).toHaveAttribute('href', href)
     }
     await expect(page.locator('footer').getByRole('link', { name: 'SupDesk' })).toHaveAttribute('href', 'https://supdesk.app/en')
@@ -104,8 +269,9 @@ test.describe('home page', () => {
     else await expect(page.locator('.brand .badge')).toHaveCount(0)
     // The section links sit next to the logo, and there is no CLI entry.
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
-    if (page.viewportSize()!.width > 900) {
-      await expect(links).toHaveText(['Guide', 'Blog', 'Docs'])
+    // The six links sit in the header from 1181px; below that they are in the menu.
+    if (page.viewportSize()!.width > 1180) {
+      await expect(links).toHaveText(['Guide', 'Blog', 'Docs', 'Calculator', 'Community', 'Contact'])
       const brand = (await page.locator('header .brand').boundingBox())!
       const guide = (await links.first().boundingBox())!
       expect(guide.x).toBeGreaterThan(brand.x + brand.width)

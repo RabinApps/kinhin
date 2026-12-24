@@ -16,13 +16,27 @@ extension ConfigLoader {
         return mode
     }
 
+    /// Parses a `runtime_sandbox:` value (only `gvisor` today); nil when the key is absent. Only a `docker:` section
+    /// takes it: its containers are the only ones that Docker can run under another runtime (`ContainerSandbox`).
+    static func parseRuntimeSandbox(_ raw: String?, key: String) throws -> ContainerSandbox? {
+        guard let raw else { return nil }
+        guard let sandbox = ContainerSandbox(rawValue: raw.lowercased()) else {
+            let known = ContainerSandbox.allCases.map(\.rawValue)
+            throw ConfigError.invalid(
+                "\(key) must be one of \(known.joined(separator: ", ")), got '\(raw)'"
+                    + ConfigSuggestion.hint(for: raw, in: known))
+        }
+        return sandbox
+    }
+
     /// Runners that share a guest must not read each other's credentials. Where a forge cannot keep them apart
     /// (`ForgeID.hasPerRunnerUsers`), `runners_per_vm > 1` must be chosen on purpose: the fleet-level `isolation:` is
-    /// `shared` (or the explicit opt-out `none`). A fleet that says `strict` runs one runner per VM whatever
-    /// `runners_per_vm` says, so it needs no opt-in either.
+    /// `shared` (or the explicit opt-out `none`). A fleet that says `strict` needs no opt-in while `strict` holds every
+    /// VM to one runner, but it does once each account's own `isolation:` is looser, since nothing holds them then.
     static func validateSharedGuests(_ cfg: KinhinConfig) throws {
         guard cfg.runnersPerVM > 1 else { return }
-        guard cfg.isolation != .strict, cfg.isolation != .shared, cfg.isolation != .off else { return }
+        guard cfg.isolation != .shared, cfg.isolation != .off else { return }
+        if cfg.isolation == .strict, FleetEngine.effectiveRunnersPerVM(config: cfg) == 1 { return }
         let exposed = cfg.accounts.filter { !$0.forge.hasPerRunnerUsers }
         guard let first = exposed.first else { return }
         let kinds = Set(exposed.map(\.forge.rawValue)).sorted().joined(separator: ", ")

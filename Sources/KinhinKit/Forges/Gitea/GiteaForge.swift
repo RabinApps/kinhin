@@ -101,15 +101,18 @@ struct GiteaForge: Forge {
     let oneJobSupport = GiteaOneJobSupport()
 
     var runnersLimitedToOneJob: Bool? { oneJobSupport.supported }
+    let oneJobDependsOnRelease = true
 
     func markRunnersNotLimitedToOneJob() { oneJobSupport.record(false) }
 
-    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown.
+    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown, which `strict`
+    /// treats as "cannot" until a later check reads it.
     func checkOneJobSupport() async {
         do {
             let version = try await client.serverVersion()
             oneJobSupport.record(GiteaOneJobSupport.limitsRunnersToOneJob(version: version, forge: id))
         } catch {
+            oneJobSupport.record(nil)
             Log.debug(name, "could not read the server version: \(error.localizedDescription)")
         }
     }
@@ -283,8 +286,22 @@ struct GiteaForge: Forge {
         try await client.deleteRunner(id: try numericRunnerID(id))
     }
 
+    /// Runners among `names` whose job has finished on the server, so a one-job runner that completed between polls
+    /// is reported as finished rather than vanished. Reads completed jobs, which carry `runner_name` on a live Gitea 1.25.5
+    /// (Forgejo unverified; see `GiteaClient.finishedRunnerNames`). Any error yields an empty set,
+    /// which leaves the lifecycle's existing behaviour in place.
+    func runnersReportedFinished(_ names: [String]) async -> Set<String> {
+        guard !names.isEmpty else { return [] }
+        do {
+            return try await client.finishedRunnerNames(among: names)
+        } catch {
+            Log.debug(name, "could not read the finished tasks: \(error.localizedDescription)")
+            return []
+        }
+    }
+
     func queuedJobs() async throws -> [ForgeJob] {
-        // A refused server may have been upgraded since.
+        // A refused server may have been upgraded since, and an unread release may be readable now.
         if oneJobSupport.needsRecheck { await checkOneJobSupport() }
         // Preferred: the server's own queue endpoint when it exists (Gitea
         // 1.25+, Forgejo 11+). It reports real queued jobs, so the floor is
@@ -342,6 +359,15 @@ struct GiteaForge: Forge {
         return JobOutcome(
             result: JobOutcome.result(giteaStatus: task.status), startedAt: PipelineParsing.date(task.startedAt),
             completedAt: PipelineParsing.date(task.updatedAt))
+    }
+
+    /// The verdict of the job that ran on `vmID`, read from the scope's completed jobs. Running attribution often
+    /// has no task id for a runner (the queue omits `runner_name`), so the job is found by its runner instead.
+    func jobOutcome(forVM vmID: String) async throws -> JobOutcome? {
+        guard let job = try await client.finishedJob(onVM: vmID) else { return nil }
+        return JobOutcome(
+            result: JobOutcome.result(giteaStatus: job.conclusion), startedAt: PipelineParsing.date(job.started_at),
+            completedAt: PipelineParsing.date(job.updated_at))
     }
 
     func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {

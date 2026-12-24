@@ -16,7 +16,8 @@ public enum ImagesConfigEditor {
             return KinhinConfig.ImageConfig(
                 name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: entry.warmPool ?? 0,
                 minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)),
-                toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains))
+                toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains), provisionScript: entry.provisionScript
+            )
         }
     }
 
@@ -33,6 +34,7 @@ public enum ImagesConfigEditor {
             if image.warmPool > 0 { lines.append("    warm_pool: \(image.warmPool)") }
             if image.minIdle > 0 { lines.append("    min_idle: \(image.minIdle)") }
             if let update = image.update { lines.append("    update: \(update.rawValue)") }
+            if let script = image.provisionScript { lines.append("    provision_script: \(YAMLText.quoted(script))") }
             if let toolchains = image.toolchains { lines += toolchains.yamlLines(indent: "    ") }
         }
         return lines.joined(separator: "\n")
@@ -41,8 +43,10 @@ public enum ImagesConfigEditor {
     /// Replaces the `images:` section on disk (an empty list removes it) and
     /// returns the updated text.
     @discardableResult
-    public static func apply(_ images: [KinhinConfig.ImageConfig], to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { try replaceSection(in: $0, with: images) }
+    public static func apply(
+        _ images: [KinhinConfig.ImageConfig], to url: URL = Paths.config, host: HostFacts = .current()
+    ) throws -> String {
+        try ConfigFileEdit.apply(to: url, host: host) { try replaceSection(in: $0, with: images) }
     }
 
     static func replaceSection(in yaml: String, with images: [KinhinConfig.ImageConfig]) throws -> String {

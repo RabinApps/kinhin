@@ -1,6 +1,6 @@
 # Hardware requirements & sizing
 
-What your Mac needs to run kinhin, and how to size CPU, memory, and storage for the fleet you want.
+What your Mac or Linux machine needs to run kinhin, and how to size CPU, memory, and storage for the fleet you want.
 
 [← Back to README](../README.md)
 
@@ -9,10 +9,14 @@ want". The scaler never spawns more than the host can hold, and `kinhin doctor` 
 
 ## Minimum requirements
 
+A **Linux** host (command line only) needs arm64 or x86_64, glibc 2.35 or newer, [Docker](install.md#linux) and enough
+memory and free disk for your images. It has no Tart, macOS guest or two-VM limit, and the capacity formula below applies
+unchanged. The table is for a **Mac**.
+
 | Component  | Minimum                       | Notes                                                                     |
 | ---------- | ----------------------------- | ------------------------------------------------------------------------- |
 | Chip       | Apple Silicon (any M-series)  | arm64 only; Intel Macs are not supported                                  |
-| macOS      | 15 or newer                   | Same as the [install requirements](install.md)                            |
+| macOS      | 15 or newer                   | Some features need macOS 26, including Tart VMs, the default `strict` isolation and apple/container. See the [macOS requirements table](install.md#macos-requirements) |
 | Memory     | 16 GB                         | 8 GB Macs: Linux containers or a single small [Tart Linux VM](runtimes.md#tart-linux-vms) |
 | Free disk  | ~60 GB                        | The prepared base image plus one VM's scratch                             |
 | CPU        | Any Apple Silicon (≥ 8 cores) | The default 4-vCPU VM fits beside the `reserve.cpu: 2` headroom           |
@@ -40,7 +44,8 @@ Three things to know before you size anything:
   macOS VMs, whatever the hardware (see [Why kinhin](why.md#why-the-usual-workarounds-fall-short);
   Linux guests and containers are not subject to it). Beyond two concurrent macOS jobs the knob is
   `runners_per_vm` — several runner processes share one VM, so size `vm.cpu`/`vm.memory_gb` for
-  the _sum_ of those jobs.
+  the _sum_ of those jobs. Under `strict` (the default) those jobs
+  [share the VM as separate users](isolation.md#several-strict-runners-in-one-vm), with no VM boundary between them.
 - **`kinhin doctor` is the source of truth.** It prints your cores, RAM, free disk, the computed
   cap, and which constraint binds.
 

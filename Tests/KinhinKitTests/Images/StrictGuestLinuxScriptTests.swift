@@ -2,7 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
-/// The Linux branches of the two guest scripts of `strict_runners_per_vm`, run for real against stand-ins for the
+/// The Linux branches of the two guest scripts of a shared VM (`runners_per_vm`), run for real against stand-ins for the
 /// commands that would touch a guest. The stand-ins log their command lines in order, as in `StrictGuestScriptTests`.
 /// The live attack on a real Linux guest is `RunnerUsersLinuxHostileLiveTests`.
 ///
@@ -204,7 +204,11 @@ final class StrictGuestLinuxScriptTests: XCTestCase {
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertEqual(result.status, 0, result.stderr)
         let check = try XCTUnwrap(result.log.last { $0.hasPrefix("find") && $0.contains("-print") }, "\(result.log)")
-        for directory in ["/home", "/tmp", "/var/tmp", "/dev/shm", "/opt"] {
+        // `/var/crash`, `/run/lock` and `/dev/mqueue` were found writable by a runner user in a live attack and were
+        // not swept or checked.
+        for directory in [
+            "/home", "/tmp", "/var/tmp", "/dev/shm", "/opt", "/var/crash", "/run/lock", "/run/screen", "/dev/mqueue",
+        ] {
             XCTAssertTrue(check.contains(" \(directory) "), "the final check misses \(directory): \(check)")
         }
         XCTAssertFalse(check.contains("/Users"), check)
@@ -216,6 +220,32 @@ final class StrictGuestLinuxScriptTests: XCTestCase {
         try stub("find", "case \"$*\" in *-print*) echo /dev/shm/left ;; esac")
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertNotEqual(result.status, 0, "the caller must delete the guest")
+    }
+
+    func testTheLinuxGroupIsRemovedAndVerified() throws {
+        try linuxGuest(kills: 1)
+        try stub(
+            "getent",
+            """
+            if [ "$1" = group ]; then
+              [ -f "\(state.path)/group-removed" ] && exit 1
+              echo 'kinhin-r2:x:1002:'
+              exit 0
+            fi
+            exit 1
+            """)
+        try stub("groupdel", "touch \"\(state.path)/group-removed\"")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertTrue(result.log.contains("groupdel kinhin-r2"), "\(result.log)")
+    }
+
+    func testAGroupThatSurvivesTheDeletionFailsTheLinuxReap() throws {
+        try linuxGuest(kills: 1)
+        // `groupdel` exits 0 but the group is still there: the group must not be reported gone.
+        try stub("getent", "[ \"$1\" = group ] && exit 0; exit 1")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "the caller must delete the guest when the group cannot be removed")
     }
 
     func testAProcessThatWillNotDieFailsAndLeavesTheLinuxAccount() throws {

@@ -93,13 +93,20 @@ extension RunnerBootstrap {
     /// once it has gone offline (`AgentPresence`), which is also the "finished"
     /// signal the engine's ephemeral watch waits for.
     ///
+    /// With `holdBeforeJob` (`isolation: strict`, one runner) the job waits in the guest until the host has disabled
+    /// the agent (see `RunnerBootstrap+AzureHold.swift`).
+    ///
     /// `template` and `baseDir` are shell words (already quoted, or `$HOME/…`).
     static func azureRegistrationScript(
         organization: String, token: String, pool: String, runnerNames: [String], capabilities: [String],
-        template: String, baseDir: String, copy: AgentCopy, ephemeral: Bool = true, extraEnvironment: [String] = []
+        template: String, baseDir: String, copy: AgentCopy, ephemeral: Bool = true, extraEnvironment: [String] = [],
+        holdBeforeJob: Bool = false
     ) -> String {
         let exports = (extraEnvironment + capabilities).map { "export \(shellQuote($0))" }.joined(separator: "\n")
-        let run = ephemeral ? "./run.sh --once < /dev/null || true" : "./run.sh < /dev/null || true"
+        let run =
+            holdBeforeJob
+            ? azureHeldRun : ephemeral ? "./run.sh --once < /dev/null || true" : "./run.sh < /dev/null || true"
+        let hold = holdBeforeJob ? "\n\(azureHoldSetup)" : ""
         var blocks = ""
         for (index, runner) in runnerNames.enumerated() {
             let dir = "\(baseDir)/\(shellQuote(runner))"
@@ -119,7 +126,7 @@ extension RunnerBootstrap {
                   tail -n 40 agent.log >&2
                   exit 1
                 fi
-                unset tok
+                unset tok\(hold)
                 nohup /bin/bash -c \(shellQuote(run)) azure-agent >> agent.log 2>&1 &
                 echo $! > agent.pid
 

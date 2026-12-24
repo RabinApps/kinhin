@@ -33,7 +33,7 @@ final class HostRuntimeTests: XCTestCase {
                   routes:
                     - pattern: "acme/scripts"
                       runtime: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent: true"), message)
@@ -54,7 +54,7 @@ final class HostRuntimeTests: XCTestCase {
                 - pattern: "acme/scripts"
                   runtime: host
                   consent: true
-            """)
+            """, host: .macOS())
         let route = try XCTUnwrap(cfg.runtimes?.routes.first)
         XCTAssertEqual(route.consent, true)
         XCTAssertTrue(cfg.hostRoutesConfigured)
@@ -71,7 +71,7 @@ final class HostRuntimeTests: XCTestCase {
                 labels: [x]
                 runtimes:
                   default: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("default cannot be 'host'"), message)
@@ -92,7 +92,7 @@ final class HostRuntimeTests: XCTestCase {
                     - pattern: "acme/web"
                       runtime: appleContainer
                       consent: true
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent applies to host routes only"), message)
@@ -101,7 +101,8 @@ final class HostRuntimeTests: XCTestCase {
 
     func testNoHostRoutesMeansNoHostRuntime() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n",
+            host: .macOS())
         XCTAssertFalse(cfg.hostRoutesConfigured)
     }
 
@@ -194,13 +195,73 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains(agentDir.appendingPathComponent("gitea-runner").path))
         XCTAssertTrue(script.contains("register --no-interactive"))
         XCTAssertTrue(script.contains("--instance 'https://gitea.example.com'"))
-        XCTAssertTrue(script.contains("--token 'reg'"), "the engine-supplied registration token is used")
+        XCTAssertTrue(
+            script.contains("(umask 077; rm -f .kinhin-token && printf '%s' 'reg' > .kinhin-token)"),
+            "the engine-supplied registration token goes to an owner-only file")
+        XCTAssertTrue(script.contains("--token-file .kinhin-token"), script)
+        XCTAssertFalse(script.contains("--token '"), "the token must not be passed as an argument")
         XCTAssertTrue(script.contains("--name 'kinhin-g1'"))
         XCTAssertTrue(script.contains("--labels 'macos:host,kinhin-host:host'"), script)
         XCTAssertTrue(script.contains("host-instances/kinhin-g1/gitea-1"), "state lives in the scrubbed instance dir")
         XCTAssertTrue(script.contains("workdir_parent"), "job workspaces are redirected into the instance dir")
         XCTAssertTrue(script.contains("daemon.pid"), "teardown needs the pid to stop the daemon")
         XCTAssertFalse(script.contains("--ephemeral"))
+    }
+
+    /// Run against a fake `gitea-runner`: `register` finds the token in the owner-only file, never in its arguments,
+    /// and the file is gone once the script returns.
+    func testHostGiteaRegisterReadsTheTokenFromAFile() async throws {
+        let (runtime, _, agentDir) = makeRuntime()
+        let name = "kinhin-gtok-\(UUID().uuidString.prefix(8))"
+        let workDir = runtime.workDirectory(for: name)
+        defer {
+            try? FileManager.default.removeItem(at: workDir)
+            try? FileManager.default.removeItem(at: agentDir)
+        }
+        let out = agentDir.appendingPathComponent("observed")
+        let quotedOut = RunnerBootstrap.shellQuote(out.path)
+        let fake = """
+            #!/bin/bash
+            case " $* " in
+              *" register "*)
+                printf '%s\\n' "$@" > \(quotedOut).args
+                cat .kinhin-token > \(quotedOut).token
+                stat -c %a .kinhin-token 2>/dev/null > \(quotedOut).mode || stat -f %Lp .kinhin-token > \(quotedOut).mode
+                ;;
+            esac
+            exit 0
+
+            """
+        let binary = runtime.giteaRunnerBinary
+        try fake.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        let token = "re'g$(id)`id`"
+        let script = runtime.giteaRegistrationScript(
+            instance: "https://gitea.example.com", token: token, labels: ["macos"], name: name, runnerCount: 1)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-s"]
+        let input = Pipe()
+        process.standardInput = input
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.runWithClearSignalMask()
+        input.fileHandleForWriting.write(Data(script.utf8))
+        try input.fileHandleForWriting.close()
+        process.waitForExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        let args = try String(contentsOf: out.appendingPathExtension("args"), encoding: .utf8)
+        XCTAssertTrue(args.contains("--token-file\n.kinhin-token\n"), args)
+        XCTAssertFalse(args.contains(token), "the token must not be in register's arguments")
+        XCTAssertEqual(try String(contentsOf: out.appendingPathExtension("token"), encoding: .utf8), token)
+        XCTAssertEqual(
+            try String(contentsOf: out.appendingPathExtension("mode"), encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines), "600")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: workDir.appendingPathComponent("gitea-1/.kinhin-token").path),
+            "the token file is removed after register")
     }
 
     func testForgejoUsesTheSameHostFlow() async throws {
@@ -218,6 +279,17 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains("--name 'kinhin-g2-r1'"))
         XCTAssertTrue(script.contains("--name 'kinhin-g2-r2'"), "matches the names awaitRunnerExit expects")
         XCTAssertTrue(script.contains("gitea-2"))
+    }
+
+    /// A daemon runs job code as this Mac user, and `register` takes the token in its argv: every runner must
+    /// register before the first daemon starts, or runner 1's jobs could `ps` the token while runner 3 registers.
+    func testGiteaHostRunnersRegisterBeforeAnyDaemonStarts() async throws {
+        let (runtime, _, _) = makeRuntime()
+        let script = try await runtime.registrationScript(
+            forge: giteaForge(), token: "", name: "kinhin-g3", runnerCount: 3, route: route, labels: nil)
+        let lastRegister = try XCTUnwrap(script.range(of: "--name 'kinhin-g3-r3'"), script)
+        let firstDaemon = try XCTUnwrap(script.range(of: "daemon > daemon.log"), script)
+        XCTAssertLessThan(lastRegister.lowerBound, firstDaemon.lowerBound, script)
     }
 
     /// GitLab on the host keeps each runner's builds, cache, log and pid
@@ -379,9 +451,13 @@ final class HostRuntimeTests: XCTestCase {
 
     // MARK: - Pool labels
 
+    /// The fleet's architecture label is the host's own, as a runner self-labels (arm64 on Apple Silicon, x64 here).
     func testHostPoolRegistersWithExclusiveMarker() {
-        let labels = RuntimePool.labelsFor(.host, fleetLabels: ["self-hosted"])
-        XCTAssertEqual(labels, ["self-hosted", "kinhin-host"], "host runners always carry the opt-in marker")
+        let fleet = ["self-hosted", LinuxPlatform.native.runnerLabel]
+        let labels = RuntimePool.labelsFor(.host, fleetLabels: fleet)
+        XCTAssertEqual(
+            labels, ["self-hosted", LinuxPlatform.native.runnerLabel, "kinhin-host"],
+            "host runners always carry the opt-in marker")
     }
 
     func testHostPoolJoinsRoutingWhenConfigured() {

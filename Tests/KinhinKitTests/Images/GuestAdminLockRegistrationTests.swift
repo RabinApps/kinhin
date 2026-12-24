@@ -59,6 +59,19 @@ final class GuestAdminLockRegistrationTests: XCTestCase {
         }
     }
 
+    /// A runner user could otherwise ask Tart's agent to run something as the guest admin.
+    func testTheGuestAgentIsStoppedBeforeAnyRunnerUserExistsAndOnlyInSharedGuests() async throws {
+        let stopped = "could not stop Tart's guest agent"
+        for mode in [IsolationMode.strict, .shared, .off] {
+            let text = try await script(mode, runners: 2)
+            let stop = try XCTUnwrap(text.range(of: stopped), "\(mode)")
+            let firstUser = try XCTUnwrap(text.range(of: "kinhin-r1"), "\(mode)")
+            XCTAssertLessThan(stop.lowerBound, firstUser.lowerBound, "\(mode)")
+            let single = try await script(mode, runners: 1)
+            XCTAssertFalse(single.contains(stopped), "\(mode): a single runner is admin already")
+        }
+    }
+
     func testTheLoginPathPreludeStaysFirst() async throws {
         let text = try await script(.shared, runners: 2)
         XCTAssertTrue(text.hasPrefix(RunnerBootstrap.guestLoginPathPrelude), "the lock's commands need the login PATH")

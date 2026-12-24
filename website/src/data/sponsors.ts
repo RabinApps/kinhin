@@ -1,10 +1,21 @@
 // The website's single source of truth for who sponsors kinhin and which
 // projects use it.
 
+/** A sponsor's own logo files, in website/public/sponsors/, saved 84px tall and shown 28px tall. */
+export interface Logo {
+  /** Path of the version for light pages. */
+  onLight: string;
+  /** Path of the version for dark pages. */
+  onDark: string;
+  /** Width in CSS pixels at 28px tall. */
+  width: number;
+}
+
 export interface Sponsor {
   name: string;
   url: string;
   blurb: string;
+  logo?: Logo;
 }
 
 export interface Project {
@@ -28,15 +39,18 @@ export const contributors: Contributor[] = [
   // Example:
   // { sponsor: { name: "Acme Corp", url: "https://acme.example", blurb: "Runs CI on kinhin" }, project: null },
   // { sponsor: null, project: { name: "MyProject", url: "https://myproject.example", blurb: "Uses kinhin for CI" } },
+  { sponsor: null, project: { name: "SupDesk", url: "https://supdesk.app", blurb: "Feedback and support console for solo founders, devs and small teams" } },
+  { sponsor: null, project: { name: "trimtest", url: "https://trimtest.dev", blurb: "Run only the tests a change can reach, across languages" } },
 ];
 
-/** Companies that sponsor kinhin. Mirrors `SupportLinks.sponsors`. */
+/** Companies that sponsor kinhin, shown on the home page. Mirrors `SupportLinks.sponsors`. */
 export const sponsors: Sponsor[] = [
   {
     name: "SupDesk",
     url: "https://supdesk.app",
     blurb:
       "Feedback and support console for solo founders, devs and small teams",
+    logo: { onLight: "/sponsors/supdesk-on-light.png", onDark: "/sponsors/supdesk-on-dark.png", width: 145 },
   },
 ];
 

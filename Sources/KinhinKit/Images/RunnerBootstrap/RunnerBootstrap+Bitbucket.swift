@@ -17,38 +17,51 @@ extension RunnerBootstrap {
     /// writes the `runner.sh` wrapper the registration scripts exec: it puts
     /// the JDK on PATH, then execs the package's `bin/start.sh`.
     /// `jdkPlatform` is Temurin's arch_os segment ("aarch64_mac",
-    /// "x64_mac", "aarch64_linux", "x64_linux").
-    static func bitbucketRunnerInstallScript(version: String, jdkVersion: String, jdkPlatform: String) -> String {
-        """
-        set -euo pipefail
+    /// "x64_mac", "aarch64_linux", "x64_linux"). `host` is the system it
+    /// installs on, which decides where the JDK's `java` lies.
+    static func bitbucketRunnerInstallScript(
+        version: String, jdkVersion: String, jdkPlatform: String, host: HostOS = .macOS
+    ) -> String {
+        let javaHome = OutsideRunnerProgram.javaHome(program: URL(fileURLWithPath: "/"), host: host).path.dropFirst()
+        return """
+            set -euo pipefail
 
-        # Bitbucket Pipelines runner (Java-based shell runner; needs a JDK 25).
-        if [ ! -x "$HOME/bitbucket-runner/bin/start.sh" ]; then
-          mkdir -p "$HOME/bitbucket-runner"
-          cd "$HOME/bitbucket-runner"
-          \(bitbucketRunnerDownloadScript(version: version, file: "runner.tar.gz").replacingOccurrences(of: "\n", with: "\n  "))
-          tar xzf runner.tar.gz
-          rm runner.tar.gz
-        else
-          echo "bitbucket runner already installed"
-        fi
+            # Bitbucket Pipelines runner (Java-based shell runner; needs a JDK 25).
+            if [ ! -x "$HOME/bitbucket-runner/bin/start.sh" ]; then
+              mkdir -p "$HOME/bitbucket-runner"
+              cd "$HOME/bitbucket-runner"
+              \(bitbucketRunnerDownloadScript(version: version, file: "runner.tar.gz").replacingOccurrences(of: "\n", with: "\n  "))
+              tar xzf runner.tar.gz
+              rm runner.tar.gz
+            else
+              echo "bitbucket runner already installed"
+            fi
 
-        # Temurin JDK 25 (the package's `start.sh` needs `java` on PATH). The macOS
-        # tarball nests the JDK under Contents/Home.
-        if [ ! -x "$HOME/bitbucket-runner/jdk/Contents/Home/bin/java" ]; then
-          cd "$HOME/bitbucket-runner"
-          \(temurinJDKDownloadScript(version: jdkVersion, platform: jdkPlatform, file: "jdk.tar.gz").replacingOccurrences(of: "\n", with: "\n  "))
-          mkdir -p jdk
-          tar xzf jdk.tar.gz -C jdk --strip-components 1
-          rm jdk.tar.gz
-        else
-          echo "Temurin JDK already installed"
-        fi
+            # Temurin JDK 25 (the package's `start.sh` needs `java` on PATH). The macOS
+            # tarball nests the JDK under Contents/Home.
+            if [ ! -x "$HOME/bitbucket-runner/\(javaHome)/bin/java" ]; then
+              cd "$HOME/bitbucket-runner"
+              \(temurinJDKDownloadScript(version: jdkVersion, platform: jdkPlatform, file: "jdk.tar.gz").replacingOccurrences(of: "\n", with: "\n  "))
+              mkdir -p jdk
+              tar xzf jdk.tar.gz -C jdk --strip-components 1
+              rm jdk.tar.gz
+            else
+              echo "Temurin JDK already installed"
+            fi
 
-        cd "$HOME/bitbucket-runner"
-        \(bitbucketLauncherScript(root: #""$HOME/bitbucket-runner""#))
-        echo "bitbucket runner v\(version) installed"
-        """
+            cd "$HOME/bitbucket-runner"
+            \(bitbucketLauncherScript(root: #""$HOME/bitbucket-runner""#))
+            echo "bitbucket runner v\(version) installed"
+            """
+    }
+
+    /// Temurin's arch_os segment for a JDK that runs on `host` with this
+    /// architecture.
+    static func temurinPlatform(host: HostOS, arm64: Bool) -> String {
+        switch host {
+        case .macOS: return arm64 ? "aarch64_mac" : "x64_mac"
+        case .linux: return arm64 ? "aarch64_linux" : "x64_linux"
+        }
     }
 
     /// The Linux variant: installs into `/opt/bitbucket-runner` (the
@@ -82,8 +95,10 @@ extension RunnerBootstrap {
     /// Writes `runner.sh` into the current directory: the wrapper every
     /// registration script execs. It points `JAVA_HOME` and `PATH` at the
     /// bundled Temurin JDK (macOS tarballs nest it under `Contents/Home`,
-    /// Linux ones do not), then execs the package's `bin/start.sh`. `root`
-    /// is the install directory as a shell word.
+    /// Linux ones do not), then execs the package's `bin/start.sh` from
+    /// `bin/`, because `start.sh` runs `java -jar ./runner.jar` and so works
+    /// from no other directory. `root` is the install directory as an
+    /// absolute shell word; path arguments must be absolute too.
     static func bitbucketLauncherScript(root: String) -> String {
         """
         cat > runner.sh <<'LAUNCH'
@@ -93,7 +108,8 @@ extension RunnerBootstrap {
         if [ -d "$JDK/Contents/Home" ]; then JDK="$JDK/Contents/Home"; fi
         export JAVA_HOME="$JDK"
         export PATH="$JDK/bin:$PATH"
-        exec \(root)/bin/start.sh "$@"
+        cd \(root)/bin
+        exec ./start.sh "$@"
         LAUNCH
         chmod +x runner.sh
         """

@@ -2,7 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
-/// The two guest scripts of `strict_runners_per_vm`, run for real against stand-ins for the commands that would touch a
+/// The two guest scripts of a shared VM (`runners_per_vm`), run for real against stand-ins for the commands that would touch a
 /// guest (`sudo`, `dscl`, `id`, `pgrep`, `pkill`, `kill`, `find`, `rm`, ...). Every stand-in appends its command line to
 /// one log, so a test reads what the script did, in order. The live attack on a real guest is
 /// `RunnerUsersHostileLiveTests`.
@@ -24,6 +24,7 @@ final class StrictGuestScriptTests: XCTestCase {
         for d in [
             "/private/tmp", "/private/var/tmp", "/private/var/folders", "/Users/Shared",
             "/Library", "/private/var/at", "/private/var/db", "/opt", "/usr/local",
+            "/private/var/protected", "/private/var/OOPJit", "/System/Library/AssetsV2",
         ] {
             try? FileManager.default.createDirectory(at: URL(fileURLWithPath: d), withIntermediateDirectories: true)
         }
@@ -31,6 +32,36 @@ final class StrictGuestScriptTests: XCTestCase {
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: scratch)
+    }
+
+    /// The live suite's attack script is two snippets joined; a join without a newline once glued an `if` onto the
+    /// `rm -f` before it, so every macOS attack died in the shell. Parsing it needs no guest.
+    func testTheLiveSuitesJoinedAttackScriptParses() throws {
+        let script = RunnerUsersHostileLiveTests.suAdminThenDsclAuth
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-n", "-c", script]
+        let errors = Pipe()
+        process.standardError = errors
+        try process.run()
+        process.waitUntilExit()
+        let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        XCTAssertEqual(process.terminationStatus, 0, "bash -n: \(message)\n\(script)")
+        XCTAssertFalse(script.contains("exp\nif") == false && script.contains("expif"), "the snippets are glued")
+    }
+
+    func testTheNetworkLiveSuitesScriptsParse() throws {
+        for script in RunnerUsersNetworkHostileLiveTests.allScripts {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-n", "-c", script]
+            let errors = Pipe()
+            process.standardError = errors
+            try process.run()
+            process.waitUntilExit()
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            XCTAssertEqual(process.terminationStatus, 0, "bash -n: \(message)\n\(script)")
+        }
     }
 
     private func stub(_ name: String, _ body: String) throws {
@@ -92,17 +123,28 @@ final class StrictGuestScriptTests: XCTestCase {
 
     /// A macOS guest where `dscl -passwd` stores the password and `-authonly` checks it; `changes` says whether the
     /// password really changes (a guest where it does not is the failure the script must catch).
-    private func macAdminGuest(changes: Bool) throws {
+    /// `secureToken`: like the stock Tart images' admin user, whose password macOS will not reset as root without the
+    /// old one (`dscl . -passwd <path> <new>` fails with 10, `<path> <old> <new>` works).
+    private func macAdminGuest(changes: Bool, secureToken: Bool = false) throws {
         try stubSudo()
         try stub("uname", "echo Darwin")
         try stub("id", "echo admin")
+        try stub("launchctl", "true")
         try stub(
             "dscl",
             """
             pwfile="\(state.path)/password"
             [ -f "$pwfile" ] || echo admin > "$pwfile"
             case "$2" in
-              -passwd) \(changes ? "printf '%s' \"$4\" > \"$pwfile\"" : "true") ;;
+              -passwd)
+                if [ "$#" -ge 5 ]; then
+                  [ "$4" = "$(cat "$pwfile")" ] || exit 10
+                  new="$5"
+                else
+                  \(secureToken ? "exit 10" : "true")
+                  new="$4"
+                fi
+                \(changes ? "printf '%s' \"$new\" > \"$pwfile\"" : "true") ;;
               -authonly) [ "$4" = "$(cat "$pwfile")" ] || exit 14 ;;
             esac
             """)
@@ -118,6 +160,34 @@ final class StrictGuestScriptTests: XCTestCase {
         let stored = try String(contentsOf: state.appendingPathComponent("password"), encoding: .utf8)
         XCTAssertNotEqual(stored, "admin")
         XCTAssertGreaterThanOrEqual(stored.count, 32)
+    }
+
+    /// The failure the live run found on the stock `xcode` image: root cannot reset a SecureToken user's password.
+    func testASecureTokenAdminUsersPasswordIsReplacedUsingTheDefaultAsTheOldOne() throws {
+        try macAdminGuest(changes: true, secureToken: true)
+        let result = try run(RunnerBootstrap.lockGuestAdminScript())
+        XCTAssertEqual(result.status, 0, result.stderr)
+        let stored = try String(contentsOf: state.appendingPathComponent("password"), encoding: .utf8)
+        XCTAssertNotEqual(stored, "admin")
+        XCTAssertGreaterThanOrEqual(stored.count, 32)
+    }
+
+    func testASecureTokenAdminUserWithAnUnknownPasswordIsRefused() throws {
+        try macAdminGuest(changes: true, secureToken: true)
+        try "not-the-default".write(to: state.appendingPathComponent("password"), atomically: true, encoding: .utf8)
+        let result = try run(RunnerBootstrap.lockGuestAdminScript())
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertTrue(result.stderr.contains("refusing to share this guest"), result.stderr)
+    }
+
+    /// `launchd` holds the Screen Sharing port on every address in the stock images; the live run opened its handshake as
+    /// a runner user. It is switched off before any runner starts.
+    func testScreenSharingIsSwitchedOffBeforeRunnersStart() throws {
+        try macAdminGuest(changes: true)
+        let result = try run(RunnerBootstrap.lockGuestAdminScript())
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertTrue(result.log.contains("launchctl disable system/com.apple.screensharing"), "\(result.log)")
+        XCTAssertTrue(result.log.contains("launchctl bootout system/com.apple.screensharing"), "\(result.log)")
     }
 
     func testTheNewPasswordIsNeverAnArgumentOfSudo() throws {
@@ -158,8 +228,19 @@ final class StrictGuestScriptTests: XCTestCase {
     // MARK: - Reaping a user
 
     /// A macOS guest with user `kinhin-r2`, uid 602, whose processes die after `kills` signals (nil: never).
-    private func macGuest(userExists: Bool = true, kills: Int?) throws {
+    /// `ipcOwner` is the owner `ipcs -m` shows for one shared-memory segment (id 77), in macOS's own column order.
+    private func macGuest(userExists: Bool = true, kills: Int?, ipcOwner: String? = nil) throws {
         try stubSudo()
+        try stub("ipcrm", "[ \"$1 $2\" = '-m 77' ] && touch \"\(state.path)/ipc-removed\"; exit 0")
+        try stub(
+            "ipcs",
+            """
+            [ "$1" = -m ] || exit 0
+            [ -f "\(state.path)/ipc-removed" ] && exit 0
+            echo 'T     ID     KEY        MODE       OWNER    GROUP'
+            echo 'Shared Memory:'
+            \(ipcOwner.map { "echo 'm     77 0x006b696e --rw-rw-rw- \($0)    staff'" } ?? "true")
+            """)
         try stub("uname", "echo Darwin")
         try stub("sleep", "true")
         try stub(
@@ -189,10 +270,81 @@ final class StrictGuestScriptTests: XCTestCase {
         try stub("crontab", "true")
         try stub("find", "true")
         try stub("rm", "true")
+        try stub("chflags", "true")
         try stub(
             "dscl",
-            "case \"$2\" in -read) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; -delete) touch \"\(state.path)/deleted\" ;; esac"
+            """
+            case "$2" in
+              -read)
+                case "$3" in /Groups/*) exit 1 ;; *) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; esac ;;
+              -delete) touch "\(state.path)/deleted" ;;
+            esac
+            """
         )
+    }
+
+    /// A runner user could write, and plant files in, directories of system daemons that the sweep did not name
+    /// (`/private/var/protected`, the asset locks, `OOPJit`); the files outlived the user. The sweep and the final
+    /// check cover the same list.
+    func testTheSweepCoversTheSystemDirectoriesARunnerUserCanWriteTo() throws {
+        try macGuest(kills: 0)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        for dir in ["/private/var/protected", "/private/var/OOPJit", "/System/Library/AssetsV2"] {
+            XCTAssertTrue(
+                result.log.contains {
+                    $0.hasPrefix("find \(dir)") && $0.contains("-uid 602") && $0.contains("-delete")
+                },
+                "\(dir) is not swept\n\(result.log)")
+            XCTAssertTrue(
+                result.log.contains {
+                    $0.hasPrefix("find /Users /home") && $0.contains(dir) && $0.contains("-print -quit")
+                },
+                "\(dir) is not in the final check\n\(result.log)")
+        }
+    }
+
+    /// `find -delete` as root takes `uchg` off a file, but not off the directory around it before it goes in, so a file
+    /// in a locked directory stayed, and the failed check cost the sibling its guest.
+    func testFilesAreUnlockedBeforeTheSweepDeletesThem() throws {
+        try macGuest(kills: 1)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        for directory in ["/private/tmp", "/private/var/tmp", "/private/var/folders"] {
+            let unlock = try XCTUnwrap(
+                result.log.firstIndex {
+                    $0.hasPrefix("find \(directory) -xdev -uid 602 -exec chflags -h nouchg,nouappnd")
+                }, "\(directory) is not unlocked\n\(result.log)")
+            let delete = try XCTUnwrap(
+                result.log.firstIndex { $0.hasPrefix("find \(directory) -xdev -uid 602 -delete") }, "\(result.log)")
+            XCTAssertLessThan(unlock, delete)
+        }
+        let home = try XCTUnwrap(
+            result.log.firstIndex { $0 == "chflags -R -P nouchg,nouappnd /Users/kinhin-r2" }, "\(result.log)")
+        let remove = try XCTUnwrap(result.log.firstIndex { $0 == "rm -rf /Users/kinhin-r2" }, "\(result.log)")
+        XCTAssertLessThan(home, remove)
+    }
+
+    /// System V shared memory outlives its creator on macOS too, and no file check can see it.
+    func testTheMacUsersSysVSharedMemoryIsRemoved() throws {
+        try macGuest(kills: 1, ipcOwner: "kinhin-r2")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertTrue(result.log.contains("ipcrm -m 77"), "\(result.log)")
+    }
+
+    func testAMacSiblingsSharedMemoryIsLeftAlone() throws {
+        try macGuest(kills: 1, ipcOwner: "kinhin-r1")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertFalse(result.log.contains { $0.hasPrefix("ipcrm") }, "\(result.log)")
+    }
+
+    func testMacSharedMemoryThatSurvivesFailsTheReap() throws {
+        // Once the account is gone `ipcs` names the owner by number.
+        try macGuest(kills: 1, ipcOwner: "602")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "an IPC object left behind is a leak to the next user of the id")
     }
 
     func testAUserThatIsAlreadyGoneIsSuccess() throws {
@@ -206,11 +358,12 @@ final class StrictGuestScriptTests: XCTestCase {
         try macGuest(kills: 2)
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertEqual(result.status, 0, result.stderr)
-        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("pkill") })
         let bootout = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("launchctl bootout user/602") })
+        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("pkill") })
         let delete = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("dscl . -delete /Users/kinhin-r2") })
-        XCTAssertLessThan(firstKill, bootout)
-        XCTAssertLessThan(bootout, delete)
+        XCTAssertLessThan(
+            bootout, firstKill, "the launchd domain is booted out first so a KeepAlive job cannot respawn after a kill")
+        XCTAssertLessThan(firstKill, delete)
         XCTAssertTrue(result.log.contains { $0.hasPrefix("kill -9 -1") }, "one signal to every process of the user")
         XCTAssertTrue(result.log.contains { $0.hasPrefix("find /private/tmp") && $0.contains("-uid 602") })
         XCTAssertTrue(result.log.contains { $0.hasPrefix("dscl . -delete /Groups/kinhin-r2") })
@@ -226,6 +379,23 @@ final class StrictGuestScriptTests: XCTestCase {
         )
     }
 
+    func testAGroupThatSurvivesTheDeletionFailsTheReap() throws {
+        try macGuest(kills: 1)
+        // The system refuses the group delete (or the group was recreated): the group must not be reported gone.
+        try stub(
+            "dscl",
+            """
+            case "$2" in
+              -read)
+                case "$3" in /Groups/*) echo 'PrimaryGroupID: 602' ;; *) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; esac ;;
+              -delete)
+                case "$3" in /Groups/*) : ;; *) touch "\(state.path)/deleted" ;; esac ;;
+            esac
+            """)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "the caller must delete the guest when the group cannot be removed")
+    }
+
     func testOnlyTheNamedUsersFilesAreTouched() throws {
         try macGuest(kills: 1)
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
@@ -234,5 +404,23 @@ final class StrictGuestScriptTests: XCTestCase {
             XCTAssertTrue(line.contains("-uid 602"), "a delete not limited to the user: \(line)")
         }
         XCTAssertFalse(result.log.contains { $0.hasPrefix("dscl") && $0.contains("kinhin-r1") })
+    }
+
+    /// A process that lives a moment longer than the first `bootout` can put a KeepAlive job and a crontab back, and
+    /// `launchd` starts the job again long after the last check. What is there once nothing runs any more goes too.
+    func testAJobPutBackWhileTheUserWasBeingKilledIsRemovedAsWell() throws {
+        try macGuest(kills: 2)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        let lastKill = try XCTUnwrap(result.log.lastIndex { $0.hasPrefix("pkill") })
+        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("kill") })
+        let delete = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("dscl . -delete /Users/kinhin-r2") })
+        for command in ["launchctl bootout user/602", "crontab -r -u kinhin-r2"] {
+            let first = try XCTUnwrap(result.log.firstIndex(of: command), "\(result.log)")
+            let last = try XCTUnwrap(result.log.lastIndex(of: command))
+            XCTAssertLessThan(first, firstKill, command)
+            XCTAssertGreaterThan(last, lastKill, command)
+            XCTAssertLessThan(last, delete, command)
+        }
     }
 }

@@ -15,8 +15,8 @@ public struct ConfigMigration: Sendable, Equatable {
 }
 
 /// Translates the keys the loader now rejects (`repo:`, `gitea:`, `forgejo:`,
-/// `toolchains.cache`) into the current schema (`accounts:`,
-/// `projects:`, `toolchain_cache:`). Works on text so comments and layout
+/// `toolchains.cache`, `provision_script`) into the current schema (`accounts:`,
+/// `projects:`, `toolchain_cache:`, `tart:`). Works on text so comments and layout
 /// elsewhere in the file survive, and never touches the disk: callers decide
 /// whether to print or save the result.
 public enum ConfigMigrator {
@@ -24,10 +24,17 @@ public enum ConfigMigrator {
     public static let hint = "`kinhin config migrate` translates the old keys"
 
     /// Translates `yaml`. Throws `ConfigError` only when the text is not YAML.
-    public static func migrate(_ yaml: String) throws -> ConfigMigration {
-        var migration = Migration(original: yaml)
-        try migration.run()
-        return migration.result
+    public static func migrate(_ yaml: String, host: HostFacts = .current()) throws -> ConfigMigration {
+        var warnings: [String] = []
+        var changes: [String] = []
+        let migrated = try YAMLText.editing(yaml) { plain in
+            var migration = Migration(original: plain, host: host)
+            try migration.run()
+            let result = migration.result
+            (changes, warnings) = (result.changes, result.warnings)
+            return result.yaml
+        }
+        return ConfigMigration(yaml: migrated, changes: changes, warnings: warnings)
     }
 
     /// Reads the file at `url` and migrates its text (the file is not modified).
@@ -47,15 +54,17 @@ public enum ConfigMigrator {
 
 private struct Migration {
     let original: String
+    let host: HostFacts
     private var lines: [String]
     private var changes: [String] = []
     private var warnings: [String] = []
 
     /// Top-level keys of the legacy schema.
-    private static let legacyKeys = ["repo", "gitea", "forgejo", "toolchains"]
+    private static let legacyKeys = ["repo", "gitea", "forgejo", "toolchains", "provision_script"]
 
-    init(original: String) {
+    init(original: String, host: HostFacts) {
         self.original = original
+        self.host = host
         self.lines = original.components(separatedBy: "\n")
     }
 
@@ -65,16 +74,16 @@ private struct Migration {
         }
         var text = lines.joined(separator: "\n")
         var out = warnings
-        if let problem = Self.validationProblem(text) {
+        if let problem = Self.validationProblem(text, host: host) {
             out.append("the migrated config does not validate yet: \(problem)")
         }
         if !text.hasSuffix("\n") { text += "\n" }
         return ConfigMigration(yaml: text, changes: changes, warnings: out)
     }
 
-    private static func validationProblem(_ text: String) -> String? {
+    private static func validationProblem(_ text: String, host: HostFacts) -> String? {
         do {
-            _ = try ConfigLoader.parse(text)
+            _ = try ConfigLoader.parse(text, host: host)
             return nil
         } catch {
             return error.localizedDescription
@@ -160,6 +169,42 @@ private struct Migration {
         if let toolLines, let tool = block(of: "toolchains") {
             apply([(tool, toolLines.isEmpty ? nil : toolLines)])
         }
+        if let script = root["provision_script"] { migrateProvisionScript(script, tartExists: root["tart"] != nil) }
+    }
+
+    /// The top-level `provision_script` baked into every Tart image, macOS and Linux alike, so it moves to both
+    /// `tart.macos` and `tart.linux`.
+    private mutating func migrateProvisionScript(_ value: Any, tartExists: Bool) {
+        guard let range = block(of: "provision_script") else { return }
+        guard let path = value as? String, !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            if value is NSNull || (value as? String) != nil {
+                remove([range])
+                changes.append("provision_script: (empty) removed")
+            } else {
+                warnings.append("provision_script: is not a string; left in place for you to convert")
+            }
+            return
+        }
+        guard !tartExists else {
+            warnings.append(
+                "tart: already exists; left provision_script in place — move it to tart.macos.provision_script "
+                    + "and/or tart.linux.provision_script by hand")
+            return
+        }
+        let quoted = Self.quoted(path)
+        apply([
+            (
+                range,
+                [
+                    "tart:", "  macos:", "    provision_script: \(quoted)", "  linux:",
+                    "    provision_script: \(quoted)",
+                ]
+            )
+        ])
+        changes.append("provision_script: \(path) -> tart.macos.provision_script and tart.linux.provision_script")
+        warnings.append(
+            "provision_script now applies per guest OS: drop the tart: entry for an OS you have no Tart images of, "
+                + "and remove any `uname -s` branching the script did for the other one")
     }
 
     // MARK: Text surgery

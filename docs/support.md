@@ -30,7 +30,3 @@ teams.
 ## Just using kinhin?
 
 Add your project to [Who uses kinhin](used-by.md). It's free and takes one line.
-
-## More from Rabin Apps
-
-- [SupDesk](https://supdesk.app/en): the feedback and support console for solo founders, devs and small teams.

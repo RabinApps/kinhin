@@ -128,7 +128,8 @@ struct BenchmarkContext: Sendable {
     static func detail(of result: ShellResult) -> String {
         let excerpt = result.failureExcerpt
         guard result.stderr.isEmpty else { return excerpt }
-        let tail = result.stdout.split(whereSeparator: \.isNewline).suffix(8).joined(separator: "\n")
+        let tail = LogRedactor.maskedEnd(result.stdout).split(whereSeparator: \.isNewline).suffix(8).joined(
+            separator: "\n")
         return tail.isEmpty ? excerpt : String(tail.suffix(700))
     }
 

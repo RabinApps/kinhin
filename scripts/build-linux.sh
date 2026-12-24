@@ -7,6 +7,7 @@
 # machine's own architecture. Anywhere else it runs itself in that container through Docker, on a copy of the sources,
 # so the checkout is never written to. The Swift standard library is linked statically and the base image is the
 # oldest Ubuntu swift:6.3 is published for, so the binary needs only the system's glibc, libstdc++, libcurl and zlib.
+# SQLite is linked statically too; the build installs its headers and archive when the container lacks them.
 #
 # Version.swift must already name <version> (scripts/stamp-version.sh).
 #
@@ -59,13 +60,17 @@ if [[ "$(uname -s)" != "Linux" ]] || ! command -v swift >/dev/null 2>&1; then
         "${KINHIN_LINUX_IMAGE:-swift:6.3-jammy}" bash -ceu '
             mkdir -p /src /build
             cd /checkout
-            cp -R Package.swift Package.resolved Sources Tests Plugins scripts /src/
+            # firewall is what Sources/KinhinKit/Runtimes/GuestFirewall/firewall links to.
+            cp -R Package.swift Package.resolved Sources Tests Plugins firewall scripts /src/
+            dangling="$(find /src -xtype l)"
+            [ -z "$dangling" ] || { echo "FATAL: the copy lacks what these links point to: $dangling" >&2; exit 1; }
             KINHIN_LINUX_SCRATCH=/build /src/scripts/build-linux.sh --arch "$1" --out /out "$2"
         ' bash "$ARCH" "$VERSION"
     exit 0
 fi
 
 [[ "$ARCH" == "$(host_arch)" ]] || die "this container builds $(host_arch), not $ARCH"
+scripts/ci-install-swift.sh  # libsqlite3-dev
 scratch="${KINHIN_LINUX_SCRATCH:-.build}"
 build=(swift build --scratch-path "$scratch" -c release --product kinhin --static-swift-stdlib)
 "${build[@]}"
@@ -80,7 +85,7 @@ reported="$("$stage/kinhin" version)"
 [[ "$reported" == "kinhin $VERSION" ]] || die "the binary reports '$reported', expected 'kinhin $VERSION'"
 echo "==> shared libraries:"
 ldd "$stage/kinhin"
-if ldd "$stage/kinhin" | grep -qE 'not found|libswift|libFoundation'; then
+if ldd "$stage/kinhin" | grep -qE 'not found|libswift|libFoundation|libsqlite3'; then
     die "the binary needs libraries a plain system does not have"
 fi
 tar -czf "$OUT/$NAME" --owner=0 --group=0 -C "$stage" kinhin

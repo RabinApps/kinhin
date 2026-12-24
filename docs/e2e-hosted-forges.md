@@ -4,7 +4,7 @@ How to create the throwaway Buildkite, Azure DevOps and Bitbucket accounts the [
 
 [← Back to End-to-end testing](e2e-testing.md) · [Forge reference](forges/README.md) · [Beta 3 plan](plans/beta-3-plan.md)
 
-> **The fixtures have not run against the real services yet.** The first run of each lane is its acceptance test, so expect to fix the fixture as well as the setup. [What to check on the first run](#what-the-first-run-must-confirm) lists what is still unknown. The third-party screens below were written from the vendors' documentation and may be labelled differently by the time you open them.
+> **The Buildkite, Azure DevOps and Bitbucket fixtures have run against the real services, in part.** The first run of each lane is its acceptance test, so expect to fix the fixture as well as the setup. [What to check on the first run](#what-the-first-run-must-confirm) lists what is still unknown. The third-party screens below were written from the vendors' documentation and may be labelled differently by the time you open them.
 
 ## Before you start
 
@@ -102,7 +102,7 @@ gh secret set KINHIN_E2E_BUILDKITE_SCOPE --repo RabinApps/kinhin --body "ORG/CLU
 
 ### Notes
 
-- The pipeline names a placeholder repository (`https://github.com/RabinApps/kinhin.git`) and **skips the checkout**, so no source-control integration is needed. If the step does not accept `skip_checkout` on your agent version, set `KINHIN_E2E_BUILDKITE_REPO` to a repository the agents can clone.
+- The pipeline names a placeholder repository (`https://github.com/RabinApps/kinhin.git`) and **skips the checkout**, so no source-control integration is needed. If the agent clones it anyway (an older agent version), set `KINHIN_E2E_BUILDKITE_REPO` to a repository the agents can clone.
 - The job proves itself with `buildkite-agent meta-data set`, so the guest image needs nothing beyond the agent kinhin installs.
 
 ## Bitbucket Cloud
@@ -212,7 +212,7 @@ gh secret set KINHIN_E2E_AZURE_POOL --repo RabinApps/kinhin --body "POOL"
 ### Notes
 
 - Each job commits `/e2e/<name>-<nonce>.yml`, creates a pipeline in the `\kinhin-e2e` folder and starts a run. `stop()` cancels the runs, deletes the pipelines and removes the files.
-- **Empty-pool risk.** Azure may fail a job at once when no agent in the pool advertises its demands, so kinhin never sees demand to scale up from. The lane runs **without** a runner floor on purpose, to find out. If the first run fails that way, set `KINHIN_E2E_AZURE_FLOOR=1` (add it to the workflow's `env:` block) so the lane runs with `min_runners: 1`, and record the result in [forges/azuredevops.md](forges/azuredevops.md#before-full-support-still-to-verify-against-a-live-service).
+- **Empty pools fail jobs.** Azure fails a job at once when no agent in the pool could run it, so kinhin never sees demand to scale up from (confirmed 2026-12-18). So the lane adds an offline [placeholder agent](forges/azuredevops.md#empty-pools) with each job's demands before it starts the run (`addPlaceholder`, removed with the suite's other agents), as `AzureAgentCredentialTests` does; the pool needs no setup of its own. `KINHIN_E2E_AZURE_FLOOR=1` (add it to the workflow's `env:` block) runs the lane with `min_runners: 1` instead, but the pool is still briefly empty while an agent is replaced.
 
 ## Token expiry and rotation
 
@@ -251,15 +251,25 @@ These are the unknowns the fixtures were written around. Record each answer in [
 
 | Forge | Confirm |
 | ----- | ------- |
-| Buildkite | A build's JSON carries the `meta_data` the job set. `skip_checkout: true` is accepted. A job with `kinhin-runtime=docker` in its `agents:` reaches the docker pool. The `kinhin` queue is found. [More](forges/buildkite.md#before-support-to-verify-against-a-live-service) |
-| Bitbucket | A custom pipeline starts from the API against the main branch. The step log contains the `E2E-PROOF-` line. The runner's labels match the step's `runs-on`. A repository token can list runners. [More](forges/bitbucket.md#before-support-to-verify-against-a-live-service) |
-| Azure DevOps | An empty pool with a demanding job queues instead of failing. The pool needs no approval. `kinhin_docker` arrives as a capability demand. The run log contains the `E2E-PROOF-` line. [More](forges/azuredevops.md#before-full-support-still-to-verify-against-a-live-service) |
+| Buildkite | A build's JSON carries the `meta_data` the job set. `checkout: skip: true` makes the agent skip the clone (the old spelling `skip_checkout` is refused with a 422). Buildkite fills in `$NAME` before the job runs, so the fixture writes the script's own variables as `$$NAME`. A job with `kinhin-runtime=docker` in its `agents:` reaches the docker pool. The `kinhin` queue is found. [More](forges/buildkite.md#still-to-verify-against-a-live-service) |
+| Bitbucket | Confirmed on Docker and Apple container (2026-12-19): a custom pipeline starts from the API against the main branch, the step log contains the `E2E-PROOF-` line, the runner's labels match the step's `runs-on`, and a repository token can list runners. [Still open](forges/bitbucket.md#still-to-verify-against-a-live-service) |
+| Azure DevOps | The pool needs no approval. `kinhin_docker` arrives as a capability demand. The run log contains the `E2E-PROOF-` line. [More](forges/azuredevops.md#still-to-verify-against-a-live-service) |
 
-A forge is promoted only after its lane passes: see "Later, per forge" in the [beta 3 plan](plans/beta-3-plan.md#1-promote-buildkite-azure-pipelines-and-bitbucket-core).
+A forge is promoted only after its lane passes. Azure DevOps, Buildkite and Bitbucket are the exceptions: Azure DevOps was promoted on one end-to-end job ([what has been tested](forges/azuredevops.md#what-has-been-tested)), Buildkite on the lifecycle and telemetry tests on Apple container and Tart macOS and Linux VMs ([what has been tested](forges/buildkite.md#what-has-been-tested)). Bitbucket was promoted on the lifecycle, telemetry and replacement tests on Docker and Apple container ([what has been tested](forges/bitbucket.md#what-has-been-tested)). The rest of the three lanes has not run. See "Later, per forge" in the [beta 3 plan](plans/beta-3-plan.md#1-promote-buildkite-azure-pipelines-and-bitbucket-core).
 
 ## If a run leaves things behind
 
-Teardown is part of every test, but a hard-killed run can leave remnants. [`scripts/e2e-sweep.sh`](../scripts/e2e-sweep.sh) cleans the Mac; the services need a manual look:
+Teardown is part of every test. When a run is stopped or killed, [`scripts/e2e-sweep.sh`](../scripts/e2e-sweep.sh) removes what it left, on the Mac and on the service. `scripts/e2e.sh` calls it when it exits and before the next run. It needs the forge's `KINHIN_E2E_*` variables; without them it says what is left and keeps the record for the next sweep.
+
+Azure DevOps holds on to an agent for some minutes after its job was lost, so the sweep waits up to 6 minutes for it. Pressing Ctrl-C during that wait leaves it to the next run.
+
+If the record is gone, remove everything in the Azure DevOps test project and pool that carries the suite's names. Do not do this while a run is active on another machine:
+
+```bash
+scripts/e2e-sweep.sh --remote-all
+```
+
+To check by hand:
 
 | Forge | Look for |
 | ----- | -------- |

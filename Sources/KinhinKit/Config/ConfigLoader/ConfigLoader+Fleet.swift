@@ -7,6 +7,19 @@ extension ConfigLoader {
     static let tokenTTLRange = 60...3600
     /// Accepted `vm_boot_timeout` seconds: below 30 no VM can boot and join; above an hour a stuck boot holds a slot.
     static let vmBootTimeoutRange = 30...3600
+    /// Accepted `image_bake_timeout` seconds: below a minute no install finishes; above a day a stuck bake never ends.
+    static let imageBakeTimeoutRange: ClosedRange<TimeInterval> = 60...86_400
+
+    /// An `image_bake_timeout` (or `image prepare --timeout`) value: a duration such as `45m`, 1 minute to 1 day.
+    public static func parseImageBakeTimeout(_ raw: String) throws -> TimeInterval {
+        // An unreadable duration gets the same message as one out of range.
+        let parsed = try? TaskDuration.parse(raw)  // nil: reported below
+        guard let seconds = parsed, imageBakeTimeoutRange.contains(seconds) else {
+            throw ConfigError.invalid(
+                "image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"\(raw)\"")
+        }
+        return seconds
+    }
 
     static func parseLabels(_ provided: [String]?) throws -> [String] {
         guard let provided else { return KinhinConfig.default.labels }
@@ -48,18 +61,6 @@ extension ConfigLoader {
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
         cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
-        let strictRunners = partial.strictRunnersPerVM ?? defaults.strictRunnersPerVM
-        if !(1...8).contains(strictRunners) {
-            throw ConfigError.invalid(
-                "strict_runners_per_vm must be between 1 and 8, got \(strictRunners) (each runner shares the VM's CPU and RAM)"
-            )
-        }
-        cfg.strictRunnersPerVM = strictRunners
-        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: `runners_per_vm` plays no
-        // part, and the runners per VM are what `strict_runners_per_vm` says (1 unless the fleet opted in).
-        if cfg.isolation == .strict {
-            cfg.runnersPerVM = IsolationPolicy.make(.strict, explicit: true).maxRunnersPerVM ?? 1
-        }
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
         if let ttl = partial.tokenTTL {
@@ -87,9 +88,10 @@ extension ConfigLoader {
         }
     }
 
-    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
+    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`,
+    /// `image_bake_timeout`, `disk_gb`,
     /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
-    /// `provision_script`: everything about the Tart VM images, plus
+    /// `tart:`: everything about the Tart VM images, plus
     /// how a shared guest's
     /// runners are walled off from each other.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
@@ -134,6 +136,9 @@ extension ConfigLoader {
             }
             cfg.vmBootTimeout = boot
         }
+        if let timeout = partial.imageBakeTimeout {
+            cfg.imageBakeTimeout = try Self.parseImageBakeTimeout(timeout.text)
+        }
         if let disk = partial.diskGB {
             guard disk >= 0 else { throw ConfigError.invalid("disk_gb must be >= 0") }
             cfg.diskGB = disk
@@ -143,12 +148,12 @@ extension ConfigLoader {
         if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
         if let sandbox = partial.runnerSandbox { cfg.runnerSandbox = sandbox }
         if cfg.isolation == .strict { cfg.tartSoftnet = true }
-        if let provision = partial.provisionScript {
-            guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ConfigError.invalid(
-                    "provision_script must not be empty (remove the key or point it at a script file)")
-            }
-            cfg.provisionScript = provision
+        if let tart = partial.tart {
+            cfg.tart = KinhinConfig.TartConfig(
+                macOSProvisionScript: try Self.validatedProvisionScript(
+                    tart.macos?.provisionScript, key: KinhinConfig.TartConfig.key(for: .macOS)),
+                linuxProvisionScript: try Self.validatedProvisionScript(
+                    tart.linux?.provisionScript, key: KinhinConfig.TartConfig.key(for: .linux)))
         }
     }
 
@@ -243,42 +248,6 @@ extension ConfigLoader {
         return healing
     }
 
-    /// `eta:`: the datastore and estimator settings. Every key is optional;
-    /// defaults come from `EtaConfig.default`.
-    static func parseEta(_ partial: PartialConfig.PartialEta) throws -> KinhinConfig.EtaConfig {
-        var eta = KinhinConfig.EtaConfig.default
-        if let enabled = partial.enabled { eta.enabled = enabled }
-        if let days = partial.lookbackDays {
-            let range = 1...365
-            guard range.contains(days) else {
-                throw ConfigError.invalid(
-                    "eta.lookback_days must be between \(range.lowerBound) and \(range.upperBound), got \(days)")
-            }
-            eta.lookbackDays = days
-        }
-        if let max = partial.maxSamples {
-            let range = 10...10_000
-            guard range.contains(max) else {
-                throw ConfigError.invalid(
-                    "eta.max_samples must be between \(range.lowerBound) and \(range.upperBound), got \(max)")
-            }
-            eta.maxSamples = max
-        }
-        if let min = partial.minSamples {
-            let range = 1...500
-            guard range.contains(min) else {
-                throw ConfigError.invalid(
-                    "eta.min_samples must be between \(range.lowerBound) and \(range.upperBound), got \(min)")
-            }
-            eta.minSamples = min
-        }
-        if eta.maxSamples < eta.minSamples {
-            throw ConfigError.invalid(
-                "eta.max_samples (\(eta.maxSamples)) must be >= eta.min_samples (\(eta.minSamples))")
-        }
-        return eta
-    }
-
     /// `healing.ollama:`: the model is required; the host must be a URL, and
     /// one that is not this Mac must be https, so logs never cross the network
     /// in cleartext. The fast model, if any, must be a different model.
@@ -300,7 +269,8 @@ extension ConfigLoader {
                 throw ConfigError.invalid("healing.ollama.host must not contain a user name or password")
             case .cleartextRemote:
                 throw ConfigError.invalid(
-                    "healing.ollama.host must use https unless it is this Mac (localhost, 127.0.0.1 or ::1)")
+                    "healing.ollama.host must use https unless it is this \(HostPlatform.noun) (localhost, 127.0.0.1 or ::1)"
+                )
             case nil:
                 break
             }
@@ -335,6 +305,18 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
+        }
+        if partial.provisionScript != nil {
+            throw ConfigError.invalid(
+                "provision_script is gone: each Tart guest OS has its own script now, "
+                    + "tart: {macos: {provision_script: ...}, linux: {provision_script: ...}}, and an images: entry "
+                    + "can set its own provision_script. \(ConfigMigrator.hint)")
+        }
+        // Only development builds before v0.0.1-beta-10 had it.
+        if partial.strictRunnersPerVM != nil {
+            throw ConfigError.invalid(
+                "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. "
+                    + "Remove it and set runners_per_vm: N")
         }
     }
 }

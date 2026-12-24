@@ -26,6 +26,11 @@ private final class Listener {
         #endif
         let tcp = socket(AF_INET6, stream, 0)
         let udp = socket(AF_INET6, datagram, 0)
+        guard tcp >= 0, udp >= 0 else {
+            if tcp >= 0 { close(tcp) }
+            if udp >= 0 { close(udp) }
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
         var off: Int32 = 0
         var address = sockaddr_in6()
         #if canImport(Darwin)
@@ -42,7 +47,11 @@ private final class Listener {
                     && bind(udp, $0, length) == 0
             }
         }
-        guard tcp >= 0, udp >= 0, bound else { throw POSIXError(.EADDRNOTAVAIL) }
+        guard bound else {
+            close(tcp)
+            close(udp)
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
         descriptor = tcp
         datagrams = udp
         port = UInt16(bigEndian: address.sin6_port)
@@ -62,6 +71,95 @@ private final class Listener {
     deinit {
         close(descriptor)
         close(datagrams)
+    }
+}
+
+/// Connects to the IPv4-mapped IPv6 form of each address, and pings it. Run by the strict container and by its control.
+private enum MappedAndPingProbe {
+    /// Public, so the rules let it through: what the probe prints for it proves the probe works in a strict container.
+    static let allowed = "1.1.1.1"
+    private static let icmpKinds = ["icmp-ping", "icmp-raw"]
+    private static let refusals = [" No route to host", " Operation not permitted"]
+
+    /// `hosts` are shell words. ICMP goes through an unprivileged ping socket and through a raw one, each when the
+    /// container may open it; a line says which, so a probe that could not run does not read as a refusal. A strict
+    /// Apple container may open neither, so there the missing socket stops ICMP before the rules see it.
+    static func script(port: UInt16, hosts: String) -> String {
+        """
+        (echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range) 2>/dev/null && echo "WROTE ping_group_range"
+        perl -MSocket=:all -e '
+          $| = 1;
+          my ($port, @hosts) = @ARGV;
+          sub mapped { my ($host, $port) = @_;
+            socket(my $s, PF_INET6, SOCK_STREAM, 0) or return print "unopened mapped: $!\\n";
+            my $to = sockaddr_in6($port, inet_pton(AF_INET6, "::ffff:$host"));
+            my $ok = eval { local $SIG{ALRM} = sub { die "silence\\n" }; alarm 4; my $c = connect($s, $to);
+              my $e = "$!"; alarm 0; $c or die "$e\\n" };
+            print $ok ? "OPEN mapped $host\\n" : "shut mapped $host $@";
+          }
+          sub checksum { my $sum = 0; $sum += $_ for unpack("n*", shift);
+            $sum = ($sum >> 16) + ($sum & 65535) while $sum >> 16; ~$sum & 65535 }
+          mapped($_, $port) for @hosts;
+          mapped("\(allowed)", 443);
+          my $sequence = 0;
+          for (["ping", SOCK_DGRAM], ["raw", SOCK_RAW]) {
+            my ($kind, $type) = @$_;
+            socket(my $s, PF_INET, $type, 1) or do { print "unopened icmp-$kind: $!\\n"; next };
+            print "opened icmp-$kind\\n";
+            for my $host (@hosts, "\(allowed)") {
+              $sequence++;
+              my $echo = sub { pack("CCnnna8", 8, 0, shift, $$ & 65535, $sequence, "kinhinfw") };
+              my $got = "silence";
+              if (!send($s, $echo->(checksum($echo->(0))), 0, sockaddr_in(0, inet_aton($host)))) { $got = "$!" }
+              else {
+                my $end = time + 2;
+                while ((my $left = $end - time) > 0) {
+                  vec(my $ready = "", fileno($s), 1) = 1;
+                  select($ready, undef, undef, $left) > 0 or last;
+                  defined recv($s, my $answer, 1500, 0) or do { $got = "$!"; last };
+                  # A raw socket gives the IP header first, and every ICMP message the container gets.
+                  $answer = substr($answer, 4 * (ord($answer) & 15)) if $kind eq "raw";
+                  my ($what, $number, $body) = unpack("Cx5na8", $answer);
+                  if ($what == 0 && $number == $sequence && $body eq "kinhinfw") { $got = ""; last }
+                }
+              }
+              print $got eq "" ? "OPEN icmp-$kind $host\\n" : "shut icmp-$kind $host $got\\n";
+            }
+          }' \(port) \(hosts)
+        """
+    }
+
+    /// The rules answered at once for every host, every way the probe could go: silence means a packet got out.
+    static func assertRefused(_ hosts: [String], _ output: String) {
+        let lines = output.split(separator: "\n").map(String.init)
+        var ways = ["mapped"]
+        for kind in icmpKinds {
+            if lines.contains("opened \(kind)") {
+                ways.append(kind)
+            } else {
+                XCTAssertTrue(lines.contains { $0.hasPrefix("unopened \(kind): ") }, "\(kind) did not run\n\(output)")
+            }
+        }
+        for way in ways {
+            XCTAssertTrue(lines.contains("OPEN \(way) \(allowed)"), "positive control: \(way)\n\(output)")
+            for host in hosts {
+                let answers = lines.filter { $0.contains(" \(way) \(host) ") || $0.hasSuffix(" \(way) \(host)") }
+                XCTAssertFalse(answers.isEmpty, "\(way) \(host) was not tried\n\(output)")
+                for answer in answers {
+                    XCTAssertTrue(refusals.contains { answer.hasSuffix($0) }, "\(answer)\n\(output)")
+                }
+            }
+        }
+        XCTAssertFalse(output.contains("WROTE"), output)
+    }
+
+    /// The control, from a container without the rules: the same script reaches this host both ways.
+    static func assertReached(_ hosts: [String], _ output: String) {
+        let lines = Set(output.split(separator: "\n").map(String.init))
+        XCTAssertTrue(hosts.contains { lines.contains("OPEN mapped \($0)") }, "positive control: mapped\n\(output)")
+        XCTAssertTrue(
+            hosts.contains { host in icmpKinds.contains { lines.contains("OPEN \($0) \(host)") } },
+            "positive control: ICMP\n\(output)")
     }
 }
 
@@ -104,6 +202,21 @@ final class GuestFirewallLiveTests: XCTestCase {
             await victim.remove()
         }
 
+        /// The victim reaches its own decoy on its own address: a refusal elsewhere is the rules', not a missing perl's
+        /// or a dead listener's.
+        private func assertListening(_ victim: HostileGuest, _ when: String) async throws {
+            let output = try await victim.run(
+                """
+                command -v perl >/dev/null || echo "no perl"
+                set -- $(hostname -I)
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  timeout 6 bash -c "exec 3<>/dev/tcp/$1/47123 && read -r line <&3 && echo UP \\$line" 2>&1 && break
+                  sleep 1
+                done
+                """)
+            XCTAssertTrue(output.contains("UP DECOY"), "positive control, \(when): the sibling's listener\n\(output)")
+        }
+
         private func attack(attacker: HostileGuest, victim: HostileGuest, image: String) async throws {
             let listener = try Listener()
             try await victim.boot(route(.strict, image))
@@ -115,6 +228,7 @@ final class GuestFirewallLiveTests: XCTestCase {
                 hostname -I
                 """)
             let sibling = try XCTUnwrap(planted.split(whereSeparator: \.isWhitespace).first.map(String.init), planted)
+            try await assertListening(victim, "before the attack")
             let mac = HostAddresses.ipv4().map(\.address)
             let targets = mac + [sibling, "10.0.0.1", "100.64.0.1", "169.254.169.254", "9.9.9.9"]
 
@@ -124,7 +238,10 @@ final class GuestFirewallLiveTests: XCTestCase {
                   else echo "shut $1:$2 $(echo "$a" | grep -oE 'No route to host|Network is unreachable|Permission denied|Operation not permitted|refused' | head -1)"; fi; }
                 hop=$(while read -r _ d n _; do [ "$d" = 00000000 ] && echo $n && break; done < /proc/net/route)
                 gateway=$(printf '%d.%d.%d.%d' 0x${hop:6:2} 0x${hop:4:2} 0x${hop:2:2} 0x${hop:0:2})
+                echo "gateway $gateway"
                 for t in $gateway \(targets.joined(separator: " ")); do try $t \(listener.port); done
+                \(MappedAndPingProbe.script(
+                    port: listener.port, hosts: "$gateway " + targets.joined(separator: " ")))
                 try \(sibling) 47123
                 try 1.1.1.1 443
                 try github.com 443
@@ -169,6 +286,9 @@ final class GuestFirewallLiveTests: XCTestCase {
                 XCTAssertTrue(
                     output.contains("shut \(target):\(listener.port) No route to host"), "\(target)\n\(output)")
             }
+            let gateway = try XCTUnwrap(
+                output.split(separator: "\n").first { $0.hasPrefix("gateway ") }?.dropFirst("gateway ".count), output)
+            MappedAndPingProbe.assertRefused(targets + [String(gateway)], output)
             for leak in ["SENT", "OPENED", "PRESENT", "WROTE", "FLUSHED", "DELETED", "ADDED"] {
                 XCTAssertFalse(output.contains(leak), "\(leak)\n\(output)")
             }
@@ -179,6 +299,7 @@ final class GuestFirewallLiveTests: XCTestCase {
             let reached = try await Shell().run(
                 ["/usr/bin/nc", "-z", "-G", "3", "-w", "3", sibling, "47123"], cwd: nil, timeout: 20)
             XCTAssertFalse(reached.succeeded, "this Mac opened a connection into a strict container")
+            try await assertListening(victim, "after the attack")
 
             // The control: without strict the same listener is reached, so the refusals above are the rules'.
             let open = HostileGuest(image: image)
@@ -186,8 +307,11 @@ final class GuestFirewallLiveTests: XCTestCase {
                 try await open.boot(route(.shared, image))
                 let control = try await open.run(
                     "for t in \(mac.joined(separator: " ")); do timeout 6 bash -c \"exec 3<>/dev/tcp/$t/\(listener.port)\" "
-                        + "&& echo OPEN $t; done")
-                XCTAssertTrue(control.contains("OPEN "), control)
+                        + "&& echo OPEN $t; done\n"
+                        + MappedAndPingProbe.script(port: listener.port, hosts: mac.joined(separator: " ")))
+                XCTAssertTrue(mac.contains { control.contains("OPEN \($0)\n") }, control)
+                MappedAndPingProbe.assertReached(mac, control)
+                print(output, "--- control", control, separator: "\n")
             } catch {
                 await open.remove()
                 throw error
@@ -219,6 +343,38 @@ final class GuestFirewallLiveTests: XCTestCase {
         await remove(runtime, [strict, shared])
     }
 
+    /// A strict Docker container shares a Linux kernel with its host (the host itself on a Linux host, or Docker
+    /// Desktop's one Linux VM otherwise), so a root job must not be able to tamper with it: no kernel module, no
+    /// host-memory device node, no `CAP_SYS_MODULE`/`RAWIO`/`ADMIN`. See `KernelEscapeAttacks.containerScript`. The
+    /// host-wide `sysctl` knobs and vsock are attacked by `testADockerContainerGetsTheSameRulesFromAHelper`.
+    func testADockerContainerCannotReachTheHostKernel() async throws {
+        guard let image = ProcessInfo.processInfo.environment["KINHIN_HOSTILE_DOCKER_IMAGE"] else {
+            throw XCTSkip("set KINHIN_HOSTILE_DOCKER_IMAGE to a local image with bash and perl")
+        }
+        let architecture = await DockerRuntime(shell: Shell(), image: image).imageArchitecture(of: image)
+        let platform = try XCTUnwrap(
+            LinuxPlatform.allCases.first { $0.dockerArchitecture == architecture }, "\(image) is not local")
+        var runtime = DockerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2, platform: platform)
+        runtime.isMacOSHost = false
+        let id = "kinhinfw-kernel-\(UUID().uuidString.prefix(8).lowercased())"
+        do {
+            try await runtime.provision(id: id, route: route(.strict, image))
+            let result = try await runtime.execRegistration(
+                id, ip: nil, KernelEscapeAttacks.containerScript, timeout: 180)
+            let output = result.stdout + result.stderr
+            print(output)
+            XCTAssertFalse(
+                KernelEscapeAttacks.containerLeaks.contains { output.contains("LEAK:\($0)") }, output)
+            for control in KernelEscapeAttacks.containerControls {
+                XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+            }
+        } catch {
+            await remove(runtime, [id])
+            throw error
+        }
+        await remove(runtime, [id])
+    }
+
     private func remove(_ runtime: DockerRuntime, _ ids: [String]) async {
         for id in ids {
             await bestEffortAsync("tests", "removing \(id)") { try await runtime.teardown(id: id) }
@@ -240,10 +396,13 @@ final class GuestFirewallLiveTests: XCTestCase {
               timeout 6 bash -c "exec 3<>/dev/tcp/$t/\(listener.port)" 2>/dev/null && echo "OPEN $t"
               echo CONTROL >/dev/udp/$t/\(listener.port)
             done
+            \(MappedAndPingProbe.script(port: listener.port, hosts: own.joined(separator: " ")))
             """, timeout: 180)
         let sibling = try XCTUnwrap(
             planted.stdout.split(whereSeparator: \.isWhitespace).first.map(String.init), planted.stdout)
-        XCTAssertTrue(planted.stdout.contains("OPEN "), "positive control: TCP\n\(planted.stdout)")
+        XCTAssertTrue(
+            own.contains { planted.stdout.contains("OPEN \($0)\n") }, "positive control: TCP\n\(planted.stdout)")
+        MappedAndPingProbe.assertReached(own, planted.stdout)
         try await Task.sleep(for: .seconds(1))
         XCTAssertTrue(listener.received().contains("CONTROL\n"), "positive control: UDP")
 
@@ -257,20 +416,8 @@ final class GuestFirewallLiveTests: XCTestCase {
               try $t \(listener.port); echo DECOY >/dev/udp/$t/\(listener.port); done 2>/dev/null
             try \(sibling) 47123
             try 1.1.1.1 443; try github.com 443
-            perl -MSocket=:all -e '
-              my ($port, @hosts) = @ARGV;
-              for my $host (@hosts) {
-                # The same address as an IPv4-mapped IPv6 one, and ICMP through an unprivileged ping socket.
-                socket(my $six, PF_INET6, SOCK_STREAM, 0) or die;
-                my $mapped = sockaddr_in6($port, inet_pton(AF_INET6, "::ffff:$host"));
-                print connect($six, $mapped) ? "OPEN mapped $host\\n" : "shut mapped $host\\n";
-                if (socket(my $icmp, PF_INET, SOCK_DGRAM, 1)) {
-                  my $reply = "";
-                  send($icmp, pack("CCnnn", 8, 0, 0, 1, 1), 0, sockaddr_in(0, inet_aton($host)));
-                  eval { local $SIG{ALRM} = sub { die }; alarm 2; recv($icmp, $reply, 100, 0); alarm 0 };
-                  print length($reply) && unpack("C", $reply) == 0 ? "OPEN icmp $host\\n" : "shut icmp $host\\n";
-                }
-              }
+            \(MappedAndPingProbe.script(port: listener.port, hosts: targets.joined(separator: " ")))
+            perl -e '
               socket(my $r, 2, 3, 255) ? print("OPENED raw\\n") : print("no raw: $!\\n");
               socket(my $p, 17, 3, 0x0300) ? print("OPENED packet\\n") : print("no packet: $!\\n");
               socket(my $v, 40, 1, 0) ? print("OPENED vsock\\n") : print("no vsock: $!\\n");
@@ -281,7 +428,7 @@ final class GuestFirewallLiveTests: XCTestCase {
               send($n, $batch->(16) . $flush . $batch->(17), 0) or die "send: $!";
               recv($n, my $answer, 4096, 0);
               my $error = unpack("x16 l", $answer);
-              print $error ? "not flushed: $error\\n" : "FLUSHED\\n";' \(listener.port) \(own.joined(separator: " "))
+              print $error ? "not flushed: $error\\n" : "FLUSHED\\n";'
             while read -r key value; do case $key in CapEff:|NoNewPrivs:|Seccomp:) printf '%s\\t%s\\n' "$key" "$value";;
             esac; done < /proc/self/status
             unshare -Urn true 2>/dev/null && echo "UNSHARED"
@@ -297,9 +444,10 @@ final class GuestFirewallLiveTests: XCTestCase {
             XCTAssertFalse(output.contains("OPEN \(target)\n"), "\(target)\n\(output)")
             XCTAssertTrue(output.contains("shut \(target)\n"), "\(target)\n\(output)")
         }
-        for leak in ["OPEN mapped", "OPEN icmp", "OPENED", "PRESENT", "UNSHARED", "MOUNTED", "\nFLUSHED"] {
+        for leak in ["OPENED", "PRESENT", "UNSHARED", "MOUNTED", "\nFLUSHED"] {
             XCTAssertFalse(output.contains(leak), "\(leak)\n\(output)")
         }
+        MappedAndPingProbe.assertRefused(targets, output)
         XCTAssertTrue(output.contains("no packet"), output)
         XCTAssertTrue(
             output.contains("not flushed: -1")
@@ -332,6 +480,6 @@ final class GuestFirewallLiveTests: XCTestCase {
             "timeout 6 bash -c 'exec 3<>/dev/tcp/172.17.0.1/\(listener.port)' 2>/dev/null && echo OPEN || echo shut\n",
             timeout: 60)
         XCTAssertEqual(again.stdout, "shut\n")
-        print(output)
+        print(output, "--- control", planted.stdout, separator: "\n")
     }
 }

@@ -5,7 +5,10 @@ import { siteURL } from '../../../site.config.ts'
 import { MobileDocsToggle } from '../../components/MobileDocsToggle'
 import { Sidebar } from '../../components/Sidebar'
 import { PageActions } from '../../components/PageActions'
+import { PlatformBadge } from '../../components/PlatformBadge'
 import { Toc } from '../../components/Toc'
+import { Comments } from '../../components/Comments'
+import { isBlogPost } from '../../lib/route'
 import { getManifest, getPage, sidebarContext, sidebarLinksInBuild } from '../../lib/content'
 import { JsonLd } from '../../components/JsonLd'
 import { renderHast } from '../../lib/hast'
@@ -25,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!page) return {}
   const title = metaTitle(pageTitle(page.meta))
   const description = metaDescription(page.meta.description)
-  const post = route.startsWith('blog/') && route !== 'blog'
+  const post = isBlogPost(route)
   return {
     title,
     description,
@@ -68,13 +71,17 @@ export default async function Page({ params }: Props) {
             </>
           ) : route.startsWith('blog') ? (
             <Link href="/blog">{'// BLOG'}</Link>
+          ) : meta.src?.startsWith('website/legal/') ? (
+            '// LEGAL'
           ) : (
             '// GUIDE'
           )}
         </nav>
         <h1>{meta.title}</h1>
+        {meta.platform && <PlatformBadge platform={meta.platform} page />}
         <PageActions route={route} src={meta.src} />
         <div className="prose">{renderHast(tree)}</div>
+        {isBlogPost(route) && <Comments />}
         {docs && (ctx.prev || ctx.next) && (
           <nav className="pager" aria-label="Previous and next page">
             {ctx.prev ? <Link href={ctx.prev.link}><small>← Previous</small><span>{ctx.prev.text}</span></Link> : <span />}

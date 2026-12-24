@@ -106,7 +106,7 @@ final class ImageUpdateCheckerTests: XCTestCase {
                 scope: "acme"
             labels: [self-hosted, arm64]
             \(yaml)
-            """)
+            """, host: .macOS())
     }
 
     func testTheDefaultBaseImageIsACandidateUnderTheDefaultMode() throws {

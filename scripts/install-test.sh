@@ -249,6 +249,31 @@ unset SCRIPT
 check "truncated: unchanged" unchanged
 check "no staging or temp files left" test -z "$(ls -A "$T/tmp")"
 
+# --- The Docker hint: a line of text on Linux, and never an install ----------
+rm -rf "$DATA" "$BIN/kinhin"
+mkdir -p "$T/no-docker" "$T/has-docker"
+for tool in sudo apt-get usermod; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s/privileged"\n' "$tool" "$T" > "$T/stubs/$tool"
+    chmod +x "$T/stubs/$tool"
+done
+printf '#!/bin/sh\necho "docker $*" >> "%s/privileged"\n' "$T" > "$T/has-docker/docker"
+chmod +x "$T/has-docker/docker"
+# The system tools without `docker`, which a CI machine may have.
+for file in /usr/sbin/* /sbin/* /usr/bin/* /bin/*; do
+    [[ "$(basename "$file")" == docker ]] || ln -sf "$file" "$T/no-docker/"
+done
+succeeds "first install without Docker" run PATH="$T/stubs:$T/no-docker" -- --cli-only v1.0.0
+if [[ "$OS" == Linux ]]; then
+    check "no Docker: hint shown" grep -q 'kinhin setup repair docker' "$T/log"
+    rm -rf "$DATA" "$BIN/kinhin"
+    succeeds "first install with Docker" run PATH="$T/stubs:$T/has-docker:$T/no-docker" -- --cli-only v1.0.0
+    check "Docker present: no hint" test "$(grep -ci docker "$T/log")" = 0
+else
+    check "macOS: Docker not mentioned" test "$(grep -ci docker "$T/log")" = 0
+fi
+check "installer ran nothing privileged" test ! -e "$T/privileged"
+rm "$T/stubs/sudo" "$T/stubs/apt-get" "$T/stubs/usermod"
+
 # --- Uninstall --------------------------------------------------------------
 if [[ "$OS" == Linux ]]; then
     unit="$T/home/.config/systemd/user/kinhin.service"

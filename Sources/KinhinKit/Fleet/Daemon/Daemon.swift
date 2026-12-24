@@ -103,9 +103,9 @@ public enum Daemon {
         guard let enginePAT else {
             let message =
                 cfg.githubEnabled
-                ? "no GitHub token in Keychain — run `kinhin auth` first"
+                ? "no GitHub token in \(KeychainTokenStore.storeName) — run `kinhin auth` first"
                 : !cfg.accounts.isEmpty
-                    ? "no account has a token in Keychain — run `kinhin auth list`, then `kinhin auth set --account NAME`"
+                    ? "no account has a token in \(KeychainTokenStore.storeName) — run `kinhin auth list`, then `kinhin auth set --account NAME`"
                     : "no forge ready — add an account under `accounts:` in the config, and store its token (`kinhin auth set --account NAME`)"
             Log.error("daemon", message)
             throw DaemonError.missingToken

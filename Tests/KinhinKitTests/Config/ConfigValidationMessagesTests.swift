@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Validation errors name the YAML key the user wrote (never a Swift property),
 /// carry the real failure reason, and reject out-of-range values.
@@ -14,7 +15,7 @@ final class ConfigValidationMessagesTests: XCTestCase {
 
     private func invalidMessage(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
             XCTFail("expected a ConfigError", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -34,8 +35,8 @@ final class ConfigValidationMessagesTests: XCTestCase {
     }
 
     func testWarmPoolParsesAndDefaultsToOff() throws {
-        XCTAssertEqual(try ConfigLoader.parse(Self.account).warmPool, 0)
-        let cfg = try ConfigLoader.parse("\(Self.account)\nwarm_pool: 1\nwarm_max_age_minutes: 30\n")
+        XCTAssertEqual(try ConfigLoader.parse(Self.account, host: .macOS()).warmPool, 0)
+        let cfg = try ConfigLoader.parse("\(Self.account)\nwarm_pool: 1\nwarm_max_age_minutes: 30\n", host: .macOS())
         XCTAssertEqual(cfg.warmPool, 1)
         XCTAssertEqual(cfg.warmMaxAgeMinutes, 30)
     }
@@ -47,9 +48,15 @@ final class ConfigValidationMessagesTests: XCTestCase {
     }
 
     func testImageWarmPoolParsesAndIsBoundedByMaxRunners() throws {
-        let cfg = try ConfigLoader.parse("\(Self.account)\nimages:\n  - name: xcode\n    warm_pool: 1\n")
+        let cfg = try ConfigLoader.parse(
+            "\(Self.account)\nimages:\n  - name: xcode\n    warm_pool: 1\n",
+            host: .macOS())
         XCTAssertEqual(cfg.images.first?.warmPool, 1)
-        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\nimages:\n  - name: xcode\n").images.first?.warmPool, 0)
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                "\(Self.account)\nimages:\n  - name: xcode\n",
+                host: .macOS()
+            ).images.first?.warmPool, 0)
         let perImage = invalidMessage("\(Self.account)\nmax_runners: 2\nimages:\n  - name: xcode\n    warm_pool: 3\n")
         XCTAssertTrue(perImage.contains("images: xcode warm_pool"), perImage)
         let total = invalidMessage(
@@ -111,8 +118,30 @@ final class ConfigValidationMessagesTests: XCTestCase {
             let why = invalidMessage("\(Self.account)\nvm_boot_timeout: \(bad)\n")
             XCTAssertTrue(why.contains("vm_boot_timeout"), why)
         }
-        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\nvm_boot_timeout: 30\n").vmBootTimeout, 30)
-        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\nvm_boot_timeout: 3600\n").vmBootTimeout, 3600)
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                "\(Self.account)\nvm_boot_timeout: 30\n",
+                host: .macOS()
+            ).vmBootTimeout, 30)
+        XCTAssertEqual(
+            try ConfigLoader.parse(
+                "\(Self.account)\nvm_boot_timeout: 3600\n",
+                host: .macOS()
+            ).vmBootTimeout, 3600)
+    }
+
+    func testImageBakeTimeoutIsAnOptionalDurationWithARange() throws {
+        XCTAssertNil(try ConfigLoader.parse(Self.account, host: .macOS()).imageBakeTimeout)
+        for bad in ["0", "59s", "25h", "-5", "soon", "\"\""] {
+            let why = invalidMessage("\(Self.account)\nimage_bake_timeout: \(bad)\n")
+            XCTAssertTrue(why.contains("image_bake_timeout must be a duration"), why)
+        }
+        for (raw, seconds) in [("60", 60.0), ("45m", 2700), ("1d", 86_400)] {
+            XCTAssertEqual(
+                try ConfigLoader.parse("\(Self.account)\nimage_bake_timeout: \(raw)\n", host: .macOS())
+                    .imageBakeTimeout,
+                seconds)
+        }
     }
 
     func testTokenTTLIsRangeChecked() throws {
@@ -120,14 +149,14 @@ final class ConfigValidationMessagesTests: XCTestCase {
             let why = invalidMessage("\(Self.account)\ntoken_ttl: \(bad)\n")
             XCTAssertTrue(why.contains("token_ttl"), why)
         }
-        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\ntoken_ttl: 60\n").tokenTTL, 60)
-        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\ntoken_ttl: 3600\n").tokenTTL, 3600)
+        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\ntoken_ttl: 60\n", host: .macOS()).tokenTTL, 60)
+        XCTAssertEqual(try ConfigLoader.parse("\(Self.account)\ntoken_ttl: 3600\n", host: .macOS()).tokenTTL, 3600)
     }
 
     // MARK: - Defaults have one source
 
     func testOmittedKeysTakeTheDefaultConfigValues() throws {
-        let cfg = try ConfigLoader.parse(Self.account)
+        let cfg = try ConfigLoader.parse(Self.account, host: .macOS())
         let d = KinhinConfig.default
         XCTAssertEqual(cfg.minRunners, d.minRunners)
         XCTAssertEqual(cfg.maxRunners, d.maxRunners)
@@ -142,14 +171,14 @@ final class ConfigValidationMessagesTests: XCTestCase {
 
     func testTemplateAgreesWithTheDefaults() throws {
         // The starter template spells out max_runners; it must match what omitting it gives.
-        let template = try ConfigLoader.parse(ConfigLoader.template())
+        let template = try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS())
         XCTAssertEqual(template.maxRunners, KinhinConfig.default.maxRunners)
         XCTAssertEqual(template.minRunners, KinhinConfig.default.minRunners)
     }
 
     func testContainerAndDockerDefaultsComeFromTheirTypes() throws {
         let cfg = try ConfigLoader.parse(
-            "\(Self.account)\ncontainer:\n  image: ubuntu-runner\ndocker:\n  image: ubuntu-runner\n")
+            "\(Self.account)\ncontainer:\n  image: ubuntu-runner\ndocker:\n  image: ubuntu-runner\n", host: .macOS())
         XCTAssertEqual(cfg.container, KinhinConfig.ContainerConfig(image: "ubuntu-runner"))
         XCTAssertEqual(cfg.docker, KinhinConfig.DockerForgeConfig(image: "ubuntu-runner"))
     }
@@ -161,7 +190,7 @@ final class ConfigValidationMessagesTests: XCTestCase {
             var yaml =
                 "\(Self.account)\ncontainer:\n  image: img\ndocker:\n  image: img\nruntimes:\n  default: \(id.rawValue)\n"
             yaml += "  budget:\n    \(id.rawValue): 0.5\n"
-            XCTAssertNoThrow(try ConfigLoader.parse(yaml), "\(id) must be accepted")
+            XCTAssertNoThrow(try ConfigLoader.parse(yaml, host: .macOS()), "\(id) must be accepted")
         }
     }
 

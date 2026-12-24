@@ -53,6 +53,7 @@ final class FakeShell: ShellRunning, Sendable {
 
     private struct State: Sendable {
         var recorded: [[String]] = []
+        var timeouts: [TimeInterval] = []
         var responses: [ShellResult] = []
         var scriptedResponses: [ScriptedResponse] = []
         var defaultResult = ShellResult(exitCode: 0, stdout: "", stderr: "")
@@ -109,9 +110,15 @@ final class FakeShell: ShellRunning, Sendable {
         state.withLock { $0.recorded }
     }
 
+    /// The timeout of every call, in the order of `calls`.
+    var timeouts: [TimeInterval] {
+        state.withLock { $0.timeouts }
+    }
+
     func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         let answer = state.withLock { state -> Answer? in
             state.recorded.append(argv)
+            state.timeouts.append(timeout)
             if state.throwOnRun { return .launchFailed("injected") }
             if let failAll = state.failAll {
                 return .result(ShellResult(exitCode: 1, stdout: "", stderr: failAll))

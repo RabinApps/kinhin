@@ -618,22 +618,23 @@ final class FleetEngineTests: XCTestCase {
 
     func testScaleSetJitBootstrapUsesJitConfigWithoutSharedTokenFlags() {
         let script = RunnerBootstrap.jitRegistrationScript(encodedJitConfig: "secret'$(bad)", name: "vm")
-        XCTAssertTrue(script.contains("--jitconfig 'secret'\\''$(bad)'"))
+        XCTAssertTrue(script.contains("printf '%s' 'secret'\\''$(bad)' > .kinhin-jitconfig"), script)
+        XCTAssertFalse(script.contains("--jitconfig"), "the JIT config must not be passed as an argument")
         XCTAssertFalse(script.contains("--token"))
         XCTAssertFalse(script.contains("--labels"))
         XCTAssertFalse(script.contains("--url"))
     }
 
-    /// JIT runners start through `run.sh --jitconfig` (config.sh has no such option),
-    /// keep their output, and fail registration at once if the runner dies.
+    /// JIT runners start through `run.sh` (config.sh has no JIT option), with the config in
+    /// `ACTIONS_RUNNER_INPUT_JITCONFIG`, keep their output, and fail registration at once if the runner dies.
     func testJitBootstrapStartsRunShAndChecksTheRunnerStayedUp() {
         for script in [
             RunnerBootstrap.jitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
             RunnerBootstrap.linuxJitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
         ] {
-            XCTAssertTrue(script.contains("./run.sh --jitconfig 'abc'"), script)
+            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote(RunnerBootstrap.jitConfigFileRunBody)), script)
             XCTAssertFalse(script.contains("./config.sh --"), "JIT runners are already registered by the API")
-            XCTAssertTrue(script.contains("> run.log 2>&1 &"), "the runner's output must be kept for diagnosis")
+            XCTAssertTrue(script.contains("exec ./run.sh > run.log 2>&1"), "the runner's output must be kept")
             XCTAssertTrue(script.contains("kill -0 \"$runner_pid\""), script)
             XCTAssertTrue(script.contains("tail -n 20 run.log"), script)
         }

@@ -3,6 +3,12 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// The user provision script on the Linux bakes: Docker runs it in the scratch container after the agents and
 /// toolchains, Apple container adds it as a last `RUN` layer. Both validate it before any slow work, and a failure
 /// leaves the previous image intact.
@@ -184,7 +190,9 @@ final class LinuxProvisionScriptTests: XCTestCase {
         let stdin = Pipe()
         process.standardInput = stdin
         try process.runWithClearSignalMask()
-        stdin.fileHandleForWriting.write(Data(wrapper.utf8))
+        // A bash that exits before reading gives EPIPE; the test then checks its status and cleanup, not the write.
+        _ = signal(SIGPIPE, SIG_IGN)
+        try? stdin.fileHandleForWriting.write(contentsOf: Data(wrapper.utf8))
         try stdin.fileHandleForWriting.close()
         process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
@@ -200,15 +208,20 @@ final class LinuxProvisionScriptTests: XCTestCase {
               - name: github
                 forge: github
                 scope: "acme/widgets"
-            provision_script: "~/mac.sh"
+            tart:
+              macos:
+                provision_script: "~/mac.sh"
+              linux:
+                provision_script: "~/linux-vm.sh"
             container:
               image: kinhin-ci-linux
               provision_script: "~/container.sh"
             docker:
               image: kinhin-ci-docker
               provision_script: "~/docker.sh"
-            """)
-        XCTAssertEqual(cfg.provisionScript, "~/mac.sh")
+            """, host: .macOS())
+        XCTAssertEqual(cfg.tart.macOSProvisionScript, "~/mac.sh")
+        XCTAssertEqual(cfg.tart.linuxProvisionScript, "~/linux-vm.sh")
         XCTAssertEqual(cfg.container?.provisionScript, "~/container.sh")
         XCTAssertEqual(cfg.docker?.provisionScript, "~/docker.sh")
     }
@@ -224,28 +237,36 @@ final class LinuxProvisionScriptTests: XCTestCase {
                 docker:
                   image: kinhin-ci-docker
                   provision_script: "  "
-                """))
+                """, host: .macOS()))
     }
 
     // MARK: - ImageBuildService wiring
 
-    func testTheLinuxBakesUseTheirOwnKeyNeverTheTopLevelMacScript() {
-        var cfg = KinhinConfig.default
-        cfg.provisionScript = "/tmp/mac-brew.sh"
+    func testTheLinuxBakesUseTheirOwnKeyNeverTheTartScripts() {
         let docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", provisionScript: "/tmp/docker.sh")
         XCTAssertEqual(
-            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04").provisionScriptPath, "/tmp/docker.sh")
+            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04", stepTimeout: nil).provisionScriptPath,
+            "/tmp/docker.sh")
         let container = KinhinConfig.ContainerConfig(image: "kinhin-ci", provisionScript: "/tmp/container.sh")
         XCTAssertEqual(
-            ImageBuildService.containerOptions(container, target: "kinhin-ci", base: "ubuntu:24.04")
+            ImageBuildService.containerOptions(container, target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: nil)
                 .provisionScriptPath,
             "/tmp/container.sh")
-        // Sections without their own key bake without a script, whatever the top-level key says.
+        XCTAssertEqual(
+            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04", stepTimeout: 5400).stepTimeout, 5400)
+        XCTAssertEqual(
+            ImageBuildService.containerOptions(
+                container, target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: 5400
+            ).stepTimeout, 5400)
+        // Sections without their own key bake without a script, whatever the tart: keys say.
         XCTAssertNil(
-            ImageBuildService.dockerOptions(.init(image: "kinhin-ci"), base: "ubuntu:24.04").provisionScriptPath)
-        XCTAssertNil(
-            ImageBuildService.containerOptions(.init(image: "kinhin-ci"), target: "kinhin-ci", base: "ubuntu:24.04")
+            ImageBuildService.dockerOptions(.init(image: "kinhin-ci"), base: "ubuntu:24.04", stepTimeout: nil)
                 .provisionScriptPath)
+        XCTAssertNil(
+            ImageBuildService.containerOptions(
+                .init(image: "kinhin-ci"), target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: nil
+            )
+            .provisionScriptPath)
     }
 }
 

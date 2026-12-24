@@ -17,12 +17,20 @@ A video build has two halves that never share state beyond the output folder:
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="The two halves of the video pipeline"
     adapter["Adapter<br>video/adapters/name"] -- record-app, record-web, VHS tapes --> clips["Committed clips"]
-    project["Project file<br>scenes, looks, captions"] -- scenes, looks, captions --> build
+    project["Project file<br>scenes, looks, captions"] --> build
     clips --> build["kinhin video build<br>video/scripts/build.sh"]
     build -- "runs inside" --> image["Video image<br>Node, Motion Canvas, Chromium, ffmpeg"]
-    image --> output["out/project/*.mp4, webm, poster, hero GIF, srt"]
+    image --> output["out/project/<br>*.mp4, webm, poster, hero GIF, srt"]
     output --> verify["verify.mjs<br>frame size, length, loudness, blank frames"]
+    %% kinhin: adapter role=host icon=gear
+    %% kinhin: project role=host icon=file
+    %% kinhin: clips role=host icon=film
+    %% kinhin: build role=kinhin icon=terminal
+    %% kinhin: image role=docker icon=box
+    %% kinhin: output role=host icon=folder
+    %% kinhin: verify role=kinhin icon=check
 ```
 
 Only the render half needs the container runtime. The capture half needs a Mac for app clips, which is why app recordings
@@ -37,15 +45,26 @@ gigabyte.
 
 ```mermaid
 flowchart TB
+    %% kinhin: view=flat title="What kinhin video build does, step by step"
     cli["kinhin video build"] --> plan["VideoRunner: plan<br>runtime, image, output folder"]
     plan --> pull["Pull or build image"]
-    pull --> voice["voice.mjs: render narration cues"]
-    voice --> retime["retime.mjs: fit each scene to its speech<br>timing.ts, timeline.json, captions.srt"]
-    retime --> titles["render-titles.mjs: draw canvas scenes headlessly"]
-    titles --> frames["frames.mjs: put device and terminal clips in frames"]
-    frames --> music["fetch-music.mjs: checked music track"]
-    music --> assemble["assemble.mjs: join scenes, fades, voice, ducked music, captions"]
-    assemble --> out["out/project/project.mp4 and siblings"]
+    pull --> voice["voice.mjs<br>render narration cues"]
+    voice --> retime["retime.mjs<br>fit each scene to its speech<br>timing.ts, timeline.json, captions.srt"]
+    retime --> titles["render-titles.mjs<br>draw canvas scenes headlessly"]
+    titles --> frames["frames.mjs<br>put device and terminal clips in frames"]
+    frames --> music["fetch-music.mjs<br>checked music track"]
+    music --> assemble["assemble.mjs<br>join scenes, fades, voice, ducked music, captions"]
+    assemble --> out["out/project/<br>project.mp4 and siblings"]
+    %% kinhin: cli role=kinhin icon=terminal
+    %% kinhin: plan role=kinhin icon=queue
+    %% kinhin: pull role=kinhin icon=box
+    %% kinhin: voice role=docker icon=play
+    %% kinhin: retime role=docker icon=clock
+    %% kinhin: titles role=docker icon=image
+    %% kinhin: frames role=docker icon=phone
+    %% kinhin: music role=docker icon=file
+    %% kinhin: assemble role=docker icon=film
+    %% kinhin: out role=host icon=folder
 ```
 
 Three steps are cached under `.kinhin/videos/.cache` (the `raw/` folder of the build), each by a hash of everything that shapes
@@ -72,6 +91,7 @@ clips and claims rules.
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="Where each kind of clip comes from"
     subgraph app["App clip"]
         appRec["record-app.sh<br>kinhin video record on a Mac"] --> appClip["committed clip"]
         appTart["record-app-in-tart.sh<br>throwaway Tart VM"] --> appClip
@@ -82,6 +102,16 @@ flowchart LR
     subgraph term["Terminal clip"]
         tape["VHS tape per variant"] --> termClip["committed clip"]
     end
+    %% kinhin: app role=host
+    %% kinhin: web role=host
+    %% kinhin: term role=host
+    %% kinhin: appRec role=kinhin icon=phone
+    %% kinhin: appTart role=macos icon=chip
+    %% kinhin: webRec role=docker icon=image
+    %% kinhin: tape role=host icon=terminal
+    %% kinhin: appClip role=host icon=film
+    %% kinhin: webClip role=host icon=film
+    %% kinhin: termClip role=host icon=film
 ```
 
 Browser clips need no Mac, no desktop session and no permission grant, so they are the easiest path for anything that runs
@@ -109,10 +139,16 @@ The marketing video runs as a GitHub Actions workflow. Publishing is the only pa
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="The launch video workflow in CI"
     plan["plan<br>decide what to build"] --> claims["claims<br>reject unsupported claims"]
-    claims --> build["build, one job per look<br>build.sh --container, then verify"]
+    claims --> build["build<br>one job per look<br>build.sh --container, then verify"]
     build --> publishRelease["publish-release<br>reviewed, marketing environment"]
     build --> publishSite["publish-site<br>site pull request, reviewed"]
+    %% kinhin: plan role=forge icon=queue
+    %% kinhin: claims role=forge icon=shield
+    %% kinhin: build role=forge icon=film
+    %% kinhin: publishRelease role=forge icon=upload
+    %% kinhin: publishSite role=forge icon=cloud
 ```
 
 - **plan** works out which looks to build, in seconds.

@@ -1,5 +1,10 @@
 import Foundation
-import SQLite3
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLite
+#endif
 
 // MARK: - ETA step samples
 

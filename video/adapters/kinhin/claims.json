@@ -1,7 +1,21 @@
 {
-  "description": "What a kinhin video may and may not say. Forges: GitHub, GitLab CE, Gitea, Forgejo. Runtimes: Tart, apple/container, Docker. The rest is experimental or planned, not supported (docs/forges.md, docs/runtimes.md).",
-  "planned": ["Buildkite", "Azure Pipelines", "Azure DevOps", "Bitbucket", "Windows"],
-  "experimental": ["Buildkite", "Azure Pipelines", "Azure DevOps", "Bitbucket"],
-  "plannedMarkers": ["planned", "roadmap", "coming soon", "not yet"],
-  "forbidden": ["fastest", "best-in-class", "enterprise-grade", "revolutionary", "game-changing", "guaranteed"]
+  "description": "What a kinhin video may and may not say. Forges: GitHub, GitLab CE, Gitea, Forgejo, Azure Pipelines, Buildkite, Bitbucket Pipelines (Bitbucket on Docker with isolation: shared). Runtimes: Tart, apple/container, Docker. Windows (WSL) is preview. Source: docs/forges.md, docs/runtimes.md on beta-10.",
+  "planned": [
+    "Windows"
+  ],
+  "experimental": [],
+  "plannedMarkers": [
+    "planned",
+    "roadmap",
+    "coming soon",
+    "not yet"
+  ],
+  "forbidden": [
+    "fastest",
+    "best-in-class",
+    "enterprise-grade",
+    "revolutionary",
+    "game-changing",
+    "guaranteed"
+  ]
 }

@@ -37,7 +37,7 @@ enum BareStatus {
             : "\(setup.checks.count - passing) of \(setup.checks.count) checks need attention"
         let step = nextStep(setup: setup, daemonRunning: daemonRunning)
         var lines = [
-            "kinhin \(version) — autoscaling CI runners on your Mac",
+            "kinhin \(version) — autoscaling CI runners on your \(HostPlatform.noun)",
             "",
             "  setup    \(setupLine)",
             "  daemon   \(daemonRunning ? "running" : "not running")",

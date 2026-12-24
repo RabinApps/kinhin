@@ -108,7 +108,7 @@ struct ArtifactCopier {
     }
 
     /// The bytes copied, or nil when the source holds more than `limit`.
-    private static func transfer(from source: Int32, to target: Int32, limit: Int) throws -> Int? {
+    static func transfer(from source: Int32, to target: Int32, limit: Int) throws -> Int? {
         var buffer = [UInt8](repeating: 0, count: 64 * 1_024)
         var total = 0
         while true {
@@ -135,7 +135,7 @@ struct ArtifactCopier {
     }
 
     /// The entries of `directory`, sorted. A directory that cannot be read has none.
-    private static func names(in directory: Int32) -> [String] {
+    static func names(in directory: Int32) -> [String] {
         // A descriptor of its own: `closedir` closes the one it was given.
         let copy = openat(directory, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard copy >= 0 else { return [] }

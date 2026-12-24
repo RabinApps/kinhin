@@ -3,8 +3,10 @@ import Foundation
 extension Daemon {
     /// Legacy/compat entry: a fixed engine, wrapped in a throwaway ref.
     /// (Production serves through engineRef so a reload can swap it.)
-    static func handle(_ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config) async -> RPCResponse {
-        await handle(request, engineRef: EngineRef(engine), configURL: configURL)
+    static func handle(
+        _ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config, host: HostFacts = .current()
+    ) async -> RPCResponse {
+        await handle(request, engineRef: EngineRef(engine), configURL: configURL, host: host)
     }
 
     /// configURL is injectable so tests can exercise reload hermetically.
@@ -19,7 +21,8 @@ extension Daemon {
         engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)? = nil,
         benchmarks: BenchmarkRegistry = .shared,
         tasks: TaskScheduler? = nil,
-        holdsGate: Bool = false
+        holdsGate: Bool = false,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         // Everything that changes the fleet runs through the same FIFO gate
         // as a reload: a start/stop/pause/delete landing mid-rebuild would
@@ -29,7 +32,7 @@ extension Daemon {
             return await engineRef.serialized {
                 await handle(
                     request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory,
-                    benchmarks: benchmarks, tasks: tasks, holdsGate: true)
+                    benchmarks: benchmarks, tasks: tasks, holdsGate: true, host: host)
             }
         }
         let encoder = JSONEncoder()
@@ -157,7 +160,8 @@ extension Daemon {
                 // would each detach the same engine and launch a replacement,
                 // leaving an orphan engine driving the fleet. The engine was
                 // resolved after the gate was acquired, so it is current.
-                return await reload(request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory)
+                return await reload(
+                    request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory, host: host)
             case .benchStart:
                 guard let options = decodePayload(BenchmarkOptions.self) else {
                     return RPCResponse(id: request.id, ok: false, error: "expected benchmark options")
@@ -228,14 +232,15 @@ extension Daemon {
         _ request: RPCRequest,
         engineRef: EngineRef,
         configURL: URL,
-        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?
+        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         guard let engine = engineRef.engine else {
             return RPCResponse(
                 id: request.id, ok: false, error: "no engine (rebuild failed) — fix the config and edit again")
         }
         do {
-            let cfg = try ConfigLoader.load(from: configURL)
+            let cfg = try ConfigLoader.load(from: configURL, host: host)
             // Telemetry settings apply in place (no engine rebuild): unchanged settings leave the exporters alone.
             await TelemetryService.shared.apply(cfg.telemetry)
             if FleetEngine.restartRequired(from: engine.activeConfig, to: cfg) {

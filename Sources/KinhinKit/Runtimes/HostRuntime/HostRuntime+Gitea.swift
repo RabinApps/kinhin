@@ -18,23 +18,36 @@ extension HostRuntime {
         let workDir = workDirectory(for: name)
         let bin = RunnerBootstrap.shellQuote(giteaRunnerBinary.path)
         let labelList = Self.hostLabels(labels).joined(separator: ",")
-        var blocks = ""
+        // Every runner registers before any daemon starts: a started daemon runs job code as this same Mac user, which
+        // could read a later runner's token file while it registers. `register` reads the token with `--token-file`
+        // (gitea/runner 2.0.1 and later) from an owner-only file it is removed from after, so no argv, which `ps`
+        // shows to every user of the Mac, carries it.
+        var registrations = ""
+        var starts = ""
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
             let dir = workDir.appendingPathComponent("gitea-\(index)", isDirectory: true)
             let quotedDir = RunnerBootstrap.shellQuote(dir.path)
             let quotedWork = RunnerBootstrap.shellQuote(dir.appendingPathComponent("work").path)
-            blocks += """
+            registrations += """
                 # Gitea runner \(index) of \(count)
                 mkdir -p \(quotedDir)
                 cd \(quotedDir)
                 printf 'host:\\n  workdir_parent: %s\\n' \(quotedWork) > config.yaml
                 rm -f .runner
+                (umask 077; rm -f .kinhin-token && printf '%s' \(RunnerBootstrap.shellQuote(token)) > .kinhin-token)
+                kinhin_rc=0
                 \(bin) -c config.yaml register --no-interactive \\
                   --instance \(RunnerBootstrap.shellQuote(instance)) \\
-                  --token \(RunnerBootstrap.shellQuote(token)) \\
+                  --token-file .kinhin-token \\
                   --name \(RunnerBootstrap.shellQuote(runnerName)) \\
-                  --labels \(RunnerBootstrap.shellQuote(labelList)) >/dev/null
+                  --labels \(RunnerBootstrap.shellQuote(labelList)) >/dev/null || kinhin_rc=$?
+                rm -f .kinhin-token
+                if [ "$kinhin_rc" -ne 0 ]; then exit "$kinhin_rc"; fi
+
+                """
+            starts += """
+                cd \(quotedDir)
                 nohup \(bin) -c config.yaml daemon > daemon.log 2>&1 < /dev/null &
                 echo $! > daemon.pid
 
@@ -43,7 +56,7 @@ extension HostRuntime {
         return """
             set -euo pipefail
 
-            \(blocks)echo "\(count) gitea runner(s) started on the host"
+            \(registrations)\(starts)echo "\(count) gitea runner(s) started on the host"
             """
     }
 

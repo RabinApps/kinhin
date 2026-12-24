@@ -9,8 +9,18 @@ extension ResetEverything {
     /// Step 3's VM and image deletions, one attempt per item, counting only
     /// what was actually removed.
     static func removeVMsAndImages(
-        _ cleanup: CleanupPlan, plan: ResetPlan, tart: (any TartControlling)?, report: inout ResetReport
+        _ cleanup: CleanupPlan, plan: ResetPlan, tart: (any TartControlling)?, report: inout ResetReport,
+        outside: any OutsideRunning = LiveOutsideRunners()
     ) async throws {
+        // First, and without tart too: their processes run on this Mac, from the directory that is about to go.
+        for id in cleanup.outsideRunners {
+            // No controller means no tart to have made a VM with; a broken one is reported below.
+            let controller = tart ?? (try? TartController(configuredPath: plan.tartPath))
+            let removed = try await attemptAsync("remove the Bitbucket runner \(id)", &report) {
+                try await outside.remove(id: id, tart: controller)
+            }
+            if removed { report.completed.append("removed the Bitbucket runner \(id)") }
+        }
         let vms = cleanup.vms + cleanup.scratchVMs
         guard !vms.isEmpty || !cleanup.images.isEmpty else { return }
         let controller: any TartControlling

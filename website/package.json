@@ -8,7 +8,7 @@
     "build": "npm run content && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/content/*.test.ts scripts/*.test.mjs src/lib/*.test.ts",
+    "test": "node --test scripts/content/*.test.ts scripts/content/diagrams/*.test.ts scripts/*.test.mjs src/lib/*.test.ts",
     "cf:build": "npm run content && opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
@@ -25,9 +25,8 @@
     "github-slugger": "^2.0.0",
     "hast-util-to-jsx-runtime": "^2.3.7",
     "hast-util-to-string": "^3.0.1",
-    "mermaid": "^12.3.0",
     "minisearch": "^7.2.0",
-    "next": "^16.4.6",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rehype-raw": "^7.0.0",
@@ -44,17 +43,18 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@opennextjs/cloudflare": "^1.20.19",
+    "@opennextjs/cloudflare": "^1.21.1",
     "@playwright/test": "~1.63.0",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "mermaid": "13.0.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.164.0"
+    "wrangler": "^4.176.0"
   },
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=22.19.0"
   },
   "overrides": {
     "minimatch": "^11.0.1",

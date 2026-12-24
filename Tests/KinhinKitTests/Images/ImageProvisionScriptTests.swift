@@ -85,6 +85,20 @@ final class ImageProvisionScriptTests: XCTestCase {
         XCTAssertEqual(ssh.timeouts[2], 60)
     }
 
+    func testImageBakeTimeoutAppliesToEveryVMProvisioningStep() async throws {
+        let ssh = FakeSSH()
+        var config = KinhinConfig.default
+        config.imageBakeTimeout = 5400
+        config.tart.macOSProvisionScript = try writeScript("brew install wget")
+        config.toolchains = .init(specs: ["go@1.23.4"])
+        var options = ImagePreparer.Options(config: config)
+        options.storedTokens = [.github]
+
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(options)
+
+        XCTAssertEqual(ssh.timeouts, [60, 5400, 5400, 5400, 300], "probe and flush keep their own limits")
+    }
+
     func testNoProvisionScriptMeansSingleExec() async throws {
         let ssh = FakeSSH()
         let preparer = ImagePreparer(tart: FakeTart(), ssh: ssh)
@@ -94,6 +108,69 @@ final class ImageProvisionScriptTests: XCTestCase {
 
         XCTAssertEqual(ssh.scripts.count, 3, "guest probe + agent install + disk flush")
         XCTAssertFalse(ssh.scripts[1].contains("kinhin-provision.sh"))
+    }
+
+    // MARK: - Choosing the script by guest OS
+
+    /// The decoded user script the bake ran, nil when it ran none.
+    private func bakedScript(_ ssh: FakeSSH) throws -> String? {
+        guard let exec = ssh.scripts.first(where: { $0.contains("bash /tmp/kinhin-provision.sh") }) else { return nil }
+        return try embeddedPayload(in: exec)
+    }
+
+    private func optionsWithTartScripts() throws -> ImagePreparer.Options {
+        var options = ImagePreparer.Options(storedTokens: [.github])
+        options.provisionScriptsByOS = [
+            .macOS: try writeScript("brew install wget"), .linux: try writeScript("apt-get install -y wget"),
+        ]
+        return options
+    }
+
+    func testAMacOSGuestGetsTheMacOSScript() async throws {
+        let ssh = FakeSSH()
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(try optionsWithTartScripts())
+        XCTAssertEqual(try bakedScript(ssh), "brew install wget")
+    }
+
+    func testALinuxGuestGetsTheLinuxScript() async throws {
+        let ssh = FakeSSH()
+        var options = try optionsWithTartScripts()
+        options.guestOS = .linux
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(options)
+        XCTAssertEqual(try bakedScript(ssh), "apt-get install -y wget")
+    }
+
+    func testAGuestOSWithoutAScriptBakesNone() async throws {
+        let ssh = FakeSSH()
+        var options = ImagePreparer.Options(storedTokens: [.github])
+        options.provisionScriptsByOS = [.linux: try writeScript("apt-get install -y wget")]
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(options)
+        XCTAssertNil(try bakedScript(ssh), "a macOS guest has no tart.macos script here")
+    }
+
+    func testAnImagesOwnScriptBeatsTheTartOnes() async throws {
+        let ssh = FakeSSH()
+        var options = try optionsWithTartScripts()
+        options.provisionScriptPath = try writeScript("echo xcode only")
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(options)
+        XCTAssertEqual(try bakedScript(ssh), "echo xcode only")
+    }
+
+    /// The guest OS is known only after the pull, so every `tart:` script is checked before it.
+    func testABrokenScriptForTheOtherOSStillFailsBeforeAnyTartWork() async throws {
+        let tart = FakeTart()
+        var options = ImagePreparer.Options(storedTokens: [.github])
+        options.provisionScriptsByOS = [
+            .macOS: try writeScript("brew install wget"),
+            .linux: scratch.appendingPathComponent("missing-linux.sh").path,
+        ]
+        do {
+            try await ImagePreparer(tart: tart, ssh: FakeSSH()).run(options)
+            XCTFail("expected an unreadable-script error")
+        } catch ImageError.provisionScriptUnreadable(let path, _) {
+            XCTAssertTrue(path.hasSuffix("missing-linux.sh"))
+        }
+        XCTAssertTrue(tart.pullCalls.isEmpty)
     }
 
     // MARK: - Early validation (before the multi-GB pull)
@@ -204,44 +281,57 @@ final class ImageProvisionScriptTests: XCTestCase {
 
     // MARK: - Config key
 
-    func testConfigParsesProvisionScript() throws {
+    private static let accounts = """
+        accounts:
+          - name: github
+            forge: github
+            scope: "acme/widgets"
+        labels: ["self-hosted"]
+
+        """
+
+    func testConfigParsesTheTartScriptsAndAnImagesOwn() throws {
         let cfg = try ConfigLoader.parse(
-            """
-            accounts:
-              - name: github
-                forge: github
-                scope: "acme/widgets"
-            labels: ["self-hosted"]
-            provision_script: "~/kinhin/provision.sh"
-            """)
-        XCTAssertEqual(cfg.provisionScript, "~/kinhin/provision.sh")
+            Self.accounts + """
+                tart:
+                  macos: { provision_script: "~/kinhin/provision-macos.sh" }
+                  linux: { provision_script: "~/kinhin/provision-linux.sh" }
+                images:
+                  - name: xcode
+                    labels: [xcode]
+                    provision_script: "~/kinhin/provision-xcode.sh"
+                """, host: .macOS())
+        XCTAssertEqual(cfg.tart.macOSProvisionScript, "~/kinhin/provision-macos.sh")
+        XCTAssertEqual(cfg.tart.linuxProvisionScript, "~/kinhin/provision-linux.sh")
+        XCTAssertEqual(cfg.images.first?.provisionScript, "~/kinhin/provision-xcode.sh")
     }
 
-    func testConfigRejectsEmptyProvisionScript() {
+    func testConfigRejectsTheTopLevelKeyWithTheMigrateHint() {
         XCTAssertThrowsError(
-            try ConfigLoader.parse(
-                """
-                accounts:
-                  - name: github
-                    forge: github
-                    scope: "acme/widgets"
-                labels: ["self-hosted"]
-                provision_script: ""
-                """), "an empty path must be rejected")
-        XCTAssertThrowsError(
-            try ConfigLoader.parse(
-                """
-                accounts:
-                  - name: github
-                    forge: github
-                    scope: "acme/widgets"
-                labels: ["self-hosted"]
-                provision_script: "   "
-                """), "a whitespace path must be rejected")
+            try ConfigLoader.parse(Self.accounts + "provision_script: \"~/kinhin/provision.sh\"\n", host: .macOS())
+        ) { error in
+            let message = error.localizedDescription
+            XCTAssertTrue(message.contains("provision_script is gone"), message)
+            XCTAssertTrue(message.contains("tart:"), message)
+            XCTAssertTrue(message.contains(ConfigMigrator.hint), message)
+        }
+    }
+
+    func testConfigRejectsEmptyProvisionScripts() {
+        for (yaml, key) in [
+            ("tart:\n  macos: { provision_script: \"\" }\n", "tart.macos.provision_script"),
+            ("tart:\n  linux: { provision_script: \"   \" }\n", "tart.linux.provision_script"),
+            ("images:\n  - { name: x, labels: [x], provision_script: \" \" }\n", "images[0].provision_script"),
+        ] {
+            XCTAssertThrowsError(try ConfigLoader.parse(Self.accounts + yaml, host: .macOS()), key) { error in
+                XCTAssertTrue(error.localizedDescription.contains("\(key) must not be empty"), "\(error)")
+            }
+        }
     }
 
     func testTemplateHasNoProvisionScript() throws {
-        let cfg = try ConfigLoader.parse(ConfigLoader.template())
-        XCTAssertNil(cfg.provisionScript, "the starter config must not bake a user script by default")
+        let cfg = try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS())
+        XCTAssertEqual(cfg.tart, KinhinConfig.TartConfig(), "the starter config must not bake a user script by default")
+        XCTAssertTrue(cfg.images.allSatisfy { $0.provisionScript == nil })
     }
 }

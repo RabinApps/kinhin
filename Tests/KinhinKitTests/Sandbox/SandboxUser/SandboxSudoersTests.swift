@@ -67,4 +67,46 @@ final class SandboxSudoersTests: XCTestCase {
                 "-H", "-u", "_kinhinsb1", "/bin/bash", "--noprofile", "--norc", "-s",
             ])
     }
+    private let helper = "/private/var/kinhin-sandbox/bin/kinhin"
+    private var ephemeralPrefix: String { "\(helper) sandbox ephemeral" }
+
+    /// The ephemeral rule with its continued lines joined, and each command of its alias as one item.
+    private func ephemeralCommands(_ rule: String) -> [String] {
+        let flat = rule.replacingOccurrences(of: "\\\n    ", with: "")
+        let alias = flat.split(separator: "\n").first { $0.hasPrefix("Cmnd_Alias KINHIN_EPHEMERAL = ") }
+        return (alias?.dropFirst("Cmnd_Alias KINHIN_EPHEMERAL = ".count).split(separator: ",") ?? [])
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    func testTheEphemeralRuleNamesOnlyFixedCommandsWithNoWildcardOrFreeArgument() throws {
+        let rule = try SandboxSudoers.ephemeralRule(owner: "alex", helper: helper)
+        XCTAssertFalse(rule.contains("*"), "no wildcard")
+        var expected = ["\(ephemeralPrefix) create", "\(ephemeralPrefix) probe"]
+        for slot in EphemeralUser.slots {
+            expected += ["\(ephemeralPrefix) run \(slot)", "\(ephemeralPrefix) remove \(slot)"]
+        }
+        XCTAssertEqual(ephemeralCommands(rule), expected)
+        XCTAssertEqual(expected.count, 2 + 2 * EphemeralUser.slots.count)
+        XCTAssertTrue(
+            rule.contains("alex ALL = (root) NOPASSWD: NOSETENV: KINHIN_EPHEMERAL\n"),
+            "the one grant, with no argument of its own")
+    }
+
+    func testTheEphemeralRuleIsAcceptedByVisudo() async throws {
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: "/usr/sbin/visudo"), "no visudo")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-eph-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(try SandboxSudoers.ephemeralRule(owner: "alex", helper: helper).utf8).write(to: url)
+        let result = try await Shell().run(["/usr/sbin/visudo", "-cf", url.path])
+        XCTAssertTrue(result.succeeded, result.stdout + result.stderr)
+    }
+
+    func testTheEphemeralRuleRefusesAnOwnerOrHelperThatWouldWidenIt() {
+        for owner in ["ALL", "%admin", "a b", "root,ALL", ""] {
+            XCTAssertThrowsError(try SandboxSudoers.ephemeralRule(owner: owner, helper: helper), owner)
+        }
+        for path in ["relative/kinhin", "/tmp/k i", "/tmp/k*", "/tmp/k,ALL", "/tmp/k\nbob ALL=(ALL) ALL"] {
+            XCTAssertThrowsError(try SandboxSudoers.ephemeralRule(owner: "alex", helper: path), path)
+        }
+    }
 }

@@ -67,7 +67,7 @@ final class DockerLifecycleTests: XCTestCase {
             "exec'd script registers the runner: \(deliveredScript)"
         )
         XCTAssertTrue(
-            deliveredScript.contains("--token 'RT-1'"),
+            deliveredScript.contains("ACTIONS_RUNNER_INPUT_TOKEN='RT-1' ./config.sh --url"),
             "exec'd script carries the minted token: \(deliveredScript)"
         )
         // `record.id` is the full instance name ("kinhin-<ts>-<hex>"), which

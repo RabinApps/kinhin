@@ -15,7 +15,7 @@ changes by one line: `runs-on`.
 
 ## What you need
 
-- An Apple Silicon Mac on macOS 15 or later, with about 60 GB of free disk. [Hardware and sizing](/guide/hardware) shows how
+- An Apple Silicon Mac on macOS 26 or later, which Tart VMs need, with about 60 GB of free disk. [Hardware and sizing](/guide/hardware) shows how
   much fleet a given Mac can run.
 - A GitHub token for the repository or organization, with the permissions listed under [GitHub in Forge support](/guide/forges#github).
 
@@ -24,12 +24,16 @@ changes by one line: `runs-on`.
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
 kinhin setup repair tart
+brew install openai/tools/softnet
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 kinhin config init
 kinhin auth set
 kinhin image prepare && kinhin start
 ```
 
-In `kinhin config init`, add a `github` account with your repository or organization as its `scope`. Then point a job at
+The default settings need [Softnet](/guide/install#installing-softnet), which keeps jobs away from your network; without it
+no Tart VM starts. After `kinhin config init`, open the config and add a `github` account with your
+repository or organization as its `scope`. Then point a job at
 the fleet:
 
 ```yaml

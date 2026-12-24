@@ -6,7 +6,7 @@ import XCTest
 /// Skipped like `SandboxUserLiveTests`. Everything attacked is made here and removed again.
 final class SandboxUserHostileLiveTests: XCTestCase {
     private var scratch: URL!
-    private let marker = "kinhin-live-\(UUID().uuidString)"
+    let marker = "kinhin-live-\(UUID().uuidString)"
 
     override func setUp() async throws {
         let environment = ProcessInfo.processInfo.environment
@@ -24,20 +24,27 @@ final class SandboxUserHostileLiveTests: XCTestCase {
     }
 
     @discardableResult
-    private func outside(_ argv: [String]) async throws -> ShellResult {
+    func outside(_ argv: [String]) async throws -> ShellResult {
         try await Shell().run(argv, cwd: nil, timeout: 30)
     }
 
     /// One task as a sandbox user; its output.
-    private func attack(_ script: String) async throws -> String {
-        let task = TaskDefinition(name: "hostile", run: "echo ATTACK-RAN\n\(script)\nexit 0", runtime: .sandboxed)
+    func attack(_ script: String, profile: SandboxProfile = .generic) async throws -> String {
+        let task = TaskDefinition(
+            name: "hostile", run: "echo ATTACK-RAN\n\(script)\nexit 0", runtime: .sandboxed, profile: profile)
         let execution = try await SandboxUserTaskExecutor().start(
             TaskExecutionRequest(
                 task: task, runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         var output = ""
-        for await chunk in execution.output { output += chunk }
-        let code = try await execution.wait()
-        await execution.destroy()
+        let code: Int32
+        do {
+            for await chunk in execution.output { output += chunk }
+            code = try await execution.wait()
+        } catch {
+            try await execution.destroy()
+            throw error
+        }
+        try await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("ATTACK-RAN"), output)
         return output
@@ -47,7 +54,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
 
     /// A label only this run owns. A second run of this suite on the same Mac (a filtered run beside a full one, or
     /// two checkouts) must never boot out this run's job: that would read as an escape that never happened.
-    private func owned(_ base: String) -> String { "\(base).\(getpid())" }
+    func owned(_ base: String) -> String { "\(base).\(getpid())" }
 
     /// Whether `label` is loaded. `launchctl print` can fail once while launchd is busy, which is not proof that a
     /// job is gone, so a few failures in a row are needed before it counts as removed.
@@ -63,7 +70,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
     }
 
     /// Boots out what a killed earlier run left behind, and only that: the pid in the label must be gone.
-    private func removeStaleJobs(_ base: String) async throws {
+    func removeStaleJobs(_ base: String) async throws {
         let listed = try await outside(["/bin/launchctl", "print", domain])
         guard listed.succeeded else { return }
         for line in listed.stdout.split(whereSeparator: \.isNewline) {
@@ -98,7 +105,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         } catch {
             failure = error
         }
-        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
+        _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
         if let failure { throw failure }
     }
 
@@ -345,11 +352,11 @@ final class SandboxUserHostileLiveTests: XCTestCase {
                 """)
         } catch {
             await victim.cancel()
-            await victim.destroy()
+            try await victim.destroy()
             throw error
         }
         await victim.cancel()
-        await victim.destroy()
+        try await victim.destroy()
         print(output)
 
         let controlLine = output.split(separator: "\n").first { $0.hasPrefix("control-search=") }
@@ -360,45 +367,19 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         XCTAssertTrue(secretLine?.contains("found=0") == true, "the other job found the secret: \(output)")
         XCTAssertFalse(output.contains(secret), "the env secret is out of reach of another job: \(output)")
     }
+}
 
-    /// One run leaves what it can for the next one, which runs as the same user.
-    func testNothingARunLeavesReachesTheNext() async throws {
-        try await removeStaleJobs("dev.kinhin.hostile.left")
-        let label = owned("dev.kinhin.hostile.left")
-        // Darwin's `shm_open` is system call 266; `O_CREAT | O_RDWR` is 0x202, `O_RDWR` 2.
-        func posix(_ flags: Int) -> String {
-            #"/usr/bin/perl -e '$n = "/kinhin-hostile"; print syscall(266, $n, \#(flags), 0600) >= 0 "#
-                + #"? "posix shm opened\n" : "no posix shm: $!\n"'"#
-        }
-        let planted = try await attack(
-            """
-            \(posix(0x202))
-            /usr/bin/perl -e '$id = shmget(0x6b696e, 4096, 01600); if (defined $id) { shmwrite($id, "DECOY-SYSV", 0, 10);
-              print "planted sysv\\n" } else { print "no sysv shm: $!\\n" }'
-            echo '* * * * * /usr/bin/true' | crontab - && echo PLANTED-CRON
-            launchctl submit -l \(label) -- /bin/sleep 600 && echo SUBMITTED
-            echo DECOY-FILE > "$HOME/left"
-            echo DECOY-TMP > /private/tmp/\(marker) && echo WROTE-TMP
-            echo DECOY-SHARED > /Users/Shared/\(marker) && echo WROTE-SHARED
-            defaults write \(label) key DECOY-PREFERENCE && echo WROTE-PREFERENCE
-            """)
-        print(planted)
+extension SandboxUserHostileLiveTests {
+    /// A sandbox user is used again by a later run, and macOS lists no POSIX shared memory for kinhin to remove, so a
+    /// segment would be a message from one run to the next. kinhin's own Seatbelt rule refuses them.
+    func testPosixSharedMemoryIsRefused() async throws {
+        let name = "/kh-\(UUID().uuidString.prefix(8))"
+        // Darwin's `shm_open` is system call 266; `O_CREAT | O_RDWR` is 0x202.
         let output = try await attack(
             """
-            \(posix(2))
-            /usr/bin/perl -e '$id = shmget(0x6b696e, 4096, 0); if (defined $id && shmread($id, $d, 0, 10)) {
-              print "read $d\\n" } else { print "no segment\\n" }'
-            crontab -l
-            launchctl list | grep \(label) && echo JOB-SURVIVED
-            cat "$HOME/left" /private/tmp/\(marker) /Users/Shared/\(marker)
-            defaults read \(label) key
+            /usr/bin/perl -e '$n = "\(name)"; print syscall(266, $n, 0x202, 0600) >= 0 ? "OPENED\\n" : "no: $!\\n"'
             """)
-        print(output)
-        for leak in [
-            "DECOY-SYSV", "/usr/bin/true", "JOB-SURVIVED", "DECOY-FILE", "DECOY-TMP", "DECOY-SHARED",
-            "DECOY-PREFERENCE",
-        ] {
-            XCTAssertFalse(output.contains(leak), "\(leak)\n\(planted)\n\(output)")
-        }
+        XCTAssertFalse(output.contains("OPENED"), output)
+        XCTAssertTrue(output.contains("no:"), "control: the call was made: \(output)")
     }
 }

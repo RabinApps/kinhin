@@ -36,8 +36,10 @@ public struct KinhinConfig: Sendable, Equatable {
     public var warmPool: Int = 0
     /// A warm VM older than this many minutes is recycled so it does not drift stale.
     public var warmMaxAgeMinutes: Int = 60
-    /// Runner processes per VM (many-to-one: one VM serves this many jobs
-    /// concurrently). 1 = classic one-runner-per-VM.
+    /// `runners_per_vm`: runner processes per VM, in every isolation mode (many-to-one: one VM serves this many jobs
+    /// concurrently). 1 = classic one-runner-per-VM. Under `strict`, above 1 trades the VM boundary between those jobs
+    /// for a guest user boundary (`docs/isolation.md`), and only where that is supported (`strictRunnersPerVMInForce`,
+    /// `SingleRunnerTargets`).
     public var runnersPerVM: Int
     /// Poll interval for GitHub in seconds.
     public var pollInterval: Int
@@ -98,10 +100,14 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Per-repo/per-workflow runtime routing (nil → the legacy single-pool
     /// behavior: every VM uses the engine's one runtime and fleet labels).
     public var runtimes: RuntimeConfig?
-    /// Host path to a script baked into the base image by
-    /// `kinhin image prepare` (after the runner agents install) — the place
-    /// for toolchains every runner VM should boot with (Go, Rust, a JDK…).
-    public var provisionScript: String? = nil
+    /// Whether the host this config was parsed for runs Tart. `ConfigLoader.parse(_:host:)` sets it; a config built
+    /// by hand describes a Mac, as the fixtures and the template do.
+    public var hostRunsTart: Bool = true
+    /// The `tart:` section: the provision script baked into every macOS and every Linux Tart image by
+    /// `kinhin image prepare` (after the runner agents install), unless an `images:` entry names its own.
+    public var tart: TartConfig = .init()
+    /// Seconds each step of an image bake may take, on every runtime (`image_bake_timeout`); nil = each step's default.
+    public var imageBakeTimeout: TimeInterval? = nil
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
@@ -146,10 +152,6 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Fleet-wide `isolation:` (`strict`, `shared` or `none`); nil = decided per job by its origin. A project or a
     /// `runtimes.routes` entry may override it. See `IsolationPolicy`.
     public var isolation: IsolationMode? = nil
-    /// `strict_runners_per_vm`: how many runners one `strict` Tart VM hosts, each as its own guest user. 1 (the
-    /// default) keeps one runner, and so one job, per VM. Above 1 trades the VM boundary between those jobs for a Unix
-    /// user boundary (`docs/isolation.md`); `FleetEngine.effectiveRunnersPerVM` applies it only where it is supported.
-    public var strictRunnersPerVM: Int = 1
 
     /// True when any project mounts the host toolchain cache into its runners.
     public var sharesToolchainCache: Bool { projects.contains { $0.shareCache == true } }
@@ -322,6 +324,9 @@ public struct KinhinConfig: Sendable, Equatable {
         public var update: ImageUpdateMode?
         /// What `image prepare` bakes into this image. Each `tool@version` adds runner labels. nil = none.
         public var toolchains: ToolchainsConfig?
+        /// Host path of a script baked into this image only (`provision_script` on the entry), in place of the
+        /// `tart:` script for its guest OS. nil = the `tart:` one.
+        public var provisionScript: String?
 
         /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` itself stays
         /// exactly as the file spells it — the app writes the model back through `ImagesConfigEditor`, and a derived
@@ -336,8 +341,9 @@ public struct KinhinConfig: Sendable, Equatable {
 
         public init(
             name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
-            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil
+            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil, provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.name = name
             self.baseImage = baseImage
             self.labels = labels
@@ -349,6 +355,7 @@ public struct KinhinConfig: Sendable, Equatable {
 
         enum CodingKeys: String, CodingKey {
             case name, labels, update, toolchains
+            case provisionScript = "provision_script"
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -396,7 +403,8 @@ public struct KinhinConfig: Sendable, Equatable {
         case container
         case docker
         case runtimes
-        case provisionScript = "provision_script"
+        case tart
+        case imageBakeTimeout = "image_bake_timeout"
         case toolchainCache = "toolchain_cache"
         case maxProjectImages = "max_project_images"
         case projects
@@ -409,7 +417,6 @@ public struct KinhinConfig: Sendable, Equatable {
         case placement
         case toolchains
         case isolation
-        case strictRunnersPerVM = "strict_runners_per_vm"
     }
 
     public static let `default` = KinhinConfig(
@@ -428,7 +435,6 @@ public struct KinhinConfig: Sendable, Equatable {
         reserve: .default,
         container: nil,
         runtimes: nil,
-        provisionScript: nil,
         docker: nil
     )
 }

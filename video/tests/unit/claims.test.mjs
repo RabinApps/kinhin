@@ -43,7 +43,9 @@ test('every string a viewer sees or hears is checked: cues, say, and nested prop
 
 test('the kinhin adapter denies the planned platforms and every shipped project passes', () => {
   const k = claimsFor(loadProject('launch'));
-  for (const name of ['Buildkite', 'Azure Pipelines', 'Bitbucket', 'Windows']) assert.ok(k.planned.includes(name), name);
+  // Buildkite, Azure Pipelines and Bitbucket shipped on beta-10 (docs/forges.md), so they are no longer planned.
+  for (const name of ['Windows']) assert.ok(k.planned.includes(name), name);
+  for (const name of ['Buildkite', 'Azure Pipelines', 'Bitbucket']) assert.ok(!k.planned.includes(name), name);
   for (const name of projectNames()) {
     const loaded = loadProject(name);
     assert.deepEqual(lintProject(loaded.project, claimsFor(loaded)), [], name);

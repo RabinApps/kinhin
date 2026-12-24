@@ -10,9 +10,8 @@ import Foundation
 /// carries as `meta_data`; Buildkite has no issues to open. The job skips the git checkout, so the pipeline's
 /// repository is never cloned; set `KINHIN_E2E_BUILDKITE_REPO` to override the placeholder it names.
 ///
-/// Not verified live in the session that wrote it (no throwaway organization was available); the first run on a
-/// machine with credentials is its acceptance test. `docs/forges/buildkite.md` lists what that run must confirm.
-public actor BuildkiteFixture: ForgeFixture {
+/// Run live on Apple container under `strict` (2026-12-18). `docs/forges/buildkite.md` lists what is still to confirm.
+public actor BuildkiteFixture: RemoteFixture {
     public nonisolated let kind = ForgeKind.buildkite
     public nonisolated let needsRunnerFloor = false
 
@@ -74,6 +73,14 @@ public actor BuildkiteFixture: ForgeFixture {
         }
     }
 
+    public nonisolated var remoteForge: ForgeKind { .buildkite }
+    public nonisolated var remoteScope: String { scope }
+
+    /// Buildkite drops a lost agent itself, and kinhin revokes a dead daemon's agent token when it mints the next.
+    public func adopt(_ entry: RemoteLedger.Entry) {
+        if entry.kind == "pipeline" { pipelines.append(entry.value) }
+    }
+
     public func stop() async throws {
         var failures: [String] = []
         var remaining: [String] = []
@@ -84,6 +91,7 @@ public actor BuildkiteFixture: ForgeFixture {
                 guard response.ok || response.status == 404 else {
                     throw E2EError.failed("\(response.status) \(response.text)")
                 }
+                forget("pipeline", slug)
             } catch {
                 remaining.append(slug)
                 failures.append("deleting pipeline \(slug): \(error)")
@@ -117,18 +125,25 @@ public actor BuildkiteFixture: ForgeFixture {
         """
     }
 
+    /// Buildkite fills in `$NAME` and `${NAME}` of a pipeline before any job runs, which would empty the script's own
+    /// variables; `$$` reaches the job as `$`. `$(…)`, `$1` and `$?` are left alone by Buildkite.
+    static func escapingVariables(_ script: String) -> String {
+        script.replacingOccurrences(of: #"\$(?=[A-Za-z_{$])"#, with: #"\$\$"#, options: .regularExpression)
+    }
+
     public func pushWorkflow(name: String, labels: [String], nonce: String, script: String) async throws {
         guard let clusterID else { throw E2EError.failed("start() has not run") }
         let agents = labels.compactMap { rule -> String? in
             guard let equals = rule.firstIndex(of: "=") else { return nil }
             return "        \(rule[..<equals]): \"\(rule[rule.index(after: equals)...])\""
         }.joined(separator: "\n")
-        let indented = script.split(separator: "\n", omittingEmptySubsequences: false)
+        let indented = Self.escapingVariables(script).split(separator: "\n", omittingEmptySubsequences: false)
             .map { "        \($0)" }.joined(separator: "\n")
         let steps = """
             steps:
               - label: e2e-\(name)
-                skip_checkout: true
+                checkout:
+                  skip: true
                 env:
                   E2E_NONCE: "\(nonce)"
                 agents:
@@ -146,6 +161,7 @@ public actor BuildkiteFixture: ForgeFixture {
             throw E2EError.failed("creating the pipeline failed: \(created.status) \(created.text)")
         }
         pipelines.append(slug)
+        remember("pipeline", slug)
         let build = try await call(
             "POST", "/pipelines/\(slug)/builds",
             body: Http.encode(["commit": "HEAD", "branch": "main", "message": "e2e \(name) \(nonce)"]))

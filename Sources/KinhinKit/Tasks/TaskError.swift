@@ -11,7 +11,7 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
     /// A task of this name is already in the config.
     case duplicateTask(String)
     /// The requested runtime cannot provide the requested isolation. Fails closed: the task is never run on the host instead.
-    case isolationUnavailable(TaskIsolation)
+    case isolationUnavailable(TaskIsolation, isMacOSHost: Bool)
     /// A `secrets:` reference names a Keychain item that is not stored.
     case secretMissing(env: String, item: String)
     /// Several `secrets:` references name Keychain items that are not stored.
@@ -38,15 +38,21 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
         case .invalidTimeZone(let name): return "unknown time zone '\(name)': use an IANA name such as Europe/London"
         case .unknownTask(let name): return "no task named '\(name)' (tasks: in the config)"
         case .duplicateTask(let name): return "a task named '\(name)' already exists"
-        case .isolationUnavailable(let isolation):
+        case .isolationUnavailable(let isolation, let isMacOSHost):
+            guard isMacOSHost else {
+                return
+                    "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, "
+                    + "or isolation: shared with runtime: sandboxed"
+            }
             return
-                "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and Docker containers share "
-                + "one kernel; the task was not run. Use runtime: tart or container"
+                "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and on a Mac all Docker "
+                + "containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared "
+                + "kernel with isolation: shared"
         case .sandbox(let problem): return problem.englishDescription
         case .runtime(let problem): return problem.englishDescription
         case .secretMissing(let env, let item):
             return
-                "secret \(env) is not stored: no Keychain item '\(item)'; store it with `kinhin task set-secret \(item)`"
+                "secret \(env) is not stored: no \(KeychainTokenStore.itemNoun) '\(item)'; store it with `kinhin task set-secret \(item)`"
         case .secretsMissing(let items):
             return "secrets not stored: " + items.map(\.englishDescription).joined(separator: ", ")
                 + "; store each with `kinhin task set-secret ITEM`"

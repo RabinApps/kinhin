@@ -21,6 +21,8 @@ struct TartRuntime: Runtime {
     let memoryMB: @Sendable () -> Int
     /// The configured virtual disk size (`vm.disk_gb`), or nil to keep the image's size.
     let diskGB: @Sendable () -> Int?
+    /// `reserve.disk_gb`, for the steps of an outside runner.
+    let reserveDiskGB: @Sendable () -> Int
     /// How long registration keeps retrying while the guest's sshd is still
     /// coming up, and the pause between attempts. `tart ip` answers as soon
     /// as the VM has a lease — often 20+ seconds before SSH listens (seen
@@ -44,6 +46,8 @@ struct TartRuntime: Runtime {
     var cacheLayers = ToolchainCacheLayers()
     /// Instances provisioned under `isolation: strict`, whose SSH host key must be pinned.
     private let strictInstances = Locked<Set<String>>([])
+    /// The instances whose runner stays on this Mac (`TartRuntime+OutsideRunner`).
+    let outside: any OutsideRunning
 
     /// Cache envs to export in registration scripts when the route mounts
     /// the shared cache, from the toolchains baked into the route's image.
@@ -58,12 +62,15 @@ struct TartRuntime: Runtime {
         cpuCount: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.cpuCount },
         memoryMB: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.memoryGB * 1024 },
         diskGB: @escaping @Sendable () -> Int? = { nil },
+        reserveDiskGB: @escaping @Sendable () -> Int = { KinhinConfig.Reserve.default.diskGB },
         sshReadyWindow: TimeInterval = 120,
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
         hostKeyWindow: TimeInterval = GuestHostKeyPinning.defaultWindow, hostKeyInterval: Duration = .seconds(2),
-        cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers()
+        cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers(),
+        outside: any OutsideRunning = LiveOutsideRunners()
     ) {
+        self.outside = outside
         self.cacheLayers = cacheLayers
         self.tart = tart
         self.bootTimeout = bootTimeout
@@ -73,6 +80,7 @@ struct TartRuntime: Runtime {
         self.cpuCount = cpuCount
         self.memoryMB = memoryMB
         self.diskGB = diskGB
+        self.reserveDiskGB = reserveDiskGB
         self.sshReadyWindow = sshReadyWindow
         self.sshRetryInterval = sshRetryInterval
         self.sshProbeInterval = sshProbeInterval
@@ -91,14 +99,20 @@ struct TartRuntime: Runtime {
             return .missing(
                 tool: "tart", fix: TartHealthProbe.installCommand)
         case .killedOnLaunch:
-            return .missing(tool: "tart (notarization rollback)", fix: "roll back to the notarized Cirrus Labs build")
+            return .missing(tool: "tart (notarization rollback)", fix: "reinstall from the OpenAI tap")
         case .broken(let why):
             return .broken(why)
         }
     }
 
+    func requireVerifiedConnections(to id: String) {
+        strictInstances.withLock { _ = $0.insert(id) }
+        ssh.requireHostKeyPin(vm: id)
+    }
+
     func provision(id: String, route: RepoRoute) async throws {
-        if route.isolation.mode == .strict { strictInstances.withLock { _ = $0.insert(id) } }
+        if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
+        if route.isolation.mode == .strict { requireVerifiedConnections(to: id) }
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
         let existing = try await tart.list()
@@ -165,6 +179,7 @@ struct TartRuntime: Runtime {
     }
 
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {
+        if isOutsideInstance(id) { return nil }
         let ip = try await tart.ip(of: id, timeout: timeout)
         // Before any SSH: give this VM its own host key and learn it over the
         // guest agent, so the registration script (runner tokens) only reaches
@@ -180,6 +195,10 @@ struct TartRuntime: Runtime {
     func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
+        // Never a guest script on this Mac, nor in a VM that belongs to the helper.
+        if isOutsideInstance(id) {
+            throw TartError.outsideRunnerUnavailable(vm: id, reason: "no script can run in it")
+        }
         guard let ip, !ip.isEmpty else {
             throw TartError.ipNotFound(vm: id)
         }
@@ -233,6 +252,7 @@ struct TartRuntime: Runtime {
         _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws {
+        if isOutsideInstance(id) { throw StepLogStreamError.unsupported }
         guard let ip, !ip.isEmpty else { throw TartError.ipNotFound(vm: id) }
         _ = try await ssh.stream(vm: id, user: "admin", ip: ip, script: script, timeout: timeout, onOutput: onOutput)
     }
@@ -245,10 +265,13 @@ struct TartRuntime: Runtime {
     }
 
     func existingInstanceIDs() async throws -> [String] {
-        try await tart.list().map(\.name)
+        let outsideIDs = try outsideInstanceIDs()
+        let listed = try await tart.list().map(\.name)
+        return listed + Set(outsideIDs).subtracting(listed).sorted()
     }
 
     func state(id: String) async throws -> InstanceState {
+        if isOutsideInstance(id) { return outsideState(id) }
         guard let vm = try await tart.list().first(where: { $0.name == id }) else { return .gone }
         return vm.status.lowercased() == "running" ? .running : .stopped
     }
@@ -258,6 +281,7 @@ struct TartRuntime: Runtime {
         let listed = Dictionary(try await tart.list().map { ($0.name, $0.status) }) { first, _ in first }
         return Dictionary(
             ids.map { id in
+                if isOutsideInstance(id) { return (id, outsideState(id)) }
                 guard let status = listed[id] else { return (id, InstanceState.gone) }
                 return (id, status.lowercased() == "running" ? .running : .stopped)
             }
@@ -268,6 +292,9 @@ struct TartRuntime: Runtime {
         forge: Forge, token: String, runnerTokens: [String: String], name: String,
         runnerCount: Int, route: RepoRoute, labels: [String]?
     ) async throws -> String {
+        if route.outsideRunner {
+            throw TartError.outsideRunnerUnavailable(vm: name, reason: "no script registers it")
+        }
         // Opt-in shared cache: point the selected ecosystems' caches at the
         // mounted host share so per-job installs reuse warm downloads. The
         // env prefix is prepended to whichever registration script the forge
@@ -282,7 +309,10 @@ struct TartRuntime: Runtime {
         // user, which has sudo, must not be one `su` away from them (stock Tart images give it a known password).
         // A single runner runs as that user, so there is nothing to protect and it is left alone. With
         // `runner_user_sudo` the runner users are root anyway; the lock is then moot but harmless.
-        var adminLock = runnerCount > 1 ? RunnerBootstrap.lockGuestAdminScript() + "\n" : ""
+        // Nor may they ask the guest agent to act as that user.
+        var adminLock =
+            runnerCount > 1
+            ? RunnerBootstrap.lockGuestAdminScript() + "\n" + RunnerBootstrap.stopGuestAgentScript() + "\n" : ""
         // Under `strict` the users also get no Docker group and no network path to each other.
         if route.isolation.mode == .strict, runnerCount > 1 {
             adminLock += RunnerBootstrap.strictSharedGuestPrefix(runnerCount: runnerCount)
@@ -293,26 +323,30 @@ struct TartRuntime: Runtime {
     }
 
     func teardown(id: String) async throws {
-        try await teardownVM(id)
+        await ssh.forgetHostKey(vm: id)
+        softnetRequired.withLock { _ = $0.remove(id) }
+        if isOutsideInstance(id) {
+            try await outside.remove(id: id, tart: tart)
+        } else {
+            try await Self.removeVM(id, tart: tart)
+        }
         // Only once the VM is gone: a layer a live guest still has mounted must not be pulled out from under it.
         await cacheLayers.discard(id: id)
     }
 
-    private func teardownVM(_ id: String) async throws {
+    static func removeVM(_ id: String, tart: any TartControlling, force: Bool = false) async throws {
         // Idempotent without a `tart list` round trip: stop then delete, and a
         // VM that is already gone (double deletes from racing lifecycle
         // paths) is success, not a warning. A failed stop is only logged (the
         // delete below usually still works); a failed delete throws so the
         // caller keeps the record instead of losing track of the disk; so does
         // cancellation, since the VM may still exist.
-        await ssh.forgetHostKey(vm: id)
-        softnetRequired.withLock { _ = $0.remove(id) }
         do {
-            try await tart.stop(name: id)
+            if force { try await tart.forceStop(name: id) } else { try await tart.stop(name: id) }
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            if Self.vmIsGone(error) { return }
+            if vmIsGone(error) { return }
             Log.warn(id, "stopping VM failed: \(error.localizedDescription)")
         }
         do {
@@ -320,7 +354,7 @@ struct TartRuntime: Runtime {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            if Self.vmIsGone(error) { return }
+            if vmIsGone(error) { return }
             Log.warn(id, "deleting VM failed: \(error.localizedDescription)")
             throw error
         }

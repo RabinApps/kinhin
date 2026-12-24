@@ -88,10 +88,11 @@ extension ConfigLoader {
             let minIdle = entry.minIdle ?? 0
             if minIdle < 0 { throw ConfigError.invalid("\(position).min_idle must be >= 0") }
             let update = try entry.update.map { try parseImageUpdateMode($0, key: "\(position).update") }
+            let script = try validatedProvisionScript(entry.provisionScript, key: "\(position).provision_script")
             result.append(
                 .init(
                     name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: warm, minIdle: minIdle,
-                    update: update, toolchains: toolchains))
+                    update: update, toolchains: toolchains, provisionScript: script))
         }
         return result
     }

@@ -20,6 +20,8 @@ final class RuntimesModel: ConfigFormModel {
 
     /// The config file this pane reads and edits (tests point it at a scratch file).
     @ObservationIgnored var configURL: URL = Paths.config
+    /// The host the config is judged on (the Mac this app runs on; tests name one).
+    @ObservationIgnored var host: HostFacts = .current()
     /// Fired after any successful config write.
     @ObservationIgnored var onChanged: (() -> Void)?
     /// Where routing problems and "nothing to do" explanations are shown.
@@ -140,7 +142,7 @@ final class RuntimesModel: ConfigFormModel {
         let parsed: KinhinConfig
         do {
             yaml = try ConfigStore.text(at: configURL)
-            parsed = try ConfigLoader.parse(yaml)
+            parsed = try ConfigLoader.parse(yaml, host: host)
         } catch {
             loadFailed = true
             emptyMessage = String(

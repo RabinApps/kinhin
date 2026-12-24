@@ -12,7 +12,7 @@ final class GiteaOnlyCLITests: XCTestCase {
             forge: gitea
             scope: "team/repo"
             instance: "https://git.example.com"
-        """)
+        """, host: .macOS())
 
     func testAuthStatusIsGoodWithOnlyTheGiteaToken() {
         let report = AuthStatusReporter.report(
@@ -30,7 +30,7 @@ final class GiteaOnlyCLITests: XCTestCase {
     func testSetupChecklistHasNoGitHubRowForGiteaOnly() async {
         let status = await SetupStatusComputer(
             clt: .ok(version: "15"), tartHealth: .healthy, tartList: [], config: .loaded(giteaOnly),
-            accountTokensStored: ["gitea": true]
+            accountTokensStored: ["gitea": true], hostOS: .macOS
         ).compute()
         XCTAssertNil(status.checks.first { $0.id == "account-token-github" })
         XCTAssertEqual(status.checks.first { $0.id == "account-token-gitea" }?.ok, true)

@@ -1,0 +1,14 @@
+{
+  "title": "The Arplands",
+  "artist": "LordZintick",
+  "license": "CC0-1.0",
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "page": "https://opengameart.org/content/the-arplands",
+  "url": "https://opengameart.org/sites/default/files/the_arplands_0.ogg",
+  "sha256": "54fcd0a72861f143f93ff218e5118691d3629fe0e46714d7d8795e449d60a245",
+  "ext": "mp3",
+  "credit": "Music: The Arplands by LordZintick (CC0 1.0, opengameart.org), 8-bit, looped and beat-aligned at 120 bpm",
+  "mood": "upbeat 8-bit chiptune, loopable, energetic",
+  "note": "Derived: from the source OGG (sha256 above), start and seam moved to a beat (3.24 s crossfade), high-pass 40 Hz, 0.6 s fade-in, loudness -16 LUFS target, true peak -1.5 dBTP, 55.0 s (110 beats at 120 bpm). Re-encoded to 320 kbps MP3. outputSha256 is the SHA-256 of music/arplands-loop.mp3; sha256 is the source OGG's.",
+  "outputSha256": "5d5108cebecad60adebae51a4e189aa4279390e977874db416681c7f3e2d8b3f"
+}

@@ -82,6 +82,9 @@ struct GitLabForge: Forge {
     /// Group scopes aggregate several projects, so they attribute by project.
     var attributesByRepo: Bool { gitlabScope.isGroup }
 
+    /// A path of two or more segments may be a subgroup, so only the resolved scope counts.
+    var coversManyRepositories: Bool { gitlabScope.isGroup }
+
     func registrationURL() -> String {
         var instance = client.credentials.instance
         while instance.hasSuffix("/") { instance.removeLast() }
@@ -169,7 +172,7 @@ struct GitLabForge: Forge {
         try await client.jobs(.pending, in: gitlabScope).filter(isOurs).map {
             ForgeJob(
                 name: $0.name, runnerName: nil, repository: $0.project, labels: $0.tags, ref: $0.ref, sha: $0.sha,
-                isFork: $0.fromMergeRequest, forkKnown: true, correlation: $0.correlation)
+                isFork: $0.fromMergeRequest, forkKnown: $0.originKnown, correlation: $0.correlation)
         }
     }
 
@@ -200,7 +203,7 @@ struct GitLabForge: Forge {
         return jobs.filter(isOurs).map {
             ForgeJob(
                 name: $0.name, runnerName: $0.runnerDescription, repository: $0.project, labels: $0.tags,
-                isFork: $0.fromMergeRequest, forkKnown: true, correlation: $0.correlation)
+                isFork: $0.fromMergeRequest, forkKnown: $0.originKnown, correlation: $0.correlation)
         }
     }
 

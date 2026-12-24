@@ -224,15 +224,26 @@ public struct GitLabClient: Sendable {
             jobs.append(contentsOf: batch.filter { seen.insert($0.id).inserted })
             if batch.count < Self.jobsPerPage { break }
         }
-        return jobs.map {
-            GitLabJob(
-                id: $0.id, name: $0.name, tags: $0.tag_list ?? [], project: project.path,
-                runnerDescription: $0.runner?.description, ref: $0.ref, sha: $0.commit?.id, projectID: project.id,
-                pipelineID: $0.pipeline?.id,
-                fromMergeRequest: $0.pipeline?.source == "merge_request_event"
-                    || ($0.ref ?? $0.pipeline?.ref ?? "").hasPrefix("refs/merge-requests/"),
-                createdAt: PipelineParsing.date($0.created_at), startedAt: PipelineParsing.date($0.started_at))
+        return jobs.map { job in
+            let origin = Self.origin(source: job.pipeline?.source, refs: [job.ref, job.pipeline?.ref])
+            return GitLabJob(
+                id: job.id, name: job.name, tags: job.tag_list ?? [], project: project.path,
+                runnerDescription: job.runner?.description, ref: job.ref, sha: job.commit?.id, projectID: project.id,
+                pipelineID: job.pipeline?.id, fromMergeRequest: origin.fromMergeRequest, originKnown: origin.known,
+                createdAt: PipelineParsing.date(job.created_at), startedAt: PipelineParsing.date(job.started_at))
         }
+    }
+
+    /// What a job's pipeline source and refs say about who wrote its code. A merge request's child pipeline has another
+    /// source (`parent_pipeline`) and keeps the merge request's ref, so either one is enough; with neither, nothing is
+    /// known.
+    static func origin(source: String?, refs: [String?]) -> (fromMergeRequest: Bool, known: Bool) {
+        let refs = refs.compactMap { $0 }.filter { !$0.isEmpty }
+        let source = source ?? ""
+        return (
+            source == "merge_request_event" || refs.contains { $0.hasPrefix("refs/merge-requests/") },
+            !source.isEmpty || !refs.isEmpty
+        )
     }
 
     /// A pipeline's jobs (stage order) and its page, for the app's live

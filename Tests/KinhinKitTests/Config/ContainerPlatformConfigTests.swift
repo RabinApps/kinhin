@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `container.platform` and a pool's `platform` (#75, step 3): parsed and inherited like the other keys, and the
 /// cross-pool rules that keep jobs and bakes unambiguous.
@@ -16,7 +17,7 @@ final class ContainerPlatformConfigTests: XCTestCase {
         """
 
     private func parse(_ container: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + container)
+        try ConfigLoader.parse(Self.head + container, host: .macOS())
     }
 
     private func invalidMessage(_ container: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -32,10 +33,11 @@ final class ContainerPlatformConfigTests: XCTestCase {
         }
     }
 
-    func testArm64IsTheDefault() throws {
+    /// The default is the host's native platform (`arm64` on Apple Silicon, `amd64` on an x86_64 Linux host).
+    func testNativeIsTheDefault() throws {
         let cfg = try parse("container:\n  image: kinhin-ci-linux\n")
-        XCTAssertEqual(cfg.container?.platform, .arm64)
-        XCTAssertEqual(cfg.container?.effectivePools.map(\.platform), [.arm64])
+        XCTAssertEqual(cfg.container?.platform, .native)
+        XCTAssertEqual(cfg.container?.effectivePools.map(\.platform), [.native])
     }
 
     func testTheSectionCanRunAmd64() throws {
@@ -66,7 +68,7 @@ final class ContainerPlatformConfigTests: XCTestCase {
             """
             container:
               pools:
-                linux: { image: kinhin-ci-linux, labels: [linux] }
+                linux: { image: kinhin-ci-linux, labels: [linux], platform: linux/arm64 }
                 linux-x64: { image: kinhin-ci-linux-x64, labels: [linux], platform: linux/amd64 }
 
             """)
@@ -82,7 +84,7 @@ final class ContainerPlatformConfigTests: XCTestCase {
                 """
                 container:
                   pools:
-                    a: { image: i, labels: [linux] }
+                    a: { image: i, labels: [linux], platform: linux/arm64 }
                     b: { image: i, labels: [linux, big], platform: linux/amd64 }
 
                 """
@@ -92,7 +94,7 @@ final class ContainerPlatformConfigTests: XCTestCase {
                 """
                 container:
                   pools:
-                    a: { image: i, labels: [linux] }
+                    a: { image: i, labels: [linux], platform: linux/arm64 }
                     b: { image: "i:latest", labels: [linux, big], platform: linux/amd64 }
 
                 """

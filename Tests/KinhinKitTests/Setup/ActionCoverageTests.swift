@@ -54,7 +54,7 @@ final class ActionCoverageTests: XCTestCase {
             containerHealth: containerHealth,
             containerImages: containerImages,
             dockerHealth: dockerHealth,
-            dockerImages: []
+            dockerImages: [], hostOS: .macOS
         )
     }
 
@@ -99,11 +99,11 @@ final class ActionCoverageTests: XCTestCase {
         return cfg
     }
 
-    /// A config that also declares `provision_script` (adds the
+    /// A config that also declares `tart.macos.provision_script` (adds the
     /// provision-script row).
     private func provisionScriptConfig(path: String) -> KinhinConfig {
         var cfg = fixtureConfig
-        cfg.provisionScript = path
+        cfg.tart.macOSProvisionScript = path
         return cfg
     }
 
@@ -182,7 +182,7 @@ final class ActionCoverageTests: XCTestCase {
                     host: HostResources(logicalCores: 10, memoryGB: 64, freeDiskGB: 120, arm64: true),
                     clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [],
                     config: .loaded(accountsConfig),
-                    accountTokensStored: ["work": true, "home": false])
+                    accountTokensStored: ["work": true, "home": false], hostOS: .macOS)
             ),
             (
                 "container CLI missing",
@@ -304,7 +304,7 @@ final class ActionCoverageTests: XCTestCase {
 
     /// The starter template parses to the no-accounts (template) state.
     func testTemplateParsesToTemplateConfig() throws {
-        let parsed = try ConfigLoader.parse(ConfigLoader.template())
+        let parsed = try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS())
         XCTAssertTrue(ConfigLoader.isTemplate(parsed))
         XCTAssertTrue(parsed.accounts.isEmpty)
     }

@@ -206,7 +206,13 @@ public struct TaskRunner: Sendable {
 
         if case .cancelled = outcome {} else { await collect(task, execution: execution, record: &record) }
         // Teardown runs even when the caller was cancelled: a cancelled task would skip an await-based cleanup.
-        await Task.detached { await execution.destroy() }.value
+        do {
+            try await Task.detached { try await execution.destroy() }.value
+        } catch {
+            // What the run left behind is a failure of the run, and its instance is not reused.
+            if let error = error as? TaskError { return .failed(.taskError(error), retryable: false) }
+            return .failed(.lostTask(detail: "teardown failed: \(error.localizedDescription)"), retryable: false)
+        }
         return outcome
     }
 
@@ -269,12 +275,26 @@ public struct TaskRunner: Sendable {
                     continue
                 }
                 values[name] = value
+                mask(value, of: name)
             } catch {
                 missing.append(TaskMissingSecret(env: name, item: secret.keychain, detail: error.localizedDescription))
             }
         }
         if !missing.isEmpty { throw TaskError.secretsMissing(missing) }
         return values
+    }
+
+    /// Each line of a value over several is masked too: `set -x`, `head` or a program's error can print one alone.
+    private func mask(_ value: String, of name: String) {
+        LogRedactor.registerSecret(value)
+        let lines = value.split(whereSeparator: \.isNewline).map(String.init)
+        if lines.count > 1 { lines.forEach(LogRedactor.registerSecret) }
+        let length = value.trimmingCharacters(in: .whitespacesAndNewlines).count
+        guard length < LogRedactor.minimumMaskedLength else { return }
+        Log.warn(
+            "tasks",
+            "the secret \(name) is shorter than \(LogRedactor.minimumMaskedLength) characters, so it is not masked in "
+                + "logs; use a longer value, or keep it out of the output")
     }
 
     private func finish(_ record: inout TaskRunRecord, outcome: Outcome, timeout: TimeInterval) {

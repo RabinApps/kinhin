@@ -157,7 +157,8 @@ enum RuntimeRouter {
         }
         let repo = repoKey(job.repository)
 
-        // 1 & 2. Workflow-then-repo route precedence.
+        // 1 & 2. Workflow-then-repo route precedence. Repositories match whatever their case, as `projects:` and
+        // `isolation:` do: forges report `Acme/API` for the repository a route calls `acme/api`.
         if let repo {
             // Workflow routes first ("owner/name@Workflow"). GitHub job names
             // arrive as "Workflow / job", so the workflow key is the leading
@@ -165,7 +166,7 @@ enum RuntimeRouter {
             let workflowName = workflowKey(from: job)
             for route in config.routes {
                 guard let routeWorkflow = workflow(of: route.pattern) else { continue }
-                guard repoPattern(of: route.pattern) == repo else { continue }
+                guard repoPattern(of: route.pattern).caseInsensitiveCompare(repo) == .orderedSame else { continue }
                 if let workflowName,
                     workflowName.caseInsensitiveCompare(routeWorkflow) == .orderedSame
                 {
@@ -175,7 +176,7 @@ enum RuntimeRouter {
                 }
             }
             for route in config.routes where workflow(of: route.pattern) == nil {
-                if repoPattern(of: route.pattern) == repo {
+                if repoPattern(of: route.pattern).caseInsensitiveCompare(repo) == .orderedSame {
                     if let pool = pools[route.runtime] {
                         return Decision(pool: pool, via: "repo:\(route.pattern)")
                     }

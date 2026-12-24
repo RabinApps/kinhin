@@ -55,7 +55,7 @@ public enum EngineError: LocalizedError, Sendable {
         case .queueOperationUnavailable:
             return "the logged forge does not support requeue or skip"
         case .registrationFailed(let vm, let stderr):
-            return "runner registration failed on \(vm): \(stderr.prefix(300))"
+            return "runner registration failed on \(vm): \(LogRedactor.head(stderr, limit: 300))"
         case .accountUnverified(let reason):
             return reason
         case .fleetNotSetUp:

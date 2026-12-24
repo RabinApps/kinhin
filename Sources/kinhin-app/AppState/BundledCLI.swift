@@ -1,4 +1,5 @@
 import Foundation
+import KinhinKit
 
 /// The CLI shipped inside kinhin.app (`Contents/Resources/bin/kinhin`): what installs the daemon and what the command
 /// line link points at. Searching PATH instead fails after a DMG install and can pick up another copy.
@@ -13,10 +14,6 @@ enum BundledCLI {
         return isBundledApp ? nil : search()
     }
 
-    /// A disk image or a translocated app (opened from where it was downloaded) is read-only and goes away, so
-    /// nothing may be pointed into it.
-    static func isOnReadOnlyVolume(_ url: URL) -> Bool {
-        // A volume that can't say is treated as writable: the link or LaunchAgent step reports its own failure.
-        (try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
-    }
+    /// Nothing may be pointed into a disk image or a translocated app (`Daemon.isOnReadOnlyVolume`).
+    static func isOnReadOnlyVolume(_ url: URL) -> Bool { Daemon.isOnReadOnlyVolume(url) }
 }

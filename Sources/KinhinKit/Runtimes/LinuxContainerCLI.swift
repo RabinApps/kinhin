@@ -60,6 +60,11 @@ struct LinuxContainerCLI: Sendable {
     var firewall: GuestFirewall?
     /// Private cache layers; nil = live ones over `shell`.
     var cacheLayerStore: ToolchainCacheLayers?
+    /// The user-space kernel a `strict` container runs under (`docker.runtime_sandbox`); nil = the host kernel. Only
+    /// the Docker dialect sets it: Apple `container` has no runtime option to pass it to.
+    var sandbox: ContainerSandbox?
+    /// Whether the sandbox's binary is installed on this host (tests inject).
+    var sandboxAvailable: @Sendable () -> Bool = { ContainerSandbox.gvisor.isInstalled }
 
     private var cacheLayers: ToolchainCacheLayers { cacheLayerStore ?? ToolchainCacheLayers(shell: shell) }
 
@@ -71,6 +76,8 @@ struct LinuxContainerCLI: Sendable {
     func provision(id: String, route: RepoRoute, extraRunFlags: [String] = []) async throws {
         let isStrict = route.isolation.mode == .strict
         if isStrict, let strictRefusal { throw strictRefusal }
+        // Refused before anything starts: a container with no sandbox would be the shared kernel the user asked to avoid.
+        if isStrict, let sandbox, !sandboxAvailable() { throw ContainerSandboxMissing(sandbox: sandbox) }
         if try await containerIDs(all: true).contains(id) {
             Log.info(id, "container already exists; starting it (recovery)")
             try await require(run([bin, "start", id]), "starting container \(id)")
@@ -98,6 +105,7 @@ struct LinuxContainerCLI: Sendable {
         argv += ["--name", id, "--cpus", String(cpus), "--memory", memoryLabel] + dialect.runFlags + poolRunFlags
         argv += extraRunFlags
         if route.runnerSandbox { argv += dialect.sandboxFlags }
+        if isStrict, let sandbox { argv += sandbox.runFlags }
         let hardening = ContainerHardening.resolve(
             policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
             extraFlags: dialect.hardeningFlags)

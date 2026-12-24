@@ -25,7 +25,25 @@ struct KinhinCLI {
             printError("kinhin: \(SandboxDetach.exec(Array(args.dropFirst(SandboxDetach.arguments.count))))")
             exit(98)
         }
+        // Run by sudo from the rule `sandbox install` wrote, never typed: root makes, runs as, and removes the user of
+        // one `strict` task run (`EphemeralUserCommand`). Before anything else, like the detach above.
+        if args.starts(with: EphemeralUserCommand.arguments) {
+            let output = EphemeralUserCommand.live(Array(args.dropFirst(EphemeralUserCommand.arguments.count)))
+            print(output.stdout, terminator: "")
+            if !output.stderr.isEmpty { printError(output.stderr.trimmingCharacters(in: .newlines)) }
+            exit(output.exitCode)
+        }
+        // Run by kinhin itself, never typed: the helper of a runner that stays outside its VM, and that runner's `tart`
+        // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`). On a Linux host
+        // the sandbox starts with the exec command, which confines itself and becomes the runner's shell.
+        if args.first == OutsideRunnerRelay.command { exit(OutsideRunnerRelay.run(Array(args.dropFirst()))) }
+        if args.first == OutsideRunnerExecCommand.command {
+            exit(OutsideRunnerExecCommand.run(Array(args.dropFirst())))
+        }
         ProcessHardening.markRestricted()
+        if args.first == OutsideRunnerCommand.command {
+            exit(await OutsideRunnerCommand.run(Array(args.dropFirst())))
+        }
 
         // Headless Keychain re-check: parents use it to tell Always Allow
         // from a one-time Allow (a new process shares no prompt grant).
@@ -179,6 +197,7 @@ struct KinhinCLI {
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
+            case "inspect": await ToolchainsInspectCommand.run(rest)
             case "helper": ToolchainsCommand.helper(rest)
             default: await ToolchainsCommand.run(args)
             }
@@ -239,10 +258,10 @@ struct KinhinCLI {
             try await ResetCommand.run(args)
 
         case .requeue:
-            try await RunCommands.requeueQueuedJobs(args)
+            try await RunCommands.requeueQueuedJobs(rest)
 
         case .skip:
-            try await RunCommands.skipQueuedJobs(args)
+            try await RunCommands.skipQueuedJobs(rest)
 
         case .eta:
             try await EtaCommand.run(args)

@@ -55,6 +55,11 @@ package() {
     cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$OUT/$1/"
 }
 
+# The README npm shows on a platform package's page: one template, with the package name and platform filled in.
+platform_readme() {
+    sed -e "s|@NAME@|@kinhin/$1|g" -e "s|@PLATFORM@|$2|g" "$SRC/shared/README-platform.md" > "$OUT/$1/README.md"
+}
+
 for entry in "${PLATFORMS[@]}"; do
     name="${entry% *}"
     archive="${entry#* }"
@@ -67,6 +72,11 @@ for entry in "${PLATFORMS[@]}"; do
     [[ -f "$TMP/$name/kinhin" && ! -L "$TMP/$name/kinhin" ]] || die "$archive has no kinhin binary at its root"
     cp "$TMP/$name/kinhin" "$OUT/$name/bin/kinhin"
     chmod 755 "$OUT/$name/bin/kinhin"
+    case "$name" in
+        cli-darwin-arm64) platform_readme "$name" "macOS (Apple Silicon)" ;;
+        cli-linux-arm64) platform_readme "$name" "Linux (arm64)" ;;
+        cli-linux-x64) platform_readme "$name" "Linux (x86_64)" ;;
+    esac
 done
 
 for name in cli kinhin; do
@@ -74,6 +84,7 @@ for name in cli kinhin; do
     mkdir -p "$OUT/$name/bin" "$OUT/$name/lib"
     cp "$SRC/$name"/bin/*.js "$OUT/$name/bin/"
     cp "$SRC/shared/run.js" "$OUT/$name/lib/run.js"
+    cp "$SRC/$name/README.md" "$OUT/$name/README.md"
     chmod 755 "$OUT/$name"/bin/*.js
 done
 cp "$DIST/install.sh" "$OUT/kinhin/install.sh"

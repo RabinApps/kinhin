@@ -65,7 +65,9 @@ public struct ToolchainAdd: Sendable {
         case .containerPools(let names): paths = names.map { [.key("container"), .key("pools"), .key($0)] }
         case .docker: paths = [[.key("docker")]]
         }
-        return try paths.reduce(yaml) { try ToolchainsConfigEditor.set(merged, at: $1, in: $0) }
+        return try YAMLText.editing(yaml) { plain in
+            try paths.reduce(plain) { try ToolchainsConfigEditor.set(merged, at: $1, in: $0) }
+        }
     }
 
     // MARK: - Instances
@@ -107,6 +109,10 @@ public struct ToolchainAdd: Sendable {
                 matches = runtime == .docker
             }
             guard matches else { continue }
+            if record.outsideRunner == true {
+                skipped.append(Skipped(id: record.id, reason: "gets a new VM from the image for its next step"))
+                continue
+            }
             switch record.phase {
             case .warm, .ready, .busy: running.append(record)
             case .cloning, .booting, .registering:
@@ -208,12 +214,15 @@ public struct ToolchainAdd: Sendable {
     let records: @Sendable () -> [VMRecord]
     let updateImage: ImageUpdate
     let bakedImages: @Sendable () -> BakedImageStore
+    /// The host the config is judged on (tests name it).
+    let host: HostFacts
 
     public init(
         configURL: URL = Paths.config, records: @escaping @Sendable () -> [VMRecord] = { FleetStore().all },
         bakedImages: @escaping @Sendable () -> BakedImageStore = { BakedImageStore() },
-        updateImage: @escaping ImageUpdate, exec: @escaping GuestExec
+        updateImage: @escaping ImageUpdate, exec: @escaping GuestExec, host: HostFacts = .current()
     ) {
+        self.host = host
         self.configURL = configURL
         self.records = records
         self.bakedImages = bakedImages
@@ -227,12 +236,12 @@ public struct ToolchainAdd: Sendable {
         ids: [String], pool: String?, progress: @Sendable (String) -> Void = { _ in }
     ) async throws -> Report {
         let before = try ConfigFileEdit.read(configURL)
-        let config = try ConfigLoader.parse(before)
+        let config = try ConfigLoader.parse(before, host: host)
         let target = try Self.target(named: pool, in: config)
         let plan = try Self.plan(adding: ids, to: target.existing, platform: target.platform)
         let after = try Self.updatedYAML(before, target: target, merged: plan.merged)
         if after != before {
-            try ConfigFileEdit.apply(to: configURL) { _ in after }
+            try ConfigFileEdit.apply(to: configURL, host: host) { _ in after }
         }
 
         let script = Self.installScript(requested: plan.requested, target: target)
@@ -315,10 +324,13 @@ public struct ToolchainAdd: Sendable {
 
 public enum ToolchainAddError: Error, Equatable, LocalizedError {
     case usage(String)
+    /// A running instance kinhin cannot install on, and why.
+    case unreachable(String)
 
     public var errorDescription: String? {
         switch self {
         case .usage(let message): return message
+        case .unreachable(let why): return "\(why); it gets the tools when it is replaced from the updated image"
         }
     }
 }

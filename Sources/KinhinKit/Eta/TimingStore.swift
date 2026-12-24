@@ -1,6 +1,11 @@
 import Foundation
-import SQLite3
 import Synchronization
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLite
+#endif
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -36,7 +41,10 @@ public final class TimingStore: Sendable {
         self.config = config
         self.db = Mutex(SQLiteDB(url: storeURL))
         self.built = Mutex(false)
+        // Off means nothing on disk: no file is made until `eta:` is enabled.
+        guard config.enabled else { return }
         db.withLock {
+            $0.open()
             $0.prepareSchema()
             $0.trim(to: config.maxSamples)
         }
@@ -162,17 +170,16 @@ final class SQLiteDB: @unchecked Sendable {
 
     init(url: URL) {
         self.url = url
-        // Open or create. WAL mode makes concurrent reads safer; this store is
-        // serialized through the mutex anyway, so WAL is a safety net only.
-        let open = sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_WAL, nil)
-        if open != SQLITE_OK {
-            let msg = sqlite3_errmsg(handle).map { String(cString: $0) } ?? "unknown"
-            Log.error("eta", "could not open eta store at \(url.path): \(msg)")
+    }
+
+    /// Opens the database, creating its file. Until then every call is a no-op.
+    func open() {
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK else {
+            let message = sqlite3_errmsg(handle).map { String(cString: $0) } ?? "unknown"
+            Log.error("eta", "could not open eta store at \(url.path): \(message)")
+            sqlite3_close(handle)
             handle = nil
-        } else {
-            // Quiet Panda/safe-exfil warnings: this store is local-only and
-            // holds no credentials; a benign connection string is set so
-            // the URI qualifier does not trip a connection check.
+            return
         }
     }
 
