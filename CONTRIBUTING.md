@@ -279,7 +279,8 @@ scripts/app-check.sh --build                         # also builds the app for t
   `{"windows": "reason"}`; the other two systems still count it. The first line of a `const` constructor never counts,
   because the compiler runs it.
 - After changing a string in `app/lib/i18n/`, run `dart run tool/import_translations.dart` and `dart run slang` in `app/`,
-  and commit what they write.
+  and commit what they write. A test fails until every language has the string; translate what the import did not find
+  (see [Text](docs/plans/rust-flutter/flutter-architecture.md#4-text-slang)).
 - UI changes start in `design/kinhin-flutter.fig`; see [design/src/flutter/README.md](design/src/flutter/README.md).
 
 ## Layout
