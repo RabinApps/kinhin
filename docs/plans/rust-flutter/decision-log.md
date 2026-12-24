@@ -18,4 +18,4 @@
 | 2026-12-23 | 100% coverage of new Rust and Dart code from the first PR, and e2e for happy and unhappy paths on every host and runtime | A lower threshold; a gate added at cutover; covering the Swift code that is being replaced | [test strategy](test-strategy.md), [02](02-workspace-harness.md) |
 | 2026-12-24 | Shared types and the `Runtime` and `Forge` traits live in one crate without I/O, and pure decisions in another | One crate per Swift folder, which cannot compile because the folders use each other | [rust-core.md](rust-core.md#2-crates) |
 | 2026-12-24 | The Linux side of the task sandbox and the outside runner are ported to Rust | Keeping all of `Sandbox/` in the macOS helper | [05](05-runtimes-images.md), [09](09-macos-helper.md) |
-| open | First slice that runs a real job: Docker with Gitea on Linux (default) or Tart with GitHub on macOS | n/a | [rust-core.md](rust-core.md#7-build-order) |
+| 2026-12-24 | The first slice that runs a real job is Docker with Gitea on Linux | Tart with GitHub on macOS, where every test run needs a Mac | [rust-core.md](rust-core.md#7-build-order) |
