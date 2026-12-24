@@ -1,0 +1,229 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "config_get",
+        "config_validate",
+        "doctor",
+        "host_info"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "status": {
+    "payload": {
+      "alerts": [
+        {
+          "message": "no account has a token in the token file — run `kinhin auth list`, then `kinhin auth set --account NAME`",
+          "source": "startup"
+        }
+      ],
+      "capacityCap": 0,
+      "desired": 0,
+      "jobCapacity": 0,
+      "lastError": "no account has a token in the token file — run `kinhin auth list`, then `kinhin auth set --account NAME`",
+      "paused": false,
+      "queueDepth": 0,
+      "records": [],
+      "running": false,
+      "runningTasks": 0,
+      "updatedAt": 788000000.5
+    }
+  },
+  "host_info": {
+    "payload": {
+      "chip": "Example CPU",
+      "cpus": 4,
+      "daemonVersion": "0.0.0",
+      "memoryGB": 15,
+      "name": "runner-01",
+      "runtimes": [
+        "docker",
+        "host"
+      ],
+      "setupComplete": false,
+      "system": "linux"
+    }
+  },
+  "config_get": {
+    "payload": {
+      "masked": false,
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "revision": "430b800d38f74104",
+      "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\n"
+    }
+  },
+  "config_validate": {
+    "payload": {
+      "accounts": [
+        {
+          "forge": "gitea",
+          "name": "gitea",
+          "scope": "acme/api"
+        }
+      ],
+      "labels": [
+        "self-hosted",
+        "macos",
+        "arm64"
+      ],
+      "notes": [
+        "image: is not set, so macOS runners use the default image 'tahoe-base'; set image: to name the image you prepared"
+      ],
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "runtimeRoutes": 0,
+      "valid": true
+    }
+  },
+  "doctor": {
+    "payload": {
+      "auth": {
+        "accounts": [
+          {
+            "detail": "no token stored — run: kinhin auth set --account gitea",
+            "forge": "gitea",
+            "instance": "https://git.example.com",
+            "name": "gitea",
+            "scope": "acme/api",
+            "stored": false
+          }
+        ],
+        "allGood": false,
+        "forges": [
+          {
+            "configured": false,
+            "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+            "id": "github",
+            "stored": false
+          },
+          {
+            "configured": true,
+            "detail": "no token stored — run: kinhin auth set --account gitea",
+            "id": "gitea",
+            "instance": "https://git.example.com",
+            "scope": "acme/api",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "forgejo",
+            "stored": false
+          }
+        ]
+      },
+      "capacity": {
+        "bindingConstraint": "cpu (need 2 cores per VM, 2 usable)",
+        "fits": true,
+        "jobSlots": 1,
+        "maxConcurrent": 1,
+        "runnersPerVMIgnored": false
+      },
+      "checks": [
+        {
+          "detail": "4 cores · 15 GB RAM · 49 GB free disk",
+          "id": "arch",
+          "ok": true,
+          "title": "Linux host"
+        },
+        {
+          "detail": "gitea: acme/api @ https://git.example.com · labels: self-hosted,macos,arm64",
+          "id": "config",
+          "ok": true,
+          "title": "Config created"
+        },
+        {
+          "detail": "no account has a token in the token file — run `kinhin auth list`, then `kinhin auth set --account NAME`",
+          "id": "daemon",
+          "ok": false,
+          "title": "Daemon can run the fleet"
+        },
+        {
+          "action": "enter_account_token",
+          "detail": "a token for acme/api is required (kinhin auth set --account gitea)",
+          "id": "account-token-gitea",
+          "ok": false,
+          "title": "Gitea token stored (gitea)"
+        },
+        {
+          "detail": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "id": "docker-cli",
+          "ok": false,
+          "title": "Docker"
+        },
+        {
+          "action": "prepare_docker_image",
+          "detail": "run after the Docker daemon is reachable",
+          "id": "docker-image",
+          "ok": false,
+          "title": "Docker image prepared"
+        }
+      ],
+      "docker": {
+        "fix": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+        "image": "runner",
+        "imageFound": false,
+        "ok": false,
+        "platform": "linux/amd64",
+        "state": "broken"
+      },
+      "dockerAvailability": {
+        "installed": true,
+        "supported": true
+      },
+      "host": {
+        "arm64": false,
+        "freeDiskGB": 49,
+        "logicalCores": 4,
+        "memoryGB": 15
+      },
+      "notChecked": [
+        "alerts",
+        "container",
+        "hostRuntime",
+        "imagePrune",
+        "imageTotalGB",
+        "install",
+        "sandbox",
+        "sandboxUser",
+        "security",
+        "storage",
+        "toolchainCache"
+      ],
+      "ready": false
+    }
+  },
+  "telemetry_status": {
+    "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "healing_status": {
+    "error": "kinhin's Rust daemon does not have the healing agent yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "bench_status": {
+    "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  }
+}

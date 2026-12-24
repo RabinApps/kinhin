@@ -1,0 +1,39 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:kinhin_app/rpc/rpc_channel.dart';
+import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+/// The recordings of `tool/record_daemon.dart`: a daemon with a good config, one without any, and so on.
+const recordings = ['ready', 'webhook', 'no_config', 'no_accounts', 'broken_config', 'no_token'];
+
+/// A daemon that gives the answers that a real one gave. It does not know the methods without a recording.
+final class RecordedDaemon implements RpcChannel {
+  /// Reads the recording [name].
+  RecordedDaemon(String name)
+    : answers = jsonDecode(File('test/fixtures/rust_daemon/$name.json').readAsStringSync()) as Map<String, Object?>;
+
+  /// A daemon with only [answers], by method.
+  RecordedDaemon.of(this.answers);
+
+  /// What it says to each method: a `payload` or an `error`.
+  final Map<String, Object?> answers;
+
+  /// Every call, with its payload.
+  final List<(String, Object?)> calls = [];
+
+  /// The payload that answers [method].
+  Map<String, Object?> payload(String method) =>
+      (answers[method]! as Map<String, Object?>)['payload']! as Map<String, Object?>;
+
+  @override
+  Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async {
+    calls.add((method.raw, payload));
+    return switch (answers[method.raw]) {
+      {'payload': final Object payload} => payload,
+      {'error': final String error} => throw RpcFailure.refused(error),
+      _ => throw RpcFailure.refused('undecodable request'),
+    };
+  }
+}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
 import 'package:kinhin_app/desktop/fake_tray.dart';
@@ -20,6 +21,7 @@ import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
+import '../support/recorded_daemon.dart';
 
 Finder _button(String label) => find.widgetWithText(AppButton, label);
 
@@ -49,6 +51,30 @@ void main() {
   }
 
   bool isGrey(String text) => tray.rows.whereType<TrayAction>().firstWhere((row) => row.text == text).onChosen == null;
+
+  testWidgets('a config that does not load leaves the fleet on the one before', (tester) async {
+    final client = await open(tester);
+    client.config.problem = 'line 3';
+    tray.turnMenu(isOpen: true);
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains(allOf(contains("couldn't be applied: line 3"), contains('previous config'))));
+    tray.turnMenu(isOpen: false);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a daemon without a fleet says once why, and does not speak of an earlier config', (tester) async {
+    await openApp(
+      tester,
+      RpcKinhinClient(RecordedDaemon('broken_config')),
+      services: SystemServices(window: window, tray: tray),
+    );
+    tray.turnMenu(isOpen: true);
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains(contains('docker.max_slots must be Int')));
+    expect(tray.texts, isNot(contains(contains('previous config'))));
+    tray.turnMenu(isOpen: false);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('says what the fleet does, what runs and what the tasks do', (tester) async {
     await open(tester);
