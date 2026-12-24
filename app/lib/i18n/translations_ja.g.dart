@@ -71,6 +71,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$setup$ja setup = _Translations$setup$ja._(_root);
   @override
+  late final _Translations$system$ja system = _Translations$system$ja._(_root);
+  @override
   late final _Translations$tasks$ja tasks = _Translations$tasks$ja._(_root);
   @override
   late final _Translations$toolchains$ja toolchains = _Translations$toolchains$ja._(_root);
@@ -492,6 +494,23 @@ class _Translations$setup$ja extends Translations$setup$en {
   late final _Translations$setup$runsOn$ja runsOn = _Translations$setup$runsOn$ja._(_root);
   @override
   late final _Translations$setup$tune$ja tune = _Translations$setup$tune$ja._(_root);
+}
+
+// Path: system
+class _Translations$system$ja extends Translations$system$en {
+  _Translations$system$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get needsAttention => 'kinhin の対応が必要です';
+  @override
+  String get notResponding => 'kinhin フリートが応答しません';
+  @override
+  String get fixedProblem => 'kinhin が問題を修正しました';
+  @override
+  String get servingJobs => 'kinhin が CI ジョブを処理中です';
 }
 
 // Path: tasks

@@ -71,6 +71,8 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$setup$de setup = _Translations$setup$de._(_root);
   @override
+  late final _Translations$system$de system = _Translations$system$de._(_root);
+  @override
   late final _Translations$tasks$de tasks = _Translations$tasks$de._(_root);
   @override
   late final _Translations$toolchains$de toolchains = _Translations$toolchains$de._(_root);
@@ -493,6 +495,23 @@ class _Translations$setup$de extends Translations$setup$en {
   late final _Translations$setup$runsOn$de runsOn = _Translations$setup$runsOn$de._(_root);
   @override
   late final _Translations$setup$tune$de tune = _Translations$setup$tune$de._(_root);
+}
+
+// Path: system
+class _Translations$system$de extends Translations$system$en {
+  _Translations$system$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get needsAttention => 'kinhin braucht Aufmerksamkeit';
+  @override
+  String get notResponding => 'kinhin-Flotte antwortet nicht';
+  @override
+  String get fixedProblem => 'kinhin hat ein Problem behoben';
+  @override
+  String get servingJobs => 'kinhin bearbeitet CI-Jobs';
 }
 
 // Path: tasks

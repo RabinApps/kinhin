@@ -28,3 +28,4 @@
 | 2026-12-24 | State in the Flutter app: `ChangeNotifier` with provider | `ChangeNotifier` alone, as planned before; Riverpod or Bloc | [Flutter architecture](flutter-architecture.md#3-state-provider) |
 | 2026-12-24 | Text in the Flutter app: slang, filled from the SwiftUI app's string catalog | ARB files with `gen_l10n`, as planned before | [Flutter architecture](flutter-architecture.md#4-text-slang) |
 | 2026-12-24 | The Flutter app is started with Fleet, on a fleet in memory, before step 1 (tray) is done | The tray prototype first | [10](10-flutter-app.md) |
+| 2026-12-24 | Notifications through the `flutter_local_notifications` package; the machine is kept awake with each system's own means | A native shim of our own per system; `wakelock_plus`, which keeps the screen on | [Flutter architecture](flutter-architecture.md#6-native-code) |

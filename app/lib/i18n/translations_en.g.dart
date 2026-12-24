@@ -60,6 +60,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$runtimesPage$en runtimesPage = Translations$runtimesPage$en.internal(_root);
   late final Translations$settings$en settings = Translations$settings$en.internal(_root);
   late final Translations$setup$en setup = Translations$setup$en.internal(_root);
+  late final Translations$system$en system = Translations$system$en.internal(_root);
   late final Translations$tasks$en tasks = Translations$tasks$en.internal(_root);
   late final Translations$toolchains$en toolchains = Translations$toolchains$en.internal(_root);
   late final Translations$tools$en tools = Translations$tools$en.internal(_root);
@@ -671,6 +672,27 @@ class Translations$setup$en {
   late final Translations$setup$review$en review = Translations$setup$review$en.internal(_root);
   late final Translations$setup$runsOn$en runsOn = Translations$setup$runsOn$en.internal(_root);
   late final Translations$setup$tune$en tune = Translations$setup$tune$en.internal(_root);
+}
+
+// Path: system
+class Translations$system$en {
+  Translations$system$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin needs attention'
+  String get needsAttention => 'kinhin needs attention';
+
+  /// en: 'kinhin fleet not responding'
+  String get notResponding => 'kinhin fleet not responding';
+
+  /// en: 'kinhin fixed a problem'
+  String get fixedProblem => 'kinhin fixed a problem';
+
+  /// en: 'kinhin is serving CI jobs'
+  String get servingJobs => 'kinhin is serving CI jobs';
 }
 
 // Path: tasks

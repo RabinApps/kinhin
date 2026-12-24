@@ -1,0 +1,6 @@
+{
+  "needsAttention": "kinhin の対応が必要です",
+  "notResponding": "kinhin フリートが応答しません",
+  "fixedProblem": "kinhin が問題を修正しました",
+  "servingJobs": "kinhin が CI ジョブを処理中です"
+}

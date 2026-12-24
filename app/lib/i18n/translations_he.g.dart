@@ -71,6 +71,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$setup$he setup = _Translations$setup$he._(_root);
   @override
+  late final _Translations$system$he system = _Translations$system$he._(_root);
+  @override
   late final _Translations$tasks$he tasks = _Translations$tasks$he._(_root);
   @override
   late final _Translations$toolchains$he toolchains = _Translations$toolchains$he._(_root);
@@ -493,6 +495,23 @@ class _Translations$setup$he extends Translations$setup$en {
   late final _Translations$setup$runsOn$he runsOn = _Translations$setup$runsOn$he._(_root);
   @override
   late final _Translations$setup$tune$he tune = _Translations$setup$tune$he._(_root);
+}
+
+// Path: system
+class _Translations$system$he extends Translations$system$en {
+  _Translations$system$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get needsAttention => 'kinhin דורש תשומת לב';
+  @override
+  String get notResponding => 'הצי של kinhin לא מגיב';
+  @override
+  String get fixedProblem => 'kinhin תיקן בעיה';
+  @override
+  String get servingJobs => 'kinhin משרת משימות CI';
 }
 
 // Path: tasks

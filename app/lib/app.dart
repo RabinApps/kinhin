@@ -37,6 +37,8 @@ import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
+import 'ui/system/alerts_host.dart';
+import 'ui/system/keep_awake_host.dart';
 import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
@@ -140,12 +142,13 @@ class KinhinApp extends StatelessWidget {
 
 /// Puts [content] under the hosts of the [services] that are there. The window comes first: the others open it.
 Widget _withServices(SystemServices services, Widget content) {
-  final SystemServices(:window, :tray) = services;
-  if (window == null) return content;
-  return WindowHost(
-    window,
-    child: tray == null ? content : TrayHost(tray, window: window, child: content),
-  );
+  final SystemServices(:window, :tray, :notifier, :keepAwake) = services;
+  var hosted = content;
+  if (keepAwake != null) hosted = KeepAwakeHost(keepAwake, child: hosted);
+  if (window == null) return hosted;
+  if (notifier != null) hosted = AlertsHost(notifier, window: window, child: hosted);
+  if (tray != null) hosted = TrayHost(tray, window: window, child: hosted);
+  return WindowHost(window, child: hosted);
 }
 
 /// The shell where the user left it. It writes each change back.

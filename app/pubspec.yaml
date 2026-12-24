@@ -11,6 +11,7 @@ environment:
 # Every package needs a reason: docs/plans/rust-flutter/flutter-architecture.md, "Packages".
 dependencies:
   dbus: ^0.8.1
+  ffi: ^2.2.0
   file_selector: ^1.1.0
   flutter:
     sdk: flutter

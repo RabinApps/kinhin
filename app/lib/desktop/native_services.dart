@@ -1,6 +1,18 @@
+import 'dart:io';
+
+import 'keep_awake.dart';
+import 'native_notifier.dart';
 import 'native_tray.dart';
 import 'native_window.dart';
+import 'process_keep_awake.dart';
 import 'system_services.dart';
+import 'windows_keep_awake.dart';
 
 /// What the app uses of the system it runs on.
-SystemServices nativeServices() => SystemServices(window: NativeWindow(), tray: NativeTray());
+SystemServices nativeServices() =>
+    SystemServices(window: NativeWindow(), tray: NativeTray(), notifier: NativeNotifier(), keepAwake: _keepAwake());
+
+KeepAwake _keepAwake() {
+  if (Platform.isWindows) return WindowsKeepAwake();
+  return ProcessKeepAwake(Platform.isMacOS ? (_) => caffeinate(pid) : systemdInhibit);
+}

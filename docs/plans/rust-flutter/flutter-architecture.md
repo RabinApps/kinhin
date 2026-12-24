@@ -28,7 +28,7 @@
 | `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
-| `desktop/` | nothing | `Desktop`: opens links and paths, chooses files. `SystemDesktop` uses the plugins, `FakeDesktop` is for tests |
+| `desktop/` | nothing | `Desktop`: opens links and paths, chooses files. `SystemServices`: the window, the tray, notifications, staying awake and the login item. Each has a fake for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
 | `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
@@ -89,11 +89,13 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `url_launcher`, `file_selector` | Opening links and folders, and the system's file dialogs. Both are from the Flutter team |
 | `nativeapi` | The item in the menu bar or tray, its menu, and hiding the window instead of closing it, on all three systems. `tray_manager` and `window_manager` are thin layers over it |
 | `dbus` | Asks a Linux desktop whether it shows tray items at all; where it does not, closing the window quits |
+| `flutter_local_notifications` | Notifications with a click that comes back to the app, on all three systems |
+| `ffi` | Hands texts to the two Windows calls that keep the machine awake. From the Dart team |
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
 Added when their step starts, not before: a window plugin (remembered size, own title bar),
-notifications, launch at login and updates.
+launch at login and updates.
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
@@ -106,9 +108,30 @@ Each runner sets the minimum window of 350 × 500 and the default of 1000 × 680
 still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
 
 **Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
-controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is the one hand-written file outside the coverage gate.
+controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
 (2026-12-24, with a test panel), not yet on macOS and Windows.
+
+**Notifications.** `state/fleet_alerts.dart` finds what is new in each answer of the fleet, `ui/system/alerts_host.dart` finds the words and where a click goes, and
+`desktop/native_notifier.dart` shows them. They follow the Swift app's `FleetAlerts`. Nothing is told until setup is finished.
+
+- **macOS** asks for permission at the first notification, not at launch. The plugin makes itself the notification center's delegate, which also shows notifications while the app is in
+  front, so `AppDelegate` must not set another one.
+- **Linux** needs a notification service on the session bus. Without one, nothing is shown.
+- **Windows** finds the app of a click by the GUID in `native_notifier.dart`. It must never change.
+- A click on a notification from an earlier run does not lead to a page.
+
+**Staying awake.** `ui/system/keep_awake_host.dart` holds the machine awake while the fleet runs and is not paused, and lets go when the fleet does not answer, as the Swift app does. Each
+way ends with the app, also after a crash:
+
+| System | How | Why this way |
+|---|---|---|
+| macOS | `/usr/bin/caffeinate -i -w <the app's process id>` | Idle sleep only, like the Swift app, and no native code of our own |
+| Linux | `systemd-inhibit --what=idle:sleep … cat`; `cat` ends when the app does | Desktops suspend through systemd, which refuses while there is a lock on `sleep`. A lock on `idle` alone only stops systemd's own timer. The lock also makes a suspend that the user asks for by hand need confirmation, unlike on macOS |
+| Windows | A power request (`PowerCreateRequest`) | `SetThreadExecutionState` belongs to a thread, and Dart may change threads |
+
+Where the program is missing, nothing happens. Notifications, their clicks and the lock were checked by hand on Linux (2026-12-24, with a test server in place of the desktop's and of
+systemd's), not yet on macOS and Windows.
 
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
 
@@ -122,7 +145,7 @@ Check it by hand after a change: the item appears, each row works, closing the w
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
-| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the native tray are left out (`app/coverage-exclusions.json`) |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the files in `desktop/` that do nothing but call the system are left out (`app/coverage-exclusions.json`) |
 
 ## 8. Adding a page
 
@@ -144,7 +167,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
 - **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
-- **Notifications:** the Swift app's `FleetAlerts` (a rejected token, a full disk, a daemon that stopped answering, a finished repair) are not shown.
+- **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **macOS only:** no Shortcuts and Siri actions (`Intents/`), and no Settings… and Setup… in the app's menu.
 - **Title bar:** the system's. The window's size is not remembered.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
