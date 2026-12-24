@@ -224,7 +224,11 @@ class _ToolRow extends StatelessWidget {
               ),
           ],
         ),
-        JobPanel(RuntimesController.installPlace(runtime)),
+        JobPanel(
+          RuntimesController.installPlace(runtime),
+          commandOf: (request) =>
+              tool.installOptions.where((option) => option.id == request.arguments['option']).firstOrNull?.command,
+        ),
       ],
     );
   }

@@ -442,6 +442,27 @@ void main() {
       expect(desktop.opened, ['https://brew.sh', 'https://tart.run/']);
       await _tap(tester, _inCard('Docker', _button('Install…')));
       expect(find.text('This one needs your password, so run it yourself in a terminal.'), findsOneWidget);
+      // The others are on offer too, and say what they need first.
+      await _tap(tester, find.text('OrbStack'));
+      expect(find.textContaining('kinhin installs Docker with Homebrew'), findsOneWidget);
+      expect(_button('Install'), findsNothing);
+      await _tap(tester, _button('Get Homebrew'));
+      expect(desktop.opened.last, 'https://brew.sh');
+    });
+
+    testWidgets('that fails names the command to run by hand', (tester) async {
+      client.jobs.errors[JobKind.installTool] = 'brew exited with code 1';
+      await open(tester);
+      await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
+      await _tap(tester, _button('Install'));
+      await _finishJob(tester);
+      expect(
+        find.text(
+          'It failed: brew exited with code 1\n'
+          'You can also run this in Terminal: brew install cirruslabs/cli/tart',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('is not offered where the tool cannot run', (tester) async {

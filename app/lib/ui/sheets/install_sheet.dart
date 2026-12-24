@@ -19,30 +19,36 @@ import '../words/runtimes_text.dart';
 /// job; a `JobPanel` with [RuntimesController.installPlace] shows it.
 Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus status) {
   final all = status.tools[runtime]?.installOptions ?? const <InstallOption>[];
-  final options = [
+  final works = [
     for (final option in all)
       if (status.homebrew || !option.needsHomebrew) option,
   ];
   return showSheet<void>(
     context,
-    (_) => options.isEmpty
+    (_) => works.isEmpty
         ? _HomebrewSheet(runtime, manualUrl: all.firstOrNull?.manualUrl)
-        : _InstallSheet(runtime, options),
+        : _InstallSheet(runtime, all, first: works.first, hasHomebrew: status.homebrew),
   );
 }
 
+final _homebrew = Uri.parse('https://brew.sh');
+
 class _InstallSheet extends StatefulWidget {
-  const _InstallSheet(this.runtime, this.options);
+  const _InstallSheet(this.runtime, this.options, {required this.first, required this.hasHomebrew});
 
   final RuntimeId runtime;
   final List<InstallOption> options;
+
+  /// The best one that works now.
+  final InstallOption first;
+  final bool hasHomebrew;
 
   @override
   State<_InstallSheet> createState() => _InstallSheetState();
 }
 
 class _InstallSheetState extends State<_InstallSheet> {
-  late InstallOption _option = widget.options.first;
+  late InstallOption _option = widget.first;
   bool _prepareImage = false;
   bool _copied = false;
 
@@ -66,14 +72,27 @@ class _InstallSheetState extends State<_InstallSheet> {
     final t = context.t;
     final words = t.runtimesPage.install;
     final text = Theme.of(context).textTheme;
+    final tool = t.toolName(widget.runtime);
     final manualUrl = _option.manualUrl;
+    final lacksHomebrew = _option.needsHomebrew && !widget.hasHomebrew;
     return AppSheet(
-      title: words.title(tool: t.toolName(widget.runtime)),
-      subtitle: _option.needsTerminal ? words.inTerminal : words.withHomebrew,
+      title: words.title(tool: tool),
+      subtitle: lacksHomebrew
+          ? t.runtimesPage.homebrew.message(tool: tool)
+          : _option.needsTerminal
+          ? words.inTerminal
+          : words.withHomebrew,
       maxWidth: 480,
       actions: [
         AppButton(t.common.cancel, onPressed: () => Navigator.pop(context)),
-        if (!_option.needsTerminal) AppButton(words.install, kind: ButtonKind.primary, onPressed: _install),
+        if (lacksHomebrew)
+          AppButton(
+            t.runtimesPage.homebrew.get,
+            kind: ButtonKind.primary,
+            onPressed: () => openAddress(context, '$_homebrew'),
+          )
+        else if (!_option.needsTerminal)
+          AppButton(words.install, kind: ButtonKind.primary, onPressed: _install),
       ],
       children: [
         for (final option in widget.options)
@@ -117,8 +136,6 @@ class _InstallSheetState extends State<_InstallSheet> {
 
 class _HomebrewSheet extends StatelessWidget {
   const _HomebrewSheet(this.runtime, {required this.manualUrl});
-
-  static final _homebrew = Uri.parse('https://brew.sh');
 
   final RuntimeId runtime;
   final Uri? manualUrl;

@@ -1,9 +1,14 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/runtimes/base_images.dart';
+import '../../../models/runtimes/runtime_edits.dart';
+import '../../../models/runtimes/runtime_settings.dart';
 import '../../../models/setup_plan.dart';
 import '../../../schema/accounts.dart';
+import '../../../state/runtimes_controller.dart';
 import '../../../state/setup_form.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
@@ -11,16 +16,29 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/job_panel.dart';
+import '../../components/live.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
 import '../accounts/accounts_words.dart';
+import '../runtimes/base_image_field.dart';
+import '../runtimes/docker_card.dart';
+import '../runtimes/linux_image_box.dart';
+import '../runtimes/named_images.dart';
+import '../runtimes/save_settings.dart';
 import 'install_question.dart';
 import 'setup_words.dart';
 
 /// How much disk the macOS image takes, in GB.
 const imageGigabytes = 60;
+
+Future<bool> _saveTartBase(BuildContext context, String? reference) => saveSettings(
+  context,
+  (_) => [
+    writeOrRemove(const ['base_image'], reference),
+  ],
+);
 
 /// The second step for macOS jobs: tart and its image.
 class MacJobsCard extends StatelessWidget {
@@ -61,6 +79,7 @@ class MacJobsCard extends StatelessWidget {
     final ready = plan.status.imageState == SetupImageState.ready;
     final free = enabled && !form.isWorking;
     final image = plan.status.image;
+    final settings = RuntimeSettings(plan.config);
     return AppCard(
       widthClass: widthClass,
       title: t.mac.title,
@@ -96,8 +115,31 @@ class MacJobsCard extends StatelessWidget {
             ),
           ],
         ),
+        if (plan.tartRunsLinux)
+          Note(t.mac.servesLinux)
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: BaseImageField(
+              catalog: ImageCatalog.tart,
+              value: settings.baseImage,
+              savedNote: context.t.runtimesPage.image.saved,
+              onChanged: free ? (reference) => _saveTartBase(context, reference) : null,
+            ),
+          ),
         if (!ready) Note(t.mac.cost(gb: imageGigabytes, time: t.mac.costTime)),
-        if (form.workedOn == RuntimeId.tart) const JobPanel(SetupForm.work),
+        if (form.workedOn == RuntimeId.tart) JobPanel(SetupForm.work, commandOf: plan.installCommand),
+        if (installed)
+          WhileShown(
+            controllers: [context.read<RuntimesController>()],
+            child: NamedImages(
+              settings: settings,
+              status: context.select((RuntimesController runtimes) => runtimes.value),
+              enabled: free,
+              hint: t.mac.imagesHint,
+              counts: (image) => [SavedWarmPool(image, enabled: free)],
+            ),
+          ),
       ],
     );
   }
@@ -159,7 +201,10 @@ class LinuxJobsCard extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         for (final choice in const [LinuxChoice.tart, LinuxChoice.appleContainer, LinuxChoice.docker])
-          if (plan.tool(choice.runtime) case final tool?) _Runtime(form, plan, choice, tool, enabled: free),
+          if (plan.tool(choice.runtime) case final tool?) ...[
+            _Runtime(form, plan, choice, tool, enabled: free),
+            if (plan.isOn(choice)) _RuntimeImage(choice, RuntimeSettings(plan.config), enabled: free),
+          ],
         if (installing != null)
           InstallQuestion(
             key: ValueKey(installing),
@@ -172,7 +217,8 @@ class LinuxJobsCard extends StatelessWidget {
         if (form.imageIsOutdated) Note(t.linux.tartImage, color: colors.warn),
         if (form.failure case final failure?)
           Note(t.notSaved(reason: context.t.failureReason(failure)), color: colors.error),
-        if (form.workedOn case final runtime? when runtime != RuntimeId.tart) const JobPanel(SetupForm.work),
+        if (form.workedOn case final runtime? when runtime != RuntimeId.tart)
+          JobPanel(SetupForm.work, commandOf: plan.installCommand),
       ],
     );
   }
@@ -234,6 +280,50 @@ class _Runtime extends StatelessWidget {
                 ],
               )
             : Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [box, ?button]),
+      ),
+    );
+  }
+}
+
+/// What a runtime that is switched on builds its image from; for Docker also the architecture.
+class _RuntimeImage extends StatelessWidget {
+  const _RuntimeImage(this.choice, this.settings, {required this.enabled});
+
+  final LinuxChoice choice;
+  final RuntimeSettings settings;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.t.runtimesPage;
+    final docker = settings.docker;
+    return Padding(
+      // Under the runtime's name, past its checkbox.
+      padding: const EdgeInsetsDirectional.only(start: 28, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (choice == LinuxChoice.tart)
+            BaseImageField(
+              label: words.tartLinux.base,
+              catalog: ImageCatalog.tartLinux,
+              value: settings.baseImage,
+              savedNote: words.image.saved,
+              onChanged: enabled ? (reference) => _saveTartBase(context, reference) : null,
+            )
+          else
+            LinuxBaseImage(
+              choice.runtime,
+              choice == LinuxChoice.docker ? docker?.baseImage : settings.container?.baseImage,
+              label: words.image.base,
+              enabled: enabled,
+            ),
+          if (choice == LinuxChoice.docker && docker != null) ...[
+            const SizedBox(height: 8),
+            DockerArchitecture(docker, enabled: enabled),
+            DockerArchitectureNotes(docker),
+          ],
+        ],
       ),
     );
   }

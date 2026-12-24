@@ -12,6 +12,40 @@ import 'runtime_card.dart';
 import 'save_settings.dart';
 import 'setting_box.dart';
 
+/// What the Linux image of Apple container or Docker is built on.
+class LinuxBaseImage extends StatelessWidget {
+  /// Creates the field for [runtime], where the file says [baseImage].
+  const LinuxBaseImage(this.runtime, this.baseImage, {super.key, this.label = '', required this.enabled});
+
+  /// Whose image.
+  final RuntimeId runtime;
+
+  /// What the file says; null for the usual one.
+  final String? baseImage;
+
+  /// The label over it.
+  final String label;
+
+  /// Whether the user can change it.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => BaseImageField(
+    label: label,
+    catalog: ImageCatalog.linuxContainer,
+    value: baseImage,
+    savedNote: context.t.runtimesPage.image.saved,
+    onChanged: enabled
+        ? (reference) => saveSettings(
+            context,
+            (_) => [
+              writeOrRemove([if (runtime == RuntimeId.docker) 'docker' else 'container', 'base_image'], reference),
+            ],
+          )
+        : null,
+  );
+}
+
 /// The Linux image of Apple container or Docker: what it is built on, and its build.
 class LinuxImageBox extends StatelessWidget {
   /// Creates the box for [runtime].
@@ -32,7 +66,6 @@ class LinuxImageBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.t.runtimesPage;
-    final section = runtime == RuntimeId.docker ? 'docker' : 'container';
     final tool = view.status?.tools[runtime];
     final built = tool?.builtImages?.contains(image) ?? false;
     return Column(
@@ -52,21 +85,7 @@ class LinuxImageBox extends StatelessWidget {
                 confirm: words.rebuild.linuxConfirm,
               ),
           ],
-          children: [
-            BaseImageField(
-              catalog: ImageCatalog.linuxContainer,
-              value: baseImage,
-              savedNote: words.image.saved,
-              onChanged: view.enabled
-                  ? (reference) => saveSettings(
-                      context,
-                      (_) => [
-                        writeOrRemove([section, 'base_image'], reference),
-                      ],
-                    )
-                  : null,
-            ),
-          ],
+          children: [LinuxBaseImage(runtime, baseImage, enabled: view.enabled)],
         ),
         JobPanel(RuntimesController.imagePlace(runtime, image)),
       ],

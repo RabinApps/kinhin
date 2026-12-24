@@ -307,6 +307,66 @@ void main() {
     expect(find.text("Couldn't start the build"), findsOneWidget);
   });
 
+  group('images', () {
+    late FakeKinhinClient client;
+    setUp(() {
+      client = _client(tart: ToolState.installed, docker: ToolState.installed)
+        ..config.settings = {
+          'docker': {'enabled': true},
+        };
+    });
+    Future<Config> config() async => (await client.config.read()).config!;
+    Future<void> choose(WidgetTester tester, Finder field, String option) async {
+      await press(tester, field);
+      await press(tester, find.text(option).last);
+    }
+
+    testWidgets('the base images and the architecture of Docker', (tester) async {
+      await _open(tester, client, step: 2, size: const Size(1000, 1800));
+      final selects = find.byType(AppSelect<String>);
+      await choose(tester, selects.first, 'macOS 14 Sonoma (base)');
+      expect((await config()).baseImage?.value, 'ghcr.io/cirruslabs/macos-sonoma-base:latest');
+      expect(find.text('Rebuild the Docker image after changing architecture.'), findsOneWidget);
+      await choose(tester, find.byType(AppSelect<bool>), 'amd64 (emulated)');
+      expect((await config()).docker!.platform, 'linux/amd64');
+      expect(find.textContaining('runs under emulation'), findsOneWidget);
+      await choose(tester, selects.last, 'Ubuntu 22.04');
+      expect((await config()).docker!.baseImage?.value, 'ubuntu:22.04');
+    });
+
+    testWidgets('for Linux on tart, whose own image is chosen there', (tester) async {
+      await _open(tester, client, step: 2, size: const Size(1000, 1800));
+      await press(tester, _runtime('Tart (Linux VM)'));
+      expect(find.textContaining('its base image is chosen under Linux jobs below'), findsOneWidget);
+      await choose(tester, find.byType(AppSelect<String>).at(1), 'Debian (latest)');
+      expect((await config()).baseImage?.value, 'ghcr.io/cirruslabs/debian:latest');
+    });
+
+    testWidgets('further ones, with the VMs that wait saved at once', (tester) async {
+      await _open(tester, client, step: 2, size: const Size(1000, 1800));
+      expect(find.textContaining('Extra prepared images'), findsOneWidget);
+      await typeInto(tester, 'New image name', 'xcode');
+      await press(tester, buttonNamed('Add image'));
+      expect((await config()).images!.single.name, 'xcode');
+      final more = find.byTooltip('VMs kept ready: more');
+      await tester.ensureVisible(more);
+      // Faster than the file is written: the last number counts.
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(more);
+        await tester.pump(Duration.zero);
+      }
+      await tester.pumpAndSettle();
+      expect((await config()).images!.single.warmPool, 3);
+      await pressRefused(tester, client, more);
+      expect(find.text("Couldn't update the routing config"), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((await config()).images!.single.warmPool, 3);
+      await press(tester, buttonNamed('Remove'));
+      expect((await config()).images, anyOf(isNull, isEmpty));
+    });
+  });
+
   testWidgets('without Homebrew it shows where to get things', (tester) async {
     final desktop = FakeDesktop();
     await _open(tester, _client()..accounts.hasHomebrew = false, step: 2, desktop: desktop);
@@ -395,6 +455,23 @@ void main() {
       final install = tester.widget<AppButton>(find.byType(AppButton).first);
       install.onPressed!();
       await tester.pumpAndSettle();
+    },
+  );
+  testLayout(
+    'Setup, step 2 with images',
+    () => _client(tart: ToolState.installed, docker: ToolState.installed)
+      ..config.settings = {
+        'images': [
+          {
+            'name': 'xcode',
+            'labels': ['xcode'],
+          },
+        ],
+        'docker': {'enabled': true, 'platform': 'linux/amd64'},
+      },
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await _skip(tester, 1);
     },
   );
   testLayout(

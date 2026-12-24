@@ -13,10 +13,13 @@ import 'run_action.dart';
 /// The long work of one [place] in the app: how far it is, its output, and Cancel. Nothing when it has none.
 class JobPanel extends StatelessWidget {
   /// Creates the panel.
-  const JobPanel(this.place, {super.key});
+  const JobPanel(this.place, {super.key, this.commandOf});
 
   /// The key the job was started with.
   final Object place;
+
+  /// The command that does by hand what the job did, to offer it when the job failed; null when there is none.
+  final String? Function(JobRequest request)? commandOf;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +31,13 @@ class JobPanel extends StatelessWidget {
     final (words, color) = switch (job.state) {
       JobState.running => (t.jobs.running, null),
       JobState.succeeded => (t.jobs.succeeded, colors.ok),
-      JobState.failed => (t.jobs.failed(reason: job.error ?? ''), colors.error),
+      JobState.failed => (
+        [
+          t.jobs.failed(reason: job.error ?? ''),
+          if (commandOf?.call(job.request) case final command? when command.isNotEmpty) t.jobs.byHand(command: command),
+        ].join(),
+        colors.error,
+      ),
       JobState.cancelled => (t.jobs.cancelled, null),
     };
     return Semantics(
