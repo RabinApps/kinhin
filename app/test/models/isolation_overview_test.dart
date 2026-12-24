@@ -290,7 +290,7 @@ void main() {
     test('has the words of both daemons', () {
       for (final file in const [
         '../Sources/KinhinKit/Fleet/FleetReconcile+StrictRefusal.swift',
-        '../crates/kinhin-fleet/src/engine.rs',
+        '../crates/kinhin-fleet/src/refusals.rs',
       ]) {
         final source = File(file).readAsStringSync();
         expect(

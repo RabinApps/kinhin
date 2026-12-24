@@ -271,11 +271,13 @@ session, on macOS or on Windows, or with the Swift CLI.
    containers of a real fleet.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
-   job runs, and replace the forge's address.
+   job runs, and replace the forge's address with `--replace=<address>=https://git.example.com`.
    With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
    with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`).
    With `--tasks`, on a daemon with the tasks of `test/support/task_examples.dart` and with `telemetry:` on, it runs them (`tasks.json`); that one needs Docker with `debian:12-slim`. Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live` and `tasks`:
-   the recordings are of a machine whose Docker is stopped. `live` is older than `setup_status`.
+   the recordings are of a machine whose Docker is stopped. Run the daemon and the tool as the same ordinary user, because the task sandbox refuses root; for the tool that takes `dart compile exe`.
+   `no_config` and `no_token` have no `KINHIN_TOKEN_GITEA`. `strict` has `isolation: strict`, a server at a private address and a task with `runtime: sandboxed`; `host_route` has a route with
+   `runtime: host` and `consent: true`, and no `isolation:`.
 
 `KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
 with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the estimates, the telemetry, and, on Linux, `doctor` and `reset`

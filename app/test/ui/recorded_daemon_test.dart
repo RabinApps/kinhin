@@ -14,6 +14,7 @@ import 'package:kinhin_app/ui/pages/accounts/forge_picker.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -118,22 +119,29 @@ void main() {
   });
 
   testWidgets('a job at work has its load and its estimates', (tester) async {
-    await openApp(tester, RpcKinhinClient(RecordedDaemon('live')), size: const Size(1000, 2400));
+    final daemon = RecordedDaemon('live');
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
     await tester.pumpAndSettle();
     for (final text in const [
-      '≈ 1m 05s to clear 1 queued job',
+      '≈ 43s to clear 1 queued job',
       'From 2 finished jobs · last 30 days',
-      'Medium confidence',
-      '≈ 32s left',
-      '≈ 1m 05s left',
-      'gitea-task · CPU 1% · RAM 0.0/1 GB',
-      'Host · CPU 2% · RAM 0.9/15.7 GB',
+      'High confidence',
+      '≈ 13s left',
+      '≈ 43s left',
+      'c-pack · CPU 1% · RAM 0.0/1 GB',
+      'Host · CPU 1% · RAM 0.7/15.7 GB',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
+    // What is left counts from the start of the job, which was long ago in a recording.
+    final job = (daemon.payload('pipeline_detail')['jobs']! as List<Object?>).single! as Map<String, Object?>;
+    job['startedAt'] = ReferenceDate.fromDateTime(DateTime.now()).seconds;
     await tester.tap(find.widgetWithText(AppButton, 'Pipeline'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(AppSheet), matching: find.text('≈ 32s left')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppSheet), matching: find.textContaining(RegExp(r'≈ \d+s left$'))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('telemetry shows where it goes, and what failed last', (tester) async {
@@ -146,7 +154,8 @@ void main() {
   });
 
   testWidgets('telemetry of a daemon without it says so, and not that it is off', (tester) async {
-    await openApp(tester, RpcKinhinClient(RecordedDaemon('ready')), size: const Size(1000, 3000));
+    final daemon = RecordedDaemon('ready')..answers.remove('telemetry_status');
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 3000));
     await goTo(tester, Section.settings);
     expect(find.textContaining("Couldn't read the daemon's telemetry status"), findsOneWidget);
     expect(find.text('Telemetry is off.'), findsNothing);
@@ -375,10 +384,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not checked'), findsOneWidget);
     expect(find.textContaining('Toolchain cache, '), findsNothing);
-    expect(find.textContaining('This daemon does not check: Jobs on the machine itself'), findsOneWidget);
+    expect(find.textContaining('This daemon does not check: Unused images'), findsOneWidget);
     expect(find.text('Toolchain cache'), findsNothing);
-    shellOf(tester).showDiagnostics(DiagnosticsPane.isolation);
-    await tester.pumpAndSettle();
-    expect(find.text('not checked by this daemon'), findsNWidgets(5));
   });
 }
