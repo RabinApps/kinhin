@@ -6,6 +6,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::task::Poll;
+use std::time::Duration;
 
 use kinhin_domain::VmPhase;
 use kinhin_fleet::StartError;
@@ -22,6 +23,7 @@ scenarios!(
     a_stop_removes_busy_instances_too,
     a_stop_before_a_start_removes_what_is_recorded,
     a_stop_during_a_pass_starts_nothing_more,
+    a_stop_ends_an_instance_that_waits_for_its_turn,
 );
 
 const SHARED: &str = "isolation: shared\nmax_runners: 1";
@@ -162,4 +164,24 @@ async fn a_stop_during_a_pass_starts_nothing_more(mode: Mode) {
     call.release();
     stopped.await;
     assert_eq!(world.docker().control().count(RuntimeOperation::Provision), 0);
+}
+
+/// `SpawnPacer` holds the second instance back for longer than the test may take.
+async fn a_stop_ends_an_instance_that_waits_for_its_turn(mode: Mode) {
+    let world = Setup::new(mode)
+        .config("isolation: shared\nmax_runners: 2")
+        .quick(|timings| timings.spawn = Duration::from_hours(1))
+        .start()
+        .await;
+    world.forge().queue(2);
+    world.engine.poll_now();
+    world
+        .until_so("one instance is ready and one waits", |status| {
+            let has = |phase| status.records.iter().any(|record| record.phase == phase);
+            has(VmPhase::Ready) && has(VmPhase::Cloning)
+        })
+        .await;
+    world.engine.stop().await;
+    assert_eq!(world.docker().control().count(RuntimeOperation::Provision), 1);
+    world.assert_nothing_left().await;
 }
