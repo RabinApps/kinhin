@@ -1,0 +1,154 @@
+{
+  "finishedAt" : "2026-12-24T00:39:39Z",
+  "host" : {
+    "arm64" : false,
+    "chip" : "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores" : 4,
+    "freeDiskGB" : 52,
+    "memoryGB" : 15,
+    "os" : "Ubuntu 24.04.5 LTS"
+  },
+  "intensity" : "thorough",
+  "kinhinVersion" : "0.0.1-beta-10",
+  "runID" : "bench-20261224-003857-c2db",
+  "setup" : {
+    "dockerImage" : "baseline-runner",
+    "image" : "tahoe-base",
+    "runtimes" : [
+      "docker"
+    ],
+    "softnet" : false,
+    "vmCPU" : 4,
+    "vmMemoryGB" : 8
+  },
+  "startedAt" : "2026-12-24T00:38:57Z",
+  "suites" : [
+    {
+      "name" : "boot",
+      "notes" : [
+
+      ],
+      "platform" : "linux\/amd64",
+      "runtime" : "docker",
+      "status" : "ran",
+      "steps" : [
+        {
+          "durationMs" : 136.739798,
+          "maxMs" : 137.150774,
+          "minMs" : 132.199508,
+          "name" : "start",
+          "note" : "create + start",
+          "samples" : 3
+        },
+        {
+          "durationMs" : 94.573365,
+          "maxMs" : 102.979055,
+          "minMs" : 93.157912,
+          "name" : "exec-ready",
+          "note" : "running → first exec exits 0",
+          "samples" : 3
+        },
+        {
+          "durationMs" : 231.724139,
+          "maxMs" : 235.178563,
+          "minMs" : 229.89771000000002,
+          "name" : "boot-total",
+          "samples" : 3
+        }
+      ]
+    },
+    {
+      "name" : "boot",
+      "notes" : [
+
+      ],
+      "platform" : "linux\/arm64",
+      "runtime" : "docker",
+      "skipReason" : "no linux\/arm64 image 'baseline-runner' on this Linux host (emulation pass)",
+      "status" : "skipped",
+      "steps" : [
+
+      ]
+    },
+    {
+      "name" : "casual",
+      "notes" : [
+
+      ],
+      "platform" : "linux",
+      "runtime" : "docker",
+      "status" : "ran",
+      "steps" : [
+        {
+          "durationMs" : 75.4139335,
+          "maxMs" : 90.050094,
+          "minMs" : 68.222978,
+          "name" : "exec-overhead",
+          "note" : "one empty command per sample",
+          "samples" : 50
+        },
+        {
+          "durationMs" : 269.988689,
+          "name" : "file-create",
+          "throughput" : 994247044.1789508
+        },
+        {
+          "durationMs" : 6462.030651,
+          "name" : "tar-gzip",
+          "throughput" : 41540418.25203345
+        },
+        {
+          "durationMs" : 1381.2718730000001,
+          "name" : "untar",
+          "throughput" : 194339334.09284732
+        },
+        {
+          "durationMs" : 883.727794,
+          "name" : "checksum",
+          "throughput" : 303753551.51498157
+        },
+        {
+          "durationMs" : 129.330017,
+          "name" : "git-commit"
+        },
+        {
+          "durationMs" : 0,
+          "name" : "swift-build",
+          "note" : "no Swift toolchain in the image",
+          "skipped" : true
+        }
+      ]
+    },
+    {
+      "name" : "large",
+      "notes" : [
+
+      ],
+      "platform" : "linux",
+      "runtime" : "docker",
+      "status" : "ran",
+      "steps" : [
+        {
+          "durationMs" : 1404.010755,
+          "name" : "disk-write",
+          "throughput" : 2294302561.8062305
+        },
+        {
+          "durationMs" : 1277.296162,
+          "name" : "disk-read",
+          "throughput" : 2521909614.882253
+        },
+        {
+          "durationMs" : 10086.58465,
+          "name" : "disk-checksum",
+          "throughput" : 319357402.30961126
+        },
+        {
+          "durationMs" : 12413.998213,
+          "name" : "cpu-gzip",
+          "throughput" : 43247220.01633495
+        }
+      ]
+    }
+  ]
+}
