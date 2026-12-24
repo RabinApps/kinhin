@@ -62,7 +62,7 @@ A subclass gives `fetch()` and performs its actions through `act()`. `WhileShown
 **Long work** goes through `JobsController`, one job per place in the app, and `JobPanel` shows it. It goes on when the page or the app closes.
 
 **Methods the daemon lacks:** `NotInDaemon` stands in for a client and fails every call with `DaemonTooOld`; the page then says "Update the daemon". The fake works, so the page can be
-built and tested.
+built and tested. A daemon may also answer without all that the pages need: then `LiveController.answersInPart` is true, and the page says the same and keeps the rest.
 
 **Polling:** every 3 s while the window is on screen and 12 s while it is hidden, and at once when it comes back. A look starts only after the one before it ended.
 
@@ -186,7 +186,8 @@ and `ui/system/intents_host.dart` connects the two.
   waits for.
 - **A second copy** of the app ends before Dart says `ready`, so only the first copy ever acts. If the system starts a second one for an intent, which takes two copies with one bundle id in different
   folders, the shortcut fails and the first copy's window opens.
-- **Old daemons** have no `config_edit` and no `doctor`, so auto-resume and diagnostics say that they need a newer one.
+- **Old daemons:** none has `config_edit` yet, and the Swift one has no `doctor`. Auto-resume and diagnostics then say that they need a newer one. When the daemon left parts out of its
+  checks, the answer says so instead of "Everything looks good."
 - **Words.** Titles, descriptions and parameters are in `Intents/Localizable.xcstrings`, a part of the Swift app's catalog. The phrases are in English only, as there. They contain the app's name,
   which must be `kinhin` for them to be the same.
 - **Names.** Saved shortcuts depend on them; see [11](11-packaging-release.md#interfaces-and-contracts). `test/desktop/mac_intents_test.dart` compares every declaration and translation with the Swift
@@ -217,7 +218,16 @@ over the channel `kinhin/updates`; `UpdateController` keeps where things stand f
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
+| Contract | `test/client/rust_daemon_test.dart` and `test/ui/recorded_daemon_test.dart`: the clients and the whole app on answers that the Rust daemon really gave |
 | Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`) |
+
+**Test against a real daemon.** The recordings are in `app/test/fixtures/rust_daemon/`. Make them again when the daemon's answers change, one for each config in the list of
+`test/support/recorded_daemon.dart`:
+
+1. `cargo build -p kinhin-cli`, and write a `config.yaml` into an empty folder of your own, with `autostart: false`.
+2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin-rs daemon`. The prefix keeps it away from the
+   containers of a real fleet.
+3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
 
 ## 8. Adding a page
 
@@ -237,14 +247,22 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
-- **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
+- **Settings are read-only:** the Rust daemon gives `config.yaml` as text, without the settings. So the pages about them say that they need a newer daemon, and "Edit YAML…"
+  opens the file in the user's own editor. When `config_get` has the settings and the daemon has `config_edit` and `config_replace`, `RpcConfigClient` passes them on and marks the file
+  `editable`; nothing else has to change. A text with `masked` is never sent back until the daemon puts the hidden values back itself: `ConfigFile.replaceable` is the one place for that rule.
+- **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, also for a mistake in the config or a missing token. `RpcHostClient` therefore looks at the
+  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error, because there is no code for them. The wizard needs
+  `setup_status`; until a daemon has it, the app shows its pages instead.
+- **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_validate`, `doctor`, and what it refuses), without
+  Docker and without a forge. Not the Swift daemon, and no job has run.
 - **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
 - **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
-- **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics wait for the daemon's methods. `doctor` must answer with `ready` and `checks`, as `kinhin doctor --json` does.
+- **Shortcuts and Siri:** not tried on a Mac. Auto-resume waits for `config_edit`. Diagnostics works with the Rust daemon.
 - **After an update:** the Swift app restarts a daemon of an older version by itself at launch. This app only shows the banner with "Restart daemon", which needs the CLI inside its bundle.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.

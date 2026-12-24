@@ -195,25 +195,27 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 
 ### What the RPC lacks
 
-"Has" is answered by today's Swift daemon. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
+"Has" is answered by today's Swift daemon, or where it says so by the Rust daemon only. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
 
 | Page | Has | Needs |
 |---|---|---|
-| All | `ping` | `host_info` (OS, chip, supported runtimes, setup complete or not) |
+| All | `ping`; Rust: `host_info` | A code for why setup is not complete |
 | Setup wizard | none | `setup_status`, `setup_finish` |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
-| Runtimes, Isolation, most of Settings | `reload_config` | `config_get`, `config_edit`, `config_validate` |
+| Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get` (text only), `config_validate` | The settings in `config_get`, `config_edit`, `config_replace` |
 | Runtimes | none | `runtimes_status`, `start_container_service`, `pin_image` |
 | Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
 | Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
-| Diagnostics | `logs`, `bench_*`, `healing_*` | `doctor`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
 | Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon:** `host_info`, `config_get` (the text and a `revision`, not the settings yet), `config_validate` and `doctor`. Their final types
-  are in [rpc-protocol.md](../../rpc-protocol.md#4-methods); they are not those of `app/lib/schema/`, which has to map them.
+- **Done in the Rust daemon and in the app:** `host_info`, `config_get` (the text and a `revision`, not the settings yet), `config_validate` and `doctor`. Their types
+  are in [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones.
+- **Asked for:** `config` in the answer of `config_get`; `config_edit {revision, edits}` with `{path, value}` or `{path, remove: true}`; `config_replace {revision, text}`, which puts masked values
+  back; the error code `config_changed`; and an answer that says whether the running fleet took the file over.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon makes the edits with the ported line editors, so comments survive.
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
