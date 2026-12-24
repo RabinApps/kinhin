@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../state/shell_model.dart';
+import '../components/basics.dart';
 import '../components/line_icon.dart';
 import '../sheets/support_sheet.dart';
+import '../system/update_controller.dart';
 import '../theme/colors.dart';
 
 /// A section's name.
@@ -45,6 +47,7 @@ class Navigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final selected = context.select((ShellModel shell) => shell.section);
+    final newer = context.select((UpdateController updates) => updates.pendingVersion);
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceMuted,
@@ -90,17 +93,70 @@ class Navigation extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(8),
-            child: _Destination(
-              name: context.t.settings.support.title,
-              icon: LineIcon.star,
-              iconOnly: iconsOnly,
-              onTap: () {
-                onSelected?.call();
-                showSupport(context).ignore();
-              },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (newer != null)
+                  _UpdateBadge(
+                    version: newer,
+                    iconOnly: iconsOnly,
+                    onTap: () {
+                      context.read<ShellModel>().select(Section.settings);
+                      onSelected?.call();
+                    },
+                  ),
+                _Destination(
+                  name: context.t.settings.support.title,
+                  icon: LineIcon.star,
+                  iconOnly: iconsOnly,
+                  onTap: () {
+                    onSelected?.call();
+                    showSupport(context).ignore();
+                  },
+                ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Says that a newer release waits, and leads to Settings.
+class _UpdateBadge extends StatelessWidget {
+  const _UpdateBadge({required this.version, required this.iconOnly, required this.onTap});
+
+  final String version;
+  final bool iconOnly;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.settings.updates;
+    final color = context.colors.accentText;
+    final hint = t.badgeHint(version: version);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Tooltip(
+        message: hint,
+        excludeFromSemantics: true,
+        child: Semantics(
+          label: hint,
+          button: true,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(11),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 10, vertical: iconOnly ? 6 : 2),
+              child: iconOnly
+                  ? Center(child: LineIconView(LineIcon.update, color: color))
+                  : AppBadge(t.badge, color: color),
+            ),
+          ),
+        ),
       ),
     );
   }

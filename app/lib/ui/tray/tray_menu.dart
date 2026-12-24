@@ -6,6 +6,7 @@ import '../../schema/tasks.dart';
 import '../../state/fleet_controller.dart';
 import '../pages/fleet/fleet_text.dart';
 import '../pages/tasks/task_text.dart';
+import '../system/update_controller.dart';
 
 /// What the rows of the menu do.
 abstract interface class TrayActions {
@@ -20,6 +21,9 @@ abstract interface class TrayActions {
 
   /// Opens the logs.
   void openLogs();
+
+  /// Opens the updater, which installs the release that waits.
+  void update();
 
   /// Opens the ways to support kinhin.
   void openSupport();
@@ -53,6 +57,7 @@ TrayMenu trayMenu(
   required TaskList? tasks,
   required bool needsSetup,
   required AppVersion version,
+  required UpdateController updates,
   required TrayActions actions,
   required DateTime now,
 }) {
@@ -117,7 +122,13 @@ TrayMenu trayMenu(
         ],
       ],
       const TraySeparator(),
-      if (version.text.isNotEmpty) TrayAction(t.tray.version(version: version.text)),
+      if (updates.pendingVersion case final newer?) TrayAction(t.tray.update(version: newer), onChosen: actions.update),
+      if (version.text.isNotEmpty)
+        TrayAction(
+          updates.canUpdate && updates.pendingVersion == null
+              ? t.tray.upToDate(version: version.text)
+              : t.tray.version(version: version.text),
+        ),
       if (!needsSetup) TrayAction(t.tray.logs, onChosen: actions.openLogs),
       TrayAction(t.tray.support, onChosen: actions.openSupport),
       const TraySeparator(),

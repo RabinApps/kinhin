@@ -28,7 +28,9 @@
   "stop": "Flotte stoppen",
   "pause": "Flotte pausieren",
   "resume": "Flotte fortsetzen",
+  "update": "Update verfügbar – kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (aktuell)",
   "logs": "Logs öffnen",
   "support": "kinhin unterstützen…",
   "quit": "Beenden"

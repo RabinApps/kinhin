@@ -28,7 +28,7 @@
 | `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
-| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake, the login item and the Mac's Shortcuts actions. Each has a real version and a fake one for tests |
+| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake, the login item, the Mac's Shortcuts actions and the updater. Each has a real version and a fake one for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
 | `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
@@ -94,7 +94,9 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
-Added when their step starts, not before: an own title bar, updates.
+Added when their step starts, not before: an own title bar.
+
+The macOS runner itself links one Swift package, Sparkle, which updates the app as it does the Swift app (see Updates in section 6).
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
@@ -177,6 +179,16 @@ and `ui/system/intents_host.dart` connects the two.
 Not run on a Mac yet. `app-check.sh --build` checks there that the metadata and the languages are in the app. By hand: run each action from Shortcuts with the app closed, hidden and open; pick a VM;
 say a phrase to Siri; and open a shortcut that was made with the Swift app.
 
+**Updates.** On macOS Sparkle does the work, as in the Swift app: a check a day, its own prompt, the signature, the installation and the relaunch. `macos/Runner/UpdaterChannel.swift` holds it and speaks
+over the channel `kinhin/updates`; `UpdateController` keeps where things stand for the Updates card, the badge in the navigation and the tray.
+
+- A build without `KINHIN_SPARKLE_PUBLIC_KEY` never starts Sparkle, and the card then says that this copy does not update itself. `KINHIN_UPDATE_FEED` replaces the feed, to try an update.
+- Linux and Windows have no updater yet, so they show the same card without a button. They get one through `kinhin update`; [11](11-packaging-release.md#updates) says what it must offer.
+- Sparkle ends the app through `NSApp.terminate`, like "Quit", so `WindowHost` stores the window's place. It waits for the old process to end before it installs and relaunches, so `app.lock`
+  is free by then.
+- Nothing of the macOS side was built or run yet: the project file was only checked for consistency, on Linux. Try on a Mac: that it builds with the pinned Sparkle; a check with nothing newer, offline, and one that
+  finds a release in a local feed; the installation and the relaunch in each launch mode; and that Sparkle's windows come to the front in "Menu bar only".
+
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
 
 ## 7. Tests
@@ -209,10 +221,11 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
-- **Settings:** updates need a plugin. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
-- **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
+- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
+- **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics wait for the daemon's methods. `doctor` must answer with `ready` and `checks`, as `kinhin doctor --json` does.
+- **After an update:** the Swift app restarts a daemon of an older version by itself at launch. This app only shows the banner with "Restart daemon", which needs the CLI inside its bundle.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs

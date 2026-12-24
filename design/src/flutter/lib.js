@@ -79,6 +79,7 @@ function icon(parent, name, x, y, color) {
   else if (name === "menu") { L("M3 5 L17 5 M3 10 L17 10 M3 15 L17 15"); }
   else if (name === "down") { L("M4 7 L10 13 L16 7"); }
   else if (name === "star") { L("M10 2 L12.4 7.4 L18 8 L13.8 11.8 L15 17.5 L10 14.6 L5 17.5 L6.2 11.8 L2 8 L7.6 7.4 Z"); }
+  else if (name === "update") { oval(g, 2, 2, 16, 16, { stroke: c, sw: 1.6 }); L("M10 6 L10 14 M6.5 10.5 L10 14 L13.5 10.5"); }
   else if (name === "refresh") { L("M16 7 C14.5 3.5 9 2 5.5 5 M4 3 L4 7 L8 7 M4 13 C5.5 16.5 11 18 14.5 15 M16 17 L16 13 L12 13"); }
   else if (name === "eye") { L("M2 10 C5 5 15 5 18 10 C15 15 5 15 2 10 Z"); oval(g, 8, 8, 4, 4, { stroke: c, sw: 1.6 }); }
   else if (name === "bolt") { L("M11 2 L4 11 L10 11 L9 18 L16 9 L10 9 Z"); }

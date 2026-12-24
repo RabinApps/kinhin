@@ -55,7 +55,7 @@ class AppButton extends StatelessWidget {
       style: TextButton.styleFrom(
         backgroundColor: fill,
         foregroundColor: text,
-        disabledForegroundColor: colors.textMuted.withValues(alpha: 0.6),
+        disabledForegroundColor: colors.textMuted,
         disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
         textStyle: Theme.of(context).textTheme.labelLarge,
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: small ? 5 : 7),

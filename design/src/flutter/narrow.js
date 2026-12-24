@@ -169,7 +169,7 @@ function nSettings() {
   return narrow("Settings", {}, (b, y) => {
     y = nBanner(b, y, "warn", "The background daemon runs 0.9.1, this app is 0.9.2.", "Restart daemon") + 4;
     y = launchCard(b, y);
-    y = nCard(b, y, "Updates", null, (k, by) => nRow(k, by, "kinhin 0.9.2", { sub: ["Update available — kinhin 0.9.3 (you have 0.9.2).", "Last checked today 09:10"], btns: ["Check for Updates…"] }) - 8);
+    y = updatesCard(b, y);
     y = nCard(b, y, "Command line tool", "Use `kinhin` in Terminal.", (k, by) => nRow(k, by, "Installed", { sub: "/opt/homebrew/bin/kinhin" }) - 8);
     y = nCard(b, y, "Files", "Everything here is saved in config.yaml — open it for settings that have no control.", (k, by) => flow(k, NP, by, IW, [["Open config file"], ["Open logs folder"]]));
     y = nCard(b, y, "Telemetry", "Send metrics and traces to your own collector", (k, by) => { by = nRow(k, by, "Send telemetry", { toggle: true, sub: "Telemetry is on, exporting metrics, traces." }); by = nRow(k, by, "Prometheus URL", { sub: "http://127.0.0.1:9464/metrics" }); by = nField(k, by + 4, "Prometheus address", "127.0.0.1:9464"); return flow(k, NP, by, IW, [["Save"], ["Refresh"]]); });

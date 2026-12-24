@@ -18,15 +18,6 @@ enum LaunchMode {
   menuBarOnly,
 }
 
-/// Which releases the app offers as updates.
-enum UpdateChannel {
-  /// Finished releases.
-  stable,
-
-  /// Releases to try, too.
-  beta,
-}
-
 /// The app's own settings. The daemon has no part in them, so they are not in `config.yaml`.
 ///
 /// A value that this version does not know reads as the default, and stays in the store until it is changed.
@@ -45,10 +36,6 @@ final class AppPreferences extends ChangeNotifier {
   /// What the app shows of itself.
   LaunchMode get launchMode => _named(LaunchMode.values, 'launchMode') ?? LaunchMode.windowAndMenuBar;
   set launchMode(LaunchMode mode) => _set('launchMode', mode.name);
-
-  /// Which releases it offers.
-  UpdateChannel get updateChannel => _named(UpdateChannel.values, 'updateChannel') ?? UpdateChannel.stable;
-  set updateChannel(UpdateChannel channel) => _set('updateChannel', channel.name);
 
   /// The code of the language the user chose, such as `de`; null for the system's.
   String? get language => switch (_values['language']) {

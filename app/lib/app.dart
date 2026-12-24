@@ -43,6 +43,7 @@ import 'ui/system/keep_awake_host.dart';
 import 'ui/system/login_item_host.dart';
 import 'ui/system/login_switch.dart';
 import 'ui/system/menu_host.dart';
+import 'ui/system/update_controller.dart';
 import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
@@ -115,6 +116,8 @@ class KinhinApp extends StatelessWidget {
         ]),
       ),
       ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem)),
+      // Its checks start with the app, whatever page is open.
+      ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater)),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),

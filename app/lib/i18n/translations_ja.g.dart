@@ -490,6 +490,8 @@ class _Translations$settings$ja extends Translations$settings$en {
   @override
   late final _Translations$settings$launch$ja launch = _Translations$settings$launch$ja._(_root);
   @override
+  late final _Translations$settings$updates$ja updates = _Translations$settings$updates$ja._(_root);
+  @override
   late final _Translations$settings$commandLine$ja commandLine = _Translations$settings$commandLine$ja._(_root);
   @override
   late final _Translations$settings$files$ja files = _Translations$settings$files$ja._(_root);
@@ -710,7 +712,11 @@ class _Translations$tray$ja extends Translations$tray$en {
   @override
   String get resume => 'フリートを再開';
   @override
+  String update({required Object version}) => 'アップデートがあります — kinhin ${version}…';
+  @override
   String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String upToDate({required Object version}) => '  kinhin ${version} (最新です)';
   @override
   String get logs => 'ログを開く';
   @override
@@ -2473,6 +2479,36 @@ class _Translations$settings$launch$ja extends Translations$settings$launch$en {
   late final _Translations$settings$launch$loginFailed$ja loginFailed = _Translations$settings$launch$loginFailed$ja._(
     _root,
   );
+}
+
+// Path: settings.updates
+class _Translations$settings$updates$ja extends Translations$settings$updates$en {
+  _Translations$settings$updates$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'アップデート';
+  @override
+  String version({required Object current}) => 'kinhin ${current}';
+  @override
+  String lastChecked({required Object current, required Object when}) => 'kinhin ${current} — 最終確認 ${when}';
+  @override
+  String checking({required Object current}) => 'kinhin ${current} — 確認中…';
+  @override
+  String upToDate({required Object current}) => 'kinhin ${current} は最新です';
+  @override
+  String upToDateSince({required Object current, required Object when}) => 'kinhin ${current} は最新です — 最終確認 ${when}';
+  @override
+  String available({required Object version, required Object current}) =>
+      'アップデートがあります — kinhin ${version} (現在のバージョン: ${current})。';
+  @override
+  String failed({required Object reason}) => 'アップデートの確認に失敗しました: ${reason}';
+  @override
+  String get check => 'アップデートを確認…';
+  @override
+  String get install => 'アップデートをインストール…';
 }
 
 // Path: settings.commandLine

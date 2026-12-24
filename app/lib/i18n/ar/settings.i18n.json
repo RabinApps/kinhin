@@ -29,6 +29,18 @@
       "notRemoved": "تعذّرت إزالة kinhin من عناصر تسجيل الدخول: {reason}"
     }
   },
+  "updates": {
+    "title": "التحديثات",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — آخر فحص {when}",
+    "checking": "kinhin {current} — جارٍ الفحص…",
+    "upToDate": "kinhin {current} محدّث",
+    "upToDateSince": "kinhin {current} محدّث — آخر فحص {when}",
+    "available": "يتوفر تحديث — kinhin {version} (لديك {current}).",
+    "failed": "فشل التحقق من التحديثات: {reason}",
+    "check": "التحقق من وجود تحديثات…",
+    "install": "تثبيت التحديث…"
+  },
   "commandLine": {
     "title": "أداة سطر الأوامر",
     "subtitle": "استخدم `kinhin` في الطرفية.",

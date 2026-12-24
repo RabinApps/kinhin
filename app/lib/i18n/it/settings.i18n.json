@@ -29,6 +29,18 @@
       "notRemoved": "Impossibile rimuovere kinhin dagli elementi di login: {reason}"
     }
   },
+  "updates": {
+    "title": "Aggiornamenti",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — ultima verifica {when}",
+    "checking": "kinhin {current} — verifica in corso…",
+    "upToDate": "kinhin {current} è aggiornato",
+    "upToDateSince": "kinhin {current} è aggiornato — ultima verifica {when}",
+    "available": "Aggiornamento disponibile — kinhin {version} (versione attuale {current}).",
+    "failed": "Verifica aggiornamenti non riuscita: {reason}",
+    "check": "Verifica aggiornamenti…",
+    "install": "Installa aggiornamento…"
+  },
   "commandLine": {
     "title": "Strumento da riga di comando",
     "subtitle": "Usa `kinhin` nel Terminale.",

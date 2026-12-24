@@ -29,6 +29,18 @@
       "notRemoved": "kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: {reason}"
     }
   },
+  "updates": {
+    "title": "Updates",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — zuletzt geprüft {when}",
+    "checking": "kinhin {current} — Prüfung läuft…",
+    "upToDate": "kinhin {current} ist aktuell",
+    "upToDateSince": "kinhin {current} ist aktuell — zuletzt geprüft {when}",
+    "available": "Update verfügbar – kinhin {version} (du hast {current}).",
+    "failed": "Update-Prüfung fehlgeschlagen: {reason}",
+    "check": "Nach Updates suchen…",
+    "install": "Update installieren…"
+  },
   "commandLine": {
     "title": "Befehlszeilenwerkzeug",
     "subtitle": "`kinhin` im Terminal verwenden.",

@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -59,6 +59,8 @@ for (const theme of ["light", "dark"]) {
   // Settings > Launch: every state at the three window widths, the login alert; notifications and the Mac app menu.
   for (const [w, fw, h] of [[1000, 1584, 1574], [650, 1188, 1795], [350, 1464, 1134]]) add(`Settings launch / States ${w}`, `launchStates(${w})`, fw, h, 27);
   add("Settings launch / Login alerts", "loginAlerts()", 1328, 526, 28); add("Alert / Launch at login", "loginAlertWin()", 1000, 520, 28); add("Narrow 350 / min window launch alert", "nLoginAlert()", 350, 500, 28);
+  // Settings > Updates in every state, and the navigation while a release waits.
+  add("Settings updates / States 1000", "updatesStates(1000)", 1584, 1009, 30); add("Settings updates / States 350", "updatesStates(350)", 1106, 788, 30); add("Settings updates / Navigation", "updatesSidebar()", 920, 368, 30);
   add("Notifications", "notifications()", 896, 560, 29); add("Menu / macOS / App menu", "appMenu()", 696, 420, 29);
 }
 const filter = process.argv.slice(2);

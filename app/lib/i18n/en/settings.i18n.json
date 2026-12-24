@@ -33,6 +33,22 @@
       "notRemoved": "kinhin could not be removed from your login items: {reason}"
     }
   },
+  "updates": {
+    "title": "Updates",
+    "version": "kinhin {current}",
+    "unversioned": "development build",
+    "lastChecked": "kinhin {current} — last checked {when}",
+    "checking": "kinhin {current} — checking…",
+    "upToDate": "kinhin {current} is up to date",
+    "upToDateSince": "kinhin {current} is up to date — last checked {when}",
+    "available": "Update available — kinhin {version} (you have {current}).",
+    "failed": "Update check failed: {reason}",
+    "elsewhere": "This copy does not update itself. Update it the way you installed it.",
+    "check": "Check for Updates…",
+    "install": "Install Update…",
+    "badge": "Update available",
+    "badgeHint": "Update available — kinhin {version}"
+  },
   "commandLine": {
     "title": "Command line tool",
     "subtitle": "Use `kinhin` in Terminal.",
