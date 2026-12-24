@@ -53,7 +53,7 @@ final class PipelineController extends LiveController<PipelineLook> {
   Future<PipelineLook> fetch() async {
     final before = value;
     final stage = _stage;
-    final fresh = await _client.pipeline(instance);
+    final fresh = await _unlessGone(_client.pipeline(instance));
     return PipelineLook._(
       pipeline: fresh ?? before?.pipeline,
       endedAt: fresh == null && before?.pipeline != null ? before!.endedAt ?? _now() : null,
@@ -61,10 +61,21 @@ final class PipelineController extends LiveController<PipelineLook> {
     );
   }
 
+  /// What [look] finds; null once the instance is gone, which is how a job that this controller knows ends. The daemon
+  /// then knows no such instance: "'vm-a1' is not a VM managed by kinhin".
+  Future<T?> _unlessGone<T>(Future<T?> look) async {
+    try {
+      return await look;
+    } on DaemonRefused catch (failure) {
+      if (pipeline == null || !failure.message.endsWith('is not a VM managed by kinhin')) rethrow;
+      return null;
+    }
+  }
+
   Future<StageOutput> _look(PipelineStage stage) async {
     final before = output?.log;
     try {
-      return StageOutput._(stage, log: await _client.output(instance, stage) ?? before);
+      return StageOutput._(stage, log: await _unlessGone(_client.output(instance, stage)) ?? before);
     } on RpcFailure catch (failure) {
       return StageOutput._(stage, log: before, failure: failure);
     }
