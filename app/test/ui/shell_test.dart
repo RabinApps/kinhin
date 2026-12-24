@@ -92,6 +92,15 @@ void main() {
     expect(find.byType(Navigation), findsNothing);
   });
 
+  testWidgets('Ctrl and comma open the settings, except on macOS, where the menu does', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(shellOf(tester).section, defaultTargetPlatform == TargetPlatform.macOS ? Section.fleet : Section.settings);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
+
   testWidgets('the shortcut folds the sidebar, only where there is one', (tester) async {
     Future<void> press() async {
       final modifier = defaultTargetPlatform == TargetPlatform.macOS

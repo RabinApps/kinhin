@@ -37,6 +37,7 @@ import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
+import 'ui/system/menu_host.dart';
 import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
@@ -140,11 +141,12 @@ class KinhinApp extends StatelessWidget {
 
 /// Puts [content] under the hosts of the [services] that are there. The window comes first: the others open it.
 Widget _withServices(SystemServices services, Widget content) {
-  final SystemServices(:window, :tray) = services;
+  final SystemServices(:window, :menu, :tray) = services;
   if (window == null) return content;
+  final outside = tray == null ? content : TrayHost(tray, window: window, child: content);
   return WindowHost(
     window,
-    child: tray == null ? content : TrayHost(tray, window: window, child: content),
+    child: menu == null ? outside : MenuHost(menu, window: window, child: outside),
   );
 }
 

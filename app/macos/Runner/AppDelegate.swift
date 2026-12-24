@@ -10,7 +10,7 @@ class AppDelegate: FlutterAppDelegate {
 
   // A click on the Dock icon brings the hidden window back.
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    if !flag { mainFlutterWindow?.makeKeyAndOrderFront(nil) }
+    if !flag { (mainFlutterWindow as? MainFlutterWindow)?.reopen() }
     return true
   }
 

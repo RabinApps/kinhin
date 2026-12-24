@@ -56,6 +56,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$diagnostics$en diagnostics = Translations$diagnostics$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
   late final Translations$isolation$en isolation = Translations$isolation$en.internal(_root);
+  late final Translations$menu$en menu = Translations$menu$en.internal(_root);
   late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
   late final Translations$runtimesPage$en runtimesPage = Translations$runtimesPage$en.internal(_root);
   late final Translations$settings$en settings = Translations$settings$en.internal(_root);
@@ -440,6 +441,19 @@ class Translations$isolation$en {
   late final Translations$isolation$ownUser$en ownUser = Translations$isolation$ownUser$en.internal(_root);
   late final Translations$isolation$users$en users = Translations$isolation$users$en.internal(_root);
   late final Translations$isolation$host$en host = Translations$isolation$host$en.internal(_root);
+}
+
+// Path: menu
+class Translations$menu$en {
+  Translations$menu$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$menu$app$en app = Translations$menu$app$en.internal(_root);
+  late final Translations$menu$edit$en edit = Translations$menu$edit$en.internal(_root);
+  late final Translations$menu$window$en window = Translations$menu$window$en.internal(_root);
+  late final Translations$menu$help$en help = Translations$menu$help$en.internal(_root);
 }
 
 // Path: pipeline
@@ -2779,6 +2793,90 @@ class Translations$isolation$host$en {
 
   /// en: 'Nothing is configured to run unisolated on this machine.'
   String get nothingMachine => 'Nothing is configured to run unisolated on this machine.';
+}
+
+// Path: menu.app
+class Translations$menu$app$en {
+  Translations$menu$app$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'About kinhin'
+  String get about => 'About kinhin';
+
+  /// en: 'Hide kinhin'
+  String get hide => 'Hide kinhin';
+
+  /// en: 'Hide Others'
+  String get hideOthers => 'Hide Others';
+
+  /// en: 'Show All'
+  String get showAll => 'Show All';
+
+  /// en: 'Quit kinhin'
+  String get quit => 'Quit kinhin';
+}
+
+// Path: menu.edit
+class Translations$menu$edit$en {
+  Translations$menu$edit$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Edit'
+  String get title => 'Edit';
+
+  /// en: 'Undo'
+  String get undo => 'Undo';
+
+  /// en: 'Redo'
+  String get redo => 'Redo';
+
+  /// en: 'Cut'
+  String get cut => 'Cut';
+
+  /// en: 'Copy'
+  String get copy => 'Copy';
+
+  /// en: 'Paste'
+  String get paste => 'Paste';
+
+  /// en: 'Select All'
+  String get selectAll => 'Select All';
+}
+
+// Path: menu.window
+class Translations$menu$window$en {
+  Translations$menu$window$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Window'
+  String get title => 'Window';
+
+  /// en: 'Minimize'
+  String get minimize => 'Minimize';
+
+  /// en: 'Close'
+  String get close => 'Close';
+}
+
+// Path: menu.help
+class Translations$menu$help$en {
+  Translations$menu$help$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Help'
+  String get title => 'Help';
 }
 
 // Path: pipeline.states

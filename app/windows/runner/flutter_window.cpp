@@ -1,8 +1,18 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// How long Dart has to take charge of the window.
+constexpr UINT kFallbackDelayMs = 10000;
+constexpr UINT_PTR kFallbackTimer = 1;
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,19 +37,27 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
-
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
-  flutter_controller_->ForceRedraw();
+  // Dart places the window and then shows it (lib/desktop/native_window.dart),
+  // or leaves it hidden behind the tray. The engine runs and renders meanwhile.
+  // If Dart failed before that, a window without content is better than a
+  // program that nobody sees.
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "kinhin/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const auto& call, auto result) {
+        // Dart took charge, which is the only message here.
+        KillTimer(GetHandle(), kFallbackTimer);
+        result->Success();
+      });
+  SetTimer(GetHandle(), kFallbackTimer, kFallbackDelayMs, nullptr);
 
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -64,6 +82,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   switch (message) {
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
+      break;
+    case WM_TIMER:
+      if (wparam == kFallbackTimer) {
+        KillTimer(hwnd, kFallbackTimer);
+        Show();
+        return 0;
+      }
       break;
   }
 

@@ -63,6 +63,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$isolation$he isolation = _Translations$isolation$he._(_root);
   @override
+  late final _Translations$menu$he menu = _Translations$menu$he._(_root);
+  @override
   late final _Translations$pipeline$he pipeline = _Translations$pipeline$he._(_root);
   @override
   late final _Translations$runtimesPage$he runtimesPage = _Translations$runtimesPage$he._(_root);
@@ -322,6 +324,23 @@ class _Translations$isolation$he extends Translations$isolation$en {
   late final _Translations$isolation$users$he users = _Translations$isolation$users$he._(_root);
   @override
   late final _Translations$isolation$host$he host = _Translations$isolation$host$he._(_root);
+}
+
+// Path: menu
+class _Translations$menu$he extends Translations$menu$en {
+  _Translations$menu$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$menu$app$he app = _Translations$menu$app$he._(_root);
+  @override
+  late final _Translations$menu$edit$he edit = _Translations$menu$edit$he._(_root);
+  @override
+  late final _Translations$menu$window$he window = _Translations$menu$window$he._(_root);
+  @override
+  late final _Translations$menu$help$he help = _Translations$menu$help$he._(_root);
 }
 
 // Path: pipeline
@@ -1726,6 +1745,74 @@ class _Translations$isolation$host$he extends Translations$isolation$host$en {
   String get unisolated => 'לא מבודד';
   @override
   String get blocksSimulator => 'מכשיר ה-iOS Simulator';
+}
+
+// Path: menu.app
+class _Translations$menu$app$he extends Translations$menu$app$en {
+  _Translations$menu$app$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get about => 'אודות kinhin';
+  @override
+  String get hide => 'הסתרת kinhin';
+  @override
+  String get hideOthers => 'הסתרת האחרים';
+  @override
+  String get showAll => 'הצגת הכול';
+  @override
+  String get quit => 'יציאה מ-kinhin';
+}
+
+// Path: menu.edit
+class _Translations$menu$edit$he extends Translations$menu$edit$en {
+  _Translations$menu$edit$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'עריכה';
+  @override
+  String get undo => 'ביטול פעולה';
+  @override
+  String get redo => 'ביצוע חוזר';
+  @override
+  String get cut => 'גזירה';
+  @override
+  String get copy => 'העתקה';
+  @override
+  String get paste => 'הדבקה';
+  @override
+  String get selectAll => 'בחירת הכול';
+}
+
+// Path: menu.window
+class _Translations$menu$window$he extends Translations$menu$window$en {
+  _Translations$menu$window$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'חלון';
+  @override
+  String get minimize => 'מזעור';
+  @override
+  String get close => 'סגירה';
+}
+
+// Path: menu.help
+class _Translations$menu$help$he extends Translations$menu$help$en {
+  _Translations$menu$help$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'עזרה';
 }
 
 // Path: pipeline.states
