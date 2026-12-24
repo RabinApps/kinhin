@@ -17,22 +17,36 @@ import '../../components/fields.dart';
 import '../../components/live.dart';
 import '../../theme/colors.dart';
 import '../../words/common_words.dart';
+import 'log_find.dart';
 import 'log_lines.dart';
 import 'pane_frame.dart';
 
 /// What the daemon wrote: one card that fills the page, with its own scrolling.
-class LogsPane extends StatelessWidget {
+class LogsPane extends StatefulWidget {
   /// Creates the pane.
   const LogsPane(this.frame, {super.key});
 
   /// The page around it.
   final PaneFrame frame;
 
+  @override
+  State<LogsPane> createState() => _LogsPaneState();
+}
+
+class _LogsPaneState extends State<LogsPane> {
   /// The card's width from which the filter and each entry take one line (`flutter-design.md`, "Responsive rules").
   static const _roomForOneLine = 700.0;
 
   /// The lowest the card gets. In less room the card scrolls as a whole.
   static const _leastHeight = 340.0;
+
+  final _find = LogFind();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   Future<void> _openFolder(BuildContext context) async {
     final t = context.t;
@@ -49,11 +63,18 @@ class LogsPane extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LogFindKeys(
+    _find,
+    child: ListenableBuilder(listenable: _find, builder: (context, _) => _page(context)),
+  );
+
+  Widget _page(BuildContext context) {
     final t = context.t;
+    final frame = widget.frame;
     final logs = context.watch<LogsController>();
     final scaler = MediaQuery.textScalerOf(context);
     final visible = logs.visible;
+    _find.lookAt(visible);
     return frame.filled(
       context,
       banners: connectionBanners(context, [logs], widthClass: frame.widthClass),
@@ -76,6 +97,7 @@ class LogsPane extends StatelessWidget {
                   const SizedBox(height: 8),
                   _Filter(oneLine: oneLine, count: count),
                   const SizedBox(height: 10),
+                  if (_find.isOpen) LogFindBar(_find, oneLine: oneLine),
                   Expanded(
                     child: Container(
                       width: double.infinity,
@@ -91,7 +113,14 @@ class LogsPane extends StatelessWidget {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             )
-                          : LogLines(visible, follow: logs.follow, query: logs.filter.query, oneLine: oneLine),
+                          : LogLines(
+                              visible,
+                              follow: logs.follow,
+                              query: logs.filter.query,
+                              oneLine: oneLine,
+                              matches: _find.matches,
+                              current: _find.current,
+                            ),
                     ),
                   ),
                   const SizedBox(height: 8),

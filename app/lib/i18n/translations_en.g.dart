@@ -1686,6 +1686,7 @@ class Translations$diagnostics$logs$en {
   final Translations _root; // ignore: unused_field
 
   // Translations
+  late final Translations$diagnostics$logs$find$en find = Translations$diagnostics$logs$find$en.internal(_root);
 
   /// en: 'Logs'
   String get title => 'Logs';
@@ -6956,6 +6957,33 @@ class Translations$accounts$needs$bitbucket$en {
   /// en: 'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.'
   String get note =>
       'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.';
+}
+
+// Path: diagnostics.logs.find
+class Translations$diagnostics$logs$find$en {
+  Translations$diagnostics$logs$find$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Find in the log'
+  String get field => 'Find in the log';
+
+  /// en: '{n} of {total}'
+  String count({required Object n, required Object total}) => '${n} of ${total}';
+
+  /// en: 'No matches'
+  String get none => 'No matches';
+
+  /// en: 'Previous match'
+  String get previous => 'Previous match';
+
+  /// en: 'Next match'
+  String get next => 'Next match';
+
+  /// en: 'Close the find bar'
+  String get close => 'Close the find bar';
 }
 
 // Path: fleet.lane.isolation

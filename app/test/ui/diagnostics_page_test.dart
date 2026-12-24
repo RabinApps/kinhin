@@ -10,6 +10,7 @@ import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/pages/diagnostics/log_find.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -189,6 +190,113 @@ void main() {
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
       expect(find.text('image: image not found: kinhin-linux'), findsOneWidget);
+    });
+
+    group('the find bar', () {
+      final bar = find.byType(LogFindBar);
+      final field = find.descendant(of: bar, matching: find.byType(EditableText));
+
+      Future<void> keys(WidgetTester tester, List<LogicalKeyboardKey> held, LogicalKeyboardKey key) async {
+        for (final it in held) {
+          await tester.sendKeyDownEvent(it);
+        }
+        await tester.sendKeyEvent(key);
+        for (final it in held) {
+          await tester.sendKeyUpEvent(it);
+        }
+        await tester.pumpAndSettle();
+      }
+
+      const control = LogicalKeyboardKey.controlLeft;
+      const shift = LogicalKeyboardKey.shiftLeft;
+
+      Future<void> look(WidgetTester tester, String text) async {
+        await tester.enterText(field, text);
+        await tester.pumpAndSettle();
+      }
+
+      setUp(() {
+        client.host.system = HostSystem.linux;
+        for (var i = 0; i < 400; i++) {
+          // Some take several lines, so that the list cannot know where a line is.
+          client.diagnostics.addLog(i % 100 == 7 ? 'needle in line $i' : 'line $i ${'and more ' * (i % 60)}');
+        }
+      });
+
+      testWidgets('goes through the matches, and round', (tester) async {
+        await open(tester, DiagnosticsPane.logs);
+        expect(bar, findsNothing);
+        await keys(tester, const [control], LogicalKeyboardKey.keyF);
+        expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+        await look(tester, 'NEEDLE');
+        expect(find.text('4 of 4'), findsOneWidget);
+        Finder line(int number) => find.textContaining('needle in line $number', findRichText: true).hitTestable();
+        expect(line(307), findsOneWidget);
+        await keys(tester, const [], LogicalKeyboardKey.enter);
+        expect(find.text('1 of 4'), findsOneWidget);
+        expect(line(7), findsOneWidget);
+        await keys(tester, const [shift], LogicalKeyboardKey.enter);
+        expect(line(307), findsOneWidget);
+        await _tap(tester, find.byTooltip('Previous match'));
+        expect(find.text('3 of 4'), findsOneWidget);
+        expect(line(207), findsOneWidget);
+        await _tap(tester, find.byTooltip('Next match'));
+        await keys(tester, const [control], LogicalKeyboardKey.keyG);
+        await keys(tester, const [control], LogicalKeyboardKey.keyG);
+        expect(find.text('2 of 4'), findsOneWidget);
+        expect(line(107), findsOneWidget);
+        await keys(tester, const [control, shift], LogicalKeyboardKey.keyG);
+        expect(find.text('1 of 4'), findsOneWidget);
+      });
+
+      testWidgets('keeps its place while new lines come, and lets the log follow again', (tester) async {
+        await open(tester, DiagnosticsPane.logs);
+        await keys(tester, const [control], LogicalKeyboardKey.keyF);
+        await look(tester, 'needle');
+        client.diagnostics.addLog('one more needle');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text('4 of 5'), findsOneWidget);
+        expect(find.text('fleet: one more needle').hitTestable(), findsNothing);
+        await keys(tester, const [], LogicalKeyboardKey.escape);
+        expect(bar, findsNothing);
+        client.diagnostics.addLog('the newest');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text('fleet: the newest').hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('asked for again it starts a new text, and says when there is no match', (tester) async {
+        client.host.system = HostSystem.macos;
+        await open(tester, DiagnosticsPane.logs);
+        await keys(tester, const [control], LogicalKeyboardKey.keyF);
+        expect(bar, findsNothing, reason: 'a Mac uses Command');
+        await keys(tester, const [LogicalKeyboardKey.metaLeft], LogicalKeyboardKey.keyF);
+        await look(tester, 'nothing like it');
+        expect(find.text('No matches'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(find.byWidgetPredicate((it) => it is IconButton && it.tooltip == 'Next match'))
+              .onPressed,
+          isNull,
+        );
+        await keys(tester, const [], LogicalKeyboardKey.enter);
+        await _tap(tester, find.byType(AppCheckbox));
+        await keys(tester, const [LogicalKeyboardKey.metaLeft], LogicalKeyboardKey.keyF);
+        final editable = tester.widget<EditableText>(field);
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.controller.selection.textInside(editable.controller.text), 'nothing like it');
+        await _tap(tester, find.byTooltip('Close the find bar'));
+        expect(bar, findsNothing);
+      });
+
+      testWidgets('a dialog over the page keeps the keys', (tester) async {
+        await open(tester, DiagnosticsPane.logs);
+        desktop.canOpen = false;
+        await _tap(tester, _button('Open logs folder'));
+        await keys(tester, const [control], LogicalKeyboardKey.keyF);
+        expect(bar, findsNothing);
+      });
     });
 
     testWidgets('fills the height of the window', (tester) async {
@@ -487,5 +595,19 @@ void main() {
         open: (tester) => _show(tester, pane),
       );
     }
+
+    testLayout(
+      'the find bar of the logs',
+      () => FakeKinhinClient(DemoFleet.running),
+      open: (tester) async {
+        await _show(tester, DiagnosticsPane.logs);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.descendant(of: find.byType(LogFindBar), matching: find.byType(EditableText)), 'a');
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

@@ -133,6 +133,14 @@
     "gone": "No longer in the Keychain: {names}."
   },
   "logs": {
+    "find": {
+      "field": "Find in the log",
+      "count": "{n} of {total}",
+      "none": "No matches",
+      "previous": "Previous match",
+      "next": "Next match",
+      "close": "Close the find bar"
+    },
     "title": "Logs",
     "search": "Search logs (message, component, level)",
     "searchShort": "Search logs",
