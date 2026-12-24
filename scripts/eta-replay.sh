@@ -23,8 +23,7 @@ OUT_DIR="$ROOT/shots/out/eta-replay"
 TMP_PARENT=""
 KEEP=0
 MIN_SAMPLES=20
-JOB_MS=150
-START_DELAY_MS=2000
+JOB_MS=10
 
 usage() {
   echo "usage: scripts/eta-replay.sh [--bin PATH] [--out DIR] [--tmpdir DIR] [--keep]" >&2
@@ -141,7 +140,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-KINHIN_ETA_DEMO=1 KINHIN_ETA_DEMO_START_DELAY_MS="$START_DELAY_MS" KINHIN_ETA_DEMO_JOB_MS="$JOB_MS" \
+# The demo records its first job once $GATE/record exists and the rest once $GATE/finish does, so each state holds
+# until it is captured, however slow the machine is.
+GATE="$WORK_DIR/gate"
+mkdir -p "$GATE"
+KINHIN_ETA_DEMO=1 KINHIN_ETA_DEMO_GATE="$GATE" KINHIN_ETA_DEMO_START_DELAY_MS=0 KINHIN_ETA_DEMO_JOB_MS="$JOB_MS" \
   "$BIN" daemon >"$DAEMON_LOG" 2>&1 &
 DAEMON_PID=$!
 
@@ -170,6 +173,7 @@ fi
 
 # State 1: fresh store, before the first scripted job finishes.
 capture_state "00-empty"
+touch "$GATE/record"
 
 # State 2: the store has started recording finished jobs, but is still below min_samples.
 probe="$WORK_DIR/probe-building.json"
@@ -188,6 +192,7 @@ if (( building_ok == 0 )); then
   exit 1
 fi
 capture_state "01-building"
+touch "$GATE/finish"
 
 # State 3: at least min_samples recorded, so queueClear and the estimate appear.
 probe="$WORK_DIR/probe-final.json"

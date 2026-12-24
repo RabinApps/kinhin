@@ -24,6 +24,9 @@
             let finalJobs: Int
             let jobInterval: Duration
             let startDelay: Duration
+            /// When set, the replay waits for the file `record` in this folder before the first job and for `finish`
+            /// before the second, so a recording can capture each state however slow the machine is.
+            let gate: URL?
             let queueDepth: Int
             let capacity: Int
         }
@@ -65,6 +68,7 @@
                 finalJobs: min(eta.maxSamples, max(1, eta.minSamples)),
                 jobInterval: .milliseconds(jobMS),
                 startDelay: .milliseconds(delayMS),
+                gate: env["KINHIN_ETA_DEMO_GATE"].map { URL(fileURLWithPath: $0, isDirectory: true) },
                 queueDepth: queueDepth,
                 capacity: capacity)
             let store = TimingStore(
@@ -86,6 +90,9 @@
             let writer = Task { [self] in
                 do {
                     try await Task.sleep(for: settings.startDelay)
+                    try await waitForGate("record")
+                    guard finishNextJob() else { return }
+                    try await waitForGate("finish")
                     while finishNextJob() {
                         try await Task.sleep(for: settings.jobInterval)
                     }
@@ -100,6 +107,13 @@
             defer { for source in signals { source.cancel() } }
             try await RPCServer.serve(socketURL: socketURL) { [self] request in
                 await handle(request)
+            }
+        }
+
+        private func waitForGate(_ name: String) async throws {
+            guard let file = settings.gate?.appendingPathComponent(name) else { return }
+            while !FileManager.default.fileExists(atPath: file.path) {
+                try await Task.sleep(for: .milliseconds(20))
             }
         }
 
