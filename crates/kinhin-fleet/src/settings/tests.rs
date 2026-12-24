@@ -204,6 +204,7 @@ fn what_is_not_as_expected_is_pointed_out() {
 #[test]
 fn isolation_decides_the_runners_and_what_they_may_do() {
     let strict = settings(DOCKER);
+    assert_eq!(settings(&format!("{DOCKER}isolation: strict")), strict);
     let route = strict.route(IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown));
     assert_eq!(
         (strict.runners, strict.accounts()[0].isolation),
