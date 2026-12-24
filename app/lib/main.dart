@@ -5,14 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
-import 'desktop/native_tray.dart';
-import 'desktop/tray.dart';
+import 'desktop/native_services.dart';
+import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/support_directory.dart';
 import 'state/preferences_store.dart';
 
-/// Runs the app. A test makes its own tray with [makeTray], because it has no menu bar.
-void main({Tray Function() makeTray = NativeTray.new}) {
+/// Runs the app. A test makes its own services with [makeServices], because it cannot load the system's.
+void main({SystemServices Function() makeServices = nativeServices}) {
   WidgetsFlutterBinding.ensureInitialized();
   // Also follows the system when the user changes the language while the app runs.
   unawaited(LocaleSettings.useDeviceLocale());
@@ -22,7 +22,7 @@ void main({Tray Function() makeTray = NativeTray.new}) {
   runApp(
     KinhinApp(
       client: chooseClient(os: os, environment: environment, workingDirectory: workingDirectory, allowDemo: kDebugMode),
-      tray: makeTray(),
+      services: makeServices(),
       preferences: FilePreferencesStore(
         Directory(supportDirectory(os: os, environment: environment, workingDirectory: workingDirectory)),
       ),

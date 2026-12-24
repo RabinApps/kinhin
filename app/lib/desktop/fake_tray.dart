@@ -5,11 +5,11 @@ final class FakeTray implements Tray {
   /// Every menu it was given, in order.
   final List<TrayMenu> menus = [];
 
-  /// How often the window was asked for.
-  int opened = 0;
+  /// Whether the item is there.
+  bool isThere = false;
 
-  /// Whether the app was ended.
-  bool hasQuit = false;
+  /// What [isReachable] answers.
+  bool reachable = true;
 
   /// The menu that is there.
   TrayMenu get menu => menus.last;
@@ -30,11 +30,14 @@ final class FakeTray implements Tray {
   void choose(String text) => rows.whereType<TrayAction>().firstWhere((row) => row.text == text).onChosen!();
 
   @override
-  void show(TrayMenu menu) => menus.add(menu);
+  void show(TrayMenu menu) {
+    menus.add(menu);
+    isThere = true;
+  }
 
   @override
-  void openWindow() => opened++;
+  void remove() => isThere = false;
 
   @override
-  void quit() => hasQuit = true;
+  Future<bool> isReachable() async => reachable;
 }

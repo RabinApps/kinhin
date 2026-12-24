@@ -70,6 +70,7 @@ TrayMenu trayMenu(
       TrayAction(text, onChosen: canAct ? choose : null, shortcut: key);
 
   return TrayMenu(
+    onOpen: actions.open,
     title: switch (state) {
       FleetState.starting || FleetState.stopping => '⟳',
       FleetState.paused => '⏸',

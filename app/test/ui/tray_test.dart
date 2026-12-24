@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_system_services.dart';
 import 'package:kinhin_app/desktop/fake_tray.dart';
+import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/desktop/tray.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
@@ -17,11 +19,19 @@ Finder _button(String label) => find.widgetWithText(AppButton, label);
 
 void main() {
   late FakeTray tray;
-  setUp(() => tray = FakeTray());
+  late FakeAppWindow window;
+  setUp(() {
+    tray = FakeTray();
+    window = FakeAppWindow();
+  });
 
   Future<FakeKinhinClient> open(WidgetTester tester, [DemoFleet demo = DemoFleet.running]) async {
     final client = FakeKinhinClient(demo);
-    await openApp(tester, client, tray: tray);
+    await openApp(
+      tester,
+      client,
+      services: SystemServices(window: window, tray: tray),
+    );
     await tester.pumpAndSettle();
     return client;
   }
@@ -79,7 +89,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect((tray.menu.title, tray.menu.label), ('⏸', 'kinhin, 4 runners, paused'));
     expect(tray.texts, contains('Resume Fleet'));
-    expect(tray.opened, 0);
+    expect(window.opened, 0);
     tray.choose('Resume Fleet');
     await tester.pump(const Duration(seconds: 1));
     expect(tray.texts, contains('Pause Fleet'));
@@ -110,7 +120,7 @@ void main() {
     final client = await open(tester);
     client.failure = const DaemonNotRunning();
     await choose(tester, 'Pause Fleet');
-    expect(tray.opened, 1);
+    expect(window.opened, 1);
     expect(
       find.descendant(of: find.byType(AppDialog), matching: find.text("Couldn't pause the fleet")),
       findsOneWidget,
@@ -132,18 +142,18 @@ void main() {
     await choose(tester, 'Open Logs');
     expect((shellOf(tester).section, shellOf(tester).diagnosticsPane), (Section.diagnostics, DiagnosticsPane.logs));
     await choose(tester, 'Open kinhin');
-    expect(tray.opened, 4);
+    expect(window.opened, 4);
     await choose(tester, 'Support kinhin…');
-    expect(tray.opened, 5);
+    expect(window.opened, 5);
     expect(find.byType(AppSheet), findsOneWidget);
     tray.choose('Quit');
-    expect(tray.hasQuit, isTrue);
+    expect(window.hasQuit, isTrue);
   });
 
   testWidgets('asks in the window before it deletes a VM', (tester) async {
     await open(tester);
     await choose(tester, '  vm-a2 — warm');
-    expect(tray.opened, 1);
+    expect(window.opened, 1);
     expect(find.text('Delete vm-a2?'), findsOneWidget);
     expect(tray.texts, contains('  vm-a2 — warm'));
     await tester.tap(find.descendant(of: find.byType(AppDialog), matching: _button('Delete')));
@@ -155,7 +165,7 @@ void main() {
     await open(tester);
     await choose(tester, 'nightly-backup');
     expect(tray.texts, contains('  Running: nightly-backup · Sandbox user'));
-    expect(tray.opened, 0);
+    expect(window.opened, 0);
     // The task's run ends by itself.
     await tester.pump(const Duration(minutes: 1));
   });
@@ -168,7 +178,7 @@ void main() {
       expect(tray.texts, isNot(contains(text)));
     }
     await choose(tester, 'Setup…');
-    expect(tray.opened, 1);
+    expect(window.opened, 1);
   });
 
   testWidgets('speaks the language of the app', (tester) async {
@@ -180,7 +190,7 @@ void main() {
 
   test('two menus look the same when a user cannot tell them apart', () {
     TrayMenu menu(List<TrayEntry> entries, {String title = '', String label = ''}) =>
-        TrayMenu(title: title, label: label, entries: entries);
+        TrayMenu(title: title, label: label, entries: entries, onOpen: () {});
     void act() {}
     final rows = [
       const TraySeparator(),

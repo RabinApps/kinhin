@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
-import 'package:kinhin_app/desktop/fake_tray.dart';
+import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/support_directory.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
@@ -24,7 +24,7 @@ void main() {
 
   testWidgets('the program opens the window', (tester) async {
     await tester.runAsync(() async {
-      program.main(makeTray: FakeTray.new);
+      program.main(makeServices: SystemServices.new);
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();

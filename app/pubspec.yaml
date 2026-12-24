@@ -14,6 +14,7 @@ dependencies:
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
+  flutter_local_notifications: ^23.2.0
   kinhin_schema:
     path: ../crates/kinhin-schema/dart
   material_ui: ^1.1.0

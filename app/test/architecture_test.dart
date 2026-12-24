@@ -21,7 +21,7 @@ const _mayUse = <String, Set<String>>{
   'schema': {},
   'rpc': {'path'},
   'client': {},
-  'desktop': {'dbus', 'file_selector', 'nativeapi', 'path', 'url_launcher'},
+  'desktop': {'dbus', 'file_selector', 'flutter_local_notifications', 'nativeapi', 'path', 'url_launcher'},
   'models': {},
   'state': {'flutter/foundation.dart'},
   'ui': {'flutter/foundation.dart', 'flutter/services.dart', 'material_ui', 'provider'},

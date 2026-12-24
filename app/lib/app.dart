@@ -6,7 +6,7 @@ import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
 import 'desktop/system_desktop.dart';
-import 'desktop/tray.dart';
+import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
@@ -37,6 +37,7 @@ import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
+import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
 
@@ -64,7 +65,7 @@ class KinhinApp extends StatelessWidget {
     this.desktop = const SystemDesktop(),
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
     this.preferences,
-    this.tray,
+    this.services = const SystemServices(),
   });
 
   /// How it reaches the daemon.
@@ -79,13 +80,14 @@ class KinhinApp extends StatelessWidget {
   /// Where the app keeps its own settings.
   final PreferencesStore? preferences;
 
-  /// The menu bar or tray; null for an app that is only a window.
-  final Tray? tray;
+  /// What it uses of the system: the menu bar, notifications and so on. Without any it is only a window.
+  final SystemServices services;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: desktop),
+      Provider.value(value: services),
       Provider.value(value: version),
       ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
       ChangeNotifierProvider(create: (context) => _shellOf(context.read())),
@@ -129,17 +131,20 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: LanguageFollower(
-            child: _WindowWatcher(
-              child: switch (tray) {
-                final tray? => TrayHost(tray, child: const AppShell()),
-                null => const AppShell(),
-              },
-            ),
-          ),
+          home: LanguageFollower(child: _WindowWatcher(child: _withServices(services, const AppShell()))),
         ),
       ),
     ),
+  );
+}
+
+/// Puts [content] under the hosts of the [services] that are there. The window comes first: the others open it.
+Widget _withServices(SystemServices services, Widget content) {
+  final SystemServices(:window, :tray) = services;
+  if (window == null) return content;
+  return WindowHost(
+    window,
+    child: tray == null ? content : TrayHost(tray, window: window, child: content),
   );
 }
 

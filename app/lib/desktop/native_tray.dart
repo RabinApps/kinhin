@@ -11,7 +11,6 @@ import 'tray.dart';
 /// (coverage-exclusions.json) and holds nothing that could be decided elsewhere.
 final class NativeTray implements Tray {
   native.TrayIcon? _icon;
-  native.Window? _window;
 
   // The system keeps no reference to these, and an item that Dart collects stops answering.
   native.Menu? _menu;
@@ -19,6 +18,7 @@ final class NativeTray implements Tray {
 
   TrayMenu? _waiting;
   bool _isOpen = false;
+  void Function()? _onOpen;
 
   @override
   void show(TrayMenu menu) {
@@ -27,6 +27,7 @@ final class NativeTray implements Tray {
       _waiting = menu;
       return;
     }
+    _onOpen = menu.onOpen;
     final icon = _icon ??= _create();
     if (icon == null) return;
     final items = <native.MenuItem>[];
@@ -53,9 +54,6 @@ final class NativeTray implements Tray {
   }
 
   native.TrayIcon? _create() {
-    // First, because on Windows the item brings a hidden window of its own. Only the window's own listener is asked before
-    // it closes.
-    final window = _window = native.WindowManager.instance.getCurrent();
     final icon = native.TrayIcon.create();
     if (icon == null) return null;
     icon.icon = native.Image.fromFile(_asset(Platform.isMacOS ? 'tray-template.png' : 'tray.png'));
@@ -66,21 +64,9 @@ final class NativeTray implements Tray {
       Platform.isWindows ? native.ContextMenuTrigger.rightClicked : native.ContextMenuTrigger.clicked,
     );
     icon.addListener((event) {
-      if (Platform.isWindows && event is native.TrayIconClickedEvent) openWindow();
+      if (Platform.isWindows && event is native.TrayIconClickedEvent) _onOpen?.call();
     });
     icon.setVisible(true);
-    window?.addListener((event) async {
-      if (event is! native.WindowCloseRequestedEvent) return;
-      final decision = event.request.defer();
-      final stays = await _isReachable();
-      if (stays) {
-        decision?.cancel();
-        window.hide();
-      } else {
-        decision?.accept();
-        quit();
-      }
-    });
     return icon;
   }
 
@@ -111,9 +97,17 @@ final class NativeTray implements Tray {
     return menu;
   }
 
-  /// Whether the user can get the window back after it hides. On Linux nothing shows the item without a panel that hosts
-  /// such items, as on GNOME without its extension.
-  Future<bool> _isReachable() async {
+  @override
+  void remove() {
+    _icon?.dispose();
+    _icon = null;
+    _waiting = null;
+    _isOpen = false;
+  }
+
+  /// On Linux nothing shows the item without a panel that hosts such items, as on GNOME without its extension.
+  @override
+  Future<bool> isReachable() async {
     if (!Platform.isLinux) return true;
     final bus = DBusClient.session();
     try {
@@ -124,16 +118,6 @@ final class NativeTray implements Tray {
       await bus.close();
     }
   }
-
-  @override
-  void openWindow() {
-    _window
-      ?..show()
-      ..focus();
-  }
-
-  @override
-  void quit() => native.Application.instance.quit(0);
 
   /// The file of an icon in the built app.
   String _asset(String name) {
