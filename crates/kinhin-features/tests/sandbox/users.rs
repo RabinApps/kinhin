@@ -55,7 +55,7 @@ fn has(result: Result<impl std::fmt::Debug, String>, part: &str) {
 
 fn write(path: &Path, text: &str) {
     // The rule for `sudo` is a file that not even its owner writes to.
-    drop(fs::remove_file(path));
+    drop(fs::set_permissions(path, Permissions::from_mode(0o600)));
     fs::write(path, text).unwrap();
     fs::set_permissions(path, Permissions::from_mode(0o600)).unwrap();
 }

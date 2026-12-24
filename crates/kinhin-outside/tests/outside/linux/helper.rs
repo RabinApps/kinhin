@@ -505,12 +505,18 @@ async fn a_start_that_fails_leaves_nothing() {
         "{why}"
     );
 
-    // It made one, but that cannot be noted.
+    // It made one, but that cannot be noted. The script starts nothing before that one, which would be taken for it.
     let mut bench = Bench::new();
-    let taken = bench.layout.sandbox_process();
-    let text = format!("#!/bin/sh\nmkdir '{taken}'\n(while :; do sleep 0.02; done) &\nwait\n");
+    let (taken, starts) = (bench.layout.sandbox_process(), bench.folder.path().join("starts"));
+    let text = format!(
+        "#!/bin/sh\n: > '{}'\nwhile ! [ -d '{taken}' ]; do :; done\n(while :; do sleep 0.02; done) &\nwait\n",
+        starts.display()
+    );
     script(Path::new(&bench.bubblewrap), &text);
-    let why = bench.fails().await;
+    let (task, _asked) = bench.spawn();
+    bench.until(|_| starts.exists()).await;
+    fs::create_dir(taken).unwrap();
+    let why = task.await.unwrap().unwrap_err().to_string();
     assert!(!why.contains("did not start"), "{why}");
 }
 
