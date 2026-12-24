@@ -1,0 +1,180 @@
+{
+  "configProblem": {
+    "banner": "config.yaml に問題があります — {reason}。YAML を編集… で修正してください。"
+  },
+  "editYaml": "YAML を編集…",
+  "updateFailed": "ルーティング設定を更新できませんでした",
+  "labels": "ラベル: {labels}",
+  "thisMac": "ホスト (この Mac)",
+  "appleContainer": "Apple コンテナ",
+  "capacity": {
+    "maxRunners": "同時に実行する最大 VM 数",
+    "minRunners": "準備状態の最小数",
+    "runnersPerVm": "VM あたりのジョブ数",
+    "autoResume": "キューが空になったら自動で再開",
+    "ephemeral": "ジョブごとに新しい VM (推奨)",
+    "cpuCores": "CPU コア数",
+    "memory": "メモリ (GB)",
+    "sharesMacOs": "ジョブは sudo を使えない別々のゲストユーザーとして各 strict macOS VM を共有し、ジョブ間に VM の境界はありません。Linux VM とコンテナが受け持つジョブは 1 つずつです。",
+    "heldByAccounts": "1 に制限中: {names} は strict VM を共有できないため、各 VM とコンテナが受け持つジョブは 1 つです。",
+    "noMacOsVm": "1 に制限中: strict で共有されるのは macOS VM だけです。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
+  },
+  "idle": {
+    "vmsKeptReady": "準備済みの VM 数",
+    "defaultPoolHint": "既定プールで使用中"
+  },
+  "apply": {
+    "pending": {
+      "other": "未適用の変更が {n} 件あります — 「適用」を押すと、必要に応じてフリートが再起動します。"
+    },
+    "applied": "適用しました ✓",
+    "notApplied": "適用しませんでした — {reason}"
+  },
+  "split": {
+    "title": "ランタイム間の分割",
+    "lockShare": "{name} の配分をロック",
+    "unlockShare": "{name} の配分のロックを解除",
+    "share": "{name} の予算の配分",
+    "percent": "{name} の予算の割合",
+    "summary": "キャパシティの配分: {parts}",
+    "cappedOne": "上限 {limit} — {name} はロックされています。",
+    "cappedMany": "上限 {limit} — {names} はロックされています。"
+  },
+  "card": {
+    "kDefault": "デフォルト",
+    "enable": "プール {name} を有効にする",
+    "staysOn": "デフォルトのランタイム、またはルートが使用するランタイムはオンのままです。"
+  },
+  "tool": {
+    "installed": "インストール済み ✓",
+    "serviceStopped": "インストール済みですが、サービスが実行されていません",
+    "notInstalled": "未インストール",
+    "missingPath": "未インストール — tart_path: {path} が存在しません",
+    "unsupported": "非対応 — {reason}",
+    "install": "インストール…",
+    "startService": "サービスを開始"
+  },
+  "rebuild": {
+    "tartTitle": "ランナーイメージを再構築しますか?",
+    "tartMessage": "既存のイメージを、選択したベースイメージから新しくビルドしたものに置き換えます。時間がかかります。実行中の VM は動作を続け、新しい VM は再構築したイメージを使用します。",
+    "namedTitle": "イメージ「{name}」を再構築しますか?",
+    "namedMessage": "既存のイメージを、ベースイメージから新しくビルドしたものに置き換えます。時間がかかります。",
+    "confirm": "再構築"
+  },
+  "images": {
+    "title": "その他のイメージ",
+    "labels": "ラベルを指定してジョブを実行",
+    "labelsHint": "例: xcode",
+    "prepare": "準備",
+    "rebuild": "再構築…",
+    "newName": "新しいイメージ名",
+    "add": "イメージを追加",
+    "removed": "「{name}」を設定から削除しました。準備済みの VM はディスクに残っています (tart delete {name})。"
+  },
+  "tartLinux": {
+    "labelWarning": "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。"
+  },
+  "docker": {
+    "architecture": "アーキテクチャ",
+    "native": "arm64 (ネイティブ)",
+    "emulated": "amd64 (エミュレーション)"
+  },
+  "pools": {
+    "title": "プール",
+    "none": "名前付きプールはありません。すべてのコンテナジョブは container: が表す単一のプールで実行されます。",
+    "add": "コンテナプールを追加…",
+    "edit": "編集…",
+    "editNamed": "コンテナプール {name} を編集",
+    "removeNamed": "コンテナプール {name} を削除",
+    "off": "オフ",
+    "kDefault": "デフォルト",
+    "defaultNamed": "デフォルトプール {name}",
+    "size": "{cpus} vCPU · {memory} GB",
+    "max": "同時に最大 {n}",
+    "minIdle": "最小待機 {n}",
+    "dockerOn": "Docker オン",
+    "dockerOff": "Docker オフ",
+    "takesUnmatched": "一致しないジョブを受け持つ",
+    "takesUnmatchedFewest": "一致しないジョブを受け持つ（ラベル最少）",
+    "image": "イメージ: {name}",
+    "takesNone": "ジョブを受け付けず、ランナーは順次終了します。",
+    "takesNoneMarked": "ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。",
+    "buildIt": "まだビルドされていないため、ジョブは待機します。ビルド: kinhin image prepare --container --pool {name}",
+    "removeTitle": "コンテナプール「{name}」を削除しますか?",
+    "removeMessage": "kinhin はこのプールのランナーを起動しなくなり、そのラベルを要求するジョブは待機します。イメージはディスクに残ります。"
+  },
+  "poolSheet": {
+    "addTitle": "コンテナプールを追加",
+    "editTitle": "コンテナプールを編集",
+    "firstPool": "名前付きプールは単一のコンテナプールに置き換わります。container: 以下のキーは各プールの既定値となり、どのプールのラベルにも一致しないジョブは既定プールへ —「デフォルト」とマークされ有効で、ジョブを実行できるプール（アーキテクチャ x64 または arm64 と、求められるツールラベルが一致）— そうでなければ、実行可能な有効プールのうちラベルが最も少ないものへ送られます。",
+    "name": "名前",
+    "nameHint": "例: big",
+    "labelsHint": "例: linux, big",
+    "inherits": "{value} を継承",
+    "noLimit": "上限なし",
+    "docker": "Docker",
+    "dockerDefaultOn": "既定（オン）",
+    "dockerDefaultOff": "既定（オフ）",
+    "on": "オン",
+    "off": "オフ",
+    "takesUnclaimed": "どのプールのラベルにも要求されないジョブを受け持ちます",
+    "defaultHelp": "1つのプールが既定です。どのプールのラベルでも要求されないコンテナジョブのうち実行できるもの（ジョブのアーキテクチャ x64 または arm64 と求められるツールラベルが一致）と、プールが不明なインスタンスを受け持ちます。このプールをマークすると別のプールのマークが外れます。マークされたプールがオフかジョブを実行できない場合、実行可能な有効プールのうちラベルが最も少ないものがそのジョブを受け持ちます。マークがない場合、そのプールが既定です。",
+    "image": "イメージ",
+    "baseImage": "ベースイメージ",
+    "help": "空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。イメージは kinhin image prepare --container --pool <name> でビルドします。",
+    "problem": {
+      "noName": "プール名を入力してください。",
+      "badName": "プール名は小文字、数字、途中のハイフンのみで、32 文字以内です（ランナーのラベルの一部になります）。",
+      "badCpus": "CPU は 1 以上の整数で指定してください。",
+      "badMemory": "メモリは 1 以上の整数（GB）で指定してください。"
+    }
+  },
+  "routes": {
+    "title": "ルート",
+    "add": "ルートを追加…",
+    "none": "ルートなし — すべてのジョブは既定プールを使用します。",
+    "removeNamed": "ルート {pattern} を削除",
+    "defaultHelp": "既定プールは、他のプールが残した割合も保持します。",
+    "unmatched": "一致しないジョブ → {name}"
+  },
+  "addRoute": {
+    "patternHint": "acme/api  または  acme/api@Workflow Name",
+    "runtime": "ランタイム",
+    "consentMac": "ホストのみ: このリポジトリのコードを分離せずに Mac 上で直接実行する",
+    "problem": {
+      "empty": "先にリポジトリ (owner/repo) を入力してください。",
+      "exists": "「{pattern}」のルートはすでに存在します。",
+      "consentMac": "ホストルートは、このリポジトリのコードをあなたの権限で Mac 上で直接実行します。確認するにはチェックを入れるか、別のランタイムを選択してください。"
+    }
+  },
+  "editConfig": {
+    "title": "config.yaml を編集",
+    "openFailed": "config.yaml を開けません",
+    "editor": "config.yaml エディタ"
+  },
+  "install": {
+    "title": "{tool} をインストールしますか?",
+    "withHomebrew": "kinhin は Homebrew でこれを実行します。数分かかる場合があり、インストーラによってはパスワードの入力が必要だったり、あとで初回起動が必要だったりします。",
+    "copyCommand": "コマンドをコピー",
+    "copied": "コピーしました",
+    "install": "インストール"
+  },
+  "homebrew": {
+    "title": "Homebrew がインストールされていません",
+    "message": "kinhin は Homebrew で {tool} をインストールします。先に Homebrew をインストールするか、{tool} を自分でダウンロードしてください。",
+    "download": "{tool} をダウンロード",
+    "get": "Homebrew を入手"
+  },
+  "linux": {
+    "open": "Linux ジョブをセットアップ…",
+    "title": "Linux ランタイムを選択",
+    "tart": "Tart (Linux VM)",
+    "containerSummary": "VM 並みの分離、デーモン不要、高密度、1 インスタンスあたり 8 GB — Debian/Ubuntu ベースのイメージのみ、amd64 非対応、ベータ版。",
+    "dockerSummary": "すでに Docker プロバイダが動作している場合は最も高密度。amd64 はエミュレーションで、JIT/Go/Java/.NET に注意点があります。カーネルは共有されます。",
+    "tartSummary": "完全な制御: 任意のディストロ、カーネルモジュール、長時間の sudo。密度は最も低く、1 インスタンスあたり 50 GB で、ISO または公開イメージが必要です。",
+    "containerNeeds": "Apple container CLI (brew install container)",
+    "dockerNeeds": "Docker Desktop、OrbStack、または colima",
+    "tartNeeds": "tart (macOS VM にも使用)",
+    "useIt": "使用"
+  }
+}
