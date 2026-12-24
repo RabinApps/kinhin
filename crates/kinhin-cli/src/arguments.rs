@@ -48,10 +48,56 @@ pub(crate) enum Command {
         #[arg(short = 'n', value_name = "N", default_value = "50", allow_hyphen_values = true)]
         count: String,
     },
+    /// Check this machine, the config and the tokens
+    ///
+    /// Works without a daemon. Exits 0 when a fleet can run, 1 when something needs attention.
+    Doctor {
+        #[command(flatten)]
+        format: Format,
+        /// Also ask each forge whether it takes its token
+        #[arg(long)]
+        check_tokens: bool,
+    },
+    /// Show what healing did and what waits for you, or decide about it
+    ///
+    /// Exits 0 when nothing waits for you, 1 when something does or no daemon is running.
+    #[command(args_conflicts_with_subcommands = true)]
+    Heal {
+        #[command(flatten)]
+        format: Format,
+        #[command(subcommand)]
+        decision: Option<Decision>,
+    },
+    /// Remove what kinhin keeps on this machine, for ever
+    ///
+    /// It shows what goes and asks twice. Exits 1 when something was left behind.
+    Reset {
+        /// How much: config, daemon or all
+        #[arg(long)]
+        scope: Option<String>,
+        /// Do not ask
+        #[arg(long)]
+        yes: bool,
+    },
     /// Install what is missing
     Setup {
         #[command(subcommand)]
         command: SetupCommand,
+    },
+}
+
+/// What to do with an event of healing.
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum Decision {
+    /// Let a repair run that waits for it
+    Approve {
+        /// The id of the event
+        id: String,
+    },
+    /// Take an event off the list
+    Dismiss {
+        /// The id of the event
+        id: String,
     },
 }
 
@@ -106,8 +152,13 @@ pub(crate) struct Format {
 impl Command {
     pub(crate) const fn is_json(&self) -> bool {
         match self {
-            Self::Status(format) | Self::Stop(format) | Self::Pause(format) | Self::Resume(format) => format.json,
-            Self::Daemon { .. } | Self::Start | Self::Logs { .. } | Self::Setup { .. } => false,
+            Self::Status(format)
+            | Self::Stop(format)
+            | Self::Pause(format)
+            | Self::Resume(format)
+            | Self::Doctor { format, .. }
+            | Self::Heal { format, .. } => format.json,
+            Self::Daemon { .. } | Self::Start | Self::Logs { .. } | Self::Reset { .. } | Self::Setup { .. } => false,
         }
     }
 }

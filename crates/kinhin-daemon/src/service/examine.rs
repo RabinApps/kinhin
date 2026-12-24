@@ -8,12 +8,13 @@ use kinhin_core::credentials;
 use kinhin_core::host::{self, HostResources};
 use kinhin_domain::{AccountName, ForgeId, HostOs, Redactor};
 use kinhin_fleet::{ForgeConnector, Settings};
-use kinhin_schema::rpc::{self, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
+use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
 use serde::Serialize;
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinError, spawn_blocking};
 
 use super::{Fleet, Service};
 use crate::doctor::{ConfigFound, Exam, TokenFindings, TokenState, probed, report};
+use crate::workshop::Gap;
 use crate::{Answer, Refusal, SetupError, Workshop};
 
 /// What is read from the disk.
@@ -29,6 +30,7 @@ impl Service {
         let (host, name, chip) = spawn_blocking(move || (outside.resources(), host::name(), host::chip())).await?;
         // The runtimes of this engine, which work on every system. Swift's others are not offered: no job could use them.
         let runtimes = vec![rpc::RuntimeId::Docker, rpc::RuntimeId::Host];
+        let gap = self.gap();
         Answer::with(&HostInfoReply {
             chip,
             cpus: host.logical_cores.into(),
@@ -36,7 +38,8 @@ impl Service {
             memory_gb: host.memory_gb.into(),
             name,
             runtimes,
-            setup_complete: matches!(self.fleet(), Fleet::Present(_)),
+            setup_complete: gap.is_none(),
+            setup_problem: gap.map(|gap| gap.problem),
             system: system(host::OS),
         })
     }
@@ -60,29 +63,14 @@ impl Service {
 
     /// Looks at everything. The forges are only asked with `check_tokens`, as in Swift.
     pub(super) async fn doctor(&self, check_tokens: bool) -> Result<Answer, Refusal> {
-        let workshop = self.workshop.clone();
-        let OnDisk { host, config, tokens } = spawn_blocking(move || workshop.examine()).await?;
-        let used = config.config().and_then(|config| config.docker.as_ref());
-        let docker = used.filter(|docker| docker.enabled);
-        let docker = self.workshop.outside.examine_docker(docker).await;
-        let token_checks = match config.config() {
-            Some(config) if check_tokens => Some(self.workshop.ask_forges(config, &host).await?),
-            Some(_) | None => None,
-        };
-        let no_fleet = match self.fleet() {
-            Fleet::Missing(reason) => Some(self.workshop.without_secrets(&reason, None)),
+        Answer::with(&self.workshop.look_around(self.gap(), check_tokens).await?)
+    }
+
+    fn gap(&self) -> Option<Gap> {
+        match self.fleet() {
+            Fleet::Missing(gap) => Some(gap),
             Fleet::Present(_) => None,
-        };
-        Answer::with(&report(Exam {
-            os: host::OS,
-            host,
-            path: self.workshop.paths.config().display().to_string(),
-            config,
-            no_fleet,
-            docker,
-            tokens,
-            token_checks,
-        }))
+        }
     }
 }
 
@@ -95,6 +83,44 @@ const fn system(os: HostOs) -> HostInfoReplySystem {
 }
 
 impl Workshop {
+    /// What is in the way of a fleet, as the daemon's `doctor` says it. It needs no daemon.
+    ///
+    /// # Errors
+    /// When a check breaks down.
+    pub async fn doctor(&self, check_tokens: bool) -> Result<DoctorReply, SetupError> {
+        let workshop = self.clone();
+        let tried = spawn_blocking(move || workshop.rehearse()).await?;
+        let gap = tried.err().as_ref().map(Gap::from);
+        self.look_around(gap, check_tokens).await.map_err(SetupError::from)
+    }
+
+    /// Looks at everything. `gap` is why there is no fleet.
+    async fn look_around(&self, gap: Option<Gap>, check_tokens: bool) -> Result<DoctorReply, JoinError> {
+        let workshop = self.clone();
+        let OnDisk { host, config, tokens } = spawn_blocking(move || workshop.examine()).await?;
+        let used = config.config().and_then(|config| config.docker.as_ref());
+        let docker = used.filter(|docker| docker.enabled);
+        let docker = self.outside.examine_docker(docker).await;
+        let token_checks = match config.config() {
+            Some(config) if check_tokens => Some(self.ask_forges(config, &host).await?),
+            Some(_) | None => None,
+        };
+        let no_fleet = gap.map(|gap| Gap {
+            reason: self.without_secrets(&gap.reason, None),
+            ..gap
+        });
+        Ok(report(Exam {
+            os: host::OS,
+            host,
+            path: self.paths.config().display().to_string(),
+            config,
+            no_fleet,
+            docker,
+            tokens,
+            token_checks,
+        }))
+    }
+
     fn examine(&self) -> OnDisk {
         let config = match self.config() {
             Ok(config) if config.accounts.is_empty() => ConfigFound::Template,
@@ -110,30 +136,37 @@ impl Workshop {
     }
 
     fn examine_tokens(&self, config: Option<&Config>) -> TokenFindings {
-        let state = |forge: ForgeId, name: &AccountName| {
+        let state = |account: &credentials::Account| {
             let store = credentials::open(self.credentials.clone());
-            match store.and_then(|store| store.get(&credentials::Account::forge(forge, name))) {
+            match store.and_then(|store| store.get(account)) {
                 Ok(Some(_)) => TokenState::Stored,
                 Ok(None) => TokenState::Missing,
                 Err(error) => TokenState::Unreadable(self.redactor.redact(&error.to_string())),
             }
         };
+        let of_forge = |forge, name: &AccountName| state(&credentials::Account::forge(forge, name));
         let accounts = config.into_iter().flat_map(|config| &config.accounts);
+        let webhooks = config.into_iter().flat_map(|config| &config.alerts.webhooks);
         let forges = [ForgeId::GitHub, ForgeId::Gitea, ForgeId::Forgejo].into_iter();
         let named = forges.flat_map(|forge| AccountName::new(forge.as_str()).map(|name| (forge, name)));
         TokenFindings {
-            place: credentials::place(self.credentials.platform),
+            place: self.credentials.place(),
+            item: self.credentials.item_noun(),
             accounts: accounts
-                .map(|account| (account.name.to_string(), state(account.forge, &account.name)))
+                .map(|account| (account.name.to_string(), of_forge(account.forge, &account.name)))
                 .collect(),
             forges: named
-                .map(|(forge, name)| (forge.as_str(), state(forge, &name)))
+                .map(|(forge, name)| (forge.as_str(), of_forge(forge, &name)))
                 .collect::<BTreeMap<_, _>>(),
+            alerts: webhooks
+                .filter_map(|webhook| webhook.headers_keychain.as_ref())
+                .map(|name| (name.clone(), state(&credentials::Account::alerts(name))))
+                .collect(),
         }
     }
 
     /// Lets every account connect as the engine does, all at once. One that cannot be tried fails.
-    async fn ask_forges(&self, config: &Config, host: &HostResources) -> Result<Vec<DoctorReplyTokenCheck>, Refusal> {
+    async fn ask_forges(&self, config: &Config, host: &HostResources) -> Result<Vec<DoctorReplyTokenCheck>, JoinError> {
         let everywhere = |why: String| {
             let accounts = config.accounts.iter();
             accounts.map(|account| probed(account, Err(why.clone()))).collect()

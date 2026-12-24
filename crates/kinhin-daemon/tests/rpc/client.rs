@@ -238,6 +238,10 @@ async fn each_method_reads_its_payload() {
     });
     engine.answer(Call::TelemetryStatus, telemetry);
     assert_eq!(client.telemetry_status().await.unwrap().signals, ["logs"]);
+    engine.answer(Call::EtaStatus, json!({"enabled": true, "storeBuilt": false}));
+    assert_eq!(client.eta_status().await.unwrap().samples, None);
+    engine.answer(Call::EtaRebuild, json!({"enabled": true, "rebuilt": false}));
+    assert!(!client.eta_rebuild().await.unwrap().rebuilt);
     let quiet = Rogue::answering("{\"id\":1,\"ok\":true}\n");
     assert_eq!(quiet.logs().await.unwrap(), []);
 }
@@ -253,6 +257,9 @@ async fn each_method_without_a_payload_sends_its_parameters() {
     client.replace_token(secret()).await.unwrap();
     client.replace_account_token("work", secret()).await.unwrap();
     client.reload_config().await.unwrap();
+    client.eta_clear().await.unwrap();
+    // An older daemon says nothing more.
+    assert!(client.eta_rebuild().await.unwrap().rebuilt);
     assert!(client.bench_cancel(run_id.clone()).await.unwrap());
     let id = || "e".to_owned();
     assert_eq!(
@@ -266,6 +273,8 @@ async fn each_method_without_a_payload_sends_its_parameters() {
                 token: secret()
             },
             Call::ReloadConfig,
+            Call::EtaClear,
+            Call::EtaRebuild,
             Call::BenchCancel { run_id },
         ]
     );
@@ -292,6 +301,7 @@ async fn failures(line: &str) -> Vec<String> {
         client.bench_status(None).await.map(drop),
         client.healing_status().await.map(drop),
         client.telemetry_status().await.map(drop),
+        client.eta_status().await.map(drop),
     ]
     .map(|result| result.unwrap_err().to_string())
     .to_vec()
@@ -309,11 +319,13 @@ async fn a_missing_payload_and_an_older_daemon_have_their_own_messages() {
             "daemon returned no benchmark status",
             "daemon returned no healing status",
             "daemon returned no telemetry status",
+            "daemon returned no eta status",
         ]
         .map(rejected)
     );
     let old = "{\"id\":-1,\"ok\":false,\"error\":\"undecodable request\"}\n";
     let healing = rejected("this daemon predates healing — restart it after updating kinhin");
+    let eta = rejected("this daemon predates ETA — restart it after updating kinhin");
     assert_eq!(
         failures(old).await,
         [
@@ -323,13 +335,16 @@ async fn a_missing_payload_and_an_older_daemon_have_their_own_messages() {
             rejected("undecodable request"),
             healing.clone(),
             rejected("this daemon predates telemetry status — restart it after updating kinhin"),
+            eta.clone(),
         ]
     );
     let client = Rogue::answering(old);
     assert_eq!(client.healing_decide("e", true).await.unwrap_err().to_string(), healing);
+    assert_eq!(client.eta_clear().await.unwrap_err().to_string(), eta);
+    assert_eq!(client.eta_rebuild().await.unwrap_err().to_string(), eta);
 
     let refusal = "{\"id\":1,\"ok\":false,\"error\":\"busy\"}\n";
-    assert_eq!(failures(refusal).await, [(); 5].map(|()| rejected("busy")));
+    assert_eq!(failures(refusal).await, [(); 6].map(|()| rejected("busy")));
     let client = Rogue::answering(refusal);
     for result in [
         client.pipeline_detail("vm").await.map(drop),

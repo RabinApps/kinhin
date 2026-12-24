@@ -28,10 +28,14 @@ pub(crate) enum TokenState {
 pub(crate) struct TokenFindings {
     /// What messages call the store, such as `the token file`.
     pub(crate) place: &'static str,
+    /// What messages call something in it, such as `file entry`.
+    pub(crate) item: &'static str,
     /// By the names of the accounts.
     pub(crate) accounts: BTreeMap<String, TokenState>,
     /// By the names of forges without an account: a token that waits for one.
     pub(crate) forges: BTreeMap<&'static str, TokenState>,
+    /// By the names that webhooks have for them.
+    pub(crate) alerts: BTreeMap<String, TokenState>,
 }
 
 impl TokenFindings {

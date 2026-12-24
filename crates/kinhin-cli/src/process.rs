@@ -5,10 +5,11 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::future::Future;
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, IsTerminal, Write};
+use std::mem;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
@@ -19,13 +20,17 @@ use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop,
-    service_binary, socket_path,
+    ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, ServiceError,
+    ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
 };
 use kinhin_domain::{BuildKind, InstanceNaming};
+use tokio::task::spawn_blocking;
 
 use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
 use crate::output::Output;
+
+/// Where the sandbox users of a Mac have their homes. `SandboxUser` in Swift.
+const SANDBOX_HOMES: &str = "/private/var/kinhin-sandbox";
 
 /// Is done when the process is asked to end. Whoever goes on can wait for it again, for the next request.
 pub type EndRequest = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -42,6 +47,10 @@ pub struct Process {
     pub working_directory: PathBuf,
     /// Where short-lived files go.
     pub temporary_directory: PathBuf,
+    /// Standard input.
+    pub stdin: Box<dyn BufRead + Send>,
+    /// Whether a person types it.
+    pub is_interactive: bool,
     /// Standard output.
     pub stdout: Box<dyn Write + Send>,
     /// Standard error.
@@ -81,6 +90,8 @@ impl Process {
             // Only a relative `KINHIN_SUPPORT_DIR` needs it.
             working_directory: env::current_dir().unwrap_or_default(),
             temporary_directory: env::temp_dir(),
+            stdin: Box::new(BufReader::new(io::stdin())),
+            is_interactive: io::stdin().is_terminal(),
             stdout: Box::new(io::stdout()),
             stderr: Box::new(io::stderr()),
             log: Box::new(io::stderr()),
@@ -104,6 +115,8 @@ impl Process {
             home: self.home,
             working_directory: self.working_directory,
             temporary_directory: self.temporary_directory,
+            stdin: self.stdin,
+            is_interactive: self.is_interactive,
             log: self.log,
             clock: self.clock,
             redactor: self.redactor,
@@ -132,6 +145,23 @@ fn executable() -> io::Result<PathBuf> {
     env::current_exe().and_then(fs::canonicalize)
 }
 
+/// Standard input, line by line.
+pub(crate) struct Input(Arc<Mutex<Box<dyn BufRead + Send>>>);
+
+impl Input {
+    /// The next line without the spaces around it, or `None` at the end.
+    pub(crate) async fn line(&self) -> Option<String> {
+        let input = Arc::clone(&self.0);
+        let read = spawn_blocking(move || {
+            let mut line = String::new();
+            let mut input = input.lock().unwrap_or_else(PoisonError::into_inner);
+            let read = input.read_line(&mut line);
+            read.ok().filter(|bytes| *bytes > 0).map(|_| line.trim().to_owned())
+        });
+        read.await.unwrap_or_default()
+    }
+}
+
 /// The daemon as a service.
 pub(crate) struct Service {
     pub(crate) daemon: InstalledDaemon,
@@ -148,6 +178,8 @@ pub(crate) struct Machine {
     home: PathBuf,
     working_directory: PathBuf,
     temporary_directory: PathBuf,
+    stdin: Box<dyn BufRead + Send>,
+    pub(crate) is_interactive: bool,
     log: Box<dyn Write + Send>,
     pub(crate) clock: Arc<dyn Clock>,
     redactor: fn() -> Result<LogRedactor, regex::Error>,
@@ -198,7 +230,34 @@ impl Machine {
 
     /// The daemon as a service of this user's, and what an engine is made of, for the config and the log.
     pub(crate) fn service(self) -> Result<Service, Failure> {
-        let (platform, runner, binary) = (self.platform, Arc::clone(&self.runner), self.service_binary());
+        let binary = self.service_binary();
+        let (daemon, workshop, writer) = self.installed()?;
+        Ok(Service {
+            daemon: daemon?,
+            binary,
+            workshop,
+            writer,
+        })
+    }
+
+    /// What a reset works with, and the writer of its log.
+    pub(crate) fn reset(self) -> Result<(Reset, LogWriter), Failure> {
+        let (daemon, platform, path) = (self.client(), self.platform, self.variable("PATH"));
+        let (service, workshop, writer) = self.installed()?;
+        let reset = Reset {
+            workshop,
+            daemon,
+            service: service.ok(),
+            platform,
+            path,
+            sandbox_homes: PathBuf::from(SANDBOX_HOMES),
+        };
+        Ok((reset, writer))
+    }
+
+    /// The daemon as a service, where there can be one, and what else a [`Service`] is made of.
+    fn installed(self) -> Result<(Result<InstalledDaemon, ServiceError>, Workshop, LogWriter), Failure> {
+        let (platform, runner) = (self.platform, Arc::clone(&self.runner));
         let [xdg_config_home, launch_agents, path] =
             ["XDG_CONFIG_HOME", "KINHIN_LAUNCH_AGENTS_DIR", "PATH"].map(|name| self.variable(name));
         let (workshop, writer) = self.workshop()?;
@@ -214,13 +273,14 @@ impl Machine {
             runner,
             log: workshop.log.clone(),
             redactor: Arc::clone(&workshop.redactor),
-        })?;
-        Ok(Service {
-            daemon,
-            binary,
-            workshop,
-            writer,
-        })
+        });
+        Ok((daemon, workshop, writer))
+    }
+
+    /// What the user types. Only the first one who asks gets it.
+    pub(crate) fn input(&mut self) -> Input {
+        let stdin = mem::replace(&mut self.stdin, Box::new(io::empty()));
+        Input(Arc::new(Mutex::new(stdin)))
     }
 
     /// The path by which a service runs this program.
@@ -287,6 +347,7 @@ impl Machine {
             outside: Arc::new(machine),
             boot_id: boot_id(),
             timings,
+            alert_interval: ALERT_INTERVAL,
         };
         Ok((workshop, writer))
     }

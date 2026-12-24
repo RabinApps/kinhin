@@ -43,6 +43,11 @@ impl Output {
         write_line(&mut *self.stdout, text);
     }
 
+    /// Prints `text` and stays behind it, for the answer.
+    pub(crate) fn ask(&mut self, text: &str) {
+        write(&mut *self.stdout, &sanitize(text));
+    }
+
     /// Prints `text` for the user, not for a script that reads the output.
     pub(crate) fn note(&mut self, text: &str) {
         write_line(&mut *self.stderr, text);
@@ -77,6 +82,9 @@ impl Output {
 }
 
 fn write_line(stream: &mut dyn Write, text: &str) {
-    let line = format!("{}\n", sanitize(text));
-    stream.write_all(line.as_bytes()).and_then(|()| stream.flush()).ok();
+    write(stream, &format!("{}\n", sanitize(text)));
+}
+
+fn write(stream: &mut dyn Write, text: &str) {
+    stream.write_all(text.as_bytes()).and_then(|()| stream.flush()).ok();
 }

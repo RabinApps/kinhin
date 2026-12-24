@@ -104,7 +104,11 @@ async fn a_step_that_fails_ends_the_install_and_says_why() {
         "launchctl bootstrapped the daemon but it is not healthy: systemctl --user enable kinhin.service: Failed to \
          connect to bus"
     );
-    assert_eq!(world.commands().len(), 2);
+    // Swift leaves the unit there, and the daemon looks installed.
+    assert!(!world.service().is_installed());
+    let expected = ["--user disable --now kinhin.service", "--user daemon-reload"];
+    assert_eq!(world.commands()[2..], expected);
+    assert!(world.logged("the service is as it was before"));
 
     let world = linux();
     world.runner.on("daemon-reload", [Reply::Missing]);
@@ -166,6 +170,40 @@ async fn a_cancelled_install_says_that_it_was_cancelled() {
     cancel.cancel();
     let result = world.service().install(BINARY, TartHome::Unknown, &cancel).await;
     assert!(matches!(result, Err(ServiceError::Cancelled)));
+    // Taking it back is not cancelled with it.
+    assert!(!world.service().is_installed());
+}
+
+/// Someone upgrades, and the new program does not work.
+#[tokio::test]
+async fn a_failed_install_gives_the_old_unit_back() {
+    let world = linux();
+    world.install("/opt/old/kinhin", TartHome::Unknown).await.unwrap();
+    let old = std::fs::read_to_string(world.file()).unwrap();
+    world.runner.on("restart", [Reply::fails(1, "no such program")]);
+    world.install(BINARY, TartHome::Unknown).await.unwrap_err();
+    assert_eq!(std::fs::read_to_string(world.file()).unwrap(), old);
+    let commands = world.commands();
+    let expected = ["--user daemon-reload", "--user start kinhin.service"];
+    assert_eq!(commands[commands.len() - 2..], expected);
+
+    // The disk is full by then. The reason of the install is still what the user gets.
+    world.runner.on("restart", [Reply::fails(1, "no such program")]);
+    world.os.fail(Call::Rename, 2, ErrorKind::StorageFull);
+    let error = world.install(BINARY, TartHome::Unknown).await.unwrap_err();
+    assert!(error.to_string().contains("no such program"), "{error}");
+    assert!(world.logged("could not be taken back: could not change "));
+}
+
+#[tokio::test]
+async fn what_cannot_be_read_cannot_be_given_back() {
+    let world = linux();
+    // More than any unit has.
+    write(&world.file(), &"#".repeat(2 * 1024 * 1024));
+    world.runner.on("restart", [Reply::fails(1, "no such program")]);
+    world.install(BINARY, TartHome::Unknown).await.unwrap_err();
+    assert!(world.service().is_installed());
+    assert!(world.logged("could not be read, so the new one stays"));
 }
 
 /// `SystemdUnitTests.testUnitPathFollowsXDGConfigHome`

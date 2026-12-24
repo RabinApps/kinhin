@@ -175,7 +175,9 @@ async fn an_old_daemon_that_does_not_go_is_not_built_over() {
                  gui/$(id -u)/com.kinhin.daemon` and retry"
             )
         );
-        assert_eq!(world.commands().len(), 2, "nothing is loaded over the old daemon");
+        // Nothing is loaded over the old daemon, and nothing looks installed that is not.
+        assert!(!world.commands().iter().any(|command| command.starts_with("bootstrap")));
+        assert!(!world.service().is_installed());
     }
 }
 
@@ -203,6 +205,21 @@ async fn launchd_can_refuse_the_agent() {
         "launchctl bootstrap failed: Bootstrap failed: 5: Input/output error"
     );
     assert_eq!(error.category(), ErrorCategory::Runtime);
+    assert!(!world.service().is_installed());
+
+    // With an agent from before, that one runs again.
+    let world = mac();
+    let old = agent_with(TWO);
+    write(&world.file(), &old);
+    world.runner.on("bootstrap", [Reply::fails(5, "no"), Reply::says("")]);
+    world.install(BINARY, NO_TART_HOME).await.unwrap_err();
+    assert_eq!(std::fs::read_to_string(world.file()).unwrap(), old);
+    let commands = world.commands();
+    let steps: Vec<_> = commands
+        .iter()
+        .map(|command| command.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(steps, ["bootout", "bootstrap", "bootout", "bootstrap"]);
 }
 
 /// `testLaunchAgentHealthRequiresRunningStateAndZeroLastExitCode`

@@ -7,7 +7,7 @@ use kinhin_fleet::Engine;
 use kinhin_schema::rpc::{ConfigEditReply, ConfigEditReplyOutcome};
 use tokio::task::spawn_blocking;
 
-use super::{Fleet, Launch, Service};
+use super::{FileNote, Fleet, Launch, Service};
 use crate::workshop::Built;
 use crate::{Answer, ConfigChange, DRAIN_LEASE, Refusal};
 
@@ -42,18 +42,35 @@ impl Service {
             let setup = self.set_up(Launch::AsConfigured).await;
             return setup.map_err(|error| failed(&error));
         };
+        let workshop = self.workshop.clone();
+        // Before the file is loaded: if it changes meanwhile, this says nothing about the new one.
+        let revision = spawn_blocking(move || workshop.config_revision()).await;
+        let replaced = self.replace(&old).await;
+        self.notes().refused = replaced
+            .as_ref()
+            .err()
+            .zip(revision.ok())
+            .map(|(why, revision)| FileNote {
+                revision,
+                problem: Some(why.reason().to_owned()),
+            });
+        replaced
+    }
+
+    async fn replace(&self, old: &Built) -> Result<(), Refusal> {
+        let failed = |why: &dyn std::fmt::Display| Refusal::new(format!("reload failed: {why}"));
         let new = self.workshop.engine().await.map_err(|error| failed(&error))?;
         if needs_no_new_engine(&old.config, &new.config) {
             let current = Built {
                 config: new.config,
-                ..(*old).clone()
+                ..old.clone()
             };
             *self.lock() = Fleet::Present(Arc::new(current));
             return Ok(());
         }
         let status = old.engine.status();
         if status.running {
-            self.hand_over(&old, &new).await.map_err(|why| {
+            self.hand_over(old, &new).await.map_err(|why| {
                 let text = format!("rebuild did not start: {why} — keeping the previous engine");
                 self.log().error("daemon", &text);
                 Refusal::new(format!("restart failed: {why}"))
@@ -107,12 +124,17 @@ async fn reaches_a_forge(built: &Built) -> Result<(), String> {
     Err(why)
 }
 
-/// Whether `new` asks the engine for what `old` did. `autostart:` only matters when a daemon starts.
+/// Whether `new` asks the engine for what `old` did. `autostart:` only matters when a daemon starts, and `alerts:` is
+/// looked at outside the engine.
 fn needs_no_new_engine(old: &Config, new: &Config) -> bool {
     let fleet = FleetSection {
         autostart: old.fleet.autostart,
         ..new.fleet.clone()
     };
-    let new = Config { fleet, ..new.clone() };
+    let new = Config {
+        fleet,
+        alerts: old.alerts.clone(),
+        ..new.clone()
+    };
     *old == new
 }

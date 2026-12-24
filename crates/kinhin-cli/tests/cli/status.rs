@@ -104,7 +104,7 @@ async fn a_daemon_that_refuses_is_a_failure() {
 }
 
 /// A clock no date can be made of.
-struct FarFuture;
+pub struct FarFuture;
 
 impl Clock for FarFuture {
     fn wall(&self) -> SystemTime {

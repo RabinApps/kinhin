@@ -7,6 +7,7 @@ use kinhin_domain::{CategorizedError, ErrorCategory};
 use kinhin_fleet::StartError;
 
 use super::{become_the_only_one, close_log, open_log};
+use crate::alerting::{situation, tell_webhooks};
 use crate::workshop::Built;
 use crate::{Client, Error, SetupError, Workshop};
 
@@ -71,7 +72,9 @@ async fn run(
 ) -> Result<(), TerminalError> {
     // Against a daemon that is started meanwhile. Swift's engine takes the same lock when it starts (`claimHost`).
     let _lock = become_the_only_one(workshop, daemon).await?;
-    let Built { engine, config, .. } = workshop.engine().await?;
+    let built = workshop.engine().await?;
+    let Built { engine, config, .. } = built.clone();
+    let mut telling = tell_webhooks(workshop, move || Some(situation(&built))).await;
     let work = async {
         engine.start().await?;
         let accounts = config.accounts.iter();
@@ -88,6 +91,7 @@ async fn run(
     if result.is_ok() {
         say("\nstopping…");
     }
+    telling.shutdown().await;
     engine.stop().await;
     result
 }

@@ -17,6 +17,7 @@ use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
+use crate::alerting::tell_webhooks;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::service::Service;
@@ -174,7 +175,9 @@ async fn serve(
         .ok()
         .and_then(|now| Handoff::take(&*workshop.os, workshop.paths.support(), now, &log));
     let socket = socket_path(&workshop.paths);
-    let service = Arc::new(Service::new(workshop, handoff, version.clone()));
+    let service = Arc::new(Service::new(workshop.clone(), handoff, version.clone()));
+    let look = Arc::clone(&service);
+    let mut telling = tell_webhooks(&workshop, move || look.situation()).await;
     // The start can take long, with forges that do not answer. The end of the daemon does not wait for it: letting go of
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;
@@ -193,6 +196,7 @@ async fn serve(
             Err(error)
         }
     };
+    telling.shutdown().await;
     if timeout(DETACH, service.detach()).await.is_err() {
         log.warn(
             "daemon",

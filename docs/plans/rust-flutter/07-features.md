@@ -38,7 +38,15 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 The Rust daemon answers `doctor` over the RPC, see [rpc-protocol.md](../../rpc-protocol.md#4-methods). It checks the machine, the config, the
 tokens, Docker with its image, the capacity and the free disk, and names in `notChecked` what it does not check. The code is in `kinhin-daemon`,
 because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin-rs doctor`
-does not exist yet.
+prints the same without a daemon.
+
+[Alerts](../../alerts.md) work: `alerts` in this crate finds what is new and posts it, and `kinhin-daemon` runs it for the daemon and for a fleet in the
+terminal. What differs from Swift:
+
+- A fleet that cannot start is told again after the cooldown, and so is its end. Swift tells it once.
+- A token is read for every message, so a new one needs no restart. The same reason for a failure is logged once.
+- Without an engine that was built once, such as with no token at all, no webhook is told.
+- `kinhin-rs` has no `alerts` command yet, so on Linux and Windows no command stores a webhook's token in Rust.
 
 ### Healing in Rust
 
@@ -55,7 +63,7 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 
 - The pressure on CPU and memory is not measured, so it is no signal.
 - Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.
-- `kinhin-rs` has no `heal` command yet, although the texts name it, as Swift's do.
+- `kinhin-rs heal`, `heal approve` and `heal dismiss` show the events and decide about them.
 
 ## Test migration
 Matching `KinhinKitTests` groups per area; golden doctor and telemetry corpora are new.

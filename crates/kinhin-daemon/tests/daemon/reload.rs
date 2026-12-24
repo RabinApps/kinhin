@@ -1,5 +1,7 @@
 //! `reload_config`: `DaemonReloadTests` and `EngineHandOverTests`.
 
+use std::sync::atomic::Ordering;
+
 use kinhin_daemon::Error;
 use kinhin_schema::rpc::RpcMethod;
 
@@ -80,6 +82,60 @@ async fn a_wrong_config_changes_nothing() {
     world.configure(&format!("{CONFIG}warm_pool: 1\n"));
     assert!(reload(&daemon).await.unwrap_err().contains("warm_pool"));
     assert!(daemon.status().await.running);
+    daemon.end().await.unwrap();
+}
+
+/// Not in Swift, whose status stays silent. The fleet would be gone after the next start.
+#[tokio::test]
+async fn the_status_says_that_the_file_is_not_in_use() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let problem = async || {
+        let status = daemon.status().await;
+        assert!(status.running);
+        let alerts = status.alerts.unwrap_or_default();
+        let messages = alerts.into_iter().map(|alert| {
+            assert_eq!(alert.source, "config");
+            alert.message
+        });
+        let messages: Vec<_> = messages.collect();
+        assert_eq!(status.last_error.as_ref(), messages.last());
+        messages
+    };
+    let assert_problem = async |part: &str| {
+        let messages = problem().await;
+        assert_eq!(messages.len(), 1, "{messages:?}");
+        assert!(messages[0].starts_with("config.yaml is not in use: "), "{messages:?}");
+        assert!(messages[0].contains(part), "{part}: {messages:?}");
+    };
+    assert_eq!(problem().await, <[&str; 0]>::default());
+    // Without that anybody asked to load it.
+    world.configure("accounts: [");
+    assert_problem("not valid YAML").await;
+    assert_problem("not valid YAML").await;
+    world.configure("accounts: []\ndocker: {image: runner}\n");
+    assert_problem("no forge ready").await;
+    world.configure(&format!("{CONFIG}warm_pool: 1\n"));
+    assert_problem("warm_pool").await;
+    std::fs::remove_file(world.file("config.yaml")).unwrap();
+    assert_problem("config not found").await;
+    // One that is good only waits to be loaded.
+    world.configure(&format!("{CONFIG}poll_interval: 30\n"));
+    assert_eq!(problem().await, <[&str; 0]>::default());
+
+    // The file is good, but the forge refuses its account. Only the reload can know that.
+    world.refuse("the token was refused");
+    reload(&daemon).await.unwrap_err();
+    assert_problem("restart failed: ").await;
+    assert_problem("the token was refused").await;
+    reload(&daemon).await.unwrap();
+    assert_eq!(problem().await, <[&str; 0]>::default());
+
+    // A status is there also when nobody can look at the file.
+    world.configure(&format!("{CONFIG}poll_interval: 31\n"));
+    world.outside.panics.store(true, Ordering::SeqCst);
+    assert_eq!(problem().await, <[&str; 0]>::default());
+    world.outside.panics.store(false, Ordering::SeqCst);
     daemon.end().await.unwrap();
 }
 

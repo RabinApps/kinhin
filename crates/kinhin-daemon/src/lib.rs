@@ -47,24 +47,30 @@
 //! | `service` | Carries out calls with that engine, or says why there is none |
 //! | `doctor` | Turns what was found on the machine into the doctor's report |
 //! | `fleet_status` | The engine's status on the wire |
+//! | `eta` | The estimates of how long jobs take on the wire |
 //! | `healing` | The setup checks and the model that the healing of the fleet uses, and its state on the wire |
 //! | `handoff` | What a restart passes on |
 //! | `installed` | Installs, restarts and removes the service that runs the daemon |
+//! | `alerting` | Tells the webhooks of `alerts:` about the problems of the fleet |
+//! | `reset` | Removes what kinhin keeps on this machine |
 //! | `run` | The daemon from its start to its end |
 //! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
 
+mod alerting;
 mod call;
 mod client;
 mod dispatch;
 mod doctor;
 mod error;
+mod eta;
 mod fleet_status;
 mod handler;
 mod handoff;
 mod healing;
 mod installed;
 mod lock;
+mod reset;
 mod run;
 mod server;
 mod service;
@@ -83,6 +89,7 @@ pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
 pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
+pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use signals::EndRequests;
@@ -94,7 +101,7 @@ pub use kinhin_fleet::healing::HealingTimings;
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 // For the command that installs the runner agent of host mode, which needs no daemon.
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
-pub use workshop::{Built, DockerFindings, ImageFound, Outside, SetupError, ThisMachine, Workshop};
+pub use workshop::{ALERT_INTERVAL, Built, DockerFindings, ImageFound, Outside, SetupError, ThisMachine, Workshop};
 
 /// The daemon's socket.
 #[must_use]

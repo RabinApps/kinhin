@@ -5,6 +5,7 @@
 //! report that nobody looked at is left out and named in `notChecked`, so it never counts as fine.
 
 mod accounts;
+mod alerts;
 mod docker;
 mod room;
 
@@ -17,23 +18,21 @@ pub(crate) use accounts::{TokenFindings, TokenState, probed};
 pub(crate) use docker::checks as docker_checks;
 
 use crate::DockerFindings;
+use crate::workshop::{Gap, labels};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
 const NOT_CHECKED: &[&str] = &[
-    "alerts",
-    "container",
     "hostRuntime",
     "imagePrune",
     "imageTotalGB",
     "install",
     "sandbox",
-    "sandboxUser",
     "security",
     "storage",
     "toolchainCache",
 ];
 /// Those that only a Mac has.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "tart", "tartBaseImage"];
+const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "sandboxUser", "tart", "tartBaseImage"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -63,8 +62,8 @@ pub(crate) struct Exam {
     /// Where the config file is, and what is in it.
     pub(crate) path: String,
     pub(crate) config: ConfigFound,
-    /// Why this daemon has no fleet, if it has none.
-    pub(crate) no_fleet: Option<String>,
+    /// Why there is no fleet, if there is none. The reason has no secrets.
+    pub(crate) no_fleet: Option<Gap>,
     pub(crate) docker: DockerFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
@@ -78,7 +77,7 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     let mut checks = vec![
         host(exam.os, &exam.host),
         config_file(&exam),
-        fleet(exam.no_fleet.as_deref()),
+        fleet(exam.no_fleet.as_ref()),
     ];
     checks.extend(accounts::checks(config, &exam.tokens));
     let used = config
@@ -92,9 +91,12 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
         HostOs::Linux | HostOs::Windows => &[],
     });
+    let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
+    let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
     let tokens_work = exam.token_checks.iter().flatten().all(|check| check.ok);
     DoctorReply {
-        ready: checks.iter().all(|check| check.ok) && auth.all_good && tokens_work,
+        ready: checks.iter().all(|check| check.ok) && auth.all_good && tokens_work && alerts_work,
+        alerts,
         auth,
         capacity: config.and_then(|config| room::capacity(config, &exam.host)),
         checks,
@@ -108,6 +110,7 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
             memory_gb: exam.host.memory_gb.into(),
         },
         not_checked: not_checked.map(|name| (*name).to_owned()).collect(),
+        setup_problem: exam.no_fleet.map(|gap| gap.problem),
         token_checks: exam.token_checks,
     }
 }
@@ -151,7 +154,7 @@ fn config_file(exam: &Exam) -> DoctorReplyCheck {
                 format!("{}: {}{}", account.name, account.scope, place.collect::<String>())
             });
             let accounts: Vec<_> = accounts.collect();
-            let labels = config.fleet.labels.join(",");
+            let labels = labels(exam.os, config).join(",");
             (true, format!("{} · labels: {labels}", accounts.join(", ")), None)
         }
         ConfigFound::Template => {
@@ -166,8 +169,9 @@ fn config_file(exam: &Exam) -> DoctorReplyCheck {
 }
 
 /// Not in Swift, whose daemon does not run without a fleet. It also names the settings that this engine does not have.
-fn fleet(missing: Option<&str>) -> DoctorReplyCheck {
-    let detail = missing.unwrap_or("the daemon has loaded the config and the tokens");
+fn fleet(missing: Option<&Gap>) -> DoctorReplyCheck {
+    let fine = "the config and the tokens are what it needs";
+    let detail = missing.map_or(fine, |gap| &gap.reason);
     check("daemon", "Daemon can run the fleet", missing.is_none(), detail, None)
 }
 

@@ -10,12 +10,14 @@
 //! | `commands` | The commands |
 //! | `failure` | How a command fails, and the exit code of that |
 //! | `output` | Text and JSON that cannot drive the terminal |
+//! | `findings` | What the doctor found, for a person |
 //! | `report` | The fleet's status for a person |
 #![forbid(unsafe_code)]
 
 mod arguments;
 mod commands;
 mod failure;
+mod findings;
 mod output;
 mod process;
 mod report;

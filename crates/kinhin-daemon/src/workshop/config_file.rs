@@ -2,11 +2,15 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use kinhin_config::{ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit};
+use kinhin_config::{
+    Config, ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit,
+};
+use kinhin_core::host;
 use kinhin_core::os::FileKind;
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, write_private_file};
 use kinhin_core::redact::MASK;
-use kinhin_fleet::Settings;
+use kinhin_domain::HostOs;
+use kinhin_fleet::{Settings, Unsupported, docker_labels};
 use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
 use super::{SetupError, Workshop};
@@ -134,7 +138,7 @@ impl Workshop {
         };
         let bytes = match self.config_bytes() {
             Ok(bytes) => bytes,
-            Err(error) => return without_text(&error, "none".to_owned()),
+            Err(error) => return without_text(&error, NO_REVISION.to_owned()),
         };
         let revision = revision(&bytes);
         let text = match self.config_text(bytes) {
@@ -155,6 +159,12 @@ impl Workshop {
         }
     }
 
+    /// The revision of the config file as it is now.
+    pub(crate) fn config_revision(&self) -> String {
+        let bytes = self.config_bytes();
+        bytes.map_or_else(|_| NO_REVISION.to_owned(), |bytes| revision(&bytes))
+    }
+
     /// Whether `text` would load as the config file, or without it the file as it is now.
     pub(crate) fn validate(&self, text: Option<String>) -> ConfigValidation {
         let path = self.paths.config().display().to_string();
@@ -162,7 +172,8 @@ impl Workshop {
         match text.and_then(|text| self.checked(&text).map_err(SetupError::from)) {
             Ok(Loaded { config, mut notes, .. }) => {
                 let engine = Settings::new(&config, &self.outside.resources());
-                notes.extend(engine.err().map(|unsupported| unsupported.to_string()));
+                let unsupported = engine.err();
+                notes.extend(unsupported.as_ref().map(ToString::to_string));
                 let notes: Vec<_> = notes
                     .iter()
                     .map(|note| self.without_secrets(note, Some(&config)))
@@ -176,10 +187,11 @@ impl Workshop {
                 ConfigValidation {
                     accounts: accounts.collect(),
                     error: None,
-                    labels: config.fleet.labels,
+                    labels: labels(host::OS, &config),
                     notes: Some(notes).filter(|notes| !notes.is_empty()),
                     path,
                     runtime_routes: i64::try_from(routes).unwrap_or(i64::MAX),
+                    unsupported: unsupported.map(|Unsupported(names)| names),
                     valid: true,
                 }
             }
@@ -190,6 +202,7 @@ impl Workshop {
                 notes: None,
                 path,
                 runtime_routes: 0,
+                unsupported: None,
                 valid: false,
             },
         }
@@ -244,6 +257,21 @@ fn has_mask(edit: &Edit) -> bool {
         Edit::Remove { .. } => false,
     }
 }
+
+/// What the runners of `config` register with on `os`. The fleet's own labels name a Mac, which only a VM on one is.
+pub(crate) fn labels(os: HostOs, config: &Config) -> Vec<String> {
+    let docker = config
+        .docker
+        .as_ref()
+        .filter(|docker| docker.enabled && os != HostOs::MacOs);
+    docker.map_or_else(
+        || config.fleet.labels.clone(),
+        |docker| docker_labels(&config.fleet.labels, docker),
+    )
+}
+
+/// The revision of a file that is not there.
+const NO_REVISION: &str = "none";
 
 /// Changes with every change of the file.
 fn revision(bytes: &[u8]) -> String {

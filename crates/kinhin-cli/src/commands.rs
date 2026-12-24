@@ -1,6 +1,9 @@
 //! The commands. `RunCommands.swift`.
 
 mod control;
+mod doctor;
+mod heal;
+mod reset;
 mod service;
 mod setup;
 mod start;
@@ -31,6 +34,13 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
         Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
         Command::Logs { count } => logs(&machine, &count, output),
+        Command::Doctor { format, check_tokens } => doctor::run(machine, format, check_tokens, output).await,
+        Command::Heal { format, decision: None } => heal::show(machine, format, output).await,
+        Command::Heal {
+            decision: Some(decision),
+            ..
+        } => heal::decide(&machine, &decision, output).await,
+        Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Setup {
             command: SetupCommand::Repair { target },
         } => setup::repair(machine, target, output).await,

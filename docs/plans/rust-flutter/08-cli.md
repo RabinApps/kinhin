@@ -35,12 +35,30 @@ RPC for daemon-backed commands; in-process crate calls for offline commands (con
 `kinhin-rs` has `daemon`, `daemon install`, `daemon restart`, `daemon uninstall`, and the commands that control a fleet. A service has the same name
 as Swift's, so installing one replaces the other. What differs from Swift:
 
+- `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. There is no `--bundle` yet.
+- `heal` without a daemon shows no old events, because they are read over the RPC.
+- `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
+  them. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
+- An install that fails leaves nothing behind: it removes the service, or puts back the service that was there and starts it again. Swift leaves the new file.
 - The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
 - A debug build refuses to install itself because of how it was built, not because of its path.
-- On Windows the three commands refuse with exit code 4 until [14](14-windows-host.md) brings the service.
+- On Windows the three commands refuse with exit code 4 until the service exists ([below](#the-daemon-on-windows)).
 - `status` does not say yet that the daemon has another version than the command.
 - The systemd unit has `KillMode=process`, so that a restart of the service leaves the runners of [host mode](13-linux-host.md) alone.
 - Of `setup` there is only `setup repair host-agent`. It installs Gitea's runner on every system; Swift's does that on macOS only.
+
+### The daemon on Windows
+
+Not built. The daemon itself runs there, with a named pipe instead of a socket. `daemon install` needs:
+
+- **A task of the Task Scheduler that starts at logon**, not a Windows service: a service runs as another user, who sees neither the tokens in the user's Credential
+  Manager nor Docker Desktop. The task needs no administrator, has no time limit, runs on battery and starts again after a failure.
+- **A program without a window.** The daemon is a console program, so a small launcher or another subsystem has to hide it.
+- **A gentle end.** Ending a task kills the program. `restart` and `uninstall` have to ask the daemon to end over the RPC, which has no method for that yet, and wait.
+- **The environment.** A task has no variables of its own, so what the systemd unit and the LaunchAgent hold has to go into a file that the daemon reads.
+- **An update** cannot replace a program that runs: stop, replace, start.
+
+The rest is there: `Installed` has one file per system, with the wait for the answer and the way back after a failure.
 
 ## Test migration
 `KinhinCLITests/*` ported; `scripts/golden` is the cross-implementation suite; the Swift CLI keeps running them until deleted.

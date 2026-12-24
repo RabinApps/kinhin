@@ -8,30 +8,37 @@ mod secrets;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, load};
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, CredentialError};
-use kinhin_core::host::{self, HostResources};
+use kinhin_core::host::{self, HostResources, UsageProbe};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
-use kinhin_core::paths::{Paths, Platform};
+use kinhin_core::paths::Paths;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
-    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, Runtime, Secret,
+    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, Redactor, Runtime, Secret,
 };
+use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
+use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
+pub(crate) use config_file::labels;
 pub use docker::{DockerFindings, ImageFound};
 pub use machine::ThisMachine;
 
 /// The largest config file that is read. A real one has a few kilobytes.
 const MAX_CONFIG_BYTES: u64 = 4 * 1024 * 1024;
+
+/// How long the alert webhooks wait between two looks at the problems of the fleet. `FleetEngine.alertInterval`.
+pub const ALERT_INTERVAL: Duration = Duration::from_secs(15);
 
 /// Why there is no engine for the config file as it is now.
 #[derive(Debug, thiserror::Error)]
@@ -84,6 +91,38 @@ pub enum SetupError {
     Broken(#[from] JoinError),
 }
 
+impl SetupError {
+    /// What a client does about it.
+    #[must_use]
+    pub const fn problem(&self) -> SetupProblem {
+        match self {
+            Self::NoConfig(_) => SetupProblem::ConfigMissing,
+            Self::Unreadable { .. } | Self::NotText { .. } | Self::Invalid(_) => SetupProblem::ConfigInvalid,
+            Self::Unsupported(_) => SetupProblem::Unsupported,
+            Self::NoAccount => SetupProblem::NoAccounts,
+            Self::NoToken(_) => SetupProblem::NoToken,
+            Self::Credentials(_) | Self::Connector(_) | Self::Engine(_) | Self::Broken(_) => SetupProblem::Other,
+        }
+    }
+}
+
+/// Why there is no fleet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Gap {
+    pub(crate) problem: SetupProblem,
+    /// For people. It can still hold a secret.
+    pub(crate) reason: String,
+}
+
+impl From<&SetupError> for Gap {
+    fn from(error: &SetupError) -> Self {
+        Self {
+            problem: error.problem(),
+            reason: error.to_string(),
+        }
+    }
+}
+
 impl CategorizedError for SetupError {
     fn category(&self) -> ErrorCategory {
         match self {
@@ -129,6 +168,13 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When this machine cannot reach any.
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError>;
+
+    /// Sends messages to the webhooks of `alerts:`, with the tokens that `read_token` has. `item` is what an entry of
+    /// their store is called.
+    ///
+    /// # Errors
+    /// When this machine cannot send any.
+    fn alerts(&self, read_token: Arc<ReadToken>, item: &'static str) -> Result<Arc<dyn Delivery>, alerts::Error>;
 }
 
 /// An engine and what it was made from.
@@ -167,9 +213,16 @@ pub struct Workshop {
     pub boot_id: Option<String>,
     /// How long the engine waits for what.
     pub timings: Timings,
+    /// How often the webhooks of `alerts:` are compared with the problems there are. [`ALERT_INTERVAL`] is the usual one.
+    pub alert_interval: Duration,
 }
 
 impl Workshop {
+    /// Whether an engine could be made for the config file as it is now. Makes none.
+    pub(crate) fn rehearse(&self) -> Result<(), SetupError> {
+        self.config().and_then(|config| self.parts(&config)).map(drop)
+    }
+
     /// An engine for the config file as it is now, which does nothing yet.
     ///
     /// # Errors
@@ -233,19 +286,11 @@ impl Workshop {
 
     /// The parts of an engine for `config`. At least one of its accounts has a token.
     fn parts(&self, config: &Config) -> Result<Parts, SetupError> {
-        if config.accounts.is_empty() {
-            return Err(SetupError::NoAccount);
-        }
-        let (settings, docker) = match (Settings::new(config, &self.outside.resources()), &config.docker) {
-            (Ok(settings), Some(docker)) => (settings, docker),
-            (refused, _) => {
-                let no_docker = Unsupported(vec!["a fleet without docker:".to_owned()]);
-                return Err(refused.err().unwrap_or(no_docker).into());
-            }
-        };
+        let (settings, docker) = self.settings(config)?;
         let tokens = self.tokens(config)?;
-        tokens.require_one(self.credentials.platform)?;
+        tokens.require_one(self.credentials.place())?;
         let outside = Arc::clone(&self.outside);
+        let probe = UsageProbe::new();
         Ok(Parts {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
@@ -257,11 +302,34 @@ impl Workshop {
             redactor: Arc::clone(&self.redactor),
             naming: self.naming.clone(),
             state_directory: self.paths.state(),
+            eta_file: self.paths.support().join("eta.sqlite"),
             free_disk_gb: Arc::new(move || outside.free_disk_gb()),
+            host_usage: Arc::new(move || probe.sample()),
             run_stamp: self.run_stamp(),
             timings: self.timings,
             healing: self.healing(config),
         })
+    }
+
+    fn settings<'a>(&self, config: &'a Config) -> Result<(Settings, &'a Docker), SetupError> {
+        if config.accounts.is_empty() {
+            return Err(SetupError::NoAccount);
+        }
+        match (Settings::new(config, &self.outside.resources()), &config.docker) {
+            (Ok(settings), Some(docker)) => Ok((settings, docker)),
+            (refused, _) => {
+                let no_docker = Unsupported(vec!["a fleet without docker:".to_owned()]);
+                Err(refused.err().unwrap_or(no_docker).into())
+            }
+        }
+    }
+
+    /// Why the config file as it is now is of no use to an engine, if it is not. Asks nothing about tokens.
+    pub(crate) fn file_problem(&self) -> Option<String> {
+        let text = self.config_bytes().and_then(|bytes| self.config_text(bytes));
+        let loaded = text.and_then(|text| self.load(&text).map_err(SetupError::from));
+        let usable = loaded.and_then(|loaded| self.settings(&loaded.config).map(drop));
+        usable.err().map(|error| error.to_string())
     }
 
     /// The stored tokens of the accounts in `config`.
@@ -271,6 +339,12 @@ impl Workshop {
             read: Box::new(move |account| store.get(account)),
             accounts: config.accounts.clone(),
         })
+    }
+
+    /// Reads the token of a webhook, from the store as it is then.
+    pub(crate) fn alert_tokens(&self) -> Arc<ReadToken> {
+        let settings = self.credentials.clone();
+        Arc::new(move |name| alert_token(settings.clone(), name))
     }
 
     /// Remembers whether the fleet runs.
@@ -284,11 +358,19 @@ impl Workshop {
     }
 }
 
-type ReadToken = dyn Fn(&credentials::Account) -> Result<Option<Secret<String>>, CredentialError> + Send + Sync;
+/// The stored token `name` of `headers_keychain:`, or why it cannot be read.
+fn alert_token(settings: credentials::Settings, name: &str) -> Result<Option<Secret<String>>, String> {
+    let redactor = Arc::clone(&settings.redactor);
+    let store = credentials::open(settings);
+    let token = store.and_then(|store| store.get(&credentials::Account::alerts(name)));
+    token.map_err(|error| redactor.redact(&error.to_string()))
+}
+
+type ReadAccountToken = dyn Fn(&credentials::Account) -> Result<Option<Secret<String>>, CredentialError> + Send + Sync;
 
 /// The stored tokens, by account.
 pub(crate) struct Tokens {
-    read: Box<ReadToken>,
+    read: Box<ReadAccountToken>,
     accounts: Vec<Account>,
 }
 
@@ -298,7 +380,7 @@ impl Tokens {
     }
 
     /// Checks that some account has a token. A token that cannot be read only counts when no other one can.
-    fn require_one(&self, platform: Platform) -> Result<(), SetupError> {
+    fn require_one(&self, place: &'static str) -> Result<(), SetupError> {
         let mut unreadable = None;
         for account in &self.accounts {
             match self.of(account) {
@@ -307,7 +389,7 @@ impl Tokens {
                 Err(error) => unreadable = unreadable.or(Some(error)),
             }
         }
-        Err(unreadable.map_or(SetupError::NoToken(credentials::place(platform)), SetupError::from))
+        Err(unreadable.map_or(SetupError::NoToken(place), SetupError::from))
     }
 }
 
@@ -319,7 +401,11 @@ impl TokenSource for Tokens {
 
 #[cfg(test)]
 mod tests {
-    use kinhin_core::credentials::StoreError;
+    use kinhin_core::clock::SystemClock;
+    use kinhin_core::credentials::{Environment, StoreError};
+    use kinhin_core::log::LogOptions;
+    use kinhin_core::os::SystemOs;
+    use kinhin_core::paths::Platform;
 
     use super::*;
 
@@ -352,6 +438,64 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_webhook_token_that_cannot_be_read_says_why() {
+        let redactor = Arc::new(LogRedactor::new().unwrap());
+        let (clock, sink) = (Arc::new(SystemClock::new()), Box::new(std::io::sink()));
+        let (log, _writer) = Log::new(LogOptions::default(), Arc::clone(&redactor), clock, sink);
+        // The Keychain of a Mac, which this build cannot open or does not have.
+        let mut settings = credentials::Settings {
+            os: Arc::new(SystemOs),
+            log,
+            redactor,
+            platform: Platform::MacOs,
+            support: PathBuf::new(),
+            environment: Environment::default(),
+        };
+        let why = alert_token(settings.clone(), "ops").unwrap_err();
+        assert!(why.contains("cannot keep tokens"), "{why}");
+        settings.environment = Environment::from_iter([("KINHIN_TOKEN_STORE", "env")]);
+        assert_eq!(alert_token(settings, "ops"), Ok(None));
+    }
+
+    #[test]
+    fn every_reason_has_its_kind() {
+        let path = || PathBuf::from("config.yaml");
+        let not_text = || String::from_utf8(vec![0xff]).unwrap_err();
+        let nothing_there = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let unavailable = StoreError::Unavailable {
+            platform: Platform::MacOs,
+        };
+        for (error, problem) in [
+            (SetupError::NoConfig(path()), SetupProblem::ConfigMissing),
+            (SetupError::NoAccount, SetupProblem::NoAccounts),
+            (
+                SetupError::Unreadable {
+                    path: path(),
+                    source: nothing_there().into(),
+                },
+                SetupProblem::ConfigInvalid,
+            ),
+            (
+                SetupError::NotText {
+                    path: path(),
+                    source: not_text(),
+                },
+                SetupProblem::ConfigInvalid,
+            ),
+            (
+                ConfigError::Invalid("no".to_owned()).into(),
+                SetupProblem::ConfigInvalid,
+            ),
+            (Unsupported(Vec::new()).into(), SetupProblem::Unsupported),
+            (SetupError::NoToken("the token file"), SetupProblem::NoToken),
+            (CredentialError::from(unavailable).into(), SetupProblem::Other),
+        ] {
+            let gap = Gap::from(&error);
+            assert_eq!((gap.problem, gap.reason), (problem, error.to_string()));
+        }
+    }
+
     /// `ConfigLoader.engineToken`
     #[test]
     fn one_token_is_enough() {
@@ -364,7 +508,7 @@ mod tests {
             (&["locked", "empty"], Err("cannot keep tokens")),
         ];
         for (accounts, expected) in cases {
-            let found = tokens(accounts).require_one(Platform::Linux);
+            let found = tokens(accounts).require_one("the token file");
             let found = found.map_err(|error| error.to_string());
             let is_expected = match (&found, expected) {
                 (Err(text), Err(part)) => text.contains(part),

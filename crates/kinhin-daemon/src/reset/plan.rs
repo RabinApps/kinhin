@@ -1,0 +1,266 @@
+//! What a reset is going to remove, in words. `ResetScope` and `ResetPlan`.
+
+use std::path::PathBuf;
+
+use kinhin_core::paths::Platform;
+
+/// How much a reset removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResetScope {
+    /// The config, the tokens, the logs and the state.
+    Config,
+    /// The daemon, and with it the instances of the fleet.
+    Daemon,
+    /// The sandbox users of a Mac.
+    Sandbox,
+    /// All of it, and the toolchain cache.
+    All,
+}
+
+impl ResetScope {
+    /// All of them, in the order of the menu.
+    pub const EVERY: [Self; 4] = [Self::Config, Self::Daemon, Self::Sandbox, Self::All];
+
+    /// Its name on the command line.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Config => "config",
+            Self::Daemon => "daemon",
+            Self::Sandbox => "sandbox",
+            Self::All => "all",
+        }
+    }
+
+    /// Its name for a person.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Config => "Config & credentials",
+            Self::Daemon => "Daemon",
+            Self::Sandbox => "Sandbox users",
+            Self::All => "Everything",
+        }
+    }
+
+    /// What it does, in one line.
+    #[must_use]
+    pub const fn summary(self) -> &'static str {
+        match self {
+            Self::Config => {
+                "Delete the config file, every stored token, logs and local state. The toolchain cache and the daemon are \
+                 kept."
+            }
+            Self::Daemon => {
+                "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` \
+                 reinstalls it."
+            }
+            Self::Sandbox => "Remove the kinhin sandbox users of a Mac. This version cannot do it.",
+            Self::All => "A factory reset: config, tokens, logs, state, the daemon and the toolchain cache.",
+        }
+    }
+
+    pub(super) const fn includes_config(self) -> bool {
+        matches!(self, Self::Config | Self::All)
+    }
+
+    pub(super) const fn includes_daemon(self) -> bool {
+        matches!(self, Self::Daemon | Self::All)
+    }
+}
+
+/// What a reset will remove. [`describe`](Self::describe) is what the user has to see first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResetPlan {
+    /// How much it is.
+    pub scope: ResetScope,
+    pub(super) platform: Platform,
+    pub(super) support: PathBuf,
+    pub(super) config_files: Vec<PathBuf>,
+    /// The names of the accounts with a token.
+    pub(super) tokens: Vec<String>,
+    /// Why nobody knows them. The reset tries to remove them all the same.
+    pub(super) token_problem: Option<String>,
+    pub(super) is_daemon_alive: bool,
+    /// What the service of the daemon is called, if it goes.
+    pub(super) service: Option<&'static str>,
+    pub(super) cache_bytes: Option<u64>,
+    /// Why nobody knows which `tart` the fleet used.
+    pub(super) config_error: Option<String>,
+    /// What this version cannot remove.
+    pub(super) problems: Vec<String>,
+}
+
+impl ResetPlan {
+    pub(super) const fn new(scope: ResetScope, platform: Platform, support: PathBuf) -> Self {
+        Self {
+            scope,
+            platform,
+            support,
+            config_files: Vec::new(),
+            tokens: Vec::new(),
+            token_problem: None,
+            is_daemon_alive: false,
+            service: None,
+            cache_bytes: None,
+            config_error: None,
+            problems: Vec::new(),
+        }
+    }
+
+    /// The text to confirm. The app reads it too: a line that starts with `note: ` or `warning: ` or is in brackets says
+    /// something about the reset, and every other one what goes.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let mut lines = vec![format!("kinhin reset — {}", self.scope.label())];
+        let mut say = |text: String| lines.push(format!("  {text}"));
+        if self.scope.includes_daemon() && self.is_daemon_alive {
+            say("stop the fleet (the running daemon)".to_owned());
+        }
+        if let Some(service) = self.service {
+            say(format!("remove the daemon {service}"));
+        }
+        if let Some(bytes) = self.cache_bytes {
+            say(format!("removing the toolchain cache ({})", size_text(bytes)));
+        }
+        match self.scope {
+            ResetScope::All => say(format!("empty {}", self.support.display())),
+            ResetScope::Config => {
+                for file in &self.config_files {
+                    say(format!("delete {}", file.display()));
+                }
+                let [logs, state] = ["logs", "state"].map(|name| self.support.join(name));
+                say(format!("delete {} and {}", logs.display(), state.display()));
+                say("(the daemon and the toolchain cache are kept)".to_owned());
+            }
+            ResetScope::Daemon | ResetScope::Sandbox => {}
+        }
+        if !self.tokens.is_empty() {
+            let (count, noun) = (self.tokens.len(), self.token_noun());
+            say(format!("delete {count} {noun}: {}", self.tokens.join(", ")));
+        }
+        if self.scope == ResetScope::Config && self.is_daemon_alive {
+            say("note: the running daemon keeps serving with its in-memory token until restarted".to_owned());
+        }
+        if let Some(why) = &self.config_error {
+            say(format!(
+                "note: the config could not be read ({why}) — the tart path comes from the defaults"
+            ));
+        }
+        for problem in self.problems.iter().chain(&self.token_problem) {
+            say(format!("warning: {problem}"));
+        }
+        say("this cannot be undone".to_owned());
+        lines.join("\n")
+    }
+
+    /// What there is to say when the user did not see [`describe`](Self::describe), beside what is left behind.
+    #[must_use]
+    pub fn note(&self) -> Option<String> {
+        let why = self.config_error.as_ref()?;
+        Some(format!(
+            "the config could not be read ({why}); the tart path came from the defaults"
+        ))
+    }
+
+    /// What to say when no token is left and the store removed `count`. It may have found none because its file was
+    /// deleted with the folder.
+    pub(super) fn tokens_gone(&self, count: usize) -> String {
+        match count.max(self.tokens.len()) {
+            0 => "no stored tokens found".to_owned(),
+            count => format!("removed {count} {}", self.token_noun()),
+        }
+    }
+
+    pub(super) const fn token_noun(&self) -> &'static str {
+        match self.platform {
+            Platform::MacOs => "keychain token(s)",
+            Platform::Linux | Platform::Windows => "stored token(s)",
+        }
+    }
+}
+
+/// As the Finder writes it: `512 bytes`, `4 KB`, `1.5 MB`, `2.25 GB`.
+fn size_text(bytes: u64) -> String {
+    let rounded = |unit: u64| bytes.saturating_add(unit / 2) / unit;
+    let (kilobytes, tenths, hundredths) = (rounded(1_000), rounded(100_000), rounded(10_000_000));
+    if bytes < 1_000 {
+        format!("{bytes} bytes")
+    } else if kilobytes < 1_000 {
+        format!("{kilobytes} KB")
+    } else if tenths < 10_000 {
+        format!("{} MB", decimal(tenths / 10, tenths % 10, 1))
+    } else {
+        format!("{} GB", decimal(hundredths / 100, hundredths % 100, 2))
+    }
+}
+
+/// `whole` and what follows the point, without the zeros at the end.
+fn decimal(whole: u64, rest: u64, digits: usize) -> String {
+    let text = format!("{whole}.{rest:0digits$}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_are_for_people() {
+        for (bytes, text) in [
+            (1, "1 bytes"),
+            (999, "999 bytes"),
+            (1_000, "1 KB"),
+            (999_400, "999 KB"),
+            (999_600, "1 MB"),
+            (1_540_000, "1.5 MB"),
+            (20_000_000, "20 MB"),
+            (2_250_000_000, "2.25 GB"),
+            (100_000_000_000, "100 GB"),
+        ] {
+            assert_eq!(size_text(bytes), text);
+        }
+    }
+
+    /// `ResetEverythingTests.testDescribe…`
+    #[test]
+    fn a_plan_says_all_of_it() {
+        let mut plan = ResetPlan::new(ResetScope::All, Platform::MacOs, "/kinhin".into());
+        plan.is_daemon_alive = true;
+        plan.service = Some("LaunchAgent (com.kinhin.daemon)");
+        plan.cache_bytes = Some(4_000);
+        plan.tokens = vec!["github".to_owned(), "gitea:work".to_owned()];
+        plan.config_error = Some("bad".to_owned());
+        plan.problems = vec!["VMs stay".to_owned()];
+        plan.token_problem = Some("locked".to_owned());
+        let expected = "kinhin reset — Everything
+  stop the fleet (the running daemon)
+  remove the daemon LaunchAgent (com.kinhin.daemon)
+  removing the toolchain cache (4 KB)
+  empty /kinhin
+  delete 2 keychain token(s): github, gitea:work
+  note: the config could not be read (bad) — the tart path comes from the defaults
+  warning: VMs stay
+  warning: locked
+  this cannot be undone";
+        assert_eq!(plan.describe(), expected);
+        assert_eq!(plan.tokens_gone(0), "removed 2 keychain token(s)");
+        assert_eq!(plan.tokens_gone(3), "removed 3 keychain token(s)");
+    }
+
+    #[test]
+    fn every_scope_has_its_words() {
+        let names = ResetScope::EVERY.map(ResetScope::as_str);
+        assert_eq!(names, ["config", "daemon", "sandbox", "all"]);
+        for scope in ResetScope::EVERY {
+            assert!(!scope.summary().is_empty());
+            let plan = ResetPlan::new(scope, Platform::Linux, "/kinhin".into());
+            let text = plan.describe();
+            assert!(
+                text.starts_with(&format!("kinhin reset — {}\n", scope.label())),
+                "{text}"
+            );
+            assert!(text.ends_with("  this cannot be undone"), "{text}");
+        }
+    }
+}

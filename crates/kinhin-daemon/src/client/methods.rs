@@ -5,9 +5,10 @@
 
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, BenchStartReply, BenchStatusRequest, BenchmarkOptions, BenchmarkRunStatus, FleetStatus,
-    HealingEventRequest, HealingSnapshot, LogEntry, PingReply, PipelineDetail, PipelineLog, PipelineLogRequest,
-    RpcMethod, StatusRequest, TelemetryStatus, TokenReplaceRequest, VmDeleteRequest,
+    AccountTokenReplaceRequest, BenchStartReply, BenchStatusRequest, BenchmarkOptions, BenchmarkRunStatus,
+    EtaRebuildReply, EtaStatus, EtaStoreRequest, FleetStatus, HealingEventRequest, HealingSnapshot, LogEntry,
+    PingReply, PipelineDetail, PipelineLog, PipelineLogRequest, RpcMethod, StatusRequest, TelemetryStatus,
+    TokenReplaceRequest, VmDeleteRequest,
 };
 
 use super::{Client, accepted, optional, required};
@@ -115,6 +116,30 @@ impl Client {
         let response = self.command(RpcMethod::TelemetryStatus, None).await;
         let response = response.map_err(|error| too_old_for("telemetry status", error))?;
         required(&response, "telemetry status")
+    }
+
+    /// How long the queue and the running jobs will take.
+    pub async fn eta_status(&self) -> Result<EtaStatus, Error> {
+        let response = self.command(RpcMethod::EtaStatus, None).await;
+        required(&response.map_err(|error| too_old_for("ETA", error))?, "eta status")
+    }
+
+    /// Makes the daemon forget how long finished jobs took.
+    pub async fn eta_clear(&self) -> Result<(), Error> {
+        let done = self.command_with(RpcMethod::EtaClear, &EtaStoreRequest {}).await;
+        done.map(drop).map_err(|error| too_old_for("ETA", error))
+    }
+
+    /// Makes the daemon look for finished jobs that it has not recorded.
+    pub async fn eta_rebuild(&self) -> Result<EtaRebuildReply, Error> {
+        let response = self.command_with(RpcMethod::EtaRebuild, &EtaStoreRequest {}).await;
+        let response = response.map_err(|error| too_old_for("ETA", error))?;
+        // A Swift daemon from before the answer had anything in it.
+        let bare = EtaRebuildReply {
+            enabled: true,
+            rebuilt: true,
+        };
+        optional(&response).map(|reply| reply.unwrap_or(bare))
     }
 
     /// Tells the daemon to use another GitHub token, which has to be stored already.

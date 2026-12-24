@@ -23,13 +23,14 @@ pub(super) fn file(host: &ServiceHost) -> PathBuf {
 }
 
 /// The text of the unit.
-fn unit(binary: &str) -> String {
+pub(super) fn unit(binary: &str) -> Result<String, ServiceError> {
+    require_usable(binary)?;
     // `%` starts a specifier. A `$` stays single: systemd expands variables in the arguments only, and would look for a
     // program with `$$` in its name.
     let binary = binary.replace('%', "%%");
     // Not in Swift. By default systemd ends every process the daemon started with it, also the jobs that run on the
     // machine itself, which are to go on while the daemon restarts.
-    format!(
+    Ok(format!(
         r#"[Unit]
 Description=kinhin CI runner fleet
 Wants=network-online.target
@@ -44,7 +45,7 @@ KillMode=process
 [Install]
 WantedBy=default.target
 "#
-    )
+    ))
 }
 
 /// Refuses a path that `ExecStart=` cannot name. A line break would end the line and make the rest of the path settings
@@ -57,11 +58,7 @@ fn require_usable(binary: &str) -> Result<(), ServiceError> {
 }
 
 impl InstalledDaemon {
-    pub(super) async fn install_unit(&self, binary: &str, cancel: &CancellationToken) -> Result<(), ServiceError> {
-        require_usable(binary)?;
-        self.write_file(&unit(binary))?;
-        self.log()
-            .info("daemon", &format!("systemd unit written to {}", self.file.display()));
+    pub(super) async fn load_unit(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {
         for arguments in [&["daemon-reload"][..], &["enable", UNIT], &["restart", UNIT]] {
             let result = self.systemctl(arguments, cancel).await?;
             if !result.succeeded() {
@@ -73,6 +70,14 @@ impl InstalledDaemon {
             }
         }
         Ok(())
+    }
+
+    /// Lets systemd read the unit again and run it, as far as it does. A daemon that still runs is left alone.
+    pub(super) async fn reload_unit(&self, cancel: &CancellationToken) {
+        for arguments in [&["daemon-reload"][..], &["start", UNIT]] {
+            let done = self.systemctl(arguments, cancel).await;
+            self.note_failure(&format!("systemctl {}", arguments.join(" ")), done);
+        }
     }
 
     pub(super) async fn uninstall_unit(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {

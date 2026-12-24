@@ -236,12 +236,12 @@ A daemon that runs this app's CLI in another version is restarted, because the a
 | | Swift | Rust, today |
 |---|---|---|
 | Program and `--version` | `kinhin 0.9.2` | `kinhin-rs 0.0.0`: the release must set both |
-| `reset` | Yes | No: the app removes the daemon with `daemon uninstall`, and says that it cannot reset everything |
+| `reset` | Yes | Yes, without the scope `sandbox`. The app does not use it yet: it removes the daemon with `daemon uninstall`, and says that it cannot reset everything |
 | Without a config | The daemon ends | Setup mode |
 | systemd unit | No `KillMode` | `KillMode=process`, so instances outlive a restart |
 | Windows | No build | `daemon install` refuses: kinhin is no service there yet |
 
-Both leave the service's file behind when `daemon install` fails, so the daemon then counts as installed, and both name `launchctl` in errors on Linux. `daemon install` replaces a daemon that runs without draining it: the app does that by RPC, and
+When `daemon install` fails, Swift leaves the service's file behind, so the daemon then counts as installed; Rust puts back what was there. Both name `launchctl` in errors on Linux. `daemon install` replaces a daemon that runs without draining it: the app does that by RPC, and
 it would be better in the CLI.
 
 Tried on Linux with the release build of the Rust CLI (2026-12-24): the refusal without a systemd session; attaching to a daemon in setup mode; and install, restart and uninstall with a stand-in for `systemctl`. Nothing was tried with a real systemd
@@ -290,7 +290,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
   opens the file in the user's own editor. When `config_get` has the settings and the daemon has `config_edit` and `config_replace`, `RpcConfigClient` passes them on and marks the file
   `editable`; nothing else has to change. A text with `masked` is never sent back until the daemon puts the hidden values back itself: `ConfigFile.replaceable` is the one place for that rule.
 - **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, also for a mistake in the config or a missing token. `RpcHostClient` therefore looks at the
-  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error, because there is no code for them. The wizard needs
+  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error. The daemon has a code for them now, `setupProblem`, which the app does not read yet. The wizard needs
   `setup_status`; until a daemon has it, the app shows its pages instead.
 - **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_validate`, `doctor`, and what it refuses), without

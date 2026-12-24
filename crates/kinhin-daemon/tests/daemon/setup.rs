@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use kinhin_core::paths::Platform;
 use kinhin_daemon::Error;
 use kinhin_schema::SecretText;
-use kinhin_schema::rpc::{AccountTokenReplaceRequest, RpcMethod};
+use kinhin_schema::rpc::{AccountTokenReplaceRequest, HostInfoReply, RpcMethod, SetupProblem};
 
 use crate::world::{CONFIG, Running, World};
 
@@ -20,11 +20,15 @@ async fn reason(daemon: &Running) -> String {
     alerts[0].message.clone()
 }
 
-async fn assert_reason(world: World, expected: &str) {
+async fn assert_reason(world: World, problem: SetupProblem, expected: &str) {
     let daemon = world.start().await;
     let reason = reason(&daemon).await;
     assert!(reason.contains(expected), "{expected}: {reason}");
     assert!(daemon.logged(&format!("no fleet yet: {reason}")));
+    world.outside.panics.store(false, Ordering::SeqCst);
+    let answer = daemon.client.command(RpcMethod::HostInfo, None).await.unwrap();
+    let info: HostInfoReply = serde_json::from_slice(answer.payload.unwrap().document()).unwrap();
+    assert_eq!((info.setup_complete, info.setup_problem), (false, Some(problem)));
     let refused = daemon.client.command(RpcMethod::Stop, None).await.unwrap_err();
     assert_eq!(
         refused.to_string(),
@@ -36,22 +40,32 @@ async fn assert_reason(world: World, expected: &str) {
 #[tokio::test]
 async fn the_status_says_what_is_in_the_way() {
     let configs = [
-        ("accounts: [", "config: not valid YAML"),
-        ("max_runners: 2\nmax_runner: 3\n", "config: "),
+        ("accounts: [", SetupProblem::ConfigInvalid, "config: not valid YAML"),
+        (
+            "max_runners: 2\nmax_runner: 3\n",
+            SetupProblem::ConfigInvalid,
+            "config: ",
+        ),
         (
             "docker: {image: runner}\n",
+            SetupProblem::NoAccounts,
             "no forge ready — add an account under `accounts:`",
         ),
     ];
-    for (config, expected) in configs {
+    for (config, problem, expected) in configs {
         let world = World::empty();
         world.configure(config);
-        assert_reason(world, expected).await;
+        assert_reason(world, problem, expected).await;
     }
     // Every setting that is not ported is named.
     let world = World::empty();
     world.configure(&format!("{CONFIG}warm_pool: 2\nmax_project_images: 3\n"));
-    assert_reason(world, "asks for more: max_project_images, warm_pool.").await;
+    assert_reason(
+        world,
+        SetupProblem::Unsupported,
+        "asks for more: max_project_images, warm_pool.",
+    )
+    .await;
     let world = World::empty();
     let without_docker = CONFIG.replace("docker: {image: runner, max_slots: 20}\n", "");
     world.configure(
@@ -59,37 +73,42 @@ async fn the_status_says_what_is_in_the_way() {
             .replace("default: docker", "default: tart")
             .replace("false", "true"),
     );
-    assert_reason(world, "config").await;
+    assert_reason(world, SetupProblem::ConfigInvalid, "config").await;
 
-    assert_reason(World::empty(), "config not found at ").await;
+    assert_reason(World::empty(), SetupProblem::ConfigMissing, "config not found at ").await;
     let world = World::empty();
     world.write("config.yaml", b"\xff\xfe");
-    assert_reason(world, "invalid utf-8").await;
+    assert_reason(world, SetupProblem::ConfigInvalid, "invalid utf-8").await;
     let world = World::empty();
     std::fs::create_dir_all(world.file("config.yaml")).unwrap();
-    assert_reason(world, "config could not be read at ").await;
+    assert_reason(world, SetupProblem::ConfigInvalid, "config could not be read at ").await;
 }
 
 #[tokio::test]
 async fn a_token_is_needed() {
     let mut world = World::new();
     world.environment.pop();
-    assert_reason(world, "no account has a token in ").await;
+    assert_reason(
+        world,
+        SetupProblem::NoToken,
+        "no account has a token in the environment ",
+    )
+    .await;
 
     let mut world = World::new();
     world.environment.clear();
     world.platform = Platform::MacOs;
-    assert_reason(world, "cannot keep tokens on macOS yet").await;
+    assert_reason(world, SetupProblem::Other, "cannot keep tokens on macOS yet").await;
 }
 
 #[tokio::test]
 async fn a_machine_that_reaches_no_forge_or_breaks_down_is_no_reason_to_end() {
     let world = World::new();
     world.outside.has_no_connector.store(true, Ordering::SeqCst);
-    assert_reason(world, "no certificates").await;
+    assert_reason(world, SetupProblem::Other, "no certificates").await;
     let world = World::new();
     world.outside.panics.store(true, Ordering::SeqCst);
-    assert_reason(world, "the config could not be applied: ").await;
+    assert_reason(world, SetupProblem::Other, "the config could not be applied: ").await;
 }
 
 #[tokio::test]

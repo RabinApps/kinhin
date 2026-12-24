@@ -166,18 +166,20 @@ fn is_ours(process: io::Result<u32>) -> bool {
 /// The SID of the user that `process` runs as.
 fn user_of(process: &HPROCESS) -> SysResult<String> {
     process.OpenProcessToken(TOKEN::QUERY).and_then(|token| {
-        token
-            .GetTokenInformation(TOKEN_INFORMATION_CLASS::User)
-            .and_then(|info| {
-                let mut user = Err(ERROR::INVALID_SID);
-                if let TokenInfo::User(of_token) = info
-                    && let Some(sid) = of_token.User.Sid()
-                {
-                    user = ConvertSidToStringSid(sid);
-                }
-                user
-            })
+        let info = token.GetTokenInformation(TOKEN_INFORMATION_CLASS::User);
+        info.and_then(|info| sid_in(&info))
     })
+}
+
+/// The SID in what a token says about its user.
+fn sid_in(info: &TokenInfo) -> SysResult<String> {
+    let mut user = Err(ERROR::INVALID_SID);
+    if let TokenInfo::User(of_token) = info
+        && let Some(sid) = of_token.User.Sid()
+    {
+        user = ConvertSidToStringSid(sid);
+    }
+    user
 }
 
 fn system_error(error: ERROR) -> io::Error {
@@ -201,7 +203,7 @@ mod tests {
         let _listener = listen(&name_of(&path)).unwrap();
         let pipe = open(&name_of(&path)).unwrap();
         let error = talk_to(Ok(SYSTEM), pipe, &path).err().unwrap();
-        assert!(matches!(error, Error::UnsafeSocketPath { .. }), "{error}");
+        assert!(matches!(error, Error::UnsafeSocketPath { .. }));
     }
 
     #[test]
@@ -209,6 +211,21 @@ mod tests {
         assert!(is_ours(Ok(std::process::id())));
         assert!(!is_ours(Ok(SYSTEM)));
         assert!(!is_ours(Err(io::ErrorKind::Other.into())));
+    }
+
+    #[test]
+    fn only_what_a_token_says_about_its_user_has_our_sid() {
+        let token = HPROCESS::GetCurrentProcess().OpenProcessToken(TOKEN::QUERY).unwrap();
+        let other = token.GetTokenInformation(TOKEN_INFORMATION_CLASS::Elevation).unwrap();
+        assert_eq!(sid_in(&other), Err(ERROR::INVALID_SID));
+    }
+
+    #[test]
+    fn an_error_of_windows_keeps_its_meaning() {
+        assert_eq!(
+            system_error(ERROR::ACCESS_DENIED).kind(),
+            io::ErrorKind::PermissionDenied
+        );
     }
 
     /// Such as one that another user made to be in the way. This one cannot be opened for reading and writing.
@@ -221,12 +238,9 @@ mod tests {
             .create(name_of(&path))
             .unwrap();
         let error = bind(Arc::new(SystemOs), &path).await.err().unwrap();
-        assert!(matches!(error, Error::BindFailed { .. }), "{error}");
+        assert!(matches!(error, Error::BindFailed { .. }));
         let error = connect(&path).await.err().unwrap();
-        assert!(
-            matches!(error, Error::ConnectionFailed { source: Some(_), .. }),
-            "{error}"
-        );
+        assert!(matches!(error, Error::ConnectionFailed { source: Some(_), .. }));
     }
 
     /// Reads who may use the pipe as any program can, with the .NET that comes with Windows.
@@ -259,9 +273,7 @@ mod tests {
         let user = user_of(&HPROCESS::GetCurrentProcess()).unwrap();
         assert_eq!(
             text,
-            format!("we are {user}\nowner {user}\nclosed to inheritance True\nAllow {user} True\n"),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
+            format!("we are {user}\nowner {user}\nclosed to inheritance True\nAllow {user} True\n")
         );
     }
 }

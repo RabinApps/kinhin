@@ -1,0 +1,421 @@
+//! `ResetEverythingTests`. Everything here is in the folder of the test.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use async_trait::async_trait;
+use kinhin_core::paths::Platform;
+use kinhin_daemon::{
+    Client, Connect, Doorway, Error, InstalledDaemon, Reset, ResetError, ResetReport, ResetScope, ServiceHost, Stream,
+};
+use kinhin_domain::{CategorizedError, ErrorCategory};
+use kinhin_testkit::command::FakeRunner;
+use kinhin_testkit::os::Call;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex, split};
+
+use crate::world::{CONFIG, Door, World};
+
+/// Where the unit is, below the folder of the configs.
+const UNIT: &str = "systemd/user/kinhin.service";
+
+/// What a reset of `world` works with, on `platform`. No service is installed.
+fn fresh(world: &World, platform: Platform) -> Reset {
+    let (workshop, _) = world.workshop();
+    let host = ServiceHost {
+        platform,
+        paths: world.paths(),
+        home: workshop.home.clone(),
+        xdg_config_home: Some(world.folder.path().join("cfg").into()),
+        launch_agents: Some(world.folder.path().join("agents").into()),
+        path: None,
+        os: world.os.clone(),
+        clock: world.clock.clone(),
+        runner: Arc::new(FakeRunner::new()),
+        log: workshop.log.clone(),
+        redactor: world.redactor.clone(),
+    };
+    Reset {
+        workshop,
+        daemon: Door(world.door.clone()).client(),
+        service: InstalledDaemon::new(host).ok(),
+        platform,
+        path: None,
+        sandbox_homes: world.folder.path().join("sandbox"),
+    }
+}
+
+/// Makes the service look installed.
+fn install(world: &World) -> PathBuf {
+    let unit = world.folder.path().join("cfg").join(UNIT);
+    std::fs::create_dir_all(unit.parent().unwrap()).unwrap();
+    std::fs::write(&unit, "[Unit]").unwrap();
+    unit
+}
+
+/// A support folder with something of everything.
+fn used() -> World {
+    let world = World::new();
+    for file in [
+        "config.yaml.bak",
+        "logs/kinhin.log",
+        "state/fleet.json",
+        "toolchain-cache/npm/a/b",
+        "eta.sqlite",
+    ] {
+        let path = world.file(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "x".repeat(1_500)).unwrap();
+    }
+    world
+}
+
+/// What is in the support folder.
+fn left(world: &World) -> Vec<String> {
+    let entries = std::fs::read_dir(world.paths().support()).unwrap();
+    let mut names: Vec<_> = entries
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+async fn run(reset: &Reset, scope: ResetScope) -> ResetReport {
+    let plan = reset.plan(scope).await.unwrap();
+    reset.execute(plan).await.unwrap()
+}
+
+#[tokio::test]
+async fn the_config_scope_keeps_the_rest() {
+    let world = used();
+    let reset = fresh(&world, Platform::Linux);
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    let file = |name: &str| world.file(name).display().to_string();
+    let expected = format!(
+        "kinhin reset — Config & credentials
+  delete {}
+  delete {}
+  delete {} and {}
+  (the daemon and the toolchain cache are kept)
+  this cannot be undone",
+        file("config.yaml"),
+        file("config.yaml.bak"),
+        file("logs"),
+        file("state"),
+    );
+    assert_eq!(plan.describe(), expected);
+    // A plan changes nothing.
+    assert!(world.file("state/fleet.json").exists() && world.file("config.yaml").exists());
+
+    let report = reset.execute(plan).await.unwrap();
+    assert_eq!(
+        report.completed,
+        ["removed config, logs and state", "no stored tokens found"]
+    );
+    assert_eq!(report.left_behind, [""; 0]);
+    assert_eq!(left(&world), ["eta.sqlite", "logs", "state", "toolchain-cache"]);
+    assert!(!world.file("state/fleet.json").exists() && !world.file("logs/kinhin.log").exists());
+    // The second time there is nothing left to remove.
+    assert_eq!(run(&reset, ResetScope::Config).await.left_behind, [""; 0]);
+}
+
+#[tokio::test]
+async fn everything_is_everything_in_the_folder_and_nothing_outside() {
+    let world = used();
+    let unit = install(&world);
+    let outside = world.folder.path().join("precious");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("photo"), "x").unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, world.file("link")).unwrap();
+        std::os::unix::fs::symlink(&outside, world.file("state/link")).unwrap();
+    }
+    let reset = fresh(&world, Platform::Linux);
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    let support = world.paths().support().display().to_string();
+    let expected = format!(
+        "kinhin reset — Everything
+  remove the daemon service (kinhin.service)
+  removing the toolchain cache (2 KB)
+  empty {support}
+  this cannot be undone"
+    );
+    assert_eq!(plan.describe(), expected);
+    assert_eq!(plan.note(), None);
+    let report = reset.execute(plan).await.unwrap();
+    let expected = [
+        "removed the daemon service (kinhin.service)".to_owned(),
+        format!("emptied {support}"),
+        "no stored tokens found".to_owned(),
+    ];
+    assert_eq!((&report.completed[..], report.left_behind.len()), (&expected[..], 0));
+    assert_eq!(left(&world), ["logs", "state"]);
+    assert_eq!(std::fs::read_dir(world.file("state")).unwrap().count(), 0);
+    assert!(outside.join("photo").exists() && !unit.exists());
+
+    // A folder that was never there is not made.
+    std::fs::remove_dir_all(world.paths().support()).unwrap();
+    assert_eq!(run(&reset, ResetScope::All).await.left_behind, [""; 0]);
+    assert!(!world.paths().support().exists());
+}
+
+/// A wrong `KINHIN_SUPPORT_DIR` must not cost anybody their home.
+#[tokio::test]
+async fn a_folder_that_holds_the_home_is_never_emptied() {
+    let world = used();
+    let support = world.paths().support().to_owned();
+    let inside = support.join("me");
+    for home in [&support, &inside] {
+        let mut reset = fresh(&world, Platform::Linux);
+        reset.workshop.home.clone_from(home);
+        for scope in [ResetScope::Config, ResetScope::All] {
+            let error = reset.plan(scope).await.unwrap_err();
+            assert!(matches!(error, ResetError::NotOurFolder(_)), "{error}");
+            assert_eq!(error.category(), ErrorCategory::Other);
+        }
+    }
+    assert!(world.file("config.yaml").exists());
+}
+
+#[tokio::test]
+async fn what_this_version_cannot_do_is_refused() {
+    let world = used();
+    let error = fresh(&world, Platform::MacOs)
+        .plan(ResetScope::Sandbox)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("this version cannot remove them"), "{error}");
+    let windows = fresh(&world, Platform::Windows);
+    let error = windows.plan(ResetScope::Daemon).await.unwrap_err();
+    assert_eq!(error.category(), ErrorCategory::Runtime);
+    // Everything else goes there, too.
+    let plan = windows.plan(ResetScope::All).await.unwrap();
+    assert!(!plan.describe().contains("remove the daemon"), "{}", plan.describe());
+    assert_eq!(windows.execute(plan).await.unwrap().left_behind, [""; 0]);
+    assert_eq!(left(&world), ["logs", "state"]);
+}
+
+/// `testPlanReportsATartThatCannotBeListed` and others: what stays is said before and after.
+#[tokio::test]
+async fn a_mac_can_have_more_than_this_version_removes() {
+    let world = used();
+    let mut reset = fresh(&world, Platform::MacOs);
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    assert!(!plan.describe().contains("sandbox"), "{}", plan.describe());
+    assert!(
+        plan.describe()
+            .contains("remove the daemon LaunchAgent (com.kinhin.daemon)")
+    );
+
+    std::fs::create_dir(&reset.sandbox_homes).unwrap();
+    let tools = world.folder.path().join("tools");
+    std::fs::create_dir(&tools).unwrap();
+    let tart = tools.join(format!("tart{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(&tart, "").unwrap();
+    make_executable(&tart);
+    reset.path = Some(tools.into());
+    world.configure("accounts: [");
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    let text = plan.describe();
+    for part in [
+        "\n  note: the config could not be read (config: ",
+        "\n  warning: this version cannot remove Tart VMs and images",
+        "\n  warning: this version cannot remove the kinhin sandbox users",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert!(plan.note().unwrap().contains("the tart path came from the defaults"));
+    let report = reset.execute(plan).await.unwrap();
+    assert_eq!(report.left_behind.len(), 2, "{report:?}");
+
+    // A config that is not there is nothing to worry about.
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    assert_eq!(plan.note(), None);
+}
+
+fn make_executable(file: &Path) {
+    #[cfg(unix)]
+    std::fs::set_permissions(file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    #[cfg(not(unix))]
+    let _ = file;
+}
+
+/// `testExecuteReportsWhatItCouldNotDelete…`
+#[tokio::test]
+async fn what_cannot_be_deleted_does_not_end_the_reset() {
+    let world = used();
+    let reset = fresh(&world, Platform::Linux);
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    world.os.fail(Call::RemoveFile, 1, io::ErrorKind::PermissionDenied);
+    world.os.fail(Call::RemoveDirAll, 2, io::ErrorKind::PermissionDenied);
+    world.os.fail(Call::SetMode, 1, io::ErrorKind::PermissionDenied);
+    let report = reset.execute(plan).await.unwrap();
+    let left = &report.left_behind;
+    assert_eq!(left.len(), 2, "{left:?}");
+    assert!(left[0].starts_with("could not delete config.yaml: "), "{left:?}");
+    assert!(left[1].starts_with("could not delete state: "), "{left:?}");
+    // Only what is true is claimed.
+    assert_eq!(report.completed, ["no stored tokens found"]);
+    assert!(!world.file("logs/kinhin.log").exists());
+
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    world.os.fail(Call::ReadDir, 1, io::ErrorKind::PermissionDenied);
+    let report = reset.execute(plan).await.unwrap();
+    assert!(report.left_behind[0].starts_with("could not list "), "{report:?}");
+    assert!(world.file("eta.sqlite").exists());
+
+    // Something in the cache that nobody can look at does not count.
+    world.os.fail(Call::SymlinkMetadata, 3, io::ErrorKind::PermissionDenied);
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    assert!(!plan.describe().contains("toolchain cache"), "{}", plan.describe());
+}
+
+/// `testKeychainFailure…`: the tokens are tried all the same.
+#[tokio::test]
+async fn a_store_that_cannot_be_read_is_in_the_plan_and_the_report() {
+    let mut world = used();
+    world.platform = Platform::MacOs;
+    world.environment.clear();
+    let reset = fresh(&world, Platform::MacOs);
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    assert!(
+        plan.describe().contains("  warning: could not read the Keychain ("),
+        "{}",
+        plan.describe()
+    );
+    let report = reset.execute(plan).await.unwrap();
+    assert_eq!(report.left_behind.len(), 1, "{report:?}");
+    assert!(report.left_behind[0].starts_with("the tokens in the Keychain could not be removed ("));
+
+    let mut world = used();
+    world.environment.pop();
+    let reset = fresh(&world, Platform::Linux);
+    let report = run(&reset, ResetScope::Config).await;
+    assert_eq!(report.completed[1], "no stored tokens found");
+}
+
+/// The file with the tokens is in the folder that goes first.
+#[cfg(unix)]
+#[tokio::test]
+async fn the_tokens_go_with_everything() {
+    use kinhin_core::credentials::{Account, open};
+    use kinhin_domain::Secret;
+
+    let mut world = used();
+    world.platform = Platform::Linux;
+    world.environment.clear();
+    for scope in [ResetScope::Config, ResetScope::All] {
+        let reset = fresh(&world, Platform::Linux);
+        let store = open(reset.workshop.credentials.clone()).unwrap();
+        store
+            .set(&Account::alerts("ops"), &Secret::new("a-token".to_owned()))
+            .unwrap();
+        let plan = reset.plan(scope).await.unwrap();
+        assert!(
+            plan.describe().contains("\n  delete 1 stored token(s): alerts:ops\n"),
+            "{}",
+            plan.describe()
+        );
+        let report = reset.execute(plan).await.unwrap();
+        assert_eq!(report.completed.last().unwrap(), "removed 1 stored token(s)");
+        assert_eq!(store.list().unwrap(), [""; 0]);
+    }
+}
+
+/// `testExecuteThrowsWhenTheLaunchAgentCannotBeRemoved`: the daemon would make everything again.
+#[tokio::test]
+async fn a_daemon_that_stays_ends_the_reset() {
+    let world = used();
+    install(&world);
+    let reset = fresh(&world, Platform::Linux);
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    world.os.fail(Call::RemoveFile, 1, io::ErrorKind::PermissionDenied);
+    let error = reset.execute(plan).await.unwrap_err();
+    assert!(matches!(error, ResetError::Service(_)), "{error}");
+    assert!(world.file("config.yaml").exists());
+
+    world.os.before(Call::SymlinkMetadata, 1, || panic!("the disk panics"));
+    let error = reset.plan(ResetScope::All).await.unwrap_err();
+    assert!(error.to_string().starts_with("the reset broke down: "), "{error}");
+}
+
+#[tokio::test]
+async fn the_daemon_scope_stops_the_fleet_and_keeps_the_files() {
+    let world = used();
+    let daemon = world.start().await;
+    let reset = fresh(&world, Platform::Linux);
+    // This one is no service, and nobody but the user can end it.
+    let plan = reset.plan(ResetScope::Daemon).await.unwrap();
+    assert!(
+        plan.describe()
+            .contains("\n  warning: the daemon that runs is no service")
+    );
+    let unit = install(&world);
+    let plan = reset.plan(ResetScope::Daemon).await.unwrap();
+    let expected = "kinhin reset — Daemon
+  stop the fleet (the running daemon)
+  remove the daemon service (kinhin.service)
+  this cannot be undone";
+    assert_eq!(plan.describe(), expected);
+    let report = reset.execute(plan).await.unwrap();
+    let expected = ["stopped the fleet", "removed the daemon service (kinhin.service)"];
+    assert_eq!(
+        (&report.completed[..], report.left_behind.len()),
+        (&expected.map(str::to_owned)[..], 0)
+    );
+    assert!(!daemon.status().await.running && !unit.exists());
+    assert!(world.file("config.yaml").exists());
+
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    assert!(
+        plan.describe().contains("\n  note: the running daemon keeps serving"),
+        "{}",
+        plan.describe()
+    );
+    daemon.end().await.unwrap();
+}
+
+/// A daemon that answers `ping` and is gone after it.
+struct GoneSoon(AtomicBool);
+
+#[async_trait]
+impl Connect for GoneSoon {
+    async fn connect(&self) -> Result<Box<dyn Stream>, Error> {
+        if self.0.swap(true, Ordering::SeqCst) {
+            return Err(Error::ConnectionFailed {
+                path: PathBuf::from("memory"),
+                source: None,
+            });
+        }
+        let (ours, theirs) = duplex(1024);
+        tokio::spawn(async move {
+            let (read, mut write) = split(theirs);
+            BufReader::new(read).lines().next_line().await.unwrap();
+            write.write_all(b"{\"id\":1,\"ok\":true}\n").await.unwrap();
+        });
+        Ok(Box::new(ours))
+    }
+}
+
+#[tokio::test]
+async fn a_fleet_that_does_not_stop_is_left_behind() {
+    // Without a config there is no fleet to stop.
+    let world = World::empty();
+    let daemon = world.start().await;
+    install(&world);
+    let mut reset = fresh(&world, Platform::Linux);
+    let report = run(&reset, ResetScope::Daemon).await;
+    assert_eq!((report.completed.len(), report.left_behind.len()), (1, 0), "{report:?}");
+    daemon.end().await.unwrap();
+
+    install(&world);
+    world.configure(CONFIG);
+    reset.daemon = Client::over(Arc::new(GoneSoon(AtomicBool::new(false))));
+    let report = run(&reset, ResetScope::Daemon).await;
+    assert!(
+        report.left_behind[0].starts_with("could not stop the fleet ("),
+        "{report:?}"
+    );
+}

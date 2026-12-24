@@ -135,16 +135,23 @@ gives each method's request and response type. Types marked * are defined in the
 | `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; any other id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
-Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). They also work when the
-daemon has no engine. Only `config_edit` changes something and takes the gate.
+Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
+`eta_*` also work when the daemon has no engine. `config_edit`, `eta_clear` and `eta_rebuild` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
-| `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine |
-| `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load |
-| `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error |
+| `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine. Without one, `setupProblem` says what is missing ([below](#why-there-is-no-engine)) |
+| `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load. Without a file, or one that cannot be read, the `revision` is `none` |
+| `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error. `unsupported` names the settings that this engine does not have: with one of them a config is `valid`, but no fleet starts from it |
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
 | `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
+| `eta_status` | none | `ETAStatus` | When the queue will be clear and how long each running and waiting job still takes, from how long finished jobs took. `enabled: false` without `eta:` in the config; no estimates below `minSamples` jobs |
+| `eta_clear` | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
+| `eta_rebuild` | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
+
+- **`eta_*`:** the names and types are those of the Swift engine, which has them in an open pull request. An `eta.sqlite` that cannot be used is an error of `eta_clear` and
+  `eta_rebuild`; `eta_status` then has no samples.
+- **`estimatedDurationSeconds`:** with `eta:` on, the jobs and steps of `pipeline_detail` that are not over also say how long they typically take.
 
 - **Secrets in `config_get`:** the config holds no tokens, but the address of a webhook can be one. Only its scheme and host are sent, and everything else that
   looks like a credential is masked. While the config does not load, every address is cut. `[REDACTED]` stands for each of them, and `masked` is then true. Values and comments
@@ -153,7 +160,27 @@ daemon has no engine. Only `config_edit` changes something and takes the gate.
   only what is in the file: a key that is left out, and so has its default, is absent. Its strings are masked as in `text`. It is absent when there is a `problem`, and in one rare
   case without one: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
-  about them. The check `daemon` is new: it fails while the daemon has no engine, and says why.
+  about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
+  `setupProblem` is the same reason as in `host_info`.
+- **`alerts` in `doctor`:** whether each webhook has the token that it names. Absent while `alerts.enabled` is off. `kinhin-rs doctor --json` prints the whole document
+  without asking a daemon.
+- **Labels in `config_validate`:** without `labels:` in the config they are those of the machine: `macos` and its architecture on a Mac, the labels of the Linux
+  instances elsewhere. The note about a missing macOS image comes on a Mac only.
+
+### Why there is no engine
+`setupProblem` in `host_info` and `doctor` is absent while there is an engine. The sentence for the user is the `startup` alert of `status`.
+
+| `setupProblem` | Meaning |
+|---|---|
+| `config_missing` | There is no config file |
+| `no_accounts` | The config names no account |
+| `config_invalid` | The config cannot be read, or something in it is wrong |
+| `unsupported` | The config asks for something that this engine does not have yet |
+| `no_token` | No account has a stored token |
+| `other` | Anything else, such as a token store that cannot be opened. Treat a value you do not know as this one |
+
+When the file breaks while an engine runs, the engine goes on with the config it has. `status` then has an alert with the source `config`, until the file is good again or
+the change is undone. `lastError` stays that of the engine if it has one. This alert is not sent to the webhooks.
 
 ### Editing the config
 `config_edit` changes the file that `revision` names, the one of the last `config_get`. It takes either `edits`, which are made in order and saved all together or
@@ -170,6 +197,7 @@ not at all, or `text`, the whole new file.
 - **Values:** a `key` as in `config.yaml`, with dots between the levels, and one of `flag`, `number`, `text`, `list` and `shares`. Without a value the key is removed.
   Which keys can be edited is in `crates/kinhin-config/src/edit/keys.rs`; any other is an error.
 - **What stays:** comments, order, quotes, line ends and unknown keys. An edit that cannot be made without changing something else is an error.
+- **No file:** `config_edit` changes a file and does not create one. With the `revision` `none` it is an error.
 - **`outcome`:** `saved`; `unchanged` when the file already says so; `conflict` when the file is no longer the one that `revision` names, and then nothing was
   written. `config` is always the file as it is now, in the form of `config_get`.
 - **Errors:** a result that does not load is never written. Neither is a new value in `edits` with `[REDACTED]`, which stands for a secret that `config_get` cut out.

@@ -3,6 +3,9 @@
 
 mod binary;
 mod control;
+mod doctor;
+mod heal;
+mod reset;
 mod service;
 mod setup;
 mod start;

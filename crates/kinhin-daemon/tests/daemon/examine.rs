@@ -8,7 +8,7 @@ use kinhin_daemon::Client;
 use kinhin_domain::HostOs;
 use kinhin_schema::rpc::{
     ConfigReply, ConfigValidateRequest, ConfigValidation, DoctorReply, DoctorRequest, HostInfoReply,
-    HostInfoReplySystem, RpcMethod, RpcResponse, RuntimeId,
+    HostInfoReplySystem, RpcMethod, RpcResponse, RuntimeId, SetupProblem,
 };
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -64,7 +64,7 @@ async fn the_machine_says_what_it_is() {
     world.configure(CONFIG);
     daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap();
     let info: HostInfoReply = ask(&daemon.client, RpcMethod::HostInfo).await;
-    assert!(info.setup_complete);
+    assert_eq!((info.setup_complete, info.setup_problem), (true, None));
     daemon.end().await.unwrap();
 }
 
@@ -190,23 +190,23 @@ async fn a_config_can_be_checked_before_it_is_saved() {
         ["gitea", "gitea", "acme/api"]
     );
     assert!(!own.labels.is_empty());
+    assert_eq!(own.unsupported, None);
 
     let refused = async |text: &str| {
         let answer = validate(client, text).await;
         assert!(!answer.valid && answer.accounts.is_empty() && answer.notes.is_none());
+        assert_eq!(answer.unsupported, None);
         answer.error.unwrap()
     };
     assert!(refused(&without_accounts()).await.contains("has no accounts yet"));
     assert!(!refused("nonsense: [").await.is_empty());
 
     // It loads, but this engine cannot run it.
-    let text = CONFIG.replace(
-        "forge: gitea, scope: acme/api, instance: 'https://git.example.com'",
-        "forge: gitlab, scope: a/b",
-    );
-    let gitlab = validate(client, &text).await;
-    assert!(gitlab.valid);
-    let notes = gitlab.notes.unwrap();
+    let text = format!("{CONFIG}warm_pool: 1\n");
+    let wanting = validate(client, &text).await;
+    assert!(wanting.valid);
+    assert_eq!(wanting.unsupported.unwrap(), ["warm_pool"]);
+    let notes = wanting.notes.unwrap();
     assert!(
         notes.iter().any(|note| note.contains("the Rust engine only")),
         "{notes:?}"
@@ -250,7 +250,10 @@ async fn the_doctor_finds_nothing_in_the_way() {
     // The architecture of a Mac is the machine's, and the fake one is not Apple Silicon.
     assert!(bad.iter().all(|check| check.id == "arch"), "{bad:?}");
     assert_eq!(found.ready, bad.is_empty());
-    assert_eq!(found.token_checks, None);
+    assert_eq!((found.token_checks, found.setup_problem), (None, None));
+    // The tokens of this test are in its environment, and no text names a file.
+    let place = &found.auth.accounts[0].detail;
+    assert!(place.starts_with("stored in the environment"), "{place}");
     assert_eq!(world.outside.refusals.lock().unwrap().len(), 0);
 
     let checks = check_tokens(&daemon.client).await.token_checks.unwrap();
@@ -296,10 +299,7 @@ async fn a_token_that_cannot_be_checked_fails() {
         !checks[0].ok && checks[0].message.contains("no certificates"),
         "{checks:?}"
     );
-    world.configure(&CONFIG.replace(
-        "forge: gitea, scope: acme/api, instance: 'https://git.example.com'",
-        "forge: gitlab, scope: a/b",
-    ));
+    world.configure(&format!("{CONFIG}warm_pool: 1\n"));
     let checks = check_tokens(&daemon.client).await.token_checks.unwrap();
     assert!(
         !checks[0].ok && checks[0].message.contains("the Rust engine only"),
@@ -322,6 +322,26 @@ async fn a_token_that_cannot_be_checked_fails() {
     let checks = found.token_checks.unwrap();
     assert!(checks[0].message.contains("cannot keep tokens"), "{checks:?}");
     daemon.end().await.unwrap();
+}
+
+/// `kinhin doctor` asks no daemon.
+#[tokio::test]
+async fn the_doctor_needs_no_daemon() {
+    let world = World::new();
+    let (workshop, _writer) = world.workshop();
+    let found = workshop.doctor(false).await.unwrap();
+    assert_eq!(found.setup_problem, None);
+    let row = |found: &DoctorReply| found.checks.iter().find(|check| check.id == "daemon").unwrap().clone();
+    assert!(row(&found).ok);
+    // It only looks: a daemon would have made its folders.
+    assert!(!world.paths().state().exists());
+
+    world.configure(&format!("{CONFIG}warm_pool: 1\n"));
+    let found = workshop.doctor(false).await.unwrap();
+    assert_eq!(found.setup_problem, Some(SetupProblem::Unsupported));
+    assert!(!row(&found).ok && row(&found).detail.contains("warm_pool"));
+    world.outside.panics.store(true, Ordering::SeqCst);
+    assert!(workshop.doctor(false).await.is_err());
 }
 
 /// A check that breaks down is an answer, not the end of the daemon.

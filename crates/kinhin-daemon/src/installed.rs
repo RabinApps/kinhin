@@ -10,10 +10,12 @@ mod restart;
 mod systemd;
 
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use kinhin_core::Error;
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{Command, CommandError, CommandRunner};
 use kinhin_core::log::Log;
@@ -21,6 +23,7 @@ use kinhin_core::os::Os;
 use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::redact::LogRedactor;
+use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{CategorizedError, ErrorCategory, ShellResult};
 use tokio_util::sync::CancellationToken;
 
@@ -28,6 +31,9 @@ pub use crate::handoff::HandoffError;
 pub use binary::service_binary;
 pub use launch_agent::TartHome;
 pub use restart::Patience;
+
+/// Far more than an agent or a unit takes.
+const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
 /// Why the service was not installed, restarted or removed. `Daemon.DaemonError`.
 #[derive(Debug, thiserror::Error)]
@@ -159,6 +165,14 @@ enum Manager {
     Systemd,
 }
 
+/// What was there before an install.
+enum Before {
+    Nothing,
+    /// A service that this file describes.
+    Service(Vec<u8>),
+    Unreadable,
+}
+
 /// The service, installed or not.
 pub struct InstalledDaemon {
     host: ServiceHost,
@@ -187,6 +201,14 @@ impl InstalledDaemon {
         self.host.os.metadata(&self.file).is_ok()
     }
 
+    /// What it is called: `LaunchAgent (com.kinhin.daemon)`.
+    pub(crate) const fn name(&self) -> &'static str {
+        match self.manager {
+            Manager::Launchd => "LaunchAgent (com.kinhin.daemon)",
+            Manager::Systemd => "service (kinhin.service)",
+        }
+    }
+
     /// Whether [`install`](Self::install) uses the `tart_home:` of the config: a `LaunchAgent` carries it.
     #[must_use]
     pub fn carries_tart_home(&self) -> bool {
@@ -196,6 +218,9 @@ impl InstalledDaemon {
     /// Writes the service for the program `binary`, which [`service_binary`] gave, and starts it. A daemon that runs is
     /// replaced, so installing again after an upgrade picks up the new program.
     ///
+    /// An install that fails leaves the service as it was, so that nothing looks installed that does not run. Swift leaves
+    /// the new file.
+    ///
     /// # Errors
     /// [`ServiceError`] with the step that failed.
     pub async fn install(
@@ -204,10 +229,60 @@ impl InstalledDaemon {
         tart_home: TartHome,
         cancel: &CancellationToken,
     ) -> Result<(), ServiceError> {
-        match self.manager {
-            Manager::Launchd => self.install_agent(binary, tart_home, cancel).await,
-            Manager::Systemd => self.install_unit(binary, cancel).await,
+        let (text, name) = match self.manager {
+            Manager::Launchd => (self.agent(binary, tart_home), "launchagent"),
+            Manager::Systemd => (systemd::unit(binary)?, "systemd unit"),
+        };
+        let before = self.before();
+        self.write_file(text.as_bytes())?;
+        let written = format!("{name} written to {}", self.file.display());
+        self.log().info("daemon", &written);
+        let loaded = match self.manager {
+            Manager::Launchd => self.load_agent(cancel).await,
+            Manager::Systemd => self.load_unit(cancel).await,
+        };
+        if loaded.is_err() {
+            self.undo(before).await;
         }
+        loaded
+    }
+
+    /// The file as it is now.
+    fn before(&self) -> Before {
+        match read_bounded(&*self.host.os, &self.file, MAX_FILE_BYTES) {
+            Ok(text) => Before::Service(text),
+            Err(Error::Os(error)) if error.kind() == ErrorKind::NotFound => Before::Nothing,
+            Err(_) => Before::Unreadable,
+        }
+    }
+
+    /// Takes an install back. What goes wrong here is only logged: the user has to know why the install failed.
+    async fn undo(&self, before: Before) {
+        // The one of the install may be what ended it.
+        let cancel = &CancellationToken::new();
+        let undone = match before {
+            Before::Nothing => self.uninstall(cancel).await,
+            Before::Service(text) => match self.write_file(&text) {
+                Ok(()) => {
+                    match self.manager {
+                        Manager::Launchd => self.reload_agent(cancel).await,
+                        Manager::Systemd => self.reload_unit(cancel).await,
+                    }
+                    Ok(())
+                }
+                error => error,
+            },
+            Before::Unreadable => {
+                let text = "the service that was there could not be read, so the new one stays";
+                self.log().warn("daemon", text);
+                return;
+            }
+        };
+        let text = match undone {
+            Ok(()) => "the install failed, and the service is as it was before".to_owned(),
+            Err(error) => format!("the install failed and could not be taken back: {error}"),
+        };
+        self.log().warn("daemon", &text);
     }
 
     /// Stops the daemon and removes the service. Stopping is best effort, because it may not run; that the file goes is what
@@ -250,11 +325,11 @@ impl InstalledDaemon {
     }
 
     /// Writes the file that describes the service.
-    fn write_file(&self, text: &str) -> Result<(), ServiceError> {
+    fn write_file(&self, text: &[u8]) -> Result<(), ServiceError> {
         let Self { host, file, .. } = self;
         let folder = file.parent().unwrap_or(file);
         create_private_directory(&*host.os, folder)
-            .and_then(|()| write_private_file(&*host.os, text.as_bytes(), file))
+            .and_then(|()| write_private_file(&*host.os, text, file))
             .map_err(|source| self.unchanged(source))
     }
 

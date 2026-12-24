@@ -138,6 +138,9 @@ pub struct World {
     pub runner: Arc<FakeRunner>,
     pub agent_source: HostAgentSource,
     pub log: Buffer,
+    /// What the user types.
+    pub answers: String,
+    pub is_interactive: bool,
 }
 
 impl World {
@@ -158,6 +161,8 @@ impl World {
             runner: Arc::new(FakeRunner::new()),
             agent_source: HostAgentSource::default(),
             log: Buffer::default(),
+            answers: String::new(),
+            is_interactive: false,
             folder,
         };
         let support = world.support().into_os_string();
@@ -198,6 +203,8 @@ impl World {
             home: self.folder.path().join("home"),
             working_directory: self.folder.path().to_owned(),
             temporary_directory: self.folder.path().to_owned(),
+            stdin: Box::new(io::Cursor::new(self.answers.clone())),
+            is_interactive: self.is_interactive,
             stdout: Box::new(stdout.clone()),
             stderr: Box::new(stderr.clone()),
             log: Box::new(self.log.clone()),

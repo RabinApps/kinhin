@@ -9,9 +9,9 @@ use kinhin_core::log::Log;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStatusRequest, BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite,
-    ConfigValidateRequest, DoctorRequest, ForgeId, ForgeJobsRequest, GiteaTokenReplaceRequest, HealingEventRequest,
-    PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TokenReplaceRequest,
-    VmDeleteRequest,
+    ConfigValidateRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, GiteaTokenReplaceRequest,
+    HealingEventRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest,
+    TokenReplaceRequest, VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -119,6 +119,12 @@ pub enum Call {
     },
     /// Answers a `TelemetryStatus`.
     TelemetryStatus,
+    /// Answers an `ETAStatus`.
+    EtaStatus,
+    /// Forgets how long finished jobs took.
+    EtaClear,
+    /// Looks for finished jobs that are not recorded. Answers an `ETARebuildReply`.
+    EtaRebuild,
     /// Answers a `HostInfoReply`.
     HostInfo,
     /// Answers a `ConfigReply`.
@@ -171,6 +177,8 @@ const NEEDS_ACCOUNT: Undecodable = Undecodable::Payload(r#"expected {"account": 
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
+/// The `eta_*` methods have no parameters yet, but Swift wants to see that.
+const NEEDS_NOTHING: Undecodable = Undecodable::Payload("expected {}");
 const NEEDS_OPTIONS: Undecodable = Undecodable::Payload("expected benchmark options");
 
 /// Reads the parameters of `request`. It logs why wrong ones are, but never what they hold. Optional ones that are wrong
@@ -226,6 +234,9 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::HealingApprove => payload.event().map(|id| Call::HealingApprove { id }),
         RpcMethod::HealingDismiss => payload.event().map(|id| Call::HealingDismiss { id }),
         RpcMethod::TelemetryStatus => Ok(Call::TelemetryStatus),
+        RpcMethod::EtaStatus => Ok(Call::EtaStatus),
+        RpcMethod::EtaClear => payload.nothing().map(|()| Call::EtaClear),
+        RpcMethod::EtaRebuild => payload.nothing().map(|()| Call::EtaRebuild),
         RpcMethod::HostInfo => Ok(Call::HostInfo),
         RpcMethod::ConfigGet => Ok(Call::ConfigGet),
         // Wrong parameters are no reason to check another text than the client meant.
@@ -264,6 +275,10 @@ impl Payload<'_> {
 
     fn instance(&self) -> Result<String, Undecodable> {
         self.read().map(|asked: VmDeleteRequest| asked.id).ok_or(NEEDS_ID)
+    }
+
+    fn nothing(&self) -> Result<(), Undecodable> {
+        self.read().map(|EtaStoreRequest {}| ()).ok_or(NEEDS_NOTHING)
     }
 
     fn event(&self) -> Result<String, Undecodable> {

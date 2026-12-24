@@ -10,7 +10,7 @@ use kinhin_core::state_file::read_bounded;
 use kinhin_domain::ShellResult;
 use tokio_util::sync::CancellationToken;
 
-use super::{InstalledDaemon, ServiceError, ServiceHost};
+use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServiceHost};
 
 const LABEL: &str = "com.kinhin.daemon";
 /// The path, because a bare name would be looked for in the working directory or in PATH.
@@ -20,8 +20,6 @@ const TIME_LIMIT: u64 = 30;
 /// As for a restart in Swift: launchd first waits for the old daemon to end.
 const RESTART_TIME_LIMIT: u64 = 60;
 const TART_HOME: &str = "TART_HOME";
-/// Far more than an agent with a few variables takes.
-const MAX_PLIST_BYTES: u64 = 1024 * 1024;
 
 type Variables = BTreeMap<String, String>;
 
@@ -133,12 +131,8 @@ fn is_healthy(output: &str) -> bool {
 }
 
 impl InstalledDaemon {
-    pub(super) async fn install_agent(
-        &self,
-        binary: &str,
-        tart_home: TartHome,
-        cancel: &CancellationToken,
-    ) -> Result<(), ServiceError> {
+    /// The agent for `binary`.
+    pub(super) fn agent(&self, binary: &str, tart_home: TartHome) -> String {
         let mut variables = self.variables();
         if let TartHome::Configured(tart_home) = tart_home {
             let old = variables.remove(TART_HOME);
@@ -151,15 +145,12 @@ impl InstalledDaemon {
                 (None, None) => {}
             }
         }
-        self.write_file(&plist(binary, &self.host.paths.logs(), &variables))?;
-        self.log()
-            .info("daemon", &format!("launchagent written to {}", self.file.display()));
-        self.load(cancel).await
+        plist(binary, &self.host.paths.logs(), &variables)
     }
 
     /// The variables of the agent that is installed. An install keeps them, as the user may have added some.
     fn variables(&self) -> Variables {
-        let why = match read_bounded(&*self.host.os, &self.file, MAX_PLIST_BYTES) {
+        let why = match read_bounded(&*self.host.os, &self.file, MAX_FILE_BYTES) {
             Ok(plist) => match variables_in(&plist) {
                 Ok(variables) => return variables,
                 Err(error) => error.to_string(),
@@ -174,7 +165,7 @@ impl InstalledDaemon {
 
     /// Hands the agent to launchd, which starts the daemon. An agent that it has already goes first: launchd would keep the
     /// old daemon otherwise.
-    async fn load(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {
+    pub(super) async fn load_agent(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {
         let (domain, file) = (self.domain(), self.file.to_string_lossy());
         let job = format!("{domain}/{LABEL}");
         let bootout = self.launchctl(&["bootout", &domain, &file], cancel).await?;
@@ -196,6 +187,15 @@ impl InstalledDaemon {
             .unwrap_or("launchctl did not report a running daemon")
             .to_owned();
         Err(ServiceError::StartFailed(said))
+    }
+
+    /// Lets launchd have the agent of the file in the place of the one it has, as far as it does.
+    pub(super) async fn reload_agent(&self, cancel: &CancellationToken) {
+        let (domain, file) = (self.domain(), self.file.to_string_lossy());
+        for step in ["bootout", "bootstrap"] {
+            let done = self.launchctl(&[step, &domain, &file], cancel).await;
+            self.note_failure(&format!("launchctl {step}"), done);
+        }
     }
 
     pub(super) async fn uninstall_agent(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::Docker;
+use kinhin_config::{Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::credentials::{self, Environment};
 use kinhin_core::host::HostResources;
@@ -20,6 +20,7 @@ use kinhin_daemon::{
     Stream, Terminal, Workshop,
 };
 use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret};
+use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_schema::rpc::FleetStatus;
 use kinhin_testkit::control::FakeError;
@@ -59,6 +60,25 @@ pub struct TestOutside {
     pub agent: Mutex<Result<bool, String>>,
     /// Why it cannot be installed.
     pub agent_problem: Mutex<Option<&'static str>>,
+    /// What the webhooks were told, with the token that was there.
+    pub told: Arc<Mutex<Vec<String>>>,
+    pub has_no_webhooks: AtomicBool,
+}
+
+struct TestDelivery {
+    told: Arc<Mutex<Vec<String>>>,
+    read_token: Arc<ReadToken>,
+}
+
+#[async_trait]
+impl Delivery for TestDelivery {
+    async fn deliver(&self, webhook: &Webhook, event: &Event) -> Result<(), alerts::Error> {
+        let token = webhook.headers_keychain.as_ref().map(|name| (self.read_token)(name));
+        let token = token.map(|found| found.map(|token| token.map(|token| token.expose().clone())));
+        let line = format!("{} {} {:?} {token:?}", webhook.name, event.source, event.state);
+        self.told.lock().unwrap().push(line);
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -113,6 +133,14 @@ impl Outside for TestOutside {
             forge: self.forge.clone(),
             refusals: self.refusals.clone(),
         }))
+    }
+
+    fn alerts(&self, read_token: Arc<ReadToken>, _item: &'static str) -> Result<Arc<dyn Delivery>, alerts::Error> {
+        if self.has_no_webhooks.load(Ordering::SeqCst) {
+            return Err(alerts::Error::NotHttps);
+        }
+        let told = self.told.clone();
+        Ok(Arc::new(TestDelivery { told, read_token }))
     }
 }
 
@@ -266,6 +294,8 @@ impl World {
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),
+                told: Arc::default(),
+                has_no_webhooks: AtomicBool::new(false),
             }),
             door: Arc::default(),
             redactor: Arc::new(LogRedactor::new().unwrap()),
@@ -354,6 +384,7 @@ impl World {
                 },
                 ..Timings::default()
             },
+            alert_interval: Duration::from_millis(5),
         };
         (workshop, writer)
     }

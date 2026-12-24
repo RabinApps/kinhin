@@ -68,6 +68,7 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::ReloadConfig, Call::ReloadConfig),
         (RpcMethod::HealingStatus, Call::HealingStatus),
         (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
+        (RpcMethod::EtaStatus, Call::EtaStatus),
         (RpcMethod::HostInfo, Call::HostInfo),
         (RpcMethod::ConfigGet, Call::ConfigGet),
         (RpcMethod::ConfigValidate, Call::ConfigValidate { text: None }),
@@ -101,6 +102,8 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
         token: token("t"),
     };
     vec![
+        (RpcMethod::EtaClear, Some(json!({})), Call::EtaClear),
+        (RpcMethod::EtaRebuild, Some(json!({"later": 1})), Call::EtaRebuild),
         (RpcMethod::DeleteVm, named.clone(), Call::DeleteVm { id: id("vm") }),
         (
             RpcMethod::PipelineDetail,
@@ -403,6 +406,19 @@ async fn logs_with_an_impossible_date_are_refused() {
         error.to_string(),
         "daemon rejected the request: the date is outside the years 1 to 9999"
     );
+}
+
+/// `Daemon+Handler.swift`: the two that change the history want an object, though it is empty.
+#[tokio::test]
+async fn the_history_of_the_estimates_is_not_changed_by_accident() {
+    let daemon = Daemon::start();
+    for method in [RpcMethod::EtaClear, RpcMethod::EtaRebuild] {
+        for payload in [Some(json!(1)), None] {
+            let response = daemon.call(method.clone(), payload).await.unwrap();
+            assert_eq!(shown(&response), refused("expected {}"));
+        }
+    }
+    assert_eq!(daemon.engine.calls(), []);
 }
 
 /// Another text than the client meant must not be checked in its place.

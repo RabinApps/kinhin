@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::{Error, Limits};
+use crate::address::is_this_machine;
 
 /// The most bytes of an answer. A model's is a few KB, and so is the list of the models.
 const MAX_RESPONSE_BYTES: usize = 8 << 20;
@@ -144,10 +145,6 @@ fn may_get_logs(host: &Url) -> bool {
     let has_user = !host.username().is_empty() || host.password().is_some();
     let is_safe = host.scheme() == "https" || (host.scheme() == "http" && is_this_machine(host));
     is_safe && !has_user
-}
-
-fn is_this_machine(host: &Url) -> bool {
-    matches!(host.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
 
 /// Compares versions such as `0.40.4` number by number. What follows a number, as in `4-rc1`, does not count.

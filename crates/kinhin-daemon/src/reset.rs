@@ -1,0 +1,294 @@
+//! Removes what kinhin keeps on this machine, for ever. `ResetEverything.swift`, without what this version does not make:
+//! Tart VMs, their images and the sandbox users of a Mac. The plan says so when there may be some.
+//!
+//! [`Reset::plan`] only reads. Whoever calls [`Reset::execute`] has shown the user that plan and asked twice.
+
+mod plan;
+
+use std::ffi::{OsStr, OsString};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use kinhin_core::os::{FileKind, Os};
+use kinhin_core::paths::{Platform, prepare_support_directories};
+use kinhin_core::{credentials, executable};
+use kinhin_domain::{CategorizedError, ErrorCategory};
+use kinhin_schema::rpc::RpcMethod;
+use tokio::task::{JoinError, spawn_blocking};
+use tokio_util::sync::CancellationToken;
+
+pub use plan::{ResetPlan, ResetScope};
+
+use crate::{Client, Error, InstalledDaemon, ServiceError, SetupError, Workshop};
+
+/// Why nothing was reset, or not all of it.
+#[derive(Debug, thiserror::Error)]
+pub enum ResetError {
+    /// This version never makes any, and does not know how to remove them.
+    #[error("only a Mac has sandbox users, and this version cannot remove them: use `kinhin reset --scope sandbox`")]
+    NoSandbox,
+    /// Emptying it would remove much more than kinhin's files.
+    #[error(
+        "{} is not a folder of its own, so it is not emptied: it is the home folder or holds it. Check KINHIN_SUPPORT_DIR",
+        .0.display()
+    )]
+    NotOurFolder(PathBuf),
+    /// The daemon is still installed. It would make everything again.
+    #[error(transparent)]
+    Service(#[from] ServiceError),
+    /// The work broke down.
+    #[error("the reset broke down: {0}")]
+    Broken(#[source] JoinError),
+}
+
+impl CategorizedError for ResetError {
+    fn category(&self) -> ErrorCategory {
+        match self {
+            Self::Service(error) => error.category(),
+            Self::NoSandbox | Self::NotOurFolder(_) | Self::Broken(_) => ErrorCategory::Other,
+        }
+    }
+}
+
+/// What a reset did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResetReport {
+    /// One line for each step that is done.
+    pub completed: Vec<String>,
+    /// What is still there, one line each. A reset is only complete without any.
+    pub left_behind: Vec<String>,
+}
+
+/// What a reset works with.
+pub struct Reset {
+    /// Knows where the files and the tokens are.
+    pub workshop: Workshop,
+    /// Reaches the daemon.
+    pub daemon: Client,
+    /// The daemon as a service, on a system that has them.
+    pub service: Option<InstalledDaemon>,
+    /// The system.
+    pub platform: Platform,
+    /// The value of `PATH`, where `tart` may be.
+    pub path: Option<OsString>,
+    /// Where the homes of the sandbox users of a Mac are.
+    pub sandbox_homes: PathBuf,
+}
+
+impl Reset {
+    /// What a reset of `scope` would remove.
+    ///
+    /// # Errors
+    /// [`ResetError`] when this version cannot do it here.
+    pub async fn plan(&self, scope: ResetScope) -> Result<ResetPlan, ResetError> {
+        if scope == ResetScope::Sandbox {
+            return Err(ResetError::NoSandbox);
+        }
+        if scope == ResetScope::Daemon && self.service.is_none() {
+            return Err(ServiceError::NoServiceOnWindows.into());
+        }
+        let paths = &self.workshop.paths;
+        let mut plan = ResetPlan::new(scope, self.platform, paths.support().to_owned());
+        plan.is_daemon_alive = self.daemon.is_alive().await;
+        if scope.includes_daemon() {
+            plan.service = self.service.as_ref().map(InstalledDaemon::name);
+            let is_service = self.service.as_ref().is_some_and(InstalledDaemon::is_installed);
+            if plan.is_daemon_alive && !is_service {
+                let text = "the daemon that runs is no service, so it goes on without its files until you end it";
+                plan.problems.push(text.to_owned());
+            }
+        }
+        let (workshop, path, sandbox) = (self.workshop.clone(), self.path.clone(), self.sandbox_homes.clone());
+        let look = spawn_blocking(move || {
+            if scope.includes_config() {
+                look_at_files(&workshop, &mut plan)?;
+            }
+            if scope == ResetScope::All && plan.platform == Platform::MacOs {
+                look_at_virtual_machines(&workshop, path.as_deref(), &sandbox, &mut plan);
+            }
+            Ok(plan)
+        });
+        look.await.map_err(ResetError::Broken).and_then(|plan| plan)
+    }
+
+    /// Removes what `plan` says. What cannot be removed does not end the reset, and is in the report.
+    ///
+    /// # Errors
+    /// [`ResetError::Service`] when the daemon could not be removed: it would make again what is deleted after it.
+    pub async fn execute(&self, plan: ResetPlan) -> Result<ResetReport, ResetError> {
+        let mut report = ResetReport {
+            left_behind: plan.problems.clone(),
+            ..ResetReport::default()
+        };
+        // First the fleet, so that its instances go and nobody writes any state.
+        if plan.scope.includes_daemon() && plan.is_daemon_alive {
+            self.stop_fleet(&mut report).await;
+        }
+        if plan.scope.includes_daemon()
+            && let Some(service) = &self.service
+        {
+            service.uninstall(&CancellationToken::new()).await?;
+            report.completed.push(format!("removed the daemon {}", service.name()));
+        }
+        let workshop = self.workshop.clone();
+        let wipe = spawn_blocking(move || {
+            if plan.scope.includes_config() {
+                wipe(&workshop, &plan, &mut report);
+            }
+            let (scope, count) = (plan.scope.as_str(), report.left_behind.len());
+            let text = format!("kinhin was reset (scope: {scope}), and {count} item(s) were left behind");
+            workshop.log.info("reset", &text);
+            report
+        });
+        wipe.await.map_err(ResetError::Broken)
+    }
+
+    async fn stop_fleet(&self, report: &mut ResetReport) {
+        match self.daemon.command(RpcMethod::Stop, None).await {
+            Ok(_) => report.completed.push("stopped the fleet".to_owned()),
+            // One without a fleet has nothing to stop.
+            Err(Error::Rejected(why)) => {
+                let text = format!("the daemon refused to stop: {why}");
+                self.workshop.log.warn("reset", &text);
+            }
+            Err(error) => {
+                let text = format!("could not stop the fleet ({error}); its instances may still be there");
+                report.left_behind.push(text);
+            }
+        }
+    }
+}
+
+/// The config, the tokens and the folder.
+fn look_at_files(workshop: &Workshop, plan: &mut ResetPlan) -> Result<(), ResetError> {
+    let (os, paths) = (&*workshop.os, &workshop.paths);
+    if !is_own_folder(paths.support(), &workshop.home) {
+        return Err(ResetError::NotOurFolder(paths.support().to_owned()));
+    }
+    let files = [paths.config(), paths.config_backup()].into_iter();
+    plan.config_files = files.filter(|file| os.symlink_metadata(file).is_ok()).collect();
+    if plan.scope == ResetScope::All {
+        plan.cache_bytes = size(os, &paths.default_toolchain_cache());
+    }
+    let tokens = credentials::open(workshop.credentials.clone()).and_then(|store| store.list());
+    match tokens {
+        Ok(tokens) => plan.tokens = tokens,
+        Err(error) => {
+            let place = workshop.credentials.place();
+            let text =
+                format!("could not read {place} ({error}); stored tokens were not listed and may not be removed");
+            plan.token_problem = Some(text);
+        }
+    }
+    Ok(())
+}
+
+/// What a Mac may have that only the Swift command removes.
+fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, sandbox: &Path, plan: &mut ResetPlan) {
+    let configured = match workshop.config() {
+        Ok(config) => config.guest.tart_path,
+        Err(SetupError::NoConfig(_)) => None,
+        Err(error) => {
+            plan.config_error = Some(workshop.without_secrets(&error.to_string(), None));
+            None
+        }
+    };
+    let configured = configured.as_deref().map(Path::new);
+    if configured.is_some() || executable::find(&*workshop.os, "tart", None, path, &[]).is_some() {
+        let text = "this version cannot remove Tart VMs and images; they stay (`kinhin cleanup --yes` removes them)";
+        plan.problems.push(text.to_owned());
+    }
+    if workshop.os.metadata(sandbox).is_ok() {
+        let text = "this version cannot remove the kinhin sandbox users; they stay (`kinhin reset --scope sandbox` \
+                    removes them)";
+        plan.problems.push(text.to_owned());
+    }
+}
+
+/// Whether `folder` can be emptied: it must not hold the user's home, as a wrong `KINHIN_SUPPORT_DIR` might. Not in Swift.
+fn is_own_folder(folder: &Path, home: &Path) -> bool {
+    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let folder = real(folder);
+    folder.parent().is_some() && !real(home).starts_with(folder)
+}
+
+/// The bytes in `folder`; nothing when it is empty or not there. What cannot be read does not count.
+fn size(os: &dyn Os, folder: &Path) -> Option<u64> {
+    let mut bytes = 0;
+    let mut folders = vec![folder.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for name in os.read_dir(&folder).unwrap_or_default() {
+            let path = folder.join(name);
+            match os.symlink_metadata(&path) {
+                Ok(found) if found.kind == FileKind::Directory => folders.push(path),
+                Ok(found) => bytes += found.size,
+                Err(_) => {}
+            }
+        }
+    }
+    (bytes > 0).then_some(bytes)
+}
+
+/// Removes the files, and the tokens after them.
+fn wipe(workshop: &Workshop, plan: &ResetPlan, report: &mut ResetReport) {
+    let (os, paths) = (&*workshop.os, &workshop.paths);
+    let before = report.left_behind.len();
+    let mut delete = |path: &Path| {
+        if let Err(error) = remove(os, path) {
+            let name = path.file_name().unwrap_or_default().display();
+            report.left_behind.push(format!("could not delete {name}: {error}"));
+        }
+    };
+    plan.config_files.iter().for_each(|file| delete(file));
+    let support = paths.support();
+    let done = if plan.scope == ResetScope::All {
+        match os.read_dir(support) {
+            Ok(names) => names.iter().for_each(|name| delete(&support.join(name))),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => report.left_behind.push(format!(
+                "could not list {} ({error}); nothing in it was removed",
+                support.display()
+            )),
+        }
+        format!("emptied {}", support.display())
+    } else {
+        delete(&paths.logs());
+        delete(&paths.state());
+        "removed config, logs and state".to_owned()
+    };
+    if report.left_behind.len() == before {
+        report.completed.push(done);
+    }
+    // Without its folder there is nothing to prepare, and doing it could bring back that of an older version.
+    if os.metadata(support).is_ok() {
+        for warning in prepare_support_directories(os, paths).warnings {
+            workshop.log.warn("reset", &warning.to_string());
+        }
+    }
+    wipe_tokens(workshop, plan, report);
+}
+
+/// They go last: when the files are gone, a token that is left is the only way back in, and must not go unnoticed.
+fn wipe_tokens(workshop: &Workshop, plan: &ResetPlan, report: &mut ResetReport) {
+    let wiped = credentials::open(workshop.credentials.clone()).and_then(|store| store.delete_all());
+    match wiped {
+        // The file with the tokens may have gone with the folder.
+        Ok(removed) => report.completed.push(plan.tokens_gone(removed.len())),
+        Err(error) => report.left_behind.push(format!(
+            "the tokens in {} could not be removed ({error}); remove them with `kinhin auth clear`",
+            workshop.credentials.place()
+        )),
+    }
+}
+
+/// Removes `path`, whatever it is. A link goes, and what it leads to stays. One that is gone is fine.
+fn remove(os: &dyn Os, path: &Path) -> std::io::Result<()> {
+    let removed = os.symlink_metadata(path).and_then(|found| match found.kind {
+        FileKind::Directory => os.remove_dir_all(path),
+        FileKind::Regular | FileKind::Symlink | FileKind::Other => os.remove_file(path),
+    });
+    match removed {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        removed => removed,
+    }
+}

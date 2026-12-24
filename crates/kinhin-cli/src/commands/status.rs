@@ -102,7 +102,7 @@ fn warn_about_config(machine: Machine, output: &mut Output) -> Result<(), Failur
     Ok(())
 }
 
-fn timestamp(time: SystemTime) -> Result<Timestamp, Failure> {
+pub(super) fn timestamp(time: SystemTime) -> Result<Timestamp, Failure> {
     let seconds = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     Timestamp::from_unix_seconds(seconds.as_secs_f64())
         .map_err(|error| Failure::new(format!("the clock of this machine is wrong: {error}"), NEEDS_ATTENTION))

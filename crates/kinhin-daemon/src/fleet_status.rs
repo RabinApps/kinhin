@@ -1,11 +1,9 @@
 //! The engine's status as `status` answers it. `FleetEngine.status` and `Daemon.answerWithoutEngine`.
-//!
-//! What this engine does not do is left out, as an older daemon would: the CPU and memory in use.
 
 use std::collections::BTreeMap;
 
-use kinhin_domain::Timestamp;
-use kinhin_fleet::{Alert, AttachedForge, FleetStatus, QueuedJob};
+use kinhin_domain::{ResourceUsage, Timestamp};
+use kinhin_fleet::{Alert, AttachedForge, FleetStatus, QueuedJob, Usage};
 use kinhin_plan::cadence::Slowdown;
 use kinhin_schema::rpc;
 
@@ -56,6 +54,38 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
     }
 }
 
+/// Adds the CPU and memory in use, as far as they were measured.
+pub(crate) fn add_usage(status: &mut rpc::FleetStatus, usage: &Usage) {
+    status.host = usage.host.map(|host| rpc::HostUsage {
+        cpu_percent: host.cpu_percent,
+        memory_total_gb: host.memory_total_gb,
+        memory_used_gb: host.memory_used_gb,
+    });
+    for record in &mut status.records {
+        record.usage = usage.by_instance.get(&record.id).copied().map(resource_usage);
+    }
+}
+
+fn resource_usage(usage: ResourceUsage) -> rpc::ResourceUsage {
+    rpc::ResourceUsage {
+        cpu_percent: usage.cpu_percent,
+        disk_used_gb: usage.disk_used_gb,
+        memory_limit_mb: usage.memory_limit_mb,
+        memory_used_mb: usage.memory_used_mb,
+    }
+}
+
+/// Adds what is wrong with the config file since the fleet of `status` was made from it. An alert of the fleet itself
+/// stays the newest one, which is `lastError`.
+pub(crate) fn add_file_problem(status: &mut rpc::FleetStatus, problem: String) {
+    status.last_error.get_or_insert_with(|| problem.clone());
+    let alert = rpc::FleetStatusAlert {
+        message: problem,
+        source: "config".to_owned(),
+    };
+    status.alerts.get_or_insert_default().insert(0, alert);
+}
+
 /// The status of a daemon that has no fleet, because of `reason`. The alert tells it from a fleet the user stopped.
 pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
     rpc::FleetStatus {
@@ -94,7 +124,7 @@ pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
     }
 }
 
-fn number(count: usize) -> i64 {
+pub(crate) fn number(count: usize) -> i64 {
     i64::try_from(count).unwrap_or(i64::MAX)
 }
 
@@ -143,12 +173,6 @@ fn record(record: kinhin_domain::VmRecord) -> rpc::VmRecord {
         runner: job.runner,
         started_at: job.started_at,
     };
-    let usage = |usage: kinhin_domain::ResourceUsage| rpc::ResourceUsage {
-        cpu_percent: usage.cpu_percent,
-        disk_used_gb: usage.disk_used_gb,
-        memory_limit_mb: usage.memory_limit_mb,
-        memory_used_mb: usage.memory_used_mb,
-    };
     rpc::VmRecord {
         awaiting_job: record.awaiting_job,
         cpus: record.cpus,
@@ -178,7 +202,7 @@ fn record(record: kinhin_domain::VmRecord) -> rpc::VmRecord {
         softnet: record.softnet,
         unattributed_reason: record.unattributed_reason,
         updated_at: record.updated_at,
-        usage: record.usage.map(usage),
+        usage: record.usage.map(resource_usage),
     }
 }
 

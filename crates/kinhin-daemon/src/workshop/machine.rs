@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::Docker;
@@ -13,6 +14,7 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime};
+use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_runtimes::{
@@ -21,6 +23,9 @@ use kinhin_runtimes::{
 };
 
 use super::{DockerFindings, Outside};
+
+/// How long a message to a webhook that did not arrive waits before it is sent again.
+const ALERT_RETRY: Duration = Duration::from_secs(1);
 
 /// The machine this process runs on: its Docker, and the forges over HTTP.
 pub struct ThisMachine {
@@ -128,6 +133,11 @@ impl Outside for ThisMachine {
         };
         let connector = HttpConnector::new(services, tokens);
         connector.map(|connector| -> Arc<dyn ForgeConnector> { Arc::new(connector) })
+    }
+
+    fn alerts(&self, read_token: Arc<ReadToken>, item: &'static str) -> Result<Arc<dyn Delivery>, alerts::Error> {
+        let delivery = HttpDelivery::new(read_token, item, ALERT_RETRY);
+        delivery.map(|delivery| -> Arc<dyn Delivery> { Arc::new(delivery) })
     }
 }
 

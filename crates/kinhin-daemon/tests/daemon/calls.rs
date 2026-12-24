@@ -1,6 +1,7 @@
 //! What each call does: `DaemonHandlerTests` and `docs/rpc-protocol.md`.
 
 use kinhin_daemon::{Client, Error};
+use kinhin_domain::{InstanceNaming, ResourceUsage};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest, PipelineLogRequest, QueuedJobRequest,
@@ -241,11 +242,35 @@ async fn a_github_token_is_for_the_first_account_of_github() {
     daemon.end().await.unwrap();
 }
 
+/// `UsageSamplerTests.testStatusWithoutUsageSkipsSampling`
 #[tokio::test]
-async fn a_status_can_be_asked_for_with_usage() {
+async fn the_status_has_the_cpu_and_memory_in_use_if_asked_to() {
     let world = World::new();
+    world.wait_for_jobs(1);
     let daemon = world.start().await;
-    // Nothing measures it yet, so it is left out as when the machine cannot.
-    assert_eq!(daemon.client.status(true).await.unwrap().host, None);
+    let status = daemon
+        .until_status("an instance", |status| !status.records.is_empty())
+        .await;
+    assert_eq!((status.host, status.records[0].usage.clone()), (None, None));
+    let control = world.outside.runtime.control();
+    assert_eq!(control.count(RuntimeOperation::Usage), 0);
+
+    let name = &status.records[0].id;
+    let id = InstanceNaming::default().existing_instance_id(name).unwrap();
+    let usage = ResourceUsage {
+        cpu_percent: Some(7.5),
+        memory_used_mb: Some(512),
+        memory_limit_mb: Some(4_096),
+        disk_used_gb: None,
+    };
+    world.outside.runtime.set_usage(&id, usage);
+    let status = daemon.client.status(true).await.unwrap();
+    // This machine is measured.
+    let host = status.host.unwrap();
+    assert!(host.memory_used_gb > 0.0 && host.memory_used_gb <= host.memory_total_gb);
+    let record = status.records.iter().find(|record| record.id == *name).unwrap();
+    let found = record.usage.as_ref().unwrap();
+    assert_eq!((found.cpu_percent, found.memory_used_mb), (Some(7.5), Some(512)));
+    assert_eq!((found.memory_limit_mb, found.disk_used_gb), (Some(4_096), None));
     daemon.end().await.unwrap();
 }

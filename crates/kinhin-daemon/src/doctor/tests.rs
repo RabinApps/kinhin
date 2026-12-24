@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use kinhin_config::{Facts, Machine, load};
 use kinhin_domain::{HostFacts, InstanceNaming, LinuxPlatform, OsVersion, RuntimeHealth};
 use kinhin_runtimes::DockerVersions;
-use kinhin_schema::rpc::DoctorReplyCapacity;
+use kinhin_schema::rpc::{DoctorReplyCapacity, SetupProblem};
 
 use super::*;
 use crate::ImageFound;
@@ -43,8 +43,10 @@ fn config(more: &str) -> Config {
 fn tokens(state: TokenState) -> TokenFindings {
     TokenFindings {
         place: "the token file",
+        item: "stored item",
         accounts: BTreeMap::from([("gitea".to_owned(), state)]),
         forges: BTreeMap::new(),
+        alerts: BTreeMap::new(),
     }
 }
 
@@ -108,6 +110,42 @@ fn a_machine_with_everything_is_ready() {
         (16, 64, 500)
     );
     assert_eq!((reply.disk_pressure, reply.token_checks), (None, None));
+    assert_eq!((reply.alerts, reply.setup_problem), (None, None));
+}
+
+/// Of a fleet on a Mac the config's labels name the VM. Elsewhere nothing registers with those.
+#[test]
+fn the_labels_are_those_of_the_runners() {
+    let labels = |os| {
+        let more = format!("{DOCKER}\nlabels: [kinhin, macos, arm64]");
+        let reply = report(Exam {
+            os,
+            config: ConfigFound::Good(Box::new(config_with(os, ACCOUNT, &more))),
+            ..healthy()
+        });
+        row(&reply, "config").1.rsplit_once(": ").unwrap().1.to_owned()
+    };
+    assert_eq!(labels(HostOs::MacOs), "kinhin,macos,arm64");
+    for os in [HostOs::Linux, HostOs::Windows] {
+        let labels = labels(os);
+        let labels: Vec<_> = labels.split(',').collect();
+        assert!(labels.contains(&"kinhin"), "{labels:?}");
+        assert!(!labels.contains(&"macos") && !labels.contains(&"arm64"), "{labels:?}");
+    }
+}
+
+/// `DoctorReportTests`: a webhook that can tell nobody is in the way.
+#[test]
+fn a_webhook_without_its_token_is_not_ready() {
+    let hook = "alerts: {enabled: true, webhooks: [{name: ops, url: 'https://hooks.example.com/x', \
+                headers_keychain: ops}]}";
+    for (state, ready) in [(TokenState::Stored, true), (TokenState::Missing, false)] {
+        let mut exam = healthy();
+        exam.config = ConfigFound::Good(Box::new(config(hook)));
+        exam.tokens.alerts = BTreeMap::from([("ops".to_owned(), state)]);
+        let reply = report(exam);
+        assert_eq!((reply.ready, reply.alerts.unwrap().ok), (ready, ready));
+    }
 }
 
 /// What nobody looked at is named, so that a client cannot take it for good.
@@ -153,10 +191,14 @@ fn without_a_config_nothing_else_is_asked_of_it() {
     ] {
         let reply = report(Exam {
             config,
-            no_fleet: Some("no config".to_owned()),
+            no_fleet: Some(Gap {
+                problem: SetupProblem::ConfigMissing,
+                reason: "no config".to_owned(),
+            }),
             ..healthy()
         });
         assert!(!reply.ready && !reply.auth.all_good);
+        assert_eq!(reply.setup_problem, Some(SetupProblem::ConfigMissing));
         assert_eq!(row(&reply, "config"), (false, detail, Some(action)));
         assert_eq!(row(&reply, "daemon"), (false, "no config", None));
         assert_eq!(reply.checks.len(), 3);

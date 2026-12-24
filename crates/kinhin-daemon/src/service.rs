@@ -12,14 +12,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use async_trait::async_trait;
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, Redactor, Secret};
+use kinhin_features::alerts::Situation;
 use kinhin_fleet::Engine;
 use kinhin_schema::SecretText;
-use kinhin_schema::rpc::{self, RpcMethod};
+use kinhin_schema::rpc::{self, EtaRebuildReply, RpcMethod, SetupProblem};
+use tokio::task::spawn_blocking;
 
+use crate::alerting::situation;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
-use crate::workshop::Built;
-use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, fleet_status, healing};
+use crate::workshop::{Built, Gap};
+use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing};
 
 /// The methods of features that are not ported.
 const NOT_PORTED: &[RpcMethod] = &[
@@ -38,12 +41,30 @@ pub(crate) struct Service {
     fleet: Mutex<Fleet>,
     /// How to start the first engine: what a restart handed over. It waits as long as there is none. A leaf lock too.
     handoff: Mutex<Option<Handoff>>,
+    /// A leaf lock too.
+    file: Mutex<FileNotes>,
+}
+
+/// What is known about the config file while the fleet runs with an older one.
+#[derive(Default)]
+struct FileNotes {
+    /// The last look at it, so that it is only read as a config when it changed.
+    checked: Option<FileNote>,
+    /// Why the last `reload_config` did not use it. That can be more than the file shows, such as a refused token.
+    refused: Option<FileNote>,
+}
+
+#[derive(Clone)]
+struct FileNote {
+    /// Of the file that this is about.
+    revision: String,
+    problem: Option<String>,
 }
 
 #[derive(Clone)]
 enum Fleet {
     /// Setup mode, and what is in the way.
-    Missing(String),
+    Missing(Gap),
     Present(Arc<Built>),
 }
 
@@ -62,8 +83,12 @@ impl Service {
         Self {
             workshop,
             version,
-            fleet: Mutex::new(Fleet::Missing("the daemon is starting".to_owned())),
+            fleet: Mutex::new(Fleet::Missing(Gap {
+                problem: SetupProblem::Other,
+                reason: "the daemon is starting".to_owned(),
+            })),
             handoff: Mutex::new(handoff),
+            file: Mutex::default(),
         }
     }
 
@@ -97,14 +122,14 @@ impl Service {
     fn engine(&self) -> Result<Arc<Engine>, Refusal> {
         match self.fleet() {
             Fleet::Present(built) => Ok(Arc::clone(&built.engine)),
-            Fleet::Missing(reason) => Err(Refusal::new(format!("the daemon has no fleet yet: {reason}"))),
+            Fleet::Missing(Gap { reason, .. }) => Err(Refusal::new(format!("the daemon has no fleet yet: {reason}"))),
         }
     }
 
     /// Makes the first engine. On failure the reason is in the status from then on.
     async fn set_up(&self, launch: Launch) -> Result<(), SetupError> {
         let built = self.workshop.engine().await;
-        let built = built.inspect_err(|error| *self.lock() = Fleet::Missing(error.to_string()))?;
+        let built = built.inspect_err(|error| *self.lock() = Fleet::Missing(Gap::from(error)))?;
         let engine = Arc::clone(&built.engine);
         let autostart = built.config.fleet.autostart;
         let accounts: Vec<_> = built.config.accounts.iter().map(|it| it.name.to_string()).collect();
@@ -177,10 +202,59 @@ impl Service {
         Ok(answer)
     }
 
-    fn status(&self) -> Result<Answer, Refusal> {
+    /// The fleet for the webhooks, if there is one.
+    pub(crate) fn situation(&self) -> Option<Situation> {
+        match self.fleet() {
+            Fleet::Present(built) => Some(situation(&built)),
+            Fleet::Missing(_) => None,
+        }
+    }
+
+    fn notes(&self) -> MutexGuard<'_, FileNotes> {
+        self.file.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Why the config file as it is now is not the one the fleet uses, if something is wrong with it. Swift's status does
+    /// not say it. A file that is good but was not loaded yet is no problem.
+    async fn file_problem(&self) -> Option<String> {
+        let (workshop, checked) = (self.workshop.clone(), self.notes().checked.clone());
+        let look = spawn_blocking(move || {
+            let revision = workshop.config_revision();
+            let known = checked.filter(|note| note.revision == revision);
+            known.unwrap_or_else(|| FileNote {
+                problem: workshop.file_problem(),
+                revision,
+            })
+        });
+        // Whoever asks for the status gets one, also when this breaks down.
+        let note = look.await.ok()?;
+        let mut notes = self.notes();
+        let refused = notes
+            .refused
+            .clone()
+            .filter(|refused| refused.revision == note.revision);
+        notes.checked = Some(note.clone());
+        drop(notes);
+        let problem = refused.unwrap_or(note).problem?;
+        let text = format!("config.yaml is not in use: {problem} — the fleet goes on with the config it had");
+        Some(self.workshop.without_secrets(&text, None))
+    }
+
+    async fn status(&self, include_usage: bool) -> Result<Answer, Refusal> {
         let status: rpc::FleetStatus = match self.fleet() {
-            Fleet::Present(built) => fleet_status::on_the_wire(built.engine.status(), built.config.runtimes.is_some()),
-            Fleet::Missing(reason) => {
+            Fleet::Present(built) => {
+                let problem = self.file_problem().await;
+                let is_partitioned = built.config.runtimes.is_some();
+                let mut status = fleet_status::on_the_wire(built.engine.status(), is_partitioned);
+                if let Some(problem) = problem {
+                    fleet_status::add_file_problem(&mut status, problem);
+                }
+                if include_usage {
+                    fleet_status::add_usage(&mut status, &built.engine.usage().await);
+                }
+                status
+            }
+            Fleet::Missing(Gap { reason, .. }) => {
                 let reason = self.workshop.redactor.redact(&reason);
                 fleet_status::without_fleet(&reason, date(self.workshop.clock.wall())?)
             }
@@ -197,7 +271,7 @@ impl Handler for Service {
 
     async fn handle(&self, call: Call) -> Result<Answer, Refusal> {
         match call {
-            Call::Status { .. } => return self.status(),
+            Call::Status { include_usage } => return self.status(include_usage).await,
             Call::Start => return self.start().await,
             Call::ReloadConfig => self.reload().await?,
             Call::ReplaceAccountToken { account, token } => return self.replace_token(&account, &token).await,
@@ -230,6 +304,9 @@ impl Handler for Service {
             Call::HealingStatus => return Answer::with(&healing::on_the_wire(self.engine()?.healing())),
             Call::HealingApprove { id } => self.engine()?.approve_healing(&id).await?,
             Call::HealingDismiss { id } => self.engine()?.dismiss_healing(&id).await?,
+            Call::EtaStatus => return Answer::with(&eta::on_the_wire(self.engine()?.eta_status().await)),
+            Call::EtaClear => self.engine()?.eta_clear().await?,
+            Call::EtaRebuild => return self.rebuild_eta().await,
             Call::HostInfo => return self.host_info().await,
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,
@@ -242,6 +319,13 @@ impl Handler for Service {
 }
 
 impl Service {
+    async fn rebuild_eta(&self) -> Result<Answer, Refusal> {
+        let engine = self.engine()?;
+        let rebuilt = engine.eta_rebuild().await?;
+        let enabled = engine.records_jobs();
+        Answer::with(&EtaRebuildReply { enabled, rebuilt })
+    }
+
     fn if_present(&self, act: impl FnOnce(&Engine)) {
         if let Fleet::Present(built) = self.fleet() {
             act(&built.engine);
