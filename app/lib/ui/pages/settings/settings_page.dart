@@ -51,7 +51,7 @@ class SettingsPage extends StatelessWidget {
     ];
     final reporting = [
       fromDaemon(TelemetryCard(widthClass: widthClass, now: now)),
-      if (file != null)
+      if (file != null && !file.lacksSettings)
         fromDaemon(AlertsCard(file.config == null ? null : AlertSettings(file.config!), widthClass: widthClass)),
     ];
     final daemon = [

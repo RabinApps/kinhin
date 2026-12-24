@@ -133,8 +133,11 @@ final class FleetIntents {
       before = CapacityValues(config).flag(CapacitySwitch.autoResume);
       return [if (before != on) SetValue(CapacitySwitch.autoResume.path, on)];
     });
-    // The file does not load.
-    if (before == null) throw DaemonRefused(_config.value!.problem!);
+    if (before == null) {
+      // The file does not load, or the daemon cannot say what is in it.
+      final problem = _config.value!.problem;
+      throw problem == null ? const DaemonTooOld() : DaemonRefused(problem);
+    }
     return before != on;
   }
 

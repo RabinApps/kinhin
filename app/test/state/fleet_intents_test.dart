@@ -289,6 +289,12 @@ void main() {
       );
     });
 
+    test('a daemon that gives only the text of the file is too old', () async {
+      serve(DemoFleet.idle);
+      daemon.fleet.config.textOnly = true;
+      await expectLater(intents.setAutoResume(on: false), throwsA(isA<DaemonTooOld>()));
+    });
+
     test('a page that reads the file at the same time does no harm', () async {
       serve(DemoFleet.idle);
       final change = intents.setAutoResume(on: false);

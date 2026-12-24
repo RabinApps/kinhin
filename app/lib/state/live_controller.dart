@@ -41,6 +41,9 @@ abstract class LiveController<T extends Object> extends ChangeNotifier {
   /// Why the last look failed; null when it worked.
   RpcFailure? get failure => _failure;
 
+  /// Whether the daemon answers, but is too old to say all that the pages need. The rest of the answer still counts.
+  bool get answersInPart => false;
+
   /// The action under way, as the subclass named it.
   Object? get pending => _pending;
 

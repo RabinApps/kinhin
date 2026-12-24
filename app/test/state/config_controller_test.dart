@@ -28,9 +28,36 @@ void main() {
     ]);
     expect(config.value!.config!.maxRunners, 4);
 
-    expect(await config.validate('{'), isNotNull);
+    expect((await config.validate('{')).valid, isFalse);
     await config.replace(config.value!.revision, '{"max_runners": 1}');
     expect(config.value!.config!.maxRunners, 1);
     config.dispose();
+  });
+
+  test('a text with something hidden never becomes the file', () async {
+    final client = FakeConfigClient(FakeConnection())..masked = true;
+    final config = ConfigController(client);
+    addTearDown(config.dispose);
+    await config.refresh();
+    expect((config.value!.replaceable, config.answersInPart), (false, false));
+    await expectLater(config.replace(config.value!.revision, '{"max_runners": 1}'), throwsA(isA<DaemonTooOld>()));
+    expect(client.replacements, isEmpty);
+    // An edit names what it changes, so what is hidden stays.
+    await config.edit(const [
+      SetValue(['max_runners'], 4),
+    ]);
+    expect(config.value!.config!.maxRunners, 4);
+  });
+
+  test('a daemon that gives only the text answers in part', () async {
+    final client = FakeConfigClient(FakeConnection())..textOnly = true;
+    final config = ConfigController(client);
+    addTearDown(config.dispose);
+    expect(config.answersInPart, isFalse, reason: 'nothing is known yet');
+    await config.refresh();
+    expect((config.answersInPart, config.value!.replaceable, config.failure), (true, false, null));
+    client.problem = 'line 3';
+    await config.refresh();
+    expect((config.answersInPart, config.value!.replaceable), (false, false), reason: 'nobody could say more');
   });
 }

@@ -64,7 +64,7 @@ Future<Config> _configOf(FakeKinhinClient client) async => (await client.config.
 final class _OldDaemon implements RpcChannel {
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async =>
-      throw const DaemonRefused('unknown method');
+      throw RpcFailure.refused('undecodable request');
 }
 
 void main() {

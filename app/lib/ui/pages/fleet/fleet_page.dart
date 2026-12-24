@@ -118,7 +118,8 @@ class FleetPage extends StatelessWidget {
             onPressed: fleet.dismissDiskPressure,
           ),
         ),
-      if (configProblem != null) error(t.fleet.notes.configProblem(reason: configProblem)),
+      // Without a fleet the last error says it, and no earlier config is in use.
+      if (configProblem != null && !hasNoFleet(status)) error(t.fleet.notes.configProblem(reason: configProblem)),
       if (status?.lastError case final text?) error(text),
       if (daemon != null && app.differsFrom(daemon))
         AppBanner(

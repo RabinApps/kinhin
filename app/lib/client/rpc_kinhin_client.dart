@@ -11,6 +11,7 @@ import 'kinhin_client.dart';
 import 'not_in_daemon.dart';
 import 'pipelines_client.dart';
 import 'rpc_ask.dart';
+import 'rpc_config_client.dart';
 import 'rpc_diagnostics_client.dart';
 import 'rpc_pipelines_client.dart';
 import 'rpc_settings_client.dart';
@@ -30,7 +31,7 @@ final class RpcKinhinClient implements KinhinClient {
   HostClient get host => const NotInDaemon();
 
   @override
-  ConfigClient get config => const NotInDaemon();
+  ConfigClient get config => RpcConfigClient(_channel);
 
   @override
   JobsClient get jobs => const NotInDaemon();

@@ -322,3 +322,8 @@ Duration? _since(ReferenceDate? date, DateTime now) {
 }
 
 String? _nonEmpty(String? text) => text == null || text.isEmpty ? null : text;
+
+/// Whether the daemon runs without a fleet, because it could not load the settings or the tokens. Then the last error
+/// says why.
+bool hasNoFleet(FleetStatus? status) =>
+    status != null && !status.running && (status.alerts ?? const []).any((alert) => alert.source == 'startup');

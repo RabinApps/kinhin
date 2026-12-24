@@ -22,6 +22,15 @@ final class FakeConfigClient implements ConfigClient {
   /// While set, the file does not load, for this reason.
   String? problem;
 
+  /// Whether it is a daemon that gives the text of the file and not the settings, and cannot change it.
+  bool textOnly = false;
+
+  /// Whether something in the text is hidden.
+  bool masked = false;
+
+  /// Every text that was sent to become the file, for tests.
+  final List<String> replacements = [];
+
   /// Looks at a text or at edited settings as the daemon would: why they must not be saved, or null.
   String? Function(Map<String, Object?> settings) check = (_) => null;
 
@@ -38,8 +47,10 @@ final class FakeConfigClient implements ConfigClient {
       path: '/Users/me/.kinhin/config.yaml',
       text: const JsonEncoder.withIndent('  ').convert(_settings),
       revision: '$_revision',
-      config: problem == null ? Config.fromJson(_settings) : null,
+      config: problem == null && !textOnly ? Config.fromJson(_settings) : null,
       problem: problem,
+      masked: masked,
+      editable: !textOnly,
     );
   }
 
@@ -54,14 +65,23 @@ final class FakeConfigClient implements ConfigClient {
   }
 
   @override
-  Future<String?> validate(String text) async {
+  Future<ConfigValidation> validate(String text) async {
     connection.check();
-    return _problemOf(text);
+    final problem = _problemOf(text);
+    return ConfigValidation(
+      accounts: const [],
+      error: problem,
+      labels: const [],
+      path: '/Users/me/.kinhin/config.yaml',
+      runtimeRoutes: 0,
+      valid: problem == null,
+    );
   }
 
   @override
   Future<ConfigFile> replace(String revision, String text) async {
     connection.check();
+    replacements.add(text);
     if (_problemOf(text) case final problem?) throw DaemonRefused(problem);
     return _save(revision, jsonDecode(text) as Map<String, Object?>);
   }

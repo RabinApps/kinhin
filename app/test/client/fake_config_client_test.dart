@@ -82,10 +82,10 @@ void main() {
       ..check = (settings) => settings['max_runners'] == 0 ? 'max_runners must be at least 1' : null;
     final broken = await client.read();
     expect((broken.config, broken.problem), (null, 'config.yaml: line 3'));
-    expect(await client.validate('{'), startsWith('config.yaml: '));
-    expect(await client.validate('{"max_runners": 0}'), 'max_runners must be at least 1');
+    expect((await client.validate('{')).error, startsWith('config.yaml: '));
+    expect((await client.validate('{"max_runners": 0}')).error, 'max_runners must be at least 1');
     expect(client.replace(broken.revision, '{'), throwsA(isA<DaemonRefused>()));
-    expect(await client.validate('{"max_runners": 3}'), isNull);
+    expect((await client.validate('{"max_runners": 3}')).valid, isTrue);
     expect((await client.replace(broken.revision, '{"max_runners": 3}')).config!.maxRunners, 3);
   });
 }
