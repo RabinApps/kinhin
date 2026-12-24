@@ -73,14 +73,21 @@ jobs:
       - name: Checks, tests, coverage and a build
         # Under the job's limit: a step that hangs keeps its log only if the step is what times out.
         timeout-minutes: 35
+        env:
+          MSBUILDDISABLENODEREUSE: 1
         run: |
           if [[ "$RUNNER_OS" != Windows ]]; then
             exec bash scripts/app-check.sh --build
           fi
           # On Windows a program that the build leaves behind keeps the step's output open, and then the step never ends
-          # and its log is lost. So it writes to a file, which the step prints.
+          # and its log is lost. So it writes to a file, which the step prints, and what is left of the build is ended.
           log="$RUNNER_TEMP/app-check.log"
           status=0
-          timeout --kill-after=30 30m bash scripts/app-check.sh --build > "$log" 2>&1 < /dev/null || status=$?
+          timeout --kill-after=30 25m bash scripts/app-check.sh --build > "$log" 2>&1 < /dev/null || status=$?
           cat "$log"
+          echo "left running:"
+          for program in dart.exe dartvm.exe dartaotruntime.exe flutter_tester.exe MSBuild.exe cmake.exe cl.exe link.exe \
+            mspdbsrv.exe vctip.exe VBCSCompiler.exe; do
+            MSYS_NO_PATHCONV=1 taskkill /F /T /IM "$program" 2> /dev/null || true
+          done
           exit "$status"
