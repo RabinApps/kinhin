@@ -4,6 +4,7 @@ import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
+import 'package:kinhin_app/client/isolation_client.dart';
 import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
@@ -102,6 +103,9 @@ final class _Client implements KinhinClient {
 
   @override
   HostClient get host => _fleet.host;
+
+  @override
+  IsolationClient get isolation => _fleet.isolation;
 
   @override
   AccountsClient get accounts => _fleet.accounts;

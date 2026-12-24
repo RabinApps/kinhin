@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../client/tasks_client.dart';
 import '../models/task_draft.dart';
@@ -41,12 +42,13 @@ final class TaskFormController extends ChangeNotifier {
 
   Timer? _timer;
   int _version = 0;
+  int _lastLook = 0;
   int? _checkedVersion;
   bool _saving = false;
   bool _tried = false;
   bool _analyzing = false;
   bool _disposed = false;
-  TaskPreview? _preview;
+  TaskPreviewReply? _preview;
   RpcFailure? _saveFailure;
   RpcFailure? _analysisFailure;
   TaskAnalysis? _analysis;
@@ -56,7 +58,7 @@ final class TaskFormController extends ChangeNotifier {
   bool get isDisposed => _disposed;
 
   /// What the daemon thinks of the draft; null while it has not said so.
-  TaskPreview? get preview => _preview;
+  TaskPreviewReply? get preview => _preview;
 
   /// Whether it is being saved.
   bool get isSaving => _saving;
@@ -82,9 +84,13 @@ final class TaskFormController extends ChangeNotifier {
   /// What is wrong with the draft and should be said. Nobody hears of an empty field before trying to go on.
   Set<DraftProblem> get problems => _tried ? draft.problems : const {};
 
-  /// Why the daemon would not save the draft. It says nothing of a task that has no name or command yet.
+  /// Why the daemon would not save the draft. It is not said of a draft that the user has not finished.
   String? get refusal =>
-      draft.problems.any((it) => it == DraftProblem.noName || it == DraftProblem.noCommand) ? null : _preview?.problem;
+      draft.problems.any(
+        (it) => it == DraftProblem.noName || it == DraftProblem.noCommand || it == DraftProblem.noInterval,
+      )
+      ? null
+      : _preview?.problem;
 
   /// What the [field] of the [template] holds.
   String templateValue(TemplateField field) => _templateValues[field]!;
@@ -106,20 +112,26 @@ final class TaskFormController extends ChangeNotifier {
     edit(draft);
     _version++;
     _saveFailure = null;
-    _timer?.cancel();
+    _stopLooking();
     _timer = Timer(pause, () => unawaited(_look()));
     notifyListeners();
   }
 
+  /// Asks no more, and drops the answer that may be under way.
+  void _stopLooking() {
+    _timer?.cancel();
+    _lastLook++;
+  }
+
   Future<void> _look() async {
-    final version = _version;
-    TaskPreview? preview;
+    final look = ++_lastLook;
+    TaskPreviewReply? preview;
     try {
-      preview = await _client.preview(draft.task, replaces: draft.original?.name);
+      preview = await _client.preview(TaskPreviewRequest(task: draft.previewed, replaces: draft.original?.name));
     } on RpcFailure {
       // Saving asks again, and then says what is wrong.
     }
-    if (_disposed || version != _version) return;
+    if (_disposed || look != _lastLook) return;
     _preview = preview;
     notifyListeners();
   }
@@ -158,22 +170,40 @@ final class TaskFormController extends ChangeNotifier {
     );
   }
 
-  /// Saves the draft. True when the daemon took it.
+  /// Saves the draft. True when the daemon took it. A task that someone else changed since the form was opened is saved
+  /// only the second time, after the user was told ([ConfigChanged]).
   Future<bool> save() async {
     if (!_ready()) return false;
     _saving = true;
+    // Once it is saved, a new task would be told that its name is in use.
+    _stopLooking();
     notifyListeners();
     try {
-      await _client.save(draft.task, replaces: draft.original?.name, secretValues: draft.secretValues);
+      await _checkOriginal();
+      final values = draft.secretValues;
+      await _client.save(
+        TaskSaveRequest(task: draft.task, replaces: draft.original?.name, secretValues: values.isEmpty ? null : values),
+      );
       _forgetValues();
       return true;
     } on RpcFailure catch (failure) {
       _saveFailure = failure;
+      if (!_disposed) unawaited(_look());
       return false;
     } finally {
       _saving = false;
       _notify();
     }
+  }
+
+  /// Throws when the task in the file is no longer the one that the form was filled in with.
+  Future<void> _checkOriginal() async {
+    final original = draft.original;
+    if (original == null) return;
+    final now = (await _client.detail(original.name)).summary.task;
+    if (now.isSameAs(original)) return;
+    draft.rebase(now);
+    throw const ConfigChanged();
   }
 
   bool _ready() {
@@ -182,11 +212,14 @@ final class TaskFormController extends ChangeNotifier {
     _saveFailure = null;
     notifyListeners();
     // People put tokens in plain variables too.
-    [...draft.secretValues.values, for (final row in draft.envRows) row.value].forEach(_log?.hide ?? (_) {});
+    [
+      for (final it in draft.secretValues) it.secret,
+      for (final row in draft.envRows) row.value,
+    ].forEach(_log?.hide ?? (_) {});
     return draft.problems.isEmpty && !_templateValues.keys.any(isWrong);
   }
 
-  /// The daemon has the values now, so the app has no more use for them.
+  /// The app has no more use for the values: the daemon has them, or the form is closed.
   void _forgetValues() {
     for (final row in draft.secretRows) {
       row.value = '';
@@ -200,7 +233,8 @@ final class TaskFormController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _timer?.cancel();
+    _stopLooking();
+    _forgetValues();
     checker.dispose();
     super.dispose();
   }

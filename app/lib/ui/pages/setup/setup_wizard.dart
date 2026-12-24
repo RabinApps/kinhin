@@ -270,7 +270,7 @@ class _Foot extends StatelessWidget {
             child: Note(reasons.join('\n'), color: colors.warn),
           )
         // The review says then that jobs will wait.
-        : isLast && plan != null && !hasRefusedAccounts(context)
+        : isLast && plan != null && !hasRefusedAccounts(context, accounts)
         ? Note(t.setup.blockers.none, color: colors.ok)
         : null;
     final skip = isLast ? null : AppButton(t.setup.buttons.skip, onPressed: () => go(1));

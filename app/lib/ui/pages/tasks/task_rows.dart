@@ -135,7 +135,7 @@ class SecretRows extends StatelessWidget {
     final s = context.t.tasks.settings;
     final draft = form.draft;
     final onMac = draft.host.system == HostSystem.macos;
-    final stored = form.preview?.storedSecrets ?? const {};
+    final preview = form.preview;
     final item = onMac ? t.item : t.itemOther;
     return _Part(
       heading: FormHeading(t.secrets, help: onMac ? t.secretsHelp : t.secretsHelpOther),
@@ -178,9 +178,13 @@ class SecretRows extends StatelessWidget {
                   secret: true,
                   value: row.value,
                   // Whether there is a value already, as long as no new one is typed.
-                  help: row.name.trim().isEmpty || row.value.isNotEmpty || form.preview == null
+                  help: row.name.trim().isEmpty || row.value.isNotEmpty || preview == null
                       ? null
-                      : (stored.contains(draft.itemOf(row)) ? s.stored : s.missing),
+                      : preview.storedSecrets.contains(draft.itemOf(row))
+                      ? s.stored
+                      : preview.secretsProblem == null
+                      ? s.missing
+                      : context.t.tasks.check.unknown,
                   onChanged: (text) => form.change((_) => row.value = text),
                 ),
               ),
@@ -189,6 +193,7 @@ class SecretRows extends StatelessWidget {
                 ? AppCheckbox(t.secretEnv, value: row.env, onChanged: (env) => form.change((_) => row.env = env))
                 : null,
           ),
+        if (preview?.secretsProblem case final problem?) Note(problem, color: context.colors.warn),
         if (!draft.allowsEnvSecrets)
           FormHelp(switch (draft.mode) {
             _ when !onMac => t.secretEnvOther,

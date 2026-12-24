@@ -318,6 +318,7 @@
       "choose": "Choose a File or Folder…",
       "file": "Choose a File…",
       "folder": "Choose a Folder…",
+      "needsNewer": "Reading a file or folder needs a newer daemon. Fill in the task yourself.",
       "help": "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.",
       "helpOther": "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner sees no folder of this machine, so a script is copied into the task.",
       "reading": "Reading the source…",
@@ -328,6 +329,8 @@
       "noTools": "No tool was detected; the command below is a starting point."
     },
     "task": "Task",
+    "masked": "What looks like a credential is hidden here as [REDACTED]. What you leave as it is keeps its value.",
+    "cannotRunHere": "It can be saved, but not run on this machine: {reason}",
     "name": "Name",
     "command": "Command or script",
     "schedule": "Schedule",
@@ -391,7 +394,8 @@
       "noInterval": "Enter a number and a unit, such as 30m or 6h.",
       "envWithoutName": "Each environment variable needs a name.",
       "secretWithoutName": "Each secret needs a name.",
-      "noConsent": "Confirm that this task is not isolated."
+      "noConsent": "Confirm that this task is not isolated.",
+      "changed": "This task changed in config.yaml while the form was open. Save again to replace it with what is here, or cancel to keep it."
     }
   },
   "command": {

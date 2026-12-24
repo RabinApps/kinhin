@@ -1,9 +1,9 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
-import '../../../schema/sandbox_status.dart';
 import '../../../state/isolation_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
@@ -18,11 +18,17 @@ import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
 import 'isolation_text.dart';
 
-/// The switch for tasks that run in the sandbox as the user themselves. An administrator has to agree each time, so it
-/// shows what is so and not what was asked for.
+/// Whether tasks may run in the sandbox as the user themselves, with a switch when the daemon can change that. An
+/// administrator has to agree each time, so it shows what is so and not what was asked for.
 class OwnUserCard extends StatelessWidget {
   /// Creates the card.
-  const OwnUserCard({super.key, required this.widthClass});
+  const OwnUserCard({super.key, required this.isAllowed, required this.canChange, required this.widthClass});
+
+  /// Whether they may.
+  final bool isAllowed;
+
+  /// Whether the daemon can change it.
+  final bool canChange;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -30,6 +36,7 @@ class OwnUserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t.isolation.ownUser;
+    final jobs = context.t.isolation.jobs;
     final controller = context.watch<IsolationController>();
     return AppCard(
       widthClass: widthClass,
@@ -38,19 +45,21 @@ class OwnUserCard extends StatelessWidget {
         AppRow(
           title: t.allow,
           lines: [t.keys.withoutTicks],
-          trailing: AppSwitch(
-            label: t.allow,
-            value: controller.value!.ownUserAllowed,
-            onChanged: controller.canAct
-                ? (allowed) => runAction(
-                    context,
-                    () => controller.allowOwnUser(allowed: allowed),
-                    failureTitle: t.failed,
-                  ).ignore()
-                : null,
-          ),
+          trailing: canChange
+              ? AppSwitch(
+                  label: t.allow,
+                  value: isAllowed,
+                  onChanged: controller.canAct
+                      ? (allowed) => runAction(
+                          context,
+                          () => controller.allowOwnUser(allowed: allowed),
+                          failureTitle: t.failed,
+                        ).ignore()
+                      : null,
+                )
+              : AppBadge(isAllowed ? jobs.on : jobs.off),
         ),
-        Note(t.text.withoutTicks),
+        Note(canChange ? t.text.withoutTicks : t.fixed),
       ],
     );
   }
@@ -62,7 +71,7 @@ class SandboxUsersCard extends StatelessWidget {
   const SandboxUsersCard(this.users, {super.key, required this.widthClass});
 
   /// The users.
-  final SandboxUsers users;
+  final IsolationUsers users;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -126,7 +135,7 @@ class SandboxUsersNotice extends StatelessWidget {
   const SandboxUsersNotice(this.users, {super.key, required this.widthClass});
 
   /// The users.
-  final SandboxUsers users;
+  final IsolationUsers users;
 
   /// The window's class.
   final WidthClass widthClass;

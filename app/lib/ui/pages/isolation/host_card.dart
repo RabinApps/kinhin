@@ -41,6 +41,8 @@ class HostCard extends StatelessWidget {
             trailing: AppBadge(t.unisolated, color: colors.error),
           ),
         if (names.isEmpty) Note(onMac ? t.nothing : t.nothingMachine),
+        // A Mac keeps the tokens in the Keychain, away from what runs as the user.
+        if (names.isNotEmpty && !onMac) Note(context.t.runtimesPage.host.rights, color: colors.warn),
         ...switch (isolation) {
           HostRouteIsolation.asChosen => const <Widget>[],
           HostRouteIsolation.refused => [

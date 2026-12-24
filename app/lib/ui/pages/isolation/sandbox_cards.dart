@@ -1,7 +1,7 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/sandbox_status.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
@@ -26,8 +26,8 @@ class ProfileCard extends StatelessWidget {
     required this.onChosen,
   });
 
-  /// The profiles.
-  final List<SandboxProfile> profiles;
+  /// The profiles. There is at least one.
+  final List<IsolationProfile> profiles;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -116,10 +116,19 @@ class CacheCard extends StatelessWidget {
 /// The programs the sandbox is built with, and how to install what is missing.
 class EngineCard extends StatelessWidget {
   /// Creates the card.
-  const EngineCard(this.sandbox, {super.key, required this.widthClass, required this.onMac});
+  const EngineCard(
+    this.checks, {
+    super.key,
+    required this.installCommand,
+    required this.widthClass,
+    required this.onMac,
+  });
 
-  /// The sandbox.
-  final SandboxStatus sandbox;
+  /// The programs.
+  final List<IsolationEngineCheck> checks;
+
+  /// The command that installs what is missing; null when no command helps.
+  final String? installCommand;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -136,17 +145,20 @@ class EngineCard extends StatelessWidget {
       title: t.title,
       subtitle: t.subtitle,
       children: [
-        if (sandbox.engine.any((check) => !check.ok)) ...[
+        if (checks.any((check) => !check.ok)) ...[
           const SizedBox(height: 10),
           AppBanner(
-            t.missing,
+            installCommand == null ? t.notReady : t.missing,
             widthClass: widthClass,
             color: colors.warn,
-            action: CopyButton(sandbox.engineInstallCommand, label: t.copyCommand),
+            action: switch (installCommand) {
+              final command? => CopyButton(command, label: t.copyCommand),
+              null => null,
+            },
           ),
-          CodeBox(sandbox.engineInstallCommand),
+          if (installCommand case final command?) CodeBox(command),
         ],
-        for (final check in sandbox.engine)
+        for (final check in checks)
           AppRow(
             title: check.name,
             value: check.ok ? '${check.detail} ✓' : null,
@@ -159,16 +171,16 @@ class EngineCard extends StatelessWidget {
   }
 }
 
-/// That the daemon cannot say whether the sandbox is ready, so that nobody takes the silence for a yes.
+/// The parts of the sandbox that the daemon did not look at, so that nobody takes the silence for a yes.
 class UncheckedCard extends StatelessWidget {
-  /// Creates the card.
-  const UncheckedCard({super.key, required this.widthClass, required this.onMac});
+  /// Creates the card for [parts].
+  const UncheckedCard(this.parts, {super.key, required this.widthClass});
+
+  /// Their names.
+  final List<String> parts;
 
   /// The window's class.
   final WidthClass widthClass;
-
-  /// Whether the daemon runs on a Mac.
-  final bool onMac;
 
   @override
   Widget build(BuildContext context) {
@@ -177,10 +189,7 @@ class UncheckedCard extends StatelessWidget {
       widthClass: widthClass,
       title: context.t.settings.sandbox.title,
       children: [
-        for (final part in [
-          t.engine.title,
-          if (onMac) ...[t.ownUser.title, t.users.title],
-        ])
+        for (final part in parts)
           AppRow(
             title: part,
             trailing: AppBadge(t.users.notChecked, color: context.colors.warn),

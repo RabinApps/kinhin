@@ -15,10 +15,13 @@ import 'task_rows.dart';
 /// The file or folder that fills the form in, and what the daemon found there.
 class TaskSource extends StatelessWidget {
   /// Creates the part of [form].
-  const TaskSource(this.form, {super.key});
+  const TaskSource(this.form, {super.key, required this.enabled});
 
   /// The form.
   final TaskFormController form;
+
+  /// Whether the daemon can read one.
+  final bool enabled;
 
   Future<void> _choose(Future<String?> Function() dialog) async {
     final path = await dialog();
@@ -53,13 +56,19 @@ class TaskSource extends StatelessWidget {
                 MenuItemButton(onPressed: () => _choose(desktop.chooseFile), style: style, child: Text(t.file)),
                 MenuItemButton(onPressed: () => _choose(desktop.chooseFolder), style: style, child: Text(t.folder)),
               ],
-              builder: (context, menu, _) =>
-                  AppButton(t.choose, onPressed: form.isFree ? () => menu.isOpen ? menu.close() : menu.open() : null),
+              builder: (context, menu, _) => AppButton(
+                t.choose,
+                onPressed: enabled && form.isFree ? () => menu.isOpen ? menu.close() : menu.open() : null,
+              ),
             ),
             if (form.source case final source?) Text(source, style: text.bodySmall),
           ],
         ),
-        Note(form.draft.host.system == HostSystem.macos ? t.help : t.helpOther),
+        Note(switch (form.draft.host.system) {
+          _ when !enabled => t.needsNewer,
+          HostSystem.macos => t.help,
+          _ => t.helpOther,
+        }),
         if (form.isAnalyzing)
           Semantics(liveRegion: true, child: Note(t.reading))
         else if (form.analysisFailure case final failure?)

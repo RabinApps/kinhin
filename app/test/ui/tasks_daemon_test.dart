@@ -4,6 +4,7 @@ import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/state/task_form_controller.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -179,10 +180,85 @@ void main() {
       expect(find.text('unknown'), findsOneWidget, reason: 'nobody can say whether the secret is stored');
       expect(find.text('the token file cannot be read'), findsOneWidget);
       expect(find.text('Something here looked like a credential, so the daemon hides it.'), findsOneWidget);
-      expect(canPress(tester, 'Edit…'), isFalse, reason: 'it would save what is hidden');
+      expect(canPress(tester, 'Edit…'), isTrue, reason: 'the daemon keeps what it hid');
     });
   });
 
+  group('on a daemon that saves tasks and checks none', () {
+    late FakeKinhinClient client;
+    setUp(() => client = _limited()..tasks.work = {TaskWork.save});
+    const size = Size(1000, 2600);
+
+    testWidgets('the form says what is off, and why, and saves', (tester) async {
+      await openApp(tester, client, size: size);
+      await show(tester);
+      expect(find.text(_needsNewer), findsNothing);
+      expect(buttonNamed('Gallery…'), findsOneWidget);
+      await press(tester, buttonNamed('New Task…'));
+      expect(canPress(tester, 'Choose a File or Folder…'), isFalse);
+      expect(find.text('Reading a file or folder needs a newer daemon. Fill in the task yourself.'), findsOneWidget);
+      expect(find.text('Checking a task needs a newer daemon.'), findsOneWidget);
+      expect(tester.widget<AppButton>(buttonNamed('Check').last).onPressed, isNull);
+      // The first one is the task's own.
+      await tester.enterText(fieldNamed('Name').first, 'report');
+      await typeInto(tester, 'Command or script', 'make');
+      client.tasks.displace = (task) => 'no Docker here';
+      await tester.pump(TaskFormController.pause);
+      await tester.pumpAndSettle();
+      expect(find.text('It can be saved, but not run on this machine: no Docker here'), findsOneWidget);
+      await press(tester, buttonNamed('Add Task'));
+      expect(find.byType(AppSheet), findsNothing);
+      expect(client.tasks.saved.last.name, 'report');
+    });
+
+    testWidgets('something hidden stays hidden, and what nobody knows is not called missing', (tester) async {
+      await openApp(tester, client, size: size);
+      await show(tester, 'hidden');
+      await press(tester, buttonNamed('Edit…').first);
+      expect(find.textContaining('What looks like a credential is hidden here'), findsOneWidget);
+      final sheet = find.byType(AppSheet);
+      expect(find.descendant(of: sheet, matching: find.text('unknown')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('the token file cannot be read')), findsOneWidget);
+      await press(tester, find.byTooltip('Retries: more'));
+      await press(tester, buttonNamed('Save'));
+      expect(find.byType(AppSheet), findsNothing);
+      final saved = client.tasks.saved.last;
+      expect((saved.run, saved.retries), ('curl [REDACTED]', 1));
+
+      // The page has what was saved, so the next change starts from there.
+      await press(tester, buttonNamed('Edit…').first);
+      await press(tester, find.byTooltip('Retries: more'));
+      await press(tester, buttonNamed('Save'));
+      expect(client.tasks.saved.last.retries, 2);
+    });
+
+    testWidgets('someone else changed the task in the meantime', (tester) async {
+      await openApp(tester, client, size: size);
+      await show(tester, 'hidden');
+      await press(tester, buttonNamed('Edit…').first);
+      await client.tasks.save(
+        TaskSaveRequest(
+          task: taskWith(name: 'hidden', run: 'true'),
+          replaces: 'hidden',
+        ),
+      );
+      await press(tester, buttonNamed('Save'));
+      expect(find.textContaining('This task changed in config.yaml while the form was open.'), findsOneWidget);
+      await press(tester, buttonNamed('Cancel'));
+      expect(client.tasks.saved.last.run, 'true');
+    });
+  });
+
+  FakeKinhinClient saving() => _limited()
+    ..tasks.work = {TaskWork.save}
+    ..tasks.displace = (task) => 'this Linux host has no Tart VMs or Apple containers, so the task was not run';
+  Future<void> openSheet(WidgetTester tester, String? task, int button) async {
+    await show(tester, task);
+    await press(tester, find.byType(AppButton).at(button));
+  }
+
+  testLayout('New Task on a daemon that checks none', saving, open: (tester) => openSheet(tester, null, 0));
+  testLayout('Edit of a task with something hidden', saving, open: (tester) => openSheet(tester, 'hidden', 1));
   testLayout('Tasks of a daemon that cannot save', _limited, open: show);
   testLayout('a task that cannot run', _limited, open: (tester) => show(tester, 'walled'));
   testLayout('a task with something hidden', _limited, open: (tester) => show(tester, 'hidden'));

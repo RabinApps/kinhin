@@ -6,7 +6,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// The recordings of `tool/record_daemon.dart`: a daemon with a good config, one without any, one with a job at
-/// work (`live`), and so on.
+/// work (`live`), one that `strict` leaves without a runner, one with a route to the machine itself, and so on.
 const recordings = [
   'ready',
   'webhook',
@@ -17,6 +17,9 @@ const recordings = [
   'unsupported',
   'not_in_use',
   'live',
+  'strict',
+  'sandbox_ready',
+  'host_route',
 ];
 
 /// A daemon that gives the answers that a real one gave. It does not know the methods without a recording.

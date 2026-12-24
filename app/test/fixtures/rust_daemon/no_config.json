@@ -27,6 +27,7 @@
         "healing_status",
         "healing_approve",
         "healing_dismiss",
+        "telemetry_status",
         "config_edit",
         "config_get",
         "config_validate",
@@ -39,8 +40,17 @@
         "eta_status",
         "forge_probe",
         "host_info",
+        "isolation_status",
         "runtimes_status",
-        "setup_status"
+        "setup_status",
+        "task_cancel",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_preview",
+        "task_run",
+        "task_save",
+        "task_set_enabled"
       ],
       "pong": true,
       "protocol": 1,
@@ -152,9 +162,10 @@
           }
         ]
       },
+      "blockedTasks": [],
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 46 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -179,17 +190,14 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 47,
+        "freeDiskGB": 46,
         "logicalCores": 4,
         "memoryGB": 15
       },
       "notChecked": [
-        "hostRuntime",
         "imagePrune",
         "imageTotalGB",
         "install",
-        "sandbox",
-        "security",
         "storage",
         "toolchainCache"
       ],
@@ -198,7 +206,13 @@
     }
   },
   "telemetry_status": {
-    "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
+    "payload": {
+      "enabled": false,
+      "endpoints": {},
+      "exportFailures": 0,
+      "jobAttributes": [],
+      "signals": []
+    }
   },
   "healing_status": {
     "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one"
@@ -307,6 +321,86 @@
         }
       ],
       "place": "the environment"
+    }
+  },
+  "isolation_status": {
+    "payload": {
+      "engine": [
+        {
+          "detail": "22.24.0",
+          "minimum": "22.12",
+          "name": "node",
+          "ok": true
+        },
+        {
+          "detail": "14.1.0",
+          "name": "ripgrep",
+          "ok": true
+        },
+        {
+          "detail": "not installed",
+          "name": "srt",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "bubblewrap",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "socat",
+          "ok": false
+        }
+      ],
+      "engineInstallCommand": "sudo apt-get install -y bubblewrap socat ripgrep && sudo npm install -g @anthropic-ai/sandbox-runtime@0.0.83",
+      "gvisorInstalled": false,
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [],
+          "name": "generic",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        },
+        {
+          "hosts": [
+            "registry.npmjs.org"
+          ],
+          "name": "node",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        }
+      ],
+      "refusedAccounts": []
     }
   }
 }

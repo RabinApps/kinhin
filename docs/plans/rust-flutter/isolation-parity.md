@@ -142,7 +142,7 @@ make or follow their images: `kinhin image prepare --container` of Swift does.
 
 | Part | Swift | Rust and Flutter | On | Mac |
 |---|---|---|---|---|
-| Isolation page | `kinhin-app/UI/SwiftUI/Isolation` | `app/`: made, with a fake client only | all | no |
+| Isolation page | `kinhin-app/UI/SwiftUI/Isolation` | `app/`: made, with `isolation_status` | all | try |
 | `isolation_status` in RPC | In the app itself | Made, `daemon/service/isolation.rs` | all | no |
 | Own-user consent in RPC | In the app itself | Made, `allow_own_user_sandbox` | M | try |
 | `kinhin sandbox status` | M only, about the users | On all, about the task sandbox, and on M the users | all | no |

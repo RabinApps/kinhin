@@ -10,12 +10,19 @@ import '../settings_client.dart';
 import 'fake_config_client.dart';
 import 'fake_connection.dart';
 import 'fake_host_client.dart';
+import 'fake_isolation_client.dart';
 import 'fake_jobs_client.dart';
 
 /// The Settings page, in memory. A reset empties the settings of this fake and touches nothing else.
 final class FakeSettingsClient implements SettingsClient {
   /// Creates it on [connection], beside the other areas that a reset changes.
-  FakeSettingsClient(this.connection, {required this._config, required this._host, required FakeJobsClient jobs}) {
+  FakeSettingsClient(
+    this.connection, {
+    required this._config,
+    required this._host,
+    required this._isolation,
+    required FakeJobsClient jobs,
+  }) {
     jobs.onSucceeded.add((request) {
       if (request.kind == JobKind.reset) _reset(ResetScope.values.byName(request.arguments['scope']! as String));
     });
@@ -26,6 +33,7 @@ final class FakeSettingsClient implements SettingsClient {
 
   final FakeConfigClient _config;
   final FakeHostClient _host;
+  final FakeIsolationClient _isolation;
 
   /// While set, the CLI fails for this reason.
   String? cliProblem;
@@ -82,9 +90,6 @@ final class FakeSettingsClient implements SettingsClient {
 
   /// The command `kinhin`; null on a system where the app cannot link it.
   CommandLineTool? commandLine = const CommandLineTool(CommandLineState.installed, path: '/opt/homebrew/bin/kinhin');
-
-  /// The sandbox users of a Mac; null when nobody can look at them.
-  SandboxUsers? sandboxUsers = const SandboxUsers(SandboxUsersState.ready, installed: true);
 
   bool get _onMac => _host.system == HostSystem.macos;
 
@@ -165,7 +170,6 @@ final class FakeSettingsClient implements SettingsClient {
       mismatch: mismatch,
       logsFolder: '/Users/me/Library/Application Support/Kinhin/logs',
       commandLine: commandLine,
-      sandboxUsers: _onMac ? sandboxUsers : null,
     );
   }
 
@@ -227,12 +231,8 @@ final class FakeSettingsClient implements SettingsClient {
       _host.setupComplete = false;
       tokenAccounts.clear();
     }
-    if (scope == ResetScope.sandbox || scope == ResetScope.all) {
-      sandboxUsers = const SandboxUsers(
-        SandboxUsersState.notInstalled,
-        installed: false,
-        fix: 'sudo kinhin sandbox setup',
-      );
+    if (_onMac && (scope == ResetScope.sandbox || scope == ResetScope.all)) {
+      _isolation.users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
     }
     if (scope == ResetScope.daemon || scope == ResetScope.all) _removeDaemon();
   }

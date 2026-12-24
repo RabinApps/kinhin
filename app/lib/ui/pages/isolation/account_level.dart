@@ -21,11 +21,21 @@ List<AccountIsolation> refusedAccounts(BuildContext context, IsolationOverview o
   ...?context.select((IsolationController isolation) => isolation.value?.refusedAccounts),
 });
 
-/// Whether an account of `config.yaml` gets no runner.
-bool hasRefusedAccounts(BuildContext context) => switch (_overview(context)) {
-  final overview? => refusedAccounts(context, overview).isNotEmpty,
+/// Whether an account of `config.yaml` gets no runner, by all that is known and by what the daemon told [form].
+bool hasRefusedAccounts(BuildContext context, AccountsForm form) => switch (_overview(context)) {
+  final overview? => _refused(context, overview, form).isNotEmpty,
   null => false,
 };
+
+List<AccountIsolation> _refused(BuildContext context, IsolationOverview overview, AccountsForm form) {
+  final known = refusedAccounts(context, overview);
+  return [
+    for (final account in overview.accounts)
+      if (known.contains(account) ||
+          (form.strictRefusals.containsKey(account.name) && overview.needsStrict(account.name)))
+        account,
+  ];
+}
 
 /// The file as it is, before the setup is done too. Whether the machine has tart plays no part here.
 IsolationOverview? _overview(BuildContext context) =>
@@ -73,7 +83,7 @@ class LevelPicker extends StatelessWidget {
 /// That [account] gets no runner, and why when the file tells.
 class RefusalNote extends StatelessWidget {
   /// Creates the note.
-  const RefusalNote(this.overview, this.account, {super.key});
+  const RefusalNote(this.overview, this.account, {super.key, this.reason});
 
   /// The settings.
   final IsolationOverview overview;
@@ -81,11 +91,19 @@ class RefusalNote extends StatelessWidget {
   /// The account.
   final AccountIsolation account;
 
+  /// Why, in the daemon's words when it was asked about the server; null when it was not.
+  final String? reason;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t.isolation.accounts;
     final host = overview.refusedServers[account.name];
-    return Note([t.refused, if (host != null) t.unreachable(host: host)].join(' '), color: context.colors.warn);
+    final why =
+        reason ??
+        (host == null
+            ? context.select((IsolationController isolation) => isolation.value?.refusalOf(account.name))
+            : t.unreachable(host: host));
+    return Note([t.refused, ?why].join(' '), color: context.colors.warn);
   }
 }
 
@@ -110,9 +128,16 @@ class RefusedAccounts extends StatelessWidget {
     final overview = _overview(context);
     if (overview == null) return const SizedBox.shrink();
     final refused = [
-      for (final account in refusedAccounts(context, overview))
+      for (final account in _refused(context, overview, form))
         if (only == null || account.name == only) account,
     ];
+    final reasons = form.strictRefusals;
+    // Before the account is in the file there is no level to choose. The reason is worth knowing all the same.
+    if (reasons[only] case final reason? when overview.accounts.every((account) => account.name != only)) {
+      return overview.needsStrict(only!)
+          ? Note('${t.accounts.refused} $reason', color: context.colors.warn)
+          : const SizedBox.shrink();
+    }
     if (refused.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,7 +157,7 @@ class RefusedAccounts extends StatelessWidget {
                   : null,
             ),
           ),
-          RefusalNote(overview, account),
+          RefusalNote(overview, account, reason: reasons[account.name]),
         ],
         Note(t.accounts.trust.withoutTicks),
       ],

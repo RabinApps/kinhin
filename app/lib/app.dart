@@ -173,7 +173,12 @@ class KinhinApp extends StatelessWidget {
           local?.settings ?? client.settings,
           context.read(),
           context.read(),
-          [context.read<FleetController>(), context.read<HostController>(), context.read<ConfigController>()],
+          [
+            context.read<FleetController>(),
+            context.read<HostController>(),
+            context.read<ConfigController>(),
+            context.read<IsolationController>(),
+          ],
           setup: context.read(),
           log: log,
         )..startPolling(),

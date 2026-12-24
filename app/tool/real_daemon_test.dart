@@ -25,6 +25,8 @@ import 'package:kinhin_app/models/runtimes/container_pool_draft.dart';
 import 'package:kinhin_app/models/runtimes/runtime_edits.dart';
 import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
+import 'package:kinhin_app/models/task_draft.dart';
+import 'package:kinhin_app/models/task_template.dart';
 import 'package:kinhin_app/models/telemetry_overview.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
@@ -32,6 +34,8 @@ import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
 import 'package:kinhin_app/schema/settings.dart';
+import 'package:kinhin_app/schema/tasks.dart';
+import 'package:kinhin_app/state/app_log.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/capacity_controller.dart';
 import 'package:kinhin_app/state/config_controller.dart';
@@ -40,11 +44,11 @@ import 'package:kinhin_app/state/fleet_intents.dart';
 import 'package:kinhin_app/state/healing_controller.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
-import 'package:kinhin_app/state/isolation_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/setup_edits.dart';
 import 'package:kinhin_app/state/split_controller.dart';
+import 'package:kinhin_app/state/task_form_controller.dart';
 import 'package:kinhin_app/state/tasks_controller.dart';
 import 'package:kinhin_app/state/telemetry_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
@@ -187,7 +191,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo',
+  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -332,12 +336,15 @@ void main() {
       SetValues({'isolation': null}),
     ]);
 
-    // The daemon has no answer about the sandbox, which must not look like a good one.
-    final isolation = IsolationController(it.client.isolation);
-    addTearDown(isolation.dispose);
-    await isolation.refresh();
-    expect(isolation.value, isNull);
-    expect(isolation.failure, isA<DaemonTooOld>());
+    // It looks at the config as well as at the machine.
+    expect((await it.client.isolation.sandbox()).refusedAccounts, ['gitea'], reason: 'strict is what counts');
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': 'shared'}),
+    ]);
+    expect((await it.client.isolation.sandbox()).refusedAccounts, isEmpty);
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': null}),
+    ]);
 
     // Once the fleet runs, the daemon says itself what the file already told.
     await it.fleet.start();
@@ -351,6 +358,48 @@ void main() {
     expect(accountsRefusedByFleet(it.fleet.value), isEmpty);
     expect(overview().refusedServers, isEmpty);
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('the sandbox of this machine, and what doctor says about it', () async {
+    final it = await _World.start('''
+${_start}tasks:
+  - {name: tidy, run: "true", isolation: shared, runtime: sandboxed}
+  - {name: report, run: "true", isolation: none}
+''');
+    final sandbox = await it.client.isolation.sandbox();
+    // This daemon cannot change it, so the app shows no switch.
+    expect(sandbox.canAllowOwnUser, isFalse);
+    final engine = sandbox.engine!;
+    if (Platform.isLinux) {
+      expect({for (final check in engine) check.name}, containsAll(['node', 'ripgrep', 'srt', 'bubblewrap', 'socat']));
+      expect(sandbox.users, isNull);
+    }
+    final isReady = engine.every((check) => check.ok);
+    expect(sandbox.engineInstallCommand, isReady ? anything : isNotNull);
+    expect(sandbox.profiles!.map((profile) => profile.name), containsAll(['generic', 'node']));
+
+    final reply = (await it.client.diagnostics.doctor()).reply;
+    expect(reply.notChecked, isNot(anyOf(contains('sandbox'), contains('security'), contains('hostRuntime'))));
+    expect((reply.sandbox!.ok, reply.sandbox!.required), (isReady, true));
+    expect(
+      {for (final check in reply.sandbox!.checks) check.name: check.ok},
+      {for (final check in engine) check.name: check.ok},
+    );
+    expect(reply.hostRuntime, isNull, reason: 'no route needs it');
+    expect(reply.blockedTasks.map((task) => task.name), isReady ? isEmpty : ['tidy']);
+    expect(reply.security!.ok, isFalse);
+    expect(reply.security!.refusedAccounts, ['gitea']);
+    expect(reply.security!.warnings.join(), contains('isolation: strict refuses this: 127.0.0.1'));
+    // What the app shows when the user types that server is the same reason.
+    const question = ForgeProbeRequest(
+      forge: ForgeId.gitea,
+      name: 'gitea',
+      instance: 'http://127.0.0.1:9',
+      token: 'hush-1',
+    );
+    final refusal = (await it.client.accounts.probeForge(question)).strictRefusal!;
+    expect(reply.security!.warnings, contains(endsWith(refusal)));
+    expect(refusal, isNot(contains('hush-1')));
+  });
 
   test('capacity, the split and Shortcuts', () async {
     final it = await _World.start(_start);
@@ -922,7 +971,7 @@ runtimes:
 
     await tasks.refresh();
     expect(tasks.failure, isNull);
-    expect((tasks.canSave, tasks.canCheck), (false, false));
+    expect((tasks.canSave, tasks.canAnalyze, tasks.canCheck), (true, false, false));
     expect(
       {for (final task in tasks.value!.tasks) task.task.name: task.place},
       {
@@ -967,11 +1016,14 @@ runtimes:
 
     // What the daemon cannot keep apart it does not run, whoever asks.
     if (Platform.isLinux) {
-      await tasks.run('walled');
-      final walled = await ended('walled');
-      expect((walled.status, walled.exitCode), (TaskRunRecordStatus.failed, null));
-      expect(walled.reason!.message, contains('so the task was not run'));
-      expect((await it.client.tasks.log(walled.id)).lines.join(), isNot(contains('never')));
+      // Refused with the reason that the list shows, and nothing of it is recorded.
+      final why = tasks.value!.tasks.firstWhere((task) => task.task.name == 'walled').placeProblem;
+      expect(why, contains('no Tart VMs'));
+      await expectLater(
+        tasks.run('walled'),
+        throwsA(isA<DaemonRefused>().having((refused) => refused.message, 'message', contains(why!))),
+      );
+      expect((await it.client.tasks.detail('walled')).runs, isEmpty);
     }
 
     if (docker) {
@@ -1040,6 +1092,37 @@ runtimes:
     expect(off.state, TelemetryState.off);
   });
 
+  test('GitLab has jobs on the machine itself, but not while it is strict, and Bitbucket has them too', () async {
+    String file(String forge, {String isolation = 'strict'}) =>
+        '''
+autostart: false
+accounts:
+  - {name: gitea, forge: $forge, scope: "acme/web", isolation: $isolation}
+docker: {image: ci}
+''';
+    for (final (forge, isolation, refusal) in [
+      ('gitlab', 'shared', null),
+      ('gitlab', 'strict', '(forge: gitlab, with a route to runtime: host, without isolation: shared or none)'),
+      ('bitbucket', 'shared', null),
+    ]) {
+      final it = await _World.start(file(forge, isolation: isolation));
+      await it.config.edit([addRouteEdit('acme/web', RuntimeId.host)]);
+      final said = refusal == null ? isNull : contains("account 'gitea' $refusal");
+      expect(it.config.reloadProblem, said, reason: '$forge, $isolation');
+      if (refusal == null) {
+        expect((await it.client.diagnostics.doctor()).reply.hostRuntime!.routes, ['acme/web']);
+        continue;
+      }
+      // A daemon that starts with this file has no fleet, and says why where the app shows it.
+      final fresh = await _World.start(it.text);
+      final daemon = (await fresh.client.diagnostics.doctor()).reply.checks.firstWhere((check) => check.id == 'daemon');
+      expect(daemon.ok, isFalse);
+      expect(daemon.detail, contains(refusal));
+      await fresh.fleet.refresh();
+      expect(fleetError(fresh.fleet.value), contains(refusal));
+    }
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
   test('the machine itself runs jobs only by a route with consent, which is read back', () async {
     final it = await _World.start(_start);
     final host = it.host.value!;
@@ -1062,5 +1145,274 @@ runtimes:
       ),
       contains("runtimes.default cannot be 'host'"),
     );
+  });
+
+  group('tasks from the form', () {
+    // Not the one for tests, which forgets what it is given.
+    const store = {'KINHIN_TOKEN_STORE': '', 'KINHIN_TOKEN_GITEA': ''};
+    const written = r"""
+# mine
+tasks:
+  # the backup
+  - name: get # nightly
+    run: echo https://me:hunter2secret@example.com/x "$PLAIN" # hush
+    isolation: none # why not
+    schedule: {cron: "0 2 * * *"} # at night
+    env:
+      PLACE: 'https://me:hunter3secret@example.com/y' # hush too
+      PLAIN: a # not this
+  - {name: dock, run: make, runtime: docker, isolation: shared, profile: node, network: [github.com], notify: false} # box
+  - name: boxed
+    run: make
+    isolation: shared # the sandbox
+    allow_read: [/opt/assets] # these
+    artifacts: [dist]
+""";
+
+    late _World it;
+    late TasksController tasks;
+    late AppLog log;
+    Future<void> start(String more, {Map<String, String> environment = store}) async {
+      it = await _World.start('$quietFleet$more', environment: environment);
+      log = AppLog();
+      tasks = TasksController(it.client.tasks, log: log);
+      addTearDown(tasks.dispose);
+      await tasks.look();
+    }
+
+    TaskListReplyTask task(String name) => tasks.value!.tasks.firstWhere((it) => it.task.name == name);
+    TaskFormController form({String? of, TaskTemplate? template}) {
+      final form = tasks.form(host: it.host.value!, task: of == null ? null : task(of).task, template: template);
+      addTearDown(() => form.isDisposed ? null : form.dispose());
+      return form;
+    }
+
+    /// What the daemon says about [form], once the user rests.
+    Future<TaskPreviewReply> preview(TaskFormController form) async {
+      final before = form.preview;
+      for (var tries = 0; tries < 50 && (form.preview == null || identical(form.preview, before)); tries++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return form.preview!;
+    }
+
+    Future<void> save(TaskFormController form) async {
+      expect(await form.save(), isTrue, reason: '${form.saveFailure} ${form.problems}');
+      await tasks.look();
+    }
+
+    /// The daemon's reason for not saving [form], after which file and form are as they were.
+    Future<String> refusal(TaskFormController form) async {
+      final (text, name) = (it.text, form.draft.name);
+      expect(await form.save(), isFalse);
+      expect((it.text, form.draft.name, form.isFree), (text, name, true));
+      return switch (form.saveFailure) {
+        DaemonRefused(:final message) => message,
+        final other => '$other',
+      };
+    }
+
+    Future<TaskRunRecord> run(String name) async {
+      await tasks.run(name);
+      for (var tries = 0; tries < 150; tries++) {
+        await tasks.look();
+        if (task(name) case TaskListReplyTask(running: 0, :final lastRun?)) return lastRun;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      fail('$name did not end');
+    }
+
+    test('a new one, with a variable and a secret, that then runs', () async {
+      await start('');
+      final before = it.text;
+      final some = form();
+      expect((await preview(some)).nextRuns, hasLength(3), reason: 'also before it has a name');
+      expect(some.refusal, isNull);
+      some.change(
+        (draft) => draft
+          ..name = 'report'
+          ..command = r'echo "$GREETING"; wc -c < "$KINHIN_SECRETS_DIR/TOKEN"'
+          ..schedule = SchedulePreset.weekly
+          ..mode = TaskMode.none
+          ..envRows.single.name = 'GREETING'
+          ..envRows.single.value = 'hello: # you'
+          ..secretRows.single.name = 'TOKEN'
+          ..secretRows.single.value = 'hunter9 secret',
+      );
+      expect((await preview(some)).storedSecrets, isEmpty);
+      expect(await some.save(), isFalse);
+      expect(some.problems, {DraftProblem.noConsent}, reason: 'the user has to say so');
+      expect(it.text, before);
+      some.change((draft) => draft.consent = true);
+      await save(some);
+      expect(some.draft.secretRows.single.value, isEmpty);
+
+      expect(it.text, startsWith(before));
+      expect(it.text, isNot(contains('hunter9')));
+      expect(it.text, allOf(contains('isolation: none'), contains('TOKEN: "report-TOKEN"'), contains('0 9 * * 1')));
+      final saved = task('report');
+      expect((saved.place, saved.task.masked), (TaskListReplyTaskPlace.unisolated, false));
+      expect(saved.task.env, {'GREETING': 'hello: # you'});
+      expect((await it.client.tasks.detail('report')).storedSecrets, ['report-TOKEN']);
+      final ran = await run('report');
+      expect(task('report').nextRun, isNotNull);
+      expect((await it.client.tasks.log(ran.id)).lines, ['hello: # you', '${'hunter9 secret'.length}']);
+      final logs = Directory('${it.folder.path}/logs').listSync().whereType<File>().map((it) => it.readAsStringSync());
+      expect(logs.join(), isNot(contains('hunter9')));
+      log.warn('tasks', 'hunter9 secret');
+      expect(log.entries.single.message, isNot(contains('hunter9')));
+    });
+
+    test('one from the gallery, and again under another name', () async {
+      await start('');
+      for (final name in const ['endpoint-uptime', 'endpoint-uptime-2']) {
+        final some = form(template: TaskTemplate.endpointUptime);
+        expect(some.draft.name, name);
+        final told = await preview(some);
+        expect((told.problem, told.placeProblem, told.nextRuns.length), (null, null, 3));
+        await save(some);
+        final saved = task(name).task;
+        expect(
+          (saved.runsIn, saved.network.single, saved.schedule!.cron),
+          (ConfigTaskRuntime.sandboxed, 'example.com', '*/15 * * * *'),
+        );
+      }
+      // Each of them can be saved here as it is.
+      for (final template in TaskTemplate.of(it.host.value!)) {
+        expect((await preview(form(template: template))).problem, isNull, reason: template.name);
+      }
+    });
+
+    test('a change writes only what changed, and never what was hidden', () async {
+      await start(written);
+      expect(task('get').task.masked, isTrue);
+      final before = it.text;
+      // Nothing changes, nothing is written.
+      for (final name in const ['get', 'dock', 'boxed']) {
+        final same = form(of: name)..change((draft) => draft.consent = true);
+        expect((await preview(same)).problem, isNull, reason: name);
+        await save(same);
+        expect(it.text, before, reason: name);
+      }
+
+      final some = form(of: 'get');
+      expect(some.draft.command, contains('[REDACTED]'));
+      expect(await some.save(), isFalse);
+      expect(some.problems, {DraftProblem.noConsent}, reason: 'nobody confirmed it in the app');
+      some.change(
+        (draft) => draft
+          ..consent = true
+          ..name = 'fetch'
+          ..retries = 2
+          ..envRows.last.value = 'b',
+      );
+      await tasks.setEnabled('get', enabled: false);
+      await save(some);
+      expect(
+        it.text,
+        before
+            .replaceFirst('name: get #', 'name: "fetch" #')
+            .replaceFirst('PLAIN: a #', 'PLAIN: "b" #')
+            .replaceFirst('PLAIN: "b" # not this\n', 'PLAIN: "b" # not this\n    retries: 2\n'),
+      );
+      expect(task('fetch').enabled, isFalse, reason: 'it was off under its old name');
+      await tasks.setEnabled('fetch', enabled: true);
+      final ran = await run('fetch');
+      expect(ran.status, TaskRunRecordStatus.succeeded);
+      expect((await it.client.tasks.log(ran.id)).lines.single, endsWith('example.com/x b'));
+
+      // A mask in another place stands for nothing.
+      for (final change in <void Function(TaskDraft)>[
+        (draft) => draft.command += ' -v',
+        (draft) => draft.envRows.first.name = 'OTHER',
+      ]) {
+        final moved = form(of: 'fetch')
+          ..change((draft) => draft.consent = true)
+          ..change(change);
+        expect(await refusal(moved), contains('cannot be a new value'));
+      }
+      expect(it.text, allOf(contains('hunter2secret'), contains('hunter3secret'), isNot(contains('REDACTED'))));
+    });
+
+    test('what the daemon refuses stays in the form, with the reason', () async {
+      await start(written);
+      Future<String> without(void Function(TaskDraft) change) async {
+        final some = form();
+        some
+          ..change(
+            (draft) => draft
+              ..name = 'new'
+              ..command = 'make'
+              ..secretRows.single.name = 'T'
+              ..secretRows.single.value = 'hunter9 secret',
+          )
+          ..change(change);
+        final told = await preview(some);
+        final reason = await refusal(some);
+        expect(told.problem, reason);
+        expect(reason, isNot(contains('hunter9')));
+        expect(some.draft.secretRows.single.value, 'hunter9 secret', reason: 'to try again');
+        return reason;
+      }
+
+      expect(await without((draft) => draft.name = 'a b'), contains("task.name must be letters, digits, '.'"));
+      expect(await without((draft) => draft.name = 'dock'), "a task named 'dock' already exists");
+      expect(
+        await without(
+          (draft) => draft
+            ..schedule = SchedulePreset.cron
+            ..cron = '0 2',
+        ),
+        contains("'0 2' needs 5 fields"),
+      );
+      expect(await without((draft) => draft.timeZone = 'Mars/Base'), contains('is not an IANA time zone'));
+      expect(await without((draft) => draft.envRows.single.name = '1A'), contains('environment variable names'));
+      expect(await without((draft) => draft.secretRows.single.item = 'a b'), contains('Keychain account name'));
+
+      // It can be saved for another machine, but does not run on this one.
+      if (Platform.isLinux) {
+        final elsewhere = await it.client.tasks.preview(
+          TaskPreviewRequest(
+            task: taskWith(name: 'vm', run: 'make', runtime: ConfigTaskRuntime.tart),
+          ),
+        );
+        expect(elsewhere.problem, isNull);
+        expect(elsewhere.placeProblem, startsWith('this Linux host has no Tart VMs'));
+      }
+    });
+
+    test('a file that someone else changes in the meantime', () async {
+      await start(written);
+      final some = form(of: 'dock')..change((draft) => draft.retries = 1);
+      it.text = it.text.replaceFirst('notify: false', 'notify: false, artifacts: [out], timeout: 5m');
+      expect(await refusal(some), 'ConfigChanged');
+      await save(some);
+      final saved = task('dock').task;
+      expect((saved.retries, saved.notify, saved.artifacts.single), (1, false, 'out'));
+      expect(it.text, endsWith("retries: 1} # box\n${written.split('# box\n').last}"));
+
+      final gone = form(of: 'boxed')..change((draft) => draft.retries = 1);
+      it.text = it.text.replaceFirst('name: boxed', 'name: other');
+      expect(await refusal(gone), startsWith("no task named 'boxed'"));
+    });
+
+    test('a daemon that goes away loses nothing', () async {
+      await start('');
+      final some = form()
+        ..change(
+          (draft) => draft
+            ..name = 'new'
+            ..command = 'make'
+            ..secretRows.single.name = 'T'
+            ..secretRows.single.value = 'hunter9 secret',
+        );
+      await preview(some);
+      it._daemon.kill(ProcessSignal.sigkill);
+      await it._daemon.exitCode;
+      expect(await refusal(some), 'DaemonNotRunning');
+      expect(some.draft.secretRows.single.value, 'hunter9 secret');
+      some.dispose();
+      expect(some.draft.secretRows.single.value, isEmpty);
+    });
   });
 }

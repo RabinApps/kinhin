@@ -33,7 +33,7 @@ final class TaskChecker extends ChangeNotifier {
   /// [secretValues], it calls [onAccepted]. Does nothing while a check is going.
   Future<void> start(
     ConfiguredTask task, {
-    Map<String, String> secretValues = const {},
+    List<TaskSecretValue> secretValues = const [],
     VoidCallback? onAccepted,
   }) async {
     if (_running) return;

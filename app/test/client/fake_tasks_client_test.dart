@@ -36,13 +36,32 @@ void main() {
   test('refuses what the daemon would refuse', () async {
     final task = taskWith(name: 'new', run: 'true');
     expect(client.run('nope'), refused("no task named 'nope'"));
-    expect(client.save(taskWith(name: 'db-vacuum', run: 'true')), refused('already exists'));
+    expect(
+      client.save(
+        TaskSaveRequest(
+          task: taskWith(name: 'db-vacuum', run: 'true'),
+        ),
+      ),
+      refused('already exists'),
+    );
     const cron = ConfiguredTaskSchedule(cron: '0 2', timeZone: 'UTC');
-    final preview = await client.preview(taskWith(name: 'new', run: 'true', schedule: cron));
+    final preview = await client.preview(
+      TaskPreviewRequest(
+        task: taskWith(name: 'new', run: 'true', schedule: cron),
+      ),
+    );
     expect(preview.problem, contains('needs 5 fields'));
     expect(preview.nextRuns, isEmpty);
+    expect(
+      client.save(
+        TaskSaveRequest(
+          task: taskWith(name: 'a b', run: 'true'),
+        ),
+      ),
+      refused("got 'a b'"),
+    );
     client.refuse = (task) => 'not today';
-    expect(client.save(task), refused('not today'));
+    expect(client.save(TaskSaveRequest(task: task)), refused('not today'));
     expect(client.checkReport('check-9'), refused('no check matches'));
     client.add(taskWith(name: 'lint', run: 'true', runtime: ConfigTaskRuntime.docker));
     expect(client.run('lint'), refused('cannot run lint'));
@@ -68,7 +87,21 @@ void main() {
     );
   });
 
-  test('keeps the values of secrets, all of them or none', () async {
+  test('knows what a mask stands for only where it put it', () async {
+    client.add(taskWith(name: 'get', run: 'curl [REDACTED]', env: {'A': '[REDACTED]'}, masked: true));
+    ConfiguredTask change(String run, Map<String, String> env) => taskWith(name: 'get', run: run, env: env, retries: 1);
+    await client.save(TaskSaveRequest(task: change('curl [REDACTED]', {'A': '[REDACTED]'}), replaces: 'get'));
+    final told = (await client.detail('get')).summary.task;
+    expect((told.retries, told.masked), (1, true));
+    for (final wrong in [
+      change('curl [REDACTED] -v', const {}),
+      change('true', {'B': '[REDACTED]'}),
+    ]) {
+      expect(client.save(TaskSaveRequest(task: wrong, replaces: 'get')), refused('cannot be a new value'));
+    }
+  });
+
+  test('keeps the values of secrets, and checks nothing without them', () async {
     final task = taskWith(
       name: 'new',
       run: 'true',
@@ -77,9 +110,18 @@ void main() {
         'B': const ConfiguredTaskSecret(item: 'b', env: false),
       },
     );
-    await expectLater(client.save(task, secretValues: {'a': '1'}), refused('secret B is not stored'));
+    const a = TaskSecretValue(item: 'a', secret: '1');
+    await expectLater(client.check(task, secretValues: const [a]), refused('secret B is not stored'));
     expect(client.secrets.keys, isNot(contains('a')));
-    await client.save(task, secretValues: {'a': '1', 'b': '2'});
+    await client.save(
+      TaskSaveRequest(
+        task: task,
+        secretValues: const [
+          a,
+          TaskSecretValue(item: 'b', secret: '2'),
+        ],
+      ),
+    );
     expect((await client.detail('new')).storedSecrets, {'a', 'b'});
   });
 

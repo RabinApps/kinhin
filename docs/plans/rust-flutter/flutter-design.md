@@ -72,8 +72,12 @@ account, the reason stands under that account's level picker.
 | Health checks the daemon does not have (grey row) | `Diagnostics / Health not checked` |
 | Tasks the app cannot save: "Edit YAML…" replaces New Task | `Tasks / Edit YAML` |
 | A task that cannot run here, with the reason | `Tasks / Cannot run` |
+| The sandbox of Linux, with programs missing and with all of them; what it leaves open | `Isolation / Linux sandbox missing`, `Isolation / Linux sandbox ready`, `Sheet / Sandbox reach on Linux` |
+| Jobs on the machine itself on Linux: the consent and the warning | `Sheet / Add Route host on Linux`, `Runtimes / Host on Linux` |
+| Account refused by `strict`, in the daemon's words | `Accounts / Refused by the daemon` |
+| What `doctor` finds on Linux | `Diagnostics / Health on Linux`, `Diagnostics / Isolation tab on Linux` |
 
-The Isolation, Accounts, Setup and Tasks frames are also drawn at 350 (`Narrow 350 / …`).
+The Isolation, Accounts, Setup, Tasks, Add Route and Diagnostics frames for Linux and for a refused account are also drawn at 350 (`Narrow 350 / …`).
 
 ## 3. Navigation
 
@@ -218,22 +222,22 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | All | `ping`; Rust: `host_info` with `setupProblem` | Nothing |
 | Setup wizard | Rust: `setup_status`; it finishes with `config_edit` and `start` | Nothing |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job`; Rust: `eta_status`, `eta_clear`, `eta_rebuild`, `estimatedDurationSeconds` on pipeline jobs and steps | Nothing |
-| Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled` | `task_save`, with the values of its secrets, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
+| Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview` | `task_analyze`, `task_check`, `task_check_report` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
-| Isolation | The settings, from `config_get` and `config_edit` | `isolation_status`, `allow_own_user_sandbox` ([fields](parity.md#methods-the-app-needs)) |
-| Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) | Nothing |
+| Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` | `allow_own_user_sandbox`; in `isolation_status` why each account is refused, as a code ([fields](parity.md#methods-the-app-needs)) |
+| Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status`, also in Rust | `alerts_test` |
 | Installs, image builds, workflow test, videos, checks | none | `job_start`, `job_status`, `job_cancel` |
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,
-  `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in
+  `isolation_status`, `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
 - **Tasks:** `config_edit` has no keys for them, only the whole text, and `credential_set` stores no secret of a task. So a form in the app needs `task_save`. Until `ping` names it, the page
-  leads to the YAML editor instead of New Task and the gallery; without `task_check` a check is not offered.
+  leads to the YAML editor instead of New Task and the gallery; without `task_check` and `task_analyze` the form says that a check and a source need a newer daemon.
 - **Setup:** `config_get` also gives the settings of a file that is refused, and `config_edit` makes the first file and saves a setup step by step
   ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)). Without `job_*` the wizard and Runtimes say what to run in a terminal.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
@@ -311,6 +315,9 @@ Where the app does not do what the Swift app does, on purpose:
 - **What strict cannot serve:** an account whose server strict cannot reach says so in its card and in the last step of the setup, with the level next to it. Swift says it only on Isolation
   and as an alert after the fleet started.
 - **Not checked:** where nobody could look at the sandbox, its users or gVisor, the page says "Not checked". Swift goes on checking, or shows nothing.
+- **The sandbox of Linux:** Isolation and Diagnostics say that it held in a cloud container and that no physical machine was tried. "Tested live" is only for a Mac whose daemon knows the sandbox users.
+- **Jobs on the machine itself:** on Linux and Windows the consent, Runtimes and Isolation also say that a job can read kinhin's tokens, and use Docker if the user can. On a Mac the words are Swift's.
+- **Health:** it also has a row for jobs on the machine itself and one for tasks that cannot run. The Isolation pane counts every host route as unisolated.
 - **gVisor:** the switch shows `docker.runtime_sandbox`. Swift says that there is no such setting.
 - **Sandbox users in a reset of everything:** the question comes after the plan was made and whenever the plan names them, so a CLI that cannot remove them does not lead to it.
 - **Labels for screen readers:** buttons in rows that Swift leaves as "Remove" or "Edit" name their target.

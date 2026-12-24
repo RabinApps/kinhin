@@ -111,7 +111,11 @@ void main() {
       'TOKEN': ('nightly-TOKEN', true),
       'SHARED': ('slack-token', false),
     });
-    expect(some.secretValues, {'nightly-TOKEN': 'hunter2'}, reason: 'an empty field leaves the stored value alone');
+    expect(
+      {for (final it in some.secretValues) it.item: it.secret},
+      {'nightly-TOKEN': 'hunter2'},
+      reason: 'an empty field leaves the stored value alone',
+    );
   });
 
   test('a mode without strict isolation takes the secrets out of the environment', () {
@@ -225,7 +229,60 @@ void main() {
       expect(edit(refused).isolation, ConfigTaskIsolation.shared, reason: 'a Mac refuses strict Docker');
       expect(edit(refused, linux).isolation, ConfigTaskIsolation.strict);
       final open = taskWith(name: 'a', run: 'b', isolation: ConfigTaskIsolation.none);
-      expect(edit(open).problems, isEmpty, reason: 'it was confirmed before');
+      expect(edit(open).problems, {DraftProblem.noConsent}, reason: 'the file may have it from someone else');
+      expect((edit(open)..consent = true).problems, isEmpty);
     });
+
+    test('keeps what the form does not show, as long as the mode stays', () {
+      final dock = taskWith(
+        name: 'a',
+        run: 'b',
+        runtime: ConfigTaskRuntime.docker,
+        profile: ConfigTaskProfile.node,
+        network: ['github.com'],
+        timeout: const Duration(seconds: 90),
+      );
+      final some = edit(dock, linux);
+      expect(some.task.isSameAs(dock), isTrue);
+      some.mode = TaskMode.sandboxed;
+      expect((some.task.profile, some.task.network.single), ('node', 'github.com'), reason: 'now the form shows them');
+      some
+        ..network = ''
+        ..mode = TaskMode.docker;
+      expect(some.task.network, ['github.com']);
+      some.mode = TaskMode.none;
+      expect((some.task.profile, some.task.network.length, some.task.runtime), ('generic', 0, null));
+    });
+
+    test('writes no runtime that the file does without', () {
+      final usual = taskWith(name: 'a', run: 'b');
+      final some = edit(usual);
+      expect(some.task.runtime, isNull);
+      some.vmRuntime = ConfigTaskRuntime.container;
+      expect(some.task.runtime, 'container');
+      final shared = taskWith(name: 'a', run: 'b', isolation: ConfigTaskIsolation.shared, allowRead: ['/opt']);
+      expect(edit(shared).task.isSameAs(shared), isTrue);
+    });
+
+    test('says that nothing is hidden, and sends back what was shown', () {
+      final hidden = taskWith(name: 'a', run: 'curl [REDACTED]', env: {'B': '[REDACTED]'}, masked: true);
+      final sent = edit(hidden).task;
+      expect((sent.masked, sent.run, sent.env['B']), (false, 'curl [REDACTED]', '[REDACTED]'));
+    });
+
+    test('goes on from what the task has become', () {
+      final some = edit(taskWith(name: 'a', run: 'b'))..retries = 3;
+      some.rebase(taskWith(name: 'a', run: 'c', notify: false, artifacts: ['dist']));
+      final sent = some.task;
+      expect((sent.run, sent.retries, sent.notify, sent.artifacts.single), ('b', 3, false, 'dist'));
+    });
+  });
+
+  test('an unfinished one has something for the daemon to look at', () {
+    final empty = TaskDraft(host: mac, timeZone: 'UTC');
+    expect((empty.task.name, empty.task.run), ('', ''));
+    expect((empty.previewed.name, empty.previewed.run), ('not-named-yet', 'true'));
+    final cleared = edit(taskWith(name: 'a', run: 'b'))..name = ' ';
+    expect((cleared.previewed.name, cleared.previewed.run), ('a', 'b'));
   });
 }

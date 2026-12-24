@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/demo_config.dart';
+import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
-import 'package:kinhin_app/schema/sandbox_status.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
@@ -18,6 +18,7 @@ import 'package:kinhin_app/ui/pages/isolation/levels_card.dart';
 import 'package:kinhin_app/ui/pages/isolation/reach_sheet.dart';
 import 'package:kinhin_app/ui/pages/isolation/sandbox_cards.dart';
 import 'package:kinhin_app/ui/pages/isolation/sandbox_users_cards.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
@@ -120,6 +121,19 @@ void main() {
       expect(await written(), isNull);
     });
 
+    testWidgets('has the reason of the daemon when it gives one', (tester) async {
+      const reason = 'the server does not limit a runner to one job.';
+      await _open(
+        tester,
+        prepare: (client) => client.isolation
+          ..refusedAccounts = const ['gitlab']
+          ..accountRefusals = const [
+            IsolationRefusedAccount(code: IsolationRefusalCode.noOneJobLimit, name: 'gitlab', reason: reason),
+          ],
+      );
+      expect(find.text('Strict starts no runner for this account, so its jobs wait. $reason'), findsOneWidget);
+    });
+
     testWidgets('says why it was not saved', (tester) async {
       final client = await _open(tester);
       client.config.check = (_) => 'gitlab needs strict';
@@ -175,7 +189,7 @@ void main() {
 
   testWidgets('says what the sandbox engine lacks, and copies the command', (tester) async {
     final copied = _copied(tester);
-    await _open(tester, prepare: (client) => client.isolation.engineInstalled = false);
+    await _open(tester, prepare: (client) => client.isolation.loseEngine());
     expect(find.text("Sandboxed tasks can't start until everything below is installed."), findsOneWidget);
     expect(_inRow('srt', 'not installed'), findsOneWidget);
     expect(_inRow('ripgrep', '14.1 ✓'), findsOneWidget);
@@ -207,7 +221,7 @@ void main() {
   });
 
   group('the sandbox users', () {
-    Future<void> openWith(WidgetTester tester, SandboxUsers users) =>
+    Future<void> openWith(WidgetTester tester, IsolationUsers users) =>
         _open(tester, prepare: (client) => client.isolation.users = users);
 
     testWidgets('are listed with what they do', (tester) async {
@@ -219,10 +233,10 @@ void main() {
     });
 
     testWidgets('say whether each task can get its own', (tester) async {
-      await openWith(tester, const SandboxUsers(installed: true, ok: true, perTaskUsers: true));
+      await openWith(tester, sandboxUsers(perTaskUsers: true));
       expect(_inRow('Ephemeral per-task users', 'Available'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
-      await openWith(tester, const SandboxUsers(installed: true, ok: true, perTaskUsers: false));
+      await openWith(tester, sandboxUsers(perTaskUsers: false));
       expect(_inRow('Ephemeral per-task users', 'Not available'), findsOneWidget);
     });
 
@@ -230,7 +244,7 @@ void main() {
       final copied = _copied(tester);
       await openWith(
         tester,
-        const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin users', toolProblems: ['srt is missing']),
+        sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin users', toolProblems: ['srt is missing']),
       );
       expect(_inRow('Status', 'Not installed'), findsOneWidget);
       expect(find.text('srt is missing'), findsOneWidget);
@@ -241,11 +255,11 @@ void main() {
     });
 
     testWidgets('say what is wrong, with a command only if there is one', (tester) async {
-      await openWith(tester, const SandboxUsers(installed: true, ok: false, fix: 'repair', problems: ['bad shell']));
+      await openWith(tester, sandboxUsers(ok: false, fix: 'repair', problems: ['bad shell']));
       expect(_inRow('Status', 'Needs attention'), findsOneWidget);
       expect(find.text('Repair them in Terminal (one command):'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
-      await openWith(tester, const SandboxUsers(installed: false, ok: false, problems: ['not trusted']));
+      await openWith(tester, sandboxUsers(installed: false, ok: false, problems: ['not trusted']));
       expect(find.text('not trusted'), findsOneWidget);
       expect(_button('Copy command'), findsNothing);
     });
@@ -264,7 +278,27 @@ void main() {
     expect(_inCard(HostCard, find.text('deploy')), findsOneWidget);
     expect(find.textContaining('Host routes run unisolated.'), findsOneWidget);
     expect(find.text('• the iOS Simulator'), findsOneWidget);
+    expect(find.textContaining("kinhin's tokens"), findsNothing, reason: 'the Keychain keeps them');
   });
+
+  for (final system in const [HostSystem.linux, HostSystem.windows]) {
+    testWidgets('says on $system that a job on the host reads the tokens and uses Docker', (tester) async {
+      await _open(
+        tester,
+        prepare: (client) {
+          client.host.system = system;
+          client.isolation.becomeLinux();
+        },
+      );
+      expect(
+        _inCard(HostCard, find.text("Such a job can read kinhin's tokens, and use Docker if your user can.")),
+        findsOneWidget,
+      );
+      expect(find.text('• reading ~/.ssh and other credentials of the user'), findsOneWidget);
+      expect(find.text('• using Docker'), findsOneWidget);
+      expect(find.text('• the iOS Simulator'), findsNothing);
+    });
+  }
 
   testWidgets('says that no host runner starts when one has to be strict', (tester) async {
     await _open(tester, settings: const {'isolation': 'strict'});
@@ -313,10 +347,10 @@ void main() {
       tester,
       prepare: (client) {
         client.host.system = HostSystem.linux;
-        client.isolation.users = null;
+        client.isolation.becomeLinux();
       },
     );
-    for (final card in const [RunnersCard, OwnUserCard, SandboxUsersCard]) {
+    for (final card in const [RunnersCard, OwnUserCard, SandboxUsersCard, UncheckedCard]) {
       expect(find.byType(card), findsNothing);
     }
     expect(find.byType(ProfileCard), findsOneWidget);
@@ -327,21 +361,90 @@ void main() {
     await _tap(tester, _button('Details'));
     expect(find.textContaining(' Mac'), findsNothing);
     expect(find.textContaining('xcode profile'), findsNothing);
+    expect(find.textContaining('variables'), findsNothing, reason: 'a task sees only its own processes there');
+    expect(find.textContaining('hostile tests'), findsNothing);
+    expect(find.textContaining('a kernel exploit gets out'), findsOneWidget);
   });
 
-  testWidgets('warns on Linux too while tasks may run as the user', (tester) async {
-    await _open(
+  group('the sandbox of Linux', () {
+    Future<void> openOn(WidgetTester tester, {bool isReady = true}) => _open(
       tester,
       settings: const {'runtimes': <String, Object?>{}},
       prepare: (client) {
         client.host.system = HostSystem.linux;
-        client.isolation
-          ..users = null
-          ..ownUserAllowed = true;
+        client.isolation.becomeLinux(isReady: isReady);
       },
     );
-    expect(find.textContaining('can read the variables of your other programs.'), findsOneWidget);
-    expect(find.text('Nothing is configured to run unisolated on this machine.'), findsOneWidget);
+
+    testWidgets('is never called tested, also when all of it is there', (tester) async {
+      await openOn(tester);
+      expect(find.textContaining('No physical Linux machine was tried yet'), findsOneWidget);
+      expect(find.textContaining('Tested live'), findsNothing);
+      for (final (name, version) in [('bubblewrap', '0.9.0 ✓'), ('socat', '1.8.0.0 ✓'), ('srt', '0.0.83 ✓')]) {
+        expect(_inRow(name, version), findsOneWidget);
+      }
+      expect(_inCard(EngineCard, _button('Copy command')), findsNothing);
+      expect(find.text('xcode'), findsNothing);
+      expect(find.text('Nothing is configured to run unisolated on this machine.'), findsOneWidget);
+    });
+
+    testWidgets('says what is missing, with the command of the daemon', (tester) async {
+      final copied = _copied(tester);
+      await openOn(tester, isReady: false);
+      for (final name in ['bubblewrap', 'socat', 'srt']) {
+        expect(_inRow(name, 'not installed'), findsOneWidget);
+      }
+      await _tap(tester, _inCard(EngineCard, _button('Copy command')));
+      expect(copied.single, startsWith('sudo apt-get install -y bubblewrap socat ripgrep'));
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
+
+  testWidgets('says what the engine lacks also when no command helps', (tester) async {
+    await _open(
+      tester,
+      prepare: (client) => client.isolation
+        ..loseEngine()
+        ..engineInstallCommand = null,
+    );
+    expect(find.text("Sandboxed tasks can't start until everything below is ready."), findsOneWidget);
+    expect(_inCard(EngineCard, _button('Copy command')), findsNothing);
+  });
+
+  group('a Mac whose daemon has no sandbox users yet', () {
+    FakeKinhinClient partly() {
+      final client = FakeKinhinClient(DemoFleet.running);
+      client.isolation
+        ..users = null
+        ..canAllowOwnUser = false
+        ..gvisorInstalled = null;
+      return client;
+    }
+
+    Future<void> open(WidgetTester tester, FakeKinhinClient client) async {
+      await openApp(tester, client, size: _window);
+      await goTo(tester, Section.isolation);
+    }
+
+    testWidgets('shows what was looked at, and names the rest', (tester) async {
+      await open(tester, partly());
+      expect(_inRow('srt', '0.0.83 ✓'), findsOneWidget);
+      expect(_inCard(UncheckedCard, find.byType(AppRow)), findsOneWidget);
+      expect(_inRow('Sandbox users', 'Not checked'), findsOneWidget);
+      expect(find.textContaining('Not checked: the daemon does not say whether there is a runsc'), findsOneWidget);
+      expect(find.textContaining('Tested live'), findsNothing);
+    });
+
+    for (final (isAllowed, word) in [(false, 'Off'), (true, 'On')]) {
+      testWidgets('has no switch for the own user, which is $word', (tester) async {
+        await open(tester, partly()..isolation.ownUserAllowed = isAllowed);
+        expect(_inCard(OwnUserCard, find.byType(AppSwitch)), findsNothing);
+        expect(_inCard(OwnUserCard, find.text(word)), findsOneWidget);
+        expect(find.text("This daemon can't change this setting yet."), findsOneWidget);
+      });
+    }
+
+    testLayout('Isolation that was checked in part', partly, open: (tester) => goTo(tester, Section.isolation));
   });
 
   testWidgets('leaves out the sandbox on Windows', (tester) async {
@@ -479,13 +582,18 @@ void main() {
     final client = FakeKinhinClient(DemoFleet.running);
     client.config.settings = {...demoConfig(), 'runners_per_vm': 3};
     client.isolation
-      ..engineInstalled = false
+      ..loseEngine()
       ..refusedAccounts = const ['gitlab']
-      ..users = const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin users', toolProblems: ['no srt']);
+      ..users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin users', toolProblems: ['no srt']);
     return client;
   }
 
   testLayout('Isolation', () => FakeKinhinClient(DemoFleet.running), open: (tester) => goTo(tester, Section.isolation));
+  testLayout('Isolation on Linux without a sandbox', () {
+    final linux = FakeKinhinClient(DemoFleet.running)..host.system = HostSystem.linux;
+    linux.isolation.becomeLinux(isReady: false);
+    return linux;
+  }, open: (tester) => goTo(tester, Section.isolation));
   testLayout('Isolation without a sandbox', client, open: (tester) => goTo(tester, Section.isolation));
   testLayout(
     'the details of the sandbox',

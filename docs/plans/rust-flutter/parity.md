@@ -45,6 +45,8 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Mobile, Video, Workflow | X7 |
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
+- **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
+  wait for `task_analyze` and `task_check` (X2). Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Isolation and sandboxes
@@ -61,20 +63,21 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Level of the fleet, each project and route (`isolation:`) | Shown, changed in the file | The same. The YAML editor can change it. Works | Has it, `projects` too | None |
 | Level of each account | Picker on Isolation | The same; also on Accounts and in the setup when strict refuses the account. Works | Has it | Nothing |
 | Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner | Tart VMs ([05](05-runtimes-images.md)) |
-| An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the reason. Works | Sends the alert `isolation`. Knows only the private server as a reason | See [what strict refuses](#what-strict-refuses) |
+| An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the daemon's reason, also before the fleet runs. `shared` stands next to it and is never chosen for the user. Works | Sends the alert `isolation`, and says why in `strictRefusal` of `forge_probe` and in `doctor`. `isolation_status` names the accounts | See [what strict refuses](#what-strict-refuses) |
 | Pools that strict refuses: Docker on macOS and Windows, a container pool with Docker inside or with flags that widen it | The alert on Fleet, and `doctor` | The alert, with a button to Isolation | Docker: refused at the start of each instance. Not named in the alert | Name `docker` in the alert (X6) |
-| Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`) | Nothing in the app |
+| Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. On Linux and Windows the consent and its warnings also say that a job can read kinhin's tokens, and use Docker if the user can. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`). GitHub, Gitea and Forgejo have host routes, GitLab too unless it is strict. For other forges the refusal names the account, and the app shows it as it is | Nothing in the app |
 | `runner_sandbox` | Shown | Shown | Reads it. Only Linux Tart VMs use it | Tart VMs ([05](05-runtimes-images.md)) |
-| gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says | Uses it, and starts no strict container without `runsc` | `gvisorInstalled` in `isolation_status` (X6) |
+| gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says, and whether `runsc` is there. Works | Uses it, starts no strict container without `runsc`, and says whether it is there | Nothing |
 | Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker, probed from inside. Linux only | Softnet for Tart ([05](05-runtimes-images.md)) |
 | Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Refuses `toolchain_cache` | [05](05-runtimes-images.md) |
-| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. A VM or the sandbox is `unavailable`: a run of it fails, and nothing starts | `task_save`, `task_check` (X2); VMs (R2); the sandbox (X6) |
-| Sandbox engine (srt, Node.js, ripgrep), profiles, read rules, hosts | Isolation | The same, else "Not checked" | None | `isolation_status` (X6) |
-| Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The same, else "Not checked" | None | `allow_own_user_sandbox` (X6, [09](09-macos-helper.md)) |
+| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | `task_check` (X2); VMs (R2); the sandbox on a Mac (X6) |
+| Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing | A Mac (X6) |
+| Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. Not on Linux, where these tasks always run as the own user | Linux needs no consent. On a Mac: none | `allow_own_user_sandbox` (X6, [09](09-macos-helper.md)) |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked" | No `kinhin sandbox` command | `kinhin sandbox setup`, `status`, `uninstall`, `allow-own-user` and the sudoers rule (X6, [09](09-macos-helper.md)) |
 | Remove the sandbox users | Settings, and a reset of everything after a question of its own | The same question whenever the plan names them | `reset --scope sandbox` is refused, and the plan of `--scope all` says that they stay | `reset` must remove them (X6) |
-| Health of the sandbox | Diagnostics → Isolation | The same. What `doctor` lists in `notChecked` shows "Not checked" | Checks none of `sandbox`, `sandboxUser`, `security`, `hostRuntime` | E5, X6 |
-| Hardening of the daemon's own process, runs without `launchd`, putting `launchd` back after an `xcode` run | In the daemon | Not the app's work | None; nothing runs in a sandbox yet | X6, [09](09-macos-helper.md) |
+| Health of the sandbox | Diagnostics → Isolation | The same. Health also shows jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or leaves out of `security`, shows "Not checked". Works | Checks `sandbox`, `security`, `hostRuntime` and `blockedTasks`. Not `sandboxUser`, Softnet, shared guests and the shared cache | X6 |
+| The hostile tests of the sandbox | "Tested live" on Isolation, a row on Diagnostics | The same for a Mac with sandbox users. On Linux both say that it held in a cloud container, and that no physical machine was tried | 18 of 18 held in a cloud container | Run them on a physical Linux machine (X6) |
+| Hardening of the daemon's own process, runs without `launchd`, putting `launchd` back after an `xcode` run | In the daemon | Not the app's work | None | X6, [09](09-macos-helper.md) |
 
 ### While the daemon stops or changes
 
@@ -94,7 +97,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Jobs on the machine itself | With consent | With consent | With consent; not tried |
 | Sandboxed tasks | Seatbelt; strict ones as a sandbox user | bubblewrap, as the own user only; `strict` is refused | None. The app shows no sandbox there |
 | Permission for tasks as your own user | A file that only root can write | Not needed: these tasks always run as the own user | None |
-| Tried with this app | No | Yes, but for the sandbox | No |
+| Tried with this app | No | Yes, also the sandbox: with its programs missing, and with all of them there | No |
 
 ### What strict refuses
 
@@ -108,27 +111,27 @@ These differ between the daemons, and the Rust one has to change:
 
 - Swift serves an account on a private server when a route sends its jobs to the machine itself. The Rust daemon refuses it all the same.
 - Swift also refuses, or serves in a container only, a Gitea older than 1.24 or Forgejo older than 15. The Rust daemon does not name these.
-- The alert says "kinhin doctor says why", but `doctor` of the Rust daemon does not.
 
 ### Methods the app needs
 
-Names and types are those of `app/lib/schema/sandbox_status.dart`, `tasks.dart` and `doctor_report.dart`. Every method fails as others do: `error` in English, and a `code`.
+The types are generated from the schema. Every method fails as others do: `error` in English, and a `code`.
 
-**`isolation_status`**, no parameters. It must fail, or leave a field out, when it could not look. It never guesses `true`.
+**`isolation_status`**, no parameters. The Rust daemon has it. It must fail, or leave a field out, when it could not look. It never guesses `true`.
+The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "Not checked", once the schema allows it.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `engine` | list of `name`, `ok`, `detail`, `minimum?` | The programs of the sandbox. `detail` is the version, or why it cannot be used |
-| `engineInstallCommand` | text | Installs all of them |
-| `profiles` | list of `name`, `writable`, `unreadable`, `hosts`, `opensSharedTemp` | `generic`, `node` and `xcode`; never empty. Paths with `<run>` and `~` |
+| `engineInstallCommand` | text | Installs what is missing. The app shows it only while a check fails |
+| `profiles` | list of `name`, `writable`, `unreadable`, `hosts`, `opensSharedTemp` | `generic` and `node`, and `xcode` on a Mac; never empty. Paths with `<run>` and `~` |
 | `users?` | `installed`, `ok`, `users` (`name`, `uid`, `busy`), `problems`, `toolProblems`, `fix?`, `perTaskUsers?` | Only on a Mac. `fix` is the command to install or repair them; the app shows it as it is. Without `perTaskUsers` nobody checked |
-| `ownUserAllowed` | flag | On a Mac whether the file that only root can write is there. Always `true` on Linux, or the page says that these tasks are off |
+| `ownUserAllowed` | flag | On a Mac whether the file that only root can write is there. Always `true` on Linux |
 | `gvisorInstalled?` | flag | Left out when not checked |
 | `refusedAccounts` | list of names | Accounts that get no runner. Better with a `code` and a `reason` for each: `private_server`, `one_job_server`, `outside_runner` |
 
 **`allow_own_user_sandbox`** with `allowed` (flag). It asks for an administrator each time and answers nothing. When the administrator refuses, it fails and changes nothing (code `cancelled`).
 
-**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has the first six. For isolation these matter:
+**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has the first eight. For isolation these matter:
 
 | Method | Field | Meaning |
 |---|---|---|
@@ -138,8 +141,8 @@ Names and types are those of `app/lib/schema/sandbox_status.dart`, `tasks.dart` 
 
 **`status`** has `runningTasks`, which every restart waits for. It must count each run, also those the scheduler starts.
 
-**`doctor`** has to fill `sandbox` (`ok`, `parts`, `fix`), `sandboxUser`, `hostRuntime` and `security` (`runnerSandbox`, `sharedGuests`, `unisolated` with routes and tasks, `softnetEnabled`, `softnetRequired`, `softnetInstalled`,
-`sharedCacheWritable`, `warnings`, `fix`), or keep naming them in `notChecked`.
+**`doctor`** has `sandbox`, `hostRuntime`, `security` and `blockedTasks` in the Rust daemon. Still missing: `sandboxUser`, and in `security` what Swift says about Softnet, the shared guests and the shared cache. The daemon does not name these
+last three in `notChecked`, so the app treats them as not checked.
 
 **The CLI** creates and removes the sandbox users, since that needs `sudo` in a terminal. The app runs only `kinhin reset --scope sandbox` and shows `fix` for the rest. For the Sandbox card in Settings, which must work without a daemon, it
 needs `kinhin sandbox status --json`: `installed`, `ok`, `problems`, `fix`.

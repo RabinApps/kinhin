@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/isolation_overview.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/settings.dart';
 import '../../../state/daemon_controller.dart';
@@ -85,7 +87,7 @@ class SandboxCard extends StatelessWidget {
   const SandboxCard(this.users, {super.key, required this.widthClass});
 
   /// The users.
-  final SandboxUsers users;
+  final IsolationUsers users;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -120,7 +122,7 @@ class SandboxCard extends StatelessWidget {
         ),
         if (users.state != SandboxUsersState.ready) ...[
           Note(users.state == SandboxUsersState.notInstalled ? t.missing : t.broken, color: colors.warn),
-          for (final problem in users.problems) Note(problem, color: colors.error),
+          for (final problem in users.allProblems) Note(problem, color: colors.error),
           if (fix != null) ...[
             Note(users.state == SandboxUsersState.notInstalled ? t.installWith : t.repairWith),
             CodeBox(fix),

@@ -13,6 +13,7 @@ import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/pages/runtimes/add_route_sheet.dart';
 import 'package:kinhin_app/ui/pages/runtimes/commit_field.dart';
 import 'package:kinhin_app/ui/pages/runtimes/setting_box.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -133,7 +134,13 @@ void main() {
       find.descendant(of: find.byType(AppSelect<RuntimeId>), matching: find.text('Docker')),
       'Host',
     );
-    expect(find.text("Host only: run this repo's code directly on this machine, unisolated"), findsOneWidget);
+    expect(
+      find.text(
+        "Host only: run this repo's code directly on this machine, unisolated. Such a job can read kinhin's tokens, "
+        'and use Docker if your user can.',
+      ),
+      findsOneWidget,
+    );
     await _type(tester, _field('Repository or workflow pattern'), 'a/b');
     expect(find.textContaining('directly on this machine with your privileges'), findsOneWidget);
   });
@@ -146,7 +153,8 @@ void main() {
 
     final consent = find.widgetWithText(
       AppCheckbox,
-      "Host only: run this repo's code directly on this machine, unisolated",
+      "Host only: run this repo's code directly on this machine, unisolated. "
+      "Such a job can read kinhin's tokens, and use Docker if your user can.",
     );
 
     Future<void> chooseHost(WidgetTester tester) => _choose(
@@ -159,6 +167,7 @@ void main() {
       await open(tester);
       expect(_inCard('Host (this machine)', find.text('unisolated')), findsOneWidget);
       expect(_inCard('Host (this machine)', find.byType(AppSwitch)), findsNothing);
+      expect(_inCard('Host (this machine)', find.textContaining("can read kinhin's tokens")), findsOneWidget);
       await _tap(tester, _button('Add Route…'));
       expect(consent, findsNothing, reason: 'Docker comes first');
       await _type(tester, _field('Repository or workflow pattern'), 'acme/ios', enter: false);
@@ -933,6 +942,21 @@ void main() {
     open: (tester) => goTo(tester, Section.runtimes),
   );
   testLayout('Add Route', running, open: opening(() => button((t) => t.runtimesPage.routes.add)));
+  // Without Docker the machine itself is the only runtime, so the sheet asks for the consent at once.
+  FakeKinhinClient onLinux() => running()
+    ..host.system = HostSystem.linux
+    ..config.settings = (demoConfig()
+      ..['runtimes'] = <String, Object?>{}
+      ..['docker'] = {'enabled': false});
+  testLayout('Runtimes on Linux', onLinux, open: (tester) => goTo(tester, Section.runtimes));
+  testLayout(
+    'Add Route to the machine itself',
+    onLinux,
+    open: (tester) async {
+      await opening(() => button((t) => t.runtimesPage.routes.add))(tester);
+      expect(find.descendant(of: find.byType(AddRouteSheet), matching: find.byType(AppCheckbox)), findsOneWidget);
+    },
+  );
   testLayout('Container pool', running, open: opening(() => button((t) => t.runtimesPage.pools.add)));
   testLayout('Edit config.yaml', running, open: opening(() => button((t) => t.runtimesPage.editYaml)));
   testLayout('Install', missing, open: opening(() => button((t) => t.runtimesPage.tool.install)));

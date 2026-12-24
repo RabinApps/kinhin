@@ -40,13 +40,16 @@
         "eta_status",
         "forge_probe",
         "host_info",
+        "isolation_status",
         "runtimes_status",
         "setup_status",
         "task_cancel",
         "task_detail",
         "task_list",
         "task_log",
+        "task_preview",
         "task_run",
+        "task_save",
         "task_set_enabled"
       ],
       "pong": true,
@@ -62,10 +65,10 @@
         "metrics": "http://127.0.0.1:9/v1/metrics",
         "traces": "http://127.0.0.1:9/v1/traces"
       },
-      "exportFailures": 20,
+      "exportFailures": 34,
       "jobAttributes": [],
       "lastFailure": "metrics not sent to http://127.0.0.1:9/v1/metrics: error sending request: client error (Connect): tcp connect error: Connection refused (os error 111)",
-      "lastFailureAt": 819824501.4561968,
+      "lastFailureAt": 819831019.025682,
       "otlpProtocol": "http/protobuf",
       "persist": false,
       "prometheus": "127.0.0.1:19465",
@@ -75,7 +78,7 @@
         "metrics",
         "traces"
       ],
-      "startedAt": 819824491.4531913
+      "startedAt": 819831002.0218124
     }
   },
   "first_list": {
@@ -87,7 +90,7 @@
       "tasks": [
         {
           "enabled": true,
-          "nextRun": "2026-12-24T23:01:31Z",
+          "nextRun": "2026-12-25T00:50:01Z",
           "place": "unisolated",
           "running": 0,
           "task": {
@@ -227,15 +230,15 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
+            "endedAt": "2026-12-24T18:50:12Z",
             "exitCode": 0,
-            "id": "006b0d01",
-            "startedAt": "2026-12-24T17:01:34Z",
+            "id": "d55e3d49",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "succeeded",
             "task": "works",
             "trigger": "manual"
           },
-          "nextRun": "2026-12-24T23:01:31Z",
+          "nextRun": "2026-12-25T00:50:01Z",
           "place": "unisolated",
           "running": 0,
           "task": {
@@ -265,15 +268,15 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
+            "endedAt": "2026-12-24T18:50:12Z",
             "exitCode": 3,
-            "id": "0ddb4b32",
+            "id": "9b497aee",
             "reason": {
               "code": 3,
               "kind": "exited",
               "message": "exited with code 3"
             },
-            "startedAt": "2026-12-24T17:01:34Z",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "failed",
             "task": "fails",
             "trigger": "manual"
@@ -304,8 +307,8 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 0,
-            "id": "74e5c41c",
-            "startedAt": "2026-12-24T17:01:39Z",
+            "id": "299ee341",
+            "startedAt": "2026-12-24T18:50:16Z",
             "status": "running",
             "task": "counts",
             "trigger": "manual"
@@ -336,10 +339,10 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:39Z",
+            "endedAt": "2026-12-24T18:50:16Z",
             "exitCode": 0,
-            "id": "3277297f",
-            "startedAt": "2026-12-24T17:01:34Z",
+            "id": "01f04d66",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "succeeded",
             "task": "boxed",
             "trigger": "manual"
@@ -372,13 +375,13 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
-            "id": "56008958",
+            "endedAt": "2026-12-24T18:50:12Z",
+            "id": "6280f3a7",
             "reason": {
               "kind": "failed",
               "message": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed"
             },
-            "startedAt": "2026-12-24T17:01:34Z",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "failed",
             "task": "walled",
             "trigger": "manual"
@@ -419,8 +422,8 @@
         {
           "artifacts": [],
           "attempts": 0,
-          "id": "74e5c41c",
-          "startedAt": "2026-12-24T17:01:39Z",
+          "id": "299ee341",
+          "startedAt": "2026-12-24T18:50:16Z",
           "status": "running",
           "task": "counts",
           "trigger": "manual"
@@ -432,8 +435,8 @@
         "lastRun": {
           "artifacts": [],
           "attempts": 0,
-          "id": "74e5c41c",
-          "startedAt": "2026-12-24T17:01:39Z",
+          "id": "299ee341",
+          "startedAt": "2026-12-24T18:50:16Z",
           "status": "running",
           "task": "counts",
           "trigger": "manual"
@@ -476,7 +479,7 @@
   "task_run": {},
   "task_cancel": {},
   "cancel_again": {
-    "error": "no run '74e5c41c' is going in the daemon"
+    "error": "no run '299ee341' is going in the daemon"
   },
   "unknown_task": {
     "error": "no task named 'none' (tasks: in the config)"
@@ -494,10 +497,10 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
+            "endedAt": "2026-12-24T18:50:12Z",
             "exitCode": 0,
-            "id": "006b0d01",
-            "startedAt": "2026-12-24T17:01:34Z",
+            "id": "d55e3d49",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "succeeded",
             "task": "works",
             "trigger": "manual"
@@ -531,15 +534,15 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
+            "endedAt": "2026-12-24T18:50:12Z",
             "exitCode": 3,
-            "id": "0ddb4b32",
+            "id": "9b497aee",
             "reason": {
               "code": 3,
               "kind": "exited",
               "message": "exited with code 3"
             },
-            "startedAt": "2026-12-24T17:01:34Z",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "failed",
             "task": "fails",
             "trigger": "manual"
@@ -570,13 +573,13 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:41Z",
-            "id": "74e5c41c",
+            "endedAt": "2026-12-24T18:50:19Z",
+            "id": "299ee341",
             "reason": {
               "kind": "cancelled",
               "message": "cancelled"
             },
-            "startedAt": "2026-12-24T17:01:39Z",
+            "startedAt": "2026-12-24T18:50:16Z",
             "status": "cancelled",
             "task": "counts",
             "trigger": "manual"
@@ -607,10 +610,10 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:39Z",
+            "endedAt": "2026-12-24T18:50:16Z",
             "exitCode": 0,
-            "id": "3277297f",
-            "startedAt": "2026-12-24T17:01:34Z",
+            "id": "01f04d66",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "succeeded",
             "task": "boxed",
             "trigger": "manual"
@@ -643,13 +646,13 @@
           "lastRun": {
             "artifacts": [],
             "attempts": 1,
-            "endedAt": "2026-12-24T17:01:34Z",
-            "id": "56008958",
+            "endedAt": "2026-12-24T18:50:12Z",
+            "id": "6280f3a7",
             "reason": {
               "kind": "failed",
               "message": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed"
             },
-            "startedAt": "2026-12-24T17:01:34Z",
+            "startedAt": "2026-12-24T18:50:12Z",
             "status": "failed",
             "task": "walled",
             "trigger": "manual"
@@ -690,15 +693,15 @@
         {
           "artifacts": [],
           "attempts": 1,
-          "endedAt": "2026-12-24T17:01:34Z",
+          "endedAt": "2026-12-24T18:50:12Z",
           "exitCode": 3,
-          "id": "0ddb4b32",
+          "id": "9b497aee",
           "reason": {
             "code": 3,
             "kind": "exited",
             "message": "exited with code 3"
           },
-          "startedAt": "2026-12-24T17:01:34Z",
+          "startedAt": "2026-12-24T18:50:12Z",
           "status": "failed",
           "task": "fails",
           "trigger": "manual"
@@ -710,15 +713,15 @@
         "lastRun": {
           "artifacts": [],
           "attempts": 1,
-          "endedAt": "2026-12-24T17:01:34Z",
+          "endedAt": "2026-12-24T18:50:12Z",
           "exitCode": 3,
-          "id": "0ddb4b32",
+          "id": "9b497aee",
           "reason": {
             "code": 3,
             "kind": "exited",
             "message": "exited with code 3"
           },
-          "startedAt": "2026-12-24T17:01:34Z",
+          "startedAt": "2026-12-24T18:50:12Z",
           "status": "failed",
           "task": "fails",
           "trigger": "manual"

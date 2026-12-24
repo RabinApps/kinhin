@@ -105,7 +105,7 @@ class RuntimeSettingsCard extends StatelessWidget {
             ],
           ),
           children: [
-            if (isHost) Note(words.host.noSwitch),
+            if (isHost) ...[Note(words.host.noSwitch), if (!onMac) Note(words.host.rights, color: colors.warn)],
             if (on && tool != null && tool.status.health == RuntimeToolHealth.broken && tool.serviceRunning != false)
               _ProblemRow(tool),
             if (!isHost && tool != null && (on || !tool.installed)) _ToolRow(runtime, tool, view),

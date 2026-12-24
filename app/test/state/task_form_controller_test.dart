@@ -1,15 +1,40 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
+import 'package:kinhin_app/client/tasks_client.dart';
 import 'package:kinhin_app/models/task_draft.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/app_log.dart';
 import 'package:kinhin_app/state/task_form_controller.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+/// A daemon that answers when the test says so.
+final class _SlowDaemon implements TasksClient {
+  final List<(TaskPreviewRequest, Completer<TaskPreviewReply>)> previews = [];
+  final Completer<void> saved = Completer();
+
+  @override
+  Future<TaskPreviewReply> preview(TaskPreviewRequest request) {
+    final answer = Completer<TaskPreviewReply>();
+    previews.add((request, answer));
+    return answer.future;
+  }
+
+  @override
+  Future<void> save(TaskSaveRequest request) => saved.future;
+
+  @override
+  Future<Never> noSuchMethod(Invocation invocation) async => throw const DaemonTooOld();
+}
+
+TaskPreviewReply _says(String problem) =>
+    TaskPreviewReply(nextRuns: const [], storedSecrets: const [], problem: problem);
 
 void main() {
   late HostInfo host;
@@ -62,6 +87,74 @@ void main() {
       async.flushMicrotasks();
       expect(form.preview, isNull);
       form.dispose();
+    });
+  });
+
+  test('an old answer never takes the place of a newer one', () {
+    fakeAsync((async) {
+      final daemon = _SlowDaemon();
+      final form = TaskFormController(daemon, TaskDraft(host: host, timeZone: 'UTC'))..change(fill);
+      async.elapse(TaskFormController.pause);
+      form.change((draft) => draft.name = 'later');
+      async.elapse(TaskFormController.pause);
+      expect([for (final (asked, _) in daemon.previews) asked.task.name], ['not-named-yet', 'report', 'later']);
+      daemon.previews[2].$2.complete(_says('new'));
+      async.flushMicrotasks();
+      expect(form.refusal, 'new');
+      daemon.previews[1].$2.complete(_says('old'));
+      daemon.previews[0].$2.completeError(const DaemonNotRunning());
+      async.flushMicrotasks();
+      expect(form.refusal, 'new');
+      form.dispose();
+    });
+  });
+
+  test('what is saved is not told that its name is in use now', () {
+    fakeAsync((async) {
+      final daemon = _SlowDaemon();
+      final form = TaskFormController(daemon, TaskDraft(host: host, timeZone: 'UTC'))..change(fill);
+      async.elapse(TaskFormController.pause);
+      form.change((draft) => draft.retries = 1);
+      unawaited(form.save());
+      daemon.previews.last.$2.complete(_says('already exists'));
+      async.elapse(TaskFormController.pause * 2);
+      expect((form.refusal, daemon.previews.length), (null, 2));
+      daemon.saved.complete();
+      async.flushMicrotasks();
+      expect((form.isSaving, form.refusal), (false, null));
+      form.dispose();
+    });
+  });
+
+  test('a task that changed in the file is saved only after the user knows', () {
+    fakeAsync((async) {
+      final task = client.saved.firstWhere((task) => task.name == 'nightly-backup');
+      final form = TaskFormController(client, TaskDraft.edit(task, host: host, timeZone: 'UTC'))
+        ..change((draft) => draft.retries = 4);
+      final other = ConfiguredTask.fromJson({
+        ...jsonDecode(jsonEncode(task)) as Map<String, Object?>,
+        'notify': !task.notify,
+      });
+      unawaited(client.save(TaskSaveRequest(task: other, replaces: task.name)));
+      final results = <bool>[];
+      unawaited(form.save().then(results.add));
+      async.flushMicrotasks();
+      expect((results.single, '${form.saveFailure}'), (false, 'ConfigChanged'));
+      expect(client.saved.firstWhere((it) => it.name == task.name).retries, isNot(4));
+      unawaited(form.save().then(results.add));
+      async.flushMicrotasks();
+      expect(results.last, isTrue);
+      final saved = client.saved.firstWhere((it) => it.name == task.name);
+      expect((saved.retries, saved.notify), (4, !task.notify));
+      form.dispose();
+    });
+  });
+
+  test('a form that is closed forgets the values', () {
+    withForm((async, form) {
+      form.change(addSecret);
+      form.dispose();
+      expect(form.draft.secretRows.single.value, isEmpty);
     });
   });
 
@@ -130,7 +223,7 @@ void main() {
       unawaited(form.check());
       async.flushMicrotasks();
       expect((form.isFree, form.draft.secretRows.single.value), (false, ''));
-      expect(form.preview!.storedSecrets, {'report-TOKEN'});
+      expect(form.preview!.storedSecrets, ['report-TOKEN']);
       client.holdChecks = false;
       async.elapse(const Duration(seconds: 1));
       expect((form.isFree, form.checkIsCurrent, form.checker.report!.exitCode), (true, true, 127));

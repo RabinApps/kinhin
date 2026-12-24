@@ -27,6 +27,7 @@
         "healing_status",
         "healing_approve",
         "healing_dismiss",
+        "telemetry_status",
         "config_edit",
         "config_get",
         "config_validate",
@@ -39,8 +40,17 @@
         "eta_status",
         "forge_probe",
         "host_info",
+        "isolation_status",
         "runtimes_status",
-        "setup_status"
+        "setup_status",
+        "task_cancel",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_preview",
+        "task_run",
+        "task_save",
+        "task_set_enabled"
       ],
       "pong": true,
       "protocol": 1,
@@ -51,14 +61,14 @@
     "payload": {
       "alerts": [
         {
-          "message": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+          "message": "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
           "source": "startup"
         }
       ],
       "capacityCap": 0,
       "desired": 0,
       "jobCapacity": 0,
-      "lastError": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+      "lastError": "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
       "paused": false,
       "queueDepth": 0,
       "records": [],
@@ -131,7 +141,7 @@
         "x64"
       ],
       "notes": [
-        "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
       ],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -202,6 +212,7 @@
           }
         ]
       },
+      "blockedTasks": [],
       "capacity": {
         "bindingConstraint": "cpu (need 2 cores per VM, 2 usable)",
         "fits": true,
@@ -223,7 +234,7 @@
           "title": "Config created"
         },
         {
-          "detail": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+          "detail": "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
           "id": "daemon",
           "ok": false,
           "title": "Daemon can run the fleet"
@@ -268,30 +279,46 @@
         "memoryGB": 15
       },
       "notChecked": [
-        "hostRuntime",
         "imagePrune",
         "imageTotalGB",
         "install",
-        "sandbox",
-        "security",
         "storage",
         "toolchainCache"
       ],
       "ready": false,
+      "security": {
+        "insecureHTTPAccounts": [],
+        "isolation": {
+          "fleetMode": "shared",
+          "overrides": {},
+          "runnerSandbox": false,
+          "unisolated": [],
+          "untrustedDefault": "strict"
+        },
+        "ok": true,
+        "refusedAccounts": [],
+        "warnings": []
+      },
       "setupProblem": "unsupported"
     }
   },
   "telemetry_status": {
-    "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
+    "payload": {
+      "enabled": false,
+      "endpoints": {},
+      "exportFailures": 0,
+      "jobAttributes": [],
+      "signals": []
+    }
   },
   "healing_status": {
-    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
   },
   "eta_status": {
-    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
   },
   "setup_status": {
     "payload": {
@@ -395,6 +422,86 @@
         }
       ],
       "place": "the environment"
+    }
+  },
+  "isolation_status": {
+    "payload": {
+      "engine": [
+        {
+          "detail": "22.24.0",
+          "minimum": "22.12",
+          "name": "node",
+          "ok": true
+        },
+        {
+          "detail": "14.1.0",
+          "name": "ripgrep",
+          "ok": true
+        },
+        {
+          "detail": "not installed",
+          "name": "srt",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "bubblewrap",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "socat",
+          "ok": false
+        }
+      ],
+      "engineInstallCommand": "sudo apt-get install -y bubblewrap socat ripgrep && sudo npm install -g @anthropic-ai/sandbox-runtime@0.0.83",
+      "gvisorInstalled": false,
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [],
+          "name": "generic",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        },
+        {
+          "hosts": [
+            "registry.npmjs.org"
+          ],
+          "name": "node",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        }
+      ],
+      "refusedAccounts": []
     }
   }
 }

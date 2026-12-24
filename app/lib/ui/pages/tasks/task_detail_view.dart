@@ -153,15 +153,19 @@ class TaskDetailView extends StatelessWidget {
 
   Widget _editButton(BuildContext context, OpenTask open, {bool small = false}) {
     final host = context.select((HostController host) => host.value);
+    final controller = context.read<TaskDetailController>();
     final (canAct, canSave) = context.select((TasksController tasks) => (tasks.canAct, tasks.canSave));
     if (!canSave) return EditTasksButton(small: small);
     return AppButton(
       context.t.tasks.edit,
       small: small,
-      // What is hidden in it would be saved as it is shown.
-      onPressed: host == null || !canAct || open.detail.summary.task.masked
+      onPressed: host == null || !canAct
           ? null
-          : () => showTaskSheet(context, host: host, task: open.detail.summary.task),
+          : () async {
+              await showTaskSheet(context, host: host, task: open.detail.summary.task);
+              // The next change starts from what was saved.
+              await controller.refresh();
+            },
     );
   }
 

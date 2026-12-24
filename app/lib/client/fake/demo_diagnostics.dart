@@ -23,17 +23,13 @@ const demoReport = DoctorReport(
   ),
   images: 'tart 45 GB · container 4 GB',
   unusedImages: '2 unused image(s) (up to ~3 GB allocated) — review with: kinhin image prune',
-  security: SecurityCheck(
-    ok: true,
+  network: NetworkCheck(
     softnetEnabled: true,
     softnetRequired: true,
     softnetInstalled: true,
     sharedCacheWritable: false,
-    runnerSandbox: false,
     sharedGuests: ['bitbucket'],
-    unisolated: ['legacy-script', 'route acme/legacy'],
   ),
-  sandbox: SandboxCheck(ok: true, parts: {'srt': '0.0.83', 'Node.js': '22.14', 'ripgrep': '14.1'}),
   toolchainCache: ToolchainCacheCheck(usable: true, bytes: 2400000000),
   storage: [
     StorageCheck(
@@ -74,6 +70,28 @@ const demoReply = DoctorReply(
   host: DoctorReplyHost(arm64: true, freeDiskGb: 210, logicalCores: 10, memoryGb: 32),
   notChecked: [],
   ready: false,
+  sandbox: DoctorReplySandbox(
+    checks: [
+      IsolationEngineCheck(name: 'srt', ok: true, detail: '0.0.83'),
+      IsolationEngineCheck(name: 'Node.js', ok: true, detail: '22.14'),
+      IsolationEngineCheck(name: 'ripgrep', ok: true, detail: '14.1'),
+    ],
+    hostWouldBlock: [],
+    ok: true,
+    required: true,
+  ),
+  security: DoctorReplySecurity(
+    insecureHttpAccounts: [],
+    isolation: DoctorReplySecurityIsolation(
+      overrides: {},
+      runnerSandbox: false,
+      unisolated: ['legacy-script', 'route acme/legacy'],
+      untrustedDefault: 'strict',
+    ),
+    ok: true,
+    refusedAccounts: [],
+    warnings: [],
+  ),
 );
 
 ReferenceDate _ago(DateTime now, Duration age) => ReferenceDate.fromDateTime(now.subtract(age));
