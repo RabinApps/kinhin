@@ -205,7 +205,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
-| Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
+| Isolation | The settings, from `config_get` and `config_edit` | `isolation_status`, `allow_own_user_sandbox` ([fields](parity.md#methods-the-app-needs)) |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
@@ -290,6 +290,11 @@ Where the app does not do what the Swift app does, on purpose:
 - **Webhooks:** a row also has the least severity ("warning+").
 - **Find in the log:** a new text starts at the newest match, and lines that arrive do not move the view while the bar is open. It looks in the component and the
   message, not in the time and level.
+- **What strict cannot serve:** an account whose server strict cannot reach says so in its card and in the last step of the setup, with the level next to it. Swift says it only on Isolation
+  and as an alert after the fleet started.
+- **Not checked:** where nobody could look at the sandbox, its users or gVisor, the page says "Not checked". Swift goes on checking, or shows nothing.
+- **gVisor:** the switch shows `docker.runtime_sandbox`. Swift says that there is no such setting.
+- **Sandbox users in a reset of everything:** the question comes after the plan was made and whenever the plan names them, so a CLI that cannot remove them does not lead to it.
 - **Labels for screen readers:** buttons in rows that Swift leaves as "Remove" or "Edit" name their target.
 
 ## 8. Open questions

@@ -312,6 +312,10 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
     itself it uses its own sentence, else the daemon's. Settings that this engine lacks (`unsupported` in `config_validate`) are named in that reason, so no page asks for the list.
   - A daemon without the settings in `config_get` keeps the pages read-only, and "Edit YAML…" opens the file in the user's own editor. For a file that does not load, the
     capabilities in `ping` decide.
+- **Isolation:** the page needs two answers. The settings (levels, accounts, runners per VM, host routes) come from `config.yaml` and work with the Rust daemon. The sandbox comes from `isolation_status`, which
+  it does not have, so that part says "Not checked". The [list of what is missing](parity.md#4-isolation-and-sandboxes) has the fields.
+  - `IsolationOverview` finds the accounts that strict cannot serve from the file; `accountsRefusedByFleet` reads them from the alert `isolation`. `private_server_test.dart` runs the daemon's own table of addresses.
+  - `safety_words_test.dart` compares warnings and consents with the Swift app's texts. A new one belongs in its list.
 - **Setup:** the wizard runs against the real daemon.
   - `host_info` says why there is no fleet. Only `config_missing` and `no_accounts` open the wizard. For the other reasons Fleet shows the reason with a button: Accounts for a missing token,
     "Edit YAML…" for a file that does not load or asks for what the engine lacks. A reason that the app does not know, or none, is only shown.
@@ -329,7 +333,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, and what it refuses), also with
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, every level of isolation, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Queue ETA:** the estimates are real once enough jobs ended on instances that take one job. With Gitea and `isolation: shared` a runner takes several, and the daemon records none of them.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.

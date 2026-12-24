@@ -18,6 +18,7 @@ import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/accounts.dart';
 import 'package:kinhin_app/models/alert_settings.dart';
 import 'package:kinhin_app/models/fleet_overview.dart';
+import 'package:kinhin_app/models/isolation_overview.dart';
 import 'package:kinhin_app/models/runtimes/budget.dart';
 import 'package:kinhin_app/models/runtimes/capacity_draft.dart';
 import 'package:kinhin_app/models/runtimes/container_pool_draft.dart';
@@ -38,11 +39,13 @@ import 'package:kinhin_app/state/fleet_intents.dart';
 import 'package:kinhin_app/state/healing_controller.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
+import 'package:kinhin_app/state/isolation_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/setup_edits.dart';
 import 'package:kinhin_app/state/split_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
+import 'package:kinhin_app/ui/pages/isolation/account_level.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 const _secret = 'https://hooks.example.com/services/T1/hush';
@@ -180,6 +183,28 @@ CliRunner _cli(Directory folder) {
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo');
 
+/// The address of a forge without any work, so that a fleet starts.
+Future<String> _idleForge() async {
+  final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  addTearDown(() => forge.close(force: true));
+  forge.listen((request) async {
+    await request.drain<void>();
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(
+      jsonEncode({
+        if (request.uri.path.endsWith('/version')) 'version': '1.24.0',
+        'token': 't',
+        'runners': <Object>[],
+        'jobs': <Object>[],
+        'workflow_runs': <Object>[],
+        'total_count': 0,
+      }),
+    );
+    await request.response.close();
+  });
+  return 'http://127.0.0.1:${forge.port}';
+}
+
 void main() {
   test('settings of every page', () async {
     final it = await _World.start(_start);
@@ -227,6 +252,89 @@ void main() {
     ]);
     expect(it.text, before, reason: 'what was added is gone, and nothing else');
   });
+
+  test('isolation: every setting, and what strict refuses', () async {
+    final start = _start.replaceFirst('http://127.0.0.1:9', await _idleForge());
+    final it = await _World.start(start);
+    IsolationOverview overview() => IsolationOverview(it.config.value!.config!, hasTart: false);
+    for (final mode in IsolationMode.values) {
+      await it.edit([
+        SetValues({'isolation': mode.name}),
+      ], _append('isolation: ${mode.name}\n'));
+      expect(overview().fleetMode, mode);
+      await it.edit(const [
+        SetValues({'isolation': null}),
+      ], _replace('isolation: ${mode.name}\n', ''));
+      await it.config.edit([
+        UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': mode.name}),
+      ]);
+      expect(overview().accounts.single.mode, mode);
+      expect(overview().refusedServers, mode == IsolationMode.strict ? {'gitea': '127.0.0.1'} : isEmpty);
+      await it.config.edit(const [
+        UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': null}),
+      ]);
+      expect(it.text, start);
+    }
+    final typo = await it.refusal(
+      () => it.config.edit(const [
+        SetValues({'isolation': 'open'}),
+      ]),
+    );
+    expect(typo, contains('isolation'));
+
+    // The host only with the consent in the file.
+    expect(
+      await it.refusal(
+        () => it.config.edit(const [
+          AddEntry(ConfigList.routes, 'acme/ios', {'runtime': 'host'}),
+        ]),
+      ),
+      contains('consent'),
+    );
+    await it.config.edit([addRouteEdit('acme/ios', RuntimeId.host)]);
+    ConfigRuntimesRoute route() => it.config.value!.config!.runtimes!.routes!.single;
+    Future<void> level(IsolationMode? mode) => it.config.edit([
+      UpdateEntry(ConfigList.routes, 'acme/ios', {'isolation': mode?.name}),
+    ]);
+    expect((route().consent?.value, route().isolation), (true, null));
+    expect(overview().hostIsolation.isolation, HostRouteIsolation.unisolatedForNow);
+    await level(IsolationMode.none);
+    expect(route().isolation, 'none');
+    expect(overview().hostIsolation.isolation, HostRouteIsolation.asChosen);
+    // It never promises there what it cannot do.
+    for (final mode in const [IsolationMode.shared, IsolationMode.strict]) {
+      expect(await it.refusal(() => level(mode)), contains('host jobs run unisolated, so isolation can only be none'));
+    }
+    // A fleet that asks for strict starts no host runner.
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.routes, 'acme/ios', {'isolation': null}),
+      SetValues({'isolation': 'strict'}),
+    ]);
+    expect(overview().hostIsolation, (isolation: HostRouteIsolation.refused, route: 'acme/ios'));
+    await it.config.edit(const [
+      RemoveEntry(ConfigList.routes, 'acme/ios'),
+      SetValues({'isolation': null}),
+    ]);
+
+    // The daemon has no answer about the sandbox, which must not look like a good one.
+    final isolation = IsolationController(it.client.isolation);
+    addTearDown(isolation.dispose);
+    await isolation.refresh();
+    expect(isolation.value, isNull);
+    expect(isolation.failure, isA<DaemonTooOld>());
+
+    // Once the fleet runs, the daemon says itself what the file already told.
+    await it.fleet.start();
+    await it.fleet.look();
+    expect(accountsRefusedByFleet(it.fleet.value), {'gitea'});
+    expect(fleetError(it.fleet.value), startsWith('isolation: strict refuses accounts.gitea; '));
+    expect(isIsolationError(it.fleet.value), isTrue);
+    await it.config.edit([levelEdit('gitea', IsolationMode.shared)]);
+    expect(it.config.reloadProblem, isNull);
+    await it.fleet.look();
+    expect(accountsRefusedByFleet(it.fleet.value), isEmpty);
+    expect(overview().refusedServers, isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('capacity, the split and Shortcuts', () async {
     final it = await _World.start(_start);
@@ -740,25 +848,8 @@ runtimes:
   });
 
   test('a fix that waits is dismissed or approved', () async {
-    // A forge without any work, so that the fleet starts.
-    final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => forge.close(force: true));
-    forge.listen((request) async {
-      await request.drain<void>();
-      request.response.headers.contentType = ContentType.json;
-      request.response.write(
-        jsonEncode({
-          if (request.uri.path.endsWith('/version')) 'version': '1.24.0',
-          'token': 't',
-          'runners': <Object>[],
-          'jobs': <Object>[],
-          'workflow_runs': <Object>[],
-          'total_count': 0,
-        }),
-      );
-      await request.response.close();
-    });
-    final config = _start.replaceFirst('http://127.0.0.1:9', 'http://127.0.0.1:${forge.port}');
+    final server = await _idleForge();
+    final config = _start.replaceFirst('http://127.0.0.1:9', server);
     final it = await _World.start(
       // The agent for jobs on the machine itself is missing, and nothing is repaired without asking.
       '''
