@@ -16,6 +16,7 @@ use kinhin_testkit::runtime::conformance::{
     EXIT_SCRIPT, OUTPUT, OUTPUT_SCRIPT, Subject, Violation, check_lifecycle, check_unreachable,
 };
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
+use tokio_util::sync::CancellationToken;
 
 const TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -139,6 +140,7 @@ enum Flaw {
     MakesASecondCopy,
     KeepsRemovedInstances,
     RemovesEverything,
+    IgnoresCancelling,
 }
 
 struct Flawed {
@@ -157,14 +159,24 @@ impl Runtime for Flawed {
         self.fake.health().await
     }
 
-    async fn provision(&self, id: &InstanceId, route: &RepoRoute) -> Result<(), RuntimeError> {
-        self.fake.provision(id, route).await?;
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.fake.provision(id, route, cancel).await?;
         self.provisioned.lock().unwrap().push(id.clone());
         Ok(())
     }
 
-    async fn await_ready(&self, id: &InstanceId, timeout: Duration) -> Result<Option<String>, RuntimeError> {
-        let ip = self.fake.await_ready(id, timeout).await?;
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
+        let ip = self.fake.await_ready(id, timeout, cancel).await?;
         if matches!(self.flaw, Flaw::LeavesNewInstancesStopped) {
             self.fake.set_state(id, InstanceState::Stopped);
         }
@@ -177,8 +189,15 @@ impl Runtime for Flawed {
         ip: Option<&str>,
         script: Secret<String>,
         timeout: Duration,
+        cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        self.fake.exec_registration(id, ip, script, timeout).await
+        let ignored = CancellationToken::new();
+        let cancel = if matches!(self.flaw, Flaw::IgnoresCancelling) {
+            &ignored
+        } else {
+            cancel
+        };
+        self.fake.exec_registration(id, ip, script, timeout, cancel).await
     }
 
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
@@ -228,6 +247,7 @@ async fn every_flaw_is_noticed() {
         (Flaw::MakesASecondCopy, "provisioning again leaves one running instance"),
         (Flaw::KeepsRemovedInstances, "a removed instance is gone"),
         (Flaw::RemovesEverything, "removing one instance leaves the others"),
+        (Flaw::IgnoresCancelling, "a cancelled script is reported as cancelled"),
     ] {
         let runtime = Flawed {
             fake: conforming(RuntimeId::Docker),
@@ -283,10 +303,14 @@ async fn a_runtime_that_hides_that_it_cannot_be_asked_is_noticed() {
 #[tokio::test]
 async fn provisioning_makes_an_instance_or_starts_a_stopped_one() {
     let fake = FakeRuntime::new(RuntimeId::Tart);
-    fake.provision(&id("kinhin-1"), &route()).await.unwrap();
+    fake.provision(&id("kinhin-1"), &route(), &CancellationToken::new())
+        .await
+        .unwrap();
     fake.set_state(&id("kinhin-2"), InstanceState::Stopped);
     assert_eq!(fake.state(&id("kinhin-2")).await.unwrap(), InstanceState::Stopped);
-    fake.provision(&id("kinhin-2"), &route()).await.unwrap();
+    fake.provision(&id("kinhin-2"), &route(), &CancellationToken::new())
+        .await
+        .unwrap();
     assert_eq!(fake.state(&id("kinhin-2")).await.unwrap(), InstanceState::Running);
     assert_eq!(
         fake.control().subjects(RuntimeOperation::Provision),
@@ -301,13 +325,18 @@ async fn a_failed_provision_makes_nothing_and_the_next_one_works() {
     let fake = FakeRuntime::new(RuntimeId::Tart);
     fake.control()
         .fail_next(RuntimeOperation::Provision, || FakeError::new("tart set failed").into());
-    let error = fake.provision(&id("kinhin-1"), &route()).await.unwrap_err();
+    let error = fake
+        .provision(&id("kinhin-1"), &route(), &CancellationToken::new())
+        .await
+        .unwrap_err();
     assert_eq!(
         (error.to_string().as_str(), error.category()),
         ("tart set failed", ErrorCategory::Runtime)
     );
     assert_eq!(fake.existing_instance_ids().await.unwrap(), []);
-    fake.provision(&id("kinhin-1"), &route()).await.unwrap();
+    fake.provision(&id("kinhin-1"), &route(), &CancellationToken::new())
+        .await
+        .unwrap();
     assert_eq!(fake.existing_instance_ids().await.unwrap(), [id("kinhin-1")]);
 }
 
@@ -317,7 +346,10 @@ async fn a_parked_provision_has_not_made_its_instance_yet() {
     let mut parked = fake.control().park_next(RuntimeOperation::Provision);
     let provision = tokio::spawn({
         let fake = Arc::clone(&fake);
-        async move { fake.provision(&id("kinhin-1"), &route()).await }
+        async move {
+            fake.provision(&id("kinhin-1"), &route(), &CancellationToken::new())
+                .await
+        }
     });
     parked.reached().await;
     assert_eq!(fake.existing_instance_ids().await.unwrap(), []);
@@ -327,11 +359,30 @@ async fn a_parked_provision_has_not_made_its_instance_yet() {
 }
 
 #[tokio::test]
+async fn a_parked_call_can_be_cancelled() {
+    let fake = FakeRuntime::new(RuntimeId::Docker);
+    let mut parked = fake.control().park_next(RuntimeOperation::Provision);
+    let cancel = CancellationToken::new();
+    let (instance, route) = (id("kinhin-1"), route());
+    let (result, ()) = tokio::join!(fake.provision(&instance, &route, &cancel), async {
+        parked.reached().await;
+        cancel.cancel();
+    });
+    assert!(matches!(result, Err(RuntimeError::Cancelled)));
+    assert_eq!(fake.existing_instance_ids().await.unwrap(), []);
+}
+
+#[tokio::test]
 async fn only_tart_instances_have_an_address() {
     for runtime in RuntimeId::ALL {
         let fake = FakeRuntime::new(*runtime);
-        fake.provision(&id("kinhin-1"), &route()).await.unwrap();
-        let ip = fake.await_ready(&id("kinhin-1"), TIMEOUT).await.unwrap();
+        fake.provision(&id("kinhin-1"), &route(), &CancellationToken::new())
+            .await
+            .unwrap();
+        let ip = fake
+            .await_ready(&id("kinhin-1"), TIMEOUT, &CancellationToken::new())
+            .await
+            .unwrap();
         assert_eq!(ip.is_some(), *runtime == RuntimeId::Tart, "{runtime:?}");
         assert_eq!(fake.id(), *runtime);
     }
@@ -345,11 +396,19 @@ async fn nothing_runs_in_an_instance_that_is_not_running() {
     let sink = |_: &str| {};
     sink.write("");
     let errors = [
-        fake.await_ready(&stopped, TIMEOUT).await.unwrap_err(),
-        fake.exec_registration(&stopped, None, Secret::new("true".to_owned()), TIMEOUT)
+        fake.await_ready(&stopped, TIMEOUT, &CancellationToken::new())
             .await
             .unwrap_err(),
-        fake.stream_exec(&stopped, None, "true", TIMEOUT, &sink)
+        fake.exec_registration(
+            &stopped,
+            None,
+            Secret::new("true".to_owned()),
+            TIMEOUT,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap_err(),
+        fake.stream_exec(&stopped, None, "true", TIMEOUT, &CancellationToken::new(), &sink)
             .await
             .unwrap_err(),
     ];
@@ -379,7 +438,9 @@ async fn a_sweep_over_many_instances_lists_once() {
 async fn the_registration_script_is_built_from_the_request_and_recorded_when_it_runs() {
     let fake = FakeRuntime::new(RuntimeId::Docker);
     let (instance, route) = (id("kinhin-1"), route());
-    fake.provision(&instance, &route).await.unwrap();
+    fake.provision(&instance, &route, &CancellationToken::new())
+        .await
+        .unwrap();
     fake.require_verified_connections(&instance);
     assert_eq!(fake.control().count(RuntimeOperation::RequireVerifiedConnections), 1);
 
@@ -397,7 +458,10 @@ async fn the_registration_script_is_built_from_the_request_and_recorded_when_it_
         script.expose(),
         "register kinhin-1 x2 at https://gitea.example.com with gt"
     );
-    let result = fake.exec_registration(&instance, None, script, TIMEOUT).await.unwrap();
+    let result = fake
+        .exec_registration(&instance, None, script, TIMEOUT, &CancellationToken::new())
+        .await
+        .unwrap();
     assert!(result.succeeded());
     assert_eq!(
         fake.scripts(),

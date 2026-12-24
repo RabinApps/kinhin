@@ -9,6 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use kinhin_domain::{InstanceId, InstanceState, RepoRoute, Runtime, RuntimeError, Secret, ShellResult};
+use tokio_util::sync::CancellationToken;
 
 /// Prints [`OUTPUT`] and exits with 0.
 pub const OUTPUT_SCRIPT: &str = "printf kinhin-conformance";
@@ -63,13 +64,17 @@ async fn lifecycle(subject: &Subject<'_>) -> Result<(), Violation> {
         ids: [first, second],
     } = *subject;
     let ready_within = route.boot_timeout;
+    let cancel = CancellationToken::new();
 
     expect_state(runtime, first, InstanceState::Gone, "an instance nobody made is gone").await?;
 
-    done("a new instance can be made", runtime.provision(first, route).await)?;
+    done(
+        "a new instance can be made",
+        runtime.provision(first, route, &cancel).await,
+    )?;
     let ip = done(
         "a new instance becomes ready",
-        runtime.await_ready(first, ready_within).await,
+        runtime.await_ready(first, ready_within, &cancel).await,
     )?;
     expect_state(runtime, first, InstanceState::Running, "a new instance runs").await?;
 
@@ -86,10 +91,11 @@ async fn lifecycle(subject: &Subject<'_>) -> Result<(), Violation> {
         &result,
     )?;
     check_stream(runtime, first, ip.as_deref()).await?;
+    check_cancelled(runtime, first, ip.as_deref()).await?;
 
     done(
         "an instance that exists can be provisioned",
-        runtime.provision(first, route).await,
+        runtime.provision(first, route, &cancel).await,
     )?;
     expect_state(
         runtime,
@@ -99,10 +105,13 @@ async fn lifecycle(subject: &Subject<'_>) -> Result<(), Violation> {
     )
     .await?;
 
-    done("a second instance can be made", runtime.provision(second, route).await)?;
+    done(
+        "a second instance can be made",
+        runtime.provision(second, route, &cancel).await,
+    )?;
     done(
         "a second instance becomes ready",
-        runtime.await_ready(second, ready_within).await,
+        runtime.await_ready(second, ready_within, &cancel).await,
     )?;
     done("an instance can be removed", runtime.teardown(first).await)?;
     expect_state(runtime, first, InstanceState::Gone, "a removed instance is gone").await?;
@@ -145,7 +154,7 @@ pub async fn check_unreachable(subject: &Subject<'_>) -> Result<(), Violation> {
     )?;
     refused(
         "an instance that cannot be made is an error",
-        &runtime.provision(id, route).await,
+        &runtime.provision(id, route, &CancellationToken::new()).await,
     )?;
     refused("a removal that cannot be done is an error", &runtime.teardown(id).await)
 }
@@ -176,15 +185,35 @@ async fn run(runtime: &dyn Runtime, id: &InstanceId, ip: Option<&str>, script: &
     let script = Secret::new(script.to_owned());
     done(
         "a script runs in an instance",
-        runtime.exec_registration(id, ip, script, SCRIPT_TIMEOUT).await,
+        runtime
+            .exec_registration(id, ip, script, SCRIPT_TIMEOUT, &CancellationToken::new())
+            .await,
     )
+}
+
+async fn check_cancelled(runtime: &dyn Runtime, id: &InstanceId, ip: Option<&str>) -> Result<(), Violation> {
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let script = Secret::new(OUTPUT_SCRIPT.to_owned());
+    let result = runtime.exec_registration(id, ip, script, SCRIPT_TIMEOUT, &cancel).await;
+    let found = match result {
+        Err(RuntimeError::Cancelled) => return Ok(()),
+        Err(error) => error.to_string(),
+        Ok(result) => format!("{result:?}"),
+    };
+    Err(Violation {
+        rule: "a cancelled script is reported as cancelled",
+        found,
+    })
 }
 
 /// Live output is optional, but where there is some it is the script's.
 async fn check_stream(runtime: &dyn Runtime, id: &InstanceId, ip: Option<&str>) -> Result<(), Violation> {
     let received = Mutex::new(String::new());
     let sink = |chunk: &str| received.lock().unwrap_or_else(PoisonError::into_inner).push_str(chunk);
-    let result = runtime.stream_exec(id, ip, OUTPUT_SCRIPT, SCRIPT_TIMEOUT, &sink).await;
+    let result = runtime
+        .stream_exec(id, ip, OUTPUT_SCRIPT, SCRIPT_TIMEOUT, &CancellationToken::new(), &sink)
+        .await;
     if matches!(result, Err(RuntimeError::StreamUnsupported)) {
         return Ok(());
     }

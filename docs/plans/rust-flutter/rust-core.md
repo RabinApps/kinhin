@@ -195,6 +195,7 @@ One Tokio multi-threaded runtime per process, created in `kinhin-cli`. Libraries
 **Cancellation is explicit.** Swift cancels cooperatively: a cancelled lifecycle still runs its cleanup, and a cancelled command returns after its child is
 gone. Dropping a Rust future skips both. So: pass a `CancellationToken`, never call `abort()` on engine work, never put a non-idempotent call in a
 `select!` arm, and run teardown in its own task. `kill_on_drop` is a backstop, not the mechanism.
+The `Runtime` calls that can take long get the token. `Forge` calls do not: each is a few short requests with a timeout, and the engine finishes the one it is in.
 
 **Decisions take their inputs as values.** `kinhin-plan` has no clock, random source, environment or async. Its maps are `BTreeMap`: Swift's dictionary
 order changes per process, so any result that depends on it is already unstable.

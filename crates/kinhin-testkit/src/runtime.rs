@@ -11,6 +11,7 @@ use kinhin_domain::{
     InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
     RuntimeId, Secret, ShellResult,
 };
+use tokio_util::sync::CancellationToken;
 
 use crate::control::{Control, FakeError, lock};
 
@@ -139,6 +140,24 @@ impl FakeRuntime {
         lock(&self.state).scripts.clone()
     }
 
+    /// Enters a call that can be cancelled: also while it is parked. A planned failure comes first.
+    async fn enter(
+        &self,
+        operation: RuntimeOperation,
+        id: &InstanceId,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        tokio::select! {
+            biased;
+            entered = self.control.enter(operation, id) => entered?,
+            () = cancel.cancelled() => {}
+        }
+        if cancel.is_cancelled() {
+            return Err(RuntimeError::Cancelled);
+        }
+        Ok(())
+    }
+
     /// Nothing runs in an instance that is not running.
     fn require_running(&self, id: &InstanceId) -> Result<(), RuntimeError> {
         match lock(&self.state).instances.get(id) {
@@ -158,15 +177,25 @@ impl Runtime for FakeRuntime {
         lock(&self.state).health.clone()
     }
 
-    async fn provision(&self, id: &InstanceId, route: &RepoRoute) -> Result<(), RuntimeError> {
-        self.control.enter(RuntimeOperation::Provision, id).await?;
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.enter(RuntimeOperation::Provision, id, cancel).await?;
         self.set_state(id, InstanceState::Running);
         lock(&self.state).routes.push(route.clone());
         Ok(())
     }
 
-    async fn await_ready(&self, id: &InstanceId, _timeout: Duration) -> Result<Option<String>, RuntimeError> {
-        self.control.enter(RuntimeOperation::AwaitReady, id).await?;
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        _timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
+        self.enter(RuntimeOperation::AwaitReady, id, cancel).await?;
         self.require_running(id)?;
         Ok(lock(&self.state).address.clone())
     }
@@ -181,8 +210,9 @@ impl Runtime for FakeRuntime {
         _ip: Option<&str>,
         script: Secret<String>,
         _timeout: Duration,
+        cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        self.control.enter(RuntimeOperation::ExecRegistration, id).await?;
+        self.enter(RuntimeOperation::ExecRegistration, id, cancel).await?;
         self.require_running(id)?;
         let mut state = lock(&self.state);
         state.scripts.push(script.expose().clone());
@@ -199,9 +229,10 @@ impl Runtime for FakeRuntime {
         _ip: Option<&str>,
         script: &str,
         _timeout: Duration,
+        cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
-        self.control.enter(RuntimeOperation::StreamExec, id).await?;
+        self.enter(RuntimeOperation::StreamExec, id, cancel).await?;
         self.require_running(id)?;
         let chunks = lock(&self.state)
             .live_output

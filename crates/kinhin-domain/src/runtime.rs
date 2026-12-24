@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tokio_util::sync::CancellationToken;
 
 use crate::{HostFacts, HostOs, InstanceId, RegistrationRequest, RepoRoute, RuntimeError, Secret, ShellResult};
 
@@ -93,6 +94,10 @@ impl<F: Fn(&str) + Send + Sync> OutputSink for F {
 /// The execution runtime behind the fleet: how workloads are provisioned, how the runner agent is injected, how job
 /// completion is watched, and how instances are torn down. [`Forge`](crate::Forge) (who hands us jobs) and `Runtime`
 /// (where jobs execute) are independent.
+///
+/// The calls that can take long get a `cancel` token. Once it is cancelled they stop what they run, wait until that is gone
+/// and return [`RuntimeError::Cancelled`]. Cancel with the token, not by dropping the call: a dropped call leaves its work
+/// half done.
 #[async_trait]
 pub trait Runtime: Send + Sync {
     /// Which runtime this is.
@@ -103,11 +108,21 @@ pub trait Runtime: Send + Sync {
 
     /// Makes a runner instance with this id: clone and boot for VM runtimes, container start, nothing for the host. An
     /// instance that already exists is used as it is, and started when it is stopped (the recovery path).
-    async fn provision(&self, id: &InstanceId, route: &RepoRoute) -> Result<(), RuntimeError>;
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError>;
 
     /// Waits until an instance can run its registration. Runtimes reached over a network return the address to dial;
     /// the others return `None`.
-    async fn await_ready(&self, id: &InstanceId, timeout: Duration) -> Result<Option<String>, RuntimeError>;
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError>;
 
     /// Never connect to `id` without verifying it (`isolation: strict`). Said again for an instance an earlier process
     /// provisioned, before anything runs in it. Does nothing by default: only Tart guests are reached over a network.
@@ -122,6 +137,7 @@ pub trait Runtime: Send + Sync {
         ip: Option<&str>,
         script: Secret<String>,
         timeout: Duration,
+        cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError>;
 
     /// Runs `script` inside the instance over the same transport, handing its standard output to `out` as it is written,
@@ -133,6 +149,7 @@ pub trait Runtime: Send + Sync {
         _ip: Option<&str>,
         _script: &str,
         _timeout: Duration,
+        _cancel: &CancellationToken,
         _out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
         Err(RuntimeError::StreamUnsupported)
