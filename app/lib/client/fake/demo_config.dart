@@ -96,5 +96,5 @@ Map<String, Object?> demoConfig() => {
       {'name': 'slack-ops', 'format': 'slack', 'url': 'https://hooks.slack.com/services/T0/B0/x'},
     ],
   },
-  'telemetry': {'enabled': false},
+  'telemetry': {'enabled': true, 'prometheus_listen': '127.0.0.1:9464'},
 };

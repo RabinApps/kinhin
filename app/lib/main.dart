@@ -7,18 +7,20 @@ import 'package:flutter/widgets.dart';
 import 'app.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/support_directory.dart';
+import 'state/preferences_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Also follows the system when the user changes the language while the app runs.
   unawaited(LocaleSettings.useDeviceLocale());
+  final os = HostOs.named(Platform.operatingSystem);
+  final environment = Platform.environment;
+  final workingDirectory = Directory.current.path;
   runApp(
     KinhinApp(
-      client: chooseClient(
-        os: HostOs.named(Platform.operatingSystem),
-        environment: Platform.environment,
-        workingDirectory: Directory.current.path,
-        allowDemo: kDebugMode,
+      client: chooseClient(os: os, environment: environment, workingDirectory: workingDirectory, allowDemo: kDebugMode),
+      preferences: FilePreferencesStore(
+        Directory(supportDirectory(os: os, environment: environment, workingDirectory: workingDirectory)),
       ),
     ),
   );

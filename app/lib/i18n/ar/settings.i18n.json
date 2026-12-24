@@ -1,0 +1,115 @@
+{
+  "notSaved": "لم يُحفظ — {reason}",
+  "notApplied": "لم يُطبَّق تغيير الإعدادات",
+  "language": {
+    "title": "اللغة"
+  },
+  "launch": {
+    "title": "تشغيل",
+    "startFleet": "بدء الأسطول عند تسجيل الدخول"
+  },
+  "commandLine": {
+    "title": "أداة سطر الأوامر",
+    "subtitle": "استخدم `kinhin` في الطرفية.",
+    "installed": "مثبّت",
+    "otherCopy": "يشير إلى نسخة أخرى من kinhin",
+    "foreign": "يوجد kinhin آخر مثبّت بالفعل",
+    "notInstalled": "غير مثبّتة",
+    "foreignFrom": "{path} ({source}). يترك kinhin الملف كما هو.",
+    "foreignAt": "{path}. يترك kinhin الملف كما هو.",
+    "linksInto": "يربط الأمر في {folder}.",
+    "noFolder": "لا يوجد مجلد قابل للكتابة: ‎/opt/homebrew/bin أو ‎/usr/local/bin أو ‎~/.local/bin.",
+    "notBundled": "متاح في تطبيق kinhin.app المثبّت.",
+    "needsMove": "انقل kinhin إلى مجلد التطبيقات أولاً.",
+    "install": "تثبيت أداة سطر الأوامر",
+    "useThisCopy": "استخدام هذه النسخة",
+    "pathHint": "إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH."
+  },
+  "files": {
+    "title": "الملفات",
+    "openConfig": "فتح ملف الإعدادات",
+    "openLogs": "فتح مجلد السجلات"
+  },
+  "telemetry": {
+    "title": "القياس عن بُعد",
+    "send": "إرسال القياس عن بُعد",
+    "on": "القياس عن بُعد قيد التشغيل ويُصدِّر: {signals}.",
+    "notRunning": "القياس عن بُعد مفعّل في config.yaml لكنه لا يعمل. قد يكون OTEL_SDK_DISABLED مضبوطًا، أو تعذّر بدء المُصدِّرات؛ راجع السجلات.",
+    "waiting": "القياس عن بُعد مفعّل في config.yaml ويبدأ مع الأسطول.",
+    "off": "القياس عن بُعد متوقف.",
+    "unreachable": "تعذّرت قراءة حالة القياس عن بُعد من daemon: {reason}",
+    "exportedBy": "يُصدَّر بواسطة daemon.",
+    "prometheusAddress": "عنوان Prometheus",
+    "noProblems": "لم تُبلَّغ أي مشكلات في التصدير.",
+    "recentProblem": "مشكلة في التصدير {when} ({count} حتى الآن): {message}",
+    "lastProblem": "آخر مشكلة في التصدير {when} ({count} حتى الآن): {message}",
+    "turnedOn": "تم تشغيل القياس عن بُعد في config.yaml.",
+    "turnedOff": "تم إيقاف القياس عن بُعد في config.yaml.",
+    "addressSaved": "تم حفظ عنوان Prometheus في config.yaml.",
+    "addressRemoved": "تمت إزالة نقطة Prometheus من config.yaml.",
+    "hint": "يُحدَّد عنوان المُجمِّع والإشارات وبقية الإعدادات في config.yaml. ضع بيانات اعتماد المُجمِّع في متغير البيئة OTEL_EXPORTER_OTLP_HEADERS ولا تضعها في الملف أبدًا."
+  },
+  "webhook": {
+    "name": "الاسم",
+    "defaultSeverity": "الافتراضي"
+  },
+  "daemon": {
+    "title": "وضع Daemon",
+    "subtitleMac": "يعمل الأسطول في LaunchAgent في الخلفية يستمر بعد إنهاء kinhin.",
+    "installed": "مثبّت",
+    "running": "قيد التشغيل",
+    "serving": "خدمة الأسطول",
+    "notServing": "لا يخدم",
+    "restart": "إعادة تشغيل الخدمة",
+    "install": "تثبيت daemon…",
+    "uninstall": "إلغاء تثبيت daemon…",
+    "restarting": "جارٍ إعادة تشغيل الخدمة…",
+    "installing": "جارٍ تثبيت daemon…",
+    "uninstalling": "جارٍ إلغاء تثبيت daemon…",
+    "uninstallHint": "يؤدي إلغاء التثبيت إلى إيقاف الأسطول. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
+    "confirmTitle": "إلغاء تثبيت الـ daemon؟",
+    "confirmMessage": "يتوقف الأسطول وتُحذف أجهزته الافتراضية وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
+    "confirm": "إلغاء التثبيت",
+    "binaryMissing": "تم تثبيت LaunchAgent لـ daemon لكن ملفه التنفيذي مفقود — شغّل `kinhin daemon uninstall` لإزالته",
+    "mismatch": "تعمل خدمة الخلفية بالإصدار {daemon}، وهذا التطبيق بالإصدار {app}.",
+    "olderBuild": "تعمل خدمة الخلفية بإصدار أقدم من هذا التطبيق ({app}).",
+    "useThisCopy": "استخدام نسخة هذا التطبيق"
+  },
+  "sandbox": {
+    "users": "مستخدمو صندوق الحماية",
+    "ready": "مثبّت",
+    "notInstalled": "غير مثبّتة",
+    "needsAttention": "يحتاج إلى انتباه",
+    "missing": "مستخدمو صندوق الحماية غير مثبّتين. تُرفض المهام الصارمة في صندوق الحماية إلى أن يتم تثبيتهم.",
+    "broken": "مستخدمو صندوق الحماية غير جاهزين. قد تُرفض المهام الصارمة في صندوق الحماية.",
+    "installWith": "ثبّت مستخدمي صندوق الحماية وأدواتهم في الطرفية (أمر واحد):",
+    "repairWith": "أصلحها في الطرفية (أمر واحد):",
+    "copyCommand": "نسخ الأمر"
+  },
+  "reset": {
+    "title": "إعادة الضبط",
+    "action": "إعادة ضبط kinhin…",
+    "preparing": "جارٍ تجهيز إعادة الضبط…",
+    "scopeTitle": "إعادة ضبط kinhin",
+    "scopeMessage": "اختر ما تريد محوه. تعرض الشاشة التالية بالضبط ما سيُحذف — لا يمكن التراجع عن هذا.",
+    "next": "متابعة",
+    "planTitle": "إعادة ضبط kinhin — {scope}؟",
+    "wordTitle": "اكتب reset للتأكيد",
+    "wordMessage": "سيحذف kinhin كل ما هو مدرج أعلاه نهائيًا. لا تراجع ولا يُحتفظ بشيء.",
+    "wordHint": "اكتب {word}",
+    "erase": "محو",
+    "scopes": {
+      "sandbox": "مستخدمو صندوق الحماية"
+    }
+  },
+  "feedback": {
+    "title": "ملاحظات"
+  },
+  "support": {
+    "title": "ادعم kinhin",
+    "open": "ادعم kinhin…",
+    "message": "kinhin مجاني ويطوّره مطوّر واحد. التبرعات والرعاة تُبقيه مستمرًا.",
+    "wantLogo": "تريد شعارك هنا؟",
+    "becomeSponsor": "كن راعيًا"
+  }
+}

@@ -21,14 +21,14 @@ enum HostOs {
   };
 }
 
-/// Where the daemon's socket is. The rules are those of `Paths` in `crates/kinhin-core/src/paths.rs`: the app and the
-/// daemon must agree, or they never meet.
-String daemonSocketPath({
+/// Where kinhin keeps its own files, by the rules of `Paths` in `crates/kinhin-core/src/paths.rs`: the app and the daemon
+/// must agree, or they never meet.
+String supportDirectory({
   required HostOs os,
   required Map<String, String> environment,
   required String workingDirectory,
 }) {
-  final path = p.Context(style: os == HostOs.windows ? p.Style.windows : p.Style.posix, current: workingDirectory);
+  final path = _pathsOf(os, workingDirectory);
   String? variable(String name) => switch (environment[name]) {
     null || '' => null,
     final value => value,
@@ -40,12 +40,24 @@ String daemonSocketPath({
   }
 
   final chosen = variable('KINHIN_SUPPORT_DIR');
-  final support = chosen != null
+  return chosen != null
       ? path.absolute(chosen)
       : path.join(switch (os) {
           HostOs.macos => path.join(home, 'Library', 'Application Support'),
           HostOs.linux => linuxData(),
           HostOs.windows => variable('LOCALAPPDATA') ?? path.join(home, 'AppData', 'Local'),
         }, 'Kinhin');
-  return path.join(support, 'daemon.sock');
 }
+
+/// Where the daemon's socket is: in the [supportDirectory].
+String daemonSocketPath({
+  required HostOs os,
+  required Map<String, String> environment,
+  required String workingDirectory,
+}) => _pathsOf(
+  os,
+  workingDirectory,
+).join(supportDirectory(os: os, environment: environment, workingDirectory: workingDirectory), 'daemon.sock');
+
+p.Context _pathsOf(HostOs os, String workingDirectory) =>
+    p.Context(style: os == HostOs.windows ? p.Style.windows : p.Style.posix, current: workingDirectory);

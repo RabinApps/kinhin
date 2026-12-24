@@ -431,4 +431,48 @@ void main() {
     expect(find.text('Logs'), findsNothing);
     expect(find.text('What the daemon wrote'), findsOneWidget);
   });
+
+  testWidgets('a dialog can hold controls and needs no message', (tester) async {
+    await showWidget(
+      tester,
+      Builder(
+        builder: (context) => AppButton(
+          'Open',
+          onPressed: () => showAppDialog<void>(
+            context,
+            (context) => AppDialog(
+              title: 'Pick one',
+              buttons: [AppButton('Done', onPressed: () => Navigator.pop(context))],
+              children: const [Text('A choice')],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('A choice'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('A choice'), findsNothing);
+  });
+
+  testWidgets('a row needs more room to keep its buttons beside larger text', (tester) async {
+    Future<bool> isBeside(double textScale) async {
+      await showWidget(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: AppRow(
+            title: 'slack-ops',
+            buttons: [AppButton('Test', onPressed: () {})],
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.text('Test')).dx > tester.getTopRight(find.text('slack-ops')).dx;
+    }
+
+    expect(await isBeside(1), isTrue);
+    expect(await isBeside(2), isFalse);
+  });
 }

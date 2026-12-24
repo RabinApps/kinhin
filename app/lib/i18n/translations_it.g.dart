@@ -57,9 +57,7 @@ class TranslationsIt extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$it fleet = _Translations$fleet$it._(_root);
   @override
-  late final _Translations$pipeline$it pipeline = _Translations$pipeline$it._(_root);
-  @override
-  late final _Translations$tools$it tools = _Translations$tools$it._(_root);
+  late final _Translations$settings$it settings = _Translations$settings$it._(_root);
 }
 
 // Path: sections
@@ -201,64 +199,41 @@ class _Translations$fleet$it extends Translations$fleet$en {
   late final _Translations$fleet$jobs$it jobs = _Translations$fleet$jobs$it._(_root);
   @override
   late final _Translations$fleet$queue$it queue = _Translations$fleet$queue$it._(_root);
-  @override
-  String get daemonBadge => 'daemon in background';
-  @override
-  late final _Translations$fleet$eta$it eta = _Translations$fleet$eta$it._(_root);
 }
 
-// Path: pipeline
-class _Translations$pipeline$it extends Translations$pipeline$en {
-  _Translations$pipeline$it._(TranslationsIt root) : this._root = root, super.internal(root);
+// Path: settings
+class _Translations$settings$it extends Translations$settings$en {
+  _Translations$settings$it._(TranslationsIt root) : this._root = root, super.internal(root);
 
   final TranslationsIt _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Pipeline';
+  String notSaved({required Object reason}) => 'Non salvato — ${reason}';
   @override
-  late final _Translations$pipeline$states$it states = _Translations$pipeline$states$it._(_root);
+  String get notApplied => 'Modifica non applicata';
   @override
-  String get thisVm => 'questa VM';
+  late final _Translations$settings$language$it language = _Translations$settings$language$it._(_root);
   @override
-  String get loading => 'Caricamento…';
+  late final _Translations$settings$launch$it launch = _Translations$settings$launch$it._(_root);
   @override
-  String get none => 'Nessun job è in esecuzione su questa VM.';
+  late final _Translations$settings$commandLine$it commandLine = _Translations$settings$commandLine$it._(_root);
   @override
-  String get ended => 'Questo job è terminato; viene mostrato l\'ultimo stato noto.';
+  late final _Translations$settings$files$it files = _Translations$settings$files$it._(_root);
   @override
-  String jobsOnly({required Object forge}) => '${forge} riporta i job, non i singoli passaggi.';
+  late final _Translations$settings$telemetry$it telemetry = _Translations$settings$telemetry$it._(_root);
   @override
-  String get wholeJob => 'Output dell\'intero job';
+  late final _Translations$settings$webhook$it webhook = _Translations$settings$webhook$it._(_root);
   @override
-  String get loadingOutput => 'Caricamento output…';
+  late final _Translations$settings$daemon$it daemon = _Translations$settings$daemon$it._(_root);
   @override
-  String get notStarted => 'Non ancora avviato.';
+  late final _Translations$settings$sandbox$it sandbox = _Translations$settings$sandbox$it._(_root);
   @override
-  String noJobOutput({required Object forge}) => '${forge} non ha ancora output per questo job.';
+  late final _Translations$settings$reset$it reset = _Translations$settings$reset$it._(_root);
   @override
-  String noStepOutput({required Object forge}) => '${forge} non ha ancora output per questo passaggio.';
+  late final _Translations$settings$feedback$it feedback = _Translations$settings$feedback$it._(_root);
   @override
-  String get noOutput => 'Ancora nessun output.';
-  @override
-  String get truncated => 'Viene mostrato solo l\'output più recente.';
-  @override
-  String get allJobs => 'Tutti i job';
-  @override
-  String get openInBrowser => 'Apri nel browser';
-}
-
-// Path: tools
-class _Translations$tools$it extends Translations$tools$en {
-  _Translations$tools$it._(TranslationsIt root) : this._root = root, super.internal(root);
-
-  final TranslationsIt _root; // ignore: unused_field
-
-  // Translations
-  @override
-  late final _Translations$tools$workflow$it workflow = _Translations$tools$workflow$it._(_root);
-  @override
-  late final _Translations$tools$video$it video = _Translations$tools$video$it._(_root);
+  late final _Translations$settings$support$it support = _Translations$settings$support$it._(_root);
 }
 
 // Path: fleet.state
@@ -297,18 +272,6 @@ class _Translations$fleet$actions$it extends Translations$fleet$actions$en {
   String get runNext => 'Esegui prossimo';
   @override
   String get clearNext => 'Rimuovi';
-  @override
-  String get pipeline => 'Pipeline';
-  @override
-  String get viewJob => 'Mostra job';
-  @override
-  String get requeue => 'Riaccoda';
-  @override
-  String get skip => 'Salta';
-  @override
-  String get moveUp => 'Sposta su';
-  @override
-  String get moveDown => 'Sposta giù';
 }
 
 // Path: fleet.actionFailed
@@ -328,10 +291,6 @@ class _Translations$fleet$actionFailed$it extends Translations$fleet$actionFaile
   String get resume => 'Impossibile riprendere la flotta';
   @override
   String deleteInstance({required Object id}) => 'Impossibile eliminare ${id}';
-  @override
-  String get requeue => 'Impossibile riaccodare i job in coda';
-  @override
-  String get skip => 'Impossibile saltare i job in coda';
 }
 
 // Path: fleet.notes
@@ -344,16 +303,9 @@ class _Translations$fleet$notes$it extends Translations$fleet$notes$en {
   @override
   String get checking => 'Verifica della flotta…';
   @override
+  String unreachable({required Object reason}) => 'La flotta non risponde — ${reason}';
+  @override
   String get autoResume => 'La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.';
-  @override
-  String get startDaemon =>
-      'Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.';
-  @override
-  String configProblem({required Object reason}) =>
-      'La modifica alla configurazione è stata salvata ma non applicata: ${reason}. La flotta usa ancora la configurazione precedente.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'Il daemon in background esegue la versione ${daemon}, questa app è la ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -439,111 +391,301 @@ class _Translations$fleet$queue$it extends Translations$fleet$queue$en {
       'Prima i più vecchi · ${pinned} fissati · ${total} in coda';
   @override
   String get next => 'Prossimo';
-  @override
-  String get noForges => 'Nessun forge collegato — la coda sarà sempre vuota.';
-  @override
-  String get pinnedNote =>
-      'I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.';
-  @override
-  String get dragNote =>
-      'Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner.';
 }
 
-// Path: fleet.eta
-class _Translations$fleet$eta$it extends Translations$fleet$eta$en {
-  _Translations$fleet$eta$it._(TranslationsIt root) : this._root = root, super.internal(root);
+// Path: settings.language
+class _Translations$settings$language$it extends Translations$settings$language$en {
+  _Translations$settings$language$it._(TranslationsIt root) : this._root = root, super.internal(root);
 
   final TranslationsIt _root; // ignore: unused_field
 
   // Translations
   @override
-  String get off => 'Disattivato';
+  String get title => 'Linguaggio';
 }
 
-// Path: pipeline.states
-class _Translations$pipeline$states$it extends Translations$pipeline$states$en {
-  _Translations$pipeline$states$it._(TranslationsIt root) : this._root = root, super.internal(root);
+// Path: settings.launch
+class _Translations$settings$launch$it extends Translations$settings$launch$en {
+  _Translations$settings$launch$it._(TranslationsIt root) : this._root = root, super.internal(root);
 
   final TranslationsIt _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Avvio';
+  @override
+  String get startFleet => 'Avvia la flotta all’accesso';
+}
+
+// Path: settings.commandLine
+class _Translations$settings$commandLine$it extends Translations$settings$commandLine$en {
+  _Translations$settings$commandLine$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Strumento da riga di comando';
+  @override
+  String get subtitle => 'Usa `kinhin` nel Terminale.';
+  @override
+  String get installed => 'Installato';
+  @override
+  String get otherCopy => 'Punta a un\'altra copia di kinhin';
+  @override
+  String get foreign => 'È già installato un altro kinhin';
+  @override
+  String get notInstalled => 'Non installato';
+  @override
+  String foreignFrom({required Object path, required Object source}) => '${path} (${source}). kinhin non lo modifica.';
+  @override
+  String foreignAt({required Object path}) => '${path}. kinhin non lo modifica.';
+  @override
+  String linksInto({required Object folder}) => 'Collega il comando in ${folder}.';
+  @override
+  String get noFolder => 'Nessuna cartella scrivibile: /opt/homebrew/bin, /usr/local/bin o ~/.local/bin.';
+  @override
+  String get notBundled => 'Disponibile nell\'app kinhin.app installata.';
+  @override
+  String get needsMove => 'Sposta prima kinhin nella cartella Applicazioni.';
+  @override
+  String get install => 'Installa strumento da riga di comando';
+  @override
+  String get useThisCopy => 'Usa questa copia';
+  @override
+  String get pathHint => 'Se Terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH.';
+}
+
+// Path: settings.files
+class _Translations$settings$files$it extends Translations$settings$files$en {
+  _Translations$settings$files$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'File';
+  @override
+  String get openConfig => 'Apri file di configurazione';
+  @override
+  String get openLogs => 'Apri cartella log';
+}
+
+// Path: settings.telemetry
+class _Translations$settings$telemetry$it extends Translations$settings$telemetry$en {
+  _Translations$settings$telemetry$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Telemetria';
+  @override
+  String get send => 'Invia telemetria';
+  @override
+  String on({required Object signals}) => 'La telemetria è attiva ed esporta ${signals}.';
+  @override
+  String get notRunning =>
+      'La telemetria è attivata in config.yaml ma non è in esecuzione. Forse OTEL_SDK_DISABLED è impostata, oppure gli exporter non sono riusciti ad avviarsi; controlla i log.';
+  @override
+  String get waiting => 'La telemetria è attivata in config.yaml e parte insieme alla flotta.';
+  @override
+  String get off => 'La telemetria è disattivata.';
+  @override
+  String unreachable({required Object reason}) => 'Impossibile leggere lo stato della telemetria del daemon: ${reason}';
+  @override
+  String get exportedBy => 'Esportato dal daemon.';
+  @override
+  String get prometheusAddress => 'Indirizzo Prometheus';
+  @override
+  String get noProblems => 'Nessun problema di esportazione segnalato.';
+  @override
+  String recentProblem({required Object when, required Object count, required Object message}) =>
+      'Problema di esportazione ${when} (${count} finora): ${message}';
+  @override
+  String lastProblem({required Object when, required Object count, required Object message}) =>
+      'Ultimo problema di esportazione ${when} (${count} finora): ${message}';
+  @override
+  String get turnedOn => 'Telemetria attivata in config.yaml.';
+  @override
+  String get turnedOff => 'Telemetria disattivata in config.yaml.';
+  @override
+  String get addressSaved => 'Indirizzo Prometheus salvato in config.yaml.';
+  @override
+  String get addressRemoved => 'Endpoint Prometheus rimosso da config.yaml.';
+  @override
+  String get hint =>
+      'L’indirizzo del collector, i segnali e il resto si impostano in config.yaml. Metti le credenziali del collector nella variabile d’ambiente OTEL_EXPORTER_OTLP_HEADERS, mai nel file.';
+}
+
+// Path: settings.webhook
+class _Translations$settings$webhook$it extends Translations$settings$webhook$en {
+  _Translations$settings$webhook$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Nome';
+  @override
+  String get defaultSeverity => 'Predefinito';
+}
+
+// Path: settings.daemon
+class _Translations$settings$daemon$it extends Translations$settings$daemon$en {
+  _Translations$settings$daemon$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Modalità daemon';
+  @override
+  String get subtitleMac =>
+      'La flotta gira in un LaunchAgent in background che continua anche dopo l’uscita da kinhin.';
+  @override
+  String get installed => 'Installato';
   @override
   String get running => 'In esecuzione';
   @override
-  String get cancelled => 'Annullato';
+  String get serving => 'Flotta in servizio';
+  @override
+  String get notServing => 'Non in servizio';
+  @override
+  String get restart => 'Riavvia daemon';
+  @override
+  String get install => 'Installa daemon…';
+  @override
+  String get uninstall => 'Disinstalla daemon…';
+  @override
+  String get restarting => 'Riavvio del daemon…';
+  @override
+  String get installing => 'Installazione del daemon…';
+  @override
+  String get uninstalling => 'Disinstallazione del daemon…';
+  @override
+  String get uninstallHint =>
+      'La disinstallazione ferma la flotta. kinhin reinstallerà il daemon alla prossima apertura.';
+  @override
+  String get confirmTitle => 'Disinstallare il daemon?';
+  @override
+  String get confirmMessage =>
+      'La flotta si ferma, le VM vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura.';
+  @override
+  String get confirm => 'Disinstalla';
+  @override
+  String get binaryMissing =>
+      'il LaunchAgent del daemon è installato ma il suo eseguibile manca — eseguire `kinhin daemon uninstall` per rimuoverlo';
+  @override
+  String mismatch({required Object daemon, required Object app}) =>
+      'Il daemon in background esegue la versione ${daemon}, questa app è la ${app}.';
+  @override
+  String olderBuild({required Object app}) =>
+      'Il daemon in background esegue una versione precedente a questa app (${app}).';
+  @override
+  String get useThisCopy => 'Usa la copia di questa app';
 }
 
-// Path: tools.workflow
-class _Translations$tools$workflow$it extends Translations$tools$workflow$en {
-  _Translations$tools$workflow$it._(TranslationsIt root) : this._root = root, super.internal(root);
+// Path: settings.sandbox
+class _Translations$settings$sandbox$it extends Translations$settings$sandbox$en {
+  _Translations$settings$sandbox$it._(TranslationsIt root) : this._root = root, super.internal(root);
 
   final TranslationsIt _root; // ignore: unused_field
 
   // Translations
   @override
-  String get choose => 'Scegli file workflow…';
+  String get users => 'Utenti sandbox';
   @override
-  String get job => 'Job';
+  String get ready => 'Installato';
   @override
-  String get jobLabel => 'Job del workflow';
+  String get notInstalled => 'Non installato';
   @override
-  String get allJobs => 'Tutti i job';
+  String get needsAttention => 'Richiede attenzione';
   @override
-  String get noJobs => 'Nessun job da eseguire';
+  String get missing =>
+      'Gli utenti sandbox non sono installati. Fino ad allora le attività strict in sandbox vengono rifiutate.';
   @override
-  String get run => 'Esegui workflow';
+  String get broken => 'Gli utenti sandbox non sono pronti. Le attività strict in sandbox potrebbero essere rifiutate.';
   @override
-  String get runAgain => 'Esegui di nuovo';
+  String get installWith => 'Installa gli utenti sandbox e i loro strumenti in Terminale (un comando):';
   @override
-  String get done => 'Fine';
+  String get repairWith => 'Riparali in Terminale (un comando):';
   @override
-  String get running => 'in esecuzione';
-  @override
-  String partial({required Object n}) => 'parziale — ${n} saltati perché non supportati';
-  @override
-  String failedJobs({required Object n}) => '${n} non riusciti';
+  String get copyCommand => 'Copia comando';
 }
 
-// Path: tools.video
-class _Translations$tools$video$it extends Translations$tools$video$en {
-  _Translations$tools$video$it._(TranslationsIt root) : this._root = root, super.internal(root);
+// Path: settings.reset
+class _Translations$settings$reset$it extends Translations$settings$reset$en {
+  _Translations$settings$reset$it._(TranslationsIt root) : this._root = root, super.internal(root);
 
   final TranslationsIt _root; // ignore: unused_field
 
   // Translations
   @override
-  String get chooseRepository => 'Scegli repository…';
+  String get title => 'Reset';
   @override
-  String get changeRepository => 'Cambia repository…';
+  String get action => 'Reset di kinhin…';
   @override
-  String get repositoryHint => 'Scegliere il repository la cui cartella .kinhin/videos/ contiene i video.';
+  String get preparing => 'Preparazione del reset…';
   @override
-  String get video => 'Video';
+  String get scopeTitle => 'Reset di kinhin';
   @override
-  String get none => 'Ancora nessun video qui. Crearne uno qui sotto.';
+  String get scopeMessage =>
+      'Scegliere cosa cancellare. La schermata successiva elenca esattamente cosa verrà eliminato — l\'azione non può essere annullata.';
   @override
-  String get newName => 'Nome del nuovo video (predefinito: launch)';
+  String get next => 'Continua';
   @override
-  String get create => 'Nuovo video';
+  String planTitle({required Object scope}) => 'Reset di kinhin — ${scope}?';
   @override
-  String get fast => 'Anteprima rapida';
+  String get wordTitle => 'Digitare reset per confermare';
   @override
-  String get build => 'Crea';
+  String get wordMessage =>
+      'kinhin eliminerà definitivamente tutto quanto elencato sopra. Non è possibile annullare e nulla viene conservato.';
   @override
-  String get imageNote =>
-      'Le build vengono eseguite in un container (container Apple o Docker); la prima build scarica l\'immagine video.';
+  String wordHint({required Object word}) => 'digitare ${word}';
   @override
-  String get searchHint => 'Cerca musica gratuita (CC0 e pubblico dominio)';
+  String get erase => 'Cancella';
   @override
-  String get search => 'Cerca';
+  late final _Translations$settings$reset$scopes$it scopes = _Translations$settings$reset$scopes$it._(_root);
+}
+
+// Path: settings.feedback
+class _Translations$settings$feedback$it extends Translations$settings$feedback$en {
+  _Translations$settings$feedback$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
   @override
-  String get addToVideo => 'Aggiungi al video';
+  String get title => 'Feedback';
+}
+
+// Path: settings.support
+class _Translations$settings$support$it extends Translations$settings$support$en {
+  _Translations$settings$support$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
   @override
-  String added({required Object title, required Object video}) => 'Aggiunto “${title}” a ${video}.';
+  String get title => 'Sostieni kinhin';
   @override
-  String saved({required Object title, required Object lines}) =>
-      'Salvato “${title}”. Aggiungere questo alla configurazione del video:\n${lines}';
+  String get open => 'Sostieni kinhin…';
   @override
-  String get license =>
-      'Le licenze sono quelle dichiarate dalla fonte. L\'uso di un brano è responsabilità dell\'utente.';
+  String get message => 'kinhin è gratuito e sviluppato da una sola persona. Donazioni e sponsor lo mantengono vivo.';
+  @override
+  String get wantLogo => 'Vuoi il tuo logo qui?';
+  @override
+  String get becomeSponsor => 'Diventa sponsor';
+}
+
+// Path: settings.reset.scopes
+class _Translations$settings$reset$scopes$it extends Translations$settings$reset$scopes$en {
+  _Translations$settings$reset$scopes$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandbox => 'Utenti sandbox';
 }

@@ -1,21 +1,96 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/alert_settings.dart';
+import '../../../state/config_controller.dart';
+import '../../../state/settings_controller.dart';
+import '../../../state/telemetry_controller.dart';
+import '../../components/app_banner.dart';
+import '../../components/live.dart';
 import '../../components/page_layout.dart';
+import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import 'alerts_card.dart';
+import 'app_cards.dart';
+import 'daemon_cards.dart';
+import 'language.dart';
+import 'reset_card.dart';
+import 'telemetry_card.dart';
 
-/// The Settings page. Not built yet.
+/// The app and the daemon themselves: login, files, telemetry, alerts, the daemon, reset and support.
+///
+/// What a card needs and nobody could tell yet leaves the card out; a banner says why.
 class SettingsPage extends StatelessWidget {
   /// Creates the page.
-  const SettingsPage({super.key, required this.widthClass});
+  const SettingsPage({super.key, required this.widthClass, this.now = DateTime.now});
 
   /// The window's class.
   final WidthClass widthClass;
 
+  /// The clock that the age of a problem counts to.
+  final DateTime Function() now;
+
   @override
-  Widget build(BuildContext context) => PageLayout(
-    widthClass: widthClass,
-    title: context.t.sections.settings,
-    banners: [Text(context.t.shell.pageNotBuilt, style: Theme.of(context).textTheme.bodyMedium)],
-  );
+  Widget build(BuildContext context) {
+    final config = context.watch<ConfigController>();
+    final settings = context.watch<SettingsController>();
+    final file = config.value;
+    final installation = settings.value;
+    // What the daemon said last stays on screen, greyed, while it does not answer.
+    Widget fromDaemon(Widget card) => Opacity(opacity: config.failure == null ? 1 : 0.5, child: card);
+    final app = [
+      LanguageCard(widthClass: widthClass),
+      if (file != null) fromDaemon(LaunchCard(widthClass: widthClass)),
+      if (installation != null) CommandLineCard(installation.commandLine, widthClass: widthClass),
+      if (file != null || installation != null)
+        FilesCard(widthClass: widthClass, config: file?.path, logs: installation?.logsFolder),
+    ];
+    final reporting = [
+      fromDaemon(TelemetryCard(widthClass: widthClass, now: now)),
+      if (file != null)
+        fromDaemon(AlertsCard(file.config == null ? null : AlertSettings(file.config!), widthClass: widthClass)),
+    ];
+    final daemon = [
+      DaemonCard(widthClass: widthClass),
+      if (installation?.sandboxUsers case final users?) SandboxCard(users, widthClass: widthClass),
+      if (installation != null) ResetCard(widthClass: widthClass),
+    ];
+    final feedback = feedbackCards(context, widthClass: widthClass);
+    final notices = daemonBanners(context, widthClass: widthClass);
+    return WhileShown(
+      controllers: [config, settings, context.read<TelemetryController>()],
+      child: PageLayout(
+        widthClass: widthClass,
+        title: context.t.sections.settings,
+        banners: [
+          ...connectionBanners(context, [config, settings], widthClass: widthClass),
+          if (file?.problem case final reason?)
+            AppBanner(
+              context.t.settings.unreadableConfig(reason: reason),
+              widthClass: widthClass,
+              color: context.colors.error,
+            ),
+          if (widthClass != WidthClass.regular) ...notices,
+        ],
+        columns: switch (widthClass) {
+          WidthClass.regular => [
+            [...app, ...reporting, ...notices, ...daemon, ...feedback],
+          ],
+          WidthClass.narrow || WidthClass.compact => [
+            [...app, ...reporting, ...daemon, ...feedback],
+          ],
+          WidthClass.wide => [
+            [...app, ...feedback],
+            [...reporting, ...daemon],
+          ],
+          WidthClass.extraWide => [
+            app,
+            reporting,
+            [...daemon, ...feedback],
+          ],
+        },
+      ),
+    );
+  }
 }

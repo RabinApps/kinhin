@@ -21,7 +21,7 @@ class AppRow extends StatelessWidget {
     this.onTap,
   });
 
-  /// The narrowest row that keeps its value and buttons beside the text.
+  /// The narrowest row that keeps its value and buttons beside the text, at the normal text size.
   static const _roomBeside = 400.0;
 
   /// Before the text: a tile or a dot.
@@ -62,7 +62,7 @@ class AppRow extends StatelessWidget {
       highlighted: highlighted,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final beside = constraints.maxWidth >= _roomBeside;
+          final beside = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(_roomBeside);
           final answer = value == null
               ? null
               : Text(value!, style: text.bodyMedium!.copyWith(color: context.colors.textMuted));

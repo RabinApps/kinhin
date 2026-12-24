@@ -57,9 +57,7 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$he fleet = _Translations$fleet$he._(_root);
   @override
-  late final _Translations$pipeline$he pipeline = _Translations$pipeline$he._(_root);
-  @override
-  late final _Translations$tools$he tools = _Translations$tools$he._(_root);
+  late final _Translations$settings$he settings = _Translations$settings$he._(_root);
 }
 
 // Path: sections
@@ -201,64 +199,41 @@ class _Translations$fleet$he extends Translations$fleet$en {
   late final _Translations$fleet$jobs$he jobs = _Translations$fleet$jobs$he._(_root);
   @override
   late final _Translations$fleet$queue$he queue = _Translations$fleet$queue$he._(_root);
-  @override
-  String get daemonBadge => 'daemon ברקע';
-  @override
-  late final _Translations$fleet$eta$he eta = _Translations$fleet$eta$he._(_root);
 }
 
-// Path: pipeline
-class _Translations$pipeline$he extends Translations$pipeline$en {
-  _Translations$pipeline$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: settings
+class _Translations$settings$he extends Translations$settings$en {
+  _Translations$settings$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Pipeline';
+  String notSaved({required Object reason}) => 'לא נשמר — ${reason}';
   @override
-  late final _Translations$pipeline$states$he states = _Translations$pipeline$states$he._(_root);
+  String get notApplied => 'שינוי התצורה לא הוחל';
   @override
-  String get thisVm => 'ה-VM הזה';
+  late final _Translations$settings$language$he language = _Translations$settings$language$he._(_root);
   @override
-  String get loading => 'טוען…';
+  late final _Translations$settings$launch$he launch = _Translations$settings$launch$he._(_root);
   @override
-  String get none => 'אין משימה שרצה על ה-VM הזה.';
+  late final _Translations$settings$commandLine$he commandLine = _Translations$settings$commandLine$he._(_root);
   @override
-  String get ended => 'המשימה הזו הסתיימה; מוצג המצב האחרון הידוע שלה.';
+  late final _Translations$settings$files$he files = _Translations$settings$files$he._(_root);
   @override
-  String jobsOnly({required Object forge}) => '${forge} מדווח על משימות, לא על שלבים בודדים.';
+  late final _Translations$settings$telemetry$he telemetry = _Translations$settings$telemetry$he._(_root);
   @override
-  String get wholeJob => 'פלט המשימה כולה';
+  late final _Translations$settings$webhook$he webhook = _Translations$settings$webhook$he._(_root);
   @override
-  String get loadingOutput => 'טוען פלט…';
+  late final _Translations$settings$daemon$he daemon = _Translations$settings$daemon$he._(_root);
   @override
-  String get notStarted => 'עדיין לא התחיל.';
+  late final _Translations$settings$sandbox$he sandbox = _Translations$settings$sandbox$he._(_root);
   @override
-  String noJobOutput({required Object forge}) => 'אין פלט מ-${forge} עבור המשימה הזו (עדיין).';
+  late final _Translations$settings$reset$he reset = _Translations$settings$reset$he._(_root);
   @override
-  String noStepOutput({required Object forge}) => 'אין פלט מ-${forge} עבור השלב הזה (עדיין).';
+  late final _Translations$settings$feedback$he feedback = _Translations$settings$feedback$he._(_root);
   @override
-  String get noOutput => 'אין עדיין פלט.';
-  @override
-  String get truncated => 'מוצג רק הפלט האחרון.';
-  @override
-  String get allJobs => 'כל המשימות';
-  @override
-  String get openInBrowser => 'פתיחה בדפדפן';
-}
-
-// Path: tools
-class _Translations$tools$he extends Translations$tools$en {
-  _Translations$tools$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  late final _Translations$tools$workflow$he workflow = _Translations$tools$workflow$he._(_root);
-  @override
-  late final _Translations$tools$video$he video = _Translations$tools$video$he._(_root);
+  late final _Translations$settings$support$he support = _Translations$settings$support$he._(_root);
 }
 
 // Path: fleet.state
@@ -297,18 +272,6 @@ class _Translations$fleet$actions$he extends Translations$fleet$actions$en {
   String get runNext => 'הרץ הבא';
   @override
   String get clearNext => 'ניקוי';
-  @override
-  String get pipeline => 'Pipeline';
-  @override
-  String get viewJob => 'הצג משימה';
-  @override
-  String get requeue => 'החזרה לתור';
-  @override
-  String get skip => 'דילוג';
-  @override
-  String get moveUp => 'העלאה';
-  @override
-  String get moveDown => 'הורדה';
 }
 
 // Path: fleet.actionFailed
@@ -328,10 +291,6 @@ class _Translations$fleet$actionFailed$he extends Translations$fleet$actionFaile
   String get resume => 'לא ניתן לחדש את הצי';
   @override
   String deleteInstance({required Object id}) => 'לא ניתן למחוק את ${id}';
-  @override
-  String get requeue => 'לא ניתן להחזיר את המשימות לתור';
-  @override
-  String get skip => 'לא ניתן לדלג על המשימות בתור';
 }
 
 // Path: fleet.notes
@@ -344,16 +303,9 @@ class _Translations$fleet$notes$he extends Translations$fleet$notes$en {
   @override
   String get checking => 'בודק את הצי…';
   @override
+  String unreachable({required Object reason}) => 'הצי לא מגיב — ${reason}';
+  @override
   String get autoResume => 'החידוש האוטומטי פועל — הצי משתחרר מעצמו כשהתור ריק.';
-  @override
-  String get startDaemon =>
-      'גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הרץ `kinhin daemon` ב-Terminal כדי להפעיל אותו.';
-  @override
-  String configProblem({required Object reason}) =>
-      'שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: ${reason}. הצי עדיין משתמש בתצורה הקודמת.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'הדמון ברקע מריץ את ${daemon}, והיישום הוא ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -441,109 +393,295 @@ class _Translations$fleet$queue$he extends Translations$fleet$queue$en {
       'הישנות ראשונות · ${pinned} מוצמדות · ${total} בתור';
   @override
   String get next => 'הבא';
-  @override
-  String get noForges => 'אין פורג\'ים מחוברים — התור תמיד יהיה ריק.';
-  @override
-  String get pinnedNote =>
-      'משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
-  @override
-  String get dragNote =>
-      'גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
 }
 
-// Path: fleet.eta
-class _Translations$fleet$eta$he extends Translations$fleet$eta$en {
-  _Translations$fleet$eta$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: settings.language
+class _Translations$settings$language$he extends Translations$settings$language$en {
+  _Translations$settings$language$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get off => 'כבוי';
+  String get title => 'שפה';
 }
 
-// Path: pipeline.states
-class _Translations$pipeline$states$he extends Translations$pipeline$states$en {
-  _Translations$pipeline$states$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: settings.launch
+class _Translations$settings$launch$he extends Translations$settings$launch$en {
+  _Translations$settings$launch$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'הפעלה';
+  @override
+  String get startFleet => 'הפעל את הצי בהתחברות';
+}
+
+// Path: settings.commandLine
+class _Translations$settings$commandLine$he extends Translations$settings$commandLine$en {
+  _Translations$settings$commandLine$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'כלי שורת פקודה';
+  @override
+  String get subtitle => 'שימוש ב-`kinhin` במסוף.';
+  @override
+  String get installed => 'מותקן';
+  @override
+  String get otherCopy => 'מצביע על עותק אחר של kinhin';
+  @override
+  String get foreign => 'כבר מותקן kinhin אחר';
+  @override
+  String get notInstalled => 'לא מותקן';
+  @override
+  String foreignFrom({required Object path, required Object source}) =>
+      '${path}‏ (${source}). ‏kinhin משאיר אותו כפי שהוא.';
+  @override
+  String foreignAt({required Object path}) => '${path}. ‏kinhin משאיר אותו כפי שהוא.';
+  @override
+  String linksInto({required Object folder}) => 'הפקודה תקושר אל ${folder}.';
+  @override
+  String get noFolder => 'אין תיקייה שניתן לכתוב אליה: ‎/opt/homebrew/bin, ‎/usr/local/bin או ‎~/.local/bin.';
+  @override
+  String get notBundled => 'זמין ב-kinhin.app המותקן.';
+  @override
+  String get needsMove => 'יש להעביר קודם את kinhin לתיקיית היישומים.';
+  @override
+  String get install => 'התקנת כלי שורת הפקודה';
+  @override
+  String get useThisCopy => 'להשתמש בעותק הזה';
+  @override
+  String get pathHint => 'אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.';
+}
+
+// Path: settings.files
+class _Translations$settings$files$he extends Translations$settings$files$en {
+  _Translations$settings$files$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'קבצים';
+  @override
+  String get openConfig => 'פתיחת קובץ תצורה';
+  @override
+  String get openLogs => 'פתיחת תיקיית היומנים';
+}
+
+// Path: settings.telemetry
+class _Translations$settings$telemetry$he extends Translations$settings$telemetry$en {
+  _Translations$settings$telemetry$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'טלמטריה';
+  @override
+  String get send => 'שליחת טלמטריה';
+  @override
+  String on({required Object signals}) => 'הטלמטריה פועלת ומייצאת: ${signals}.';
+  @override
+  String get notRunning =>
+      'הטלמטריה מופעלת ב-config.yaml אך אינה פועלת. ייתכן ש-OTEL_SDK_DISABLED מוגדר, או שהמייצאים לא הצליחו להתחיל; ראו ביומנים.';
+  @override
+  String get waiting => 'הטלמטריה מופעלת ב-config.yaml ותתחיל יחד עם הצי.';
+  @override
+  String get off => 'הטלמטריה כבויה.';
+  @override
+  String unreachable({required Object reason}) => 'לא ניתן לקרוא את מצב הטלמטריה של ה-daemon: ${reason}';
+  @override
+  String get exportedBy => 'מיוצא על ידי ה-daemon.';
+  @override
+  String get prometheusAddress => 'כתובת Prometheus';
+  @override
+  String get noProblems => 'לא דווחו בעיות ייצוא.';
+  @override
+  String recentProblem({required Object when, required Object count, required Object message}) =>
+      'בעיית ייצוא ${when} (${count} עד כה): ${message}';
+  @override
+  String lastProblem({required Object when, required Object count, required Object message}) =>
+      'בעיית הייצוא האחרונה ${when} (${count} עד כה): ${message}';
+  @override
+  String get turnedOn => 'הטלמטריה הופעלה ב-config.yaml.';
+  @override
+  String get turnedOff => 'הטלמטריה כובתה ב-config.yaml.';
+  @override
+  String get addressSaved => 'כתובת Prometheus נשמרה ב-config.yaml.';
+  @override
+  String get addressRemoved => 'נקודת הקצה של Prometheus הוסרה מ-config.yaml.';
+  @override
+  String get hint =>
+      'כתובת האספן, האותות ושאר ההגדרות נקבעים ב-config.yaml. את פרטי ההתחברות לאספן יש לשים במשתנה הסביבה OTEL_EXPORTER_OTLP_HEADERS, לעולם לא בקובץ.';
+}
+
+// Path: settings.webhook
+class _Translations$settings$webhook$he extends Translations$settings$webhook$en {
+  _Translations$settings$webhook$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'שם';
+  @override
+  String get defaultSeverity => 'ברירת מחדל';
+}
+
+// Path: settings.daemon
+class _Translations$settings$daemon$he extends Translations$settings$daemon$en {
+  _Translations$settings$daemon$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'מצב daemon';
+  @override
+  String get subtitleMac => 'הצי רץ ב-LaunchAgent ברקע שממשיך לפעול אחרי היציאה מ-kinhin.';
+  @override
+  String get installed => 'מותקן';
   @override
   String get running => 'פועל';
   @override
-  String get cancelled => 'בוטל';
+  String get serving => 'משרת את הצי';
+  @override
+  String get notServing => 'לא משרת';
+  @override
+  String get restart => 'הפעלה מחדש של הדמון';
+  @override
+  String get install => 'התקנת daemon…';
+  @override
+  String get uninstall => 'הסרת daemon…';
+  @override
+  String get restarting => 'מפעיל מחדש את הדמון…';
+  @override
+  String get installing => 'מתקין את ה-daemon…';
+  @override
+  String get uninstalling => 'מסיר את ה-daemon…';
+  @override
+  String get uninstallHint => 'הסרת ההתקנה עוצרת את הצי. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.';
+  @override
+  String get confirmTitle => 'להסיר את ה-daemon?';
+  @override
+  String get confirmMessage =>
+      'הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.';
+  @override
+  String get confirm => 'הסר התקנה';
+  @override
+  String get binaryMissing =>
+      'ה-LaunchAgent של ה-daemon מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו';
+  @override
+  String mismatch({required Object daemon, required Object app}) => 'הדמון ברקע מריץ את ${daemon}, והיישום הוא ${app}.';
+  @override
+  String olderBuild({required Object app}) => 'הדמון ברקע מריץ גרסה ישנה יותר מהיישום (${app}).';
+  @override
+  String get useThisCopy => 'להשתמש בעותק של היישום';
 }
 
-// Path: tools.workflow
-class _Translations$tools$workflow$he extends Translations$tools$workflow$en {
-  _Translations$tools$workflow$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: settings.sandbox
+class _Translations$settings$sandbox$he extends Translations$settings$sandbox$en {
+  _Translations$settings$sandbox$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get choose => 'בחירת קובץ workflow…';
+  String get users => 'משתמשי ארגז החול';
   @override
-  String get job => 'משימה';
+  String get ready => 'מותקן';
   @override
-  String get jobLabel => 'משימת workflow';
+  String get notInstalled => 'לא מותקן';
   @override
-  String get allJobs => 'כל המשימות';
+  String get needsAttention => 'דורש טיפול';
   @override
-  String get noJobs => 'אין משימות להרצה';
+  String get missing => 'משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות.';
   @override
-  String get run => 'הרצת Workflow';
+  String get broken => 'משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו.';
   @override
-  String get runAgain => 'הרצה מחדש';
+  String get installWith => 'התקן את משתמשי ארגז החול והכלים שלהם בטרמינל (פקודה אחת):';
   @override
-  String get done => 'סיום';
+  String get repairWith => 'תקן אותם בטרמינל (פקודה אחת):';
   @override
-  String get running => 'פועל';
-  @override
-  String partial({required Object n}) => 'חלקי — ${n} דולגו כלא נתמכים';
-  @override
-  String failedJobs({required Object n}) => '${n} נכשלו';
+  String get copyCommand => 'העתקת הפקודה';
 }
 
-// Path: tools.video
-class _Translations$tools$video$he extends Translations$tools$video$en {
-  _Translations$tools$video$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: settings.reset
+class _Translations$settings$reset$he extends Translations$settings$reset$en {
+  _Translations$settings$reset$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get chooseRepository => 'בחירת מאגר קוד…';
+  String get title => 'איפוס';
   @override
-  String get changeRepository => 'החלפת מאגר קוד…';
+  String get action => 'איפוס kinhin…';
   @override
-  String get repositoryHint => 'בחרו את המאגר שתיקיית .kinhin/videos/ שלו מכילה את הסרטונים שלכם.';
+  String get preparing => 'מכין את האיפוס…';
   @override
-  String get video => 'סרטון';
+  String get scopeTitle => 'איפוס kinhin';
   @override
-  String get none => 'אין כאן עדיין סרטונים. צרו אחד למטה.';
+  String get scopeMessage => 'בחרו מה למחוק. במסך הבא יופיע בדיוק מה יימחק — אי אפשר לבטל פעולה זו.';
   @override
-  String get newName => 'שם סרטון חדש (ברירת מחדל: launch)';
+  String get next => 'המשך';
   @override
-  String get create => 'סרטון חדש';
+  String planTitle({required Object scope}) => 'לאפס את kinhin — ${scope}?';
   @override
-  String get fast => 'תצוגה מקדימה מהירה';
+  String get wordTitle => 'הקלידו reset לאישור';
   @override
-  String get build => 'בנייה';
+  String get wordMessage => 'kinhin ימחק לצמיתות את כל מה שמופיע למעלה. אין ביטול ושום דבר לא נשמר.';
   @override
-  String get imageNote => 'בנייה רצה בקונטיינר (Apple container או Docker); הבנייה הראשונה מורידה את אימג\' הווידאו.';
+  String wordHint({required Object word}) => 'הקלידו ${word}';
   @override
-  String get searchHint => 'חיפוש מוזיקה חופשית (CC0 ונחלת הכלל)';
+  String get erase => 'מחיקה';
   @override
-  String get search => 'חיפוש';
+  late final _Translations$settings$reset$scopes$he scopes = _Translations$settings$reset$scopes$he._(_root);
+}
+
+// Path: settings.feedback
+class _Translations$settings$feedback$he extends Translations$settings$feedback$en {
+  _Translations$settings$feedback$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
   @override
-  String get addToVideo => 'הוספה לסרטון';
+  String get title => 'משוב';
+}
+
+// Path: settings.support
+class _Translations$settings$support$he extends Translations$settings$support$en {
+  _Translations$settings$support$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
   @override
-  String added({required Object title, required Object video}) => '“${title}” נוסף ל-${video}.';
+  String get title => 'תמיכה ב-kinhin';
   @override
-  String saved({required Object title, required Object lines}) =>
-      '“${title}” נשמר. הוסיפו זאת לתצורת הסרטון:\n${lines}';
+  String get open => 'תמיכה ב-kinhin…';
   @override
-  String get license => 'הרישיונות הם כפי שהמקור הצהיר. האחריות לשימוש ברצועה היא עליכם.';
+  String get message => 'kinhin חינמי ונבנה על ידי מפתח אחד. תרומות ונותני חסות מחזיקים אותו בחיים.';
+  @override
+  String get wantLogo => 'רוצים את הלוגו שלכם כאן?';
+  @override
+  String get becomeSponsor => 'להיות נותן חסות';
+}
+
+// Path: settings.reset.scopes
+class _Translations$settings$reset$scopes$he extends Translations$settings$reset$scopes$en {
+  _Translations$settings$reset$scopes$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandbox => 'משתמשי ארגז החול';
 }

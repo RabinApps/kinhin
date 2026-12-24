@@ -53,8 +53,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
   late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
-  late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
-  late final Translations$tools$en tools = Translations$tools$en.internal(_root);
+  late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 }
 
 // Path: sections
@@ -328,123 +327,44 @@ class Translations$fleet$en {
   late final Translations$fleet$lane$en lane = Translations$fleet$lane$en.internal(_root);
   late final Translations$fleet$jobs$en jobs = Translations$fleet$jobs$en.internal(_root);
   late final Translations$fleet$queue$en queue = Translations$fleet$queue$en.internal(_root);
-
-  /// en: 'background daemon'
-  String get daemonBadge => 'background daemon';
-
-  late final Translations$fleet$eta$en eta = Translations$fleet$eta$en.internal(_root);
 }
 
-// Path: pipeline
-class Translations$pipeline$en {
-  Translations$pipeline$en.internal(this._root);
+// Path: settings
+class Translations$settings$en {
+  Translations$settings$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Pipeline'
-  String get title => 'Pipeline';
+  /// en: 'Not saved — {reason}'
+  String notSaved({required Object reason}) => 'Not saved — ${reason}';
 
-  /// en: '{forge} · {title}'
-  String heading({required Object forge, required Object title}) => '${forge} · ${title}';
+  /// en: 'Config change not applied'
+  String get notApplied => 'Config change not applied';
 
-  /// en: '{job} — {repo}'
-  String jobHeading({required Object job, required Object repo}) => '${job} — ${repo}';
+  /// en: 'config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.'
+  String unreadableConfig({required Object reason}) =>
+      'config.yaml has a problem — ${reason}. Fix it in Runtimes → Edit YAML.';
 
-  /// en: '{job} — steps'
-  String stepsHeading({required Object job}) => '${job} — steps';
+  /// en: 'Another change is still being saved — try again in a moment.'
+  String get stillSaving => 'Another change is still being saved — try again in a moment.';
 
-  /// en: '{m}m {s}s'
-  String minutes({required Object m, required Object s}) => '${m}m ${s}s';
+  /// en: 'Couldn't open {target}'
+  String cannotOpen({required Object target}) => 'Couldn\'t open ${target}';
 
-  /// en: '≈ {time} left'
-  String timeLeft({required Object time}) => '≈ ${time} left';
-
-  late final Translations$pipeline$states$en states = Translations$pipeline$states$en.internal(_root);
-
-  /// en: 'pending'
-  String get waiting => 'pending';
-
-  /// en: 'Running for {time}'
-  String runningFor({required Object time}) => 'Running for ${time}';
-
-  /// en: 'finished just now'
-  String get finishedNow => 'finished just now';
-
-  /// en: 'finished {time} ago'
-  String finishedAgo({required Object time}) => 'finished ${time} ago';
-
-  /// en: 'this VM'
-  String get thisVm => 'this VM';
-
-  /// en: 'Runner {name}'
-  String runner({required Object name}) => 'Runner ${name}';
-
-  /// en: 'Loading…'
-  String get loading => 'Loading…';
-
-  /// en: 'No job is running on this VM.'
-  String get none => 'No job is running on this VM.';
-
-  /// en: 'This job has finished; showing its last known state.'
-  String get ended => 'This job has finished; showing its last known state.';
-
-  /// en: '{forge} reports jobs, not individual steps.'
-  String jobsOnly({required Object forge}) => '${forge} reports jobs, not individual steps.';
-
-  /// en: '{forge} exposes no steps for this job.'
-  String noSteps({required Object forge}) => '${forge} exposes no steps for this job.';
-
-  /// en: 'Steps are loaded from the forge. Open in browser for the full log.'
-  String get stepsNote => 'Steps are loaded from the forge. Open in browser for the full log.';
-
-  /// en: 'Whole job output'
-  String get wholeJob => 'Whole job output';
-
-  /// en: 'live'
-  String get live => 'live';
-
-  /// en: 'Loading output…'
-  String get loadingOutput => 'Loading output…';
-
-  /// en: 'Not started yet.'
-  String get notStarted => 'Not started yet.';
-
-  /// en: '{forge} has no output for this job (yet).'
-  String noJobOutput({required Object forge}) => '${forge} has no output for this job (yet).';
-
-  /// en: '{forge} has no output for this step (yet).'
-  String noStepOutput({required Object forge}) => '${forge} has no output for this step (yet).';
-
-  /// en: 'No output yet.'
-  String get noOutput => 'No output yet.';
-
-  /// en: 'Showing only the most recent output.'
-  String get truncated => 'Showing only the most recent output.';
-
-  /// en: 'All jobs'
-  String get allJobs => 'All jobs';
-
-  /// en: 'Steps'
-  String get steps => 'Steps';
-
-  /// en: 'Open in browser'
-  String get openInBrowser => 'Open in browser';
-
-  /// en: 'Couldn't open the browser'
-  String get openFailed => 'Couldn\'t open the browser';
-}
-
-// Path: tools
-class Translations$tools$en {
-  Translations$tools$en.internal(this._root);
-
-  final Translations _root; // ignore: unused_field
-
-  // Translations
-  late final Translations$tools$workflow$en workflow = Translations$tools$workflow$en.internal(_root);
-  late final Translations$tools$video$en video = Translations$tools$video$en.internal(_root);
+  late final Translations$settings$language$en language = Translations$settings$language$en.internal(_root);
+  late final Translations$settings$launch$en launch = Translations$settings$launch$en.internal(_root);
+  late final Translations$settings$commandLine$en commandLine = Translations$settings$commandLine$en.internal(_root);
+  late final Translations$settings$files$en files = Translations$settings$files$en.internal(_root);
+  late final Translations$settings$telemetry$en telemetry = Translations$settings$telemetry$en.internal(_root);
+  late final Translations$settings$alerts$en alerts = Translations$settings$alerts$en.internal(_root);
+  late final Translations$settings$webhook$en webhook = Translations$settings$webhook$en.internal(_root);
+  late final Translations$settings$daemon$en daemon = Translations$settings$daemon$en.internal(_root);
+  late final Translations$settings$sandbox$en sandbox = Translations$settings$sandbox$en.internal(_root);
+  late final Translations$settings$reset$en reset = Translations$settings$reset$en.internal(_root);
+  late final Translations$settings$feedback$en feedback = Translations$settings$feedback$en.internal(_root);
+  late final Translations$settings$support$en support = Translations$settings$support$en.internal(_root);
 }
 
 // Path: fleet.state
@@ -502,24 +422,6 @@ class Translations$fleet$actions$en {
 
   /// en: 'Clear'
   String get clearNext => 'Clear';
-
-  /// en: 'Pipeline'
-  String get pipeline => 'Pipeline';
-
-  /// en: 'View job'
-  String get viewJob => 'View job';
-
-  /// en: 'Requeue'
-  String get requeue => 'Requeue';
-
-  /// en: 'Skip'
-  String get skip => 'Skip';
-
-  /// en: 'Move up'
-  String get moveUp => 'Move up';
-
-  /// en: 'Move down'
-  String get moveDown => 'Move down';
 }
 
 // Path: fleet.actionFailed
@@ -550,12 +452,6 @@ class Translations$fleet$actionFailed$en {
 
   /// en: 'Couldn't clear {name}'
   String unpinJob({required Object name}) => 'Couldn\'t clear ${name}';
-
-  /// en: 'Couldn't requeue the queued jobs'
-  String get requeue => 'Couldn\'t requeue the queued jobs';
-
-  /// en: 'Couldn't skip the queued jobs'
-  String get skip => 'Couldn\'t skip the queued jobs';
 }
 
 // Path: fleet.notes
@@ -569,32 +465,14 @@ class Translations$fleet$notes$en {
   /// en: 'Checking the fleet…'
   String get checking => 'Checking the fleet…';
 
+  /// en: 'Fleet not responding — {reason}'
+  String unreachable({required Object reason}) => 'Fleet not responding — ${reason}';
+
   /// en: 'Fleet is stopped. Start it to pick up queued jobs.'
   String get stopped => 'Fleet is stopped. Start it to pick up queued jobs.';
 
   /// en: 'Auto-resume is on — the fleet releases itself when the queue is empty.'
   String get autoResume => 'Auto-resume is on — the fleet releases itself when the queue is empty.';
-
-  /// en: 'Starting the fleet… (controls disabled)'
-  String get starting => 'Starting the fleet… (controls disabled)';
-
-  /// en: 'Stopping the fleet… (controls disabled)'
-  String get stopping => 'Stopping the fleet… (controls disabled)';
-
-  /// en: 'This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.'
-  String get startDaemon =>
-      'This build of kinhin can\'t install the background daemon. Run `kinhin daemon` in Terminal to start it.';
-
-  /// en: 'Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.'
-  String configProblem({required Object reason}) =>
-      'Your config change was saved but couldn\'t be applied: ${reason}. The fleet is still using the previous config.';
-
-  /// en: 'The background daemon runs {daemon}, this app is {app}.'
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'The background daemon runs ${daemon}, this app is ${app}.';
-
-  /// en: 'Run `kinhin daemon install` in Terminal to run this app's version.'
-  String get updateDaemon => 'Run `kinhin daemon install` in Terminal to run this app\'s version.';
 }
 
 // Path: fleet.deleteInstance
@@ -683,13 +561,6 @@ class Translations$fleet$lane$en {
 
   /// en: 'RAM {used}/{limit} GB'
   String memoryOf({required Object used, required Object limit}) => 'RAM ${used}/${limit} GB';
-
-  /// en: '{summary} · unisolated'
-  String unisolated({required Object summary}) => '${summary} · unisolated';
-
-  late final Translations$fleet$lane$hostWarning$en hostWarning = Translations$fleet$lane$hostWarning$en.internal(
-    _root,
-  );
 }
 
 // Path: fleet.jobs
@@ -739,352 +610,622 @@ class Translations$fleet$queue$en {
 
   /// en: '{n} more'
   String more({required Object n}) => '${n} more';
-
-  /// en: 'No forges attached — queue will always be empty.'
-  String get noForges => 'No forges attached — queue will always be empty.';
-
-  /// en: 'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.'
-  String get pinnedNote =>
-      'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.';
-
-  /// en: 'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.'
-  String get dragNote =>
-      'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.';
-
-  /// en: 'Move {name}'
-  String move({required Object name}) => 'Move ${name}';
 }
 
-// Path: fleet.eta
-class Translations$fleet$eta$en {
-  Translations$fleet$eta$en.internal(this._root);
+// Path: settings.language
+class Translations$settings$language$en {
+  Translations$settings$language$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Queue ETA'
-  String get title => 'Queue ETA';
+  /// en: 'Language'
+  String get title => 'Language';
 
-  /// en: '(one) {From {n} finished job} (other) {From {n} finished jobs}'
-  String samples({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-    n,
-    one: 'From ${n} finished job',
-    other: 'From ${n} finished jobs',
-  );
+  /// en: 'Same as the system'
+  String get system => 'Same as the system';
 
-  /// en: '(one) {last {n} day} (other) {last {n} days}'
-  String lookback({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-    n,
-    one: 'last ${n} day',
-    other: 'last ${n} days',
-  );
-
-  /// en: 'Building samples'
-  String get building => 'Building samples';
-
-  /// en: 'Store empty'
-  String get empty => 'Store empty';
-
-  /// en: 'Off'
-  String get off => 'Off';
-
-  /// en: '(one) {≈ {time} to clear {n} queued job} (other) {≈ {time} to clear {n} queued jobs}'
-  String clear({required num n, required Object time}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-        n,
-        one: '≈ ${time} to clear ${n} queued job',
-        other: '≈ ${time} to clear ${n} queued jobs',
-      );
-
-  /// en: 'Queue is empty — nothing to clear'
-  String get nothingToClear => 'Queue is empty — nothing to clear';
-
-  /// en: 'No estimate — a queued job has nowhere to run'
-  String get blocked => 'No estimate — a queued job has nowhere to run';
-
-  /// en: 'Mean {mean} · median {median}'
-  String typical({required Object mean, required Object median}) => 'Mean ${mean} · median ${median}';
-
-  /// en: '{n} of {needed} finished jobs recorded'
-  String recorded({required Object n, required Object needed}) => '${n} of ${needed} finished jobs recorded';
-
-  /// en: 'The estimate appears once {needed} finished jobs are recorded.'
-  String buildingHint({required Object needed}) => 'The estimate appears once ${needed} finished jobs are recorded.';
-
-  /// en: 'No finished jobs recorded yet. Timings appear as jobs finish.'
-  String get emptyHint => 'No finished jobs recorded yet. Timings appear as jobs finish.';
-
-  /// en: 'Set eta.enabled: true in config.yaml to record finished-job timings.'
-  String get offHint => 'Set eta.enabled: true in config.yaml to record finished-job timings.';
-
-  late final Translations$fleet$eta$confidence$en confidence = Translations$fleet$eta$confidence$en.internal(_root);
-  late final Translations$fleet$eta$help$en help = Translations$fleet$eta$help$en.internal(_root);
+  /// en: 'This holds until you quit kinhin, but it could not be saved: {reason}'
+  String notKept({required Object reason}) => 'This holds until you quit kinhin, but it could not be saved: ${reason}';
 }
 
-// Path: pipeline.states
-class Translations$pipeline$states$en {
-  Translations$pipeline$states$en.internal(this._root);
+// Path: settings.launch
+class Translations$settings$launch$en {
+  Translations$settings$launch$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Queued'
-  String get pending => 'Queued';
+  /// en: 'Launch'
+  String get title => 'Launch';
+
+  /// en: 'Start the fleet at login'
+  String get startFleet => 'Start the fleet at login';
+}
+
+// Path: settings.commandLine
+class Translations$settings$commandLine$en {
+  Translations$settings$commandLine$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Command line tool'
+  String get title => 'Command line tool';
+
+  /// en: 'Use `kinhin` in Terminal.'
+  String get subtitle => 'Use `kinhin` in Terminal.';
+
+  /// en: 'Installed'
+  String get installed => 'Installed';
+
+  /// en: 'Points to another copy of kinhin'
+  String get otherCopy => 'Points to another copy of kinhin';
+
+  /// en: 'Another kinhin is already installed'
+  String get foreign => 'Another kinhin is already installed';
+
+  /// en: 'Not installed'
+  String get notInstalled => 'Not installed';
+
+  /// en: '{path} ({source}). kinhin leaves it as it is.'
+  String foreignFrom({required Object path, required Object source}) =>
+      '${path} (${source}). kinhin leaves it as it is.';
+
+  /// en: '{path}. kinhin leaves it as it is.'
+  String foreignAt({required Object path}) => '${path}. kinhin leaves it as it is.';
+
+  /// en: 'Links the command into {folder}.'
+  String linksInto({required Object folder}) => 'Links the command into ${folder}.';
+
+  /// en: 'No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.'
+  String get noFolder => 'No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.';
+
+  /// en: 'Available in the installed kinhin.app.'
+  String get notBundled => 'Available in the installed kinhin.app.';
+
+  /// en: 'Move kinhin to your Applications folder first.'
+  String get needsMove => 'Move kinhin to your Applications folder first.';
+
+  /// en: 'Install command line tool'
+  String get install => 'Install command line tool';
+
+  /// en: 'Use this copy'
+  String get useThisCopy => 'Use this copy';
+
+  /// en: 'Add ~/.local/bin to your PATH if Terminal can't find kinhin.'
+  String get pathHint => 'Add ~/.local/bin to your PATH if Terminal can\'t find kinhin.';
+
+  /// en: 'Couldn't create the link'
+  String get failed => 'Couldn\'t create the link';
+}
+
+// Path: settings.files
+class Translations$settings$files$en {
+  Translations$settings$files$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Files'
+  String get title => 'Files';
+
+  /// en: 'Everything here is saved in config.yaml — open it for settings that have no control.'
+  String get subtitle => 'Everything here is saved in config.yaml — open it for settings that have no control.';
+
+  /// en: 'Logs'
+  String get logs => 'Logs';
+
+  /// en: 'Open config file'
+  String get openConfig => 'Open config file';
+
+  /// en: 'Open logs folder'
+  String get openLogs => 'Open logs folder';
+}
+
+// Path: settings.telemetry
+class Translations$settings$telemetry$en {
+  Translations$settings$telemetry$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Telemetry'
+  String get title => 'Telemetry';
+
+  /// en: 'Send metrics and traces to your own collector'
+  String get subtitle => 'Send metrics and traces to your own collector';
+
+  /// en: 'Send telemetry'
+  String get send => 'Send telemetry';
+
+  /// en: 'Telemetry is on, exporting {signals}.'
+  String on({required Object signals}) => 'Telemetry is on, exporting ${signals}.';
+
+  /// en: 'Telemetry is turned on in config.yaml but is not running. OTEL_SDK_DISABLED may be set, or the exporters could not start; see the logs.'
+  String get notRunning =>
+      'Telemetry is turned on in config.yaml but is not running. OTEL_SDK_DISABLED may be set, or the exporters could not start; see the logs.';
+
+  /// en: 'Telemetry is turned on in config.yaml and starts with the fleet.'
+  String get waiting => 'Telemetry is turned on in config.yaml and starts with the fleet.';
+
+  /// en: 'Telemetry is off.'
+  String get off => 'Telemetry is off.';
+
+  /// en: 'Couldn't read the daemon's telemetry status: {reason}'
+  String unreachable({required Object reason}) => 'Couldn\'t read the daemon\'s telemetry status: ${reason}';
+
+  /// en: 'Exported by the daemon.'
+  String get exportedBy => 'Exported by the daemon.';
+
+  /// en: 'Prometheus URL'
+  String get prometheusUrl => 'Prometheus URL';
+
+  /// en: 'Prometheus address'
+  String get prometheusAddress => 'Prometheus address';
+
+  /// en: 'No export problems reported.'
+  String get noProblems => 'No export problems reported.';
+
+  /// en: 'Export problem {when} ({count} so far): {message}'
+  String recentProblem({required Object when, required Object count, required Object message}) =>
+      'Export problem ${when} (${count} so far): ${message}';
+
+  /// en: 'Last export problem {when} ({count} so far): {message}'
+  String lastProblem({required Object when, required Object count, required Object message}) =>
+      'Last export problem ${when} (${count} so far): ${message}';
+
+  /// en: '{time} ago'
+  String ago({required Object time}) => '${time} ago';
+
+  /// en: 'Telemetry turned on in config.yaml.'
+  String get turnedOn => 'Telemetry turned on in config.yaml.';
+
+  /// en: 'Telemetry turned off in config.yaml.'
+  String get turnedOff => 'Telemetry turned off in config.yaml.';
+
+  /// en: 'Prometheus address saved in config.yaml.'
+  String get addressSaved => 'Prometheus address saved in config.yaml.';
+
+  /// en: 'Prometheus endpoint removed from config.yaml.'
+  String get addressRemoved => 'Prometheus endpoint removed from config.yaml.';
+
+  /// en: 'The collector address, signals and the rest are set in config.yaml. Put collector credentials in the OTEL_EXPORTER_OTLP_HEADERS environment variable, never in the file.'
+  String get hint =>
+      'The collector address, signals and the rest are set in config.yaml. Put collector credentials in the OTEL_EXPORTER_OTLP_HEADERS environment variable, never in the file.';
+}
+
+// Path: settings.alerts
+class Translations$settings$alerts$en {
+  Translations$settings$alerts$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Alerts'
+  String get title => 'Alerts';
+
+  /// en: 'Webhooks for failures and healing events'
+  String get subtitle => 'Webhooks for failures and healing events';
+
+  /// en: 'Send alerts'
+  String get send => 'Send alerts';
+
+  /// en: 'all events'
+  String get allEvents => 'all events';
+
+  /// en: 'Test'
+  String get test => 'Test';
+
+  /// en: 'No webhooks yet. Add one to start receiving alerts.'
+  String get none => 'No webhooks yet. Add one to start receiving alerts.';
+
+  /// en: 'Add webhook…'
+  String get add => 'Add webhook…';
+
+  /// en: 'Alerts turned on in config.yaml.'
+  String get turnedOn => 'Alerts turned on in config.yaml.';
+
+  /// en: 'Alerts turned off in config.yaml.'
+  String get turnedOff => 'Alerts turned off in config.yaml.';
+
+  /// en: 'Webhook {name} removed.'
+  String removed({required Object name}) => 'Webhook ${name} removed.';
+
+  /// en: 'Webhook {name} saved.'
+  String saved({required Object name}) => 'Webhook ${name} saved.';
+
+  /// en: 'Test alert sent to {name}.'
+  String tested({required Object name}) => 'Test alert sent to ${name}.';
+
+  /// en: 'Test to {name} failed — {reason}'
+  String testFailed({required Object name, required Object reason}) => 'Test to ${name} failed — ${reason}';
+
+  /// en: 'Webhook URLs are kept in config.yaml and shown here without their path. Tokens go in the Keychain, never in the file.'
+  String get hintMac =>
+      'Webhook URLs are kept in config.yaml and shown here without their path. Tokens go in the Keychain, never in the file.';
+
+  /// en: 'Webhook URLs are kept in config.yaml and shown here without their path. Tokens go in the system's credential store, never in the file.'
+  String get hint =>
+      'Webhook URLs are kept in config.yaml and shown here without their path. Tokens go in the system\'s credential store, never in the file.';
+}
+
+// Path: settings.webhook
+class Translations$settings$webhook$en {
+  Translations$settings$webhook$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Add webhook'
+  String get addTitle => 'Add webhook';
+
+  /// en: 'Edit webhook'
+  String get editTitle => 'Edit webhook';
+
+  /// en: 'Name'
+  String get name => 'Name';
+
+  /// en: 'Format'
+  String get format => 'Format';
+
+  /// en: 'URL'
+  String get url => 'URL';
+
+  /// en: 'https://hooks.example.com/…'
+  String get urlHint => 'https://hooks.example.com/…';
+
+  /// en: 'Leave empty to keep the stored URL'
+  String get urlKept => 'Leave empty to keep the stored URL';
+
+  /// en: 'Token'
+  String get token => 'Token';
+
+  /// en: 'Optional bearer token, stored in the Keychain'
+  String get tokenHintMac => 'Optional bearer token, stored in the Keychain';
+
+  /// en: 'Optional bearer token, stored outside config.yaml'
+  String get tokenHint => 'Optional bearer token, stored outside config.yaml';
+
+  /// en: 'Minimum severity'
+  String get minSeverity => 'Minimum severity';
+
+  /// en: 'Default'
+  String get defaultSeverity => 'Default';
+
+  /// en: 'Events'
+  String get events => 'Events';
+
+  /// en: 'All event types'
+  String get allEvents => 'All event types';
+
+  /// en: 'Pick at least one event type, or choose all of them.'
+  String get noEvents => 'Pick at least one event type, or choose all of them.';
+
+  /// en: 'Webhook saved, but the token could not be stored — {reason}'
+  String tokenNotStored({required Object reason}) => 'Webhook saved, but the token could not be stored — ${reason}';
+}
+
+// Path: settings.daemon
+class Translations$settings$daemon$en {
+  Translations$settings$daemon$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Daemon mode'
+  String get title => 'Daemon mode';
+
+  /// en: 'The fleet runs in a background LaunchAgent that keeps running after you quit kinhin.'
+  String get subtitleMac => 'The fleet runs in a background LaunchAgent that keeps running after you quit kinhin.';
+
+  /// en: 'The fleet runs in a background service that keeps running after you quit kinhin.'
+  String get subtitle => 'The fleet runs in a background service that keeps running after you quit kinhin.';
+
+  /// en: 'Installed'
+  String get installed => 'Installed';
+
+  /// en: 'Yes'
+  String get yes => 'Yes';
+
+  /// en: 'No'
+  String get no => 'No';
 
   /// en: 'Running'
   String get running => 'Running';
 
-  /// en: 'Succeeded'
-  String get succeeded => 'Succeeded';
+  /// en: 'Serving the fleet'
+  String get serving => 'Serving the fleet';
 
-  /// en: 'Failed'
-  String get failed => 'Failed';
+  /// en: 'Not serving'
+  String get notServing => 'Not serving';
 
-  /// en: 'Skipped'
-  String get skipped => 'Skipped';
+  /// en: 'Restart daemon'
+  String get restart => 'Restart daemon';
 
-  /// en: 'Cancelled'
-  String get cancelled => 'Cancelled';
+  /// en: 'Install daemon…'
+  String get install => 'Install daemon…';
+
+  /// en: 'Uninstall daemon…'
+  String get uninstall => 'Uninstall daemon…';
+
+  /// en: 'Restarting the daemon…'
+  String get restarting => 'Restarting the daemon…';
+
+  /// en: 'Installing the daemon…'
+  String get installing => 'Installing the daemon…';
+
+  /// en: 'Uninstalling the daemon…'
+  String get uninstalling => 'Uninstalling the daemon…';
+
+  /// en: 'Couldn't restart the daemon'
+  String get restartFailed => 'Couldn\'t restart the daemon';
+
+  /// en: 'Couldn't install the daemon'
+  String get installFailed => 'Couldn\'t install the daemon';
+
+  /// en: 'Couldn't uninstall the daemon'
+  String get uninstallFailed => 'Couldn\'t uninstall the daemon';
+
+  /// en: 'Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens.'
+  String get uninstallHint => 'Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens.';
+
+  /// en: 'Uninstall the daemon?'
+  String get confirmTitle => 'Uninstall the daemon?';
+
+  /// en: 'The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.'
+  String get confirmMessage =>
+      'The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.';
+
+  /// en: 'Uninstall'
+  String get confirm => 'Uninstall';
+
+  /// en: 'the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it'
+  String get binaryMissing =>
+      'the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it';
+
+  /// en: 'The background daemon runs {daemon}, this app is {app}.'
+  String mismatch({required Object daemon, required Object app}) =>
+      'The background daemon runs ${daemon}, this app is ${app}.';
+
+  /// en: 'The background daemon runs an older build than this app ({app}).'
+  String olderBuild({required Object app}) => 'The background daemon runs an older build than this app (${app}).';
+
+  /// en: 'Use this app’s copy'
+  String get useThisCopy => 'Use this app’s copy';
 }
 
-// Path: tools.workflow
-class Translations$tools$workflow$en {
-  Translations$tools$workflow$en.internal(this._root);
+// Path: settings.sandbox
+class Translations$settings$sandbox$en {
+  Translations$settings$sandbox$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Test a workflow'
-  String get title => 'Test a workflow';
+  /// en: 'Sandbox'
+  String get title => 'Sandbox';
 
-  /// en: 'Run a workflow file locally before pushing'
-  String get subtitle => 'Run a workflow file locally before pushing';
+  /// en: 'Sandbox users'
+  String get users => 'Sandbox users';
 
-  /// en: 'Choose Workflow File…'
-  String get choose => 'Choose Workflow File…';
+  /// en: 'Installed'
+  String get ready => 'Installed';
 
-  /// en: 'Workflow'
-  String get name => 'Workflow';
+  /// en: 'Not installed'
+  String get notInstalled => 'Not installed';
 
-  /// en: 'Job'
-  String get job => 'Job';
+  /// en: 'Needs attention'
+  String get needsAttention => 'Needs attention';
 
-  /// en: 'Workflow job'
-  String get jobLabel => 'Workflow job';
+  /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
+  String get missing => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
 
-  /// en: 'All jobs'
-  String get allJobs => 'All jobs';
+  /// en: 'The sandbox users aren't ready. Strict sandboxed tasks may be refused.'
+  String get broken => 'The sandbox users aren\'t ready. Strict sandboxed tasks may be refused.';
 
-  /// en: 'No jobs to run'
-  String get noJobs => 'No jobs to run';
+  /// en: 'Install the sandbox users and their tools in Terminal (one command):'
+  String get installWith => 'Install the sandbox users and their tools in Terminal (one command):';
 
-  /// en: 'Run Workflow'
-  String get run => 'Run Workflow';
+  /// en: 'Repair them in Terminal (one command):'
+  String get repairWith => 'Repair them in Terminal (one command):';
 
-  /// en: 'Run again'
-  String get runAgain => 'Run again';
+  /// en: 'Copy command'
+  String get copyCommand => 'Copy command';
 
-  /// en: 'Done'
-  String get done => 'Done';
+  /// en: 'Uninstall sandbox'
+  String get uninstall => 'Uninstall sandbox';
 
-  /// en: 'pending'
-  String get pending => 'pending';
+  /// en: 'Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password.'
+  String get uninstallHint =>
+      'Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password.';
 
-  /// en: 'running'
-  String get running => 'running';
+  /// en: 'Couldn't uninstall the sandbox'
+  String get uninstallFailed => 'Couldn\'t uninstall the sandbox';
 
-  /// en: 'partial — {n} skipped as unsupported'
-  String partial({required Object n}) => 'partial — ${n} skipped as unsupported';
+  /// en: 'Remove the sandbox users?'
+  String get confirmTitle => 'Remove the sandbox users?';
 
-  /// en: '{n} failed'
-  String failedJobs({required Object n}) => '${n} failed';
+  /// en: 'This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone.'
+  String get confirmMessage =>
+      'This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone.';
+
+  /// en: 'Remove them'
+  String get confirm => 'Remove them';
 }
 
-// Path: tools.video
-class Translations$tools$video$en {
-  Translations$tools$video$en.internal(this._root);
+// Path: settings.reset
+class Translations$settings$reset$en {
+  Translations$settings$reset$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Make a video'
-  String get title => 'Make a video';
+  /// en: 'Reset'
+  String get title => 'Reset';
 
-  /// en: 'Launch videos built in a container'
-  String get subtitle => 'Launch videos built in a container';
+  /// en: 'Reset kinhin…'
+  String get action => 'Reset kinhin…';
 
-  /// en: 'Choose Repository…'
-  String get chooseRepository => 'Choose Repository…';
+  /// en: 'Erase credentials, the daemon, or everything. Three confirmations.'
+  String get detail => 'Erase credentials, the daemon, or everything. Three confirmations.';
 
-  /// en: 'Change Repository…'
-  String get changeRepository => 'Change Repository…';
+  /// en: 'Preparing the reset…'
+  String get preparing => 'Preparing the reset…';
 
-  /// en: 'Pick the repository whose .kinhin/videos/ folder holds your videos.'
-  String get repositoryHint => 'Pick the repository whose .kinhin/videos/ folder holds your videos.';
+  /// en: 'Couldn't reset kinhin'
+  String get failed => 'Couldn\'t reset kinhin';
 
-  /// en: 'Video'
-  String get video => 'Video';
+  /// en: 'Reset kinhin'
+  String get scopeTitle => 'Reset kinhin';
 
-  /// en: 'No videos here yet. Create one below.'
-  String get none => 'No videos here yet. Create one below.';
+  /// en: 'Pick what to erase. The next screen lists exactly what will be deleted — this cannot be undone.'
+  String get scopeMessage =>
+      'Pick what to erase. The next screen lists exactly what will be deleted — this cannot be undone.';
 
-  /// en: 'New video name (default: launch)'
-  String get newName => 'New video name (default: launch)';
+  /// en: 'Continue'
+  String get next => 'Continue';
 
-  /// en: 'New Video'
-  String get create => 'New Video';
+  /// en: 'Reset kinhin — {scope}?'
+  String planTitle({required Object scope}) => 'Reset kinhin — ${scope}?';
 
-  /// en: 'Couldn't create the video'
-  String get createFailed => 'Couldn\'t create the video';
+  /// en: 'This will be erased. It cannot be undone.'
+  String get planMessage => 'This will be erased. It cannot be undone.';
 
-  /// en: 'Couldn't read the videos'
-  String get openFailed => 'Couldn\'t read the videos';
+  /// en: 'Type reset to confirm'
+  String get wordTitle => 'Type reset to confirm';
 
-  /// en: 'Couldn't start the build'
-  String get buildFailed => 'Couldn\'t start the build';
+  /// en: 'kinhin will permanently delete everything listed above. There is no undo and nothing is kept.'
+  String get wordMessage =>
+      'kinhin will permanently delete everything listed above. There is no undo and nothing is kept.';
 
-  /// en: 'Fast preview'
-  String get fast => 'Fast preview';
+  /// en: 'type {word}'
+  String wordHint({required Object word}) => 'type ${word}';
 
-  /// en: 'Build'
-  String get build => 'Build';
+  /// en: 'Erase'
+  String get erase => 'Erase';
 
-  late final Translations$tools$video$showWhenDone$en showWhenDone = Translations$tools$video$showWhenDone$en.internal(
+  late final Translations$settings$reset$scopes$en scopes = Translations$settings$reset$scopes$en.internal(_root);
+  late final Translations$settings$reset$summaries$en summaries = Translations$settings$reset$summaries$en.internal(
     _root,
   );
-  late final Translations$tools$video$show$en show = Translations$tools$video$show$en.internal(_root);
-
-  /// en: 'Couldn't open the folder'
-  String get showFailed => 'Couldn\'t open the folder';
-
-  /// en: 'Builds run in a container (Apple container or Docker); the first build downloads the video image.'
-  String get imageNote =>
-      'Builds run in a container (Apple container or Docker); the first build downloads the video image.';
-
-  /// en: 'Make Video'
-  String get make => 'Make Video';
-
-  /// en: 'Music'
-  String get music => 'Music';
-
-  /// en: 'Search free music (CC0 and public domain)'
-  String get searchHint => 'Search free music (CC0 and public domain)';
-
-  /// en: 'Search'
-  String get search => 'Search';
-
-  /// en: 'Add to video'
-  String get addToVideo => 'Add to video';
-
-  /// en: 'built in'
-  String get builtIn => 'built in';
-
-  /// en: 'Added “{title}” to {video}.'
-  String added({required Object title, required Object video}) => 'Added “${title}” to ${video}.';
-
-  /// en: 'Saved “{title}”. Add this to the video's config: {lines}'
-  String saved({required Object title, required Object lines}) =>
-      'Saved “${title}”. Add this to the video\'s config:\n${lines}';
-
-  /// en: 'Licenses are as declared by the source. You are responsible for how you use a track.'
-  String get license => 'Licenses are as declared by the source. You are responsible for how you use a track.';
 }
 
-// Path: fleet.lane.hostWarning
-class Translations$fleet$lane$hostWarning$en {
-  Translations$fleet$lane$hostWarning$en.internal(this._root);
+// Path: settings.feedback
+class Translations$settings$feedback$en {
+  Translations$settings$feedback$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'These run unisolated on this Mac. Open Isolation for details.'
-  String get mac => 'These run unisolated on this Mac. Open Isolation for details.';
+  /// en: 'Feedback'
+  String get title => 'Feedback';
 
-  /// en: 'These run unisolated on this machine. Open Isolation for details.'
-  String get other => 'These run unisolated on this machine. Open Isolation for details.';
+  /// en: 'Report an issue'
+  String get report => 'Report an issue';
+
+  /// en: 'Opens a GitHub issue in your browser.'
+  String get hint => 'Opens a GitHub issue in your browser.';
+
+  /// en: 'Feedback and support'
+  String get withSupport => 'Feedback and support';
 }
 
-// Path: fleet.eta.confidence
-class Translations$fleet$eta$confidence$en {
-  Translations$fleet$eta$confidence$en.internal(this._root);
+// Path: settings.support
+class Translations$settings$support$en {
+  Translations$settings$support$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Low confidence'
-  String get low => 'Low confidence';
+  /// en: 'Support kinhin'
+  String get title => 'Support kinhin';
 
-  /// en: 'Medium confidence'
-  String get medium => 'Medium confidence';
+  /// en: 'kinhin is free and built by one developer.'
+  String get subtitle => 'kinhin is free and built by one developer.';
 
-  /// en: 'High confidence'
-  String get high => 'High confidence';
+  /// en: 'Support kinhin…'
+  String get open => 'Support kinhin…';
+
+  /// en: 'Opens the same sheet as the sidebar star.'
+  String get hint => 'Opens the same sheet as the sidebar star.';
+
+  /// en: 'kinhin is free and built by one developer. Donations and sponsors keep it going.'
+  String get message => 'kinhin is free and built by one developer. Donations and sponsors keep it going.';
+
+  /// en: 'Monthly or one-time sponsorship, with tiers'
+  String get gitHub => 'Monthly or one-time sponsorship, with tiers';
+
+  /// en: 'One-time donation'
+  String get payPal => 'One-time donation';
+
+  /// en: 'One-time or $1/month'
+  String get coffee => 'One-time or \$1/month';
+
+  /// en: 'Want your logo here?'
+  String get wantLogo => 'Want your logo here?';
+
+  /// en: 'Become a sponsor'
+  String get becomeSponsor => 'Become a sponsor';
 }
 
-// Path: fleet.eta.help
-class Translations$fleet$eta$help$en {
-  Translations$fleet$eta$help$en.internal(this._root);
+// Path: settings.reset.scopes
+class Translations$settings$reset$scopes$en {
+  Translations$settings$reset$scopes$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'How Queue ETA works'
-  String get title => 'How Queue ETA works';
+  /// en: 'Config & credentials'
+  String get config => 'Config & credentials';
 
-  /// en: 'Kinhin records how long finished jobs and their steps take.'
-  String get recording => 'Kinhin records how long finished jobs and their steps take.';
+  /// en: 'Daemon'
+  String get daemon => 'Daemon';
 
-  /// en: 'Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.'
-  String get mean =>
-      'Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.';
+  /// en: 'Sandbox users'
+  String get sandbox => 'Sandbox users';
 
-  /// en: 'Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.'
-  String get slots =>
-      'Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.';
-
-  /// en: 'Step estimates match finished steps by name, preferring the job's runtime.'
-  String get steps => 'Step estimates match finished steps by name, preferring the job\'s runtime.';
-
-  /// en: 'Failed, cancelled, timed-out and skipped jobs do not count as samples.'
-  String get excluded => 'Failed, cancelled, timed-out and skipped jobs do not count as samples.';
-
-  /// en: 'Confidence reflects sample spread, recency and runtime coverage.'
-  String get confidence => 'Confidence reflects sample spread, recency and runtime coverage.';
+  /// en: 'Everything'
+  String get all => 'Everything';
 }
 
-// Path: tools.video.showWhenDone
-class Translations$tools$video$showWhenDone$en {
-  Translations$tools$video$showWhenDone$en.internal(this._root);
+// Path: settings.reset.summaries
+class Translations$settings$reset$summaries$en {
+  Translations$settings$reset$summaries$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Show in Finder when done'
-  String get mac => 'Show in Finder when done';
+  /// en: 'Delete the config file, every stored token, logs and local state. VMs, images, the toolchain cache and the daemon are kept.'
+  String get config =>
+      'Delete the config file, every stored token, logs and local state. VMs, images, the toolchain cache and the daemon are kept.';
 
-  /// en: 'Open the folder when done'
-  String get other => 'Open the folder when done';
-}
+  /// en: 'Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it.'
+  String get daemon =>
+      'Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it.';
 
-// Path: tools.video.show
-class Translations$tools$video$show$en {
-  Translations$tools$video$show$en.internal(this._root);
+  /// en: 'Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them.'
+  String get sandbox =>
+      'Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them.';
 
-  final Translations _root; // ignore: unused_field
+  /// en: 'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users.'
+  String get allMac =>
+      'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users.';
 
-  // Translations
-
-  /// en: 'Show in Finder'
-  String get mac => 'Show in Finder';
-
-  /// en: 'Open Folder'
-  String get other => 'Open Folder';
+  /// en: 'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache.'
+  String get all =>
+      'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache.';
 }
