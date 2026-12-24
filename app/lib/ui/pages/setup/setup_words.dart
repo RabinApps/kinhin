@@ -49,6 +49,7 @@ extension SetupWords on Translations {
   /// How far [tool] is.
   String toolState(SetupToolStatus tool) => switch (tool) {
     SetupToolStatus(state: SetupToolState.installed) => setup.tools.installed,
+    SetupToolStatus(state: SetupToolState.stopped, :final problem?) => setup.tools.stoppedBecause(reason: problem),
     SetupToolStatus(state: SetupToolState.stopped) => setup.tools.stopped,
     SetupToolStatus(state: SetupToolState.missing, :final problem?) => setup.tools.missingBecause(reason: problem),
     SetupToolStatus(state: SetupToolState.missing) => setup.tools.missing,

@@ -74,11 +74,14 @@ class _InstallSheetState extends State<_InstallSheet> {
     final text = Theme.of(context).textTheme;
     final tool = t.toolName(widget.runtime);
     final manualUrl = _option.manualUrl;
+    final canInstall = context.read<RuntimesController>().canInstall;
     final lacksHomebrew = _option.needsHomebrew && !widget.hasHomebrew;
     return AppSheet(
       title: words.title(tool: tool),
       subtitle: lacksHomebrew
           ? t.runtimesPage.homebrew.message(tool: tool)
+          : !canInstall
+          ? words.byHand(tool: tool)
           : _option.needsTerminal
           ? words.inTerminal
           : words.withHomebrew,
@@ -91,7 +94,7 @@ class _InstallSheetState extends State<_InstallSheet> {
             kind: ButtonKind.primary,
             onPressed: () => openAddress(context, _homebrew),
           )
-        else if (!_option.needsTerminal)
+        else if (canInstall && !_option.needsTerminal)
           AppButton(words.install, kind: ButtonKind.primary, onPressed: _install),
       ],
       children: [
@@ -114,7 +117,7 @@ class _InstallSheetState extends State<_InstallSheet> {
             ),
           ),
         Text(_option.detail, style: text.bodySmall),
-        if (widget.runtime == RuntimeId.tart)
+        if (widget.runtime == RuntimeId.tart && canInstall)
           AppCheckbox(
             words.prepareImage,
             detail: words.prepareImageCost,
@@ -126,7 +129,7 @@ class _InstallSheetState extends State<_InstallSheet> {
           runSpacing: 8,
           children: [
             if (_option.command != null) AppButton(_copied ? words.copied : words.copyCommand, onPressed: _copy),
-            if (_option.needsTerminal && manualUrl != null)
+            if ((_option.needsTerminal || !canInstall) && manualUrl != null)
               AppButton(words.openGuide, onPressed: () => openAddress(context, manualUrl)),
           ],
         ),

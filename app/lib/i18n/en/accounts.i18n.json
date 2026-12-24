@@ -23,7 +23,7 @@
     },
     "needsServer": "Enter your {forge} server address first.",
     "needsToken": "Paste a token first.",
-    "needsScope": "Fill in “{field}” first — kinhin can only check a {forge} token together with it.",
+    "needsScope": "Fill in “{field}” first — kinhin can only check this token together with it.",
     "checking": "Checking the token…",
     "refused": "That token didn't work — {reason}\nIt needs — {needs}",
     "connected": {

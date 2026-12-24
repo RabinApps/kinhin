@@ -46,6 +46,15 @@ final class FakeAccountsClient implements AccountsClient {
   /// How far tart's image is.
   RunnerImageState imageState = RunnerImageState.missing;
 
+  /// How far the image for Linux jobs is.
+  RunnerImageState linuxImage = RunnerImageState.missing;
+
+  /// Why a tool does not work.
+  final Map<RuntimeId, String> problems = {};
+
+  /// The ways to install each tool.
+  final Map<RuntimeId, List<InstallChoice>> options = {..._options};
+
   /// Whether Homebrew is installed.
   bool hasHomebrew = true;
 
@@ -118,11 +127,12 @@ final class FakeAccountsClient implements AccountsClient {
           SetupToolStatus(
             runtime: runtime,
             state: state,
-            problem: state == SetupToolState.unsupported ? 'needs macOS 26 on Apple silicon' : null,
-            options: _options[runtime]!,
+            problem:
+                problems[runtime] ?? (state == SetupToolState.unsupported ? 'needs macOS 26 on Apple silicon' : null),
+            options: options[runtime]!,
             image: runtime == RuntimeId.tart
                 ? RunnerImage(name: 'tahoe-base', state: imageState)
-                : const RunnerImage(name: 'kinhin-ci-linux', state: RunnerImageState.missing),
+                : RunnerImage(name: 'kinhin-ci-linux', state: linuxImage),
           ),
       ],
       homebrew: hasHomebrew,

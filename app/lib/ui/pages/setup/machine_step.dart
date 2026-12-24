@@ -17,6 +17,7 @@ import '../../components/choices.dart';
 import '../../components/job_panel.dart';
 import '../../components/live.dart';
 import '../../components/run_action.dart';
+import '../../components/terminal_command.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -119,7 +120,7 @@ class MacJobsCard extends StatelessWidget {
                 action: ready ? t.mac.rebuild : t.mac.prepare,
                 name: t.mac.baseImage,
               ),
-              onPressed: free && installed && !plan.buildingImage ? () => _build(context) : null,
+              onPressed: free && form.canBuild && installed && !plan.buildingImage ? () => _build(context) : null,
             ),
           ],
         ),
@@ -211,7 +212,8 @@ class LinuxJobsCard extends StatelessWidget {
         for (final choice in const [LinuxChoice.tart, LinuxChoice.appleContainer, LinuxChoice.docker])
           if (plan.tool(choice.runtime) case final tool?) ...[
             _Runtime(form, plan, choice, tool, enabled: free),
-            if (plan.isOn(choice)) _RuntimeImage(choice, RuntimeSettings(plan.config), enabled: free),
+            if (plan.isOn(choice))
+              _RuntimeImage(choice, tool, RuntimeSettings(plan.config), canBuild: form.canBuild, enabled: free),
           ],
         if (installing != null)
           InstallQuestion(
@@ -256,7 +258,7 @@ class _Runtime extends StatelessWidget {
         semanticLabel: context.t.common.about(action: t.tools.install, name: name),
         onPressed: enabled ? () => form.installing = tool.runtime : null,
       ),
-      SetupToolState.stopped when !isTart => AppButton(
+      SetupToolState.stopped when !isTart && form.canInstall => AppButton(
         t.tools.startService,
         small: true,
         semanticLabel: context.t.common.about(action: t.tools.startService, name: name),
@@ -264,7 +266,7 @@ class _Runtime extends StatelessWidget {
             ? () => runAction(context, () => form.startService(tool.runtime), failureTitle: t.install.failed)
             : null,
       ),
-      SetupToolState.installed when isOn => AppButton(
+      SetupToolState.installed when isOn && form.canBuild => AppButton(
         t.linux.buildImage,
         small: true,
         semanticLabel: context.t.common.about(action: t.linux.buildImage, name: name),
@@ -299,10 +301,12 @@ class _Runtime extends StatelessWidget {
 
 /// What a runtime that is switched on builds its image from; for Docker also the architecture.
 class _RuntimeImage extends StatelessWidget {
-  const _RuntimeImage(this.choice, this.settings, {required this.enabled});
+  const _RuntimeImage(this.choice, this.tool, this.settings, {required this.canBuild, required this.enabled});
 
   final LinuxChoice choice;
+  final SetupToolStatus tool;
   final RuntimeSettings settings;
+  final bool canBuild;
   final bool enabled;
 
   @override
@@ -334,6 +338,8 @@ class _RuntimeImage extends StatelessWidget {
             const SizedBox(height: 8),
             DockerArchitecture(docker, enabled: enabled),
             DockerArchitectureNotes(docker),
+            if (!canBuild && tool.state == SetupToolState.installed && tool.image.state == RunnerImageState.missing)
+              TerminalCommand(docker.imageCommand, why: words.image.missingByHand, name: tool.image.name),
           ],
         ],
       ),
@@ -378,7 +384,7 @@ class _Chooser extends StatelessWidget {
               buttons: [
                 _use(context, choice, switch (plan.tool(choice.runtime)!.state) {
                   SetupToolState.missing => t.linux.installAndUse,
-                  SetupToolState.stopped => t.linux.startAndUse,
+                  SetupToolState.stopped when form.canInstall => t.linux.startAndUse,
                   _ => t.linux.use,
                 }),
               ],

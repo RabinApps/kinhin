@@ -70,7 +70,7 @@ extension AccountsWords on Translations {
       StoreLocked(:final problem) => onMac ? t.locked.mac(reason: problem) : t.locked.computer(reason: problem),
       NeedsServer() => t.needsServer(forge: forge),
       NeedsToken() => t.needsToken,
-      NeedsScope() => t.needsScope(field: scopeLabel(account.forge), forge: forge),
+      NeedsScope() => t.needsScope(field: scopeLabel(account.forge)),
       CheckingToken() => t.checking,
       TokenRefused(:final reason) => t.refused(
         reason: reason,

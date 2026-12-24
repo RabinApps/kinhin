@@ -1,11 +1,13 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
 import '../../../schema/config_file.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/job_panel.dart';
+import '../../components/terminal_command.dart';
 import 'base_image_field.dart';
 import 'build_image_button.dart';
 import 'runtime_card.dart';
@@ -67,6 +69,8 @@ class LinuxImageBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.t.runtimesPage;
     final tool = view.status?.tools[runtime];
+    final installed = tool?.installed ?? false;
+    final canBuild = context.select((RuntimesController runtimes) => runtimes.canBuild);
     final built = tool?.status.builtImages?.contains(image) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +78,7 @@ class LinuxImageBox extends StatelessWidget {
         SettingBox(
           title: words.image.base,
           buttons: [
-            if (tool?.installed ?? false)
+            if (installed && canBuild)
               BuildImageButton(
                 runtime,
                 image,
@@ -85,7 +89,11 @@ class LinuxImageBox extends StatelessWidget {
                 confirm: words.rebuild.linuxConfirm,
               ),
           ],
-          children: [LinuxBaseImage(runtime, baseImage, enabled: view.enabled)],
+          children: [
+            LinuxBaseImage(runtime, baseImage, enabled: view.enabled),
+            if (view.settings.docker case final docker? when runtime == RuntimeId.docker && installed && !canBuild)
+              TerminalCommand(docker.imageCommand, why: words.image.byHand, name: image),
+          ],
         ),
         JobPanel(RuntimesController.imagePlace(runtime, image)),
       ],
