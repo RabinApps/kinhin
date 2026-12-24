@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod clock;
+pub mod command;
 mod error;
 pub mod executable;
 pub mod file_lock;
