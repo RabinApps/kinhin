@@ -814,7 +814,7 @@ void main() {
         textDirection: TextDirection.rtl,
         child: Column(
           children: [
-            AppRow(title: 'docker', lines: ['/usr/bin/docker', 'مثبت /usr/bin'], value: 'installed.'),
+            AppRow(title: 'docker', lines: ['/usr/bin/docker', 'مثبت /usr/bin 8 GB warning+'], value: 'installed.'),
             CodeBox('projects:'),
           ],
         ),
@@ -823,7 +823,9 @@ void main() {
     final path = tester.widget<Text>(find.text('/usr/bin/docker'));
     expect((path.textDirection, path.textAlign), (TextDirection.ltr, TextAlign.right));
     expect(tester.widget<Text>(find.text('installed.')).textAlign, TextAlign.left);
-    expect(tester.widget<Text>(find.text('مثبت /usr/bin')).textDirection, isNull);
+    // Within an Arabic sentence only the part itself does.
+    final sentence = tester.widget<Text>(find.text('مثبت \u2066/usr/bin\u2069 \u20668 GB\u2069 \u2066warning+\u2069'));
+    expect(sentence.textDirection, isNull);
     expect(tester.getTopLeft(find.text('projects:')).dx, lessThan(50), reason: 'code starts at the left');
   });
 

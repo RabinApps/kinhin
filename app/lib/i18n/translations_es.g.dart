@@ -3244,10 +3244,17 @@ class _Translations$runtimesPage$docker$es extends Translations$runtimesPage$doc
   @override
   String get emulated => 'amd64 (emulado)';
   @override
+  String get nativeAmd64 => 'amd64 (nativo)';
+  @override
+  String get emulatedArm64 => 'arm64 (emulado)';
+  @override
   String get mostAtOnce => 'Máximo a la vez';
   @override
   String get emulationNotice =>
       'linux/amd64 se ejecuta con emulación en Apple Silicon (Rosetta si está activada en Docker Desktop; si no, QEMU). Cuenta con trabajos más lentos (QEMU puede ser varias veces más lento) y con que parte del software falle con emulación: los JIT, algunas compilaciones de Go/Java/.NET y todo lo que use instrucciones de CPU no compatibles. Usa preferentemente linux/arm64, salvo que un trabajo necesite x86_64. La emulación la proporciona tu proveedor de Docker; kinhin no la configura.';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} se ejecuta con emulación (QEMU) en esta máquina. Cuenta con trabajos varias veces más lentos y con que parte del software falle con emulación: los JIT, algunas compilaciones de Go/Java/.NET y todo lo que use instrucciones de CPU no compatibles. Usa preferentemente linux/${native}, salvo que un trabajo necesite ${other}.';
   @override
   String get rebuildAfter => 'Recompila la imagen de Docker después de cambiar la arquitectura.';
 }
@@ -3470,6 +3477,9 @@ class _Translations$runtimesPage$editConfig$es extends Translations$runtimesPage
   String get editor => 'Editor de config.yaml';
   @override
   String get help => 'Solo se guarda si se puede cargar. La flota se reinicia si es necesario.';
+  @override
+  String get changed =>
+      'No se ha guardado: config.yaml ha cambiado desde que lo abriste. Guarda otra vez para reemplazar ese cambio con este texto, o cancela y ábrelo de nuevo para verlo.';
   @override
   String masked({required Object mask}) =>
       '${mask} representa un valor oculto. Déjalo como está para conservar ese valor, o escribe uno nuevo.';

@@ -87,6 +87,12 @@ deb_depends() {
     with_old_names <<<"${found#shlibs:Depends=}"
 }
 
+# Tells `kinhin update` who installed the CLI in the folder $1, so who can update it: $2.
+say_method() {
+    echo "$2" >"$1/install-method"
+    chmod 644 "$1/install-method"
+}
+
 make_tar() {
     local name root="$WORK/tar"
     name="kinhin-app-$VERSION-linux-$(uname -m).tar.gz"
@@ -94,6 +100,7 @@ make_tar() {
     mkdir -p "$root"
     # Always the same name, so that a newer version takes the place of the old one.
     cp -a "$TREE/usr/lib/kinhin" "$root/kinhin"
+    say_method "$root/kinhin" tar
     cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$WORK/THIRD-PARTY-NOTICES" "$root/kinhin/"
     fill "$FILES/README.txt" "$root/kinhin/README.txt" VERSION "$VERSION"
     chmod 644 "$root/kinhin/"{LICENSE,NOTICE,THIRD-PARTY-NOTICES,README.txt}
@@ -109,6 +116,7 @@ make_deb() {
     step "$name"
     mkdir -p "$root/DEBIAN" "$doc" "$root/usr/share/lintian/overrides"
     cp -a "$TREE/." "$root/"
+    say_method "$root/usr/lib/kinhin" deb
     cp "$FILES/copyright" "$ROOT/NOTICE" "$WORK/THIRD-PARTY-NOTICES" "$doc/"
     printf 'kinhin (%s) stable; urgency=medium\n\n  * See https://github.com/RabinApps/kinhin/blob/main/CHANGELOG.md\n\n -- %s  %s\n' \
         "$(linux_version "$VERSION")" "Rabin Apps <support@rabinapps.com>" "$(LC_ALL=C date -u -d "@$EPOCH" -R)" >"$doc/changelog"
@@ -135,6 +143,7 @@ make_rpm() {
     step "$name"
     mkdir -p "$root/usr/share/licenses/kinhin" "$top"
     cp -a "$TREE/." "$root/"
+    say_method "$root/usr/lib/kinhin" rpm
     cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$WORK/THIRD-PARTY-NOTICES" "$root/usr/share/licenses/kinhin/"
     chmod 644 "$root/usr/share/licenses/kinhin/"*
     find "$root" -type d -exec chmod 755 {} +

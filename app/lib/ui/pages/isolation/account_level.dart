@@ -67,7 +67,7 @@ class LevelPicker extends StatelessWidget {
     final t = context.t.isolation.accounts;
     final fleet = t.followsFleet(mode: (fleetMode ?? IsolationMode.strict).name);
     return SizedBox(
-      width: 150,
+      width: 170,
       child: AppSelect<IsolationMode?>(
         label: '',
         semanticLabel: t.level(name: account.name),

@@ -3212,10 +3212,17 @@ class _Translations$runtimesPage$docker$he extends Translations$runtimesPage$doc
   @override
   String get emulated => 'amd64 (בהדמיה)';
   @override
+  String get nativeAmd64 => 'amd64 (מקורי)';
+  @override
+  String get emulatedArm64 => 'arm64 (בהדמיה)';
+  @override
   String get mostAtOnce => 'מרבי בו-זמנית';
   @override
   String get emulationNotice =>
       'linux/amd64 רץ בהדמיה על Apple silicon‏ (Rosetta אם היא מופעלת ב-Docker Desktop, אחרת QEMU). צפו למשימות איטיות יותר (QEMU יכול להיות איטי פי כמה), ותוכנות מסוימות נכשלות בהדמיה: JIT, חלק מהבניות של Go/Java/.NET וכל דבר שמשתמש בהוראות CPU שאינן נתמכות. העדיפו linux/arm64 אלא אם משימה צריכה x86_64. ההדמיה מסופקת על ידי ספק ה-Docker שלכם; kinhin לא מגדיר אותה.';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} רץ בהדמיה (QEMU) במחשב הזה. צפו למשימות איטיות פי כמה, ותוכנות מסוימות נכשלות בהדמיה: JIT, חלק מהבניות של Go/Java/.NET וכל דבר שמשתמש בהוראות CPU שאינן נתמכות. העדיפו linux/${native} אלא אם משימה צריכה ${other}.';
   @override
   String get rebuildAfter => 'בנו מחדש את אימג\' Docker אחרי שינוי הארכיטקטורה.';
 }
@@ -3433,6 +3440,9 @@ class _Translations$runtimesPage$editConfig$he extends Translations$runtimesPage
   String get editor => 'עורך config.yaml';
   @override
   String get help => 'נשמר רק אם אפשר לטעון אותו. הצי מופעל מחדש במידת הצורך.';
+  @override
+  String get changed =>
+      'לא נשמר: config.yaml השתנה מאז שפתחתם אותו. שמרו שוב כדי להחליף את השינוי הזה בטקסט הזה, או בטלו ופתחו אותו מחדש כדי לראות אותו.';
   @override
   String masked({required Object mask}) =>
       '${mask} מייצג ערך מוסתר. השאירו אותו כפי שהוא כדי לשמור על הערך, או הקלידו ערך חדש.';

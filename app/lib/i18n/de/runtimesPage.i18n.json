@@ -163,8 +163,11 @@
     "architecture": "Architektur",
     "native": "arm64 (nativ)",
     "emulated": "amd64 (emuliert)",
+    "nativeAmd64": "amd64 (nativ)",
+    "emulatedArm64": "arm64 (emuliert)",
     "mostAtOnce": "Max. gleichzeitig",
     "emulationNotice": "linux/amd64 läuft auf Apple Silicon unter Emulation (Rosetta, falls in Docker Desktop aktiviert, sonst QEMU). Rechne mit langsameren Jobs (QEMU kann um ein Mehrfaches langsamer sein), und manche Software scheitert unter Emulation: JITs, bestimmte Go-/Java-/.NET-Builds und alles, was nicht unterstützte CPU-Befehle nutzt. Bevorzuge linux/arm64, außer ein Job braucht x86_64. Die Emulation stellt dein Docker-Anbieter bereit; kinhin konfiguriert sie nicht.",
+    "emulationNoticeOther": "linux/{other} läuft auf dieser Maschine unter Emulation (QEMU). Rechne mit um ein Mehrfaches langsameren Jobs, und manche Software scheitert unter Emulation: JITs, bestimmte Go-/Java-/.NET-Builds und alles, was nicht unterstützte CPU-Befehle nutzt. Bevorzuge linux/{native}, außer ein Job braucht {other}.",
     "rebuildAfter": "Baue das Docker-Image neu, nachdem du die Architektur geändert hast."
   },
   "pools": {
@@ -268,6 +271,7 @@
     "openFailed": "config.yaml kann nicht geöffnet werden",
     "editor": "config.yaml-Editor",
     "help": "Wird nur gespeichert, wenn es sich laden lässt. Die Flotte startet bei Bedarf neu.",
+    "changed": "Nicht gespeichert: config.yaml wurde geändert, seit du sie geöffnet hast. Sichere noch einmal, um diese Änderung durch diesen Text zu ersetzen, oder brich ab und öffne sie erneut, um sie zu sehen.",
     "masked": "{mask} steht für einen verborgenen Wert. Lass es unverändert, um den Wert zu behalten, oder gib einen neuen ein."
   },
   "install": {

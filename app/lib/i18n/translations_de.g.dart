@@ -3220,10 +3220,17 @@ class _Translations$runtimesPage$docker$de extends Translations$runtimesPage$doc
   @override
   String get emulated => 'amd64 (emuliert)';
   @override
+  String get nativeAmd64 => 'amd64 (nativ)';
+  @override
+  String get emulatedArm64 => 'arm64 (emuliert)';
+  @override
   String get mostAtOnce => 'Max. gleichzeitig';
   @override
   String get emulationNotice =>
       'linux/amd64 läuft auf Apple Silicon unter Emulation (Rosetta, falls in Docker Desktop aktiviert, sonst QEMU). Rechne mit langsameren Jobs (QEMU kann um ein Mehrfaches langsamer sein), und manche Software scheitert unter Emulation: JITs, bestimmte Go-/Java-/.NET-Builds und alles, was nicht unterstützte CPU-Befehle nutzt. Bevorzuge linux/arm64, außer ein Job braucht x86_64. Die Emulation stellt dein Docker-Anbieter bereit; kinhin konfiguriert sie nicht.';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} läuft auf dieser Maschine unter Emulation (QEMU). Rechne mit um ein Mehrfaches langsameren Jobs, und manche Software scheitert unter Emulation: JITs, bestimmte Go-/Java-/.NET-Builds und alles, was nicht unterstützte CPU-Befehle nutzt. Bevorzuge linux/${native}, außer ein Job braucht ${other}.';
   @override
   String get rebuildAfter => 'Baue das Docker-Image neu, nachdem du die Architektur geändert hast.';
 }
@@ -3446,6 +3453,9 @@ class _Translations$runtimesPage$editConfig$de extends Translations$runtimesPage
   String get editor => 'config.yaml-Editor';
   @override
   String get help => 'Wird nur gespeichert, wenn es sich laden lässt. Die Flotte startet bei Bedarf neu.';
+  @override
+  String get changed =>
+      'Nicht gespeichert: config.yaml wurde geändert, seit du sie geöffnet hast. Sichere noch einmal, um diese Änderung durch diesen Text zu ersetzen, oder brich ab und öffne sie erneut, um sie zu sehen.';
   @override
   String masked({required Object mask}) =>
       '${mask} steht für einen verborgenen Wert. Lass es unverändert, um den Wert zu behalten, oder gib einen neuen ein.';

@@ -102,6 +102,8 @@ package_system() {
     mkdir -p "$APP/Contents/Resources/bin"
     cp "$(built_cli)" "$APP/Contents/Resources/bin/kinhin"
     chmod 755 "$APP/Contents/Resources/bin/kinhin"
+    # Tells `kinhin update` who installed it. It is not a program, so the signature of the app covers it.
+    echo app >"$APP/Contents/Resources/bin/install-method"
     # The strip of cargo leaves a program with the signature of the linker, so it runs.
     check_cli "$APP/Contents/Resources/bin/kinhin"
     check_app "$APP/Contents/Frameworks/App.framework/App"

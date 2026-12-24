@@ -3112,10 +3112,17 @@ class _Translations$runtimesPage$docker$ja extends Translations$runtimesPage$doc
   @override
   String get emulated => 'amd64 (エミュレーション)';
   @override
+  String get nativeAmd64 => 'amd64 (ネイティブ)';
+  @override
+  String get emulatedArm64 => 'arm64 (エミュレーション)';
+  @override
   String get mostAtOnce => '同時実行の最大数';
   @override
   String get emulationNotice =>
       'linux/amd64 は Apple シリコン上でエミュレーションにより動作します (Docker Desktop で有効な場合は Rosetta、それ以外は QEMU)。ジョブは遅くなり (QEMU では数倍遅くなることがあります)、JIT、一部の Go/Java/.NET ビルド、非対応の CPU 命令を使うものなど、エミュレーションで失敗するソフトウェアもあります。x86_64 が必要なジョブ以外では linux/arm64 をおすすめします。エミュレーションは Docker プロバイダが提供するもので、kinhin は設定しません。';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} はこのマシン上でエミュレーション (QEMU) により動作します。ジョブは数倍遅くなり、JIT、一部の Go/Java/.NET ビルド、非対応の CPU 命令を使うものなど、エミュレーションで失敗するソフトウェアもあります。${other} が必要なジョブ以外では linux/${native} をおすすめします。';
   @override
   String get rebuildAfter => 'アーキテクチャを変更したら、Docker イメージを再構築してください。';
 }
@@ -3332,6 +3339,8 @@ class _Translations$runtimesPage$editConfig$ja extends Translations$runtimesPage
   String get editor => 'config.yaml エディタ';
   @override
   String get help => '読み込める場合のみ保存されます。必要に応じてフリートが再起動します。';
+  @override
+  String get changed => '保存されていません: 開いた後に config.yaml が変更されました。もう一度保存するとその変更をこのテキストで置き換えます。変更を確認するには、キャンセルして開き直してください。';
   @override
   String masked({required Object mask}) => '${mask} は非表示の値を表します。値を維持するにはそのままにし、変更するには新しい値を入力してください。';
 }

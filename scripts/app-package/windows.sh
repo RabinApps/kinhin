@@ -46,6 +46,8 @@ package_system() {
     # What the linker leaves beside the program.
     find "$stage" -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' \) -delete
     cp "$(built_cli)" "$stage/kinhin.exe"
+    # Tells `kinhin update` who installed it.
+    echo msi >"$stage/install-method"
     runtime="$(runtime_folder)"
     cp "$runtime"/msvcp140*.dll "$runtime"/vcruntime140*.dll "$stage/"
     check_cli "$stage/kinhin.exe"

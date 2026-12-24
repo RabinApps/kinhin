@@ -106,6 +106,7 @@ ok "installed $old_version"
 ok "nothing was started, and the user's files are as they were"
 
 [[ "$(readlink -f /usr/bin/kinhin)" == $APP/kinhin ]] || fail "/usr/bin/kinhin leads to $(readlink -f /usr/bin/kinhin)"
+grep -qxE "deb|rpm" $APP/install-method || fail "the package does not say who installed it"
 as_user kinhin --version >$LOG || fail "kinhin --version"
 ok "$(cat $LOG)"
 for program in "$APP"/kinhin "$APP"/kinhin_app "$APP"/lib/*.so; do

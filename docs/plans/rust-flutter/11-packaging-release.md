@@ -74,6 +74,7 @@ The app installs, restarts and removes the daemon with the CLI in its bundle ([h
 - Its version must be the version of the app: `kinhin --version` prints `kinhin X.Y.Z`, `ping` says the same `X.Y.Z`, and `KINHIN_VERSION` is `X.Y.Z`. The Rust workspace says `0.0.0` today. A wrong version hides updates from the app, or makes it restart
   the daemon at every launch.
 - An update must keep the path, because the LaunchAgent or unit points at it.
+- Beside the CLI is a file `install-method` with one word for `kinhin update`: `deb`, `rpm`, `tar`, `msi` or `app`. No file means that nobody knows.
 - **macOS signing:** copy the CLI in after `flutter build macos`, then sign it before the app: Developer ID, `--options runtime --timestamp`, and the identifier that `build-app.sh` gives it. Never `codesign --deep`. A file added after the app was signed breaks its
   signature. The Keychain asks again when the signing identity of the CLI changes.
 

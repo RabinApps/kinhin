@@ -3252,10 +3252,17 @@ class _Translations$runtimesPage$docker$fr extends Translations$runtimesPage$doc
   @override
   String get emulated => 'amd64 (émulé)';
   @override
+  String get nativeAmd64 => 'amd64 (natif)';
+  @override
+  String get emulatedArm64 => 'arm64 (émulé)';
+  @override
   String get mostAtOnce => 'Maximum simultané';
   @override
   String get emulationNotice =>
       'linux/amd64 s’exécute par émulation sur Apple Silicon (Rosetta si elle est activée dans Docker Desktop, sinon QEMU). Attendez-vous à des jobs plus lents (QEMU peut être plusieurs fois plus lent) et à ce que certains logiciels échouent sous émulation : les JIT, certains builds Go/Java/.NET et tout ce qui utilise des instructions CPU non prises en charge. Préférez linux/arm64, sauf si un job a besoin de x86_64. L’émulation est assurée par votre fournisseur Docker ; kinhin ne la configure pas.';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} s’exécute par émulation (QEMU) sur cette machine. Attendez-vous à des jobs plusieurs fois plus lents et à ce que certains logiciels échouent sous émulation : les JIT, certains builds Go/Java/.NET et tout ce qui utilise des instructions CPU non prises en charge. Préférez linux/${native}, sauf si un job a besoin de ${other}.';
   @override
   String get rebuildAfter => 'Reconstruisez l’image Docker après avoir changé d’architecture.';
 }
@@ -3477,6 +3484,9 @@ class _Translations$runtimesPage$editConfig$fr extends Translations$runtimesPage
   String get editor => 'Éditeur config.yaml';
   @override
   String get help => 'Enregistré seulement si le fichier se charge. La flotte redémarre si nécessaire.';
+  @override
+  String get changed =>
+      'Non enregistré : config.yaml a changé depuis que vous l’avez ouvert. Enregistrez de nouveau pour remplacer cette modification par ce texte, ou annulez et rouvrez-le pour la voir.';
   @override
   String masked({required Object mask}) =>
       '${mask} remplace une valeur masquée. Laissez-le tel quel pour conserver cette valeur, ou saisissez-en une nouvelle.';
