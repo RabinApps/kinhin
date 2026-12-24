@@ -24,9 +24,9 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 |---|---|---|
 | Attach at launch, wait a minute for a daemon that starts, else install it; say why it failed | `daemon install` | Done |
 | Restart a daemon of another version, also by itself after an update; `ping` tells its version | `daemon restart` | Done |
-| Remove the daemon; reset of the daemon or of everything | `daemon uninstall`, `reset` | Done with the Swift CLI. The Rust CLI has `reset` too now; the app does not use it yet |
+| Remove the daemon; reset | `daemon uninstall`, `reset` | Done with both CLIs. Not tried with the Swift one |
 | Setup on a machine without a config | A daemon that starts in setup mode, which the Rust one does and the Swift one does not | Done: the app installs the daemon first |
-| Health check while the daemon is down | `doctor --json`, which both CLIs have | Open |
+| Health check while the daemon is down | `doctor --json` | Done with the Rust CLI. The Swift one prints another document |
 | The `kinhin` command in the user's path | Nothing | Done on macOS and Linux. On Windows the installer does it |
 
 ## 3. Work that no package had

@@ -8,9 +8,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/cli_doctor.dart';
+import 'package:kinhin_app/client/cli_reset.dart';
+import 'package:kinhin_app/client/cli_runner.dart';
+import 'package:kinhin_app/client/local_jobs_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/desktop/process_cli.dart';
+import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/accounts.dart';
 import 'package:kinhin_app/models/alert_settings.dart';
+import 'package:kinhin_app/models/fleet_overview.dart';
 import 'package:kinhin_app/models/runtimes/budget.dart';
 import 'package:kinhin_app/models/runtimes/capacity_draft.dart';
 import 'package:kinhin_app/models/runtimes/container_pool_draft.dart';
@@ -20,7 +27,10 @@ import 'package:kinhin_app/models/setup_plan.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/schema/accounts.dart';
+import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
+import 'package:kinhin_app/schema/queue_eta.dart';
+import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/state/capacity_controller.dart';
 import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
@@ -29,6 +39,7 @@ import 'package:kinhin_app/state/healing_controller.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/split_controller.dart';
+import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 const _secret = 'https://hooks.example.com/services/T1/hush';
@@ -63,11 +74,11 @@ alerts:
 
 /// A daemon in a folder of its own, and the app's state on it.
 final class _World {
-  _World(this.folder, this._daemon) : client = RpcKinhinClient(SocketChannel('${folder.path}/daemon.sock'));
+  _World(this.folder, this._daemon) : channel = SocketChannel('${folder.path}/daemon.sock');
 
-  static Future<_World> start(String config, {Map<String, String> environment = const {}}) async {
+  static Future<_World> start(String? config, {Map<String, String> environment = const {}}) async {
     final folder = Directory.systemTemp.createTempSync('kh');
-    File('${folder.path}/config.yaml').writeAsStringSync(config);
+    if (config != null) File('${folder.path}/config.yaml').writeAsStringSync(config);
     final daemon = await Process.start(
       Platform.environment['KINHIN_RS']!,
       ['daemon'],
@@ -95,7 +106,8 @@ final class _World {
 
   final Directory folder;
   final Process _daemon;
-  final RpcKinhinClient client;
+  final SocketChannel channel;
+  late final client = RpcKinhinClient(channel);
   late final fleet = FleetController(client);
   late final host = HostController(client.host);
   late final config = ConfigController(client.config, [fleet, host]);
@@ -141,6 +153,26 @@ String Function(String) _replace(String old, String now) => (before) {
 
 String Function(String) _append(String lines) =>
     (before) => '$before$lines';
+
+/// The CLI for a daemon in [folder] that does not run. Its home is there too, and it finds no service manager but one
+/// that writes down what it is asked.
+CliRunner _cli(Directory folder) {
+  File script(String path, String text) {
+    final file = File('${folder.path}/$path')..createSync(recursive: true);
+    file.writeAsStringSync('#!/bin/sh\n$text\n');
+    Process.runSync('chmod', ['+x', file.path]);
+    return file;
+  }
+
+  script('bin/systemctl', 'echo "\$@" >> "${folder.path}/asked"');
+  final cli = script(
+    'bin/kinhin',
+    'exec env HOME="${folder.path}" XDG_CONFIG_HOME="${folder.path}/.config" KINHIN_SUPPORT_DIR="${folder.path}/kinhin" '
+        'KINHIN_TOKEN_STORE=env KINHIN_INSTANCE_PREFIX=try- PATH="${folder.path}/bin:/usr/bin:/bin" '
+        '"${Platform.environment['KINHIN_RS']}" "\$@"',
+  );
+  return CliRunner(ProcessCli(cli.path));
+}
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or on the machine itself');
@@ -524,6 +556,111 @@ runtimes:
     expect(it.config.reloadProblem, isNull);
     await it.fleet.refresh();
     expect(it.fleet.value!.pollInterval, 45);
+  });
+
+  test('why there is no fleet', () async {
+    for (final (config, environment, reason, complete) in [
+      (null, const <String, String>{}, SetupProblem.configMissing, false),
+      ('accounts: []\ndocker: {image: ci}\n', const <String, String>{}, SetupProblem.noAccounts, false),
+      (_start.replaceFirst('3 #', 'many #'), const <String, String>{}, SetupProblem.configInvalid, true),
+      ('${_start}warm_pool: 1\n', const <String, String>{}, SetupProblem.unsupported, true),
+      (_start, const {'KINHIN_TOKEN_GITEA': ''}, SetupProblem.noToken, true),
+    ]) {
+      final it = await _World.start(config, environment: environment);
+      final host = it.host.value!;
+      expect((host.setupProblem, host.setupComplete), (reason, complete));
+      expect((await it.client.diagnostics.doctor()).reply.setupProblem, reason);
+      await it.fleet.refresh();
+      final status = it.fleet.value!;
+      expect((hasNoFleet(status), configAlert(status)), (true, null), reason: '$reason');
+      expect(fleetError(status), isNotEmpty, reason: '$reason');
+    }
+    final fine = await _World.start(_start);
+    expect((fine.host.value!.setupProblem, fine.host.value!.setupComplete), (null, true));
+  });
+
+  test('a running fleet says once that it does not use its file, until it does', () async {
+    final it = await _World.start(_start);
+    final t = AppLocale.en.buildSync();
+
+    /// What it says about the file, which is all that it says.
+    Future<String?> look() async {
+      await it.fleet.refresh();
+      await it.config.refresh();
+      final status = it.fleet.value!;
+      expect(hasNoFleet(status), isFalse);
+      expect(fleetError(status), isNull);
+      return t.configWarning(status, reason: it.config.notInUse);
+    }
+
+    expect(await look(), isNull);
+    it.text = '${_start}max_runners: many\n';
+    expect(await look(), contains('max_runners must be Int'));
+    it.text = '${_start}warm_pool: 1\n';
+    expect(await look(), allOf(startsWith('config.yaml is not in use: '), contains('warm_pool')));
+    final validation = await it.client.config.validate(it.text);
+    expect(validation.valid, isTrue);
+    expect(validation.unsupported, ['warm_pool']);
+    it.text = _start;
+    expect(await look(), isNull);
+    await it.config.edit(const [
+      SetValues({'warm_pool': 1}),
+    ]);
+    expect(await look(), contains('warm_pool'));
+    await it.config.edit(const [
+      SetValues({'warm_pool': null}),
+    ]);
+    expect(await look(), isNull);
+  });
+
+  test('the estimates, and the load of the machine', () async {
+    final off = await _World.start(_start);
+    expect((await off.client.pipelines.eta()).state, EtaState.off);
+    final it = await _World.start('${_start}eta: {enabled: true, min_samples: 2}\n');
+    final eta = await it.client.pipelines.eta();
+    expect((eta.state, eta.minSamples, eta.queued.length, eta.running.length), (EtaState.empty, 2, 0, 0));
+    expect((await it.client.status(includeUsage: true)).host!.memoryTotalGb, greaterThan(0));
+    // The app has no button for these two yet.
+    for (final method in [RpcMethod.etaClear, RpcMethod.etaRebuild]) {
+      await it.channel.call(method, payload: const <String, Object?>{});
+    }
+    expect((await it.client.pipelines.eta()).state, EtaState.empty);
+  });
+
+  test('without a daemon the CLI checks the machine, and resets it', () async {
+    final folder = Directory.systemTemp.createTempSync('kc');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final cli = _cli(folder);
+    final missing = await runDoctor(cli);
+    expect((missing.reply.ready, missing.reply.setupProblem), (false, SetupProblem.configMissing));
+
+    final support = Directory('${folder.path}/kinhin')..createSync();
+    final config = File('${support.path}/config.yaml')..writeAsStringSync(_start);
+    expect((await runDoctor(cli)).reply.setupProblem, SetupProblem.noToken);
+    for (final scope in [ResetScope.config, ResetScope.daemon, ResetScope.all]) {
+      final plan = await planReset(cli, scope);
+      expect(plan.removes, isNotEmpty, reason: scope.name);
+      expect(plan.problems, isEmpty, reason: scope.name);
+      expect(plan.removes.join(), isNot(contains('Proceed')));
+    }
+    await expectLater(planReset(cli, ResetScope.sandbox), throwsA(isA<DaemonRefused>()));
+    expect(config.readAsStringSync(), _start, reason: 'a plan changes nothing');
+    // On a Mac the service has one name for all of kinhin, so nothing is removed there.
+    if (!Platform.isLinux) return;
+    final jobs = LocalJobsClient(RpcKinhinClient(SocketChannel('${support.path}/daemon.sock')).jobs, cli);
+    for (final scope in [ResetScope.config, ResetScope.daemon, ResetScope.all]) {
+      config
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_start);
+      final id = await jobs.start(JobRequest(JobKind.reset, arguments: {'scope': scope.name}));
+      JobStatus status;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        status = await jobs.status(id, fromLine: 0);
+      } while (status.state == JobState.running);
+      expect((status.state, status.error), (JobState.succeeded, null), reason: scope.name);
+      expect(config.existsSync(), scope == ResetScope.daemon, reason: scope.name);
+    }
   });
 
   test('healing answers', () async {
