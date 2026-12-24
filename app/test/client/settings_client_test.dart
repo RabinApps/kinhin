@@ -84,7 +84,7 @@ void main() {
     test('a reset takes only its scope', () async {
       await client.settings.storeAlertToken('ops', 'secret');
       await reset(ResetScope.sandbox);
-      expect(client.settings.sandboxUsers.installed, isFalse);
+      expect(client.settings.sandboxUsers!.installed, isFalse);
       expect(client.settings.tokenAccounts, {'ops'});
       await reset(ResetScope.config);
       expect((await client.config.read()).config!.accounts, isNull);

@@ -4777,6 +4777,12 @@ class Translations$settings$sandbox$en {
   /// en: 'Needs attention'
   String get needsAttention => 'Needs attention';
 
+  /// en: 'Not checked'
+  String get notChecked => 'Not checked';
+
+  /// en: 'This version cannot look at the sandbox users, so they may still be on this Mac.'
+  String get unknown => 'This version cannot look at the sandbox users, so they may still be on this Mac.';
+
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missing => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
 
@@ -4865,6 +4871,9 @@ class Translations$settings$reset$en {
   /// en: 'Erase'
   String get erase => 'Erase';
 
+  late final Translations$settings$reset$sandboxToo$en sandboxToo = Translations$settings$reset$sandboxToo$en.internal(
+    _root,
+  );
   late final Translations$settings$reset$scopes$en scopes = Translations$settings$reset$scopes$en.internal(_root);
   late final Translations$settings$reset$summaries$en summaries = Translations$settings$reset$summaries$en.internal(
     _root,
@@ -7461,6 +7470,25 @@ class Translations$settings$launch$loginFailed$en {
 
   /// en: 'kinhin could not be removed from your login items: {reason}'
   String notRemoved({required Object reason}) => 'kinhin could not be removed from your login items: ${reason}';
+}
+
+// Path: settings.reset.sandboxToo
+class Translations$settings$reset$sandboxToo$en {
+  Translations$settings$reset$sandboxToo$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Remove sandbox users too?'
+  String get title => 'Remove sandbox users too?';
+
+  /// en: 'The "Everything" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.'
+  String get message =>
+      'The "Everything" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.';
+
+  /// en: 'Remove them'
+  String get confirm => 'Remove them';
 }
 
 // Path: settings.reset.scopes

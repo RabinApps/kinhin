@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/alert_settings.dart';
+import '../../../schema/host_info.dart';
 import '../../../state/config_controller.dart';
+import '../../../state/host_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/telemetry_controller.dart';
 import '../../components/app_banner.dart';
@@ -40,6 +42,7 @@ class SettingsPage extends StatelessWidget {
     final settings = context.watch<SettingsController>();
     final file = config.value;
     final installation = settings.value;
+    final onMac = context.select((HostController host) => host.value?.system == HostSystem.macos);
     // What the daemon said last stays on screen, greyed, while it does not answer.
     Widget fromDaemon(Widget card) => Opacity(opacity: config.failure == null ? 1 : 0.5, child: card);
     final app = [
@@ -57,7 +60,10 @@ class SettingsPage extends StatelessWidget {
     ];
     final daemon = [
       DaemonCard(widthClass: widthClass),
-      if (installation?.sandboxUsers case final users?) SandboxCard(users, widthClass: widthClass),
+      if (installation?.sandboxUsers case final users?)
+        SandboxCard(users, widthClass: widthClass)
+      else if (installation != null && onMac)
+        UnknownSandboxCard(widthClass: widthClass),
       if (installation != null) ResetCard(widthClass: widthClass),
     ];
     final feedback = feedbackCards(context, widthClass: widthClass);
