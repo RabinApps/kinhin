@@ -1,15 +1,32 @@
 {
   "title": "خط المعالجة",
+  "heading": "{forge} · {title}",
+  "jobHeading": "{job} — {repo}",
+  "stepsHeading": "{job} — الخطوات",
+  "minutes": "{m} د {s} ث",
+  "timeLeft": "≈ {time} متبقية",
   "states": {
+    "pending": "في الطابور",
     "running": "قيد التشغيل",
+    "succeeded": "نجحت",
+    "failed": "فشلت",
+    "skipped": "تم تخطيها",
     "cancelled": "أُلغي"
   },
+  "waiting": "قيد الانتظار",
+  "runningFor": "تعمل منذ {time}",
+  "finishedNow": "انتهت للتو",
+  "finishedAgo": "انتهت قبل {time}",
   "thisVm": "هذا الـ VM",
+  "runner": "المشغّل {name}",
   "loading": "جارٍ التحميل…",
   "none": "لا توجد مهمة قيد التشغيل على هذا الـ VM.",
   "ended": "انتهت هذه المهمة؛ يُعرض آخر وضع معروف لها.",
   "jobsOnly": "{forge} يعرض المهام وليس الخطوات الفردية.",
+  "noSteps": "لا تعرض {forge} خطوات لهذه المهمة.",
+  "stepsNote": "تُحمَّل الخطوات من المنصّة. استخدم «فتح في المتصفح» للسجل الكامل.",
   "wholeJob": "خرج المهمة كاملة",
+  "live": "مباشر",
   "loadingOutput": "جارٍ تحميل الخرج…",
   "notStarted": "لم يبدأ بعد.",
   "noJobOutput": "لا يوجد خرج لـ {forge} لهذه المهمة (بعد).",
@@ -17,5 +34,7 @@
   "noOutput": "لا يوجد خرج بعد.",
   "truncated": "يُعرض أحدث خرج فقط.",
   "allJobs": "كل المهام",
-  "openInBrowser": "فتح في المتصفح"
+  "steps": "الخطوات",
+  "openInBrowser": "فتح في المتصفح",
+  "openFailed": "تعذّر فتح المتصفح"
 }

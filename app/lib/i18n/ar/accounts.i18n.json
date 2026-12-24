@@ -1,4 +1,10 @@
 {
+  "subtitle": {
+    "mac": "من أين يلتقط kinhin المهام. تُحفظ الرموز في Keychain، وليس في ملف أبدًا.",
+    "computer": "من أين يلتقط kinhin المهام. تُحفظ الرموز في مخزن بيانات الاعتماد على هذا الجهاز، وليس في config.yaml أبدًا."
+  },
+  "configProblem": "توجد مشكلة في config.yaml — {reason}. أصلحها في بيئات التشغيل ← تحرير YAML.",
+  "openConfig": "فتح الإعداد",
   "picker": {
     "title": "أين توجد شيفرتك؟",
     "hint": "حدّد كل forge يجب أن يخدمه kinhin؛ يحصل كل منها على بطاقته أدناه.",
@@ -8,13 +14,16 @@
     "notConnected": "غير متصل بعد.",
     "noToken": "لا يوجد رمز بعد — الصق واحدًا للاتصال.",
     "stored": {
-      "mac": "الرمز مخزّن في Keychain ✓ — الصق رمزًا جديدًا فقط لاستبداله."
+      "mac": "الرمز مخزّن في Keychain ✓ — الصق رمزًا جديدًا فقط لاستبداله.",
+      "computer": "الرمز محفوظ على هذا الجهاز ✓ — الصق رمزًا جديدًا فقط لاستبداله."
     },
     "locked": {
-      "mac": "خطأ Keychain — {reason}"
+      "mac": "خطأ Keychain — {reason}",
+      "computer": "خطأ في مخزن بيانات الاعتماد — {reason}"
     },
     "needsServer": "أدخل عنوان خادم {forge} أولًا.",
     "needsToken": "الصق رمزًا أولًا.",
+    "needsScope": "املأ “{field}” أولًا — لا يستطيع kinhin التحقق من هذا الرمز إلا معه.",
     "checking": "جارٍ التحقق من الرمز…",
     "refused": "لم يعمل ذلك الرمز — {reason}\nيحتاج — {needs}",
     "connected": {
@@ -27,23 +36,29 @@
     },
     "serving": "يخدم الآن {scope} ✓",
     "servingOn": "يخدم الآن {scope} على {forge} ✓",
+    "notInUse": "الرمز محفوظ ✓، لكن الأسطول لا يستخدمه بعد — {reason}",
     "tokenNotSaved": "تعذّر حفظ الرمز — {reason}",
     "notSaved": "لم يُحفظ — {reason}",
     "notRemoved": "تعذّرت الإزالة — {reason}"
   },
   "card": {
+    "server": "عنوان الخادم",
     "serverOf": "عنوان خادم {forge}",
+    "token": "رمز الوصول",
     "tokenOf": "رمز وصول {name}",
     "pasteToken": "الصق رمز وصول {forge}",
     "connect": "اتصال",
     "replace": "استبدال",
     "connectFirst": "اتصل أولًا لاختيار مستودع",
+    "showRepositories": "إظهار المستودعات التي يستطيع الرمز رؤيتها",
     "scopeOf": "مستودع {forge} أو المؤسسة المراد خدمتها",
     "gitHubHint": {
-      "mac": "استخدم owner/name لمستودع واحد، أو اسم مؤسسة فقط لخدمة كل مستودعاتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا. تُستضاف GitHub افتراضيًا على github.com. أضف مضيف enterprise فقط لـ GHES (https://github.example.com) أو إقامة بيانات GHEC (https://acme.ghe.com)."
+      "mac": "استخدم owner/name لمستودع واحد، أو اسم مؤسسة فقط لخدمة كل مستودعاتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا. تُستضاف GitHub افتراضيًا على github.com. أضف مضيف enterprise فقط لـ GHES (https://github.example.com) أو إقامة بيانات GHEC (https://acme.ghe.com).",
+      "computer": "استخدم owner/name لمستودع واحد، أو اسم مؤسسة فقط لخدمة كل مستودعاتها. يُحفظ الرمز في مخزن بيانات الاعتماد على هذا الجهاز، وليس في config.yaml أبدًا. تُستضاف GitHub افتراضيًا على github.com. أضف مضيف enterprise فقط لـ GHES ‏(https://github.example.com) أو GHEC data residency ‏(https://acme.ghe.com)."
     },
     "hint": {
-      "mac": "استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا."
+      "mac": "استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا.",
+      "computer": "استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في مخزن بيانات الاعتماد على هذا الجهاز، وليس في config.yaml أبدًا."
     }
   },
   "scopeLabel": {
@@ -63,6 +78,7 @@
   "serverHint": {
     "github": "مثال: https://github.example.com أو https://acme.ghe.com",
     "gitlab": "https://gitlab.com (اختياري)",
+    "gitea": "https://gitea.example.com",
     "azuredevops": "https://dev.azure.com/your-org"
   },
   "removal": {
@@ -73,16 +89,75 @@
   "more": {
     "title": "حسابات أخرى…",
     "subtitle": "اخدم حسابات إضافية (مؤسسة أخرى أو خادمًا ثانيًا أو مجموعة GitLab) برموزها الخاصة.",
+    "hidden": "نموذج الإضافة مخفي إلى أن يُحمَّل config.yaml.",
     "add": "إضافة حساب",
+    "forge": "المنصّة",
     "name": "الاسم",
     "nameHint": "الاسم، مثل work",
     "addButton": "إضافة حساب",
     "added": "تمت إضافة '{name}' — الصق رمزه أدناه.",
     "removed": "تمت إزالة '{name}'.",
     "notAdded": "لم تتم الإضافة — {reason}",
-    "needsServer": "لم تتم الإضافة — أدخل عنوان خادم {forge}."
+    "needsServer": "لم تتم الإضافة — أدخل عنوان خادم {forge}.",
+    "nameTaken": "يوجد حساب باسم “{name}” بالفعل"
   },
   "needs": {
-    "title": "أذونات الرمز المطلوبة"
+    "title": "أذونات الرمز المطلوبة",
+    "create": "إنشاء رمز…",
+    "createFor": "إنشاء رمز: {kind}",
+    "kinds": {
+      "fineGrained": "رمز Fine-grained",
+      "classic": "رمز Classic",
+      "oneRepository": "{kind}، مستودع واحد",
+      "organization": "{kind}، المؤسسة كاملة",
+      "access": "رمز الوصول",
+      "personal": "رمز وصول شخصي",
+      "projectOrGroup": "رمز وصول لمشروع أو مجموعة",
+      "api": "رمز وصول إلى API",
+      "repository": "رمز وصول إلى مستودع",
+      "workspace": "رمز وصول إلى workspace"
+    },
+    "github": {
+      "onlyRepository": "Repository access: ‏“{scope}” فقط",
+      "administration": "Repository permissions → Administration: Read and write (تسجيل المشغّلات وإزالتها)",
+      "actions": "Repository permissions → Actions: Read-only (رؤية المهام المنتظرة والجارية)",
+      "metadata": "Repository permissions → Metadata: Read-only (تُضاف تلقائيًا)",
+      "owner": "Resource owner: المؤسسة “{scope}”",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (تسجيل المشغّلات وإزالتها؛ إذن Fine-grained الوحيد الذي تقبله نقاط نهاية المؤسسات)",
+      "orgActions": "Repository permissions → Actions: Read-only (رؤية المهام المنتظرة والجارية — وصول Fine-grained الوحيد إلى عمليات التشغيل؛ لا توفّر GitHub للرموز إذنًا لعمليات التشغيل على مستوى المؤسسة)",
+      "classicRepository": "Scope: repo",
+      "classicOrganization": "Scopes: admin:org, repo — يغطي repo المشغّلات والمهام لكل مستودع؛ ويدير admin:org المشغّلات",
+      "note": "لا تستطيع رموز Fine-grained وClassic قراءة عمليات التشغيل في المؤسسة كلها دفعة واحدة (لا توثّق GitHub نقطة نهاية لعمليات التشغيل على مستوى المؤسسة) — يقرأ kinhin عمليات تشغيل كل مستودع على حدة."
+    },
+    "gitea": {
+      "repository": "Scope: write:repository (تسجيل المشغّلات وإزالتها، وقراءة المهام المنتظرة، وسرد المستودعات)",
+      "organization": "Scope: write:organization (تسجيل مشغّلات المؤسسة وإزالتها)",
+      "read": "Scope: read:repository (سرد المستودعات، وقراءة المهام المنتظرة)",
+      "onlyOrganization": "للمؤسسة فقط — {scope}",
+      "repositoryNote": "يجب أن يكون مستخدم الرمز مالك المستودع (أو مسؤولًا)؛ لا تكفي الـ scopes وحدها.",
+      "organizationNote": "يجب أن يكون مستخدم الرمز مالك المؤسسة (أو مسؤولًا)؛ لا تكفي الـ scopes وحدها."
+    },
+    "gitlab": {
+      "scopes": "Scopes: create_runner, manage_runner, read_api (أو api)",
+      "role": "الدور: Maintainer (مشروع) أو Owner (مجموعة)",
+      "note": "يتطلب إنشاء المشغّلات دور Maintainer في مشروع أو Owner في مجموعة، وGitLab 16.0 أو أحدث."
+    },
+    "buildkite": {
+      "organization": "Organization access: {name}",
+      "anyOrganization": "Organization access: المؤسسة المطلوب خدمتها",
+      "scopes": "REST API scopes: {scopes}",
+      "note": "ينشئ kinhin رمز agent للـ cluster ‏(“kinhin: <account>”) للـ agents الخاصة به ويستبدله عند كل بدء."
+    },
+    "azuredevops": {
+      "scope": "Scope: Agent Pools (Read & manage) — لا شيء غيره",
+      "role": "الدور: Administrator على الـ agent pool",
+      "note": "تسجّل الـ agents نفسها بهذا الرمز، لذا يُنسخ إلى كل instance مشغّل: استخدم رمزًا مخصصًا له هذا الـ scope فقط."
+    },
+    "bitbucket": {
+      "repository": "Scopes: runner:write, runner:read, pipeline:read (رموز المستودعات)",
+      "workspace": "Scopes: runner (أو runner:write + runner:read), pipeline (أو pipeline:read)",
+      "note": "لا تغطي كلمات مرور التطبيقات المشغّلات — استخدم رمز وصول إلى workspace أو إلى مستودع. ينشئ kinhin مشغّلًا واحدًا لكل instance ويلتقط سر OAuth الخاص به عند الإنشاء."
+    }
   }
 }

@@ -6,12 +6,16 @@
     "accounts": "الحسابات",
     "toolchains": "Toolchains",
     "isolation": "العزل",
+    "diagnostics": "التشخيص",
     "settings": "الإعدادات"
   },
   "shell": {
+    "openNavigation": "فتح التنقل",
     "showSidebar": "إظهار الشريط الجانبي",
     "hideSidebar": "إخفاء الشريط الجانبي",
     "sidebarNeedsRoom": "وسّع النافذة لإظهار الشريط الجانبي",
+    "updateDaemon": "تحتاج هذه الصفحة إلى daemon أحدث. حدّث الـ daemon لاستخدامها.",
+    "connecting": "جارٍ الاتصال…",
     "notResponding": "الأسطول لا يستجيب — {reason}"
   },
   "common": {
@@ -26,7 +30,9 @@
     "copied": "تم النسخ",
     "copyNamed": "نسخ {name}",
     "deleteNamed": "حذف {name}",
+    "about": "{action}: {name}",
     "working": "قيد العمل",
+    "openFailed": "تعذّر الفتح",
     "add": "إضافة",
     "remove": "إزالة",
     "edit": "تحرير",
@@ -34,25 +40,59 @@
     "refresh": "تحديث",
     "apply": "تطبيق",
     "revert": "تراجع",
+    "less": "{name}: أقل",
+    "more": "{name}: أكثر",
     "showValue": "إظهار القيمة",
     "hideValue": "إخفاء القيمة"
   },
+  "time": {
+    "seconds": "{n} ث",
+    "minutes": "{n} د",
+    "hours": "{h} س {m} د",
+    "days": "{d} ي {h} س"
+  },
   "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (حاوية Apple)",
     "docker": "Docker",
     "host": "المضيف"
   },
   "phases": {
+    "cloning": "يُستنسخ",
+    "booting": "يُقلع",
+    "registering": "يُسجَّل",
+    "warm": "مهيّأ",
+    "ready": "جاهز",
+    "busy": "مشغول",
+    "deleting": "يُحذف",
     "failed": "فشل"
   },
+  "failures": {
+    "notRunning": "الـ daemon لا يعمل",
+    "pathTooLong": "مسار الـ socket الخاص به طويل جدًا: {path}",
+    "timedOut": "لا إجابة خلال {seconds} ث",
+    "refused": "{message}",
+    "unreadable": "تعذّرت قراءة إجابته ({detail})",
+    "tooOld": "الـ daemon أقدم من هذا التطبيق — حدّثه",
+    "configChanged": "تغيّر config.yaml في هذه الأثناء. أُعيدت قراءته؛ راجعه وحاول مرة أخرى",
+    "cliMissing": "لا تحتوي هذه النسخة من kinhin على أداة سطر الأوامر",
+    "cliTooOld": "لا تستطيع أداة سطر الأوامر في هذا التطبيق فعل ذلك بعد",
+    "stopped": "أُلغيت العملية"
+  },
   "daemonStart": {
+    "start": "تشغيل الـ daemon",
     "stillStarting": "لا يزال daemon الخلفية قيد البدء. أعد فتح kinhin بعد دقيقة.",
     "failed": "تعذّر على kinhin تشغيل daemon الخلفية: {reason}",
     "noAnswer": "لا يستجيب",
     "needsMove": "تعذّر على kinhin تشغيل daemon الخلفية: انقل kinhin إلى مجلد التطبيقات ثم أعد فتحه."
   },
   "jobs": {
+    "running": "جارٍ العمل…",
     "succeeded": "تم.",
+    "failed": "فشلت العملية: {reason}",
     "byHand": "\nيمكنك أيضًا تشغيل هذا في الطرفية: {command}",
-    "cancelled": "أُلغي."
+    "cancelled": "أُلغي.",
+    "lost": "لا أخبار عنها في الوقت الحالي: {reason}",
+    "cancelFailed": "تعذّر الإيقاف"
   }
 }

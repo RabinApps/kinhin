@@ -1,8 +1,12 @@
 {
   "notSaved": "لم يُحفظ — {reason}",
   "notApplied": "لم يُطبَّق تغيير الإعدادات",
+  "unreadableConfig": "توجد مشكلة في config.yaml — {reason}. أصلحها في بيئات التشغيل ← تحرير YAML.",
+  "stillSaving": "لا يزال تغيير آخر قيد الحفظ — حاول مرة أخرى بعد لحظات.",
   "language": {
-    "title": "اللغة"
+    "title": "اللغة",
+    "system": "مثل النظام",
+    "notKept": "يسري هذا إلى أن تنهي kinhin، لكن تعذّر حفظه: {reason}"
   },
   "launch": {
     "title": "تشغيل",
@@ -32,14 +36,18 @@
   "updates": {
     "title": "التحديثات",
     "version": "kinhin {current}",
+    "unversioned": "نسخة تطوير",
     "lastChecked": "kinhin {current} — آخر فحص {when}",
     "checking": "kinhin {current} — جارٍ الفحص…",
     "upToDate": "kinhin {current} محدّث",
     "upToDateSince": "kinhin {current} محدّث — آخر فحص {when}",
     "available": "يتوفر تحديث — kinhin {version} (لديك {current}).",
     "failed": "فشل التحقق من التحديثات: {reason}",
+    "elsewhere": "لا تحدّث هذه النسخة نفسها. حدّثها بالطريقة التي ثبّتّها بها.",
     "check": "التحقق من وجود تحديثات…",
-    "install": "تثبيت التحديث…"
+    "install": "تثبيت التحديث…",
+    "badge": "يتوفر تحديث",
+    "badgeHint": "يتوفر تحديث — kinhin {version}"
   },
   "commandLine": {
     "title": "أداة سطر الأوامر",
@@ -56,15 +64,19 @@
     "needsMove": "انقل kinhin إلى مجلد التطبيقات أولاً.",
     "install": "تثبيت أداة سطر الأوامر",
     "useThisCopy": "استخدام هذه النسخة",
-    "pathHint": "إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH."
+    "pathHint": "إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH.",
+    "failed": "تعذّر إنشاء الرابط"
   },
   "files": {
     "title": "الملفات",
+    "subtitle": "يُحفظ كل ما هنا في config.yaml — افتحه للإعدادات التي ليس لها عنصر تحكم.",
+    "logs": "السجلات",
     "openConfig": "فتح ملف الإعدادات",
     "openLogs": "فتح مجلد السجلات"
   },
   "telemetry": {
     "title": "القياس عن بُعد",
+    "subtitle": "إرسال المقاييس والـ traces إلى المجمِّع الخاص بك",
     "send": "إرسال القياس عن بُعد",
     "on": "القياس عن بُعد قيد التشغيل ويُصدِّر: {signals}.",
     "notRunning": "القياس عن بُعد مفعّل في config.yaml لكنه لا يعمل. قد يكون OTEL_SDK_DISABLED مضبوطًا، أو تعذّر بدء المُصدِّرات؛ راجع السجلات.",
@@ -72,24 +84,60 @@
     "off": "القياس عن بُعد متوقف.",
     "unreachable": "تعذّرت قراءة حالة القياس عن بُعد من daemon: {reason}",
     "exportedBy": "يُصدَّر بواسطة daemon.",
+    "prometheusUrl": "عنوان URL لـ Prometheus",
     "prometheusAddress": "عنوان Prometheus",
     "noProblems": "لم تُبلَّغ أي مشكلات في التصدير.",
     "recentProblem": "مشكلة في التصدير {when} ({count} حتى الآن): {message}",
     "lastProblem": "آخر مشكلة في التصدير {when} ({count} حتى الآن): {message}",
+    "ago": "قبل {time}",
     "turnedOn": "تم تشغيل القياس عن بُعد في config.yaml.",
     "turnedOff": "تم إيقاف القياس عن بُعد في config.yaml.",
     "addressSaved": "تم حفظ عنوان Prometheus في config.yaml.",
     "addressRemoved": "تمت إزالة نقطة Prometheus من config.yaml.",
     "hint": "يُحدَّد عنوان المُجمِّع والإشارات وبقية الإعدادات في config.yaml. ضع بيانات اعتماد المُجمِّع في متغير البيئة OTEL_EXPORTER_OTLP_HEADERS ولا تضعها في الملف أبدًا."
   },
+  "alerts": {
+    "title": "التنبيهات",
+    "subtitle": "Webhooks لحالات الفشل وأحداث الإصلاح الذاتي",
+    "send": "إرسال التنبيهات",
+    "allEvents": "كل الأحداث",
+    "test": "اختبار",
+    "none": "لا webhooks بعد. أضف واحدًا لبدء تلقي التنبيهات.",
+    "add": "إضافة webhook…",
+    "turnedOn": "تم تفعيل التنبيهات في config.yaml.",
+    "turnedOff": "تم إيقاف التنبيهات في config.yaml.",
+    "removed": "تمت إزالة webhook ‏{name}.",
+    "saved": "تم حفظ webhook ‏{name}.",
+    "tested": "أُرسل تنبيه اختباري إلى {name}.",
+    "testFailed": "فشل الاختبار إلى {name} — {reason}",
+    "hintMac": "تُحفظ عناوين URL للـ webhooks في config.yaml وتُعرض هنا دون مسارها. تُحفظ الرموز في Keychain، وليس في الملف أبدًا.",
+    "hint": "تُحفظ عناوين URL للـ webhooks في config.yaml وتُعرض هنا دون مسارها. تُحفظ الرموز في مخزن بيانات الاعتماد في النظام، وليس في الملف أبدًا."
+  },
   "webhook": {
+    "addTitle": "إضافة webhook",
+    "editTitle": "تحرير webhook",
     "name": "الاسم",
-    "defaultSeverity": "الافتراضي"
+    "format": "التنسيق",
+    "url": "URL",
+    "urlHint": "https://hooks.example.com/…",
+    "urlKept": "اتركه فارغًا للاحتفاظ بعنوان URL المحفوظ",
+    "token": "الرمز",
+    "tokenHintMac": "رمز bearer اختياري، يُحفظ في Keychain",
+    "tokenHint": "رمز bearer اختياري، يُحفظ خارج config.yaml",
+    "minSeverity": "الحد الأدنى للخطورة",
+    "defaultSeverity": "الافتراضي",
+    "events": "الأحداث",
+    "allEvents": "كل أنواع الأحداث",
+    "noEvents": "اختر نوع حدث واحدًا على الأقل، أو اخترها كلها.",
+    "tokenNotStored": "حُفظ الـ webhook، لكن تعذّر حفظ الرمز — {reason}"
   },
   "daemon": {
     "title": "وضع Daemon",
     "subtitleMac": "يعمل الأسطول في LaunchAgent في الخلفية يستمر بعد إنهاء kinhin.",
+    "subtitle": "يعمل الأسطول في خدمة خلفية تستمر في العمل بعد إنهاء kinhin.",
     "installed": "مثبّت",
+    "yes": "نعم",
+    "no": "لا",
     "running": "قيد التشغيل",
     "serving": "خدمة الأسطول",
     "notServing": "لا يخدم",
@@ -99,6 +147,9 @@
     "restarting": "جارٍ إعادة تشغيل الخدمة…",
     "installing": "جارٍ تثبيت daemon…",
     "uninstalling": "جارٍ إلغاء تثبيت daemon…",
+    "restartFailed": "تعذّرت إعادة تشغيل الـ daemon",
+    "installFailed": "تعذّر تثبيت الـ daemon",
+    "uninstallFailed": "تعذّر إلغاء تثبيت الـ daemon",
     "uninstallHint": "يؤدي إلغاء التثبيت إلى إيقاف الأسطول. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
     "confirmTitle": "إلغاء تثبيت الـ daemon؟",
     "confirmMessage": "يتوقف الأسطول وتُحذف أجهزته الافتراضية وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
@@ -109,39 +160,74 @@
     "useThisCopy": "استخدام نسخة هذا التطبيق"
   },
   "sandbox": {
+    "title": "صندوق الحماية",
     "users": "مستخدمو صندوق الحماية",
     "ready": "مثبّت",
     "notInstalled": "غير مثبّتة",
     "needsAttention": "يحتاج إلى انتباه",
+    "notChecked": "لم يُفحص",
+    "unknown": "لا يستطيع هذا الإصدار فحص مستخدمي صندوق الحماية، لذا قد يكونون ما زالوا على هذا الـ Mac.",
     "missing": "مستخدمو صندوق الحماية غير مثبّتين. تُرفض المهام الصارمة في صندوق الحماية إلى أن يتم تثبيتهم.",
     "broken": "مستخدمو صندوق الحماية غير جاهزين. قد تُرفض المهام الصارمة في صندوق الحماية.",
     "installWith": "ثبّت مستخدمي صندوق الحماية وأدواتهم في الطرفية (أمر واحد):",
     "repairWith": "أصلحها في الطرفية (أمر واحد):",
-    "copyCommand": "نسخ الأمر"
+    "copyCommand": "نسخ الأمر",
+    "uninstall": "إلغاء تثبيت صندوق الحماية",
+    "uninstallHint": "يزيل مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية. يطلب كلمة مرور المسؤول.",
+    "uninstallFailed": "تعذّر إلغاء تثبيت صندوق الحماية",
+    "confirmTitle": "إزالة مستخدمي صندوق الحماية؟",
+    "confirmMessage": "يزيل هذا مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية وقاعدة sudoers الخاصة بهم. تحتاج إليهم مهام strict المعزولة، ولن تعمل إلى أن يُشغَّل `kinhin sandbox setup` من جديد. لا يمكن التراجع عن هذا.",
+    "confirm": "إزالتهم"
   },
   "reset": {
     "title": "إعادة الضبط",
     "action": "إعادة ضبط kinhin…",
+    "detail": "محو بيانات الاعتماد أو الـ daemon أو كل شيء. ثلاثة تأكيدات.",
     "preparing": "جارٍ تجهيز إعادة الضبط…",
+    "failed": "تعذّرت إعادة ضبط kinhin",
     "scopeTitle": "إعادة ضبط kinhin",
     "scopeMessage": "اختر ما تريد محوه. تعرض الشاشة التالية بالضبط ما سيُحذف — لا يمكن التراجع عن هذا.",
     "next": "متابعة",
     "planTitle": "إعادة ضبط kinhin — {scope}؟",
+    "planMessage": "سيُمحى ما يلي. لا يمكن التراجع عن هذا.",
     "wordTitle": "اكتب reset للتأكيد",
     "wordMessage": "سيحذف kinhin كل ما هو مدرج أعلاه نهائيًا. لا تراجع ولا يُحتفظ بشيء.",
     "wordHint": "اكتب {word}",
     "erase": "محو",
+    "sandboxToo": {
+      "title": "إزالة مستخدمي صندوق الحماية أيضًا؟",
+      "message": "يزيل نطاق «كل شيء» أيضًا مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية. لا يمكن التراجع عن هذا.",
+      "confirm": "إزالتهم"
+    },
     "scopes": {
-      "sandbox": "مستخدمو صندوق الحماية"
+      "config": "الإعداد وبيانات الاعتماد",
+      "daemon": "Daemon",
+      "sandbox": "مستخدمو صندوق الحماية",
+      "all": "كل شيء"
+    },
+    "summaries": {
+      "config": "حذف ملف الإعداد وكل الرموز المحفوظة والسجلات والحالة المحلية. يُحتفظ بـ VMs والصور وذاكرة toolchains المؤقتة والـ daemon.",
+      "daemon": "إيقاف الأسطول وإزالة daemon الخلفية. يُحتفظ بكل ما عدا ذلك؛ يعيد `kinhin daemon install` تثبيته.",
+      "sandbox": "إزالة مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية ضمن ‎/private/var/kinhin-sandbox. يُحتفظ بكل ما عدا ذلك؛ يعيد `kinhin sandbox setup` إنشاءهم.",
+      "allMac": "إعادة ضبط المصنع: الإعداد والرموز والسجلات والحالة والـ daemon وكل VMs والصور وذاكرة toolchains المؤقتة ومستخدمو صندوق الحماية الخاصون بـ kinhin.",
+      "all": "إعادة ضبط المصنع: الإعداد والرموز والسجلات والحالة والـ daemon وذاكرة toolchains المؤقتة."
     }
   },
   "feedback": {
-    "title": "ملاحظات"
+    "title": "ملاحظات",
+    "report": "الإبلاغ عن مشكلة",
+    "hint": "يفتح GitHub issue في متصفحك.",
+    "withSupport": "الملاحظات والدعم"
   },
   "support": {
     "title": "ادعم kinhin",
+    "subtitle": "kinhin مجاني ويبنيه مطوّر واحد.",
     "open": "ادعم kinhin…",
+    "hint": "يفتح النافذة نفسها التي تفتحها النجمة في الشريط الجانبي.",
     "message": "kinhin مجاني ويطوّره مطوّر واحد. التبرعات والرعاة تُبقيه مستمرًا.",
+    "gitHub": "رعاية شهرية أو لمرة واحدة، بمستويات",
+    "payPal": "تبرع لمرة واحدة",
+    "coffee": "لمرة واحدة أو ‎$1 شهريًا",
     "wantLogo": "تريد شعارك هنا؟",
     "becomeSponsor": "كن راعيًا"
   }
