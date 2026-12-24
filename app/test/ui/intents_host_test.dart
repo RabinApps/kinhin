@@ -25,7 +25,7 @@ final class _OldDaemon implements RpcChannel {
   Future<Object?> call(RpcMethod method, {Object? payload, Duration? deadline}) async => switch (method) {
     RpcMethod.status => jsonDecode(jsonEncode(await _fleet.status(includeUsage: false))),
     RpcMethod.pause => await _fleet.pause().then((_) => null),
-    _ => throw const DaemonRefused('undecodable request'),
+    _ => throw RpcFailure.refused('undecodable request'),
   };
 }
 

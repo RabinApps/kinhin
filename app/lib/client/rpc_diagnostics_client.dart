@@ -21,10 +21,6 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   Future<T> _ask<T>(RpcMethod method, T Function(Object? json) read, {Object? payload}) async {
     try {
       return read(await _channel.call(method, payload: payload));
-    } on DaemonRefused catch (refusal) {
-      // A daemon that does not know a method cannot read the request.
-      if (refusal.message == 'undecodable request') throw const DaemonTooOld();
-      rethrow;
     } on FormatException catch (error) {
       throw UnreadableAnswer('${method.raw}: ${error.message}');
     }

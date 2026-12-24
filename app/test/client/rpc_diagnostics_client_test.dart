@@ -88,7 +88,7 @@ void main() {
   });
 
   test('a daemon that does not know a method is too old', () {
-    channel.failure = const DaemonRefused('undecodable request');
+    channel.failure = const DaemonTooOld();
     expect(client.logs(), throwsA(isA<DaemonTooOld>()));
     expect(client.benchmark(), throwsA(isA<DaemonTooOld>()));
   });

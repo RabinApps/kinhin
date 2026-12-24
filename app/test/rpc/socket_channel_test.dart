@@ -68,17 +68,27 @@ void main() {
     expect(await channel(path).call(RpcMethod.start), isNull);
   });
 
-  test('passes on a refusal, also of a request the daemon could not read', () async {
-    final path = await serve((client, request) => answer(client, -1, ok: false, error: 'undecodable request'));
+  test('passes on a refusal, also without a reason', () async {
+    final path = await serve((client, request) => answer(client, -1, ok: false, error: 'busy'));
     await expectLater(
       channel(path).call(RpcMethod.start),
-      throwsA(isA<DaemonRefused>().having((it) => it.message, 'message', 'undecodable request')),
+      throwsA(isA<DaemonRefused>().having((it) => it.message, 'message', 'busy')),
     );
     final silent = await serve((client, request) => answer(client, request['id'], ok: false));
     await expectLater(
       channel(silent).call(RpcMethod.start),
       throwsA(isA<DaemonRefused>().having((it) => it.message, 'message', 'no reason given')),
     );
+  });
+
+  test('a daemon without the method is too old, in the words of both daemons', () async {
+    // The Rust daemon's sentence comes from its source, so that a change there is noticed here.
+    final source = File('../crates/kinhin-daemon/src/service.rs').readAsStringSync();
+    final sentence = RegExp(r'fn not_ported.*?"([^"]+)"', dotAll: true).firstMatch(source)![1]!;
+    for (final reason in ['undecodable request', sentence.replaceFirst('{feature}', 'benchmarks')]) {
+      final path = await serve((client, request) => answer(client, request['id'], ok: false, error: reason));
+      await expectLater(channel(path).call(RpcMethod.start), throwsA(isA<DaemonTooOld>()), reason: reason);
+    }
   });
 
   test('gives up at the deadline', () async {

@@ -1,6 +1,14 @@
 /// Why a call to the daemon gave no answer. Typed, so the interface can translate it and offer the right button.
 sealed class RpcFailure implements Exception {
   const RpcFailure();
+
+  /// The failure behind a refusal with [reason], in the daemon's words.
+  factory RpcFailure.refused(String reason) {
+    // A daemon that does not know a method cannot read the request either (docs/rpc-protocol.md, section 6). The Rust
+    // daemon knows the methods that it lacks, and says so (`not_ported` in crates/kinhin-daemon/src/service.rs).
+    final isMissing = reason == 'undecodable request' || reason.startsWith("kinhin's Rust daemon does not have ");
+    return isMissing ? const DaemonTooOld() : DaemonRefused(reason);
+  }
 }
 
 /// Nothing listens on the socket.
@@ -60,7 +68,7 @@ final class UnreadableAnswer extends RpcFailure {
   String toString() => 'UnreadableAnswer: $detail';
 }
 
-/// The daemon is older than the app and does not know the method.
+/// The daemon is older than the app: it does not know the method, or cannot do it yet.
 final class DaemonTooOld extends RpcFailure {
   /// Creates the failure.
   const DaemonTooOld();
