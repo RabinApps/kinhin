@@ -1,5 +1,7 @@
 //! `start`. `RunCommands+Start.swift` and `CommandSupport.swift`.
 
+use std::path::Path;
+
 use kinhin_daemon::{Client, SetupError, Terminal, TerminalError};
 use kinhin_schema::rpc::{FleetStatus, RpcMethod};
 
@@ -27,7 +29,13 @@ pub(super) async fn run(machine: Machine, output: &mut Output) -> Result<u8, Fai
         daemon: client,
     };
     let result = terminal.run(ended, |text| output.print(text)).await;
-    let result = result.map_err(|error| match error {
+    result.map_err(|error| not_started(error, &config))?;
+    Ok(0)
+}
+
+/// What to do about a fleet that did not start.
+fn not_started(error: TerminalError, config: &Path) -> Failure {
+    match error {
         TerminalError::Setup(SetupError::NoAccount) => {
             let config = config.display();
             Failure::new(
@@ -41,8 +49,7 @@ pub(super) async fn run(machine: Machine, output: &mut Output) -> Result<u8, Fai
         ),
         TerminalError::Setup(error @ SetupError::Credentials(_)) => Failure::new(error.to_string(), AUTH),
         error => error.into(),
-    });
-    result.and(Ok(0))
+    }
 }
 
 /// Starts the daemon's fleet. It answers yes to a start that its engine then refused: only the status tells.
@@ -64,4 +71,22 @@ async fn start(client: &Client) -> Result<String, Failure> {
         |alert| format!("the fleet did not start: {}", alert.message),
     );
     Err(Failure::new(why, RUNTIME))
+}
+
+#[cfg(test)]
+mod tests {
+    use kinhin_core::credentials::{CredentialError, StoreError};
+    use kinhin_core::paths::Platform;
+
+    use super::*;
+
+    /// On every system, also where a test cannot damage the store of the one who runs it.
+    #[test]
+    fn a_store_that_cannot_be_read_is_an_auth_failure() {
+        let platform = Platform::MacOs;
+        let error = CredentialError::Store(StoreError::Unavailable { platform });
+        let reason = error.to_string();
+        let failure = not_started(SetupError::Credentials(error).into(), Path::new("config.yaml"));
+        assert_eq!(failure, Failure::new(reason, AUTH));
+    }
 }
