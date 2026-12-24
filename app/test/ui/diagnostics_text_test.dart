@@ -16,6 +16,7 @@ DoctorReply _reply({
   List<String> notChecked = const [],
 }) => DoctorReply(
   auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
+  blockedTasks: const [],
   checks: const [],
   docker: docker,
   dockerAvailability: availability,
