@@ -12,8 +12,10 @@ import 'rpc/support_directory.dart';
 import 'state/config_controller.dart';
 import 'state/fleet_controller.dart';
 import 'state/host_controller.dart';
+import 'state/isolation_controller.dart';
 import 'state/jobs_controller.dart';
 import 'state/shell_model.dart';
+import 'state/toolchains_controller.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -53,6 +55,8 @@ class KinhinApp extends StatelessWidget {
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
       ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => ToolchainsController(client.toolchains)),
+      ChangeNotifierProvider(create: (_) => IsolationController(client.isolation)),
     ],
     child: TranslationProvider(
       child: Builder(

@@ -1,0 +1,102 @@
+{
+  "openConfig": "config.yaml を開く",
+  "banner": {
+    "ownUserAllowed": "悪意のあるジョブに対して実際に検証済みです。自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます。xcode プロファイルは launchd と一時フォルダにも届きます。",
+    "ownUserOff": "悪意のあるジョブに対して実際に検証済みです。自分のユーザーとしてサンドボックスで実行するタスクはオフのため、サンドボックス内のタスクは別のユーザーとして実行され、この Mac のすべてのユーザーが読めるものだけを読み取ります。"
+  },
+  "reach": {
+    "title": "サンドボックス内のタスクがまだ届く範囲",
+    "ownUser": "自分のユーザーとして（`isolation: shared`）",
+    "ownUserText": "ほかのプログラムの変数と引数、および /Applications、/opt、/usr/local など、ホームフォルダの外にあるファイル。",
+    "xcode": "xcode プロファイルで、自分のユーザーとして",
+    "xcodeText": "一時フォルダと launchd にも届きます。launchd に設定された変数を読み取り、読み込まれたジョブを開始、無効化、削除できます。kinhin は元に戻せるものを戻します。",
+    "sandboxUser": "サンドボックスユーザーとして（`isolation: strict`）",
+    "sandboxUserText": "この Mac のすべてのユーザーが読めるものだけです。攻撃テストではそれ以上は見つかりませんでした。",
+    "network": "ネットワーク",
+    "networkText": "`network:` にあるホストだけです。タスクが `inspect_tls: true` を設定しない限り、許可されたホストに、そのホストが配信するほかのサイトを要求できます。",
+    "closed": "対策済み",
+    "closedText": "共有メモリは拒否され、タスクが仕込んだ git フックはその実行の中にとどまります。",
+    "guide": "分離ガイドを読む"
+  },
+  "levels": {
+    "vm": {
+      "name": "仮想マシン",
+      "badge": "デフォルト",
+      "summary": "新しい Tart VM または Apple コンテナ。デフォルトは `isolation: strict` です。",
+      "ownKernel": "専用のカーネル、ディスク、プロセス",
+      "oneRunner": "デフォルトでは VM ごとにランナー 1 つ",
+      "lan": "Apple コンテナは LAN にアクセスできます",
+      "twoVms": "macOS VM は同時に 2 台までです"
+    },
+    "sandboxed": {
+      "name": "サンドボックス",
+      "badge": "タスク",
+      "home": "ホームフォルダやほかのボリュームは読み取れません"
+    },
+    "none": {
+      "name": "なし",
+      "badge": "非分離"
+    }
+  },
+  "jobs": {
+    "unset": "未設定（strict）",
+    "project": "プロジェクト {pattern}",
+    "route": "ルート {pattern}",
+    "runnerSandbox": "strict でない Linux ゲストの各ランナーをサンドボックス化します。ゲストのカーネルは共有されます。",
+    "runnerSandboxIdle": "効果なし: ここのランナーはすべて strict です。",
+    "on": "オン",
+    "off": "オフ",
+    "unsetMeans": "未設定は strict を意味します。各ランナーは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。",
+    "olderServers": "古いサーバー上の Gitea や Forgejo のランナーは、削除される前に 2 つ目のジョブを受け取ることがあります。"
+  },
+  "accounts": {
+    "title": "アカウント",
+    "subtitle": "アカウントごとに、そのランナーのレベルを選べます。未設定の場合はフリートに従います。",
+    "level": "{name} の分離レベル",
+    "followsFleet": "フリート({mode})",
+    "refused": "strict ではこのアカウントのランナーを起動しないため、ジョブは待機します。",
+    "trust": "`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。"
+  },
+  "runners": {
+    "strictShared": "ジョブは sudo を使えない別々のゲストユーザーとして各 strict macOS VM を共有し、ジョブ間に VM の境界はありません。Linux VM とコンテナが受け持つジョブは 1 つずつです。",
+    "heldByAccounts": "1 に制限中: {names} は strict VM を共有できないため、各 VM とコンテナが受け持つジョブは 1 つです。",
+    "heldWithoutMacVm": "1 に制限中: strict で共有されるのは macOS VM だけです。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
+  },
+  "profile": {
+    "subtitle": "タスクは `profile:` で 1 つを選び、`network:` でホストを、`allow_read:` でパスを追加します。",
+    "stillReadable": "実行ごとのフォルダ、そのツール、`allow_read:` で指定したものは引き続き読み取れます。",
+    "sharedTemp": "このプロファイルはアプリ共通の一時フォルダを開きます。信頼できるコードにだけ使ってください。"
+  },
+  "cache": {
+    "text": "`share_cache` をオンにしたプロジェクトのみです。strict のインスタンスはマウントせず、shared のインスタンスは読み取り専用の元データから専用コピーを受け取ります。"
+  },
+  "engine": {
+    "copyCommand": "コマンドをコピー"
+  },
+  "ownUser": {
+    "title": "自分のユーザーとしてのサンドボックス",
+    "allow": "自分のユーザーとしてサンドボックスで実行するタスクを許可",
+    "keys": "`isolation: shared` と `runtime: sandboxed`",
+    "text": "管理者がオンにするまではオフです。このようなタスクは、ほかのプログラムの変数を読み取れるためです。変更には管理者の名前とパスワードが必要です。オフの間、これらのタスクは拒否され、`isolation: strict` ではサンドボックスユーザーとして実行されます。"
+  },
+  "users": {
+    "title": "サンドボックス用ユーザ",
+    "text": "`isolation: strict` と `runtime: sandboxed` のタスクは、あなたではなくこれらの macOS ユーザのいずれかとして実行されるため、あなたのプロセスを読み取れません。",
+    "status": "状態",
+    "installed": "インストール済み",
+    "notInstalled": "未インストール",
+    "needsAttention": "要確認",
+    "uid": "uid {uid}",
+    "busy": "使用中",
+    "idle": "空き",
+    "missingBanner": "サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。",
+    "brokenBanner": "サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。",
+    "installCommand": "ターミナルでサンドボックスユーザーとそのツールをインストールします (1 つのコマンド):",
+    "repairCommand": "ターミナルで修復します (1 つのコマンド):"
+  },
+  "host": {
+    "title": "ホスト (この Mac)",
+    "unisolated": "非分離",
+    "blocksSimulator": "iOS シミュレータ"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "guide": {
+    "intro": "כל מאגר צריך toolchains משלו, ושום דבר לא נבחר באפליקציה הזו. הגדירו אותם ב-.kinhin/config.yml של המאגר (או ב-.kinhin.yml הישן; מופעל על ידי ערך projects: עם repo_file: true ב-config.yaml), או רשמו אותם ישירות תחת projects[].toolchains ב-config.yaml.",
+    "neither": "מאגרים ללא אף אחד מהם מקבלים את אימג' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.",
+    "docs": "קראו את התיעוד: toolchains לכל פרויקט",
+    "repoFile": {
+      "title": "במאגר: .kinhin/config.yml",
+      "note": "בצעו commit לזה בתור .kinhin/config.yml במאגר, ואז הפעילו אותו ב-config.yaml עם הקטע השני."
+    },
+    "honor": {
+      "title": "ב-config.yaml: כיבוד קובץ המאגר",
+      "note": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה."
+    },
+    "direct": {
+      "title": "ב-config.yaml: toolchains שהוגדרו ישירות",
+      "note": "לא נדרש קובץ במאגר. הגרסאות האלה חלות על כל מאגר תואם."
+    }
+  },
+  "repos": {
+    "title": "מאגרים",
+    "baseImage": "אימג' בסיס: {name}",
+    "source": {
+      "repoFile": ".kinhin/config.yml מכובד",
+      "project": "toolchains של פרויקטים",
+      "none": "אין toolchains",
+      "others": "לא נאפו toolchains"
+    },
+    "detail": {
+      "repoFileWithFallback": "הגרסאות באות מ-.kinhin/config.yml (או מ-.kinhin.yml הישן) במאגר, ב-branch/tag של כל משימה. כשלמאגר אין קובץ שמיש, משתמשים ב-toolchains של הפרויקט שלמטה.",
+      "repoFile": "הגרסאות באות מ-.kinhin/config.yml (או מ-.kinhin.yml הישן) במאגר, ב-branch/tag של כל משימה. בלי קובץ שמיש, המשימות משתמשות באימג' הבסיס.",
+      "project": "הקובץ .kinhin/config.yml של המאגר מתעלמים ממנו (repo_file כבוי); הגרסאות האלה חלות.",
+      "none": "אין toolchains בערך הפרויקט הזה ו-repo_file כבוי: המשימות משתמשות באימג' הבסיס.",
+      "others": "לא נאפו toolchains: המשימות משתמשות באימג' הבסיס (הן עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה)."
+    }
+  },
+  "images": {
+    "lastUsed": "שימוש אחרון {when}",
+    "repoFileTitle": "אימג'ים מקבצי .kinhin/config.yml",
+    "repoFileSubtitle": "אימג'ים נגזרים שאף רשימת toolchains קבועה לא מסבירה. הגרסאות שלהם הגיעו מקבצי המאגר בזמן המשימה."
+  },
+  "inspect": {
+    "image": "אימג'"
+  },
+  "base": {
+    "title": "אימג'י בסיס",
+    "subtitle": "האימג' שממנו כל משימה מתחילה. אימג'ים לכל מאגר עם toolchains משוכפלים ממנו.",
+    "defaultImage": "ברירת מחדל",
+    "macos": "אימג' macOS‏ (tart)",
+    "appleContainer": "אימג' Linux‏ (Apple container)",
+    "docker": "אימג' Linux‏ (Docker)",
+    "rebuild": "בנייה מחדש של אימג' הבסיס…",
+    "confirmTitle": "לבנות מחדש את {image}?",
+    "confirmMessage": "פעולה זו מחליפה את אימג' הבסיס באימג' חדש שיש בו רק סוכני runner. זה יכול לקחת 10–30 דקות ומוריד הרבה. אימג'ים לכל מאגר עם toolchains נאפים בנפרד, כשמשימה צריכה אותם.",
+    "confirm": "בניית האימג' מחדש",
+    "running": "בונה מחדש את {image}… זה יכול לקחת זמן.",
+    "succeeded": "{image} נבנה מחדש ✓",
+    "cancelled": "בוטל — האימג' הקודם לא שונה"
+  },
+  "catalog": {
+    "examples": "דוגמאות",
+    "stacksNote": "מתכונים מצורפים: כמה כלים שמותקנים יחד.",
+    "examplesNote": "העתיקו אל .kinhin/config.yml במאגר (או אל config.yaml).",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "macOS בלבד",
+    "linuxOnly": "Linux בלבד",
+    "latest": "latest",
+    "noVersion": "ללא @version",
+    "requires": "דורש {names} ב-specs (לעולם לא מותקן מרומז)",
+    "bakeTitle": "איך אימג'ים נאפים",
+    "bake": "ה-toolchains של כל פרויקט נאפים פעם אחת לאימג' המשוכפל מאימג' הבסיס, כך שקבוצות זהות בין מאגרים חולקות אימג'. משימה בתור מגדירה את הקבוצה שלה מתוך .kinhin/config.yml של המאגר (או .kinhin.yml) ב-branch או ב-tag של המשימה (רק כשבערך הפרויקט יש repo_file: true), ואז מה-toolchains של ערך הפרויקט עצמו. מאגרים ללא אף אחד מהם מקבלים את אימג' הבסיס הפשוט ועדיין יכולים להריץ kinhin-toolchain install בכל משימה. אם האימג' עדיין לא נאפה, האפייה מתחילה ברקע והמשימה רצה בינתיים על אימג' הבסיס; משימות מאוחרות יותר משתמשות באימג' האפוי. Pull requests מ-fork אף פעם לא משתמשים בקובץ של המאגר עצמו. אימג'ים נגזרים שלא בשימוש, או שחורגים ממגבלת האימג'ים, נמחקים.",
+    "platforms": "ערכים של macOS בלבד (למשל react-native) מדולגים באימג'י Linux. כלים ללא @version‏ (php, dotnet, yamllint, composer) מתקינים את הגרסה הנוכחית של הפלטפורמה.",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "שתי שפות מקובעות. מאגרים שמתפענחים לאותה קבוצה חולקים אימג' אחד."
+    },
+    "web": {
+      "title": "אפליקציית ווב עם pnpm ו-Playwright",
+      "note": "pnpm ו-Playwright צריכים Node, ולכן node מופיע ברשימה גם הוא."
+    },
+    "flutter": {
+      "title": "ערימת Flutter",
+      "note": "macOS ו-Linux. הגרסה שאחרי @ היא גרסת Flutter SDK."
+    },
+    "expo": {
+      "title": "Expo (React Native עם Node)",
+      "note": "ערימת expo צריכה Node, ולכן node נמצא ב-specs."
+    },
+    "jvm": {
+      "title": "JVM עם Gradle",
+      "note": "gradle צריך JDK, ולכן java מופיע ברשימה גם הוא."
+    }
+  }
+}

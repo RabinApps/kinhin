@@ -1,0 +1,177 @@
+{
+  "subtitle": "What every runner image has installed.",
+  "configProblem": "config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.",
+  "guide": {
+    "title": "How toolchains work",
+    "subtitle": "Nothing is chosen in this app — repos describe what they need.",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "intro": "Every repo needs its own toolchains, and nothing is chosen in this app. Declare them in the repo's .kinhin/config.yml (or the older .kinhin.yml; enabled by a projects: entry with repo_file: true in config.yaml), or list them directly under projects[].toolchains in config.yaml.",
+    "neither": "Repos with neither get the plain base image, with no toolchains baked in. Their jobs can still run `kinhin-toolchain install` per job.",
+    "docs": "Read the docs: per-project toolchains",
+    "repoFile": {
+      "title": "In the repo: .kinhin/config.yml",
+      "note": "Commit this as .kinhin/config.yml in the repo, then enable it in config.yaml with the second snippet."
+    },
+    "honor": {
+      "title": "In config.yaml: honor the repo file",
+      "note": "Off by default: a repo file chooses what is installed on this Mac.",
+      "noteMachine": "Off by default: a repo file chooses what is installed on this machine."
+    },
+    "direct": {
+      "title": "In config.yaml: toolchains listed directly",
+      "note": "No repo file needed. These versions apply to every matching repo."
+    }
+  },
+  "repos": {
+    "title": "Repos",
+    "derived": {
+      "one": "{n} repo uses derived images",
+      "other": "{n} repos use derived images"
+    },
+    "unreadable": "config.yaml could not be read; see the message above.",
+    "others": "Other repos",
+    "tools": "Tools {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
+    "baseImage": "Base image: {name}",
+    "derivedImage": "Derived image: {name}",
+    "source": {
+      "repoFile": ".kinhin/config.yml honored",
+      "project": "Project toolchains",
+      "none": "No toolchains",
+      "others": "No toolchains baked"
+    },
+    "detail": {
+      "repoFileWithFallback": "Versions come from .kinhin/config.yml (or the older .kinhin.yml) in the repo at each job's branch/tag. Used when a repo has no usable file: the project toolchains below.",
+      "repoFile": "Versions come from .kinhin/config.yml (or the older .kinhin.yml) in the repo at each job's branch/tag. With no usable file, jobs use the base image.",
+      "project": "The repo's .kinhin/config.yml is ignored (repo_file is off); these versions apply.",
+      "none": "No toolchains on this project entry and repo_file is off: jobs use the base image.",
+      "others": "No toolchains baked: jobs use the base image (they can still run `kinhin-toolchain install` per job)."
+    }
+  },
+  "images": {
+    "size": "{n} GB",
+    "lastUsed": "last used {when}",
+    "justNow": "just now",
+    "minutesAgo": {
+      "one": "{n} minute ago",
+      "other": "{n} minutes ago"
+    },
+    "hoursAgo": {
+      "one": "{n} hour ago",
+      "other": "{n} hours ago"
+    },
+    "daysAgo": {
+      "one": "{n} day ago",
+      "other": "{n} days ago"
+    },
+    "repoFileTitle": "Images from .kinhin/config.yml files",
+    "repoFileSubtitle": "Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time."
+  },
+  "inspect": {
+    "title": "Inspect repos",
+    "subtitle": "What each repo needs, and whether its config already declares it.",
+    "start": "Inspect repos",
+    "again": "Inspect again",
+    "failed": "Couldn't inspect the repos",
+    "never": "Not inspected yet.",
+    "running": "Reading the repos config.yaml selects…",
+    "filter": "Filter repos",
+    "noneSelected": "No repos selected by config.yaml.",
+    "noneMatch": "No repo matches the filter.",
+    "repos": {
+      "one": "{n} repo",
+      "other": "{n} repos"
+    },
+    "owners": {
+      "one": "{n} owner",
+      "other": "{n} owners"
+    },
+    "withRepoFile": "{n} with .kinhin/config.yml",
+    "withRecommendations": "{n} with recommendations",
+    "coveredCount": "{n} covered",
+    "missingCount": "{n} missing",
+    "notInspectedCount": "{n} not inspected",
+    "covered": "Covered",
+    "missing": "Missing",
+    "noRecommendations": "No recommendations",
+    "notInspected": "Not inspected",
+    "nothingFound": "No toolchain files found · base image only",
+    "allDeclared": "Recommends {names} · all declared",
+    "someMissing": "Recommends {names} · missing {missing}",
+    "dependencies": "Dependencies",
+    "dependenciesNote": "What the repo's files need, with the file each came from.",
+    "noDependencies": "No dependency files found in this repo.",
+    "recommended": "Recommended",
+    "recommendedNote": "The toolchains kinhin would declare for this repo.",
+    "nothingToRecommend": "Nothing to recommend: the repo's files name no toolchain kinhin can install.",
+    "declared": "Declared",
+    "declaredInRepo": "The toolchains the repo's .kinhin/config.yml gives it.",
+    "declaredInConfig": "The toolchains config.yaml gives this repo.",
+    "noneDeclared": "None declared.",
+    "addMissing": "Missing: {names}. Add them to the projects: entry for this repo.",
+    "image": "Image",
+    "imageNote": "The derived image this repo's jobs use.",
+    "noImage": "No derived image yet. The first job for this repo builds one."
+  },
+  "base": {
+    "title": "Base images",
+    "subtitle": "The image every job starts from. Per-repo images with toolchains are cloned from it.",
+    "none": "No runtime is set up yet. Set one up in Runtimes.",
+    "defaultImage": "default",
+    "macos": "macOS image (tart)",
+    "appleContainer": "Linux image (Apple container)",
+    "docker": "Linux image (Docker)",
+    "rebuild": "Rebuild base image…",
+    "confirmTitle": "Rebuild the {image}?",
+    "confirmMessage": "This replaces the base image with a fresh one that has only the runner agents. It can take 10–30 minutes and downloads a lot. Per-repo images with toolchains are baked separately, when a job needs them.",
+    "confirm": "Rebuild Image",
+    "failed": "Couldn't start the rebuild",
+    "running": "Rebuilding the {image}… this can take a while.",
+    "succeeded": "Rebuilt the {image} ✓",
+    "cancelled": "Cancelled — the previous image is untouched"
+  },
+  "catalog": {
+    "title": "Catalog",
+    "subtitle": "What you can ask for. Copy a line into a repo's .kinhin/config.yml.",
+    "group": "Group",
+    "languages": "Languages",
+    "javascript": "JavaScript",
+    "build": "Build tools",
+    "cloud": "Cloud",
+    "stacks": "Stacks",
+    "examples": "Examples",
+    "stacksNote": "Bundled recipes: several tools installed together.",
+    "examplesNote": "Copy into .kinhin/config.yml in a repo (or into config.yaml).",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "macOS only",
+    "linuxOnly": "Linux only",
+    "latest": "latest",
+    "noVersion": "no @version",
+    "requires": "needs {names} in specs (never installed implicitly)",
+    "bakeTitle": "How images bake",
+    "bake": "Each project's toolchains are baked once into an image cloned from the base image, so identical sets across repos share an image. A queued job resolves its set from the repo's .kinhin/config.yml (or .kinhin.yml) at the job's branch or tag (only when the project entry has repo_file: true), then the project entry's own toolchains. Repos with neither get the plain base image and can still run kinhin-toolchain install per job. If the image is not baked yet, the bake starts in the background and the job runs on the base image meanwhile; later jobs use the baked image. Fork pull requests never use the repo's own file. Derived images that go unused, or exceed the image limit, are pruned.",
+    "platforms": "macOS-only entries (for example react-native) are skipped in Linux images. Tools without @version (php, dotnet, yamllint, composer) install the platform's current release.",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "Two pinned languages. Repos that resolve to the same set share one image."
+    },
+    "web": {
+      "title": "Web app with pnpm and Playwright",
+      "note": "pnpm and Playwright need Node, so node is listed too."
+    },
+    "flutter": {
+      "title": "Flutter stack",
+      "note": "macOS and Linux. The version after @ is the Flutter SDK version."
+    },
+    "expo": {
+      "title": "Expo (React Native with Node)",
+      "note": "The expo stack needs Node, so node is in specs."
+    },
+    "jvm": {
+      "title": "JVM with Gradle",
+      "note": "gradle needs a JDK, so java is listed too."
+    }
+  }
+}

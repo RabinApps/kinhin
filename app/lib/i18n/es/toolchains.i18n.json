@@ -1,0 +1,93 @@
+{
+  "guide": {
+    "intro": "Cada repositorio necesita sus propios toolchains, y en esta app no se elige nada. Decláralos en el .kinhin/config.yml del repositorio (o en el antiguo .kinhin.yml; se activa con una entrada projects: con repo_file: true en config.yaml), o enuméralos directamente en projects[].toolchains en config.yaml.",
+    "neither": "Los repositorios sin ninguno de los dos usan la imagen base sin más, sin toolchains preparados. Sus trabajos aún pueden ejecutar `kinhin-toolchain install` en cada trabajo.",
+    "docs": "Consulta la documentación: toolchains por proyecto",
+    "repoFile": {
+      "title": "En el repositorio: .kinhin/config.yml",
+      "note": "Haz commit de esto como .kinhin/config.yml en el repositorio y luego actívalo en config.yaml con el segundo fragmento."
+    },
+    "honor": {
+      "title": "En config.yaml: respetar el archivo del repositorio",
+      "note": "Desactivado de forma predeterminada: un archivo del repositorio elige lo que se instala en este Mac."
+    },
+    "direct": {
+      "title": "En config.yaml: toolchains enumerados directamente",
+      "note": "No se necesita archivo en el repositorio. Estas versiones se aplican a todos los repositorios coincidentes."
+    }
+  },
+  "repos": {
+    "title": "Repositorios",
+    "baseImage": "Imagen base: {name}",
+    "source": {
+      "repoFile": ".kinhin/config.yml aplicado",
+      "project": "Toolchains del proyecto",
+      "none": "Sin toolchains",
+      "others": "Sin toolchains preparados"
+    },
+    "detail": {
+      "repoFileWithFallback": "Las versiones provienen de .kinhin/config.yml (o del antiguo .kinhin.yml) en el repositorio, en la rama/etiqueta de cada trabajo. Se usan los toolchains del proyecto de abajo cuando un repositorio no tiene un archivo utilizable.",
+      "repoFile": "Las versiones provienen de .kinhin/config.yml (o del antiguo .kinhin.yml) en el repositorio, en la rama/etiqueta de cada trabajo. Sin un archivo utilizable, los trabajos usan la imagen base.",
+      "project": "Se ignora el .kinhin/config.yml del repositorio (repo_file está desactivado); se aplican estas versiones.",
+      "none": "Esta entrada de proyecto no tiene toolchains y repo_file está desactivado: los trabajos usan la imagen base.",
+      "others": "Sin toolchains preparados: los trabajos usan la imagen base (aún pueden ejecutar `kinhin-toolchain install` en cada trabajo)."
+    }
+  },
+  "images": {
+    "lastUsed": "último uso {when}",
+    "repoFileTitle": "Imágenes de archivos .kinhin/config.yml",
+    "repoFileSubtitle": "Imágenes derivadas que ninguna lista fija de toolchains contempla. Sus versiones provienen de archivos del repositorio en el momento del trabajo."
+  },
+  "inspect": {
+    "image": "Imagen"
+  },
+  "base": {
+    "title": "Imágenes base",
+    "subtitle": "La imagen de la que parte cada trabajo. Las imágenes por repositorio con toolchains se clonan a partir de ella.",
+    "defaultImage": "predeterminado",
+    "macos": "Imagen de macOS (tart)",
+    "appleContainer": "Imagen de Linux (contenedor de Apple)",
+    "docker": "Imagen de Linux (Docker)",
+    "rebuild": "Recompilar imagen base…",
+    "confirmTitle": "¿Recompilar {image}?",
+    "confirmMessage": "Esto reemplaza la imagen base por una nueva que solo tiene los agentes de runner. Puede tardar de 10 a 30 minutos y descarga mucho. Las imágenes por repositorio con toolchains se preparan por separado, cuando un trabajo las necesita.",
+    "confirm": "Recompilar imagen",
+    "running": "Recompilando {image}… puede tardar un rato.",
+    "succeeded": "{image} recompilada ✓",
+    "cancelled": "Cancelado: la imagen anterior no se ha modificado"
+  },
+  "catalog": {
+    "examples": "Ejemplos",
+    "stacksNote": "Recetas incluidas: varias herramientas instaladas juntas.",
+    "examplesNote": "Copia esto en .kinhin/config.yml de un repositorio (o en config.yaml).",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "Solo macOS",
+    "linuxOnly": "Solo Linux",
+    "latest": "latest",
+    "noVersion": "sin @version",
+    "requires": "requiere {names} en las especificaciones (nunca se instala implícitamente)",
+    "bakeTitle": "Cómo se preparan las imágenes",
+    "bake": "Los toolchains de cada proyecto se preparan una sola vez en una imagen clonada de la imagen base, de modo que los conjuntos idénticos entre repositorios comparten imagen. Un trabajo en cola resuelve su conjunto a partir del .kinhin/config.yml (o .kinhin.yml) del repositorio en la rama o etiqueta del trabajo (solo cuando la entrada del proyecto tiene repo_file: true), y después de los toolchains de la propia entrada del proyecto. Los repositorios sin ninguno de los dos usan la imagen base sin más y aún pueden ejecutar kinhin-toolchain install en cada trabajo. Si la imagen aún no está preparada, la preparación comienza en segundo plano y el trabajo se ejecuta mientras tanto en la imagen base; los trabajos posteriores usan la imagen preparada. Los pull requests de forks nunca usan el archivo del propio repositorio. Las imágenes derivadas que no se usan, o que superan el límite de imágenes, se eliminan.",
+    "platforms": "Las entradas solo para macOS (por ejemplo react-native) se omiten en las imágenes de Linux. Las herramientas sin @version (php, dotnet, yamllint, composer) instalan la versión actual de la plataforma.",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "Dos lenguajes fijados. Los repositorios que resuelven al mismo conjunto comparten una imagen."
+    },
+    "web": {
+      "title": "App web con pnpm y Playwright",
+      "note": "pnpm y Playwright necesitan Node, por eso también se incluye node."
+    },
+    "flutter": {
+      "title": "Stack de Flutter",
+      "note": "macOS y Linux. La versión después de @ es la versión del SDK de Flutter."
+    },
+    "expo": {
+      "title": "Expo (React Native con Node)",
+      "note": "El stack de expo necesita Node, por eso node está en specs."
+    },
+    "jvm": {
+      "title": "JVM con Gradle",
+      "note": "gradle necesita un JDK, por eso también se incluye java."
+    }
+  }
+}

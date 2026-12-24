@@ -1,0 +1,138 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../i18n/translations.g.dart';
+import '../../../models/isolation_overview.dart';
+import '../../../schema/sandbox_status.dart';
+import '../../../state/isolation_controller.dart';
+import '../../components/app_banner.dart';
+import '../../components/app_card.dart';
+import '../../components/app_row.dart';
+import '../../components/basics.dart';
+import '../../components/choices.dart';
+import '../../components/code_box.dart';
+import '../../components/copy_button.dart';
+import '../../components/run_action.dart';
+import '../../theme/colors.dart';
+import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
+import 'isolation_text.dart';
+
+/// The switch for tasks that run in the sandbox as the user themselves. An administrator has to agree each time, so it
+/// shows what is so and not what was asked for.
+class OwnUserCard extends StatelessWidget {
+  /// Creates the card.
+  const OwnUserCard({super.key, required this.widthClass});
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.isolation.ownUser;
+    final controller = context.watch<IsolationController>();
+    return AppCard(
+      widthClass: widthClass,
+      title: t.title,
+      children: [
+        AppRow(
+          title: t.allow,
+          lines: [t.keys.withoutTicks],
+          trailing: AppSwitch(
+            label: t.allow,
+            value: controller.value!.ownUserAllowed,
+            onChanged: controller.canAct
+                ? (allowed) => runAction(
+                    context,
+                    () => controller.allowOwnUser(allowed: allowed),
+                    failureTitle: t.failed,
+                  ).ignore()
+                : null,
+          ),
+        ),
+        Note(t.text.withoutTicks),
+      ],
+    );
+  }
+}
+
+/// The macOS users that strict sandboxed tasks run as, or how to install them.
+class SandboxUsersCard extends StatelessWidget {
+  /// Creates the card.
+  const SandboxUsersCard(this.users, {super.key, required this.widthClass});
+
+  /// The users.
+  final SandboxUsers users;
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.isolation.users;
+    final colors = context.colors;
+    final state = users.state;
+    return AppCard(
+      widthClass: widthClass,
+      title: t.title,
+      subtitle: t.text.withoutTicks,
+      children: [
+        AppRow(
+          title: t.status,
+          trailing: AppBadge(
+            context.t.sandboxUsersWord(state),
+            color: switch (state) {
+              SandboxUsersState.ready => colors.ok,
+              SandboxUsersState.notInstalled => null,
+              SandboxUsersState.needsAttention => colors.warn,
+            },
+          ),
+        ),
+        ...state == SandboxUsersState.ready ? _ready(context) : _notReady(context, state),
+      ],
+    );
+  }
+
+  List<Widget> _ready(BuildContext context) {
+    final t = context.t.isolation.users;
+    final colors = context.colors;
+    final (detail, badge) = switch (users.perTaskUsers) {
+      true => (t.perTaskYes, AppBadge(t.available, color: colors.ok)),
+      false => (t.perTaskNo, AppBadge(t.notAvailable)),
+      null => (t.perTaskUnknown, AppBadge(t.notChecked)),
+    };
+    return [
+      for (final user in users.users)
+        AppRow(
+          title: user.name,
+          lines: [t.uid(uid: user.uid)],
+          trailing: user.busy ? AppBadge(t.busy, color: colors.accentText) : AppBadge(t.idle),
+        ),
+      AppRow(title: t.perTask, lines: [detail], trailing: badge),
+      Note(t.removeHint),
+    ];
+  }
+
+  List<Widget> _notReady(BuildContext context, SandboxUsersState state) {
+    final t = context.t.isolation.users;
+    final missing = state == SandboxUsersState.notInstalled;
+    return [
+      const SizedBox(height: 10),
+      AppBanner(
+        missing ? t.missingBanner : t.brokenBanner,
+        widthClass: widthClass,
+        color: context.colors.warn,
+        action: switch (users.fix) {
+          final command? => CopyButton(command, label: context.t.isolation.engine.copyCommand),
+          null => null,
+        },
+      ),
+      for (final problem in users.allProblems) Note(problem, color: context.colors.error),
+      if (users.fix case final command?) ...[
+        Note(missing ? t.installCommand : t.repairCommand),
+        CodeBox(command),
+        Note(t.installHint),
+      ],
+    ];
+  }
+}
