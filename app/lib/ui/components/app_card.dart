@@ -12,6 +12,7 @@ class AppCard extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.leading,
+    this.badges = const [],
     this.trailing,
     this.children = const [],
   });
@@ -27,6 +28,9 @@ class AppCard extends StatelessWidget {
 
   /// Before the title: a tile.
   final Widget? leading;
+
+  /// Under the title, for a card that has no room for them beside it.
+  final List<Widget> badges;
 
   /// After the title.
   final Widget? trailing;
@@ -59,6 +63,7 @@ class AppCard extends StatelessWidget {
                   spacing: 2,
                   children: [
                     Semantics(header: true, child: Text(title, style: text.titleMedium)),
+                    if (badges.isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: badges),
                     if (subtitle case final subtitle?) Text(subtitle, style: text.bodySmall),
                   ],
                 ),
