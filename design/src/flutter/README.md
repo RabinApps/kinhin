@@ -18,6 +18,7 @@ layout, components and copy on every OS; only the window chrome (control side, t
 (Cmd or Ctrl) adapt. `lib.js` holds tokens, components and the shell, `screens.js` the screens, `sheets.js` the sheets and edge states, `narrow.js` the
 350 px layout, `wide.js` the 650, 1440 and 1920 layouts from the same page builders, `tokens.js` the token sheet,
 `launch.js` Settings > Launch in every state, the login alert, the notifications and the Mac app menu,
-`updates.js` Settings > Updates in every state and the navigation while a release waits. The width classes and the 350 × 500 minimum are in
+`updates.js` Settings > Updates in every state and the navigation while a release waits,
+`setup.js` setup step 2 once the tools are there. The width classes and the 350 × 500 minimum are in
 [flutter-design.md](../../../docs/plans/rust-flutter/flutter-design.md). Monospace text is Roboto Mono, which the CLI downloads; offline, register the font in the CLI's
 `BUNDLED_FONTS` as `design/src/headless-fonts.py` does for SF Pro.
