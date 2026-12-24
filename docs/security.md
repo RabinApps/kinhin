@@ -137,7 +137,8 @@ A runtime install you approve in
 - **`shared` and `none` Apple containers reach your LAN and this Mac,** and each other. A `strict` one has its own network and a
   [firewall](isolation.md#the-network-of-a-strict-container) that leaves it the public internet only; that page lists what
   the firewall does not cover.
-- **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
+- **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)). On a Linux host they can read
+  kinhin's token file, encrypted or not, and use Docker if the user that runs kinhin can ([details](runtimes.md#host-mode-on-a-linux-host)).
 - **A Docker task shares its kernel** with your other Docker containers on a Mac, and with the host itself on Linux. It is
   hardened and firewalled in every isolation mode, but a kernel exploit gets out ([Tasks](tasks.md#docker-runs)).
 - **A sandboxed task on Linux shares the host's kernel,** and reads whatever your user can read outside the [hidden

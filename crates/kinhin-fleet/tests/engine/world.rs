@@ -192,7 +192,7 @@ impl Setup {
             free_disk_gb: 1_000,
             arch: HostArch::X86_64,
         };
-        Settings::new(&load(&text, &facts).unwrap().config, &host).unwrap()
+        Settings::on(HostOs::Linux, &load(&text, &facts).unwrap().config, &host).unwrap()
     }
 
     pub fn build(self) -> World {
@@ -209,6 +209,7 @@ impl Setup {
                 registers: AtomicBool::new(true),
                 panics: Mutex::default(),
                 teardowns: Teardowns::default(),
+                modes: Mutex::default(),
                 keeps_streams: AtomicBool::new(true),
                 delivered: AtomicUsize::new(0),
                 streams: Mutex::default(),

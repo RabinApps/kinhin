@@ -8,6 +8,7 @@ use kinhin_domain::{Forge, ForgeError, RuntimeId, Timestamp};
 
 use super::queue::{Answer, by_repo, merge, planned_date, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
+use crate::refusals::Refusals;
 use crate::settings::Settings;
 
 /// The jobs of one pass.
@@ -24,12 +25,12 @@ pub(super) struct Demand {
 }
 
 impl Demand {
-    fn new(answers: &[Answer], failed: BTreeSet<String>, settings: &Settings) -> Self {
+    fn new(answers: &[Answer], failed: BTreeSet<String>, settings: &Settings, refusals: &Refusals) -> Self {
         let wanted = answers.iter().filter(|answer| !answer.is_refused).map(|answer| {
             let mut jobs = BTreeMap::<_, (i64, Vec<_>)>::new();
             for job in &answer.jobs {
                 let runtime = settings.runtime_for(job);
-                if settings.runs(runtime) {
+                if settings.runs(runtime) && !refusals.refuse(&answer.account, runtime) {
                     let (count, dates) = jobs.entry(runtime).or_default();
                     *count += 1;
                     dates.extend(planned_date(job));
@@ -55,7 +56,7 @@ impl Fleet {
             return Demand::default();
         }
         let (answers, failed) = self.read_queues(&forges).await;
-        let mut demand = Demand::new(&answers, failed, &self.parts.settings);
+        let mut demand = Demand::new(&answers, failed, &self.parts.settings, &self.refusals());
         demand.pins = self.publish_queue(&answers, &demand, is_paused);
         if is_paused {
             // Nobody answering is not an empty queue.
@@ -109,15 +110,15 @@ impl Fleet {
         let mut answers = Vec::new();
         let mut failed = BTreeSet::new();
         let read = self.ask(forges, |forge| async move { forge.queued_jobs().await }).await;
+        let refusals = self.refusals();
         for (account, answer) in read {
             let source = format!("queue:{account}");
             match answer {
                 Ok(jobs) => {
                     self.board.alert(&source, None);
-                    let settings = self.parts.settings.account(&account);
                     let forge = forges.get(&account);
                     answers.push(Answer {
-                        is_refused: settings.is_some_and(|account| account.refusal.is_some()),
+                        is_refused: refusals.refuse_all_of(&account),
                         attributes_by_repo: forge.is_some_and(|forge| forge.attributes_by_repo()),
                         jobs,
                         account,

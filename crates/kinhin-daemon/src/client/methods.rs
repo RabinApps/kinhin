@@ -6,13 +6,13 @@
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStartReply, BenchStatusRequest, BenchmarkOptions, BenchmarkRunStatus,
-    EtaRebuildReply, EtaStatus, EtaStoreRequest, FleetStatus, HealingEventRequest, HealingSnapshot, LogEntry,
-    PingReply, PipelineDetail, PipelineLog, PipelineLogRequest, RpcMethod, StatusRequest, TelemetryStatus,
-    TokenReplaceRequest, VmDeleteRequest,
+    CredentialDeleteRequest, CredentialSetReply, CredentialSetRequest, EtaRebuildReply, EtaStatus, EtaStoreRequest,
+    FleetStatus, HealingEventRequest, HealingSnapshot, LogEntry, PingReply, PipelineDetail, PipelineLog,
+    PipelineLogRequest, RpcMethod, StatusRequest, TelemetryStatus, TokenReplaceRequest, VmDeleteRequest,
 };
 
 use super::{Client, accepted, optional, required};
-use crate::Error;
+use crate::{Error, TokenOwner};
 
 impl Client {
     /// Whether a daemon answers. One that cannot be reached or misbehaves reads as none.
@@ -153,6 +153,35 @@ impl Client {
         let account = account.to_owned();
         let swap = AccountTokenReplaceRequest { account, token };
         self.command_with(RpcMethod::ReplaceAccountToken, &swap).await.map(drop)
+    }
+
+    /// Lets the daemon store the token of an account and use it. `None` when the daemon is too old to store one itself.
+    pub async fn credential_set(
+        &self,
+        owner: &TokenOwner,
+        token: SecretText,
+    ) -> Result<Option<CredentialSetReply>, Error> {
+        let (forge, name, webhook) = owner.on_the_wire();
+        let asked = CredentialSetRequest {
+            forge,
+            name,
+            token,
+            webhook,
+        };
+        match self.command_with(RpcMethod::CredentialSet, &asked).await {
+            Err(error) if is_too_old(&error) => Ok(None),
+            answer => required(&answer?, "answer").map(Some),
+        }
+    }
+
+    /// Lets the daemon remove a stored token. False when it is too old to do that.
+    pub async fn credential_delete(&self, owner: &TokenOwner) -> Result<bool, Error> {
+        let (forge, name, webhook) = owner.on_the_wire();
+        let asked = CredentialDeleteRequest { forge, name, webhook };
+        match self.command_with(RpcMethod::CredentialDelete, &asked).await {
+            Err(error) if is_too_old(&error) => Ok(false),
+            answer => answer.map(|_| true),
+        }
     }
 
     /// Tells the daemon to read the config file again, which has to be valid already.

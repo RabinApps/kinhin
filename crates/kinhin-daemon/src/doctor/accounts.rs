@@ -65,7 +65,7 @@ pub(crate) fn probed(account: &Account, said: Result<(), String>) -> DoctorReply
     }
 }
 
-pub(super) fn auth(config: Option<&Config>, tokens: &TokenFindings) -> DoctorReplyAuth {
+pub(crate) fn auth(config: Option<&Config>, tokens: &TokenFindings) -> DoctorReplyAuth {
     let configured = config.map_or(&[][..], |config| &config.accounts);
     let accounts: Vec<_> = configured.iter().map(|account| row(account, tokens)).collect();
     DoctorReplyAuth {

@@ -156,6 +156,28 @@ async fn a_task_that_needs_what_is_not_there_says_so() {
     daemon.end().await.unwrap();
 }
 
+/// The programs that it needs are never there, as the ones that this daemon runs only pretend.
+#[tokio::test]
+async fn a_task_never_runs_without_its_sandbox() {
+    let mut world = world(&["{name: closed, run: 'true', isolation: shared, runtime: sandboxed}"]);
+    let empty = world.folder.path().to_str().unwrap().to_owned();
+    world.environment.push(("PATH", empty));
+    world.environment.push(("LANG", "C.UTF-8".to_owned()));
+    let daemon = world.start().await;
+    run(&daemon.client, "closed").await;
+    let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
+    assert_eq!(run.exit_code, None);
+    let is_linux = kinhin_core::host::OS == kinhin_domain::HostOs::Linux;
+    let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
+    let is_placed = list.tasks[0].place == TaskListReplyTaskPlace::SandboxYou;
+    let why = run.reason.unwrap().message;
+    let names_what_is_missing = why.contains("the sandbox is not available, so nothing was run: ");
+    assert_eq!((is_placed, names_what_is_missing), (is_linux, is_linux), "{why}");
+    let calls = world.outside.task_commands.calls().concat();
+    assert!(!calls.iter().any(|argument| argument.contains("srt.json")));
+    daemon.end().await.unwrap();
+}
+
 /// A machine without room, and a config that broke since the task was started.
 #[tokio::test]
 async fn a_task_that_does_not_fit_is_not_started() {
@@ -415,11 +437,8 @@ async fn the_webhooks_hear_of_a_task_that_fails() {
 async fn a_secret_that_cannot_be_read_is_a_problem() {
     let mut world = world(&[&format!("{REPORT}, secrets: {{KEY: {{keychain: api}}}}}}")]);
     world.environment.retain(|(name, _)| *name != "KINHIN_TOKEN_STORE");
-    world.platform = if cfg!(target_os = "macos") {
-        kinhin_core::paths::Platform::Linux
-    } else {
-        kinhin_core::paths::Platform::MacOs
-    };
+    // Its Keychain is not there yet, on a Mac either.
+    world.platform = kinhin_core::paths::Platform::MacOs;
     let daemon = world.start().await;
     let shown = detail(&daemon.client, "report").await;
     assert_eq!(shown.stored_secrets, [""; 0]);

@@ -48,6 +48,27 @@ impl Account {
         self.forge.is_single_repository_scope(&self.scope)
     }
 
+    /// Why its token must not be sent to its server, if the way there is plain http that nobody allowed. Plain http shows
+    /// the token to the whole network.
+    #[must_use]
+    pub fn plain_http_problem(&self) -> Option<String> {
+        let instance = self.instance.as_deref().filter(|_| is_self_hosted(self.forge))?;
+        let is_refused = |url: Url| url.is_http() && !permits(&url, self.allow_insecure_http);
+        Url::parse(instance).is_some_and(is_refused).then(|| {
+            format!(
+                "instance {instance} uses plain http, which sends the access token in cleartext. Use https, or set \
+                 allow_insecure_http: true on this account if the network is trusted"
+            )
+        })
+    }
+
+    /// Whether someone on the way to its server can read its token, as `allow_insecure_http` allows.
+    #[must_use]
+    pub fn sends_token_in_cleartext(&self) -> bool {
+        let url = self.instance.as_deref().and_then(Url::parse);
+        url.is_some_and(|url| url.is_http() && !permits(&url, false))
+    }
+
     /// Whether several strict runners of this account can share a VM. Each has to be a user of its own there, to take
     /// one job and to be registered beforehand.
     #[must_use]
@@ -171,15 +192,10 @@ fn check_transport(account: &Account, says_insecure: bool, key: &str) -> Result<
         }
         return Ok(());
     }
-    if let Some(instance) = &account.instance
-        && Url::parse(instance).is_some_and(|url| url.is_http() && !permits(&url, account.allow_insecure_http))
-    {
-        invalid!(
-            "{key}: instance {instance} uses plain http, which sends the access token in cleartext. Use https, or set \
-             allow_insecure_http: true on this account if the network is trusted"
-        );
+    match account.plain_http_problem() {
+        Some(problem) => invalid!("{key}: {problem}"),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// Whether a token may be sent to `url`.

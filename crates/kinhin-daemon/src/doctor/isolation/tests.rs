@@ -1,0 +1,259 @@
+//! `DoctorReportTests` for isolation, the sandbox and the security advice.
+
+use kinhin_runtimes::DockerVersions;
+use kinhin_schema::rpc::DoctorReply;
+
+use super::*;
+use crate::doctor::tests::{config, healthy};
+use crate::doctor::{ConfigFound, Exam, report};
+
+const HOST_ROUTE: &str = "runtimes: {default: docker, tart: {enabled: false}, \
+                          routes: [{pattern: acme/api, runtime: host, consent: true}]}";
+
+fn check(name: &'static str, is_ok: bool) -> Check {
+    Check {
+        name,
+        is_ok,
+        detail: "the detail".to_owned(),
+        minimum: None,
+    }
+}
+
+/// The report about a machine that has all it needs, but for `found`.
+fn report_on(more: &str, found: IsolationFindings) -> DoctorReply {
+    report(Exam {
+        config: ConfigFound::Good(Box::new(config(more))),
+        isolation: found,
+        ..healthy()
+    })
+}
+
+fn host(mode: HostSandboxMode, refusal: Option<&str>, has_agents: Result<bool, String>) -> IsolationFindings {
+    IsolationFindings {
+        host: Some(HostFindings {
+            mode,
+            refusal: refusal.map(str::to_owned),
+            has_agents,
+        }),
+        ..IsolationFindings::default()
+    }
+}
+
+#[test]
+fn a_machine_without_findings_is_ready_and_says_what_isolates() {
+    let reply = report_on("", IsolationFindings::default());
+    assert!(reply.ready);
+    assert_eq!((&reply.sandbox, &reply.host_runtime), (&None, &None));
+    let security = reply.security.unwrap();
+    assert_eq!(security.warnings, [""; 0]);
+    assert_eq!(security.isolation.fleet_mode, None);
+    assert_eq!(security.isolation.untrusted_default, "strict");
+    for name in ["sandbox", "security", "hostRuntime"] {
+        assert!(!reply.not_checked.iter().any(|other| other == name));
+    }
+}
+
+/// `testHostSection`.
+#[test]
+fn jobs_on_the_machine_need_an_agent_and_no_isolation() {
+    let warn = || HostSandboxMode::Warn(vec!["acme/api".to_owned()]);
+    for (found, state, fix) in [
+        (host(HostSandboxMode::Unisolated, None, Ok(true)), "ready", None),
+        (host(warn(), None, Ok(true)), "ready", None),
+        (
+            host(warn(), None, Ok(false)),
+            "missing",
+            Some("kinhin setup repair host-agent"),
+        ),
+        (
+            host(warn(), None, Err("no folder".to_owned())),
+            "broken",
+            Some("no folder"),
+        ),
+        (
+            host(
+                HostSandboxMode::Refuse("host route acme/api".to_owned()),
+                Some("asks"),
+                Ok(true),
+            ),
+            "broken",
+            Some("asks"),
+        ),
+    ] {
+        let reply = report_on(HOST_ROUTE, found);
+        let section = reply.host_runtime.unwrap();
+        assert_eq!((section.state.as_str(), section.fix.as_deref()), (state, fix));
+        assert_eq!((section.ok, reply.ready), (fix.is_none(), fix.is_none()));
+        assert_eq!(section.routes, ["acme/api"]);
+        assert!(!section.warning.is_empty());
+    }
+}
+
+/// `testSandboxSection`.
+#[test]
+fn a_sandboxed_task_needs_the_sandbox() {
+    let task = "tasks: [{name: a, run: ls, isolation: shared}]";
+    let with = |checks: Vec<Check>| IsolationFindings {
+        sandbox: Some(checks),
+        ..IsolationFindings::default()
+    };
+    let sandbox = report_on(task, with(vec![check("node", true)])).sandbox.unwrap();
+    assert_eq!((sandbox.ok, sandbox.required, sandbox.fix), (true, true, None));
+    let sandbox = report_on(task, with(vec![check("node", true), check("socat", false)]))
+        .sandbox
+        .unwrap();
+    assert_eq!((sandbox.ok, sandbox.required), (false, true));
+    assert!(sandbox.fix.unwrap().contains("socat"));
+    assert_eq!(sandbox.checks.last().unwrap().detail, "the detail");
+    // No command helps against this one.
+    let sandbox = report_on(task, with(vec![check("user", false)])).sandbox.unwrap();
+    assert_eq!((sandbox.ok, sandbox.fix), (false, None));
+
+    // A host route only hears what it would mean.
+    let found = IsolationFindings {
+        sandbox: Some(vec![check("node", false)]),
+        ..host(HostSandboxMode::Warn(vec!["acme/api".to_owned()]), None, Ok(true))
+    };
+    let reply = report_on(HOST_ROUTE, found);
+    let sandbox = reply.sandbox.unwrap();
+    assert_eq!(
+        (sandbox.required, sandbox.host_would_block.len(), reply.ready),
+        (false, 5, true)
+    );
+    let found = IsolationFindings {
+        sandbox: Some(vec![check("node", false)]),
+        ..host(HostSandboxMode::Unisolated, None, Ok(true))
+    };
+    assert_eq!(report_on(HOST_ROUTE, found).sandbox.unwrap().host_would_block, [""; 0]);
+}
+
+#[test]
+fn a_task_that_cannot_run_is_named() {
+    let found = IsolationFindings {
+        blocked: vec![("a".to_owned(), "no Docker".to_owned())],
+        ..IsolationFindings::default()
+    };
+    let reply = report_on("", found);
+    let blocked = reply.blocked_tasks.first().unwrap();
+    assert_eq!((blocked.name.as_str(), blocked.problem.as_str()), ("a", "no Docker"));
+    assert!(!reply.ready);
+}
+
+/// `testSecuritySection`: advice alone is no reason not to be ready, a refused account is.
+#[test]
+fn what_strict_refuses_is_not_ready() {
+    let pair = |key: &str| (key.to_owned(), "why".to_owned());
+    let refused = |entries: &[&str], accounts: &[&str]| IsolationFindings {
+        refused: StrictRefusals {
+            entries: entries.iter().copied().map(pair).collect(),
+            accounts: accounts.iter().copied().map(pair).collect(),
+        },
+        ..IsolationFindings::default()
+    };
+    for (entries, accounts, is_ready) in [
+        (&["accounts.gitea on host"][..], &[][..], true),
+        (&["accounts.gitea"], &["gitea"], false),
+        (&["docker"], &[], false),
+    ] {
+        let reply = report_on("", refused(entries, accounts));
+        let security = reply.security.unwrap();
+        assert_eq!((security.ok, reply.ready), (is_ready, is_ready));
+        assert_eq!(security.refused_accounts, accounts);
+        assert_eq!(security.warnings, [format!("{}: why", entries.concat())]);
+    }
+}
+
+#[test]
+fn everything_that_weakens_the_isolation_is_named() {
+    let account = "{name: a, forge: gitea, scope: acme/api, instance: 'http://git.example.com', \
+                   allow_insecure_http: true, isolation: none}";
+    let more = "docker: {image: runner}\nisolation: none\nprojects: [{pattern: acme/api, isolation: shared}]\n\
+                runner_sandbox: true\nruntimes: {default: docker, tart: {enabled: false}, \
+                routes: [{pattern: acme/api, runtime: host, consent: true, isolation: none}]}";
+    let config = crate::doctor::tests::config_with(HostOs::Linux, account, more);
+    let mut exam = healthy();
+    exam.docker.versions = Some(DockerVersions {
+        desktop: None,
+        runc: Some("1.1.0".to_owned()),
+    });
+    let found = IsolationFindings {
+        has_plain_tokens: true,
+        ..IsolationFindings::default()
+    };
+    let found = security(&config, &found, &exam.docker);
+    assert!(found.ok);
+    assert_eq!(found.insecure_http_accounts, ["a"]);
+    let isolation = &found.isolation;
+    assert_eq!(isolation.fleet_mode.as_deref(), Some("none"));
+    assert!(isolation.runner_sandbox);
+    assert_eq!(isolation.unisolated, ["the fleet", "account a", "route acme/api"]);
+    assert_eq!(isolation.overrides.get("project acme/api").unwrap(), "shared");
+    let starts = [
+        "tokens are stored",
+        "account 'a' sends",
+        "isolation: none for the fleet",
+        "isolation: none for account a",
+    ];
+    let starts = starts
+        .into_iter()
+        .chain(["isolation: none for route", "runc 1.1.0 has known"]);
+    assert_eq!(found.warnings.len(), 6);
+    for (warning, start) in found.warnings.iter().zip(starts) {
+        assert!(warning.starts_with(start));
+    }
+}
+
+/// The task that `more` describes, on Linux.
+fn problem(os: HostOs, more: &str, sandbox: Option<&[Check]>, docker: Option<&RuntimeHealth>) -> String {
+    let config = config(&format!("tasks: [{{name: a, run: ls, {more}}}]"));
+    task_problem(config.tasks.first().unwrap(), os, sandbox, docker).unwrap_or_default()
+}
+
+#[test]
+fn a_task_runs_where_all_it_needs_is_there() {
+    let linux = |more, sandbox, docker| problem(HostOs::Linux, more, sandbox, docker);
+    let (good, bad) = ([check("node", true)], [check("node", true), check("socat", false)]);
+    let missing = RuntimeHealth::Missing {
+        tool: "docker".to_owned(),
+        fix: "install it".to_owned(),
+    };
+    let broken = RuntimeHealth::Broken("it does not answer".to_owned());
+    let (host, sandboxed, docker) = (
+        "isolation: none",
+        "isolation: shared",
+        "isolation: strict, runtime: docker",
+    );
+    for (found, expected) in [
+        (linux(host, None, Some(&broken)), ""),
+        (linux(sandboxed, Some(&good), Some(&broken)), ""),
+        (linux(sandboxed, None, None), ""),
+        (linux(sandboxed, Some(&bad), None), "socat: the detail"),
+        (linux("isolation: shared, profile: xcode", Some(&good), None), "Xcode"),
+        (linux(docker, None, None), ""),
+        (linux(docker, Some(&bad), Some(&RuntimeHealth::Ready)), ""),
+        (
+            linux(docker, None, Some(&missing)),
+            "docker is not installed: install it",
+        ),
+        (linux(docker, None, Some(&broken)), "it does not answer"),
+        (
+            linux("isolation: strict, runtime: tart", None, None),
+            "this Linux host has no Tart VMs",
+        ),
+        (problem(HostOs::Windows, host, None, None), "on Windows"),
+    ] {
+        assert!(found.contains(expected));
+        assert_eq!(found.is_empty(), expected.is_empty());
+    }
+}
+
+/// The loader refuses it too, but a task can come from a draft.
+#[test]
+fn a_container_cannot_hold_a_task_to_hosts() {
+    let mut task = config("tasks: [{name: a, run: ls, isolation: strict, runtime: docker}]")
+        .tasks
+        .remove(0);
+    task.network.push("example.com".to_owned());
+    let found = task_problem(&task, HostOs::Linux, None, None).unwrap();
+    assert!(found.contains("no host allow-list"));
+}

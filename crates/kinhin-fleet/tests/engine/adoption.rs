@@ -19,6 +19,7 @@ scenarios!(
     a_listing_that_fails_keeps_the_records,
     an_instance_that_is_gone_loses_its_record,
     an_instance_without_a_record_is_removed,
+    an_instance_without_a_record_may_have_been_built_with_no_isolation,
     a_job_outlives_the_loss_of_its_record,
     an_instance_of_a_removed_account_is_removed,
     an_instance_that_is_built_with_too_little_is_removed_once_idle,
@@ -208,6 +209,20 @@ async fn an_instance_without_a_record_is_removed(mode: Mode) {
     // A person gave the other one its name.
     assert_eq!(world.containers().await, ["kinhin-mine"]);
     world.engine.stop().await;
+}
+
+/// Nobody knows how it was built, so it only serves an account that asks for nothing better.
+async fn an_instance_without_a_record_may_have_been_built_with_no_isolation(mode: Mode) {
+    let world = Setup::new(mode).config("isolation: none").build();
+    world.docker().set_state(&old(), InstanceState::Running);
+    world.forge().set_runner(OLD, true, true);
+    world.engine.start().await.unwrap();
+    world.passes(2).await;
+    assert_eq!(world.names(), [OLD]);
+    assert_eq!(world.engine.status().records[0].isolation.as_deref(), Some("none"));
+    world.forge().finish_job(OLD, true);
+    world.until_so("it is gone", |status| status.records.is_empty()).await;
+    world.stop_clean().await;
 }
 
 /// Swift gives it to its first account, and removes it when that is another one's.

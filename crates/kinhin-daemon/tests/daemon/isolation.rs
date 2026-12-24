@@ -1,0 +1,119 @@
+//! What keeps jobs and tasks apart: the doctor's sections about it, and `isolation_status`.
+
+use std::path::PathBuf;
+
+use kinhin_core::host;
+use kinhin_core::paths::Platform;
+use kinhin_daemon::Client;
+use kinhin_domain::HostOs;
+use kinhin_schema::rpc::{DoctorReply, IsolationStatusReply, RpcMethod};
+
+use crate::world::{CONFIG, World, ask};
+
+const PRIVATE: &str = "accounts: [{name: near, forge: gitea, scope: acme/api, instance: 'https://10.0.0.7'}]\n";
+
+async fn doctor(client: &Client) -> DoctorReply {
+    ask(client, RpcMethod::Doctor).await
+}
+
+/// The reason that `task` is blocked for, or nothing.
+fn blocked(found: &DoctorReply, task: &str) -> String {
+    let mut tasks = found.blocked_tasks.iter();
+    let task = tasks.find(|blocked| blocked.name == task);
+    task.map(|blocked| blocked.problem.clone()).unwrap_or_default()
+}
+
+/// `CONFIG` with `tasks`, and a Docker that is installed.
+fn world_with(tasks: &str) -> World {
+    let world = World::new();
+    world.configure(&format!("{CONFIG}tasks: [{tasks}]\n"));
+    world.outside.programs.lock().unwrap().docker = Some(PathBuf::from("/usr/bin/docker"));
+    world
+}
+
+#[tokio::test]
+async fn the_doctor_names_every_task_that_cannot_run() {
+    let mut world = world_with(
+        "{name: box, run: ls, isolation: shared, runtime: docker}, \
+         {name: secret, run: ls, isolation: shared, runtime: docker, secrets: {TOKEN: {keychain: deploy}}}, \
+         {name: near, run: ls, isolation: shared}",
+    );
+    let daemon = world.start().await;
+    let found = doctor(&daemon.client).await;
+    assert_eq!(blocked(&found, "box"), "");
+    assert!(blocked(&found, "secret").contains("secrets not stored: TOKEN (deploy)"));
+    // Nothing of the sandbox is on the search path of this daemon.
+    assert!(blocked(&found, "near").contains("sandbox"));
+    assert!(!found.ready);
+    let sandbox = found.sandbox.unwrap();
+    assert!(sandbox.required && !sandbox.ok);
+
+    world.outside.programs.lock().unwrap().docker = None;
+    assert!(blocked(&doctor(&daemon.client).await, "box").contains("Docker is not installed"));
+    daemon.end().await.unwrap();
+
+    world
+        .environment
+        .push(("KINHIN_TOKEN_TASK_DEPLOY", "a-value".to_owned()));
+    let (workshop, _writer) = world.workshop();
+    world.outside.programs.lock().unwrap().docker = Some(PathBuf::from("/usr/bin/docker"));
+    assert_eq!(blocked(&workshop.doctor(false).await.unwrap(), "secret"), "");
+
+    world.platform = Platform::MacOs;
+    world.environment.clear();
+    let (workshop, _writer) = world.workshop();
+    let found = workshop.doctor(false).await.unwrap();
+    // A store that cannot be opened is not an empty one.
+    assert!(blocked(&found, "secret").contains("TOKEN (deploy): "));
+}
+
+#[tokio::test]
+async fn the_doctor_looks_at_the_runners_on_this_machine() {
+    let world = World::new();
+    let route = "routes: [{pattern: acme/api, runtime: host, consent: true}], tart: {enabled: false}";
+    world.configure(&CONFIG.replace("tart: {enabled: false}", route));
+    let daemon = world.start().await;
+    let found = doctor(&daemon.client).await;
+    assert_eq!(found.host_runtime.unwrap().state, "missing");
+    let sandbox = found.sandbox.unwrap();
+    assert_eq!((sandbox.required, sandbox.host_would_block.len()), (false, 5));
+    *world.outside.agent.lock().unwrap() = Ok(true);
+    assert!(doctor(&daemon.client).await.host_runtime.unwrap().ok);
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn an_account_that_strict_refuses_is_named() {
+    let world = World::new();
+    let rest = CONFIG.split_once('\n').unwrap().1;
+    world.configure(&format!(
+        "{PRIVATE}{}",
+        rest.replace("isolation: shared", "isolation: strict")
+    ));
+    let daemon = world.start().await;
+    let security = doctor(&daemon.client).await.security.unwrap();
+    assert!(!security.ok);
+    assert_eq!(security.refused_accounts, ["near"]);
+    let status: IsolationStatusReply = ask(&daemon.client, RpcMethod::IsolationStatus).await;
+    assert_eq!(status.refused_accounts, ["near"]);
+    daemon.end().await.unwrap();
+}
+
+/// It is about the machine, so it needs no config.
+#[tokio::test]
+async fn the_sandbox_is_described_without_a_config() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    let status: IsolationStatusReply = ask(&daemon.client, RpcMethod::IsolationStatus).await;
+    assert_eq!((status.refused_accounts, status.users), (Vec::new(), None));
+    assert!(status.engine.iter().any(|check| !check.ok));
+    let names: Vec<_> = status.profiles.iter().map(|profile| profile.name.as_str()).collect();
+    let (profiles, has_gvisor): (&[&str], _) = match host::OS {
+        HostOs::MacOs => (&["generic", "node", "xcode"], None),
+        HostOs::Linux => (&["generic", "node"], Some(true)),
+        HostOs::Windows => (&[], None),
+    };
+    assert_eq!((names.as_slice(), status.gvisor_installed), (profiles, has_gvisor));
+    assert_eq!(status.engine_install_command.is_some(), host::OS != HostOs::Windows);
+    daemon.end().await.unwrap();
+}

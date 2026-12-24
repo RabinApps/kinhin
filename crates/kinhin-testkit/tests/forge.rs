@@ -211,6 +211,8 @@ async fn running_jobs_and_reports_are_scripted() {
     assert_eq!(forge.runners_limited_to_one_job(), None);
     forge.mark_runners_not_limited_to_one_job();
     assert_eq!(forge.runners_limited_to_one_job(), Some(false));
+    forge.set_limited_to_one_job(Some(true));
+    assert_eq!(forge.runners_limited_to_one_job(), Some(true));
 
     let limit = ForgeRateLimit {
         remaining: 1,

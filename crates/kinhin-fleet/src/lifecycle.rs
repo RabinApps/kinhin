@@ -13,7 +13,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use kinhin_core::telemetry::Phase;
-use kinhin_domain::{Forge, InstanceId, Runtime, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, InstanceId, IsolationMode, Runtime, RuntimeId, VmPhase, VmRecord};
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
@@ -164,7 +164,18 @@ impl Worker {
 
     /// Whether the forge removes this instance's runner after one job.
     fn is_one_job(&self) -> bool {
-        self.forge.removes_one_job_runners() && is_strict(&self.record) && runtime_of(&self.record) != RuntimeId::Host
+        let is_strict = if runtime_of(&self.record) == RuntimeId::Host {
+            self.has_strict_account()
+        } else {
+            is_strict(&self.record)
+        };
+        self.forge.removes_one_job_runners() && is_strict
+    }
+
+    /// Whether the account of this instance is strict, whatever the instance is.
+    fn has_strict_account(&self) -> bool {
+        let settings = self.fleet.parts.settings.account(self.forge.account().as_str());
+        settings.is_some_and(|account| account.isolation == IsolationMode::Strict)
     }
 
     /// Moves the record on, unless someone removes the instance already. An instance that was busy and is not any more

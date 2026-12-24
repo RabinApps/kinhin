@@ -156,9 +156,14 @@ fn each_forge_has_its_own_agent() {
         account("two", "github"),
         account("lab", "gitlab"),
     );
+    let kite = "{name: kite, forge: buildkite, scope: acme/ci}";
     for (accounts, expected) in [
-        (format!("{hub}, {second}, {lab}"), vec![HostAgent::GitHub]),
-        (lab.clone(), vec![HostAgent::Gitea]),
+        (
+            format!("{hub}, {second}, {lab}"),
+            vec![HostAgent::GitHub, HostAgent::GitLab],
+        ),
+        (lab.clone(), vec![HostAgent::GitLab]),
+        (kite.to_owned(), vec![HostAgent::Gitea]),
         (
             format!("{hub}, {{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}}"),
             vec![HostAgent::Gitea, HostAgent::GitHub],

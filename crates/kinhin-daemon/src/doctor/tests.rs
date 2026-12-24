@@ -14,7 +14,7 @@ const ACCOUNT: &str = "{name: gitea, forge: gitea, scope: acme/api, instance: 'h
 const DOCKER: &str = "docker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 20, platform: linux/amd64}";
 const PREPARE: &str = "kinhin image prepare --docker --target runner";
 
-fn config_with(os: HostOs, accounts: &str, more: &str) -> Config {
+pub(crate) fn config_with(os: HostOs, accounts: &str, more: &str) -> Config {
     let facts = Facts {
         host: HostFacts {
             os,
@@ -36,7 +36,7 @@ fn config_with(os: HostOs, accounts: &str, more: &str) -> Config {
     load(&text, &facts).unwrap().config
 }
 
-fn config(more: &str) -> Config {
+pub(super) fn config(more: &str) -> Config {
     config_with(HostOs::Linux, ACCOUNT, &format!("{DOCKER}\nmax_runners: 10\n{more}"))
 }
 
@@ -51,7 +51,7 @@ fn tokens(state: TokenState) -> TokenFindings {
 }
 
 /// A machine on which nothing is in the way.
-fn healthy() -> Exam {
+pub(super) fn healthy() -> Exam {
     Exam {
         os: HostOs::Linux,
         host: HostResources {
@@ -70,6 +70,7 @@ fn healthy() -> Exam {
             versions: None,
             has_sandbox: None,
         },
+        isolation: IsolationFindings::default(),
         tokens: tokens(TokenState::Stored),
         token_checks: None,
     }
@@ -483,9 +484,15 @@ fn emulation_and_known_escapes_are_noted() {
         format!("image 'runner' found · {}", LinuxPlatform::EMULATION_NOTICE)
     );
     let docker = reply.docker.unwrap();
-    let note = docker.note.unwrap();
-    assert!(note.starts_with(LinuxPlatform::EMULATION_NOTICE), "{note}");
-    assert!(note.contains(" · runc 1.1.12 has known container escapes"), "{note}");
+    assert_eq!(docker.note.as_deref(), Some(LinuxPlatform::EMULATION_NOTICE));
+    let security = reply.security.unwrap();
+    assert!(
+        security.ok
+            && security
+                .warnings
+                .concat()
+                .starts_with("runc 1.1.12 has known container escapes")
+    );
     assert_eq!(docker.versions.unwrap().runc.as_deref(), Some("1.1.12"));
     assert_eq!(
         (docker.runtime_sandbox.as_deref(), docker.sandbox_found),

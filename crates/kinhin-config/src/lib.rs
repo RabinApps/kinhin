@@ -43,6 +43,7 @@ mod shown;
 mod storage;
 mod suggestion;
 mod tart_image;
+mod task_draft;
 mod task_hosts;
 mod tasks;
 mod telemetry;
@@ -64,7 +65,7 @@ pub use docker::{ContainerSandbox, Docker};
 pub use edit::{Edit, EditError, EntryList, LINUX_IMAGE, NewSize, Setting, Values, edit, resize};
 pub use error::ConfigError;
 pub use eta::Eta;
-pub use facts::{Facts, FileId, HostProbe};
+pub use facts::{Facts, FileId, HostProbe, expand_home};
 pub use fleet::Fleet;
 pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
 pub use image_updates::{ImageUpdateMode, ImageUpdates};
@@ -73,9 +74,11 @@ pub use machine::Machine;
 pub use placement::{Placement, Size};
 pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
 pub use projects::Project;
+pub use read_rules::ReadRules;
 pub use runtimes::{Route, Runtimes};
 pub use shown::{Document, RestoreError, Restored, Secrets, Shown};
 pub use storage::Storage;
+pub use task_draft::{ScheduleDraft, TaskDraft};
 pub use tasks::{
     MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,
 };

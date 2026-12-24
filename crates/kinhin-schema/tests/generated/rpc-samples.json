@@ -23,6 +23,26 @@
       "token": "text / \"quoted\" 🦀"
     }
   },
+  "AllowOwnUserSandboxRequest": {
+    "filled": {
+      "allowed": true
+    },
+    "future": {
+      "allowed": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "allowed": true
+    },
+    "minimal": {
+      "allowed": true
+    }
+  },
   "AttachedForge": {
     "filled": {
       "account": "text / \"quoted\" 🦀",
@@ -5183,6 +5203,12 @@
           }
         ]
       },
+      "blockedTasks": [
+        {
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ],
       "capacity": {
         "bindingConstraint": "text / \"quoted\" 🦀",
         "fits": true,
@@ -5232,10 +5258,58 @@
         "logicalCores": -3,
         "memoryGB": -3
       },
+      "hostRuntime": {
+        "fix": "text / \"quoted\" 🦀",
+        "ok": true,
+        "routes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "notChecked": [
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "sandbox": {
+        "checks": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "minimum": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "ok": true
+          }
+        ],
+        "fix": "text / \"quoted\" 🦀",
+        "hostWouldBlock": [
+          "text / \"quoted\" 🦀"
+        ],
+        "ok": true,
+        "required": true
+      },
+      "security": {
+        "insecureHTTPAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "isolation": {
+          "fleetMode": "text / \"quoted\" 🦀",
+          "overrides": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "runnerSandbox": true,
+          "unisolated": [
+            "text / \"quoted\" 🦀"
+          ],
+          "untrustedDefault": "text / \"quoted\" 🦀"
+        },
+        "ok": true,
+        "refusedAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "setupProblem": "config_missing",
       "tokenChecks": [
         {
@@ -5319,6 +5393,18 @@
           ]
         }
       },
+      "blockedTasks": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ],
       "capacity": {
         "bindingConstraint": "text / \"quoted\" 🦀",
         "fits": true,
@@ -5410,6 +5496,21 @@
         "logicalCores": -3,
         "memoryGB": -3
       },
+      "hostRuntime": {
+        "fix": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "routes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "keyFromTheFuture": {
         "nested": [
           1,
@@ -5420,6 +5521,69 @@
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "sandbox": {
+        "checks": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "minimum": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "ok": true
+          }
+        ],
+        "fix": "text / \"quoted\" 🦀",
+        "hostWouldBlock": [
+          "text / \"quoted\" 🦀"
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "required": true
+      },
+      "security": {
+        "insecureHTTPAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "isolation": {
+          "fleetMode": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "overrides": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "runnerSandbox": true,
+          "unisolated": [
+            "text / \"quoted\" 🦀"
+          ],
+          "untrustedDefault": "text / \"quoted\" 🦀"
+        },
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "refusedAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "setupProblem": "value-from-the-future",
       "tokenChecks": [
         {
@@ -5479,6 +5643,12 @@
           }
         ]
       },
+      "blockedTasks": [
+        {
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ],
       "capacity": {
         "bindingConstraint": "text / \"quoted\" 🦀",
         "fits": true,
@@ -5528,10 +5698,58 @@
         "logicalCores": -3,
         "memoryGB": -3
       },
+      "hostRuntime": {
+        "fix": "text / \"quoted\" 🦀",
+        "ok": true,
+        "routes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "notChecked": [
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "sandbox": {
+        "checks": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "minimum": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "ok": true
+          }
+        ],
+        "fix": "text / \"quoted\" 🦀",
+        "hostWouldBlock": [
+          "text / \"quoted\" 🦀"
+        ],
+        "ok": true,
+        "required": true
+      },
+      "security": {
+        "insecureHTTPAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "isolation": {
+          "fleetMode": "text / \"quoted\" 🦀",
+          "overrides": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "runnerSandbox": true,
+          "unisolated": [
+            "text / \"quoted\" 🦀"
+          ],
+          "untrustedDefault": "text / \"quoted\" 🦀"
+        },
+        "ok": true,
+        "refusedAccounts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "setupProblem": "value-from-the-future",
       "tokenChecks": [
         {
@@ -5549,6 +5767,7 @@
         "allGood": true,
         "forges": []
       },
+      "blockedTasks": [],
       "checks": [],
       "dockerAvailability": {
         "installed": true,
@@ -5857,6 +6076,30 @@
       "stored": true
     }
   },
+  "DoctorReplyBlockedTask": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    }
+  },
   "DoctorReplyCapacity": {
     "filled": {
       "bindingConstraint": "text / \"quoted\" 🦀",
@@ -6107,6 +6350,257 @@
       "freeDiskGB": -3,
       "logicalCores": -3,
       "memoryGB": -3
+    }
+  },
+  "DoctorReplyHostRuntime": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "ok": true,
+      "routes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "routes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "ok": true,
+      "routes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "ok": true,
+      "routes": [],
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplySandbox": {
+    "filled": {
+      "checks": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "hostWouldBlock": [
+        "text / \"quoted\" 🦀"
+      ],
+      "ok": true,
+      "required": true
+    },
+    "future": {
+      "checks": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "hostWouldBlock": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "required": true
+    },
+    "futureRead": {
+      "checks": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "hostWouldBlock": [
+        "text / \"quoted\" 🦀"
+      ],
+      "ok": true,
+      "required": true
+    },
+    "minimal": {
+      "checks": [],
+      "hostWouldBlock": [],
+      "ok": true,
+      "required": true
+    }
+  },
+  "DoctorReplySecurity": {
+    "filled": {
+      "insecureHTTPAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "isolation": {
+        "fleetMode": "text / \"quoted\" 🦀",
+        "overrides": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "runnerSandbox": true,
+        "unisolated": [
+          "text / \"quoted\" 🦀"
+        ],
+        "untrustedDefault": "text / \"quoted\" 🦀"
+      },
+      "ok": true,
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "insecureHTTPAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "isolation": {
+        "fleetMode": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "overrides": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "runnerSandbox": true,
+        "unisolated": [
+          "text / \"quoted\" 🦀"
+        ],
+        "untrustedDefault": "text / \"quoted\" 🦀"
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "insecureHTTPAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "isolation": {
+        "fleetMode": "text / \"quoted\" 🦀",
+        "overrides": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "runnerSandbox": true,
+        "unisolated": [
+          "text / \"quoted\" 🦀"
+        ],
+        "untrustedDefault": "text / \"quoted\" 🦀"
+      },
+      "ok": true,
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "insecureHTTPAccounts": [],
+      "isolation": {
+        "overrides": {},
+        "runnerSandbox": true,
+        "unisolated": [],
+        "untrustedDefault": "text / \"quoted\" 🦀"
+      },
+      "ok": true,
+      "refusedAccounts": [],
+      "warnings": []
+    }
+  },
+  "DoctorReplySecurityIsolation": {
+    "filled": {
+      "fleetMode": "text / \"quoted\" 🦀",
+      "overrides": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "runnerSandbox": true,
+      "unisolated": [
+        "text / \"quoted\" 🦀"
+      ],
+      "untrustedDefault": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fleetMode": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "overrides": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "runnerSandbox": true,
+      "unisolated": [
+        "text / \"quoted\" 🦀"
+      ],
+      "untrustedDefault": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fleetMode": "text / \"quoted\" 🦀",
+      "overrides": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "runnerSandbox": true,
+      "unisolated": [
+        "text / \"quoted\" 🦀"
+      ],
+      "untrustedDefault": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "overrides": {},
+      "runnerSandbox": true,
+      "unisolated": [],
+      "untrustedDefault": "text / \"quoted\" 🦀"
     }
   },
   "DoctorReplyTokenCheck": {
@@ -6970,6 +7464,7 @@
       "repositories": [
         "text / \"quoted\" 🦀"
       ],
+      "strictRefusal": "text / \"quoted\" 🦀",
       "visible": -3
     },
     "future": {
@@ -6993,6 +7488,7 @@
       "repositories": [
         "text / \"quoted\" 🦀"
       ],
+      "strictRefusal": "text / \"quoted\" 🦀",
       "visible": -3
     },
     "futureRead": {
@@ -7004,6 +7500,7 @@
       "repositories": [
         "text / \"quoted\" 🦀"
       ],
+      "strictRefusal": "text / \"quoted\" 🦀",
       "visible": -3
     },
     "minimal": {}
@@ -7499,6 +7996,385 @@
       "needsHomebrew": true,
       "needsTerminal": true,
       "title": "text / \"quoted\" 🦀"
+    }
+  },
+  "IsolationEngineCheck": {
+    "filled": {
+      "detail": "text / \"quoted\" 🦀",
+      "minimum": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "future": {
+      "detail": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "minimum": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "futureRead": {
+      "detail": "text / \"quoted\" 🦀",
+      "minimum": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "minimal": {
+      "detail": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true
+    }
+  },
+  "IsolationProfile": {
+    "filled": {
+      "hosts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "name": "text / \"quoted\" 🦀",
+      "opensSharedTemp": true,
+      "unreadable": [
+        "text / \"quoted\" 🦀"
+      ],
+      "writable": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "hosts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "opensSharedTemp": true,
+      "unreadable": [
+        "text / \"quoted\" 🦀"
+      ],
+      "writable": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "hosts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "name": "text / \"quoted\" 🦀",
+      "opensSharedTemp": true,
+      "unreadable": [
+        "text / \"quoted\" 🦀"
+      ],
+      "writable": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "hosts": [],
+      "name": "text / \"quoted\" 🦀",
+      "opensSharedTemp": true,
+      "unreadable": [],
+      "writable": []
+    }
+  },
+  "IsolationStatusReply": {
+    "filled": {
+      "engine": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "engineInstallCommand": "text / \"quoted\" 🦀",
+      "gvisorInstalled": true,
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [
+            "text / \"quoted\" 🦀"
+          ],
+          "name": "text / \"quoted\" 🦀",
+          "opensSharedTemp": true,
+          "unreadable": [
+            "text / \"quoted\" 🦀"
+          ],
+          "writable": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "future": {
+      "engine": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "engineInstallCommand": "text / \"quoted\" 🦀",
+      "gvisorInstalled": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [
+            "text / \"quoted\" 🦀"
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "opensSharedTemp": true,
+          "unreadable": [
+            "text / \"quoted\" 🦀"
+          ],
+          "writable": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "futureRead": {
+      "engine": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "minimum": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ],
+      "engineInstallCommand": "text / \"quoted\" 🦀",
+      "gvisorInstalled": true,
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [
+            "text / \"quoted\" 🦀"
+          ],
+          "name": "text / \"quoted\" 🦀",
+          "opensSharedTemp": true,
+          "unreadable": [
+            "text / \"quoted\" 🦀"
+          ],
+          "writable": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "refusedAccounts": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "minimal": {
+      "engine": [],
+      "ownUserAllowed": true,
+      "profiles": [],
+      "refusedAccounts": []
+    }
+  },
+  "IsolationUser": {
+    "filled": {
+      "busy": true,
+      "name": "text / \"quoted\" 🦀",
+      "uid": -3
+    },
+    "future": {
+      "busy": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "uid": -3
+    },
+    "futureRead": {
+      "busy": true,
+      "name": "text / \"quoted\" 🦀",
+      "uid": -3
+    },
+    "minimal": {
+      "busy": true,
+      "name": "text / \"quoted\" 🦀",
+      "uid": -3
+    }
+  },
+  "IsolationUsers": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "installed": true,
+      "ok": true,
+      "perTaskUsers": true,
+      "problems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "toolProblems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": [
+        {
+          "busy": true,
+          "name": "text / \"quoted\" 🦀",
+          "uid": -3
+        }
+      ]
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "installed": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "perTaskUsers": true,
+      "problems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "toolProblems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": [
+        {
+          "busy": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "uid": -3
+        }
+      ]
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "installed": true,
+      "ok": true,
+      "perTaskUsers": true,
+      "problems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "toolProblems": [
+        "text / \"quoted\" 🦀"
+      ],
+      "users": [
+        {
+          "busy": true,
+          "name": "text / \"quoted\" 🦀",
+          "uid": -3
+        }
+      ]
+    },
+    "minimal": {
+      "installed": true,
+      "ok": true,
+      "problems": [],
+      "toolProblems": [],
+      "users": []
     }
   },
   "LogEntries": {
@@ -9953,6 +10829,220 @@
       "name": "text / \"quoted\" 🦀"
     }
   },
+  "TaskPreviewReply": {
+    "filled": {
+      "nextRuns": [
+        "2026-12-20T16:41:32Z"
+      ],
+      "placeProblem": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "secretsProblem": "text / \"quoted\" 🦀",
+      "storedSecrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "nextRuns": [
+        "2026-12-20T16:41:32Z"
+      ],
+      "placeProblem": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "secretsProblem": "text / \"quoted\" 🦀",
+      "storedSecrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "nextRuns": [
+        "2026-12-20T16:41:32Z"
+      ],
+      "placeProblem": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "secretsProblem": "text / \"quoted\" 🦀",
+      "storedSecrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "nextRuns": [],
+      "storedSecrets": []
+    }
+  },
+  "TaskPreviewRequest": {
+    "filled": {
+      "replaces": "text / \"quoted\" 🦀",
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "replaces": "text / \"quoted\" 🦀",
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "futureRead": {
+      "replaces": "text / \"quoted\" 🦀",
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "minimal": {
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {},
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "secrets": {},
+        "timeoutSeconds": -3
+      }
+    }
+  },
   "TaskRunIDRequest": {
     "filled": {
       "id": "text / \"quoted\" 🦀"
@@ -10150,6 +11240,223 @@
     "future": "value-from-the-future",
     "futureRead": "value-from-the-future",
     "minimal": "schedule"
+  },
+  "TaskSaveRequest": {
+    "filled": {
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "futureRead": {
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "minimal": {
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {},
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "secrets": {},
+        "timeoutSeconds": -3
+      }
+    }
+  },
+  "TaskSecretValue": {
+    "filled": {
+      "item": "text / \"quoted\" 🦀",
+      "secret": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "item": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "secret": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "item": "text / \"quoted\" 🦀",
+      "secret": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "item": "text / \"quoted\" 🦀",
+      "secret": "text / \"quoted\" 🦀"
+    }
   },
   "TelemetryStatus": {
     "filled": {

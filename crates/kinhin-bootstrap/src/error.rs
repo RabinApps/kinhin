@@ -80,8 +80,8 @@ mod tests {
                 "registering a GitHub runner in a Linux container is not ported to the Rust engine yet",
             ),
             (
-                not_ported(ForgeId::GitLab, RegistrationGuest::Host),
-                "registering a GitLab runner on the host itself is not ported to the Rust engine yet",
+                not_ported(ForgeId::Buildkite, RegistrationGuest::Host),
+                "registering a Buildkite runner on the host itself is not ported to the Rust engine yet",
             ),
             (
                 BootstrapError::InvalidVersion("3".to_owned()),

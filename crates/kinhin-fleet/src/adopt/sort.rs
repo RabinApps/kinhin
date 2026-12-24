@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use kinhin_domain::{InstanceId, InstanceNaming, RuntimeId, Timestamp, VmPhase, VmRecord};
+use kinhin_domain::{InstanceId, InstanceNaming, RuntimeId, VmPhase, VmRecord};
 
 use crate::isolation::runtime_of;
 
@@ -20,7 +20,13 @@ pub(super) type Listed = BTreeMap<RuntimeId, Vec<InstanceId>>;
 
 /// Sorts `records` by the instances that exist. A runtime that is not in `listed` could not say which it has: that is
 /// no proof that one is gone.
-pub(super) fn sort(records: Vec<VmRecord>, listed: &Listed, naming: &InstanceNaming, now: Timestamp) -> Sorted {
+/// `unclaimed` makes the record of an instance that has lost its own.
+pub(super) fn sort(
+    records: Vec<VmRecord>,
+    listed: &Listed,
+    naming: &InstanceNaming,
+    unclaimed: impl Fn(&InstanceId, RuntimeId) -> VmRecord,
+) -> Sorted {
     let mut sorted = Sorted::default();
     for record in records {
         let Ok(id) = naming.existing_instance_id(&record.id) else {
@@ -51,17 +57,10 @@ pub(super) fn sort(records: Vec<VmRecord>, listed: &Listed, naming: &InstanceNam
         sorted
             .notes
             .push(format!("no record of {id}; asking every forge whether it runs a job"));
-        let record = unclaimed(id, runtime, now);
+        let record = unclaimed(id, runtime);
         sorted.kept.push((id.clone(), record));
     }
     sorted
-}
-
-/// A record for an instance that has lost its own: which account it is for, and how it was built, is not known.
-pub(crate) fn unclaimed(id: &InstanceId, runtime: RuntimeId, now: Timestamp) -> VmRecord {
-    let mut record = VmRecord::new(id.as_str(), VmPhase::Registering, now);
-    record.set_runtime_id(Some(runtime));
-    record
 }
 
 /// An instance that exists is past `cloning`, and one that was `warm` has to show that it still boots. A record without a
@@ -76,6 +75,8 @@ fn updated(mut record: VmRecord, runtime: RuntimeId) -> VmRecord {
 
 #[cfg(test)]
 mod tests {
+    use kinhin_domain::Timestamp;
+
     use super::*;
 
     const KNOWN: &str = "kinhin-1797000000-a1b2c3d4";
@@ -92,6 +93,12 @@ mod tests {
 
     fn id(name: &str) -> InstanceId {
         InstanceNaming::default().existing_instance_id(name).unwrap()
+    }
+
+    fn unclaimed(id: &InstanceId, runtime: RuntimeId) -> VmRecord {
+        let mut record = VmRecord::new(id.as_str(), VmPhase::Registering, now());
+        record.set_runtime_id(Some(runtime));
+        record
     }
 
     fn docker(ids: &[InstanceId]) -> Listed {
@@ -125,7 +132,7 @@ mod tests {
                 vec![record(KNOWN, before)],
                 &docker(&[id(KNOWN)]),
                 &InstanceNaming::default(),
-                now(),
+                unclaimed,
             );
             assert_eq!(phases(&sorted), [(KNOWN, after)], "{before:?}");
         }
@@ -139,11 +146,11 @@ mod tests {
         foreign.set_runtime_id(Some(RuntimeId::Tart));
         let records = vec![record(KNOWN, VmPhase::Busy), old, foreign];
 
-        let sorted = sort(records.clone(), &docker(&[]), &InstanceNaming::default(), now());
+        let sorted = sort(records.clone(), &docker(&[]), &InstanceNaming::default(), unclaimed);
         assert_eq!(phases(&sorted), []);
         assert_eq!(sorted.notes.len(), 3);
 
-        let sorted = sort(records, &Listed::new(), &InstanceNaming::default(), now());
+        let sorted = sort(records, &Listed::new(), &InstanceNaming::default(), unclaimed);
         assert_eq!(
             phases(&sorted),
             [(KNOWN, VmPhase::Busy), ("kinhin-old", VmPhase::Ready)]
@@ -161,7 +168,7 @@ mod tests {
         const LOST: &str = "kinhin-1797000001-00000000";
         let listed = [id(KNOWN), id("kinhin-mine"), id(LOST)];
         let records = vec![record(KNOWN, VmPhase::Ready), record("../etc", VmPhase::Ready)];
-        let sorted = sort(records, &docker(&listed), &InstanceNaming::default(), now());
+        let sorted = sort(records, &docker(&listed), &InstanceNaming::default(), unclaimed);
         assert_eq!(phases(&sorted), [(KNOWN, VmPhase::Ready), (LOST, VmPhase::Registering)]);
         assert_eq!(sorted.kept[1].1.platform, None);
         assert_eq!(
@@ -181,7 +188,7 @@ mod tests {
         let mut host = record(KNOWN, VmPhase::Busy);
         host.set_runtime_id(Some(RuntimeId::Host));
         let runtimes = |listed: Listed| {
-            let sorted = sort(vec![host.clone()], &listed, &InstanceNaming::default(), now());
+            let sorted = sort(vec![host.clone()], &listed, &InstanceNaming::default(), unclaimed);
             let kept = sorted.kept.iter();
             kept.map(|(id, record)| (id.to_string(), record.runtime_id()))
                 .collect::<Vec<_>>()

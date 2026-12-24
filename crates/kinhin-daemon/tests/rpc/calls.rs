@@ -1,12 +1,13 @@
 //! How requests become calls, and what this crate answers itself: `RPCDaemonDispatchTests`, `DaemonDispatchTests` and the
 //! hints of `Tests/Contract`.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use kinhin_config::{Edit, EntryList, Setting};
+use kinhin_config::{Edit, EntryList, ScheduleDraft, Setting, TaskDraft, TaskSecret};
 use kinhin_core::clock::{Clock, SystemClock};
-use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, ProbeTarget, Refusal, TokenOwner};
+use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, ProbeTarget, Refusal, TaskChange, TokenOwner};
 use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
@@ -72,6 +73,7 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
         (RpcMethod::EtaStatus, Call::EtaStatus),
         (RpcMethod::HostInfo, Call::HostInfo),
+        (RpcMethod::IsolationStatus, Call::IsolationStatus),
         (RpcMethod::SetupStatus, Call::SetupStatus),
         (RpcMethod::RuntimesStatus, Call::RuntimesStatus),
         (RpcMethod::CredentialStatus, Call::CredentialStatus),
@@ -89,6 +91,11 @@ fn config_text() -> (RpcMethod, Option<Value>, Call) {
     };
     let asked = json!({"revision": "1", "text": "accounts: []"});
     (RpcMethod::ConfigEdit, Some(asked), call)
+}
+
+fn own_user() -> (RpcMethod, Option<Value>, Call) {
+    let call = Call::AllowOwnUserSandbox { is_allowed: true };
+    (RpcMethod::AllowOwnUserSandbox, Some(json!({"allowed": true})), call)
 }
 
 /// The ones about tokens.
@@ -145,7 +152,7 @@ fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
 }
 
 /// The ones about tasks and their runs.
-fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 5] {
+fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 7] {
     let named = Some(json!({"id": "vm"}));
     let nightly = Some(json!({"name": "nightly"}));
     [
@@ -158,6 +165,16 @@ fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 5] {
         ),
         (RpcMethod::TaskRun, nightly, Call::TaskRun { name: id("nightly") }),
         (
+            RpcMethod::TaskSave,
+            Some(json!({"task": typed(), "replaces": "old", "secretValues": [{"item": "api", "secret": "s"}]})),
+            Call::TaskSave(change(vec![(id("api"), token("s"))])),
+        ),
+        (
+            RpcMethod::TaskPreview,
+            Some(json!({"task": typed(), "replaces": "old"})),
+            Call::TaskPreview(change(Vec::new())),
+        ),
+        (
             RpcMethod::TaskSetEnabled,
             Some(json!({"name": "nightly", "enabled": false})),
             Call::TaskSetEnabled {
@@ -166,6 +183,53 @@ fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 5] {
             },
         ),
     ]
+}
+
+/// A task as a client sends one.
+fn typed() -> Value {
+    json!({
+        "name": "nightly", "run": "make", "schedule": {"cron": "0 3 * * *", "timeZone": "UTC"}, "isolation": "strict",
+        "profile": "generic", "concurrency": "queue", "missed": "skip", "timeoutSeconds": 60, "retries": 1,
+        "env": {"A": "b"}, "secrets": {"KEY": {"item": "api", "env": true}}, "network": ["example.com"],
+        "artifacts": ["out"], "allowRead": ["/data"], "inspectTLS": true, "notify": false, "masked": false
+    })
+}
+
+/// What the engine gets for it.
+fn change(secret_values: Vec<(String, SecretText)>) -> Box<TaskChange> {
+    let schedule = ScheduleDraft {
+        cron: Some(id("0 3 * * *")),
+        time_zone: Some(id("UTC")),
+        every: None,
+    };
+    let secret = TaskSecret {
+        keychain: id("api"),
+        in_environment: true,
+    };
+    let task = TaskDraft {
+        name: id("nightly"),
+        run: id("make"),
+        schedule: Some(schedule),
+        isolation: Some(id("strict")),
+        profile: Some(id("generic")),
+        timeout: Some(60),
+        retries: Some(1),
+        concurrency: Some(id("queue")),
+        missed: Some(id("skip")),
+        env: BTreeMap::from([(id("A"), id("b"))]),
+        secrets: BTreeMap::from([(id("KEY"), secret)]),
+        network: vec![id("example.com")],
+        artifacts: vec![id("out")],
+        allow_read: vec![id("/data")],
+        inspect_tls: true,
+        notify: Some(false),
+        ..TaskDraft::default()
+    };
+    Box::new(TaskChange {
+        task,
+        replaces: Some(id("old")),
+        secret_values,
+    })
 }
 
 /// The methods that take parameters, with some and the call that the engine gets.
@@ -277,6 +341,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     let daemon = Daemon::start();
     let mut cases = calls_with_parameters();
     cases.extend(calls_about_tokens());
+    cases.push(own_user());
     cases.extend(calls_about_tasks());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
@@ -325,6 +390,14 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
             RpcMethod::TaskSetEnabled,
             r#"expected {"name": "...", "enabled": true}"#,
         ),
+        (
+            RpcMethod::TaskSave,
+            r#"expected {"task": {"name": "...", "run": "...", ...}}"#,
+        ),
+        (
+            RpcMethod::TaskPreview,
+            r#"expected {"task": {"name": "...", "run": "...", ...}}"#,
+        ),
     ] {
         for payload in [Some(json!({"wrong": 1})), None] {
             let response = daemon.call(method.clone(), payload).await.unwrap();
@@ -334,7 +407,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        19,
+        21,
         "one line per wrong payload, none for a missing one"
     );
 }

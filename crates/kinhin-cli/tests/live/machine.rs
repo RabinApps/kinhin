@@ -160,5 +160,38 @@ async fn isolation_on_the_machine_is_refused() {
     assert_eq!(job.runner, Job::default().runner);
     assert_eq!((host.folders(), host.containers()), (Vec::new(), Vec::new()));
     assert!(host.status().await.records.is_empty());
-    host.finish(daemon).await;
+    host.finish_without_runners(daemon).await;
+}
+
+/// Its job can read the credential of its runner, so the server has to limit that to one job.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_strict_account_gets_a_runner_for_one_job_or_none() {
+    let Some(host) = on_machine("onejob").await else {
+        return;
+    };
+    host.configure_strict_machine("reads");
+    let folder = host.support().join("host-instances");
+    // Not `grep -r`, which would wait at the pipes in the folder.
+    let script = format!(
+        "find {} -name .runner -exec cat {{}} + | grep '\"ephemeral\": true'",
+        folder.display()
+    );
+    commit(&host, "reads", &script);
+    let daemon = host.daemon().await;
+    host.repository.dispatch("reads");
+    if host.repository.holds_runners_to_one_job() {
+        host.until_ended("reads", "success").await;
+        host.until_empty().await;
+        host.finish(daemon).await;
+        return;
+    }
+    let is_said = async || host.alerts().await.contains("isolation: strict refuses accounts.live;");
+    host.until("an alert says that strict refuses the server", is_said)
+        .await;
+    // Longer than it takes to look for jobs once.
+    sleep(Duration::from_secs(12)).await;
+    assert_eq!((host.folders(), host.containers()), (Vec::new(), Vec::new()));
+    assert_eq!(host.repository.job("reads"), Job::default());
+    host.finish_without_runners(daemon).await;
 }

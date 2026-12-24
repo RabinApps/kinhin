@@ -85,15 +85,22 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 The code is in `crates/kinhin-features/src/tasks`, and what it needs of the daemon in `crates/kinhin-daemon/src/tasks`. The files in `state/tasks` are those of Swift, so either engine goes on with
 what the other left.
 
+The daemon saves and previews tasks (`task_save`, `task_preview`), see [rpc-protocol.md](../../rpc-protocol.md#saving-a-task).
+Missing are the templates, the analyzer of a file or folder, the check of a runner's tools, and all of `kinhin task` but its
+secrets. The analyzer needs a port of `ProjectToolchainDetector` first.
+
 **Not ported.** A task that asks for one of these is recorded as failed with the name of what is missing. It never runs with less protection:
 
-- Tart VMs, Apple containers, the sandbox and the sandbox user;
+- Tart VMs, Apple containers, the sandbox on a Mac and the sandbox user;
 - on Windows, `isolation: none`, and `isolation: strict` with Docker.
 
 **What differs from Swift:**
 
 - What will run is written down before it starts. A daemon that is killed in between does not start it twice.
 - When the clock is set back by a lot, the next run is worked out anew. In Swift it stays where it was, perhaps years ahead.
+- Before a sandboxed task starts, a script looks from the inside whether its sandbox holds: namespaces, privileges, the
+  filter for system calls, and closed files. If not, nothing of the task runs, and its secrets are not written.
+- After a crash the whole folder of a sandboxed run goes, not only its secrets: its script can hold some too.
 - A command that reads its standard input finds it empty. In Swift it swallows the rest of the script.
 - Processes that left the group of the script are stopped too, after a cancel or a timeout.
 - The time that the machine sleeps counts towards the timeout.

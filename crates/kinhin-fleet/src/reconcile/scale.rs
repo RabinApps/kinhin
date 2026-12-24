@@ -44,10 +44,8 @@ impl Fleet {
     pub(super) fn plan_input(&self, demand: &Demand) -> Input {
         let settings = &self.parts.settings;
         let docker = RuntimeId::Docker;
-        let is_served = |account: &String| {
-            let account = settings.account(account);
-            account.is_some_and(|account| account.refusal.is_none())
-        };
+        let refusals = self.refusals();
+        let is_served = |account: &String| settings.account(account).is_some() && !refusals.refuse_all_of(account);
         let now = self.now.get();
         let mut input = Input::new(now, docker);
         input.records = self.store.all();
@@ -76,7 +74,9 @@ impl Fleet {
             let dates = jobs.iter().map(|(runtime, (_, dates))| (*runtime, dates.clone()));
             input.queue_dates.insert(account.clone(), dates.collect());
         }
-        if !settings.serves_any() {
+        input.refused = refusals.pairs();
+        // The floors are of runners in Docker.
+        if refusals.refuse_everyone(docker) {
             input.bounds.min_runners = 0;
             input.min_idle.clear();
         }
@@ -94,8 +94,11 @@ impl Fleet {
             );
             self.info("engine", &text);
         }
+        let refusals = self.refusals();
         let account = |slot: &Slot| {
             let settings = self.parts.settings.account(&slot.account);
+            // Where no account may start, the plan names one all the same.
+            let settings = settings.filter(|_| !refusals.refuse(&slot.account, slot.runtime));
             settings.zip(self.forge(&slot.account))
         };
         for ((settings, forge), slot) in slots.iter().filter_map(|slot| account(slot).zip(Some(slot))) {

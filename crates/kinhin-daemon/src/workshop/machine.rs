@@ -157,6 +157,10 @@ impl Outside for ThisMachine {
         }
     }
 
+    fn has_gvisor(&self) -> bool {
+        self.tool(ContainerSandbox::GVisor.runtime_name(), None).is_some()
+    }
+
     async fn has_host_agents(&self, agents: &[HostAgent]) -> Result<bool, String> {
         let installed = self.installer(agents).is_installed().await;
         installed.map_err(|error| error.to_string())

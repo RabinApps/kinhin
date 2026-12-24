@@ -154,6 +154,10 @@ impl Outside for TestOutside {
         self.repositories.lock().unwrap().clone()
     }
 
+    fn has_gvisor(&self) -> bool {
+        true
+    }
+
     async fn has_host_agents(&self, _agents: &[HostAgent]) -> Result<bool, String> {
         self.agent.lock().unwrap().clone()
     }

@@ -1,0 +1,90 @@
+//! `task`, so far only its secrets. `TaskCommand.swift`. None of it needs a daemon: each run reads its secrets anew.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kinhin_config::Config;
+use kinhin_daemon::Refusal;
+use kinhin_schema::SecretText;
+
+use super::secret::{Prompt, cancelled};
+use crate::arguments::{SecretsCommand, TaskCommand};
+use crate::failure::{Failure, NEEDS_ATTENTION};
+use crate::output::Output;
+use crate::process::Machine;
+
+pub(super) async fn run(machine: Machine, command: TaskCommand, output: &mut Output) -> Result<u8, Failure> {
+    let command = match command {
+        TaskCommand::SetSecret { item, token_stdin } => return set(machine, &item, token_stdin, output).await,
+        TaskCommand::Secrets { command } => command,
+    };
+    match command {
+        SecretsCommand::List => {
+            let (workshop, _) = machine.workshop()?;
+            for line in listed(&workshop.config()?) {
+                output.print(&line);
+            }
+            Ok(0)
+        }
+        SecretsCommand::Check { item } => {
+            let (workshop, _) = machine.workshop()?;
+            let is_stored = workshop.has_task_secret(&item).await.map_err(failed)?;
+            let state = if is_stored { "stored" } else { "missing" };
+            output.print(&format!("secret '{item}': {state}"));
+            Ok(if is_stored { 0 } else { NEEDS_ATTENTION })
+        }
+        SecretsCommand::Rotate { item, token_stdin } => set(machine, &item, token_stdin, output).await,
+        SecretsCommand::Delete { item } => {
+            let (workshop, _) = machine.workshop()?;
+            workshop.delete_task_secret(&item).await.map_err(failed)?;
+            output.print(&format!("secret '{item}' deleted"));
+            Ok(0)
+        }
+    }
+}
+
+async fn set(mut machine: Machine, item: &str, is_piped: bool, output: &mut Output) -> Result<u8, Failure> {
+    let mut prompt = Prompt::new(&mut machine)?;
+    let question = format!("Value for '{item}' (input hidden), then press Enter:");
+    let value = if is_piped {
+        prompt.piped().await
+    } else {
+        prompt.typed(&question, output).await?
+    };
+    let value = value.map(|value| value.trim().to_owned());
+    let (workshop, _) = machine.workshop()?;
+    // It only refuses what is empty.
+    let confirmed = prompt.confirmed(value, &workshop, output).await;
+    let Some(value) = confirmed.map_err(|_| Failure::new("no value entered", NEEDS_ATTENTION))? else {
+        return Ok(cancelled(output));
+    };
+    let place = workshop
+        .set_task_secret(item, &SecretText::new(value))
+        .await
+        .map_err(failed)?;
+    output.print(&format!(
+        "secret '{item}' stored in {place}; reference it from a task's secrets:"
+    ));
+    Ok(0)
+}
+
+fn failed(why: Refusal) -> Failure {
+    Failure::new(why.into_reason(), NEEDS_ATTENTION)
+}
+
+/// Every item with the tasks that use it.
+fn listed(config: &Config) -> Vec<String> {
+    let mut items: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for task in &config.tasks {
+        for secret in task.secrets.values() {
+            items.entry(&secret.keychain).or_default().insert(&task.name);
+        }
+    }
+    if items.is_empty() {
+        return vec!["no secrets referenced by any task".to_owned()];
+    }
+    let lines = items.into_iter().map(|(item, tasks)| {
+        let tasks: Vec<_> = tasks.into_iter().collect();
+        format!("{item}\t{}", tasks.join(", "))
+    });
+    ["item\ttasks".to_owned()].into_iter().chain(lines).collect()
+}

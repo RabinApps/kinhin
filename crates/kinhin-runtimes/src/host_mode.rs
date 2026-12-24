@@ -9,6 +9,7 @@ mod folder;
 mod installer;
 mod output;
 mod processes;
+mod removal;
 mod supervisor;
 
 pub use archive::ArchiveError;
@@ -24,7 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_bootstrap::{HostCommand, HostFile, HostRegistration, HostRunner};
+use kinhin_bootstrap::{HostCommand, HostFile, HostRefusal, HostRegistration, HostRunner};
 use kinhin_core::command::Command;
 use kinhin_core::host::OS;
 use kinhin_core::os::Os;
@@ -212,7 +213,9 @@ impl HostRuntime {
         let result = self.services.runner.run(&command, cancel).await;
         let remove = move |os: &dyn Os| token.map_or(Ok(()), |token| os.remove_file(&token));
         self.blocking("removing the registration token", remove).await?;
-        result.map_err(no_result)
+        result
+            .map(|result| refused(result, runner.refusal.as_ref()))
+            .map_err(no_result)
     }
 
     /// Where the program of `command` is, for the runner in `folder`.
@@ -222,6 +225,23 @@ impl HostRuntime {
             None => agent_folder(&self.settings.support, agent),
         };
         within(programs, &command.program)
+    }
+}
+
+/// `result`, or a failure when the agent said what must keep the runner from starting.
+fn refused(result: ShellResult, refusal: Option<&HostRefusal>) -> ShellResult {
+    let has_said = |refusal: &&HostRefusal| {
+        [&result.stdout, &result.stderr]
+            .iter()
+            .any(|text| text.contains(&refusal.said))
+    };
+    match refusal.filter(has_said) {
+        Some(refusal) if result.succeeded() => ShellResult {
+            exit_code: 1,
+            stdout: String::new(),
+            stderr: refusal.why.clone(),
+        },
+        _ => result,
     }
 }
 
@@ -243,7 +263,7 @@ fn within(mut folder: PathBuf, name: &str) -> PathBuf {
 }
 
 /// Every agent this runtime can use.
-const AGENTS: &[HostAgent] = &[HostAgent::Gitea, HostAgent::GitHub];
+const AGENTS: &[HostAgent] = &[HostAgent::Gitea, HostAgent::GitHub, HostAgent::GitLab];
 /// The result of a registration that had nothing to do.
 const DONE: ShellResult = ShellResult {
     exit_code: 0,
@@ -283,7 +303,7 @@ impl Runtime for HostRuntime {
         if let HostSandboxMode::Refuse(scope) = &self.settings.sandbox {
             return Err(Error::HostIsolation(scope.clone()).into());
         }
-        if let Some(warning) = self.settings.sandbox.warning() {
+        if let Some(warning) = self.settings.sandbox.warning(OS) {
             self.services.log.warn(id.as_str(), &warning);
         }
         self.require_agent(AGENTS).await?;
@@ -337,6 +357,7 @@ impl Runtime for HostRuntime {
                 program: self.program(agent, &runner.run, &folder),
                 arguments: runner.run.arguments.clone(),
                 environment: runner.run.environment.clone(),
+                removal: runner.removal.clone(),
                 folder,
             };
             let started = supervisor::request(&self.settings.supervisor, &order, self.settings.start_limit).await;
@@ -420,6 +441,7 @@ impl Runtime for HostRuntime {
         let agent = match registration.agent {
             HostAgent::Gitea => &[HostAgent::Gitea],
             HostAgent::GitHub => &[HostAgent::GitHub],
+            HostAgent::GitLab => &[HostAgent::GitLab],
         };
         self.require_agent(agent).await?;
         Ok(registration.to_text())

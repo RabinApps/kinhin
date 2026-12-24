@@ -4,6 +4,7 @@ use kinhin_domain::{InstanceNaming, RuntimeId, Timestamp};
 use kinhin_testkit::forge::FakeForge;
 
 use super::*;
+use crate::refusals::OneJob;
 use crate::settings::tests::{settings, settings_of};
 
 const ID: &str = "kinhin-1797000000-a1b2c3d4";
@@ -48,6 +49,7 @@ impl Case {
             account: self.record.platform.as_deref().unwrap(),
             names,
             settings: &self.settings,
+            refusals: &self.settings.refusals(|_| OneJob::Held),
             timings: &Timings::default(),
             forge: self.is_attached.then_some(&forge),
             listing: self.listing.as_ref(),

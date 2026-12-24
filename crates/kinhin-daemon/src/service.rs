@@ -4,16 +4,20 @@
 //! `status` says what is missing, and everything that may have changed that tries again (`reload_config`, a new token,
 //! `start`). That is setup mode.
 
+mod accounts;
 mod credentials;
 mod examine;
+mod isolation;
 mod probe;
 mod reload;
+mod task_edit;
 mod tools;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kinhin_core::host;
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, Redactor, Secret};
 use kinhin_features::alerts::Situation;
@@ -30,8 +34,16 @@ use crate::tasks::Tasks;
 use crate::workshop::{Built, Gap};
 use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
 
+pub use accounts::{AccountToken, TokenKey};
+pub use isolation::own_user_refusal;
+
 /// The methods of features that are not ported.
-const NOT_PORTED: &[RpcMethod] = &[RpcMethod::BenchStart, RpcMethod::BenchStatus, RpcMethod::BenchCancel];
+const NOT_PORTED: &[RpcMethod] = &[
+    RpcMethod::BenchStart,
+    RpcMethod::BenchStatus,
+    RpcMethod::BenchCancel,
+    RpcMethod::AllowOwnUserSandbox,
+];
 
 /// The daemon's engine, or why there is none.
 pub(crate) struct Service {
@@ -311,6 +323,8 @@ impl Handler for Service {
             Call::TaskRun { name } => self.tasks.run(&name).await?,
             Call::TaskCancel { id } => self.tasks.cancel(&id)?,
             Call::TaskSetEnabled { name, is_enabled } => self.tasks.set_enabled(name, is_enabled).await?,
+            Call::TaskSave(change) => return self.save_task(change).await,
+            Call::TaskPreview(change) => return self.preview_task(change).await,
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,
             Call::PipelineDetail { id } => return payload(self.engine()?.pipeline_detail(&id).await?.as_ref()),
             Call::PipelineLog(asked) => {
@@ -336,6 +350,8 @@ impl Handler for Service {
             Call::EtaClear => self.engine()?.eta_clear().await?,
             Call::EtaRebuild => return self.rebuild_eta().await,
             Call::HostInfo => return self.host_info().await,
+            Call::IsolationStatus => return self.isolation_status().await,
+            Call::AllowOwnUserSandbox { .. } => return Err(Refusal::new(own_user_refusal(host::OS))),
             Call::SetupStatus => return self.setup_status().await,
             Call::RuntimesStatus => return self.runtimes_status().await,
             Call::CredentialStatus => return self.credential_status().await,

@@ -5,20 +5,24 @@
 
 mod answers;
 mod config;
+mod edit;
 mod room;
 
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use kinhin_config::Docker;
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, Account};
-use kinhin_core::host;
 use kinhin_core::redact::LogRedactor;
+use kinhin_core::{executable, host};
 use kinhin_domain::{LinuxPlatform, Secret};
 use kinhin_features::alerts::Situation;
+use kinhin_features::sandbox::{Sandbox, SandboxPolicy};
 use kinhin_features::tasks::{
-    DockerExecutor, HostExecutor, PlacedExecutor, Scheduler, TaskRunner, TaskSecrets, TaskStore,
+    DockerExecutor, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets, TaskStore,
 };
 use kinhin_runtimes::InstanceLedger;
 use tokio::task::JoinHandle;
@@ -90,6 +94,36 @@ impl Tasks {
     }
 }
 
+/// The sandbox for tasks on this machine. Doctor and `isolation_status` ask the same one.
+pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
+    let environment = &workshop.credentials.environment;
+    let (os, path) = (Arc::clone(&workshop.os), environment.value("PATH").map(OsString::from));
+    let inherited = SandboxPolicy::ENVIRONMENT.into_iter().filter_map(|name| {
+        let value = environment.value(name)?;
+        Some((name.to_owned(), value.to_string_lossy().into_owned()))
+    });
+    Sandbox {
+        commands: workshop.outside.task_commands(),
+        os: Arc::clone(&workshop.os),
+        system: host::OS,
+        arch: host::ARCH,
+        locate: Arc::new(move |name| executable::find(&*os, name, None, path.as_deref(), &[])),
+        home: workshop.home.clone(),
+        support: workshop.paths.support().to_owned(),
+        work: work_folder(workshop),
+        sockets: PathBuf::from("/tmp"),
+        processes: PathBuf::from("/proc"),
+        environment: inherited.collect(),
+        redactor: Arc::clone(&workshop.redactor),
+        log: workshop.log.clone(),
+    }
+}
+
+/// The folder with one folder for each run on this machine.
+fn work_folder(workshop: &Workshop) -> PathBuf {
+    workshop.paths.state().join("tasks").join("work")
+}
+
 /// Runs tasks as `workshop` says.
 fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
     let Workshop {
@@ -121,7 +155,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
         commands,
         os: Arc::clone(os),
         system: host::OS,
-        work: folder.join("work"),
+        work: work_folder(workshop),
         home: workshop.home.clone(),
         log: log.clone(),
     };
@@ -129,6 +163,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
         executor: Arc::new(PlacedExecutor {
             os: host::OS,
             host: Arc::new(host),
+            sandbox: Arc::new(SandboxExecutor(sandbox(workshop))),
             docker: Arc::new(docker),
         }),
         secrets: Arc::new(StoredSecrets(workshop.credentials.clone())),
@@ -141,7 +176,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
 }
 
 /// `docker:` of a config that has none.
-fn usual_docker() -> Docker {
+pub(crate) fn usual_docker() -> Docker {
     Docker::new(IMAGE.to_owned(), LinuxPlatform::native(host::ARCH))
 }
 

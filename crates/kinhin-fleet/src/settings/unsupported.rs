@@ -9,8 +9,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo accounts, on the machine itself, and this \
-     config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, \
+     and this config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -44,7 +44,11 @@ fn in_use<const N: usize>(settings: [(bool, &str); N]) -> Vec<String> {
 fn forges(config: &Config) -> Vec<String> {
     let (accounts, uses_host) = (&config.accounts, config.uses_host());
     let problem = |account: &Account| match account.forge {
-        ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => None,
+        // Its runner's token is good for more jobs until the runner is removed, and a job on the machine itself can read
+        // it. In a container it is revoked before the job.
+        ForgeId::GitLab if config.required_isolation(account) == IsolationMode::Strict => uses_host
+            .then(|| "forge: gitlab, with a route to runtime: host, without isolation: shared or none".to_owned()),
+        ForgeId::GitHub | ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo => None,
         forge if uses_host => Some(format!("forge: {}, with a route to runtime: host", forge.as_str())),
         // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step.
         // This engine cannot do that yet.

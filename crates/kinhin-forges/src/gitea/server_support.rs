@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use super::GiteaServer;
 
-/// How long the lack of a feature is believed before the server is asked again.
+/// How long an answer is believed before the server is asked again: it can be upgraded, or replaced by an older one.
 const RECHECK_AFTER: Duration = Duration::from_mins(10);
 /// The same after the release could not be read, which is likely to pass.
 const RECHECK_UNREAD_AFTER: Duration = Duration::from_mins(1);
@@ -27,6 +27,8 @@ pub(super) struct OneJobSupport {
 struct Answer {
     /// `None` when the release could not be read.
     supported: Option<bool>,
+    /// The last question had no answer. `supported` is from an earlier one.
+    is_unread: bool,
     at: Duration,
 }
 
@@ -36,18 +38,29 @@ impl OneJobSupport {
     }
 
     pub(super) fn record(&self, supported: Option<bool>, now: Duration) {
-        *lock(&self.answer) = Answer { supported, at: now };
+        *lock(&self.answer) = Answer {
+            supported,
+            is_unread: supported.is_none(),
+            at: now,
+        };
     }
 
-    /// Whether the last answer is old enough to ask again: the server may have been upgraded, or be readable now.
+    /// Takes in the answer to a routine question. Without one, what is known stays: a server that is down for a moment
+    /// must not cost the runners that wait there. Whoever registers one asks again and [records](Self::record) that.
+    pub(super) fn recheck(&self, supported: Option<bool>, now: Duration) {
+        let mut answer = lock(&self.answer);
+        *answer = Answer {
+            supported: supported.or(answer.supported),
+            is_unread: supported.is_none(),
+            at: now,
+        };
+    }
+
+    /// Whether the last answer is old enough to ask again. Swift never asks again after a yes.
     pub(super) fn needs_recheck(&self, now: Duration) -> bool {
-        let Answer { supported, at } = *lock(&self.answer);
-        let age = now.saturating_sub(at);
-        match supported {
-            Some(true) => false,
-            Some(false) => age >= RECHECK_AFTER,
-            None => age >= RECHECK_UNREAD_AFTER,
-        }
+        let Answer { is_unread, at, .. } = *lock(&self.answer);
+        let limit = if is_unread { RECHECK_UNREAD_AFTER } else { RECHECK_AFTER };
+        now.saturating_sub(at) >= limit
     }
 }
 
@@ -118,8 +131,8 @@ mod tests {
 
     // OneJobRunnerTests, when the release is read again
     #[test]
-    fn a_refusal_is_checked_again_later_than_an_unread_release() {
-        for (supported, still_good, stale) in [(Some(false), 699, 700), (None, 159, 160)] {
+    fn an_answer_is_checked_again_later_than_an_unread_release() {
+        for (supported, still_good, stale) in [(Some(false), 699, 700), (Some(true), 699, 700), (None, 159, 160)] {
             let support = OneJobSupport::default();
             support.record(supported, secs(100));
             assert_eq!(support.supported(), supported);
@@ -128,6 +141,12 @@ mod tests {
         }
         let support = OneJobSupport::default();
         support.record(Some(true), secs(0));
-        assert!(!support.needs_recheck(secs(1_000_000)), "servers are not downgraded");
+        support.recheck(None, secs(600));
+        assert_eq!(support.supported(), Some(true), "it was down for a moment");
+        assert!(!support.needs_recheck(secs(659)) && support.needs_recheck(secs(660)));
+        support.recheck(Some(false), secs(660));
+        assert_eq!(support.supported(), Some(false), "an older server took its place");
+        support.record(None, secs(661));
+        assert_eq!(support.supported(), None);
     }
 }

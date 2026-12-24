@@ -1,5 +1,5 @@
 //! Downloads the runner agents that host mode runs. Ported from `HostAgentInstaller.swift`, for the agent of Gitea and
-//! Forgejo and the one of GitHub, on every system.
+//! Forgejo and those of GitHub and GitLab, on every system.
 //!
 //! Each comes from its publisher's own releases. Its SHA-256 comes from what the same release publishes, as in Swift: that
 //! catches a download that is damaged or was changed on its way, not a release that was tampered with at its
@@ -14,8 +14,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_bootstrap::{
-    BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API, GITHUB_RELEASES, HostAgent, RunnerVersion, gitea_runner_asset,
-    gitea_runner_platform, github_runner_asset, github_runner_digest, github_runner_platform, published_digest,
+    BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API, GITHUB_RELEASES, GITLAB_API, GITLAB_RUNNER_RELEASES, HostAgent,
+    RunnerVersion, gitea_runner_asset, gitea_runner_platform, github_runner_asset, github_runner_digest,
+    github_runner_platform, gitlab_runner_asset, published_digest,
 };
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
@@ -34,6 +35,7 @@ use super::{agent_folder, agent_path, folder};
 /// The newest releases.
 const GITEA_FEED: &str = "/api/v1/repos/gitea/runner/releases/latest";
 const GITHUB_FEED: &str = "/repos/actions/runner/releases/latest";
+const GITLAB_FEED: &str = "/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest";
 /// How long a server may stay silent, and how long one download may take in all.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const TOTAL_TIMEOUT: Duration = Duration::from_mins(15);
@@ -57,6 +59,10 @@ pub struct HostAgentSource {
     pub github: String,
     /// The one that says which of those is the newest.
     pub github_api: String,
+    /// The one with those of GitLab's.
+    pub gitlab: String,
+    /// The one that says which of those is the newest.
+    pub gitlab_api: String,
     /// The system it has to run on.
     pub os: HostOs,
     /// The processor it has to run on.
@@ -70,6 +76,8 @@ impl Default for HostAgentSource {
             releases: GITEA_RUNNER_RELEASES.to_owned(),
             github: GITHUB_RELEASES.to_owned(),
             github_api: GITHUB_API.to_owned(),
+            gitlab: GITLAB_RUNNER_RELEASES.to_owned(),
+            gitlab_api: GITLAB_API.to_owned(),
             os: OS,
             arch: ARCH,
         }
@@ -195,6 +203,7 @@ impl HostAgentInstaller {
             let version = match agent {
                 HostAgent::Gitea => self.install_gitea().await?,
                 HostAgent::GitHub => self.install_github().await?,
+                HostAgent::GitLab => self.install_gitlab().await?,
             };
             let place = agent_folder(&self.support, agent);
             let text = format!("installed {} {} in {}", agent.name(), version.as_str(), place.display());
@@ -225,7 +234,8 @@ impl HostAgentInstaller {
     async fn install_gitea(&self) -> Result<RunnerVersion, InstallError> {
         // Before anything is asked: a system without an agent has none in any version.
         let platform = gitea_runner_platform(self.source.os, self.source.arch)?;
-        let version = self.latest_gitea().await;
+        let feed = format!("{}{GITEA_FEED}", self.source.releases);
+        let version = self.latest("Gitea", feed, RunnerVersion::PINNED_GITEA).await;
         let asset = gitea_runner_asset(&version, platform);
         let folder = format!(
             "{}/gitea/runner/releases/download/v{}",
@@ -240,20 +250,30 @@ impl HostAgentInstaller {
         Ok(version)
     }
 
-    /// The newest version, or the pinned one when Gitea does not say. `RunnerVersionResolver.swift`.
-    async fn latest_gitea(&self) -> RunnerVersion {
-        let feed = self
-            .fetch(format!("{}{GITEA_FEED}", self.source.releases), MAX_TEXT)
-            .await;
+    async fn install_gitlab(&self) -> Result<RunnerVersion, InstallError> {
+        let feed = format!("{}{GITLAB_FEED}", self.source.gitlab_api);
+        let version = self.latest("GitLab", feed, RunnerVersion::PINNED_GITLAB).await;
+        let asset = gitlab_runner_asset(self.source.os, self.source.arch).to_owned();
+        let folder = format!("{}/v{}", self.source.gitlab, version.as_str());
+        let checksums = self.fetch(format!("{folder}/release.sha256"), MAX_TEXT).await?;
+        let expected = published_digest(&String::from_utf8_lossy(&checksums), &asset);
+        let address = format!("{folder}/{asset}");
+        self.download(asset, expected, address, HostAgent::GitLab, place_program)
+            .await?;
+        Ok(version)
+    }
+
+    /// The newest version, or the `pinned` one when the `feed` of `publisher` does not say. `RunnerVersionResolver.swift`.
+    async fn latest(&self, publisher: &str, feed: String, pinned: RunnerVersion) -> RunnerVersion {
+        let feed = self.fetch(feed, MAX_TEXT).await;
         let version = feed
             .map_err(|error| error.to_string())
             .and_then(|feed| release_in(&feed));
         match version {
             Ok((version, _)) => version,
             Err(why) => {
-                let pinned = RunnerVersion::PINNED_GITEA;
                 let text = format!(
-                    "Gitea runner version lookup failed, using pinned {}: {why}",
+                    "{publisher} runner version lookup failed, using pinned {}: {why}",
                     pinned.as_str()
                 );
                 self.log.warn("host", &text);
@@ -417,7 +437,7 @@ fn place_archive(os: &dyn Os, bytes: &[u8], source: &HostAgentSource, folder: &P
     placed
 }
 
-/// The version and the notes in the answer of a feed, or why there is no version. Both feeds have the same form.
+/// The version and the notes in the answer of a feed, or why there is no version. All feeds have the same form.
 fn release_in(feed: &[u8]) -> Result<(RunnerVersion, String), String> {
     #[derive(Deserialize)]
     struct Release {

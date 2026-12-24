@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use kinhin_bootstrap::HostRegistration;
+use kinhin_bootstrap::{HostRefusal, HostRegistration};
 use kinhin_domain::{RegistrationRequest, Runtime, RuntimeError, Secret};
 use kinhin_runtimes::Error;
 use kinhin_testkit::forge::FakeForge;
@@ -47,6 +47,34 @@ pub async fn a_failed_registration_starts_nothing() {
         "{error}"
     );
     assert!(nothing_started(&bench));
+    bench.teardown().await;
+}
+
+/// The agent registers all the same, and only says that the runner is not what was asked for.
+pub async fn a_registration_that_is_not_what_was_asked_for_starts_nothing() {
+    let disk = tempfile::tempdir().unwrap();
+    let bench = Bench::on(disk.path(), String::new());
+    bench.provision().await.unwrap();
+    let mut registration = bench.runners(&["job"]);
+    registration.runners[0].refusal = Some(HostRefusal {
+        said: "not for one job".to_owned(),
+        why: "the server is too old".to_owned(),
+    });
+    register_with(&mut registration, &["says", "this one is not for one job, upgrade"]);
+    let result = bench.register(registration.clone()).await.unwrap();
+    assert_eq!((result.exit_code, result.stderr.as_str()), (1, "the server is too old"));
+    assert!(nothing_started(&bench));
+
+    // What went wrong itself says more.
+    let register = registration.runners[0].register.as_mut().unwrap();
+    register.arguments.truncate(3);
+    register.arguments.push("fails".to_owned());
+    registration.runners[0].refusal = Some(HostRefusal {
+        said: "the forge says no".to_owned(),
+        why: "the server is too old".to_owned(),
+    });
+    let result = bench.register(registration).await.unwrap();
+    assert_eq!((result.exit_code, result.stderr.as_str()), (3, "the forge says no\n"));
     bench.teardown().await;
 }
 
@@ -102,7 +130,7 @@ pub async fn it_comes_from_the_request() {
     };
     let text = runtime.registration_script(request(&gitea)).await.unwrap();
     assert!(text.expose().contains("https://gitea.example.com"), "{}", text.expose());
-    // The agent of Gitea is of no use to GitHub, and other forges have none yet.
+    // The agent of Gitea is of no use to GitHub or GitLab.
     let error = runtime.registration_script(request(&github)).await.unwrap_err();
     assert!(matches!(provider(&error), Error::HostAgentMissing(path) if path.starts_with(bench.agents())));
     assert!(

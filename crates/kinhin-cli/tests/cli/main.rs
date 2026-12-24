@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod alerts;
+mod auth;
 mod binary;
 mod config;
 mod control;
@@ -10,10 +11,12 @@ mod eta;
 mod heal;
 mod image;
 mod reset;
+mod sandbox;
 mod service;
 mod setup;
 mod start;
 mod status;
+mod task;
 mod telemetry;
 mod texts;
 mod world;

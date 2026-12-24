@@ -4,6 +4,7 @@ use kinhin_domain::{
 };
 
 use super::*;
+use crate::refusals::OneJob;
 
 const DOCKER: &str = "docker: {image: runner}\n";
 
@@ -48,13 +49,19 @@ fn gitea(more: &str) -> String {
 
 /// The settings of a fleet with the account `main`, and with `more` in its config.
 pub(crate) fn settings(more: &str) -> Settings {
-    Settings::new(&config(&gitea(more), HostOs::Linux), &host()).unwrap()
+    Settings::on(HostOs::Linux, &config(&gitea(more), HostOs::Linux), &host()).unwrap()
 }
 
 /// The settings of a fleet with these accounts and a Docker pool, and with `more` in its config.
 pub(crate) fn settings_of(entries: &str, more: &str) -> Settings {
     let text = format!("{}{DOCKER}{more}", accounts(entries));
-    Settings::new(&config(&text, HostOs::Linux), &host()).unwrap()
+    Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap()
+}
+
+/// The same on a machine with `os`.
+pub(crate) fn settings_on(os: HostOs, entries: &str, more: &str) -> Settings {
+    let text = format!("{}{DOCKER}{more}", accounts(entries));
+    Settings::on(os, &config(&text, HostOs::Linux), &host()).unwrap()
 }
 
 #[test]
@@ -84,7 +91,7 @@ fn everything_this_engine_cannot_do_is_named() {
     ] {
         let config = config(&gitea(&format!("{DOCKER}{more}")), HostOs::Linux);
         assert_eq!(
-            Settings::new(&config, &host()),
+            Settings::on(HostOs::Linux, &config, &host()),
             Err(Unsupported(vec![name.to_owned()])),
             "{more}"
         );
@@ -94,6 +101,7 @@ fn everything_this_engine_cannot_do_is_named() {
 #[test]
 fn settings_of_the_docker_section_are_named_too() {
     let config = config(&gitea("docker: {image: runner, disk_gb: 9}"), HostOs::Linux);
+    // On any system.
     let refusal = Settings::new(&config, &host()).unwrap_err();
     assert_eq!(refusal, Unsupported(vec!["docker.disk_gb".to_owned()]));
 }
@@ -103,7 +111,7 @@ fn settings_of_the_docker_section_are_named_too() {
 fn a_runner_has_the_labels_of_the_toolchains_in_its_image() {
     let text = "docker: {image: runner, base_image: 'debian:13', provision_script: /setup.sh, toolchains: {specs: \
                 [node@22, go]}}\nimage_bake_timeout: 45m\nimage_updates: {mode: approve}";
-    let settings = Settings::new(&config(&gitea(text), HostOs::Linux), &host()).unwrap();
+    let settings = Settings::on(HostOs::Linux, &config(&gitea(text), HostOs::Linux), &host()).unwrap();
     assert!(settings.labels.ends_with(&["node".to_owned(), "node-22".to_owned()]));
     let followed = settings.followed.unwrap();
     assert_eq!(
@@ -118,16 +126,16 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let github = accounts("{name: lab, forge: bitbucket, scope: acme/ci}");
     let routes = "[{pattern: acme/web, runtime: tart}]";
     let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer, routes: {routes}}}");
-    let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
+    let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo accounts, on the machine itself, and this \
+        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this \
          config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket without isolation: shared or \
          none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
          settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
-    let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
+    let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(refusal.0[0], "a fleet without docker:");
 }
 
@@ -139,7 +147,7 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
     for (text, expected) in [
         (
             accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER + to_host,
-            "account 'lab' (forge: gitlab, with a route to runtime: host)",
+            "account 'lab' (forge: gitlab, with a route to runtime: host, without isolation: shared or none)",
         ),
         (
             bucket.clone() + DOCKER,
@@ -150,22 +158,39 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
             "account 'bucket' (forge: bitbucket, with a route to runtime: host)",
         ),
     ] {
-        let refusal = Settings::new(&config(&text, HostOs::Linux), &host()).unwrap_err();
+        let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap_err();
         assert_eq!(refusal.0, [expected]);
     }
-    let settings = Settings::new(&config(&(hub("") + to_host), HostOs::Linux), &host()).unwrap();
-    assert!(settings.host.is_some());
-    let settings = Settings::new(&config(&(hub("") + "labels: [Mine]"), HostOs::Linux), &host()).unwrap();
+    let lab = accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER;
+    for (text, is_on_host) in [
+        (hub("") + to_host, true),
+        (lab.clone() + "isolation: shared\n" + to_host, true),
+        (lab, false),
+    ] {
+        let settings = Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap();
+        assert_eq!(settings.host.is_some(), is_on_host, "{text}");
+    }
+    let settings = Settings::on(
+        HostOs::Linux,
+        &config(&(hub("") + "labels: [Mine]"), HostOs::Linux),
+        &host(),
+    )
+    .unwrap();
     assert_eq!(settings.fleet_labels, ["Mine"]);
     for isolation in ["shared", "none"] {
         let text = format!("{bucket}{DOCKER}isolation: {isolation}");
-        Settings::new(&config(&text, HostOs::Linux), &host()).unwrap();
+        Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap();
     }
     for account in [
         "{name: kite, forge: buildkite, scope: acme/ci}",
         "{name: ado, forge: azuredevops, scope: Pool, labels: [kinhin], instance: 'https://dev.azure.com/acme'}",
     ] {
-        let settings = Settings::new(&config(&(accounts(account) + DOCKER), HostOs::Linux), &host()).unwrap();
+        let settings = Settings::on(
+            HostOs::Linux,
+            &config(&(accounts(account) + DOCKER), HostOs::Linux),
+            &host(),
+        )
+        .unwrap();
         assert_eq!(settings.accounts[0].isolation, IsolationMode::Strict);
     }
 }
@@ -320,22 +345,19 @@ fn a_strict_account_on_a_private_server_gets_no_runner() {
     let far = "{name: far, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
     let load = |entries: &str, more: &str| {
         let text = format!("{}{DOCKER}{more}", accounts(entries));
-        Settings::new(&config(&text, HostOs::Linux), &host()).unwrap()
+        Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap()
     };
     let both = load(&format!("{near}, {far}"), "");
+    let refused = |settings: &Settings, name| settings.refusals(|_| OneJob::Held).refuse_all_of(name);
     assert_eq!(
-        both.account("near").unwrap().refusal.as_deref(),
-        Some(
-            "10.0.0.5 is on this machine or a private network, which a strict runner cannot reach, so it could never \
-             register"
-        )
+        both.account("near").unwrap().private_server.as_deref(),
+        Some("10.0.0.5")
     );
-    assert_eq!(both.account("far").unwrap().refusal, None);
+    assert!(refused(&both, "near") && !refused(&both, "far"));
     assert_eq!(both.account("near").unwrap().name(), "near");
     assert!(both.account("other").is_none());
-    assert!(both.serves_any());
-    assert!(!load(near, "").serves_any());
-    assert!(load(near, "isolation: shared").serves_any());
+    assert!(refused(&load(near, ""), "near"));
+    assert!(!refused(&load(near, "isolation: shared"), "near"));
 }
 
 const HOST: &str = "{pattern: acme/api, runtime: host, consent: true";

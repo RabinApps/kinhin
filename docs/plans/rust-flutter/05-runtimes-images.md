@@ -33,7 +33,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path.
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
-6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo and GitHub on macOS, Linux and Windows, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub has run a real job this way. `kinhin setup repair host-agent` installs the agent. Still to do: the other forges, which it refuses, a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
+6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub or GitLab has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Still to do: the other forges, which it refuses, a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
 
@@ -43,6 +43,14 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - Each runner has a supervisor: kinhin's own binary, run as `__host-runner`. It outlives the daemon, so a job goes on while the daemon restarts, and a new daemon adopts it.
 - `kinhin-processes.json` in the folder of a runner names its processes by number and start time, so a number that the system gave to another process is never ended. `daemon.pid` stays, so that Swift can end a runner Rust started. Rust ends one that Swift started.
 - Removing an instance ends every process of the job, then the folder. The folder stays as long as a process does. On Windows the processes are in one job object, on Linux orphans go to the supervisor. On macOS an orphan that made its own session gets away, as in Swift.
+- On Linux and Windows the refusal of a route without consent, the warning of the runtime and `kinhin doctor` say that a job can read kinhin's
+  tokens and use Docker (`HostOs::host_job_rights`). On a Mac the texts are those of Swift.
+- Looked for on Linux: protection that needs no root and breaks no job. There is none. A job has the user of the daemon, so it can read what the daemon can:
+  the token file, its key, a systemd credential and the daemon's socket. Landlock and user namespaces could hide them, but both take `sudo` and
+  other set-user-id programs away from the job, Landlock can only allow, so a new folder in the home folder could not be used, and Ubuntu 24.04
+  refuses user namespaces to ordinary programs. A job could also leave with `systemd-run --user`, which has none of it. A user of its own for
+  the jobs would help and needs root once. That is a decision for later.
+- A strict account's runner registers with `--ephemeral`, which Swift does not ask for on the host. When the server ignores it, the runner does not start.
 - The jobs do not get kinhin's own variables (`KINHIN_*`, `CREDENTIALS_DIRECTORY`). They have the rights of the user kinhin runs as, and no limits of memory or processors, as in Swift.
 - Isolation on the host is refused: the fleet starts no runner there and says so in an alert, and the runtime refuses too.
 - Live output works on the host. In Swift it does not.
@@ -54,6 +62,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
   Nothing in an archive gets out of its folder: names that lead elsewhere, hard links and devices are refused, a link may only lead to a file of the archive, and no more than 2 GB come out of it.
 - Each runner of GitHub gets a copy of the agent (420 MB, which takes no space where the disk can share files), because it keeps its registration beside its program. In Swift the first runners of all instances share one folder.
 - GitHub's runner registers with `Runner.Listener configure`, without `config.sh`. The registration token and the config of a scale set's runner are in its environment, never in its arguments. Other users cannot read that, but jobs that run at the same time can: they are the same user.
+- GitLab's runner is a single program. Its SHA-256 comes from the `release.sha256` of the same release. The version is the newest, or 19.4.1 when the feed does not answer. After its job the supervisor removes it from the server, up to five times when the server has trouble.
 - Only the agents of the forges in the config are installed. Swift always installs those of Gitea and GitHub.
 
 `kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.

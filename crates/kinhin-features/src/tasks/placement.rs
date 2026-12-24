@@ -14,6 +14,8 @@ use super::{Attempt, Execution, Executor, SandboxProblem, StartError, TaskProble
 pub enum Placement {
     /// On this machine, as the user of kinhin: `isolation: none`.
     Host,
+    /// On this machine, in the sandbox.
+    Sandbox,
     /// In a container of its own.
     Docker,
 }
@@ -47,7 +49,8 @@ pub fn placement(task: &Task, os: HostOs) -> Result<Placement, StartError> {
                 problem: SandboxProblem::UsersNeedMac {},
             })),
             HostOs::MacOs if is_strict => missing("the sandbox user (isolation: strict, runtime: sandboxed) is"),
-            _ => missing("the sandbox (runtime: sandboxed) is"),
+            HostOs::Linux => Ok(Placement::Sandbox),
+            HostOs::MacOs | HostOs::Windows => missing("the sandbox (runtime: sandboxed) is"),
         };
     }
     match (task.runtime, os) {
@@ -69,6 +72,8 @@ pub struct PlacedExecutor {
     pub os: HostOs,
     /// For [`Placement::Host`].
     pub host: Arc<dyn Executor>,
+    /// For [`Placement::Sandbox`].
+    pub sandbox: Arc<dyn Executor>,
     /// For [`Placement::Docker`].
     pub docker: Arc<dyn Executor>,
 }
@@ -78,12 +83,14 @@ impl Executor for PlacedExecutor {
     async fn start(&self, attempt: Attempt, cancel: &CancellationToken) -> Result<Box<dyn Execution>, StartError> {
         match placement(&attempt.task, self.os)? {
             Placement::Host => self.host.start(attempt, cancel).await,
+            Placement::Sandbox => self.sandbox.start(attempt, cancel).await,
             Placement::Docker => self.docker.start(attempt, cancel).await,
         }
     }
 
     async fn sweep(&self) {
         self.host.sweep().await;
+        self.sandbox.sweep().await;
         self.docker.sweep().await;
     }
 }
@@ -122,8 +129,8 @@ mod tests {
                 None,
                 ["Host", "Host", "tasks with isolation: none on Windows are not"],
             ),
-            (shared, None, [sandbox; 3]),
-            (shared, Some(TaskRuntime::Sandboxed), [sandbox; 3]),
+            (shared, None, [sandbox, "Sandbox", sandbox]),
+            (shared, Some(TaskRuntime::Sandboxed), [sandbox, "Sandbox", sandbox]),
             (strict, Some(TaskRuntime::Sandboxed), ["the sandbox user", "", sandbox]),
             (shared, Some(TaskRuntime::Docker), ["Docker"; 3]),
             (
@@ -158,10 +165,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_task_reaches_only_its_own_executor() {
-        let (host, docker) = (FakeExecutor::new([]), FakeExecutor::new([]));
+        let [host, sandbox, docker] = [(); 3].map(|()| FakeExecutor::new([]));
         let executor = PlacedExecutor {
             os: HostOs::Linux,
             host: host.clone(),
+            sandbox: sandbox.clone(),
             docker: docker.clone(),
         };
         let started = async |task: Task| {
@@ -174,15 +182,20 @@ mod tests {
             };
             let is_started = executor.start(attempt, &CancellationToken::new()).await.is_ok();
             let count = |executor: &FakeExecutor| executor.attempts.lock().unwrap().len();
-            (is_started, count(&host), count(&docker))
+            (is_started, count(&host), count(&sandbox), count(&docker))
         };
-        assert_eq!(started(asks(TaskIsolation::None, None)).await, (true, 1, 0));
+        assert_eq!(started(asks(TaskIsolation::None, None)).await, (true, 1, 0, 0));
         assert_eq!(
             started(asks(TaskIsolation::Strict, Some(TaskRuntime::Docker))).await,
-            (true, 1, 1)
+            (true, 1, 0, 1)
         );
-        assert_eq!(started(asks(TaskIsolation::Shared, None)).await, (false, 1, 1));
+        assert_eq!(started(asks(TaskIsolation::Shared, None)).await, (true, 1, 1, 1));
+        assert_eq!(
+            started(asks(TaskIsolation::Shared, Some(TaskRuntime::Tart))).await,
+            (false, 1, 1, 1)
+        );
         executor.sweep().await;
-        assert_eq!((*host.sweeps.lock().unwrap(), *docker.sweeps.lock().unwrap()), (1, 1));
+        let sweeps = [&host, &sandbox, &docker].map(|executor| *executor.sweeps.lock().unwrap());
+        assert_eq!(sweeps, [1; 3]);
     }
 }

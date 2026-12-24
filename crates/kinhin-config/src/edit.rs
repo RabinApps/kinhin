@@ -9,11 +9,13 @@ mod keys;
 mod resize;
 mod spot;
 mod surgery;
+mod tasks;
 mod value;
 
 pub use entries::LINUX_IMAGE;
 use std::collections::BTreeMap;
 
+use crate::tasks::Task;
 use crate::yaml::SyntaxError;
 
 pub use resize::{NewSize, resize};
@@ -72,6 +74,13 @@ pub enum Edit {
         /// The name of the entry.
         name: String,
     },
+    /// Adds a task to `tasks:`, or changes one.
+    SaveTask {
+        /// The task as the config has it now, or `None` for a new one.
+        old: Option<Box<Task>>,
+        /// What it is to be.
+        new: Box<Task>,
+    },
 }
 
 /// Keys and what they are set to. A key without a value is removed.
@@ -125,6 +134,7 @@ pub fn edit(text: &str, edits: &[Edit]) -> Result<String, EditError> {
                 values,
             } => update(&mut document, *list, name, new_name.as_deref(), values)?,
             Edit::Remove { list, name } => entries::remove(&mut document, *list, name)?,
+            Edit::SaveTask { old, new } => tasks::save(&mut document, old.as_deref(), new)?,
         }
     }
     Ok(document.into_text())

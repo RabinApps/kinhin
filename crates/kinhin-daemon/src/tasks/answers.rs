@@ -265,6 +265,7 @@ impl<'a> Shown<'a> {
 const fn place(placement: Option<&Placement>) -> TaskListReplyTaskPlace {
     match placement {
         Some(Placement::Host) => TaskListReplyTaskPlace::Unisolated,
+        Some(Placement::Sandbox) => TaskListReplyTaskPlace::SandboxYou,
         Some(Placement::Docker) => TaskListReplyTaskPlace::Docker,
         None => TaskListReplyTaskPlace::Unavailable,
     }
@@ -361,9 +362,11 @@ mod tests {
     }
 
     #[test]
-    fn a_task_on_the_machine_itself_is_not_isolated() {
+    fn a_task_on_the_machine_itself_is_not_isolated_without_the_sandbox() {
         let host = place(Some(&Placement::Host));
         assert_eq!(host, TaskListReplyTaskPlace::Unisolated);
+        let sandbox = place(Some(&Placement::Sandbox));
+        assert_eq!(sandbox, TaskListReplyTaskPlace::SandboxYou);
     }
 
     #[test]

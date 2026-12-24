@@ -60,6 +60,8 @@ pub struct Input {
     pub borrow: Option<Borrow>,
     /// The accounts whose runners stay outside the guest.
     pub outside: OutsideRunners,
+    /// Where an account gets no runner, by its name. Its jobs there are not in the demand.
+    pub refused: BTreeSet<(String, RuntimeId)>,
 }
 
 /// The queue by account and member. Empty when it is not known in that detail.
@@ -166,6 +168,7 @@ impl Input {
             containers: ContainerPools::default(),
             borrow: None,
             outside: OutsideRunners::default(),
+            refused: BTreeSet::new(),
         }
     }
 
@@ -192,6 +195,7 @@ impl Input {
         let attached = || self.attached.iter().map(String::as_str);
         let able: BTreeSet<&str> = attached()
             .filter(|account| self.outside.allow(account, runtime, image))
+            .filter(|account| !self.refused.contains(&((*account).to_owned(), runtime)))
             .collect();
         if able.is_empty() { attached().collect() } else { able }
     }
@@ -300,5 +304,14 @@ mod tests {
 
         input.attached = names(&["bb"]);
         assert_eq!(input.accounts_served_by(Host, ""), BTreeSet::from(["bb"]));
+    }
+
+    #[test]
+    fn a_top_up_goes_to_an_account_that_is_not_refused_there() {
+        let mut input = Input::new(Timestamp::from_unix_seconds(0.0).unwrap(), Docker);
+        input.attached = names(&["old", "new"]);
+        input.refused = BTreeSet::from([("old".to_owned(), Docker)]);
+        assert_eq!(input.accounts_served_by(Docker, ""), BTreeSet::from(["new"]));
+        assert_eq!(input.accounts_served_by(Host, ""), BTreeSet::from(["new", "old"]));
     }
 }

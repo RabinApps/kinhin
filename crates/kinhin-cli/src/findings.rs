@@ -1,7 +1,9 @@
 //! What the doctor found, for a person. `DoctorReport+Text.swift`, for what this version looks at.
 
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform};
-use kinhin_schema::rpc::{DoctorReply, DoctorReplyAlertsWebhook, DoctorReplyCapacity, DoctorReplyDocker};
+use kinhin_schema::rpc::{
+    DoctorReply, DoctorReplyAlertsWebhook, DoctorReplyCapacity, DoctorReplyDocker, DoctorReplySecurity,
+};
 
 /// How wide the names of the rows are.
 const NAME: usize = 11;
@@ -33,6 +35,7 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
     if let Some(found) = &found.docker {
         docker(found, &mut text);
     }
+    here(found, &mut text);
     tokens(found, &mut text);
     if let Some(room) = &found.capacity {
         capacity(room, &mut text);
@@ -42,6 +45,9 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
             "  WARNING: disk pressure — {} GB free, a new {} instance needs {} GB + {} GB reserve — the fleet holds spawns",
             disk.free_gb, disk.runtime, disk.instance_disk_gb, disk.reserve_gb
         ));
+    }
+    if let Some(found) = &found.security {
+        security(found, &mut text);
     }
     for hook in found.alerts.iter().flat_map(|alerts| &alerts.webhooks) {
         webhook(hook, &mut text);
@@ -108,6 +114,58 @@ fn docker(found: &DoctorReplyDocker, text: &mut Text) {
     }
     if let Some(note) = &found.note {
         text.more(&format!("⚠ {note}"));
+    }
+}
+
+/// What runs on this machine itself, and the tasks that cannot run.
+fn here(found: &DoctorReply, text: &mut Text) {
+    if let Some(host) = &found.host_runtime {
+        let state = match (host.state.as_str(), &host.fix) {
+            ("missing", Some(fix)) => format!("agent NOT INSTALLED ✗ — install with: {fix}"),
+            (_, Some(why)) => format!("no runner starts ✗ — {why}"),
+            (_, None) => "runner agent installed ✓ (routes run UNISOLATED on this machine)".to_owned(),
+        };
+        text.row("host", &state);
+    }
+    if let Some(sandbox) = &found.sandbox {
+        let checks = sandbox.checks.iter().map(|check| {
+            let bad = format!("{} ✗ ({})", check.name, check.detail);
+            if check.ok { format!("{} ✓", check.name) } else { bad }
+        });
+        text.row("sandbox", &checks.collect::<Vec<_>>().join(", "));
+        if let Some(fix) = &sandbox.fix {
+            text.more(&format!("install with: {fix}"));
+        }
+        if !sandbox.host_would_block.is_empty() {
+            text.more("⚠ host routes run unisolated for now; the sandbox would block:");
+        }
+        for what in &sandbox.host_would_block {
+            text.more(&format!("  {what}"));
+        }
+    }
+    // Swift leaves it to the sandbox row to say so.
+    for task in &found.blocked_tasks {
+        text.row("task", &format!("{} cannot run ✗ — {}", task.name, task.problem));
+    }
+}
+
+fn security(found: &DoctorReplySecurity, text: &mut Text) {
+    let isolation = &found.isolation;
+    let unset = format!("unset, so {} for every container", isolation.untrusted_default);
+    let fleet = isolation.fleet_mode.as_ref().map(|mode| format!("{mode} fleet-wide"));
+    let sandbox = if isolation.runner_sandbox {
+        ", runner_sandbox on"
+    } else {
+        ""
+    };
+    text.row("isolation", &format!("{}{sandbox}", fleet.unwrap_or(unset)));
+    let mut warnings = found.warnings.iter();
+    match warnings.next() {
+        None => text.row("security", "no advisories ✓"),
+        Some(first) => text.row("security", &format!("⚠ {first}")),
+    }
+    for warning in warnings {
+        text.more(&format!("⚠ {warning}"));
     }
 }
 

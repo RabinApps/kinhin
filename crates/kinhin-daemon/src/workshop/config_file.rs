@@ -129,7 +129,7 @@ impl Workshop {
     }
 
     /// `old` with `change`, which has no masks.
-    fn changed(&self, old: &str, change: &ConfigChange) -> Result<String, ChangeError> {
+    pub(crate) fn changed(&self, old: &str, change: &ConfigChange) -> Result<String, ChangeError> {
         match change {
             ConfigChange::Edits(edits) => {
                 if edits.iter().any(has_mask) {
@@ -305,6 +305,7 @@ fn has_mask(edit: &Edit) -> bool {
         Edit::Set(values) => in_values(values),
         Edit::Add { name, values, .. } => is_masked(name) || in_values(values),
         Edit::Update { new_name, values, .. } => new_name.iter().any(is_masked) || in_values(values),
+        Edit::SaveTask { new, .. } => is_masked(&new.run) || new.env.values().any(is_masked),
         Edit::Remove { .. } => false,
     }
 }

@@ -89,7 +89,7 @@ use std::path::PathBuf;
 use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
-pub use call::{Call, ConfigChange, DRAIN_LEASE, ProbeTarget, TokenOwner};
+pub use call::{Call, ConfigChange, DRAIN_LEASE, ProbeTarget, TaskChange, TokenOwner};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
@@ -98,6 +98,7 @@ pub use lock::DaemonLock;
 pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
+pub use service::{AccountToken, TokenKey, own_user_refusal};
 pub use signals::EndRequests;
 pub use tools::Programs;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};

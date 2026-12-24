@@ -81,6 +81,10 @@ pub trait Forge: Send + Sync {
         false
     }
 
+    /// Asks the server for its release now, for [`runners_limited_to_one_job`](Forge::runners_limited_to_one_job). Who is
+    /// about to rely on that asks first: a server can be replaced by an older one. Does nothing by default.
+    async fn read_one_job_support(&self) {}
+
     /// A registration showed that the server cannot hold a runner to one job.
     fn mark_runners_not_limited_to_one_job(&self) {}
 

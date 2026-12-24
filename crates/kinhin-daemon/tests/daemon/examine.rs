@@ -345,7 +345,12 @@ async fn a_probe_that_panics_is_an_error() {
     let world = World::new();
     let daemon = world.start().await;
     world.outside.panics.store(true, Ordering::SeqCst);
-    for method in [RpcMethod::HostInfo, RpcMethod::Doctor, RpcMethod::ConfigValidate] {
+    for method in [
+        RpcMethod::HostInfo,
+        RpcMethod::Doctor,
+        RpcMethod::ConfigValidate,
+        RpcMethod::IsolationStatus,
+    ] {
         assert!(daemon.client.command(method, None).await.is_err());
     }
     world.outside.panics.store(false, Ordering::SeqCst);

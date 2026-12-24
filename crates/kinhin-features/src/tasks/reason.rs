@@ -4,11 +4,13 @@
 //! The Swift engine sets a history file aside when it finds a case that it does not know. So nothing may be written here
 //! that Swift does not have. What only Swift writes stays as it is, in a case `Unknown` at the end.
 
+use kinhin_core::host;
 use kinhin_domain::{Iso8601Date, Redactor};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::describe_seconds;
+use crate::sandbox::{SandboxLimit, install_command};
 
 /// Why a run ended, was left out or did not take place.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -172,6 +174,23 @@ pub struct MissingSecret {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SandboxProblem {
+    /// A program that the sandbox needs is missing or of the wrong version, or the sandbox does not hold.
+    Requirement {
+        /// Everything that is wrong.
+        detail: String,
+    },
+    /// The sandbox does not have what the task needs.
+    LimitUnavailable {
+        /// What.
+        #[serde(rename = "_0")]
+        limit: SandboxLimit,
+    },
+    /// A path for its rules is not absolute.
+    RelativePath {
+        /// The path.
+        #[serde(rename = "_0")]
+        path: String,
+    },
     /// Only a Mac has the separate users it needs.
     UsersNeedMac {},
     /// What only the Swift engine knows.
@@ -346,19 +365,9 @@ impl TaskProblem {
                     secrets.join(", ")
                 )
             }
-            Self::Sandbox {
-                problem: SandboxProblem::UsersNeedMac {},
-            } => {
-                "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which a Linux \
-                  host does not have, so nothing was run. Use runtime: docker, or set isolation: shared to run in the \
-                  sandbox as your own user"
-                    .to_owned()
-            }
+            Self::Sandbox { problem } => problem.describe(),
             Self::Runtime { problem } => problem.describe(),
-            Self::Sandbox {
-                problem: SandboxProblem::Unknown(value),
-            }
-            | Self::Unknown(value) => describe_unknown(value),
+            Self::Unknown(value) => describe_unknown(value),
         }
     }
 }
@@ -368,6 +377,31 @@ impl MissingSecret {
         let Self { env, item, detail } = self;
         let detail = detail.as_ref().map(|detail| format!(": {detail}"));
         format!("{env} ({item}){}", detail.unwrap_or_default())
+    }
+}
+
+impl SandboxProblem {
+    pub(crate) fn describe(&self) -> String {
+        match self {
+            Self::Requirement { detail } => format!(
+                "the sandbox is not available, so nothing was run: {detail}. Install it with: {}",
+                install_command(host::OS)
+            ),
+            Self::LimitUnavailable { limit } => format!(
+                "{} is not available in the sandbox, so nothing was run. Use a VM runtime, or set isolation: none to run \
+                 it on this {} without isolation",
+                limit.summary(),
+                host::OS.noun()
+            ),
+            Self::RelativePath { path } => format!("sandbox paths must be absolute, got '{path}'"),
+            Self::UsersNeedMac {} => {
+                "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which a Linux \
+                  host does not have, so nothing was run. Use runtime: docker, or set isolation: shared to run in the \
+                  sandbox as your own user"
+                    .to_owned()
+            }
+            Self::Unknown(value) => describe_unknown(value),
+        }
     }
 }
 
@@ -542,6 +576,29 @@ mod tests {
                 }),
                 in_task(json!({"sandbox": {"_0": {"usersNeedMac": {}}}})),
                 "sandbox user: isolation: strict with runtime: sandboxed",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::Requirement { detail: detail() },
+                }),
+                in_task(json!({"sandbox": {"_0": {"requirement": {"detail": "why"}}}})),
+                "the sandbox is not available, so nothing was run: why. Install it with: ",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::LimitUnavailable {
+                        limit: SandboxLimit::Simulator,
+                    },
+                }),
+                in_task(json!({"sandbox": {"_0": {"limitUnavailable": {"_0": "simulator"}}}})),
+                "the iOS Simulator is not available in the sandbox, so nothing was run. Use a VM runtime",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::RelativePath { path: "x".to_owned() },
+                }),
+                in_task(json!({"sandbox": {"_0": {"relativePath": {"_0": "x"}}}})),
+                "sandbox paths must be absolute, got 'x'",
             ),
             (
                 problem(network(None)),

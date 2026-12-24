@@ -1,12 +1,11 @@
 //! `alerts test` and `alerts set-token`. `AlertsCommand.swift`. Neither needs a daemon.
-//!
-//! Swift also offers to encrypt the file with the tokens here, which comes with `auth set`.
 
 use kinhin_daemon::TokenOwner;
 use kinhin_schema::SecretText;
 
+use super::secret::{Prompt, cancelled};
 use crate::arguments::AlertsCommand;
-use crate::failure::{AUTH, CANCELLED, Failure, USAGE};
+use crate::failure::{AUTH, Failure, USAGE};
 use crate::output::Output;
 use crate::process::Machine;
 
@@ -38,54 +37,21 @@ async fn set_token(mut machine: Machine, name: &str, is_piped: bool, output: &mu
         );
         Failure::new(text, USAGE)
     })?;
-    let Some(token) = secret(&mut machine, name, is_piped, output).await? else {
-        output.note("cancelled — nothing was stored");
-        return Ok(CANCELLED);
+    let mut prompt = Prompt::new(&mut machine)?;
+    let question = format!("Paste the token for '{name}' (input hidden), then press Enter:");
+    let token = if is_piped {
+        prompt.piped().await
+    } else {
+        prompt.typed(&question, output).await?
     };
-    if token.is_empty() {
-        return Err(Failure::new("no token entered", AUTH));
-    }
     let (workshop, _) = machine.workshop()?;
+    let Some(token) = prompt.confirmed(token, &workshop, output).await? else {
+        return Ok(cancelled(output));
+    };
     let stored = workshop.store_token(&owner, &SecretText::new(token)).await;
     let place = stored.map_err(|refused| Failure::new(refused.reason(), AUTH))?;
     output.print(&format!(
         "alert token '{name}' stored in {place}; point the webhook's headers_keychain at it"
     ));
     Ok(0)
-}
-
-/// What the user types without seeing it, or what a script pipes in. `None` when the user asked to end instead.
-/// `readSecretLine`
-async fn secret(
-    machine: &mut Machine,
-    name: &str,
-    is_piped: bool,
-    output: &mut Output,
-) -> Result<Option<String>, Failure> {
-    let mut asked = machine.listen_in_terminal()?;
-    let hidden = if machine.is_interactive {
-        (machine.hide_input)()
-    } else {
-        None
-    };
-    if machine.is_interactive && hidden.is_none() && !is_piped {
-        let text = "what is typed cannot be hidden here: pipe the token in and add --token-stdin";
-        return Err(Failure::new(text, USAGE));
-    }
-    if !is_piped {
-        output.print(&format!(
-            "Paste the token for '{name}' (input hidden), then press Enter:"
-        ));
-    }
-    let input = machine.input();
-    let typed = tokio::select! {
-        biased;
-        () = &mut asked => None,
-        line = input.line() => Some(line.unwrap_or_default()),
-    };
-    if hidden.is_some() {
-        // The Enter key did not show either.
-        output.print("");
-    }
-    Ok(typed)
 }

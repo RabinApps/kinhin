@@ -134,6 +134,7 @@ async fn a_shared_token_goes_to_every_runner() {
 async fn a_forge_claims_nothing_it_did_not_implement() {
     let forge = Minimal::new(ForgeId::GitHub, "acme");
     assert!(!forge.removes_one_job_runners());
+    forge.read_one_job_support().await;
     forge.mark_runners_not_limited_to_one_job();
     assert_eq!(forge.runners_limited_to_one_job(), None);
     assert!(!forge.one_job_depends_on_release());

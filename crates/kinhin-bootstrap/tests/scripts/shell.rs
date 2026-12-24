@@ -468,7 +468,10 @@ fn run_scale_set(guest: &Guest, case: &Case, dies: &str) -> Output {
     // Waits for the runner started last instead of two seconds.
     let wait =
         "until ! kill -0 \"$runner_pid\" 2>/dev/null || [ -e \"$KH_ROOT/started-${PWD##*/}\" ]; do sleep 0.01; done";
+    // Only root can write to the folder of the numbers.
+    let run = guest.path("run").display().to_string();
     let script = case.script().replace("sleep 2\n", &format!("{wait}\n"));
+    let script = script.replace("/var/run", &run);
     guest.run(&(script + "\n: > \"$KH_ROOT/done\""), &[("KH_DIES", dies)])
 }
 

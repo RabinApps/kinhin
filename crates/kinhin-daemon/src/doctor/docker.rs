@@ -39,18 +39,12 @@ pub(super) fn section(
         Some(ImageFound::Yes(architecture)) => Some(architecture.clone()),
         Some(ImageFound::No | ImageFound::Unknown(_)) | None => None,
     };
-    // Swift has the known escapes of these versions in its section about security, which this report does not have.
-    let warnings = found
-        .versions
-        .iter()
-        .flat_map(kinhin_runtimes::DockerVersions::warnings);
-    let notes: Vec<_> = emulation(arch, docker).into_iter().chain(warnings).collect();
     DoctorReplyDocker {
         fix,
         image: docker.image.clone(),
         image_found: architecture.is_some(),
         image_architecture: architecture.filter(|name| !name.is_empty()),
-        note: Some(notes.join(" · ")).filter(|notes| !notes.is_empty()),
+        note: emulation(arch, docker),
         ok: health.is_ready(),
         platform: docker.platform.as_str().to_owned(),
         runtime_sandbox: docker.runtime_sandbox.map(|sandbox| sandbox.as_str().to_owned()),

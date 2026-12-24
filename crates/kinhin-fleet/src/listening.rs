@@ -54,10 +54,8 @@ impl Fleet {
     /// room for.
     fn room_of(&self, account: &str) -> BTreeMap<RuntimeId, usize> {
         let settings = &self.parts.settings;
-        let is_served = settings
-            .account(account)
-            .is_some_and(|account| account.refusal.is_none());
-        if self.is_held_back() || !is_served {
+        let refusals = self.refusals();
+        if self.is_held_back() || settings.account(account).is_none() {
             return BTreeMap::new();
         }
         let mut active = self.store.all();
@@ -78,7 +76,8 @@ impl Fleet {
         let places = [(RuntimeId::Docker, free.min(in_docker)), (RuntimeId::Host, free)];
         let places = places
             .into_iter()
-            .filter(|(runtime, _)| settings.runs(*runtime) && !held.contains(runtime));
+            .filter(|(runtime, _)| settings.runs(*runtime) && !refusals.refuse(account, *runtime))
+            .filter(|(runtime, _)| !held.contains(runtime));
         places
             .map(|(runtime, free)| {
                 let own = count(&|on, is_own| is_own && on == runtime);

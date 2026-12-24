@@ -81,6 +81,7 @@ pub struct FakeForge {
     credentials: ForgeCredentials,
     registration: ForgeRegistration,
     exit_semantics: ForgeExitSemantics,
+    depends_on_release: bool,
     labels: Vec<String>,
     state: Mutex<State>,
     control: Control<ForgeOperation, ForgeError>,
@@ -130,6 +131,7 @@ impl FakeForge {
                 _ => ForgeExitSemantics::Deregisters,
             },
             labels: labels.iter().map(|label| (*label).to_owned()).collect(),
+            depends_on_release: false,
             state: Mutex::default(),
             control: Control::default(),
         }
@@ -139,6 +141,13 @@ impl FakeForge {
     #[must_use]
     pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
         self.credentials.scope = scope.into();
+        self
+    }
+
+    /// The same forge, where the release of the server decides whether it holds a runner to one job.
+    #[must_use]
+    pub const fn with_releases(mut self) -> Self {
+        self.depends_on_release = true;
         self
     }
 
@@ -193,6 +202,11 @@ impl FakeForge {
     /// Sets what the forge says a job did. The name of an instance stands for the job that ran on it.
     pub fn set_outcome(&self, job_id: impl Into<String>, outcome: JobOutcome) {
         lock(&self.state).outcomes.insert(job_id.into(), outcome);
+    }
+
+    /// Sets what is known about whether the server holds a runner to one job.
+    pub fn set_limited_to_one_job(&self, is_limited: Option<bool>) {
+        lock(&self.state).limited_to_one_job = is_limited;
     }
 
     /// Sets the jobs that finished a while ago, the newest first. `None`: this server cannot list them.
@@ -259,6 +273,10 @@ impl Forge for FakeForge {
 
     fn runners_limited_to_one_job(&self) -> Option<bool> {
         lock(&self.state).limited_to_one_job
+    }
+
+    fn one_job_depends_on_release(&self) -> bool {
+        self.depends_on_release
     }
 
     fn mark_runners_not_limited_to_one_job(&self) {

@@ -129,7 +129,7 @@ impl Process {
             redactor: self.redactor,
             listen: self.listen,
             listen_in_terminal: self.listen_in_terminal,
-            hide_input: self.hide_input,
+            hide_input: Arc::from(self.hide_input),
             platform: self.platform,
             build: self.build,
             executable: self.executable,
@@ -161,6 +161,10 @@ const MAX_LINE: u64 = 1024 * 1024;
 pub(crate) struct Input(Arc<Mutex<Box<dyn BufRead + Send>>>);
 
 impl Input {
+    pub(crate) fn new(stdin: Box<dyn BufRead + Send>) -> Self {
+        Self(Arc::new(Mutex::new(stdin)))
+    }
+
     /// The next line without the spaces around it, or `None` at the end or when it does not end.
     pub(crate) async fn line(&self) -> Option<String> {
         let input = Arc::clone(&self.0);
@@ -198,7 +202,7 @@ pub(crate) struct Machine {
     redactor: fn() -> Result<LogRedactor, regex::Error>,
     listen: fn() -> io::Result<EndRequest>,
     listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
-    pub(crate) hide_input: Box<dyn Fn() -> Option<Hidden> + Send + Sync>,
+    pub(crate) hide_input: Arc<dyn Fn() -> Option<Hidden> + Send + Sync>,
     pub(crate) platform: Platform,
     build: BuildKind,
     executable: fn() -> io::Result<PathBuf>,
@@ -295,7 +299,7 @@ impl Machine {
     /// What the user types. Only the first one who asks gets it.
     pub(crate) fn input(&mut self) -> Input {
         let stdin = mem::replace(&mut self.stdin, Box::new(io::empty()));
-        Input(Arc::new(Mutex::new(stdin)))
+        Input::new(stdin)
     }
 
     /// The path by which a service runs this program.

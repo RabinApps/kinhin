@@ -54,9 +54,9 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 | Package | Work | Crates |
 |---|---|---|
 | F1 GitHub, written | Done in Docker and in host mode, with classic runners and with [scale sets](04-forges.md#scale-sets-in-rust), against a mock server. Still to do: a real GitHub | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, and host mode ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
+| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, and host mode for Buildkite ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Still to do: both on a real server, host mode, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| R1 Host mode, done for Gitea, Forgejo and GitHub | Still to do: a real download of the agents by the command, a real job on macOS and Windows, one of GitHub on any system, and the other forges, GitLab first ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
+| R1 Host mode, done for Gitea, Forgejo, GitHub and GitLab | Still to do: a real download of the agents by the command, a real job on macOS and Windows, one of GitHub and GitLab on any system, and the other forges ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
 | R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
 | R3 Images, done for Docker | Still to do: toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Tart and Apple container ([what differs](05-runtimes-images.md#docker-images-in-rust)) | `kinhin-images`, after R2 |
 

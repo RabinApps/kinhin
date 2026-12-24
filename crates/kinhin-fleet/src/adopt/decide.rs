@@ -11,6 +11,7 @@ use kinhin_domain::{Forge, ForgeRunner, VmPhase, VmRecord};
 use crate::isolation::{UNFIT, is_strict};
 use crate::lifecycle::Entry;
 use crate::parts::Timings;
+use crate::refusals::Refusals;
 use crate::settings::Settings;
 
 /// What a forge knows about its runners.
@@ -30,6 +31,7 @@ pub(super) struct Finding<'a> {
     /// Its runners.
     pub(super) names: Vec<String>,
     pub(super) settings: &'a Settings,
+    pub(super) refusals: &'a Refusals,
     pub(super) timings: &'a Timings,
     /// The forge of its account; `None` while that is not attached.
     pub(super) forge: Option<&'a Arc<dyn Forge>>,
@@ -119,7 +121,7 @@ impl Finding<'_> {
         if is_strict(self.record) && self.record.phase == VmPhase::Registering {
             return Decision::Delete("its runner may have run a job already".to_owned());
         }
-        if !self.settings.accepts(self.record) {
+        if !self.settings.accepts(self.record, self.refusals) {
             return Decision::Delete(UNFIT.to_owned());
         }
         drive(forge, Entry::Found, VmPhase::Booting)

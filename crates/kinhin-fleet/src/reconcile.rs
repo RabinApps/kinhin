@@ -58,6 +58,8 @@ impl Fleet {
         self.offer_room();
         let is_paused = self.board.is_paused();
         let demand = self.poll_demand(is_paused).await;
+        // Asking for the queue may have shown what a server can do now.
+        self.show_refusals();
         let plan = self.plan(&demand);
         // Asked again: a pause or a stop may have come while the forges were asked.
         if !is_paused && !self.is_held_back() && !run.is_cancelled() {
@@ -70,10 +72,11 @@ impl Fleet {
 
     /// Removes what is built with less isolation than its jobs need now. A busy one ends its job first.
     async fn retire_unfit(self: &Arc<Self>) {
+        let refusals = self.refusals();
         for (id, record) in self.records() {
             let is_held = lock(&self.held).contains_key(&id);
             let is_open = record.phase.is_active() && record.phase != VmPhase::Busy;
-            if !is_open || is_held || self.parts.settings.accepts(&record) {
+            if !is_open || is_held || self.parts.settings.accepts(&record, &refusals) {
                 continue;
             }
             if record.phase != VmPhase::Ready || self.may_remove(&id, &record).await {

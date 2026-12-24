@@ -20,7 +20,7 @@ Run the fleet on a Linux host with at least one non-Apple provider and ship Flut
 ## Interfaces and contracts
 Same RPC and config; Linux-only config keys must be additive and documented in the schema.
 
-Host mode, which Windows gets in [14](14-windows-host.md), also works on Linux, with the same opt-in (decided on 2026-12-24). Docker stays the default. Swift runs Linux jobs in Docker only. The systemd unit has `KillMode=process`, so that a restart of the service leaves these jobs alone; a unit that is already installed gets it with the next install.
+Host mode, which Windows gets in [14](14-windows-host.md), also works on Linux, with the same opt-in (decided on 2026-12-24). Docker stays the default. What such a job can reach is in [the guide](../../runtimes.md#host-mode-on-a-linux-host), and why nothing holds it in is in [05](05-runtimes-images.md#host-mode-in-rust). Swift runs Linux jobs in Docker only. The systemd unit has `KillMode=process`, so that a restart of the service leaves these jobs alone; a unit that is already installed gets it with the next install.
 
 ## Work breakdown
 1. Linux host support matrix (distros, kernels, cgroup versions) and CI images. Exit: matrix documented, CI on two distros. Test: CI.

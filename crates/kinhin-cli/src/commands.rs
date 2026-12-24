@@ -1,6 +1,7 @@
 //! The commands. `RunCommands.swift`.
 
 mod alerts;
+mod auth;
 mod config;
 mod control;
 mod doctor;
@@ -8,16 +9,19 @@ mod eta;
 mod heal;
 mod image;
 mod reset;
+mod sandbox;
+mod secret;
 mod service;
 mod setup;
 mod start;
 mod status;
+mod task;
 mod telemetry;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::{Command, ConfigCommand, SetupCommand, TelemetryCommand};
+use crate::arguments::{AuthCommand, Command, ConfigCommand, SetupCommand, TelemetryCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -52,11 +56,14 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         }
         Command::Image { command } => image::run(machine, command, output).await,
         Command::Alerts { command } => alerts::run(machine, command, output).await,
+        Command::Auth { set, command } => auth::run(machine, command.unwrap_or(AuthCommand::Set(set)), output).await,
         Command::Config { force, command } => {
             let force = command.map_or(force, |ConfigCommand::Init { force }| force);
             config::init(machine, force, output).await
         }
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
+        Command::Sandbox { command } => sandbox::run(machine, command, output).await,
+        Command::Task { command } => task::run(machine, command, output).await,
         Command::Setup {
             command: SetupCommand::Repair { target },
         } => setup::repair(machine, target, output).await,

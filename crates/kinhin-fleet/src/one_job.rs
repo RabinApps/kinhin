@@ -8,6 +8,9 @@ use std::sync::Arc;
 use kinhin_core::os::Os;
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 
+/// The folder of these files, in that of the state.
+pub(crate) const MARKS: &str = "one-job-unenforced";
+
 /// The files.
 pub(crate) struct OneJobMarks {
     os: Arc<dyn Os>,
@@ -60,7 +63,7 @@ mod tests {
     #[test]
     fn a_mark_stays_until_the_server_can() {
         let folder = tempfile::tempdir().unwrap();
-        let directory = folder.path().join("one-job-unenforced");
+        let directory = folder.path().join(MARKS);
         let os = Arc::new(FaultyOs::new());
         let marks = OneJobMarks::new(Arc::<FaultyOs>::clone(&os), directory.clone());
         let mark = directory.join("main");

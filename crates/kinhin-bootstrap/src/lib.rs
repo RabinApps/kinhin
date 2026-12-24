@@ -9,7 +9,7 @@
 //! The machine itself takes no script: [`host_registration`] gives the programs to run there, and [`gitea_runner_asset`]
 //! names the one to install first.
 //!
-//! Ported so far: every forge in Linux containers, and Gitea and Forgejo on the machine itself. Everything else is a
+//! Ported so far: every forge in Linux containers, and Gitea, Forgejo, GitHub and GitLab on the machine itself. Everything else is a
 //! [`BootstrapError::NotPorted`].
 //!
 //! Nothing here runs a script or reads anything from outside.
@@ -43,9 +43,10 @@ pub use github::{
     GITHUB_API, GITHUB_RELEASES, github_runner_asset, github_runner_digest, github_runner_install_script,
     github_runner_platform,
 };
-pub use gitlab::gitlab_runner_install_script;
+pub use gitlab::{GITLAB_API, GITLAB_RUNNER_RELEASES, gitlab_runner_asset, gitlab_runner_install_script};
 pub use host::{
-    HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRegistration, HostRunner, host_registration,
+    HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRefusal, HostRegistration, HostRemoval,
+    HostRunner, host_registration,
 };
 pub use quote::{shell_quote, shell_word};
 pub use registration::registration_script;

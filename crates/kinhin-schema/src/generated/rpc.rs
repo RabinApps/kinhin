@@ -17,6 +17,13 @@ pub struct AccountTokenReplaceRequest {
     pub token: SecretText,
 }
 
+/// `AllowOwnUserSandboxRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AllowOwnUserSandboxRequest {
+    /// `allowed`.
+    pub allowed: bool,
+}
+
 /// `AttachedForge`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct AttachedForge {
@@ -913,6 +920,9 @@ pub struct DoctorReply {
     pub alerts: Option<DoctorReplyAlerts>,
     /// `auth`.
     pub auth: DoctorReplyAuth,
+    /// `blockedTasks`.
+    #[serde(rename = "blockedTasks")]
+    pub blocked_tasks: Vec<DoctorReplyBlockedTask>,
     /// `capacity`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capacity: Option<DoctorReplyCapacity>,
@@ -929,11 +939,20 @@ pub struct DoctorReply {
     pub docker_availability: DoctorReplyDockerAvailability,
     /// `host`.
     pub host: DoctorReplyHost,
+    /// `hostRuntime`.
+    #[serde(rename = "hostRuntime", skip_serializing_if = "Option::is_none")]
+    pub host_runtime: Option<DoctorReplyHostRuntime>,
     /// `notChecked`.
     #[serde(rename = "notChecked")]
     pub not_checked: Vec<String>,
     /// `ready`.
     pub ready: bool,
+    /// `sandbox`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<DoctorReplySandbox>,
+    /// `security`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security: Option<DoctorReplySecurity>,
     /// `setupProblem`.
     #[serde(rename = "setupProblem", skip_serializing_if = "Option::is_none")]
     pub setup_problem: Option<SetupProblem>,
@@ -1026,6 +1045,15 @@ pub struct DoctorReplyAuthForge {
     pub scope: Option<String>,
     /// `stored`.
     pub stored: bool,
+}
+
+/// `DoctorReplyBlockedTask`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyBlockedTask {
+    /// `name`.
+    pub name: String,
+    /// `problem`.
+    pub problem: String,
 }
 
 /// `DoctorReplyCapacity`.
@@ -1150,6 +1178,74 @@ pub struct DoctorReplyHost {
     /// `memoryGB`.
     #[serde(rename = "memoryGB")]
     pub memory_gb: i64,
+}
+
+/// `DoctorReplyHostRuntime`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyHostRuntime {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `ok`.
+    pub ok: bool,
+    /// `routes`.
+    pub routes: Vec<String>,
+    /// `state`.
+    pub state: String,
+    /// `warning`.
+    pub warning: String,
+}
+
+/// `DoctorReplySandbox`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplySandbox {
+    /// `checks`.
+    pub checks: Vec<IsolationEngineCheck>,
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `hostWouldBlock`.
+    #[serde(rename = "hostWouldBlock")]
+    pub host_would_block: Vec<String>,
+    /// `ok`.
+    pub ok: bool,
+    /// `required`.
+    pub required: bool,
+}
+
+/// `DoctorReplySecurity`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplySecurity {
+    /// `insecureHTTPAccounts`.
+    #[serde(rename = "insecureHTTPAccounts")]
+    pub insecure_http_accounts: Vec<String>,
+    /// `isolation`.
+    pub isolation: DoctorReplySecurityIsolation,
+    /// `ok`.
+    pub ok: bool,
+    /// `refusedAccounts`.
+    #[serde(rename = "refusedAccounts")]
+    pub refused_accounts: Vec<String>,
+    /// `warnings`.
+    pub warnings: Vec<String>,
+}
+
+/// `DoctorReplySecurityIsolation`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplySecurityIsolation {
+    /// `fleetMode`.
+    #[serde(rename = "fleetMode", skip_serializing_if = "Option::is_none")]
+    pub fleet_mode: Option<String>,
+    /// `overrides`.
+    pub overrides: BTreeMap<String, String>,
+    /// `runnerSandbox`.
+    #[serde(rename = "runnerSandbox")]
+    pub runner_sandbox: bool,
+    /// `unisolated`.
+    pub unisolated: Vec<String>,
+    /// `untrustedDefault`.
+    #[serde(rename = "untrustedDefault")]
+    pub untrusted_default: String,
 }
 
 /// `DoctorReplyTokenCheck`.
@@ -1499,6 +1595,9 @@ pub struct ForgeProbeReply {
     /// `repositories`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repositories: Option<Vec<String>>,
+    /// `strictRefusal`.
+    #[serde(rename = "strictRefusal", skip_serializing_if = "Option::is_none")]
+    pub strict_refusal: Option<String>,
     /// `visible`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visible: Option<i64>,
@@ -2004,6 +2103,93 @@ pub struct InstallChoice {
     pub title: String,
 }
 
+/// `IsolationEngineCheck`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationEngineCheck {
+    /// `detail`.
+    pub detail: String,
+    /// `minimum`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimum: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `ok`.
+    pub ok: bool,
+}
+
+/// `IsolationProfile`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationProfile {
+    /// `hosts`.
+    pub hosts: Vec<String>,
+    /// `name`.
+    pub name: String,
+    /// `opensSharedTemp`.
+    #[serde(rename = "opensSharedTemp")]
+    pub opens_shared_temp: bool,
+    /// `unreadable`.
+    pub unreadable: Vec<String>,
+    /// `writable`.
+    pub writable: Vec<String>,
+}
+
+/// `IsolationStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationStatusReply {
+    /// `engine`.
+    pub engine: Vec<IsolationEngineCheck>,
+    /// `engineInstallCommand`.
+    #[serde(rename = "engineInstallCommand", skip_serializing_if = "Option::is_none")]
+    pub engine_install_command: Option<String>,
+    /// `gvisorInstalled`.
+    #[serde(rename = "gvisorInstalled", skip_serializing_if = "Option::is_none")]
+    pub gvisor_installed: Option<bool>,
+    /// `ownUserAllowed`.
+    #[serde(rename = "ownUserAllowed")]
+    pub own_user_allowed: bool,
+    /// `profiles`.
+    pub profiles: Vec<IsolationProfile>,
+    /// `refusedAccounts`.
+    #[serde(rename = "refusedAccounts")]
+    pub refused_accounts: Vec<String>,
+    /// `users`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub users: Option<IsolationUsers>,
+}
+
+/// `IsolationUser`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationUser {
+    /// `busy`.
+    pub busy: bool,
+    /// `name`.
+    pub name: String,
+    /// `uid`.
+    pub uid: i64,
+}
+
+/// `IsolationUsers`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationUsers {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `installed`.
+    pub installed: bool,
+    /// `ok`.
+    pub ok: bool,
+    /// `perTaskUsers`.
+    #[serde(rename = "perTaskUsers", skip_serializing_if = "Option::is_none")]
+    pub per_task_users: Option<bool>,
+    /// `problems`.
+    pub problems: Vec<String>,
+    /// `toolProblems`.
+    #[serde(rename = "toolProblems")]
+    pub tool_problems: Vec<String>,
+    /// `users`.
+    pub users: Vec<IsolationUser>,
+}
+
 /// `LogEntries`.
 pub type LogEntries = Vec<LogEntry>;
 
@@ -2416,6 +2602,8 @@ pub enum RpcMethod {
     HealingDismiss,
     /// `telemetry_status`.
     TelemetryStatus,
+    /// `allow_own_user_sandbox`.
+    AllowOwnUserSandbox,
     /// `config_edit`.
     ConfigEdit,
     /// `config_get`.
@@ -2440,6 +2628,8 @@ pub enum RpcMethod {
     ForgeProbe,
     /// `host_info`.
     HostInfo,
+    /// `isolation_status`.
+    IsolationStatus,
     /// `runtimes_status`.
     RuntimesStatus,
     /// `setup_status`.
@@ -2452,8 +2642,12 @@ pub enum RpcMethod {
     TaskList,
     /// `task_log`.
     TaskLog,
+    /// `task_preview`.
+    TaskPreview,
     /// `task_run`.
     TaskRun,
+    /// `task_save`.
+    TaskSave,
     /// `task_set_enabled`.
     TaskSetEnabled,
     /// A value this version does not know, as it was read.
@@ -2492,6 +2686,7 @@ impl RpcMethod {
         Self::HealingApprove,
         Self::HealingDismiss,
         Self::TelemetryStatus,
+        Self::AllowOwnUserSandbox,
         Self::ConfigEdit,
         Self::ConfigGet,
         Self::ConfigValidate,
@@ -2504,13 +2699,16 @@ impl RpcMethod {
         Self::EtaStatus,
         Self::ForgeProbe,
         Self::HostInfo,
+        Self::IsolationStatus,
         Self::RuntimesStatus,
         Self::SetupStatus,
         Self::TaskCancel,
         Self::TaskDetail,
         Self::TaskList,
         Self::TaskLog,
+        Self::TaskPreview,
         Self::TaskRun,
+        Self::TaskSave,
         Self::TaskSetEnabled,
     ];
 
@@ -2547,6 +2745,7 @@ impl RpcMethod {
             Self::HealingApprove => "healing_approve",
             Self::HealingDismiss => "healing_dismiss",
             Self::TelemetryStatus => "telemetry_status",
+            Self::AllowOwnUserSandbox => "allow_own_user_sandbox",
             Self::ConfigEdit => "config_edit",
             Self::ConfigGet => "config_get",
             Self::ConfigValidate => "config_validate",
@@ -2559,13 +2758,16 @@ impl RpcMethod {
             Self::EtaStatus => "eta_status",
             Self::ForgeProbe => "forge_probe",
             Self::HostInfo => "host_info",
+            Self::IsolationStatus => "isolation_status",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
             Self::TaskCancel => "task_cancel",
             Self::TaskDetail => "task_detail",
             Self::TaskList => "task_list",
             Self::TaskLog => "task_log",
+            Self::TaskPreview => "task_preview",
             Self::TaskRun => "task_run",
+            Self::TaskSave => "task_save",
             Self::TaskSetEnabled => "task_set_enabled",
             Self::Unknown(raw) => raw,
         }
@@ -2604,6 +2806,7 @@ impl From<String> for RpcMethod {
             "healing_approve" => Self::HealingApprove,
             "healing_dismiss" => Self::HealingDismiss,
             "telemetry_status" => Self::TelemetryStatus,
+            "allow_own_user_sandbox" => Self::AllowOwnUserSandbox,
             "config_edit" => Self::ConfigEdit,
             "config_get" => Self::ConfigGet,
             "config_validate" => Self::ConfigValidate,
@@ -2616,13 +2819,16 @@ impl From<String> for RpcMethod {
             "eta_status" => Self::EtaStatus,
             "forge_probe" => Self::ForgeProbe,
             "host_info" => Self::HostInfo,
+            "isolation_status" => Self::IsolationStatus,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
             "task_cancel" => Self::TaskCancel,
             "task_detail" => Self::TaskDetail,
             "task_list" => Self::TaskList,
             "task_log" => Self::TaskLog,
+            "task_preview" => Self::TaskPreview,
             "task_run" => Self::TaskRun,
+            "task_save" => Self::TaskSave,
             "task_set_enabled" => Self::TaskSetEnabled,
             _ => Self::Unknown(raw),
         }
@@ -3344,6 +3550,36 @@ pub struct TaskNameRequest {
     pub name: String,
 }
 
+/// `TaskPreviewReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskPreviewReply {
+    /// `nextRuns`.
+    #[serde(rename = "nextRuns")]
+    pub next_runs: Vec<Iso8601Date>,
+    /// `placeProblem`.
+    #[serde(rename = "placeProblem", skip_serializing_if = "Option::is_none")]
+    pub place_problem: Option<String>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `secretsProblem`.
+    #[serde(rename = "secretsProblem", skip_serializing_if = "Option::is_none")]
+    pub secrets_problem: Option<String>,
+    /// `storedSecrets`.
+    #[serde(rename = "storedSecrets")]
+    pub stored_secrets: Vec<String>,
+}
+
+/// `TaskPreviewRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskPreviewRequest {
+    /// `replaces`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+    /// `task`.
+    pub task: ConfiguredTask,
+}
+
 /// `TaskRunIDRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TaskRunIdRequest {
@@ -3609,6 +3845,28 @@ impl From<TaskRunRecordTrigger> for String {
     }
 }
 
+/// `TaskSaveRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskSaveRequest {
+    /// `replaces`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+    /// `secretValues`.
+    #[serde(rename = "secretValues", skip_serializing_if = "Option::is_none")]
+    pub secret_values: Option<Vec<TaskSecretValue>>,
+    /// `task`.
+    pub task: ConfiguredTask,
+}
+
+/// `TaskSecretValue`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskSecretValue {
+    /// `item`.
+    pub item: String,
+    /// `secret`.
+    pub secret: SecretText,
+}
+
 /// `TelemetryStatus`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TelemetryStatus {
@@ -3860,6 +4118,12 @@ pub const PROTOCOL: i64 = 1;
 /// Every method, by name.
 pub const METHODS: &[MethodSpec] = &[
     MethodSpec {
+        method: RpcMethod::AllowOwnUserSandbox,
+        gated: true,
+        request: Some(PayloadSpec::required("AllowOwnUserSandboxRequest")),
+        response: None,
+    },
+    MethodSpec {
         method: RpcMethod::BenchCancel,
         gated: false,
         request: Some(PayloadSpec::optional("BenchStatusRequest")),
@@ -3984,6 +4248,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: Some(PayloadSpec::required("HostInfoReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::IsolationStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("IsolationStatusReply")),
     },
     MethodSpec {
         method: RpcMethod::Logs,
@@ -4124,9 +4394,21 @@ pub const METHODS: &[MethodSpec] = &[
         response: Some(PayloadSpec::required("TaskLogReply")),
     },
     MethodSpec {
+        method: RpcMethod::TaskPreview,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskPreviewRequest")),
+        response: Some(PayloadSpec::required("TaskPreviewReply")),
+    },
+    MethodSpec {
         method: RpcMethod::TaskRun,
         gated: false,
         request: Some(PayloadSpec::required("TaskNameRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TaskSave,
+        gated: true,
+        request: Some(PayloadSpec::required("TaskSaveRequest")),
         response: None,
     },
     MethodSpec {

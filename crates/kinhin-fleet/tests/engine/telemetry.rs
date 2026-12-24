@@ -257,6 +257,8 @@ async fn an_instance_that_ends_while_it_is_made_is_no_failure(mode: Mode) {
     let (world, recorder) = started(Setup::new(mode).config(SHARED)).await;
     let mut call = world.docker().control().park_next(RuntimeOperation::Provision);
     world.forge().queue(1);
+    // The engine may have looked at the queue before there was a job.
+    world.engine.poll_now();
     call.reached().await;
     world.engine.pause();
     let name = world.names().remove(0);

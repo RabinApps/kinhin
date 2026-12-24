@@ -97,7 +97,8 @@ workspace or package`, exit 66). Run `xcodebuild` in a VM, or under `isolation: 
 
 ## CI jobs on host routes
 
-Host routes run jobs directly on this Mac and are not sandboxed; see [Security](security.md#known-limits).
+Host routes run jobs directly on this Mac and are not sandboxed; see [Security](security.md#known-limits). On a Linux host such a job
+can also read kinhin's tokens and use Docker if your user can ([what it can reach](runtimes.md#host-mode-on-a-linux-host)).
 
 ## The network of a strict container
 

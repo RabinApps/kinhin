@@ -1,9 +1,13 @@
 //! GitLab. Its runner is a single program that takes one job (`run-single`) with a token of its own, which the forge
 //! made with the runner, and then deletes itself on the server.
 
+mod host;
 mod install;
+mod release;
 
+pub(crate) use host::host_registration;
 pub use install::gitlab_runner_install_script;
+pub use release::{GITLAB_API, GITLAB_RUNNER_RELEASES, gitlab_runner_asset};
 
 use kinhin_domain::{IsolationMode, RegistrationRequest, Secret};
 

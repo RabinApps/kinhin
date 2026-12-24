@@ -21,10 +21,12 @@ kinhin-domain.workspace = true
 kinhin-fleet.workspace = true
 kinhin-runtimes.workspace = true
 percent-encoding.workspace = true
+regex.workspace = true
 # gRPC runs over HTTP/2.
 reqwest = { workspace = true, features = ["http2"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net"] }
 tokio-util = { workspace = true, features = ["rt"] }

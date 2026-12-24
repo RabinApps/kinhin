@@ -1,11 +1,12 @@
 //! What each call does: `DaemonHandlerTests` and `docs/rpc-protocol.md`.
 
-use kinhin_daemon::{Client, Error};
+use kinhin_core::host;
+use kinhin_daemon::{Client, Error, own_user_refusal};
 use kinhin_domain::{InstanceNaming, ResourceUsage};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest, PipelineLogRequest, QueuedJobRequest,
-    RpcMethod, TokenReplaceRequest,
+    AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest,
+    PipelineLogRequest, QueuedJobRequest, RpcMethod, TokenReplaceRequest,
 };
 use kinhin_testkit::runtime::RuntimeOperation;
 use serde::Serialize;
@@ -157,7 +158,12 @@ async fn features_that_are_not_ported_are_refused_and_not_advertised() {
 
     let capabilities = client.ping().await.unwrap().capabilities.unwrap();
     assert!(!capabilities.iter().any(|name| name.starts_with("bench")));
-    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 3);
+    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 4);
+    // Who asks for it anyway hears why, by the system.
+    assert!(!capabilities.contains(&"allow_own_user_sandbox".to_owned()));
+    let allow = AllowOwnUserSandboxRequest { allowed: true };
+    let why = refusal(client, RpcMethod::AllowOwnUserSandbox, &allow).await;
+    assert_eq!(why, own_user_refusal(host::OS));
     daemon.end().await.unwrap();
 }
 

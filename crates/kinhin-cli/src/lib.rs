@@ -11,6 +11,7 @@
 //! | `failure` | How a command fails, and the exit code of that |
 //! | `output` | Text and JSON that cannot drive the terminal |
 //! | `findings` | What the doctor found, for a person |
+//! | `requirements` | What a token has to be allowed to do |
 //! | `report` | The fleet's status for a person |
 //! | `terminal` | Hides what a person types |
 #![forbid(unsafe_code)]
@@ -22,6 +23,7 @@ mod findings;
 mod output;
 mod process;
 mod report;
+mod requirements;
 mod terminal;
 
 pub use process::{EndRequest, Process};

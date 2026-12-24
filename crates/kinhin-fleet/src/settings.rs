@@ -10,8 +10,8 @@ mod unsupported;
 use std::time::Duration;
 
 use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route};
-use kinhin_core::host::HostResources;
-use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
+use kinhin_core::host::{HostResources, OS};
+use kinhin_domain::{HostOs, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
 use kinhin_images::Candidate;
 use kinhin_plan::scale::{Bounds, Budget};
 
@@ -28,14 +28,18 @@ pub struct AccountSettings {
     pub account: Account,
     /// How isolated each of its runners is.
     pub isolation: IsolationMode,
-    /// Why it gets no runner at all, if it gets none.
-    pub refusal: Option<String>,
+    /// The host of its server, when that is on this machine or a private network.
+    pub(crate) private_server: Option<String>,
+    /// A route sends jobs of its repository to the machine itself.
+    pub(crate) has_host_route: bool,
 }
 
 /// Everything the engine takes from the config and the machine: one Docker pool that serves the
 /// accounts, and the machine itself for the jobs that a route sends there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// The system of this machine.
+    pub(crate) os: HostOs,
     pub(crate) accounts: Vec<AccountSettings>,
     /// `labels:` of the config. GitHub jobs that ask for all of them are the fleet's.
     pub(crate) fleet_labels: Vec<String>,
@@ -71,11 +75,19 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Takes what this engine can do from `config`, for a machine with `host`.
+    /// Takes what this engine can do from `config`, for this machine, which has `host`.
     ///
     /// # Errors
     /// [`Unsupported`] with everything in `config` that this engine cannot do.
     pub fn new(config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
+        Self::on(OS, config, host)
+    }
+
+    /// The same for a machine with `os`.
+    ///
+    /// # Errors
+    /// As for [`new`](Self::new).
+    pub fn on(os: HostOs, config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
         let docker = unsupported::check(config)?;
         let accounts: Vec<_> = config
             .accounts
@@ -92,6 +104,7 @@ impl Settings {
         let routes = config.runtimes.as_ref().map(|runtimes| runtimes.routes.clone());
         let routes = routes.unwrap_or_default();
         Ok(Self {
+            os,
             host: HostPool::new(config, &routes),
             routes,
             fleet_labels: config.fleet.labels.clone(),
@@ -137,11 +150,6 @@ impl Settings {
             .find(|account| account.account.name.as_str() == name)
     }
 
-    /// Whether some account can get a runner.
-    pub(crate) fn serves_any(&self) -> bool {
-        self.accounts.iter().any(|account| account.refusal.is_none())
-    }
-
     /// What the runtime needs to know to build `record`'s instance and its runners.
     pub(crate) fn route(&self, isolation: IsolationPolicy) -> RepoRoute {
         let sandbox = self.sandbox && isolation.mode != IsolationMode::Strict;
@@ -165,18 +173,12 @@ impl Settings {
 
 impl AccountSettings {
     fn new(config: &Config, account: &Account) -> Self {
-        let isolation = config.required_isolation(account);
-        let private = account.instance.as_deref().and_then(network::private_host);
-        let refusal = private.filter(|_| isolation == IsolationMode::Strict).map(|host| {
-            format!(
-                "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never \
-                 register"
-            )
-        });
+        let mut routes = config.runtimes.iter().flat_map(|runtimes| &runtimes.routes);
         Self {
             account: account.clone(),
-            isolation,
-            refusal,
+            isolation: config.required_isolation(account),
+            private_server: account.instance.as_deref().and_then(network::private_host),
+            has_host_route: routes.any(|route| host::sends_to_host(route, &account.scope)),
         }
     }
 

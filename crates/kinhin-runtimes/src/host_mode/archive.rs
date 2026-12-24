@@ -177,9 +177,11 @@ fn symlink(target: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
-/// Not every user may make one. The archive for Windows has none.
+/// Not every user may make one. The archive for Windows has none. Windows takes a link with `/` in it, and cannot follow
+/// it then.
 #[cfg(windows)]
 fn symlink(target: &Path, link: &Path) -> io::Result<()> {
+    let target: std::path::PathBuf = target.components().collect();
     std::os::windows::fs::symlink_file(target, link)
 }
 
