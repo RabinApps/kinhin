@@ -198,6 +198,19 @@ void main() {
     expect(gap(), greaterThan(30));
   });
 
+  testWidgets('a long answer of a row ends where a short one does', (tester) async {
+    final answer = 'registry ' * 20;
+    TextAlign? align() => tester.widget<Text>(find.text(answer)).textAlign;
+    await showWidget(tester, AppRow(title: 'Network', value: answer));
+    expect(align(), TextAlign.end);
+    await showWidget(
+      tester,
+      AppRow(title: 'Network', value: answer),
+      size: const Size(350, 600),
+    );
+    expect(align(), isNull, reason: 'under the name it starts where the name does');
+  });
+
   group('sheet', () {
     Future<void> openSheet(WidgetTester tester, Size size) async {
       await showWidget(

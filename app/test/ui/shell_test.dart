@@ -5,6 +5,7 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
 import 'package:kinhin_app/ui/components/page_layout.dart';
+import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
 import 'package:kinhin_app/ui/theme/colors.dart';
@@ -32,6 +33,15 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Tasks'));
     await tester.pumpAndSettle();
     expect(shellOf(tester).section, Section.tasks);
+  });
+
+  testWidgets('a page keeps its state when the navigation changes its shape', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    final page = tester.element(find.byType(FleetPage));
+    for (final width in const [700.0, 350.0, 1240.0]) {
+      await resize(tester, Size(width, 700));
+      expect(tester.element(find.byType(FleetPage)), page, reason: '$width');
+    }
   });
 
   testWidgets('the drawer opens, closes with a choice, and closes with Escape', (tester) async {

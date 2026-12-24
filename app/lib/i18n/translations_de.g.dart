@@ -57,7 +57,7 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$de fleet = _Translations$fleet$de._(_root);
   @override
-  late final _Translations$settings$de settings = _Translations$settings$de._(_root);
+  late final _Translations$tasks$de tasks = _Translations$tasks$de._(_root);
 }
 
 // Path: sections
@@ -201,39 +201,76 @@ class _Translations$fleet$de extends Translations$fleet$en {
   late final _Translations$fleet$queue$de queue = _Translations$fleet$queue$de._(_root);
 }
 
-// Path: settings
-class _Translations$settings$de extends Translations$settings$en {
-  _Translations$settings$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks
+class _Translations$tasks$de extends Translations$tasks$en {
+  _Translations$tasks$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String notSaved({required Object reason}) => 'Nicht gespeichert – ${reason}';
+  String get subtitle => 'Cron-Jobs und einmalige Aufgaben, jede läuft für sich.';
   @override
-  String get notApplied => 'Konfigurationsänderung nicht angewendet';
+  String get newTask => 'Neue Aufgabe…';
   @override
-  late final _Translations$settings$language$de language = _Translations$settings$language$de._(_root);
+  String get stopped =>
+      'Der kinhin-Daemon läuft nicht, daher startet keine geplante Aufgabe. Verpasste Läufe folgen beim Zurückkehren der Einstellung „Verpasst“ jeder Aufgabe.';
   @override
-  late final _Translations$settings$launch$de launch = _Translations$settings$launch$de._(_root);
+  String get openDaemonSettings => 'Daemon-Einstellungen öffnen';
   @override
-  late final _Translations$settings$commandLine$de commandLine = _Translations$settings$commandLine$de._(_root);
+  String get readOnly => 'Aufgaben sind schreibgeschützt, bis der Daemon wieder läuft.';
   @override
-  late final _Translations$settings$files$de files = _Translations$settings$files$de._(_root);
+  String get openConfig => 'config.yaml öffnen';
   @override
-  late final _Translations$settings$telemetry$de telemetry = _Translations$settings$telemetry$de._(_root);
+  late final _Translations$tasks$empty$de empty = _Translations$tasks$empty$de._(_root);
   @override
-  late final _Translations$settings$webhook$de webhook = _Translations$settings$webhook$de._(_root);
+  String caughtUp({required Object name}) => 'Ein geplanter Lauf wurde verpasst. ${name} lief einmal, um aufzuholen.';
   @override
-  late final _Translations$settings$daemon$de daemon = _Translations$settings$daemon$de._(_root);
+  String missedRun({required Object name}) => '${name} hat einen geplanten Lauf verpasst, während kinhin nicht lief.';
   @override
-  late final _Translations$settings$sandbox$de sandbox = _Translations$settings$sandbox$de._(_root);
+  String get seeRun => 'Lauf ansehen';
   @override
-  late final _Translations$settings$reset$de reset = _Translations$settings$reset$de._(_root);
+  late final _Translations$tasks$tiles$de tiles = _Translations$tasks$tiles$de._(_root);
   @override
-  late final _Translations$settings$feedback$de feedback = _Translations$settings$feedback$de._(_root);
+  late final _Translations$tasks$list$de list = _Translations$tasks$list$de._(_root);
   @override
-  late final _Translations$settings$support$de support = _Translations$settings$support$de._(_root);
+  String get back => '‹ Alle Aufgaben';
+  @override
+  String get runNow => 'Jetzt ausführen';
+  @override
+  String get edit => 'Bearbeiten …';
+  @override
+  String nextRunAt({required Object schedule, required Object time}) => '${schedule} · nächster Lauf ${time}';
+  @override
+  late final _Translations$tasks$places$de places = _Translations$tasks$places$de._(_root);
+  @override
+  late final _Translations$tasks$states$de states = _Translations$tasks$states$de._(_root);
+  @override
+  late final _Translations$tasks$triggers$de triggers = _Translations$tasks$triggers$de._(_root);
+  @override
+  late final _Translations$tasks$reasons$de reasons = _Translations$tasks$reasons$de._(_root);
+  @override
+  late final _Translations$tasks$schedule$de schedule = _Translations$tasks$schedule$de._(_root);
+  @override
+  late final _Translations$tasks$overlap$de overlap = _Translations$tasks$overlap$de._(_root);
+  @override
+  late final _Translations$tasks$whenMissed$de whenMissed = _Translations$tasks$whenMissed$de._(_root);
+  @override
+  late final _Translations$tasks$check$de check = _Translations$tasks$check$de._(_root);
+  @override
+  late final _Translations$tasks$history$de history = _Translations$tasks$history$de._(_root);
+  @override
+  late final _Translations$tasks$log$de log = _Translations$tasks$log$de._(_root);
+  @override
+  late final _Translations$tasks$artifacts$de artifacts = _Translations$tasks$artifacts$de._(_root);
+  @override
+  late final _Translations$tasks$settings$de settings = _Translations$tasks$settings$de._(_root);
+  @override
+  late final _Translations$tasks$isolationDetail$de isolationDetail = _Translations$tasks$isolationDetail$de._(_root);
+  @override
+  late final _Translations$tasks$form$de form = _Translations$tasks$form$de._(_root);
+  @override
+  late final _Translations$tasks$command$de command = _Translations$tasks$command$de._(_root);
 }
 
 // Path: fleet.state
@@ -388,303 +425,550 @@ class _Translations$fleet$queue$de extends Translations$fleet$queue$en {
   String get next => 'Als Nächstes';
 }
 
-// Path: settings.language
-class _Translations$settings$language$de extends Translations$settings$language$en {
-  _Translations$settings$language$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.empty
+class _Translations$tasks$empty$de extends Translations$tasks$empty$en {
+  _Translations$tasks$empty$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Sprache';
+  String get title => 'Noch keine Aufgaben';
+  @override
+  String get text =>
+      'Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst.';
 }
 
-// Path: settings.launch
-class _Translations$settings$launch$de extends Translations$settings$launch$en {
-  _Translations$settings$launch$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.tiles
+class _Translations$tasks$tiles$de extends Translations$tasks$tiles$en {
+  _Translations$tasks$tiles$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Start';
+  String get nextRun => 'Nächster Lauf';
   @override
-  String get startFleet => 'Flotte bei der Anmeldung starten';
+  String get lastDay => 'Letzte 24 Stunden';
+  @override
+  String succeeded({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+    n,
+    one: '${n} Lauf erfolgreich',
+    other: '${n} Läufe erfolgreich',
+  );
+  @override
+  String failedMissed({required Object failed, required Object missed}) =>
+      '${failed} fehlgeschlagen · ${missed} verpasst';
+  @override
+  String get runningNow => 'Läuft gerade';
+  @override
+  String tasks({required num n}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(n, one: '${n} Aufgabe', other: '${n} Aufgaben');
+  @override
+  String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
+      '${sandboxed} in der Sandbox · ${vm} in einer VM · ${unisolated} nicht isoliert';
+  @override
+  String docker({required Object n}) => '${n} in Docker';
 }
 
-// Path: settings.commandLine
-class _Translations$settings$commandLine$de extends Translations$settings$commandLine$en {
-  _Translations$settings$commandLine$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.list
+class _Translations$tasks$list$de extends Translations$tasks$list$en {
+  _Translations$tasks$list$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Befehlszeilenwerkzeug';
+  String get title => 'Alle Aufgaben';
   @override
-  String get subtitle => '`kinhin` im Terminal verwenden.';
+  String get subtitle => 'CI-Jobs bleiben auf Fleet. Diese Läufe startet kinhin selbst.';
   @override
-  String get installed => 'Installiert';
+  String get task => 'Aufgabe';
   @override
-  String get otherCopy => 'Verweist auf eine andere Kopie von kinhin';
+  String get isolation => 'Isolation';
   @override
-  String get foreign => 'Ein anderes kinhin ist bereits installiert';
+  String get nextRun => 'Nächster Lauf';
   @override
-  String get notInstalled => 'Nicht installiert';
+  String get on => 'An';
   @override
-  String foreignFrom({required Object path, required Object source}) =>
-      '${path} (${source}). kinhin lässt es unverändert.';
+  String schedule({required Object name}) => 'Zeitplan für ${name}';
   @override
-  String foreignAt({required Object path}) => '${path}. kinhin lässt es unverändert.';
+  String unisolated({required Object name}) => '${name} ist unisoliert: Läuft als dein Benutzer ohne Sandbox.';
   @override
-  String linksInto({required Object folder}) => 'Verknüpft den Befehl in ${folder}.';
-  @override
-  String get noFolder => 'Kein beschreibbarer Ordner: /opt/homebrew/bin, /usr/local/bin oder ~/.local/bin.';
-  @override
-  String get notBundled => 'In der installierten kinhin.app verfügbar.';
-  @override
-  String get needsMove => 'Bewege kinhin zuerst in den Ordner „Programme“.';
-  @override
-  String get install => 'Befehlszeilenwerkzeug installieren';
-  @override
-  String get useThisCopy => 'Diese Kopie verwenden';
-  @override
-  String get pathHint => 'Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu.';
+  String cannotRunMac({required Object name}) =>
+      '${name} kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared.';
 }
 
-// Path: settings.files
-class _Translations$settings$files$de extends Translations$settings$files$en {
-  _Translations$settings$files$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.places
+class _Translations$tasks$places$de extends Translations$tasks$places$en {
+  _Translations$tasks$places$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Dateien';
+  String get vm => 'VM';
   @override
-  String get openConfig => 'Konfigurationsdatei öffnen';
+  String get docker => 'Docker';
   @override
-  String get openLogs => 'Logs-Ordner öffnen';
+  String get sandboxed => 'Sandbox';
+  @override
+  String get sandboxUser => 'Sandbox-Nutzer';
+  @override
+  String get sandboxYou => 'Sandbox (du)';
+  @override
+  String get unisolated => 'Unisoliert';
+  @override
+  String get unavailable => 'Kann nicht laufen';
 }
 
-// Path: settings.telemetry
-class _Translations$settings$telemetry$de extends Translations$settings$telemetry$en {
-  _Translations$settings$telemetry$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.states
+class _Translations$tasks$states$de extends Translations$tasks$states$en {
+  _Translations$tasks$states$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Telemetrie';
+  String get neverRun => 'noch nie gelaufen';
   @override
-  String get send => 'Telemetrie senden';
+  String get running => 'läuft';
   @override
-  String on({required Object signals}) => 'Die Telemetrie ist an und exportiert ${signals}.';
+  String get succeeded => 'erfolgreich';
   @override
-  String get notRunning =>
-      'Die Telemetrie ist in config.yaml aktiviert, läuft aber nicht. Möglicherweise ist OTEL_SDK_DISABLED gesetzt oder die Exporter konnten nicht starten; siehe die Logs.';
+  String get failed => 'fehlgeschlagen';
   @override
-  String get waiting => 'Die Telemetrie ist in config.yaml aktiviert und startet mit der Flotte.';
+  String get timedOut => 'Zeitlimit überschritten';
   @override
-  String get off => 'Die Telemetrie ist aus.';
+  String get cancelled => 'abgebrochen';
   @override
-  String unreachable({required Object reason}) =>
-      'Der Telemetriestatus des Daemons konnte nicht gelesen werden: ${reason}';
+  String get skipped => 'übersprungen';
   @override
-  String get exportedBy => 'Wird vom Daemon exportiert.';
-  @override
-  String get prometheusAddress => 'Prometheus-Adresse';
-  @override
-  String get noProblems => 'Keine Exportprobleme gemeldet.';
-  @override
-  String recentProblem({required Object when, required Object count, required Object message}) =>
-      'Exportproblem ${when} (bisher ${count}): ${message}';
-  @override
-  String lastProblem({required Object when, required Object count, required Object message}) =>
-      'Letztes Exportproblem ${when} (bisher ${count}): ${message}';
-  @override
-  String get turnedOn => 'Telemetrie in config.yaml eingeschaltet.';
-  @override
-  String get turnedOff => 'Telemetrie in config.yaml ausgeschaltet.';
-  @override
-  String get addressSaved => 'Prometheus-Adresse in config.yaml gespeichert.';
-  @override
-  String get addressRemoved => 'Prometheus-Endpunkt aus config.yaml entfernt.';
-  @override
-  String get hint =>
-      'Collector-Adresse, Signale und alles Weitere werden in config.yaml festgelegt. Zugangsdaten für den Collector gehören in die Umgebungsvariable OTEL_EXPORTER_OTLP_HEADERS, nie in die Datei.';
+  String get missed => 'verpasst';
 }
 
-// Path: settings.webhook
-class _Translations$settings$webhook$de extends Translations$settings$webhook$en {
-  _Translations$settings$webhook$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.triggers
+class _Translations$tasks$triggers$de extends Translations$tasks$triggers$en {
+  _Translations$tasks$triggers$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get schedule => 'Zeitplan';
+  @override
+  String get manual => 'manuell';
+  @override
+  String get catchUp => 'verpasst → einmal ausführen';
+  @override
+  String get check => 'Prüfung';
+}
+
+// Path: tasks.reasons
+class _Translations$tasks$reasons$de extends Translations$tasks$reasons$en {
+  _Translations$tasks$reasons$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String exited({required Object code}) => 'beendet mit Code ${code}';
+  @override
+  String timedOut({required Object limit}) => 'hat das Zeitlimit von ${limit} überschritten und wurde gestoppt';
+  @override
+  String get interrupted => 'unterbrochen: Der Prozess, der es ausführte, wurde beendet';
+  @override
+  String get overlapped => 'übersprungen: Ein früherer Lauf läuft noch (concurrency: forbid)';
+  @override
+  String get queueFull => 'übersprungen: Die Warteschlange ist voll';
+  @override
+  String missed({required num n, required Object time}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+        n,
+        one: '${n} geplanter Lauf seit ${time} wurde verpasst, während kinhin nicht lief',
+        other: '${n} geplante Läufe seit ${time} wurden verpasst, während kinhin nicht lief',
+      );
+}
+
+// Path: tasks.schedule
+class _Translations$tasks$schedule$de extends Translations$tasks$schedule$en {
+  _Translations$tasks$schedule$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get byHand => 'Von Hand ausführen';
+  @override
+  String every({required Object time}) => 'Alle ${time}';
+}
+
+// Path: tasks.overlap
+class _Translations$tasks$overlap$de extends Translations$tasks$overlap$en {
+  _Translations$tasks$overlap$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get skip => 'Neuen Lauf überspringen';
+  @override
+  String get queue => 'Neuen Lauf in die Warteschlange einreihen';
+  @override
+  String get both => 'Beide ausführen';
+}
+
+// Path: tasks.whenMissed
+class _Translations$tasks$whenMissed$de extends Translations$tasks$whenMissed$en {
+  _Translations$tasks$whenMissed$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get skip => 'Überspringen';
+  @override
+  String get runOnce => 'Beim Aufwachen einmal ausführen';
+}
+
+// Path: tasks.check
+class _Translations$tasks$check$de extends Translations$tasks$check$en {
+  _Translations$tasks$check$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Prüfung';
+  @override
+  String get subtitle =>
+      'Führt die Aufgabe einmal auf ihrem Runner aus und listet die gefundenen Tools auf. Es ist ein echter Lauf, ohne Wiederholungen.';
+  @override
+  String get button => 'Prüfung';
+  @override
+  String get running => 'Prüfung auf dem Runner …';
+  @override
+  String get never =>
+      'Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.';
+  @override
+  String get found => 'gefunden';
+  @override
+  String get missing => 'fehlt';
+  @override
+  String get unknown => 'unbekannt';
+  @override
+  late final _Translations$tasks$check$summary$de summary = _Translations$tasks$check$summary$de._(_root);
+}
+
+// Path: tasks.history
+class _Translations$tasks$history$de extends Translations$tasks$history$en {
+  _Translations$tasks$history$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Laufverlauf';
+  @override
+  String get subtitle => 'Die letzten 50 Läufe mit ihren Protokollen und Artefakten.';
+  @override
+  String get none => 'Noch keine Läufe.';
+}
+
+// Path: tasks.log
+class _Translations$tasks$log$de extends Translations$tasks$log$en {
+  _Translations$tasks$log$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Protokoll';
+  @override
+  String get finished => 'beendet';
+  @override
+  String get none => 'Keine Ausgabe.';
+  @override
+  String get newest => 'Die Ausgabe zeigt die neuesten 500 Zeilen.';
+}
+
+// Path: tasks.artifacts
+class _Translations$tasks$artifacts$de extends Translations$tasks$artifacts$en {
+  _Translations$tasks$artifacts$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Artefakte';
+  @override
+  String get subtitle => 'Herauskopiert, bevor der Ordner des Laufs gelöscht wurde.';
+}
+
+// Path: tasks.settings
+class _Translations$tasks$settings$de extends Translations$tasks$settings$en {
+  _Translations$tasks$settings$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Einstellungen';
+  @override
+  String get schedule => 'Zeitplan';
+  @override
+  String get command => 'Befehl';
+  @override
+  String get isolation => 'Isolation';
+  @override
+  String get overlap => 'Wenn sich Läufe überschneiden';
+  @override
+  String get missed => 'Bei verpasstem Lauf';
+  @override
+  String get timeout => 'Zeitlimit';
+  @override
+  String get network => 'Netzwerk';
+  @override
+  String get noNetwork => 'Kein Netzwerk';
+  @override
+  String get artifacts => 'Artefakte behalten';
+  @override
+  String get environment => 'Umgebung';
+  @override
+  String get stored => 'gespeichert';
+  @override
+  String get missing => 'fehlt';
+}
+
+// Path: tasks.isolationDetail
+class _Translations$tasks$isolationDetail$de extends Translations$tasks$isolationDetail$en {
+  _Translations$tasks$isolationDetail$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'Pro Lauf eine neue Tart-VM, danach gelöscht';
+  @override
+  String get container => 'Pro Lauf ein neuer Apple-Container, danach gelöscht';
+  @override
+  String get docker => 'Pro Lauf ein neuer Docker-Container, danach gelöscht · teilt sich den Kernel';
+  @override
+  String sandboxUser({required Object profile}) => 'Profil: ${profile} · läuft als eigener Sandbox-Benutzer';
+  @override
+  String sandboxYou({required Object profile}) =>
+      'Profil: ${profile} · läuft als du und kann deine anderen Prozesse lesen';
+}
+
+// Path: tasks.form
+class _Translations$tasks$form$de extends Translations$tasks$form$en {
+  _Translations$tasks$form$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get newTitle => 'Neue Aufgabe';
+  @override
+  String get add => 'Aufgabe hinzufügen';
+  @override
+  late final _Translations$tasks$form$source$de source = _Translations$tasks$form$source$de._(_root);
+  @override
+  String get task => 'Aufgabe';
   @override
   String get name => 'Name';
   @override
-  String get defaultSeverity => 'Standard';
+  String get command => 'Befehl oder Skript';
+  @override
+  String get schedule => 'Zeitplan';
+  @override
+  String get cronExpression => 'Cron-Ausdruck';
+  @override
+  String get byHand => 'Von Hand';
+  @override
+  String get timeZone => 'Zeitzone';
+  @override
+  String get interval => 'Intervall (zum Beispiel 30m oder 6h)';
+  @override
+  String next({required Object times}) => 'Nächste: ${times}';
+  @override
+  String get overlap => 'Wenn der vorherige Lauf noch läuft';
+  @override
+  String get overlapSkip => 'Überspringen';
+  @override
+  String get overlapQueue => 'Warteschlange';
+  @override
+  String get overlapAllow => 'Überlappung zulassen';
+  @override
+  String get missedMac => 'Wenn der Mac zu dieser Zeit im Ruhezustand war';
+  @override
+  String get timeout => 'Zeitlimit (Min.)';
+  @override
+  String get retries => 'Wiederholungen';
+  @override
+  String get isolation => 'Isolation';
+  @override
+  String get modeNone => 'Keine';
+  @override
+  String get noneWarning =>
+      '„Keine“ läuft als dein Benutzer mit vollem Zugriff. Wähle VM oder Sandbox, außer die Aufgabe braucht deinen Schlüsselbund oder deine Dateien.';
+  @override
+  String get consent => 'Mir ist klar, dass diese Aufgabe nicht isoliert ist';
+  @override
+  String get runtime => 'Runtime';
+  @override
+  String get tart => 'Tart-VM';
+  @override
+  String get container => 'Container';
+  @override
+  String get image => 'Image (optional)';
+  @override
+  String get vmHelp =>
+      'Eine frische Tart-VM oder ein Apple-Container pro Lauf, die danach gelöscht werden. Das Image muss mit `kinhin image prepare` gebaut worden sein und bereits die Tools enthalten, die die Prüfung auflistet.';
+  @override
+  String get dockerHelp =>
+      'Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er schützt weniger als eine VM: Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner.';
+  @override
+  String get profile => 'Profil';
+  @override
+  String get generic => 'Allgemein';
+  @override
+  String get node => 'Node';
+  @override
+  String get xcode => 'Xcode';
+  @override
+  String get network => 'Netzwerk-Hosts (optional)';
+  @override
+  String get inspect => 'HTTPS prüfen';
+  @override
+  String get inspectHelp =>
+      'Die Sandbox entschlüsselt HTTPS zu diesen Hosts und lehnt Anfragen ab, die für eine andere Website bestimmt sind. Programme, die Zertifikate fest vorgeben, funktionieren dann nicht mehr.';
+  @override
+  String get inspectNeedsHost => 'HTTPS prüfen braucht einen Netzwerk-Host.';
+  @override
+  String get sandboxUserHelp =>
+      'Läuft als eigener Sandbox-Benutzer, nicht als du, und kann deine Prozesse nicht lesen. Kein iOS-Simulator, keine Signatur mit dem Anmeldeschlüsselbund und kein Netzwerk ohne Hosts in config.yaml. Um sie als du auszuführen, setze `isolation: shared` in config.yaml.';
+  @override
+  String get environment => 'Umgebung';
+  @override
+  String get environmentHelp => 'Einfache Variablen. Werte werden als Text in config.yaml gespeichert.';
+  @override
+  String get value => 'Wert';
+  @override
+  String get addVariable => 'Variable hinzufügen';
+  @override
+  String get removeVariable => 'Variable entfernen';
+  @override
+  String get secrets => 'Geheimnisse';
+  @override
+  String get item => 'Schlüsselbund-Eintrag';
+  @override
+  String get addSecret => 'Geheimnis hinzufügen';
+  @override
+  String get removeSecret => 'Geheimnis entfernen';
+  @override
+  String get secretEnvDocker =>
+      'Eine Docker-Aufgabe erhält Geheimnisse nur als Dateien. Wähle für Env VM oder Sandbox.';
+  @override
+  String get checkSubtitle =>
+      'Führt die Aufgabe einmal auf ihrem Runner aus, mit einer Prüfung für jedes benötigte Tool.';
+  @override
+  String get checkNever => 'Noch nicht geprüft. Eine Prüfung ist ein echter Lauf und kann daher Nebenwirkungen haben.';
+  @override
+  late final _Translations$tasks$form$problems$de problems = _Translations$tasks$form$problems$de._(_root);
 }
 
-// Path: settings.daemon
-class _Translations$settings$daemon$de extends Translations$settings$daemon$en {
-  _Translations$settings$daemon$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.command
+class _Translations$tasks$command$de extends Translations$tasks$command$en {
+  _Translations$tasks$command$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Daemon-Modus';
+  String get command => 'Befehl';
   @override
-  String get subtitleMac =>
-      'Die Flotte läuft in einem LaunchAgent im Hintergrund, der nach dem Beenden von kinhin weiterläuft.';
+  String get isolation => 'Isolation';
   @override
-  String get installed => 'Installiert';
+  String get timeout => 'Zeitlimit';
   @override
-  String get running => 'Läuft';
-  @override
-  String get serving => 'Bedient die Flotte';
-  @override
-  String get notServing => 'Wird nicht bedient';
-  @override
-  String get restart => 'Daemon neu starten';
-  @override
-  String get install => 'Daemon installieren…';
-  @override
-  String get uninstall => 'Daemon deinstallieren…';
-  @override
-  String get restarting => 'Daemon wird neu gestartet …';
-  @override
-  String get installing => 'Daemon wird installiert…';
-  @override
-  String get uninstalling => 'Daemon wird deinstalliert…';
-  @override
-  String get uninstallHint =>
-      'Die Deinstallation hält die Flotte an. kinhin installiert den Daemon beim nächsten Öffnen erneut.';
-  @override
-  String get confirmTitle => 'Daemon deinstallieren?';
-  @override
-  String get confirmMessage =>
-      'Die Flotte wird angehalten, ihre VMs werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut.';
-  @override
-  String get confirm => 'Deinstallieren';
-  @override
-  String get binaryMissing =>
-      'der Daemon-LaunchAgent ist installiert, aber seine Binärdatei fehlt – führe `kinhin daemon uninstall` aus, um ihn zu entfernen';
-  @override
-  String mismatch({required Object daemon, required Object app}) =>
-      'Der Hintergrunddienst läuft mit ${daemon}, diese App ist ${app}.';
-  @override
-  String olderBuild({required Object app}) =>
-      'Der Hintergrunddienst läuft mit einem älteren Build als diese App (${app}).';
-  @override
-  String get useThisCopy => 'Kopie dieser App verwenden';
+  String get run => 'Ausführen';
 }
 
-// Path: settings.sandbox
-class _Translations$settings$sandbox$de extends Translations$settings$sandbox$en {
-  _Translations$settings$sandbox$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.check.summary
+class _Translations$tasks$check$summary$de extends Translations$tasks$check$summary$en {
+  _Translations$tasks$check$summary$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get users => 'Sandbox-Benutzer';
+  String missing({required Object tools}) => 'fehlt: ${tools}';
   @override
-  String get ready => 'Installiert';
+  String notProbed({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+    n,
+    one: '${n} Werkzeug nicht geprüft',
+    other: '${n} Werkzeuge nicht geprüft',
+  );
   @override
-  String get notInstalled => 'Nicht installiert';
+  String get noTools => 'keine Werkzeuge genannt';
   @override
-  String get needsAttention => 'Erfordert Aufmerksamkeit';
+  String get oneFound => '1 Werkzeug gefunden';
   @override
-  String get missing =>
-      'Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt.';
+  String allFound({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+    n,
+    one: 'das ${n} Werkzeug gefunden',
+    other: 'alle ${n} Werkzeuge gefunden',
+  );
   @override
-  String get broken =>
-      'Die Sandbox-Benutzer sind nicht bereit. Strikte Sandbox-Aufgaben werden möglicherweise abgelehnt.';
+  String get succeeded => 'Der Lauf war erfolgreich';
   @override
-  String get installWith => 'Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):';
+  String failed({required Object code}) => 'Der Lauf ist fehlgeschlagen (Exit ${code})';
   @override
-  String get repairWith => 'Repariere sie im Terminal (ein Befehl):';
+  String get timedOut => 'Der Lauf hat das Zeitlimit überschritten';
   @override
-  String get copyCommand => 'Befehl kopieren';
+  String get cancelled => 'Der Lauf wurde abgebrochen';
+  @override
+  String get skipped => 'Der Lauf wurde übersprungen';
+  @override
+  String get running => 'Der Lauf läuft noch';
+  @override
+  String get missed => 'Der Lauf wurde verpasst';
 }
 
-// Path: settings.reset
-class _Translations$settings$reset$de extends Translations$settings$reset$en {
-  _Translations$settings$reset$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.form.source
+class _Translations$tasks$form$source$de extends Translations$tasks$form$source$en {
+  _Translations$tasks$form$source$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Zurücksetzen';
+  String get title => 'Aus der Quelle';
   @override
-  String get action => 'kinhin zurücksetzen…';
+  String get choose => 'Datei oder Ordner wählen…';
   @override
-  String get preparing => 'Zurücksetzen wird vorbereitet…';
+  String get help =>
+      'kinhin liest die Manifeste des Ordners oder Shebang und Befehle des Skripts und füllt die Aufgabe aus. Eine Runner-VM sieht keinen Ordner dieses Macs, daher wird ein Skript in die Aufgabe kopiert.';
   @override
-  String get scopeTitle => 'kinhin zurücksetzen';
+  String get reading => 'Quelle wird gelesen…';
   @override
-  String get scopeMessage =>
-      'Wähle, was gelöscht werden soll. Der nächste Bildschirm listet genau auf, was gelöscht wird – das kann nicht rückgängig gemacht werden.';
+  String get language => 'Sprache';
   @override
-  String get next => 'Fortfahren';
+  String get detected => 'erkannt';
   @override
-  String planTitle({required Object scope}) => 'kinhin zurücksetzen – ${scope}?';
+  String called({required Object command}) => 'Das Skript ruft ${command} auf';
   @override
-  String get wordTitle => 'Zur Bestätigung „reset“ eingeben';
-  @override
-  String get wordMessage =>
-      'kinhin löscht alles oben Aufgeführte dauerhaft. Es gibt kein Rückgängig, und nichts bleibt erhalten.';
-  @override
-  String wordHint({required Object word}) => '${word} eingeben';
-  @override
-  String get erase => 'Löschen';
-  @override
-  late final _Translations$settings$reset$scopes$de scopes = _Translations$settings$reset$scopes$de._(_root);
+  String get noTools => 'Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt.';
 }
 
-// Path: settings.feedback
-class _Translations$settings$feedback$de extends Translations$settings$feedback$en {
-  _Translations$settings$feedback$de._(TranslationsDe root) : this._root = root, super.internal(root);
+// Path: tasks.form.problems
+class _Translations$tasks$form$problems$de extends Translations$tasks$form$problems$en {
+  _Translations$tasks$form$problems$de._(TranslationsDe root) : this._root = root, super.internal(root);
 
   final TranslationsDe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'Feedback';
-}
-
-// Path: settings.support
-class _Translations$settings$support$de extends Translations$settings$support$en {
-  _Translations$settings$support$de._(TranslationsDe root) : this._root = root, super.internal(root);
-
-  final TranslationsDe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get title => 'kinhin unterstützen';
-  @override
-  String get open => 'kinhin unterstützen…';
-  @override
-  String get message =>
-      'kinhin ist kostenlos und wird von einem einzelnen Entwickler gebaut. Spenden und Sponsoren halten es am Laufen.';
-  @override
-  String get wantLogo => 'Dein Logo hier?';
-  @override
-  String get becomeSponsor => 'Sponsor werden';
-}
-
-// Path: settings.reset.scopes
-class _Translations$settings$reset$scopes$de extends Translations$settings$reset$scopes$en {
-  _Translations$settings$reset$scopes$de._(TranslationsDe root) : this._root = root, super.internal(root);
-
-  final TranslationsDe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get sandbox => 'Sandbox-Benutzer';
+  String get envWithoutName => 'Jede Umgebungsvariable braucht einen Namen.';
 }

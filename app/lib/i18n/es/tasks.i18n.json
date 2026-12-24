@@ -1,0 +1,237 @@
+{
+  "subtitle": "Trabajos Cron y tareas puntuales, cada una se ejecuta por separado.",
+  "newTask": "Nueva tarea…",
+  "stopped": "El daemon de kinhin no está en ejecución, así que no se iniciará ninguna tarea programada. Las ejecuciones omitidas siguen el ajuste de omisión de cada tarea cuando vuelve.",
+  "openDaemonSettings": "Abrir ajustes del daemon",
+  "readOnly": "Las tareas son de solo lectura hasta que vuelva el daemon.",
+  "openConfig": "Abrir config.yaml",
+  "empty": {
+    "title": "Aún no hay tareas",
+    "text": "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
+  },
+  "caughtUp": "Se omitió una ejecución programada. {name} se ejecutó una vez para ponerse al día.",
+  "missedRun": "{name} omitió una ejecución programada mientras kinhin no estaba en ejecución.",
+  "seeRun": "Ver ejecución",
+  "tiles": {
+    "nextRun": "Próxima ejecución",
+    "lastDay": "Últimas 24 horas",
+    "succeeded": {
+      "many": "{n} exitosas",
+      "one": "{n} exitosa",
+      "other": "{n} exitosas"
+    },
+    "failedMissed": "{failed} fallidas · {missed} omitidas",
+    "runningNow": "En ejecución ahora",
+    "tasks": {
+      "many": "{n} tareas",
+      "one": "{n} tarea",
+      "other": "{n} tareas"
+    },
+    "places": "{sandboxed} en sandbox · {vm} en una VM · {unisolated} sin aislamiento",
+    "docker": "{n} en Docker"
+  },
+  "list": {
+    "title": "Todas las tareas",
+    "subtitle": "Los trabajos de CI se quedan en Fleet. Estas son ejecuciones que kinhin inicia por su cuenta.",
+    "task": "Tarea",
+    "isolation": "Aislamiento",
+    "nextRun": "Próxima ejecución",
+    "on": "Sí",
+    "schedule": "Programar {name}",
+    "unisolated": "{name} no está aislada: se ejecuta como tu usuario sin sandbox.",
+    "cannotRunMac": "{name} no puede ejecutarse: en un Mac, isolation strict no permite Docker. Pon runtime en tart, container o sandboxed, o isolation en shared, en config.yaml."
+  },
+  "back": "‹ Todas las tareas",
+  "runNow": "Ejecutar ahora",
+  "edit": "Editar…",
+  "nextRunAt": "{schedule} · próxima ejecución {time}",
+  "places": {
+    "vm": "VM",
+    "docker": "Docker",
+    "sandboxed": "En sandbox",
+    "sandboxUser": "Usuario aparte",
+    "sandboxYou": "Sandbox (tú)",
+    "unisolated": "Sin aislamiento",
+    "unavailable": "No se puede ejecutar"
+  },
+  "states": {
+    "neverRun": "nunca ejecutada",
+    "running": "en ejecución",
+    "succeeded": "exitosa",
+    "failed": "error",
+    "timedOut": "tiempo agotado",
+    "cancelled": "cancelada",
+    "skipped": "omitido",
+    "missed": "omitida"
+  },
+  "triggers": {
+    "schedule": "programación",
+    "manual": "manual",
+    "catchUp": "omitida → ejecutar una vez",
+    "check": "comprobación"
+  },
+  "reasons": {
+    "exited": "terminó con el código {code}",
+    "timedOut": "superó el tiempo de espera de {limit} y se detuvo",
+    "interrupted": "interrumpido: el proceso que lo ejecutaba terminó",
+    "overlapped": "omitida: una ejecución anterior sigue en curso (concurrency: forbid)",
+    "queueFull": "omitida: la cola de ejecuciones en espera está llena",
+    "missed": {
+      "many": "se perdieron {n} ejecuciones programadas desde {time} mientras kinhin no estaba en ejecución",
+      "one": "se perdió {n} ejecución programada desde {time} mientras kinhin no estaba en ejecución",
+      "other": "se perdieron {n} ejecuciones programadas desde {time} mientras kinhin no estaba en ejecución"
+    }
+  },
+  "schedule": {
+    "byHand": "Ejecutar a mano",
+    "every": "Cada {time}"
+  },
+  "overlap": {
+    "skip": "Omitir la nueva ejecución",
+    "queue": "Poner la nueva ejecución en cola",
+    "both": "Ejecutar ambos"
+  },
+  "whenMissed": {
+    "skip": "Omitirla",
+    "runOnce": "Ejecutar una vez al despertar"
+  },
+  "check": {
+    "title": "Comprobación",
+    "subtitle": "Ejecuta la tarea una vez en su runner y enumera las herramientas que encuentra. Es una ejecución real, sin reintentos.",
+    "button": "Comprobación",
+    "running": "Comprobando en el runner…",
+    "never": "Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
+    "found": "encontrado",
+    "missing": "falta",
+    "unknown": "desconocido",
+    "summary": {
+      "missing": "falta: {tools}",
+      "notProbed": {
+        "many": "{n} herramientas no sondeadas",
+        "one": "{n} herramienta no sondeada",
+        "other": "{n} herramientas no sondeadas"
+      },
+      "noTools": "no se indica ninguna herramienta",
+      "oneFound": "se encontró 1 herramienta",
+      "allFound": {
+        "many": "se encontraron todas las {n} herramientas",
+        "one": "se encontró {n} herramienta",
+        "other": "se encontraron todas las {n} herramientas"
+      },
+      "succeeded": "la ejecución se completó",
+      "failed": "la ejecución falló (código de salida {code})",
+      "timedOut": "la ejecución agotó el tiempo de espera",
+      "cancelled": "la ejecución se canceló",
+      "skipped": "la ejecución se omitió",
+      "running": "la ejecución sigue en curso",
+      "missed": "la ejecución se perdió"
+    }
+  },
+  "history": {
+    "title": "Historial de ejecuciones",
+    "subtitle": "Las últimas 50 ejecuciones, con sus registros y artefactos.",
+    "none": "Aún no hay ejecuciones."
+  },
+  "log": {
+    "title": "Registro",
+    "finished": "finalizado",
+    "none": "Sin salida.",
+    "newest": "La salida muestra las 500 líneas más recientes."
+  },
+  "artifacts": {
+    "title": "Artefactos",
+    "subtitle": "Copiados antes de que se eliminara la carpeta de la ejecución."
+  },
+  "settings": {
+    "title": "Ajustes",
+    "schedule": "Programación",
+    "command": "Comando",
+    "isolation": "Aislamiento",
+    "overlap": "Cuando se solapan ejecuciones",
+    "missed": "Cuando se omite una ejecución",
+    "timeout": "Tiempo límite",
+    "network": "Red",
+    "noNetwork": "Sin red",
+    "artifacts": "Conservar artefactos",
+    "environment": "Entorno",
+    "stored": "guardado",
+    "missing": "falta"
+  },
+  "isolationDetail": {
+    "vm": "Una VM de Tart nueva en cada ejecución, que se elimina después",
+    "container": "Un contenedor de Apple nuevo en cada ejecución, que se elimina después",
+    "docker": "Un contenedor Docker nuevo en cada ejecución, que se elimina después · comparte su kernel",
+    "sandboxUser": "Perfil: {profile} · se ejecuta como un usuario de sandbox aparte",
+    "sandboxYou": "Perfil: {profile} · se ejecuta como tú, así que puede leer tus otros procesos"
+  },
+  "form": {
+    "newTitle": "Nueva tarea",
+    "add": "Agregar tarea",
+    "source": {
+      "title": "Desde la fuente",
+      "choose": "Elegir un archivo o carpeta…",
+      "help": "kinhin lee los manifiestos de la carpeta, o el shebang y los comandos del script, y completa la tarea. Una VM del runner no ve ninguna carpeta de este Mac, así que el script se copia en la tarea.",
+      "reading": "Leyendo la fuente…",
+      "language": "Lenguaje",
+      "detected": "detectado",
+      "called": "el script llama a {command}",
+      "noTools": "No se detectó ninguna herramienta; el comando de abajo es un punto de partida."
+    },
+    "task": "Tarea",
+    "name": "Nombre",
+    "command": "Comando o script",
+    "schedule": "Programación",
+    "cronExpression": "Expresión de Cron",
+    "byHand": "A mano",
+    "timeZone": "Zona horaria",
+    "interval": "Intervalo (por ejemplo, 30m o 6h)",
+    "next": "Siguiente: {times}",
+    "overlap": "Si la ejecución anterior sigue en curso",
+    "overlapSkip": "Omitir",
+    "overlapQueue": "Cola",
+    "overlapAllow": "Permitir superposición",
+    "missedMac": "Si el Mac estaba suspendido en ese momento",
+    "timeout": "Tiempo límite (min)",
+    "retries": "Reintentos",
+    "isolation": "Aislamiento",
+    "modeNone": "Ninguno",
+    "noneWarning": "Ninguno se ejecuta como tu usuario con acceso total. Elige VM o En sandbox salvo que la tarea necesite tu llavero o tus archivos.",
+    "consent": "Entiendo que esta tarea no está aislada",
+    "runtime": "Entorno de ejecución",
+    "tart": "VM de Tart",
+    "container": "Contenedor",
+    "image": "Imagen (opcional)",
+    "vmHelp": "Una VM nueva de Tart o un contenedor de Apple por ejecución, que se eliminan después. La imagen debe ser una creada con `kinhin image prepare` y ya tener las herramientas que enumera la comprobación.",
+    "dockerHelp": "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Protege menos que una VM: comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker.",
+    "profile": "Perfil",
+    "generic": "Genérico",
+    "node": "Node",
+    "xcode": "Xcode",
+    "network": "Hosts de red (opcional)",
+    "inspect": "Inspeccionar HTTPS",
+    "inspectHelp": "El sandbox descifra HTTPS hacia estos hosts y rechaza una petición destinada a otro sitio. Los programas que fijan certificados dejan de funcionar.",
+    "inspectNeedsHost": "Inspeccionar HTTPS necesita un host de red.",
+    "sandboxUserHelp": "Se ejecuta como un usuario de sandbox aparte, no como tú, así que no puede leer tus procesos. Sin simulador de iOS ni firma con el llavero de inicio de sesión, y sin red salvo los hosts de config.yaml. Para ejecutarla como tú, define `isolation: shared` en config.yaml.",
+    "environment": "Entorno",
+    "environmentHelp": "Variables simples. Los valores se guardan como texto en config.yaml.",
+    "value": "Valor",
+    "addVariable": "Agregar variable",
+    "removeVariable": "Quitar variable",
+    "secrets": "Secretos",
+    "item": "Elemento del Llavero",
+    "addSecret": "Agregar secreto",
+    "removeSecret": "Quitar secreto",
+    "secretEnvDocker": "Una tarea de Docker recibe sus secretos solo como archivos. Para usar Env, elige VM o En sandbox.",
+    "checkSubtitle": "Ejecuta la tarea una vez en su runner, con una sonda para cada herramienta que necesita.",
+    "checkNever": "Aún no se ha comprobado. Una comprobación es una ejecución real, así que puede tener efectos secundarios.",
+    "problems": {
+      "envWithoutName": "Cada variable de entorno necesita un nombre."
+    }
+  },
+  "command": {
+    "command": "Comando",
+    "isolation": "Aislamiento",
+    "timeout": "Tiempo límite",
+    "run": "Ejecutar"
+  }
+}

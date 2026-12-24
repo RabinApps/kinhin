@@ -1,0 +1,40 @@
+import '../client/tasks_client.dart';
+import '../models/task_draft.dart';
+import '../schema/host_info.dart';
+import '../schema/tasks.dart';
+import 'live_controller.dart';
+import 'task_detail_controller.dart';
+import 'task_form_controller.dart';
+
+/// The tasks. The list, the open task and the form all act through this object, so the list is right after each action.
+final class TasksController extends LiveController<TaskList> {
+  /// Creates the controller of the tasks behind [_client].
+  TasksController(this._client);
+
+  final TasksClient _client;
+
+  @override
+  Future<TaskList> fetch() => _client.list();
+
+  /// Runs the task [name] now.
+  Future<void> run(String name) => act(#run, () => _client.run(name));
+
+  /// Stops the run [id].
+  Future<void> cancel(String id) => act(#cancel, () => _client.cancel(id));
+
+  /// Lets the schedule start the task [name], or not.
+  Future<void> setEnabled(String name, {required bool enabled}) =>
+      act(#setEnabled, () => _client.setEnabled(name, enabled: enabled));
+
+  /// A controller of the task [name] and its runs, for the page that opens it. The page disposes of it.
+  TaskDetailController open(String name) => TaskDetailController(_client, name);
+
+  /// The form of a new task, or of a change to [task]. The sheet disposes of it.
+  TaskFormController form({required HostInfo host, TaskDefinition? task}) {
+    final zone = value?.localTimeZone ?? 'UTC';
+    return TaskFormController(
+      _client,
+      task == null ? TaskDraft(host: host, timeZone: zone) : TaskDraft.edit(task, host: host, timeZone: zone),
+    );
+  }
+}

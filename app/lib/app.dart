@@ -25,6 +25,7 @@ import 'state/settings_controller.dart';
 import 'state/shell_model.dart';
 import 'state/telemetry_controller.dart';
 import 'ui/pages/settings/language.dart';
+import 'state/tasks_controller.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -90,6 +91,7 @@ class KinhinApp extends StatelessWidget {
           context.read<ConfigController>(),
         ]),
       ),
+      ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
     ],
     child: TranslationProvider(
       child: Builder(
