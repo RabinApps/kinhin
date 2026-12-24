@@ -178,7 +178,7 @@ shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
 6. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [Rust core design](rust-core.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [Flutter app design](flutter-design.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),
