@@ -130,6 +130,29 @@ void main() {
     expect(find.text('Get this Mac ready'), findsNothing);
   });
 
+  testWidgets('an install or a build that fails says so, and an install also what to run by hand', (tester) async {
+    final client = _client();
+    client.jobs.errors[JobKind.installTool] = 'brew exited with code 1';
+    await _open(tester, client, step: 2);
+    await press(tester, buttonNamed('Install…').first);
+    await tester.ensureVisible(buttonNamed('Install'));
+    await tester.tap(buttonNamed('Install'));
+    await tester.pump();
+    await _finishJob(tester);
+    expect(
+      find.textContaining('You can also run this in Terminal: brew install openai/tools/tart openai/tools/softnet'),
+      findsOneWidget,
+    );
+    client.accounts.tools[RuntimeId.tart] = ToolState.installed;
+    client.jobs.errors[JobKind.buildImage] = 'no space left';
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, client, step: 2);
+    await press(tester, buttonNamed('Prepare image'));
+    await _finishJob(tester);
+    expect(find.textContaining('no space left'), findsOneWidget);
+    expect(find.textContaining('in Terminal'), findsNothing);
+  });
+
   testWidgets('a fleet that does not start says why, and the wizard stays', (tester) async {
     final client = _client(docker: ToolState.installed)..accounts.stored['github'] = ForgeId.github;
     client.config.settings = {

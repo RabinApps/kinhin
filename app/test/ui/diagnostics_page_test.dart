@@ -232,7 +232,7 @@ void main() {
         expect(find.text('4 of 4'), findsOneWidget);
         Finder line(int number) => find.textContaining('needle in line $number', findRichText: true).hitTestable();
         expect(line(307), findsOneWidget);
-        await keys(tester, const [], LogicalKeyboardKey.enter);
+        await keys(tester, const [], LogicalKeyboardKey.numpadEnter);
         expect(find.text('1 of 4'), findsOneWidget);
         expect(line(7), findsOneWidget);
         await keys(tester, const [shift], LogicalKeyboardKey.enter);
@@ -281,6 +281,7 @@ void main() {
           isNull,
         );
         await keys(tester, const [], LogicalKeyboardKey.enter);
+        expect(find.text('No matches'), findsOneWidget);
         await _tap(tester, find.byType(AppCheckbox));
         await keys(tester, const [LogicalKeyboardKey.metaLeft], LogicalKeyboardKey.keyF);
         final editable = tester.widget<EditableText>(field);

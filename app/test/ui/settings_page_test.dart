@@ -335,7 +335,7 @@ void main() {
       client.config.check = (_) => null;
       await _tap(tester, _onTop('Add'));
       expect(find.text('Webhook ops saved.'), findsOneWidget);
-      expect(find.text('generic · https://chat.example.com · critical+ · disk'), findsOneWidget);
+      expect(find.text('discord · https://chat.example.com · critical+ · disk'), findsOneWidget);
       expect(client.settings.tokenAccounts, {'ops'});
       expect((await client.config.read()).text, isNot(contains('very-secret')));
     });
