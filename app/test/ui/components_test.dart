@@ -768,6 +768,23 @@ void main() {
     expect(FocusManager.instance.highlightStrategy, FocusHighlightStrategy.automatic);
   });
 
+  testWidgets('controls in a grid get more room with larger text', (tester) async {
+    Future<double> width(double textScale) async {
+      await showWidget(
+        tester,
+        size: const Size(400, 600),
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: const FieldGrid(minWidth: 120, children: [Text('a'), Text('b'), Text('c')]),
+        ),
+      );
+      return tester.getSize(find.ancestor(of: find.text('a'), matching: find.byType(SizedBox)).first).width;
+    }
+
+    expect(await width(1), lessThan(130));
+    expect(await width(2), greaterThan(390));
+  });
+
   testWidgets('a wide badge goes under the name of a row, where large text leaves no room', (tester) async {
     Future<double> widthOfName(double textScale) async {
       await showWidget(

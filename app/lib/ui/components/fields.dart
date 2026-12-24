@@ -445,7 +445,7 @@ class FieldGrid extends StatelessWidget {
   /// The controls in reading order.
   final List<Widget> children;
 
-  /// The narrowest a control gets.
+  /// The narrowest a control gets, at the normal text size.
   final double minWidth;
 
   static const _gap = 12.0;
@@ -453,7 +453,9 @@ class FieldGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final perLine = ((constraints.maxWidth + _gap) / (minWidth + _gap)).floor().clamp(1, children.length);
+      // Larger text needs wider controls, or the labels break inside a word.
+      final least = MediaQuery.textScalerOf(context).scale(minWidth);
+      final perLine = ((constraints.maxWidth + _gap) / (least + _gap)).floor().clamp(1, children.length);
       final width = (constraints.maxWidth - _gap * (perLine - 1)) / perLine;
       return Wrap(
         spacing: _gap,

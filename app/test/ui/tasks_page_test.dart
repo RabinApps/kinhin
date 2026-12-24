@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/schema/settings.dart';
@@ -66,6 +67,14 @@ void main() {
       await _tap(tester, find.text('sync-assets'));
       expect(shellOf(tester).openTask, 'sync-assets');
       expect(find.text('Run history'), findsOneWidget);
+    });
+
+    testWidgets('keeps the state and the button of a row on one line in German', (tester) async {
+      await openApp(tester, client, locale: AppLocale.de);
+      await goTo(tester, Section.tasks);
+      for (final words in const ['fehlgeschlagen', 'Jetzt ausführen']) {
+        expect(tester.getSize(find.text(words).first).height, lessThan(24), reason: words);
+      }
     });
 
     testWidgets('puts each number under its name where large text leaves no room beside it', (tester) async {
