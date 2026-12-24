@@ -86,24 +86,22 @@ class _Shell extends StatelessWidget {
         child: Scaffold(
           drawer: widthClass.isNarrow ? const _NavigationDrawer() : null,
           drawerScrimColor: context.colors.scrim,
-          body: widthClass.isNarrow
-              ? Column(
-                  children: [
-                    const _NarrowHeader(),
-                    Expanded(child: _Page(widthClass)),
-                  ],
-                )
-              : Row(
-                  // A page that is shorter than the window starts at the top.
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: widthClass.hasSidebar && !folded ? 208 : 56,
-                      child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
-                    ),
-                    Expanded(child: _Page(widthClass)),
-                  ],
+          // One Flex for all widths, so that the page keeps its state across the breakpoints.
+          body: Flex(
+            direction: widthClass.isNarrow ? Axis.vertical : Axis.horizontal,
+            // A page that is shorter than the window starts at the top.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widthClass.isNarrow)
+                const _NarrowHeader()
+              else
+                SizedBox(
+                  width: widthClass.hasSidebar && !folded ? 208 : 56,
+                  child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
                 ),
+              Expanded(child: _Page(widthClass)),
+            ],
+          ),
         ),
       ),
     );
