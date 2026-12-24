@@ -55,11 +55,9 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$jobs$he jobs = _Translations$jobs$he._(_root);
   @override
-  late final _Translations$accounts$he accounts = _Translations$accounts$he._(_root);
-  @override
   late final _Translations$fleet$he fleet = _Translations$fleet$he._(_root);
   @override
-  late final _Translations$setup$he setup = _Translations$setup$he._(_root);
+  late final _Translations$runtimesPage$he runtimesPage = _Translations$runtimesPage$he._(_root);
 }
 
 // Path: sections
@@ -176,33 +174,6 @@ class _Translations$jobs$he extends Translations$jobs$en {
   String get cancelled => 'בוטל.';
 }
 
-// Path: accounts
-class _Translations$accounts$he extends Translations$accounts$en {
-  _Translations$accounts$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  late final _Translations$accounts$picker$he picker = _Translations$accounts$picker$he._(_root);
-  @override
-  late final _Translations$accounts$status$he status = _Translations$accounts$status$he._(_root);
-  @override
-  late final _Translations$accounts$card$he card = _Translations$accounts$card$he._(_root);
-  @override
-  late final _Translations$accounts$scopeLabel$he scopeLabel = _Translations$accounts$scopeLabel$he._(_root);
-  @override
-  late final _Translations$accounts$scopeHint$he scopeHint = _Translations$accounts$scopeHint$he._(_root);
-  @override
-  late final _Translations$accounts$serverHint$he serverHint = _Translations$accounts$serverHint$he._(_root);
-  @override
-  late final _Translations$accounts$removal$he removal = _Translations$accounts$removal$he._(_root);
-  @override
-  late final _Translations$accounts$more$he more = _Translations$accounts$more$he._(_root);
-  @override
-  late final _Translations$accounts$needs$he needs = _Translations$accounts$needs$he._(_root);
-}
-
 // Path: fleet
 class _Translations$fleet$he extends Translations$fleet$en {
   _Translations$fleet$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -230,235 +201,63 @@ class _Translations$fleet$he extends Translations$fleet$en {
   late final _Translations$fleet$queue$he queue = _Translations$fleet$queue$he._(_root);
 }
 
-// Path: setup
-class _Translations$setup$he extends Translations$setup$en {
-  _Translations$setup$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage
+class _Translations$runtimesPage$he extends Translations$runtimesPage$en {
+  _Translations$runtimesPage$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String header({required Object n, required Object total, required Object title}) =>
-      'שלב ${n} מתוך ${total} — ${title}';
-  @override
-  late final _Translations$setup$steps$he steps = _Translations$setup$steps$he._(_root);
-  @override
-  late final _Translations$setup$buttons$he buttons = _Translations$setup$buttons$he._(_root);
-  @override
-  String get startFailed => 'לא ניתן להפעיל את הצי';
-  @override
-  late final _Translations$setup$blockers$he blockers = _Translations$setup$blockers$he._(_root);
-  @override
-  late final _Translations$setup$mac$he mac = _Translations$setup$mac$he._(_root);
-  @override
-  late final _Translations$setup$linux$he linux = _Translations$setup$linux$he._(_root);
-  @override
-  late final _Translations$setup$tools$he tools = _Translations$setup$tools$he._(_root);
-  @override
-  late final _Translations$setup$install$he install = _Translations$setup$install$he._(_root);
-  @override
-  String notSaved({required Object reason}) => 'לא נשמר — ${reason}';
-  @override
-  late final _Translations$setup$review$he review = _Translations$setup$review$he._(_root);
-  @override
-  late final _Translations$setup$runsOn$he runsOn = _Translations$setup$runsOn$he._(_root);
-  @override
-  late final _Translations$setup$tune$he tune = _Translations$setup$tune$he._(_root);
-}
-
-// Path: accounts.picker
-class _Translations$accounts$picker$he extends Translations$accounts$picker$en {
-  _Translations$accounts$picker$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get title => 'איפה הקוד שלכם נמצא?';
-  @override
-  String get hint => 'בחרו כל פורג\' ש-kinhin צריך לשרת; לכל אחד כרטיס משלו למטה.';
-  @override
-  String get experimental => 'ניסיוני';
-}
-
-// Path: accounts.status
-class _Translations$accounts$status$he extends Translations$accounts$status$en {
-  _Translations$accounts$status$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get notConnected => 'עדיין לא מחובר.';
-  @override
-  String get noToken => 'אין עדיין טוקן — הדביקו אחד כדי להתחבר.';
-  @override
-  late final _Translations$accounts$status$stored$he stored = _Translations$accounts$status$stored$he._(_root);
-  @override
-  late final _Translations$accounts$status$locked$he locked = _Translations$accounts$status$locked$he._(_root);
-  @override
-  String needsServer({required Object forge}) => 'הזינו קודם את כתובת שרת ${forge}.';
-  @override
-  String get needsToken => 'הדביקו קודם טוקן.';
-  @override
-  String get checking => 'בודק את הטוקן…';
-  @override
-  String refused({required Object reason, required Object needs}) => 'הטוקן הזה לא עבד — ${reason}\nנדרש — ${needs}';
-  @override
-  String connected({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
-    n,
-    many: 'מחובר ✓ — ${n} מאגרים גלויים. בחרו אחד למטה.',
-    one: 'מחובר ✓ — ${n} מאגר גלוי. בחרו אחד למטה.',
-    other: 'מחובר ✓ — ${n} מאגרים גלויים. בחרו אחד למטה.',
-    two: 'מחובר ✓ — ${n} מאגרים גלויים. בחרו אחד למטה.',
+  late final _Translations$runtimesPage$configProblem$he configProblem = _Translations$runtimesPage$configProblem$he._(
+    _root,
   );
   @override
-  String serving({required Object scope}) => 'משרת כעת את ${scope} ✓';
+  String get editYaml => 'עריכת YAML…';
   @override
-  String servingOn({required Object scope, required Object forge}) => 'משרת כעת את ${scope} ב-${forge} ✓';
+  String get updateFailed => 'לא ניתן לעדכן את תצורת הניתוב';
   @override
-  String tokenNotSaved({required Object reason}) => 'לא ניתן לשמור את הטוקן — ${reason}';
+  String labels({required Object labels}) => 'תוויות: ${labels}';
   @override
-  String notSaved({required Object reason}) => 'לא נשמר — ${reason}';
+  String get thisMac => 'Host (ה-Mac הזה)';
   @override
-  String notRemoved({required Object reason}) => 'לא ניתן להסיר — ${reason}';
-}
-
-// Path: accounts.card
-class _Translations$accounts$card$he extends Translations$accounts$card$en {
-  _Translations$accounts$card$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
+  String get appleContainer => 'Apple container';
   @override
-  String serverOf({required Object forge}) => 'כתובת שרת ${forge}';
+  late final _Translations$runtimesPage$capacity$he capacity = _Translations$runtimesPage$capacity$he._(_root);
   @override
-  String tokenOf({required Object name}) => 'אסימון גישה של ${name}';
+  late final _Translations$runtimesPage$idle$he idle = _Translations$runtimesPage$idle$he._(_root);
   @override
-  String pasteToken({required Object forge}) => 'הדביקו אסימון גישה של ${forge}';
+  late final _Translations$runtimesPage$apply$he apply = _Translations$runtimesPage$apply$he._(_root);
   @override
-  String get connect => 'התחברות';
+  late final _Translations$runtimesPage$split$he split = _Translations$runtimesPage$split$he._(_root);
   @override
-  String get replace => 'החלפה';
+  late final _Translations$runtimesPage$card$he card = _Translations$runtimesPage$card$he._(_root);
   @override
-  String get connectFirst => 'התחברו קודם כדי לבחור מאגר קוד';
+  late final _Translations$runtimesPage$tool$he tool = _Translations$runtimesPage$tool$he._(_root);
   @override
-  String scopeOf({required Object forge}) => 'מאגר קוד או ארגון של ${forge} לשירות';
+  late final _Translations$runtimesPage$rebuild$he rebuild = _Translations$runtimesPage$rebuild$he._(_root);
   @override
-  late final _Translations$accounts$card$gitHubHint$he gitHubHint = _Translations$accounts$card$gitHubHint$he._(_root);
+  late final _Translations$runtimesPage$images$he images = _Translations$runtimesPage$images$he._(_root);
   @override
-  late final _Translations$accounts$card$hint$he hint = _Translations$accounts$card$hint$he._(_root);
-}
-
-// Path: accounts.scopeLabel
-class _Translations$accounts$scopeLabel$he extends Translations$accounts$scopeLabel$en {
-  _Translations$accounts$scopeLabel$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
+  late final _Translations$runtimesPage$tartLinux$he tartLinux = _Translations$runtimesPage$tartLinux$he._(_root);
   @override
-  String get repository => 'מאגר קוד או ארגון';
+  late final _Translations$runtimesPage$docker$he docker = _Translations$runtimesPage$docker$he._(_root);
   @override
-  String get gitlab => 'קבוצה או פרויקט';
+  late final _Translations$runtimesPage$pools$he pools = _Translations$runtimesPage$pools$he._(_root);
   @override
-  String get buildkite => 'ארגון ו-cluster';
+  late final _Translations$runtimesPage$poolSheet$he poolSheet = _Translations$runtimesPage$poolSheet$he._(_root);
   @override
-  String get azuredevops => 'Agent pool';
+  late final _Translations$runtimesPage$routes$he routes = _Translations$runtimesPage$routes$he._(_root);
   @override
-  String get bitbucket => 'Workspace או workspace/repo';
-}
-
-// Path: accounts.scopeHint
-class _Translations$accounts$scopeHint$he extends Translations$accounts$scopeHint$en {
-  _Translations$accounts$scopeHint$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
+  late final _Translations$runtimesPage$addRoute$he addRoute = _Translations$runtimesPage$addRoute$he._(_root);
   @override
-  String get repository => 'owner/name, או שם ארגון';
+  late final _Translations$runtimesPage$editConfig$he editConfig = _Translations$runtimesPage$editConfig$he._(_root);
   @override
-  String get gitlab => 'group/subgroup או group/project';
+  late final _Translations$runtimesPage$install$he install = _Translations$runtimesPage$install$he._(_root);
   @override
-  String get buildkite => 'org-slug/cluster';
+  late final _Translations$runtimesPage$homebrew$he homebrew = _Translations$runtimesPage$homebrew$he._(_root);
   @override
-  String get azuredevops => 'שם agent pool';
-  @override
-  String get bitbucket => 'workspace, או workspace/repo-slug';
-}
-
-// Path: accounts.serverHint
-class _Translations$accounts$serverHint$he extends Translations$accounts$serverHint$en {
-  _Translations$accounts$serverHint$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get github => 'לדוגמה https://github.example.com או https://acme.ghe.com';
-  @override
-  String get gitlab => 'https://gitlab.com (אופציונלי)';
-  @override
-  String get azuredevops => 'https://dev.azure.com/your-org';
-}
-
-// Path: accounts.removal
-class _Translations$accounts$removal$he extends Translations$accounts$removal$en {
-  _Translations$accounts$removal$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String title({required Object name}) => 'להפסיק לשרת את ${name}?';
-  @override
-  String get message => 'פעולה זו מסירה את החשבון והטוקן שלו.';
-  @override
-  String get confirm => 'הסרת החשבון והטוקן';
-}
-
-// Path: accounts.more
-class _Translations$accounts$more$he extends Translations$accounts$more$en {
-  _Translations$accounts$more$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get title => 'חשבונות נוספים…';
-  @override
-  String get subtitle => 'שירות חשבונות נוספים (ארגון אחר, שרת שני, קבוצת GitLab) עם טוקנים משלהם.';
-  @override
-  String get pastePersonal => 'הדביקו personal access token';
-  @override
-  String get add => 'הוספת חשבון';
-  @override
-  String get name => 'שם';
-  @override
-  String get nameHint => 'שם, לדוגמה work';
-  @override
-  String get addButton => 'הוספת חשבון';
-  @override
-  String added({required Object name}) => '\'${name}\' נוסף — הדביקו את הטוקן שלו למטה.';
-  @override
-  String removed({required Object name}) => '\'${name}\' הוסר.';
-  @override
-  String notAdded({required Object reason}) => 'לא נוסף — ${reason}';
-  @override
-  String needsServer({required Object forge}) => 'לא נוסף — הזינו את כתובת שרת ${forge}.';
-}
-
-// Path: accounts.needs
-class _Translations$accounts$needs$he extends Translations$accounts$needs$en {
-  _Translations$accounts$needs$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get title => 'הרשאות טוקן נדרשות';
+  late final _Translations$runtimesPage$linux$he linux = _Translations$runtimesPage$linux$he._(_root);
 }
 
 // Path: fleet.state
@@ -620,143 +419,126 @@ class _Translations$fleet$queue$he extends Translations$fleet$queue$en {
   String get next => 'הבא';
 }
 
-// Path: setup.steps
-class _Translations$setup$steps$he extends Translations$setup$steps$en {
-  _Translations$setup$steps$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.configProblem
+class _Translations$runtimesPage$configProblem$he extends Translations$runtimesPage$configProblem$en {
+  _Translations$runtimesPage$configProblem$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get connect => 'חיבור הקוד שלכם';
-  @override
-  late final _Translations$setup$steps$machine$he machine = _Translations$setup$steps$machine$he._(_root);
-  @override
-  String get review => 'סקירה והפעלה';
+  String banner({required Object reason}) => 'יש בעיה ב-config.yaml — ${reason}. תקנו אותו עם עריכת YAML…';
 }
 
-// Path: setup.buttons
-class _Translations$setup$buttons$he extends Translations$setup$buttons$en {
-  _Translations$setup$buttons$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.capacity
+class _Translations$runtimesPage$capacity$he extends Translations$runtimesPage$capacity$en {
+  _Translations$runtimesPage$capacity$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get skip => 'דילוג לעת עתה';
+  String get maxRunners => 'מספר מרבי של VM בו-זמנית';
   @override
-  String get openConfig => 'פתיחת config.yaml';
+  String get minRunners => 'הכי פחות נשמרים מוכנים';
   @override
-  String get next => 'המשך';
+  String get runnersPerVm => 'משימות לכל VM';
   @override
-  String get start => 'הפעלת הצי';
+  String get autoResume => 'לחדש מעצמו כשהתור ריק';
+  @override
+  String get ephemeral => 'VM חדש לכל משימה (מומלץ)';
+  @override
+  String get cpuCores => 'ליבות CPU';
+  @override
+  String get memory => 'זיכרון (GB)';
+  @override
+  String get sharesMacOs =>
+      'עבודות חולקות כל VM של macOS במצב strict כמשתמשי אורח נפרדים ללא sudo, בלי גבול VM ביניהן. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.';
+  @override
+  String heldByAccounts({required Object names}) =>
+      'מוגבל ל-1: ${names} לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת.';
+  @override
+  String get noMacOsVm =>
+      'מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.';
 }
 
-// Path: setup.blockers
-class _Translations$setup$blockers$he extends Translations$setup$blockers$en {
-  _Translations$setup$blockers$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.idle
+class _Translations$runtimesPage$idle$he extends Translations$runtimesPage$idle$en {
+  _Translations$runtimesPage$idle$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String connect({required Object forges}) => 'חברו את ${forges} ובחרו מאגר קוד, פרויקט או קבוצה (שלב 1).';
+  String get vmsKeptReady => 'VM מוכנים';
   @override
-  String get runtime =>
-      'הגדירו משהו להרצת משימות (שלב 2): סביבת Linux (Docker או Apple container), או tart למשימות macOS.';
-  @override
-  String label({required Object reasons}) => 'עדיין אי אפשר להמשיך: ${reasons}';
+  String get defaultPoolHint => 'בשימוש על ידי מאגר ברירת המחדל';
 }
 
-// Path: setup.mac
-class _Translations$setup$mac$he extends Translations$setup$mac$en {
-  _Translations$setup$mac$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.apply
+class _Translations$runtimesPage$apply$he extends Translations$runtimesPage$apply$en {
+  _Translations$runtimesPage$apply$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'משימות macOS (אופציונלי)';
+  String pending({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many: '${n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך.',
+    one: '${n} שינוי שלא הוחל — החלה מפעילה מחדש את הצי אם צריך.',
+    other: '${n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך.',
+    two: '${n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך.',
+  );
   @override
-  String get subtitle =>
-      'הריצו workflows של macOS במכונות וירטואליות חד-פעמיות המופעלות על ידי tart. דלגו על זה אם אתם צריכים רק משימות Linux.';
+  String get applied => 'הוחל ✓';
   @override
-  String get tart => 'tart';
-  @override
-  String get baseImage => 'אימג\' בסיס';
-  @override
-  String get prepare => 'הכנת אימג\'';
-  @override
-  String get rebuild => 'בניית האימג\' מחדש…';
-  @override
-  String get needsTart => 'דורש tart קודם';
-  @override
-  String imageReady({required Object image}) => '${image} מוכן ✓';
-  @override
-  String imageMissing({required Object image}) => '${image} עדיין לא הוכן — לוקח זמן, פעם אחת';
-  @override
-  String get imageBuilding => 'מכין את אימג\' ה-runner — זה לוקח זמן…';
-  @override
-  String cost({required Object gb, required Object time}) =>
-      'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
-  @override
-  String get costTime => '20 עד 60 דקות';
-  @override
-  String get rebuildTitle => 'לבנות מחדש את אימג\' ה-runner?';
-  @override
-  String get rebuildMessage =>
-      'פעולה זו מחליפה את האימג\' הקיים באפייה חדשה מאימג\' הבסיס שנבחר ולוקחת זמן. VM שרצים ממשיכים לעבוד; חדשים משתמשים באימג\' שנבנה מחדש.';
-  @override
-  String get rebuildConfirm => 'בנייה מחדש';
+  String notApplied({required Object reason}) => 'לא הוחל — ${reason}';
 }
 
-// Path: setup.linux
-class _Translations$setup$linux$he extends Translations$setup$linux$en {
-  _Translations$setup$linux$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.split
+class _Translations$runtimesPage$split$he extends Translations$runtimesPage$split$en {
+  _Translations$runtimesPage$split$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'משימות Linux (אופציונלי)';
+  String get title => 'חלוקה בין סביבות';
   @override
-  late final _Translations$setup$linux$subtitle$he subtitle = _Translations$setup$linux$subtitle$he._(_root);
+  String lockShare({required Object name}) => 'נעילת החלק של ${name}';
   @override
-  String get setUp => 'הגדרת משימות Linux…';
+  String unlockShare({required Object name}) => 'שחרור נעילת החלק של ${name}';
   @override
-  String get appleContainer => 'Apple container';
+  String share({required Object name}) => 'חלק התקציב של ${name}';
   @override
-  String get docker => 'Docker';
+  String percent({required Object name}) => 'אחוז התקציב של ${name}';
   @override
-  String get tart => 'Tart (VM של Linux)';
+  String summary({required Object parts}) => 'חלוקת קיבולת: ${parts}';
   @override
-  String get buildImage => 'בניית אימג\'…';
+  String cappedOne({required Object limit, required Object name}) => 'מוגבל ל-${limit} — ${name} נעול.';
   @override
-  String get macosLabel =>
-      'תוויות הצי שלכם כוללות “macos”, ולכן משימות macOS היו נשלחות ל-VM הזה של Linux. ב-config.yaml, הסירו את “macos” מ-labels (הוסיפו “linux” אם המשימות מבקשות זאת).';
-  @override
-  String get tartImage => 'אימג\' הבסיס נשמר. בנו מחדש את האימג\' כדי שייכנס לתוקף.';
-  @override
-  late final _Translations$setup$linux$switchedOn$he switchedOn = _Translations$setup$linux$switchedOn$he._(_root);
-  @override
-  String get chooseTitle => 'בחירת סביבת Linux';
-  @override
-  late final _Translations$setup$linux$summaries$he summaries = _Translations$setup$linux$summaries$he._(_root);
-  @override
-  late final _Translations$setup$linux$needs$he needs = _Translations$setup$linux$needs$he._(_root);
-  @override
-  String get use => 'שימוש';
-  @override
-  String get installAndUse => 'התקנה ושימוש';
-  @override
-  String get startAndUse => 'הפעלת השירות ושימוש';
-  @override
-  String get unavailable => 'דורש tart קודם';
+  String cappedMany({required Object limit, required Object names}) => 'מוגבל ל-${limit} — ${names} נעולים.';
 }
 
-// Path: setup.tools
-class _Translations$setup$tools$he extends Translations$setup$tools$en {
-  _Translations$setup$tools$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.card
+class _Translations$runtimesPage$card$he extends Translations$runtimesPage$card$en {
+  _Translations$runtimesPage$card$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get kDefault => 'ברירת מחדל';
+  @override
+  String enable({required Object name}) => 'הפעלת מאגר ${name}';
+  @override
+  String get staysOn => 'סביבת ההרצה המוגדרת כברירת מחדל, או סביבה שנתיב משתמש בה, נשארת פעילה.';
+}
+
+// Path: runtimesPage.tool
+class _Translations$runtimesPage$tool$he extends Translations$runtimesPage$tool$en {
+  _Translations$runtimesPage$tool$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
@@ -764,9 +546,11 @@ class _Translations$setup$tools$he extends Translations$setup$tools$en {
   @override
   String get installed => 'מותקן ✓';
   @override
-  String get missing => 'לא מותקן';
+  String get serviceStopped => 'מותקן, אך השירות שלו לא פועל';
   @override
-  String get stopped => 'מותקן, אך השירות שלו לא פועל';
+  String get notInstalled => 'לא מותקן';
+  @override
+  String missingPath({required Object path}) => 'לא מותקן — tart_path: ${path} לא קיים';
   @override
   String unsupported({required Object reason}) => 'לא נתמך — ${reason}';
   @override
@@ -775,9 +559,243 @@ class _Translations$setup$tools$he extends Translations$setup$tools$en {
   String get startService => 'הפעלת השירות';
 }
 
-// Path: setup.install
-class _Translations$setup$install$he extends Translations$setup$install$en {
-  _Translations$setup$install$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.rebuild
+class _Translations$runtimesPage$rebuild$he extends Translations$runtimesPage$rebuild$en {
+  _Translations$runtimesPage$rebuild$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get tartTitle => 'לבנות מחדש את אימג\' ה-runner?';
+  @override
+  String get tartMessage =>
+      'פעולה זו מחליפה את האימג\' הקיים באפייה חדשה מאימג\' הבסיס שנבחר ולוקחת זמן. VM שרצים ממשיכים לעבוד; חדשים משתמשים באימג\' שנבנה מחדש.';
+  @override
+  String namedTitle({required Object name}) => 'לבנות מחדש את האימג\' “${name}”?';
+  @override
+  String get namedMessage => 'פעולה זו מחליפה את האימג\' הקיים באפייה חדשה מאימג\' הבסיס שלו ולוקחת זמן.';
+  @override
+  String get confirm => 'בנייה מחדש';
+}
+
+// Path: runtimesPage.images
+class _Translations$runtimesPage$images$he extends Translations$runtimesPage$images$en {
+  _Translations$runtimesPage$images$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'אימג\'ים נוספים';
+  @override
+  String get labels => 'הרצת משימות עם התוויות';
+  @override
+  String get labelsHint => 'לדוגמה xcode';
+  @override
+  String get prepare => 'הכנה';
+  @override
+  String get rebuild => 'בנייה מחדש…';
+  @override
+  String get newName => 'שם אימג\' חדש';
+  @override
+  String get add => 'הוספת אימג\'';
+  @override
+  String removed({required Object name}) =>
+      '\'${name}\' הוסר מהתצורה. ה-VM המוכן שלו עדיין בדיסק (tart delete ${name}).';
+}
+
+// Path: runtimesPage.tartLinux
+class _Translations$runtimesPage$tartLinux$he extends Translations$runtimesPage$tartLinux$en {
+  _Translations$runtimesPage$tartLinux$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get labelWarning =>
+      'תוויות הצי שלכם כוללות “macos”, ולכן משימות macOS היו נשלחות ל-VM הזה של Linux. ב-config.yaml, הסירו את “macos” מ-labels (הוסיפו “linux” אם המשימות מבקשות זאת).';
+}
+
+// Path: runtimesPage.docker
+class _Translations$runtimesPage$docker$he extends Translations$runtimesPage$docker$en {
+  _Translations$runtimesPage$docker$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get architecture => 'ארכיטקטורה';
+  @override
+  String get native => 'arm64 (מקורי)';
+  @override
+  String get emulated => 'amd64 (בהדמיה)';
+}
+
+// Path: runtimesPage.pools
+class _Translations$runtimesPage$pools$he extends Translations$runtimesPage$pools$en {
+  _Translations$runtimesPage$pools$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Pools';
+  @override
+  String get none => 'אין מאגרים בשם — כל משימת קונטיינרים רצה במאגר היחיד ש-container: מתאר.';
+  @override
+  String get add => 'הוספת מאגר קונטיינרים…';
+  @override
+  String get edit => 'עריכה…';
+  @override
+  String editNamed({required Object name}) => 'עריכת מאגר הקונטיינרים ${name}';
+  @override
+  String removeNamed({required Object name}) => 'הסרת מאגר הקונטיינרים ${name}';
+  @override
+  String get off => 'כבוי';
+  @override
+  String get kDefault => 'ברירת מחדל';
+  @override
+  String defaultNamed({required Object name}) => 'מאגר ברירת מחדל ${name}';
+  @override
+  String size({required Object cpus, required Object memory}) => '${cpus} vCPU · ${memory} GB';
+  @override
+  String max({required Object n}) => 'לכל היותר ${n} בו-זמנית';
+  @override
+  String minIdle({required Object n}) => 'מינימום פנויים ${n}';
+  @override
+  String get dockerOn => 'Docker מופעל';
+  @override
+  String get dockerOff => 'Docker כבוי';
+  @override
+  String get takesUnmatched => 'מקבל משימות ללא התאמה';
+  @override
+  String get takesUnmatchedFewest => 'מקבל משימות ללא התאמה (הכי מעט תוויות)';
+  @override
+  String image({required Object name}) => 'אימג׳: ${name}';
+  @override
+  String get takesNone => 'לא מקבל משימות, והרנרים שלו מתרוקנים.';
+  @override
+  String get takesNoneMarked => 'לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר.';
+  @override
+  String buildIt({required Object name}) =>
+      'עדיין לא נבנה, ולכן המשימות שלו ממתינות. לבנייה: kinhin image prepare --container --pool ${name}';
+  @override
+  String removeTitle({required Object name}) => 'להסיר את מאגר הקונטיינרים “${name}”?';
+  @override
+  String get removeMessage =>
+      'kinhin מפסיק להפעיל runners עבור מאגר זה, ומשימות שמבקשות את התוויות שלו ממתינות. האימג׳ שלו נשאר בדיסק.';
+}
+
+// Path: runtimesPage.poolSheet
+class _Translations$runtimesPage$poolSheet$he extends Translations$runtimesPage$poolSheet$en {
+  _Translations$runtimesPage$poolSheet$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get addTitle => 'הוספת מאגר קונטיינרים';
+  @override
+  String get editTitle => 'עריכת מאגר קונטיינרים';
+  @override
+  String get firstPool =>
+      'מאגרים בשם מחליפים את מאגר הקונטיינרים היחיד: המפתחות תחת container: הופכים לברירות המחדל של כל מאגר, ומשימה שאף מאגר לא תובע לפי התוויות שלו עוברת למאגר ברירת המחדל — זה שמסומן ברירת מחדל, מופעל ויכול להריץ את המשימה (הארכיטקטורה שלו, x64 או arm64, ותוויות הכלים שהיא מבקשת תואמות) — אחרת למאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה.';
+  @override
+  String get name => 'שם';
+  @override
+  String get nameHint => 'לדוגמה big';
+  @override
+  String get labelsHint => 'לדוגמה linux, big';
+  @override
+  String inherits({required Object value}) => 'יורש ${value}';
+  @override
+  String get noLimit => 'ללא הגבלה';
+  @override
+  String get docker => 'Docker';
+  @override
+  String get dockerDefaultOn => 'ברירת מחדל (מופעל)';
+  @override
+  String get dockerDefaultOff => 'ברירת מחדל (כבוי)';
+  @override
+  String get on => 'מופעל';
+  @override
+  String get off => 'כבוי';
+  @override
+  String get takesUnclaimed => 'מקבל את המשימות שאף מאגר לא תובע לפי התוויות שלו';
+  @override
+  String get defaultHelp =>
+      'מאגר אחד הוא ברירת המחדל: הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ — הארכיטקטורה של המשימה (x64 או arm64) ותוויות הכלים שהיא מבקשת תואמות — ואת המופעים שהמאגר שלהם לא ידוע. סימון המאגר הזה מבטל את הסימון של מאגר אחר. אם המאגר המסומן כבוי או לא יכול להריץ משימה, המאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה מקבל את המשימה; בלי סימון, המאגר הזה הוא ברירת המחדל.';
+  @override
+  String get image => 'אימג\'';
+  @override
+  String get baseImage => 'אימג\' בסיס';
+  @override
+  String get help =>
+      'השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>; בונים את האימג׳ שלו עם kinhin image prepare --container --pool <name>.';
+  @override
+  late final _Translations$runtimesPage$poolSheet$problem$he problem =
+      _Translations$runtimesPage$poolSheet$problem$he._(_root);
+}
+
+// Path: runtimesPage.routes
+class _Translations$runtimesPage$routes$he extends Translations$runtimesPage$routes$en {
+  _Translations$runtimesPage$routes$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ניתובים';
+  @override
+  String get add => 'הוספת ניתוב…';
+  @override
+  String get none => 'אין נתיבים — כל משימה משתמשת במאגר ברירת המחדל.';
+  @override
+  String removeNamed({required Object pattern}) => 'הסרת הניתוב ${pattern}';
+  @override
+  String get defaultHelp => 'מאגר ברירת המחדל גם שומר על החלק שהאחרים משאירים.';
+  @override
+  String unmatched({required Object name}) => 'משימות ללא התאמה ← ${name}';
+}
+
+// Path: runtimesPage.addRoute
+class _Translations$runtimesPage$addRoute$he extends Translations$runtimesPage$addRoute$en {
+  _Translations$runtimesPage$addRoute$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get patternHint => 'acme/api  או  acme/api@Workflow Name';
+  @override
+  String get runtime => 'סביבת הרצה';
+  @override
+  String get consentMac => 'Host בלבד: להריץ את הקוד של המאגר הזה ישירות ב-Mac שלי, ללא בידוד';
+  @override
+  late final _Translations$runtimesPage$addRoute$problem$he problem = _Translations$runtimesPage$addRoute$problem$he._(
+    _root,
+  );
+}
+
+// Path: runtimesPage.editConfig
+class _Translations$runtimesPage$editConfig$he extends Translations$runtimesPage$editConfig$en {
+  _Translations$runtimesPage$editConfig$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'עריכת config.yaml';
+  @override
+  String get openFailed => 'לא ניתן לפתוח את config.yaml';
+  @override
+  String get editor => 'עורך config.yaml';
+}
+
+// Path: runtimesPage.install
+class _Translations$runtimesPage$install$he extends Translations$runtimesPage$install$en {
+  _Translations$runtimesPage$install$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
@@ -785,251 +803,96 @@ class _Translations$setup$install$he extends Translations$setup$install$en {
   @override
   String title({required Object tool}) => 'להתקין את ${tool}?';
   @override
-  String get hint =>
+  String get withHomebrew =>
       'kinhin יריץ זאת עם Homebrew. זה עשוי לקחת כמה דקות, וחלק מהמתקינים מבקשים את הסיסמה שלכם או דורשים הפעלה ראשונה לאחר מכן.';
   @override
-  String get confirm => 'התקנה';
-  @override
-  String get copy => 'העתקת הפקודה';
+  String get copyCommand => 'העתקת הפקודה';
   @override
   String get copied => 'הועתק';
   @override
-  String download({required Object tool}) => 'הורדת ${tool}';
+  String get install => 'התקנה';
+}
+
+// Path: runtimesPage.homebrew
+class _Translations$runtimesPage$homebrew$he extends Translations$runtimesPage$homebrew$en {
+  _Translations$runtimesPage$homebrew$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
   @override
-  String get brewTitle => 'Homebrew לא מותקן';
+  String get title => 'Homebrew לא מותקן';
   @override
-  String brewHint({required Object tool}) =>
+  String message({required Object tool}) =>
       'kinhin מתקין את ${tool} באמצעות Homebrew. התקינו קודם את Homebrew, או הורידו את ${tool} בעצמכם.';
   @override
-  String get getBrew => 'קבלת Homebrew';
+  String download({required Object tool}) => 'הורדת ${tool}';
+  @override
+  String get get => 'קבלת Homebrew';
 }
 
-// Path: setup.review
-class _Translations$setup$review$he extends Translations$setup$review$en {
-  _Translations$setup$review$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.linux
+class _Translations$runtimesPage$linux$he extends Translations$runtimesPage$linux$en {
+  _Translations$runtimesPage$linux$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get serving => 'משרת:';
+  String get open => 'הגדרת משימות Linux…';
   @override
-  String get servingNothing => 'משרת:  — עדיין לא נבחר';
+  String get title => 'בחירת סביבת Linux';
   @override
-  String account({required Object target, required Object forge, required Object name}) =>
-      '•  ${target} — ${forge}, חשבון ${name}';
+  String get tart => 'Tart (VM של Linux)';
   @override
-  String runsOn({required Object runtimes}) => 'רץ על:  ${runtimes}';
-  @override
-  String image({required Object gb}) =>
-      'אימג\':  עדיין בהכנה (כ-${gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.';
-  @override
-  String capacity({required Object shares}) => 'קיבולת:  ${shares}';
-  @override
-  String get needed => 'עדיין נדרש:';
-  @override
-  String get autostart => 'הפעל את הצי אוטומטית בהתחברות';
-  @override
-  late final _Translations$setup$review$labels$he labels = _Translations$setup$review$labels$he._(_root);
-}
-
-// Path: setup.runsOn
-class _Translations$setup$runsOn$he extends Translations$setup$runsOn$en {
-  _Translations$setup$runsOn$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac => 'משימות macOS‏ (tart)';
-  @override
-  String both({required Object linux}) => 'משימות macOS‏ (tart) ומשימות Linux‏ (${linux})';
-  @override
-  String linux({required Object linux}) => 'משימות Linux בלבד (${linux}) — משימות macOS דורשות tart, שאינו מוגדר';
-  @override
-  String get nothing => 'עדיין כלום';
-}
-
-// Path: setup.tune
-class _Translations$setup$tune$he extends Translations$setup$tune$en {
-  _Translations$setup$tune$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get title => 'כוונון (אופציונלי)';
-  @override
-  late final _Translations$setup$tune$single$he single = _Translations$setup$tune$single$he._(_root);
-  @override
-  String get toolchains => 'Toolchains';
-  @override
-  String get intro =>
-      'כל מאגר צריך toolchains משלו, ושום דבר לא נבחר באפליקציה הזו. הגדירו אותם ב-.kinhin/config.yml של המאגר (או ב-.kinhin.yml הישן; מופעל על ידי ערך projects: עם repo_file: true ב-config.yaml), או רשמו אותם ישירות תחת projects[].toolchains ב-config.yaml.';
-  @override
-  String get repoTitle => 'במאגר: .kinhin/config.yml';
-  @override
-  String get repoNote => 'בצעו commit לזה בתור .kinhin/config.yml במאגר, ואז הפעילו אותו ב-config.yaml עם הקטע השני.';
-  @override
-  String get honorTitle => 'ב-config.yaml: כיבוד קובץ המאגר';
-  @override
-  late final _Translations$setup$tune$honorNote$he honorNote = _Translations$setup$tune$honorNote$he._(_root);
-  @override
-  String get directTitle => 'ב-config.yaml: toolchains שהוגדרו ישירות';
-  @override
-  String get directNote => 'לא נדרש קובץ במאגר. הגרסאות האלה חלות על כל מאגר תואם.';
-  @override
-  String get none =>
-      'מאגרים ללא אף אחד מהם מקבלים את אימג\' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.';
-  @override
-  String get docs => 'קראו את התיעוד: toolchains לכל פרויקט';
-}
-
-// Path: accounts.status.stored
-class _Translations$accounts$status$stored$he extends Translations$accounts$status$stored$en {
-  _Translations$accounts$status$stored$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac => 'הטוקן נשמר ב-Keychain שלכם ✓ — הדביקו חדש רק כדי להחליף אותו.';
-}
-
-// Path: accounts.status.locked
-class _Translations$accounts$status$locked$he extends Translations$accounts$status$locked$en {
-  _Translations$accounts$status$locked$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String mac({required Object reason}) => 'שגיאת Keychain — ${reason}';
-}
-
-// Path: accounts.card.gitHubHint
-class _Translations$accounts$card$gitHubHint$he extends Translations$accounts$card$gitHubHint$en {
-  _Translations$accounts$card$gitHubHint$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac =>
-      'השתמשו ב-owner/name למאגר אחד, או רק בשם ארגון כדי לשרת כל מאגר בו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ. GitHub מתארח כברירת מחדל ב-github.com. הוסיפו host ארגוני רק עבור GHES‏ (https://github.example.com) או GHEC data residency‏ (https://acme.ghe.com).';
-}
-
-// Path: accounts.card.hint
-class _Translations$accounts$card$hint$he extends Translations$accounts$card$hint$en {
-  _Translations$accounts$card$hint$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac =>
-      'השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ.';
-}
-
-// Path: setup.steps.machine
-class _Translations$setup$steps$machine$he extends Translations$setup$steps$machine$en {
-  _Translations$setup$steps$machine$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac => 'הכנת ה-Mac הזה';
-}
-
-// Path: setup.linux.subtitle
-class _Translations$setup$linux$subtitle$he extends Translations$setup$linux$subtitle$en {
-  _Translations$setup$linux$subtitle$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac => 'הפעילו אחת כדי להריץ workflows של Linux. בלי tart, זה כל מה שצריך.';
-}
-
-// Path: setup.linux.switchedOn
-class _Translations$setup$linux$switchedOn$he extends Translations$setup$linux$switchedOn$en {
-  _Translations$setup$linux$switchedOn$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String mac({required Object runtime}) =>
-      'tart לא מותקן, ולכן ${runtime} מופעל למשימות Linux. אפשר לשנות זאת למטה בכל עת.';
-}
-
-// Path: setup.linux.summaries
-class _Translations$setup$linux$summaries$he extends Translations$setup$linux$summaries$en {
-  _Translations$setup$linux$summaries$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get appleContainer =>
+  String get containerSummary =>
       'בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג\' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.';
   @override
-  String get docker =>
+  String get dockerSummary =>
       'הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.';
   @override
-  String get tart =>
+  String get tartSummary =>
       'שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג\' שפורסם.';
+  @override
+  String get containerNeeds => 'Apple container CLI (brew install container)';
+  @override
+  String get dockerNeeds => 'Docker Desktop, OrbStack או colima';
+  @override
+  String get tartNeeds => 'tart (גם עבור VM של macOS)';
+  @override
+  String get useIt => 'שימוש';
 }
 
-// Path: setup.linux.needs
-class _Translations$setup$linux$needs$he extends Translations$setup$linux$needs$en {
-  _Translations$setup$linux$needs$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.poolSheet.problem
+class _Translations$runtimesPage$poolSheet$problem$he extends Translations$runtimesPage$poolSheet$problem$en {
+  _Translations$runtimesPage$poolSheet$problem$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get appleContainer => 'Apple container CLI (brew install container)';
+  String get noName => 'יש להזין שם מאגר.';
   @override
-  String get docker => 'Docker Desktop, OrbStack או colima';
+  String get badName =>
+      'שם מאגר מורכב מאותיות קטנות, ספרות ומקפים פנימיים, עד 32 תווים (הוא הופך לחלק מתווית של runner).';
   @override
-  String get tart => 'tart (גם עבור VM של macOS)';
+  String get badCpus => 'מספר המעבדים חייב להיות מספר שלם, 1 או יותר.';
+  @override
+  String get badMemory => 'הזיכרון חייב להיות מספר שלם של GB, 1 או יותר.';
 }
 
-// Path: setup.review.labels
-class _Translations$setup$review$labels$he extends Translations$setup$review$labels$en {
-  _Translations$setup$review$labels$he._(TranslationsHe root) : this._root = root, super.internal(root);
+// Path: runtimesPage.addRoute.problem
+class _Translations$runtimesPage$addRoute$problem$he extends Translations$runtimesPage$addRoute$problem$en {
+  _Translations$runtimesPage$addRoute$problem$he._(TranslationsHe root) : this._root = root, super.internal(root);
 
   final TranslationsHe _root; // ignore: unused_field
 
   // Translations
   @override
-  String get image => 'אימג\'';
+  String get empty => 'הזינו קודם מאגר קוד (owner/repo).';
   @override
-  String get capacity => 'קיבולת';
-}
-
-// Path: setup.tune.single
-class _Translations$setup$tune$single$he extends Translations$setup$tune$single$en {
-  _Translations$setup$tune$single$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
+  String exists({required Object pattern}) => 'כבר קיים ניתוב עבור \'${pattern}\'.';
   @override
-  String get mac =>
-      'רק סביבה אחת מופעלת, ולכן אין מה לחלק. הפעילו נוספת בשלב הקודם (Docker, Apple container או tart) כדי לחלק את קיבולת ה-Mac הזה.';
-}
-
-// Path: setup.tune.honorNote
-class _Translations$setup$tune$honorNote$he extends Translations$setup$tune$honorNote$en {
-  _Translations$setup$tune$honorNote$he._(TranslationsHe root) : this._root = root, super.internal(root);
-
-  final TranslationsHe _root; // ignore: unused_field
-
-  // Translations
-  @override
-  String get mac => 'כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה.';
+  String get consentMac =>
+      'ניתובי Host מריצים את הקוד של המאגר הזה ישירות ב-Mac שלכם עם ההרשאות שלכם. סמנו את התיבה לאישור, או בחרו סביבה אחרת.';
 }

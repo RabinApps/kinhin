@@ -97,7 +97,7 @@ final class FakeKinhinClient implements KinhinClient {
   late final FakeToolchainsClient toolchains = FakeToolchainsClient(connection);
 
   @override
-  late final FakeRuntimesClient runtimes = FakeRuntimesClient(connection);
+  late final FakeRuntimesClient runtimes = FakeRuntimesClient(connection, config: config, jobs: jobs);
 
   @override
   late final FakeIsolationClient isolation = FakeIsolationClient(connection);

@@ -12,6 +12,7 @@ import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/app_preferences.dart';
 import 'state/accounts_controller.dart';
+import 'state/capacity_controller.dart';
 import 'state/config_controller.dart';
 import 'state/eta_controller.dart';
 import 'state/fleet_controller.dart';
@@ -28,6 +29,9 @@ import 'state/shell_model.dart';
 import 'state/telemetry_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'state/tasks_controller.dart';
+import 'state/runtimes_controller.dart';
+import 'state/shell_model.dart';
+import 'state/split_controller.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -96,6 +100,9 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
+      ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
+      ChangeNotifierProvider(create: (context) => CapacityController(context.read())),
+      ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
     ],
     child: TranslationProvider(
       child: Builder(

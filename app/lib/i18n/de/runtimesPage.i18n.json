@@ -1,0 +1,181 @@
+{
+  "configProblem": {
+    "banner": "config.yaml hat ein Problem – {reason}. Behebe es mit YAML bearbeiten…"
+  },
+  "editYaml": "YAML bearbeiten…",
+  "updateFailed": "Routing-Konfiguration konnte nicht aktualisiert werden",
+  "labels": "Labels: {labels}",
+  "thisMac": "Host (dieser Mac)",
+  "appleContainer": "Apple-Container",
+  "capacity": {
+    "maxRunners": "Max. VMs gleichzeitig",
+    "minRunners": "Wenigste bereitgehalten",
+    "runnersPerVm": "Jobs pro VM",
+    "autoResume": "Von selbst fortsetzen, sobald die Warteschlange leer ist",
+    "ephemeral": "Frische VM für jeden Job (empfohlen)",
+    "cpuCores": "CPU-Kerne",
+    "memory": "Arbeitsspeicher (GB)",
+    "sharesMacOs": "Jobs teilen sich jede strict-macOS-VM als getrennte Gastbenutzer ohne sudo; zwischen ihnen gibt es keine VM-Grenze. Linux-VMs und Container übernehmen je einen Job.",
+    "heldByAccounts": "Auf 1 begrenzt: {names} kann keine strict-VM teilen, daher übernimmt jede VM und jeder Container einen Job.",
+    "noMacOsVm": "Auf 1 begrenzt: strict teilt nur macOS-VMs. Linux-VMs und Container übernehmen je einen Job."
+  },
+  "idle": {
+    "vmsKeptReady": "Bereitgehaltene VMs",
+    "defaultPoolHint": "Vom Standardpool verwendet"
+  },
+  "apply": {
+    "pending": {
+      "one": "{n} nicht angewendete Änderung — „Anwenden“ startet die Flotte bei Bedarf neu.",
+      "other": "{n} nicht angewendete Änderungen — „Anwenden“ startet die Flotte bei Bedarf neu."
+    },
+    "applied": "Angewendet ✓",
+    "notApplied": "Nicht angewendet – {reason}"
+  },
+  "split": {
+    "title": "Auf Runtimes aufteilen",
+    "lockShare": "Anteil von {name} sperren",
+    "unlockShare": "Anteil von {name} entsperren",
+    "share": "{name} Budgetanteil",
+    "percent": "{name} Budget in Prozent",
+    "summary": "Kapazitätsaufteilung: {parts}",
+    "cappedOne": "Auf {limit} begrenzt – {name} ist gesperrt.",
+    "cappedMany": "Auf {limit} begrenzt – {names} sind gesperrt."
+  },
+  "card": {
+    "kDefault": "Standard",
+    "enable": "Pool {name} aktivieren",
+    "staysOn": "Die Standard-Runtime oder eine Runtime, die eine Route verwendet, bleibt eingeschaltet."
+  },
+  "tool": {
+    "installed": "installiert ✓",
+    "serviceStopped": "installiert, aber der Dienst läuft nicht",
+    "notInstalled": "nicht installiert",
+    "missingPath": "nicht installiert – tart_path: {path} existiert nicht",
+    "unsupported": "nicht unterstützt – {reason}",
+    "install": "Installieren…",
+    "startService": "Dienst starten"
+  },
+  "rebuild": {
+    "tartTitle": "Runner-Image neu bauen?",
+    "tartMessage": "Dadurch wird das vorhandene Image durch ein frisch gebackenes aus dem gewählten Basis-Image ersetzt; das dauert eine Weile. Laufende VMs arbeiten weiter; neue verwenden das neu gebaute Image.",
+    "namedTitle": "Image „{name}“ neu bauen?",
+    "namedMessage": "Dadurch wird das vorhandene Image durch ein frisch gebackenes aus seinem Basis-Image ersetzt; das dauert eine Weile.",
+    "confirm": "Neu bauen"
+  },
+  "images": {
+    "title": "Weitere Images",
+    "labels": "Jobs mit Labels ausführen",
+    "labelsHint": "z. B. xcode",
+    "prepare": "Vorbereiten",
+    "rebuild": "Neu bauen…",
+    "newName": "Name des neuen Images",
+    "add": "Image hinzufügen",
+    "removed": "„{name}“ aus der Konfiguration entfernt. Die vorbereitete VM liegt noch auf der Festplatte (tart delete {name})."
+  },
+  "tartLinux": {
+    "labelWarning": "Deine Flotten-Labels enthalten „macos“, daher würden macOS-Jobs an diese Linux-VM gesendet. Entferne in config.yaml „macos“ aus labels (füge „linux“ hinzu, falls Jobs es anfordern)."
+  },
+  "docker": {
+    "architecture": "Architektur",
+    "native": "arm64 (nativ)",
+    "emulated": "amd64 (emuliert)"
+  },
+  "pools": {
+    "title": "Pools",
+    "none": "Keine benannten Pools — jeder Container-Job läuft in dem einen Pool, den container: beschreibt.",
+    "add": "Container-Pool hinzufügen …",
+    "edit": "Bearbeiten …",
+    "editNamed": "Container-Pool {name} bearbeiten",
+    "removeNamed": "Container-Pool {name} entfernen",
+    "off": "Aus",
+    "kDefault": "Standard",
+    "defaultNamed": "Standardpool {name}",
+    "size": "{cpus} vCPU · {memory} GB",
+    "max": "höchstens {n} gleichzeitig",
+    "minIdle": "min. Leerlauf {n}",
+    "dockerOn": "Docker an",
+    "dockerOff": "Docker aus",
+    "takesUnmatched": "übernimmt nicht zugeordnete Jobs",
+    "takesUnmatchedFewest": "übernimmt nicht zugeordnete Jobs (wenigste Labels)",
+    "image": "Image: {name}",
+    "takesNone": "übernimmt keine Jobs, und seine Runner laufen aus.",
+    "takesNoneMarked": "übernimmt keine Jobs, und die Standard-Markierung gilt wieder, wenn er zurück ist.",
+    "buildIt": "Noch nicht gebaut, daher warten seine Jobs. Bauen: kinhin image prepare --container --pool {name}",
+    "removeTitle": "Container-Pool „{name}“ entfernen?",
+    "removeMessage": "kinhin startet keine Runner mehr für diesen Pool, und Jobs, die seine Labels anfordern, warten. Sein Image bleibt auf der Festplatte."
+  },
+  "poolSheet": {
+    "addTitle": "Container-Pool hinzufügen",
+    "editTitle": "Container-Pool bearbeiten",
+    "firstPool": "Benannte Pools ersetzen den einzelnen Container-Pool: Die Schlüssel unter container: werden zu den Standardwerten jedes Pools, und ein Job, den kein Pool über seine Labels beansprucht, geht an den Standardpool — den als Standard markierten, der eingeschaltet ist und den Job ausführen kann (Architektur, x64 oder arm64, und angeforderte Tool-Labels stimmen überein) — sonst an den aktivierten Pool mit den wenigsten Labels, der ihn ausführen kann.",
+    "name": "Name",
+    "nameHint": "z. B. big",
+    "labelsHint": "z. B. linux, big",
+    "inherits": "erbt {value}",
+    "noLimit": "keine Grenze",
+    "docker": "Docker",
+    "dockerDefaultOn": "Standard (an)",
+    "dockerDefaultOff": "Standard (aus)",
+    "on": "An",
+    "off": "Aus",
+    "takesUnclaimed": "Übernimmt die Jobs, die kein Pool über seine Labels beansprucht",
+    "defaultHelp": "Ein Pool ist der Standard: Er übernimmt die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann — Architektur des Jobs (x64 oder arm64) und angeforderte Tool-Labels stimmen überein — sowie die Instanzen, deren Pool unbekannt ist. Diesen Pool zu markieren löscht die Markierung eines anderen Pools. Ist der markierte Pool aus oder kann einen Job nicht ausführen, übernimmt der aktivierte Pool mit den wenigsten Labels, der ihn ausführen kann, den Job; ohne Markierung ist dieser Pool der Standard.",
+    "image": "Image",
+    "baseImage": "Basis-Image",
+    "help": "Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>; baue sein Image mit kinhin image prepare --container --pool <name>.",
+    "problem": {
+      "noName": "Gib einen Pool-Namen ein.",
+      "badName": "Ein Pool-Name besteht aus Kleinbuchstaben, Ziffern und inneren Bindestrichen, höchstens 32 Zeichen (er wird Teil eines Runner-Labels).",
+      "badCpus": "CPUs müssen eine ganze Zahl sein, 1 oder mehr.",
+      "badMemory": "Der Arbeitsspeicher muss eine ganze Zahl in GB sein, 1 oder mehr."
+    }
+  },
+  "routes": {
+    "title": "Routen",
+    "add": "Route hinzufügen…",
+    "none": "Keine Routen — jeder Job verwendet den Standardpool.",
+    "removeNamed": "Route {pattern} entfernen",
+    "defaultHelp": "Der Standardpool behält außerdem den Anteil, den die anderen übrig lassen.",
+    "unmatched": "Nicht zugeordnete Jobs → {name}"
+  },
+  "addRoute": {
+    "patternHint": "acme/api  oder  acme/api@Workflow Name",
+    "runtime": "Runtime",
+    "consentMac": "Nur Host: Code dieses Repos direkt auf meinem Mac ausführen, nicht isoliert",
+    "problem": {
+      "empty": "Gib zuerst ein Repository (owner/repo) ein.",
+      "exists": "Eine Route für „{pattern}“ existiert bereits.",
+      "consentMac": "Host-Routen führen den Code dieses Repos direkt auf deinem Mac mit deinen Rechten aus. Setze das Häkchen zur Bestätigung oder wähle eine andere Runtime."
+    }
+  },
+  "editConfig": {
+    "title": "config.yaml bearbeiten",
+    "openFailed": "config.yaml kann nicht geöffnet werden",
+    "editor": "config.yaml-Editor"
+  },
+  "install": {
+    "title": "{tool} installieren?",
+    "withHomebrew": "kinhin führt dies mit Homebrew aus. Das kann mehrere Minuten dauern, und manche Installer fragen nach deinem Passwort oder müssen danach einmal gestartet werden.",
+    "copyCommand": "Befehl kopieren",
+    "copied": "Kopiert",
+    "install": "Installieren"
+  },
+  "homebrew": {
+    "title": "Homebrew ist nicht installiert",
+    "message": "kinhin installiert {tool} mit Homebrew. Installiere zuerst Homebrew oder lade {tool} selbst herunter.",
+    "download": "{tool} laden",
+    "get": "Homebrew laden"
+  },
+  "linux": {
+    "open": "Linux-Jobs einrichten…",
+    "title": "Linux-Runtime wählen",
+    "tart": "Tart (Linux-VM)",
+    "containerSummary": "VM-Isolation, kein Daemon, hohe Dichte, 8 GB/Instanz – nur Debian-/Ubuntu-basiertes Image, kein amd64, Beta.",
+    "dockerSummary": "Höchste Dichte, wenn bereits ein Docker-Anbieter läuft; amd64 per Emulation mit Einschränkungen bei JIT/Go/Java/.NET; gemeinsamer Kernel.",
+    "tartSummary": "Volle Kontrolle: deine Distribution, Kernelmodule, langes sudo; geringste Dichte, 50 GB/Instanz, braucht ein ISO oder veröffentlichtes Image.",
+    "containerNeeds": "Apple-Container-CLI (brew install container)",
+    "dockerNeeds": "Docker Desktop, OrbStack oder colima",
+    "tartNeeds": "tart (auch für macOS-VMs)",
+    "useIt": "Verwenden"
+  }
+}

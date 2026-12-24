@@ -10,6 +10,7 @@ import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
 import 'package:kinhin_app/ui/components/app_dialog.dart';
+import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -339,6 +340,21 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Update the daemon'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a card has its badges under the title', (tester) async {
+    await showWidget(
+      tester,
+      const AppCard(
+        widthClass: WidthClass.narrow,
+        title: 'Docker',
+        subtitle: 'Linux jobs',
+        badges: [AppBadge('ready'), AppBadge('default')],
+      ),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('ready'), greaterThan(tester.getBottomLeft(find.text('Docker')).dy));
+    expect(top('Linux jobs'), greaterThan(tester.getBottomLeft(find.text('default')).dy));
   });
 
   testWidgets('a page can fill the height, and keep a bar in view', (tester) async {

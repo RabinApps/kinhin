@@ -28,7 +28,7 @@ Map<String, Object?> demoConfig() => {
   'runtimes': {
     'default': 'tart',
     'borrow_idle': true,
-    'budget': {'tart': 50, 'appleContainer': 30, 'docker': 20},
+    'budget': {'tart': 0.5, 'appleContainer': 0.3, 'docker': 0.2},
     'tart': {'enabled': true},
     'routes': [
       {'pattern': 'acme/api', 'runtime': 'appleContainer'},
@@ -38,6 +38,7 @@ Map<String, Object?> demoConfig() => {
   },
   'container': {
     'enabled': true,
+    'image': 'kinhin-linux',
     'base_image': 'kinhin-linux:latest',
     'labels': ['self-hosted', 'linux', 'arm64', 'kinhin-container'],
     'cpus': 4,
@@ -49,6 +50,7 @@ Map<String, Object?> demoConfig() => {
         'max': 2,
         'min_idle': 1,
         'labels': ['big'],
+        'image': 'kinhin-big:latest',
       },
       'small': {
         'cpus': 2,
@@ -60,6 +62,7 @@ Map<String, Object?> demoConfig() => {
   },
   'docker': {
     'enabled': true,
+    'image': 'kinhin-ci-linux',
     'base_image': 'kinhin-ci-linux:latest',
     'max_slots': 3,
     'min_idle': 2,
