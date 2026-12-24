@@ -27,7 +27,16 @@ struct Seen {
     /// Why it is of no use.
     problem: Option<String>,
     /// The last config that was.
-    good: Option<Arc<Config>>,
+    good: Option<Good>,
+}
+
+/// A config that loads.
+#[derive(Clone)]
+pub(crate) struct Good {
+    pub(crate) config: Arc<Config>,
+    /// Of the file it is from. When someone writes the file at that moment, it is that of the older one: then a change
+    /// that names it is a conflict, and never writes over what nobody saw.
+    pub(crate) revision: String,
 }
 
 impl ConfigFile {
@@ -43,17 +52,20 @@ impl ConfigFile {
     /// The config as it is now. It reads the file, but only loads one that changed.
     ///
     /// Its warnings are logged by the engine, not here.
-    pub(crate) fn current(&self) -> Result<Arc<Config>, String> {
+    pub(crate) fn current(&self) -> Result<Good, String> {
         let workshop = &self.workshop;
         let revision = workshop.config_revision();
         if self.seen().revision.as_ref() != Some(&revision) {
             let text = workshop.config_bytes().and_then(|bytes| workshop.config_text(bytes));
             let loaded = text.and_then(|text| Ok(workshop.load(&text)?));
             let mut seen = self.seen();
-            seen.revision = Some(revision);
+            seen.revision = Some(revision.clone());
             seen.problem = None;
             match loaded {
-                Ok(loaded) => seen.good = Some(Arc::new(loaded.config)),
+                Ok(loaded) => {
+                    let config = Arc::new(loaded.config);
+                    seen.good = Some(Good { config, revision });
+                }
                 Err(why) => seen.problem = Some(workshop.without_secrets(&why.to_string(), None)),
             }
         }
@@ -66,23 +78,24 @@ impl ConfigFile {
     }
 
     /// The last config that was good, if any was.
-    pub(crate) fn last_good(&self) -> Option<Arc<Config>> {
+    pub(crate) fn last_good(&self) -> Option<Good> {
         self.seen().good.clone()
     }
 }
 
 impl TaskSource for ConfigFile {
     fn load(&self) -> Result<Vec<Task>, String> {
-        self.current().map(|config| config.tasks.clone())
+        self.current().map(|good| good.config.tasks.clone())
     }
 }
 
 impl DockerSource for ConfigFile {
     fn place(&self, task: &Task) -> Result<DockerPlace, StartError> {
         let refused = |problem| StartError::Refused(TaskProblem::Runtime { problem });
-        let config = self
-            .current()
-            .map_err(|detail| refused(RuntimeProblem::ConfigUnreadable { detail }))?;
+        let current = self.current();
+        let config = current
+            .map_err(|detail| refused(RuntimeProblem::ConfigUnreadable { detail }))?
+            .config;
         let docker = config.docker.clone().unwrap_or_else(usual_docker);
         let image = image_reference(task.image.as_ref().unwrap_or(&docker.image))?.to_owned();
         let docker = Docker { image, ..docker };

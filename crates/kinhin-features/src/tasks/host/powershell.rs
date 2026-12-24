@@ -55,7 +55,7 @@ pub(super) fn input(script: &str) -> String {
 }
 
 /// `value` as a text of PowerShell in which nothing is special. PowerShell ends one at a typographic quote too.
-fn quoted(value: &str) -> String {
+pub(in crate::tasks) fn quoted(value: &str) -> String {
     let mut quoted = String::from("'");
     for character in value.chars() {
         quoted.push(character);

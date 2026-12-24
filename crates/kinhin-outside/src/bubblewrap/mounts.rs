@@ -92,8 +92,8 @@ impl<'a> Mounts<'a> {
         }
     }
 
-    /// `/usr/bin` and `/bin` with each allowed command that the machine has, as the file it is, and `socat` when asked.
-    pub(super) fn commands(&mut self, socat: Option<&str>) -> Result<(), Error> {
+    /// `/usr/bin` and `/bin` with each allowed command that the machine has, as the file it is, and `socat`.
+    pub(super) fn commands(&mut self, socat: &str) -> Result<(), Error> {
         self.arguments
             .extend(["--tmpfs", "/usr/bin", "--tmpfs", "/bin"].map(str::to_owned));
         for command in COMMANDS {
@@ -103,10 +103,8 @@ impl<'a> Mounts<'a> {
                 None => {}
             }
         }
-        if let Some(socat) = socat {
-            let program = self.files.real_file(socat).ok_or_else(|| without("socat"))?;
-            self.command(program, SOCAT);
-        }
+        let program = self.files.real_file(socat).ok_or_else(|| without("socat"))?;
+        self.command(program, SOCAT);
         Ok(())
     }
 

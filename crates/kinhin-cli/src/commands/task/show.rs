@@ -217,7 +217,7 @@ fn shown(date: Iso8601Date) -> String {
 }
 
 /// Columns with two spaces between them. The last one is not filled up. `TaskCommand.table`
-fn table<const N: usize>(header: [&str; N], rows: impl Iterator<Item = [String; N]>) -> String {
+pub(super) fn table<const N: usize>(header: [&str; N], rows: impl Iterator<Item = [String; N]>) -> String {
     let all: Vec<_> = [header.map(str::to_owned)].into_iter().chain(rows).collect();
     let mut widths = [0; N];
     for row in &all {

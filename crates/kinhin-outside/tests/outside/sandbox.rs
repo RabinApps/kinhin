@@ -48,7 +48,7 @@ impl HostFiles for Machine {
     }
 }
 
-fn arguments_on(machine: &Machine, program: &str, java: Option<&[&str]>) -> Result<Vec<String>, String> {
+fn arguments_on(machine: &Machine, program: &str, java: &[&str]) -> Result<Vec<String>, String> {
     let layout = layout();
     let tools = Tools {
         bubblewrap: "/usr/bin/bwrap".to_owned(),
@@ -62,10 +62,7 @@ fn arguments_on(machine: &Machine, program: &str, java: Option<&[&str]>) -> Resu
         tools: &tools,
         files: machine,
     };
-    let arguments = match java {
-        Some(java) => sandbox.runner_arguments(java.iter().map(|&word| word.to_owned()).collect(), PORT),
-        None => sandbox.script_arguments("rm -rf \"$1\"/*", vec!["/a b".to_owned()]),
-    };
+    let arguments = sandbox.runner_arguments(java.iter().map(|&word| word.to_owned()).collect(), PORT);
     arguments.map_err(|error| error.to_string())
 }
 
@@ -85,7 +82,7 @@ fn pairs<'a>(options: &'a [String], flag: &str) -> Vec<(&'a str, &'a str)> {
 
 #[test]
 fn the_runner_is_alone_in_its_namespaces() {
-    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, Some(&["-version"])).unwrap());
+    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, &["-version"]).unwrap());
     for flag in [
         "--unshare-user",
         "--unshare-pid",
@@ -111,7 +108,7 @@ fn the_runner_is_alone_in_its_namespaces() {
 #[test]
 fn it_sees_only_what_java_needs() {
     let layout = layout();
-    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, Some(&[])).unwrap());
+    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, &[]).unwrap());
     let bound = pairs(&options, "--ro-bind");
     let (system, own): (Vec<_>, Vec<_>) = bound
         .into_iter()
@@ -165,7 +162,7 @@ fn it_sees_only_what_java_needs() {
         has_plain_time: true,
         ..Machine::default()
     };
-    let (options, rules, _) = split(&arguments_on(&machine, PROGRAM, Some(&[])).unwrap());
+    let (options, rules, _) = split(&arguments_on(&machine, PROGRAM, &[]).unwrap());
     assert!(pairs(&options, "--ro-bind").contains(&("/etc/localtime", "/etc/localtime")));
     assert!(!rules.read.contains(&"/usr/share/zoneinfo".to_owned()));
 }
@@ -174,7 +171,7 @@ fn it_sees_only_what_java_needs() {
 #[test]
 fn the_shares_are_mounted_onto_themselves_after_work() {
     let layout = layout();
-    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, Some(&[])).unwrap());
+    let (options, _, _) = split(&arguments_on(&Machine::default(), PROGRAM, &[]).unwrap());
     let runner = format!("{}/{RUNNER}", layout.work());
     let mut expected = vec![layout.work(), runner.clone()];
     expected.extend(SHARE_NAMES.map(|name| format!("{runner}/{name}")));
@@ -188,7 +185,7 @@ fn the_shares_are_mounted_onto_themselves_after_work() {
 #[test]
 fn landlock_runs_only_what_is_allowed_and_reads_no_proc() {
     let layout = layout();
-    let (_, rules, command) = split(&arguments_on(&Machine::default(), PROGRAM, Some(&["-version"])).unwrap());
+    let (_, rules, command) = split(&arguments_on(&Machine::default(), PROGRAM, &["-version"]).unwrap());
     let java = format!("{PROGRAM}/jdk");
     let mut execute: Vec<_> = COMMANDS
         .into_iter()
@@ -215,39 +212,23 @@ fn landlock_runs_only_what_is_allowed_and_reads_no_proc() {
         layout.link()
     );
     assert_eq!(command, ["/bin/sh", "-c", &start, "sh", "-version"]);
-
-    // The clean-up between steps needs no network.
-    let (options, rules, command) = split(&arguments_on(&Machine::default(), PROGRAM, None).unwrap());
-    assert_eq!(command, ["/bin/bash", "-c", "rm -rf \"$1\"/*", "bash", "/a b"]);
-    assert_eq!(rules.ports, Vec::<u16>::new());
-    assert!(!rules.execute.contains(&"/usr/bin/socat".to_owned()));
-    assert!(
-        !pairs(&options, "--ro-bind")
-            .iter()
-            .any(|(_, to)| *to == "/usr/bin/socat")
-    );
 }
 
 #[test]
 fn a_machine_that_cannot_make_the_sandbox_is_refused() {
-    for (lacks, java, why) in [
-        ("sh", None, "a sandbox for the runner without /bin/sh"),
-        ("bash", None, "a sandbox for the runner without /bin/bash"),
-        ("socat", Some(&[][..]), "a sandbox for the runner without socat"),
+    for (lacks, why) in [
+        ("sh", "a sandbox for the runner without /bin/sh"),
+        ("bash", "a sandbox for the runner without /bin/bash"),
+        ("socat", "a sandbox for the runner without socat"),
     ] {
         let machine = Machine {
             lacks,
             ..Machine::default()
         };
-        let refused = arguments_on(&machine, PROGRAM, java).unwrap_err();
+        let refused = arguments_on(&machine, PROGRAM, &[]).unwrap_err();
         assert_eq!(refused, format!("kinhin refuses this: {why}"));
     }
-    let machine = Machine {
-        lacks: "socat",
-        ..Machine::default()
-    };
-    arguments_on(&machine, PROGRAM, None).unwrap();
-    let refused = arguments_on(&Machine::default(), "/pro\ngram", Some(&[])).unwrap_err();
+    let refused = arguments_on(&Machine::default(), "/pro\ngram", &[]).unwrap_err();
     assert_eq!(
         refused,
         "kinhin refuses this: a folder whose path cannot be given to bubblewrap"
@@ -260,7 +241,7 @@ fn the_secret_is_in_no_argument_and_no_variable() {
     let layout = layout();
     let java = java_arguments(&layout, PROGRAM, &credential(), PORT);
     let words: Vec<_> = java.iter().map(String::as_str).collect();
-    let all = arguments_on(&Machine::default(), PROGRAM, Some(&words)).unwrap();
+    let all = arguments_on(&Machine::default(), PROGRAM, &words).unwrap();
     assert!(!all.iter().any(|argument| argument.contains("s3cr3t")));
     assert!(all.ends_with(&java));
     let link = layout.link();

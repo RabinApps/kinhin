@@ -2723,8 +2723,14 @@ pub enum RpcMethod {
     RuntimesStatus,
     /// `setup_status`.
     SetupStatus,
+    /// `task_analyze`.
+    TaskAnalyze,
     /// `task_cancel`.
     TaskCancel,
+    /// `task_check`.
+    TaskCheck,
+    /// `task_check_report`.
+    TaskCheckReport,
     /// `task_detail`.
     TaskDetail,
     /// `task_list`.
@@ -2791,7 +2797,10 @@ impl RpcMethod {
         Self::IsolationStatus,
         Self::RuntimesStatus,
         Self::SetupStatus,
+        Self::TaskAnalyze,
         Self::TaskCancel,
+        Self::TaskCheck,
+        Self::TaskCheckReport,
         Self::TaskDetail,
         Self::TaskList,
         Self::TaskLog,
@@ -2850,7 +2859,10 @@ impl RpcMethod {
             Self::IsolationStatus => "isolation_status",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
+            Self::TaskAnalyze => "task_analyze",
             Self::TaskCancel => "task_cancel",
+            Self::TaskCheck => "task_check",
+            Self::TaskCheckReport => "task_check_report",
             Self::TaskDetail => "task_detail",
             Self::TaskList => "task_list",
             Self::TaskLog => "task_log",
@@ -2911,7 +2923,10 @@ impl From<String> for RpcMethod {
             "isolation_status" => Self::IsolationStatus,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
+            "task_analyze" => Self::TaskAnalyze,
             "task_cancel" => Self::TaskCancel,
+            "task_check" => Self::TaskCheck,
+            "task_check_report" => Self::TaskCheckReport,
             "task_detail" => Self::TaskDetail,
             "task_list" => Self::TaskList,
             "task_log" => Self::TaskLog,
@@ -3489,9 +3504,161 @@ pub struct StoredCredential {
     pub webhook: Option<String>,
 }
 
+/// `TaskAnalyzeReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskAnalyzeReply {
+    /// `languages`.
+    pub languages: Vec<String>,
+    /// `task`.
+    pub task: ConfiguredTask,
+    /// `tools`.
+    pub tools: Vec<TaskAnalyzeReplyTool>,
+    /// `warnings`.
+    pub warnings: Vec<String>,
+}
+
+/// `TaskAnalyzeReplyTool`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskAnalyzeReplyTool {
+    /// `calledAs`.
+    #[serde(rename = "calledAs", skip_serializing_if = "Option::is_none")]
+    pub called_as: Option<String>,
+    /// `command`.
+    pub command: String,
+    /// `spec`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spec: Option<String>,
+    /// `verify`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verify: Option<String>,
+}
+
+/// `TaskAnalyzeRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskAnalyzeRequest {
+    /// `path`.
+    pub path: String,
+}
+
+/// `TaskCheckReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskCheckReply {
+    /// `id`.
+    pub id: String,
+}
+
+/// `TaskCheckReportReply`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct TaskCheckReportReply {
+    /// `report`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report: Option<TaskCheckResult>,
+}
+
+/// `TaskCheckRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskCheckRequest {
+    /// `replaces`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+    /// `secretValues`.
+    #[serde(rename = "secretValues", skip_serializing_if = "Option::is_none")]
+    pub secret_values: Option<Vec<TaskSecretValue>>,
+    /// `task`.
+    pub task: ConfiguredTask,
+}
+
+/// `TaskCheckResult`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskCheckResult {
+    /// `checkedAt`.
+    #[serde(rename = "checkedAt")]
+    pub checked_at: Iso8601Date,
+    /// `exitCode`.
+    #[serde(rename = "exitCode", skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i64>,
+    /// `logTail`.
+    #[serde(rename = "logTail")]
+    pub log_tail: Vec<String>,
+    /// `passed`.
+    pub passed: bool,
+    /// `runReason`.
+    #[serde(rename = "runReason", skip_serializing_if = "Option::is_none")]
+    pub run_reason: Option<TaskRunRecordReason>,
+    /// `runStatus`.
+    #[serde(rename = "runStatus")]
+    pub run_status: TaskRunRecordStatus,
+    /// `summary`.
+    pub summary: String,
+    /// `tools`.
+    pub tools: Vec<TaskCheckResultTool>,
+}
+
+/// `TaskCheckResultTool`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskCheckResultTool {
+    /// `command`.
+    pub command: String,
+    /// `state`.
+    pub state: TaskCheckResultToolState,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+}
+
+/// `TaskCheckResultToolState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskCheckResultToolState {
+    /// `found`.
+    Found,
+    /// `missing`.
+    Missing,
+    /// `unchecked`.
+    Unchecked,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskCheckResultToolState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Found, Self::Missing, Self::Unchecked];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Found => "found",
+            Self::Missing => "missing",
+            Self::Unchecked => "unchecked",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskCheckResultToolState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "found" => Self::Found,
+            "missing" => Self::Missing,
+            "unchecked" => Self::Unchecked,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskCheckResultToolState> for String {
+    fn from(value: TaskCheckResultToolState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `TaskDetailReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TaskDetailReply {
+    /// `revision`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
     /// `runs`.
     pub runs: Vec<TaskRunRecord>,
     /// `secretsProblem`.
@@ -3526,6 +3693,9 @@ pub struct TaskListReply {
     /// `missedRun`.
     #[serde(rename = "missedRun", skip_serializing_if = "Option::is_none")]
     pub missed_run: Option<TaskRunRecord>,
+    /// `revision`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
     /// `succeeded`.
     pub succeeded: i64,
     /// `tasks`.
@@ -3934,12 +4104,22 @@ impl From<TaskRunRecordTrigger> for String {
     }
 }
 
+/// `TaskSaveReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskSaveReply {
+    /// `outcome`.
+    pub outcome: ConfigEditReplyOutcome,
+}
+
 /// `TaskSaveRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TaskSaveRequest {
     /// `replaces`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replaces: Option<String>,
+    /// `revision`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
     /// `secretValues`.
     #[serde(rename = "secretValues", skip_serializing_if = "Option::is_none")]
     pub secret_values: Option<Vec<TaskSecretValue>>,
@@ -4459,10 +4639,28 @@ pub const METHODS: &[MethodSpec] = &[
         response: None,
     },
     MethodSpec {
+        method: RpcMethod::TaskAnalyze,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskAnalyzeRequest")),
+        response: Some(PayloadSpec::required("TaskAnalyzeReply")),
+    },
+    MethodSpec {
         method: RpcMethod::TaskCancel,
         gated: false,
         request: Some(PayloadSpec::required("TaskRunIDRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TaskCheck,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskCheckRequest")),
+        response: Some(PayloadSpec::required("TaskCheckReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::TaskCheckReport,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskRunIDRequest")),
+        response: Some(PayloadSpec::required("TaskCheckReportReply")),
     },
     MethodSpec {
         method: RpcMethod::TaskDetail,
@@ -4498,7 +4696,7 @@ pub const METHODS: &[MethodSpec] = &[
         method: RpcMethod::TaskSave,
         gated: true,
         request: Some(PayloadSpec::required("TaskSaveRequest")),
-        response: None,
+        response: Some(PayloadSpec::required("TaskSaveReply")),
     },
     MethodSpec {
         method: RpcMethod::TaskSetEnabled,

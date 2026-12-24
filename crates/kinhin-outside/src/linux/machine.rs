@@ -49,20 +49,30 @@ impl HostFiles for SystemFiles {
     }
 }
 
-/// Makes the folders on the new disk of the instance, the link, the shims with a copy of `cli`, and what else the sandbox
-/// shows the runner whose folder is `runner_folder`. Blocks.
+/// Makes the folders of the runner whose folder is `runner_folder` on the new, empty disk of the instance. The sandbox
+/// mounts each of them onto itself, so they are there before it starts. Blocks.
 ///
 /// # Errors
 /// One of them cannot be made.
-pub fn prepare(os: &dyn Os, layout: &Layout, runner_folder: &str, cli: &Path) -> Result<(), Error> {
+pub fn prepare_disk(os: &dyn Os, layout: &Layout, runner_folder: &str) -> Result<(), Error> {
     let runner = format!("{}/{runner_folder}", layout.work());
-    // The sandbox mounts each share onto itself, so they are there before it starts.
     let shares = SHARE_NAMES.map(|name| format!("{runner}/{name}"));
+    let on_disk = [layout.work(), runner, layout.temporary()];
+    let mut folders = on_disk.iter().chain(&shares);
+    let made = folders.try_for_each(|folder| create_private_directory(os, Path::new(folder)));
+    made.map_err(Error::from)
+}
+
+/// Makes the link, the shims with a copy of `cli`, and what else the sandbox shows a runner that it may not write to.
+/// Every runner of the instance gets the same. Blocks.
+///
+/// # Errors
+/// One of them cannot be made.
+pub fn prepare(os: &dyn Os, layout: &Layout, cli: &Path) -> Result<(), Error> {
     let fresh = [layout.home(), layout.control(), layout.shims(), layout.sandbox_etc()];
     // A start after a stop finds those of the last runner.
     fresh.iter().try_for_each(|old| remove_folder(Path::new(old)))?;
-    let on_disk = [layout.work(), runner, layout.temporary()];
-    let mut folders = fresh.iter().chain(&on_disk).chain(&shares);
+    let mut folders = fresh.iter();
     folders.try_for_each(|folder| create_private_directory(os, Path::new(folder)))?;
     let home = format!("{}/home", layout.link());
     let mut etc = etc_files(geteuid().as_raw(), getegid().as_raw(), &home)

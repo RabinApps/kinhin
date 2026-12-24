@@ -8,10 +8,12 @@ use std::time::Duration;
 use kinhin_core::log::{Log, RotatingLogFile};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{Redactor as _, Secret};
+use kinhin_runtimes::ends_step;
 use rustix::process::Signal;
 use tokio::process::{Child, Command};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
 
 use super::{fifo, processes};
 use crate::Error;
@@ -29,6 +31,8 @@ pub struct Runner {
     /// bubblewrap.
     identity: ProcessIdentity,
     log: JoinHandle<()>,
+    /// Cancelled once the runner has logged the end of a step.
+    step_over: CancellationToken,
 }
 
 impl Runner {
@@ -74,8 +78,15 @@ impl Runner {
                 processes::send(&identity, Signal::KILL);
             }
         });
-        let log = tokio::task::spawn_blocking(move || write_log(reader, log, &redactor));
-        Ok(Self { child, identity, log })
+        let step_over = CancellationToken::new();
+        let tell = step_over.clone();
+        let log = tokio::task::spawn_blocking(move || write_log(reader, log, &redactor, &tell));
+        Ok(Self {
+            child,
+            identity,
+            log,
+            step_over,
+        })
     }
 
     /// bubblewrap, whose first child is the sandbox.
@@ -84,16 +95,26 @@ impl Runner {
         &self.identity
     }
 
+    /// Cancelled once the runner has logged the end of a step, whose result Bitbucket has by then.
+    #[must_use]
+    pub fn step_over(&self) -> CancellationToken {
+        self.step_over.clone()
+    }
+
     /// Returns once the runner has ended by itself, with its exit status.
     pub async fn ended(&mut self) -> i32 {
         let status = self.child.wait().await;
         status.ok().and_then(|status| status.code()).unwrap_or(1)
     }
 
-    /// Ends the runner: politely, so that it can tell Bitbucket, then not. `sandbox` is the first process in there, which
-    /// is Java: bubblewrap passes no signal on, but its sandbox ends with it.
+    /// Ends the runner: politely, so that it can tell Bitbucket, then not. `sandbox` is the first process in there. That
+    /// one is bubblewrap's own: the kernel drops a TERM to it, and it passes none on. Java is its child. The sandbox ends
+    /// with bubblewrap.
     pub async fn end(mut self, sandbox: Option<&ProcessIdentity>) {
-        processes::send(sandbox.unwrap_or(&self.identity), Signal::TERM);
+        let first = sandbox.unwrap_or(&self.identity);
+        for process in processes::children(first).iter().chain([first]) {
+            processes::send(process, Signal::TERM);
+        }
         if timeout(GRACE, self.child.wait()).await.is_err() {
             processes::send(&self.identity, Signal::KILL);
         }
@@ -103,8 +124,9 @@ impl Runner {
     }
 }
 
-/// Masks what comes and keeps the newest of it. Blocks until the other side is closed.
-fn write_log(mut reader: impl Read, mut log: RotatingLogFile, redactor: &LogRedactor) {
+/// Masks what comes and keeps the newest of it. Cancels `step_over` at the line that ends a step. Blocks until the other
+/// side is closed.
+fn write_log(mut reader: impl Read, mut log: RotatingLogFile, redactor: &LogRedactor, step_over: &CancellationToken) {
     let mut pending = Vec::new();
     let mut piece = vec![0; HELD_BACK];
     let mut append = |text: &str| {
@@ -118,6 +140,9 @@ fn write_log(mut reader: impl Read, mut log: RotatingLogFile, redactor: &LogReda
         if let Some(whole) = whole {
             let rest = pending.split_off(whole);
             let text = String::from_utf8_lossy(&pending).into_owned();
+            if text.lines().any(ends_step) {
+                step_over.cancel();
+            }
             // Not the start of a secret whose end is still to come.
             let (shown, held) = text.split_at(redactor.showable(&text));
             append(shown);
@@ -162,7 +187,9 @@ mod tests {
             b" the-secret".to_vec(),
             b"-value end".to_vec(),
         ];
-        write_log(Pieces(pieces.into_iter()), log, &masks);
+        let step_over = CancellationToken::new();
+        write_log(Pieces(pieces.into_iter()), log, &masks, &step_over);
+        assert!(!step_over.is_cancelled());
         let said = fs::read_to_string(path).unwrap();
         assert_eq!(said.matches("[REDACTED]").count(), 3);
         assert!(!said.contains("the-") && !said.contains("value"));

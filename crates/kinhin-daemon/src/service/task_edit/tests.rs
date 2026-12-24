@@ -1,13 +1,20 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
 
-use kinhin_core::credentials::StoreError;
+use kinhin_core::clock::SystemClock;
+use kinhin_core::credentials::{Settings, StoreError};
+use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::os::SystemOs;
+use kinhin_core::paths::Platform;
+use kinhin_core::redact::LogRedactor;
 
 use super::*;
 
 /// Saves two secrets, `a` over an old value and the new `b`, in a store where the `broken` changes fail. Returns the
 /// outcome and what the store has then.
-fn saved_with(broken: &[&str], save: Result<(), Refusal>) -> (Result<(), String>, String) {
+fn saved_with(broken: &[&str], save: Result<(), NotSaved>) -> (Result<(), String>, String) {
     let values = RefCell::new(BTreeMap::from([("task:a".to_owned(), "old".to_owned())]));
     let swap = |account: &Account, value: Option<&Secret<String>>| {
         let (key, value) = (account.key().to_owned(), value.map(|value| value.expose().clone()));
@@ -23,7 +30,9 @@ fn saved_with(broken: &[&str], save: Result<(), Refusal>) -> (Result<(), String>
         Ok(old.map(Secret::new))
     };
     let secrets = ["a", "b"].map(|item| (Account::task(item), Secret::new("new".to_owned())));
-    let done = with_secrets(swap, &secrets, || save).map_err(|why| why.reason().to_owned());
+    let save = || save.map(|()| ConfigEditReplyOutcome::Saved);
+    let done = with_secrets(swap, &secrets, save).map(drop);
+    let done = done.map_err(|why| why.into_refusal().into_reason());
     let left: Vec<_> = values
         .borrow()
         .iter()
@@ -35,13 +44,15 @@ fn saved_with(broken: &[&str], save: Result<(), Refusal>) -> (Result<(), String>
 #[test]
 fn all_secrets_are_saved_or_none() {
     let no_home = "there is no home directory to keep the token key in";
-    let refused = || Err(Refusal::new("no"));
+    let refused = || Err(Refusal::new("no").into());
     let failed = |why: String| Err(why);
     assert_eq!(saved_with(&[], Ok(())), (Ok(()), "task:a=new task:b=new".to_owned()));
     assert_eq!(
         saved_with(&[], refused()),
         (failed("no".to_owned()), "task:a=old".to_owned())
     );
+    let (why, left) = saved_with(&[], Err(NotSaved::Conflict));
+    assert_eq!((why, left.as_str()), (failed(conflict().into_reason()), "task:a=old"));
     assert_eq!(
         saved_with(&["task:b=new"], Ok(())),
         (failed(format!("nothing was saved: {no_home}")), "task:a=old".to_owned())
@@ -54,4 +65,38 @@ fn all_secrets_are_saved_or_none() {
             "task:a=old task:b=new".to_owned()
         )
     );
+}
+
+#[test]
+fn a_refusal_shows_no_secret() {
+    let redactor = LogRedactor::new().unwrap();
+    let shown = |why: NotSaved| why.redacted(&redactor).into_refusal().into_reason();
+    let token = format!("ghp_{}", "a1B2".repeat(9));
+    let refused = shown(Refusal::new(format!("no {token}")).into());
+    assert!(refused.starts_with("no ") && !refused.contains(&token), "{refused}");
+    assert_eq!(shown(NotSaved::Conflict), conflict().into_reason());
+}
+
+#[test]
+fn a_swap_tells_what_was_there() {
+    let redactor = Arc::new(LogRedactor::new().unwrap());
+    let (clock, sink) = (Arc::new(SystemClock::new()), Box::new(std::io::sink()));
+    let (log, _writer) = Log::new(LogOptions::default(), Arc::clone(&redactor), clock, sink);
+    let environment = [("KINHIN_TOKEN_STORE", "env"), ("KINHIN_TOKEN_TASK_A", "old")];
+    let settings = Settings {
+        os: Arc::new(SystemOs),
+        log,
+        redactor,
+        platform: Platform::CURRENT,
+        support: PathBuf::new(),
+        environment: environment.into_iter().collect(),
+    };
+    let new = Secret::new("new".to_owned());
+    let swapped = |item: &str, value| {
+        let old = swap(&settings, &Account::task(item), value).unwrap();
+        old.map(|old| old.expose().clone())
+    };
+    assert_eq!(swapped("a", Some(&new)).as_deref(), Some("old"));
+    assert_eq!(swapped("a", None).as_deref(), Some("old"));
+    assert_eq!(swapped("b", None), None);
 }

@@ -1,10 +1,10 @@
-//! The parameters of `task_save` and `task_preview`.
+//! The parameters of `task_save`, `task_preview` and `task_check`.
 
 use kinhin_config::{ScheduleDraft, TaskDraft, TaskSecret};
 use kinhin_schema::SecretText;
-use kinhin_schema::rpc::{ConfiguredTask, TaskPreviewRequest, TaskSaveRequest};
+use kinhin_schema::rpc::{ConfiguredTask, TaskCheckRequest, TaskPreviewRequest, TaskSaveRequest, TaskSecretValue};
 
-/// A task that a client wants in the config file.
+/// A task that a client wants in the config file, or tried before that.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TaskChange {
     /// The task as typed.
@@ -13,15 +13,17 @@ pub struct TaskChange {
     pub replaces: Option<String>,
     /// New values for its secrets, by the name they are stored under.
     pub secret_values: Vec<(String, SecretText)>,
+    /// The revision of the config file that the client saw, if it says so. A file that changed since is not written.
+    pub revision: Option<String>,
 }
 
 /// The change that `task_save` asks for.
 pub(super) fn save(asked: TaskSaveRequest) -> Box<TaskChange> {
-    let values = asked.secret_values.unwrap_or_default();
     Box::new(TaskChange {
         task: draft(asked.task),
         replaces: asked.replaces,
-        secret_values: values.into_iter().map(|value| (value.item, value.secret)).collect(),
+        secret_values: values(asked.secret_values),
+        revision: asked.revision,
     })
 }
 
@@ -31,7 +33,23 @@ pub(super) fn preview(asked: TaskPreviewRequest) -> Box<TaskChange> {
         task: draft(asked.task),
         replaces: asked.replaces,
         secret_values: Vec::new(),
+        revision: None,
     })
+}
+
+/// The task that `task_check` tries.
+pub(super) fn check(asked: TaskCheckRequest) -> Box<TaskChange> {
+    Box::new(TaskChange {
+        task: draft(asked.task),
+        replaces: asked.replaces,
+        secret_values: values(asked.secret_values),
+        revision: None,
+    })
+}
+
+fn values(values: Option<Vec<TaskSecretValue>>) -> Vec<(String, SecretText)> {
+    let values = values.unwrap_or_default().into_iter();
+    values.map(|value| (value.item, value.secret)).collect()
 }
 
 fn draft(task: ConfiguredTask) -> TaskDraft {

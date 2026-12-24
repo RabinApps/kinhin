@@ -7,10 +7,14 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
+use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
+use kinhin_domain::ShellResult;
 use kinhin_outside::layout::Layout;
 use kinhin_outside::linux::volume::{Mounts, SystemMounts, Volume, VolumeTools};
 use kinhin_testkit::command::{FakeRunner, Reply};
 use tempfile::TempDir;
+use tokio_util::sync::CancellationToken;
 
 use super::scratch;
 
@@ -108,7 +112,8 @@ async fn a_disk_that_cannot_be_made_is_said() {
     bench
         .runner
         .on("-F", [Reply::fails(1, " no space \n"), Reply::Missing, Reply::says("")]);
-    bench.runner.on("-o", [Reply::fails(1, "bad"), Reply::says("")]);
+    let silent_failure = Reply::fails(0, " no write access \n");
+    bench.runner.on("-o", [Reply::fails(1, "bad"), silent_failure]);
     let why = bench.volume.create(1).await.unwrap_err().to_string();
     assert_eq!(why, bench.unavailable("making the runner's disk failed: no space"));
     let closed = fs::metadata(bench.layout.volume()).unwrap();
@@ -122,7 +127,9 @@ async fn a_disk_that_cannot_be_made_is_said() {
     let why = bench.volume.create(1).await.unwrap_err().to_string();
     assert_eq!(why, bench.unavailable("mounting the runner's disk failed: bad"));
     let why = bench.volume.create(1).await.unwrap_err().to_string();
-    assert_eq!(why, bench.unavailable("its disk was not mounted"));
+    assert_eq!(why, bench.unavailable("its disk was not mounted: no write access"));
+    let closed = fs::metadata(bench.layout.volume()).unwrap();
+    assert_eq!(closed.mode() & 0o777, 0o500);
 
     let bench = Bench::new([], []);
     fs::remove_dir(bench.layout.root()).unwrap();
@@ -146,6 +153,49 @@ async fn a_disk_that_cannot_be_made_is_said() {
             ..bench.volume.clone()
         };
         volume.create(1).await.unwrap_err();
+    }
+}
+
+/// Notes the rights of the folder while each command runs, and removes that folder when asked.
+struct Rights {
+    folder: String,
+    seen: Mutex<Vec<u32>>,
+    removes: bool,
+}
+
+#[async_trait]
+impl CommandRunner for Rights {
+    async fn stream(
+        &self,
+        _command: &Command,
+        _cancel: &CancellationToken,
+        _on_stdout: &mut OnText<'_>,
+    ) -> Result<ShellResult, CommandError> {
+        let mode = fs::metadata(&self.folder).unwrap().mode() & 0o777;
+        self.seen.lock().unwrap().push(mode);
+        if self.removes {
+            fs::remove_dir(&self.folder).unwrap();
+        }
+        Ok(ShellResult::default())
+    }
+}
+
+/// `fusermount3` mounts for an ordinary user only where that one may write.
+#[tokio::test]
+async fn the_folder_of_the_disk_is_open_only_for_the_mount() {
+    for (removes, seen) in [(false, vec![0o500, 0o700]), (true, vec![0o500])] {
+        let bench = Bench::new([], [None, Some(5)]);
+        let rights = Arc::new(Rights {
+            folder: bench.layout.volume(),
+            seen: Mutex::default(),
+            removes,
+        });
+        let volume = Volume {
+            runner: rights.clone(),
+            ..bench.volume.clone()
+        };
+        assert_eq!(volume.create(1).await.is_err(), removes);
+        assert_eq!(*rights.seen.lock().unwrap(), seen);
     }
 }
 

@@ -47,7 +47,12 @@ async fn a_socket_serves_this_user_and_so_many_at_once() {
     let path = folder.path().join("s").to_str().unwrap().to_owned();
     let listener = listen(&path).unwrap();
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-    listen(&path).unwrap_err();
+    // One of an earlier runner makes room.
+    let listener = {
+        drop(listener);
+        listen(&path).unwrap()
+    };
+    listen("/missing/s").unwrap_err();
     let (slow, stop) = (Arc::new(Slow::default()), CancellationToken::new());
     let serving = tokio::spawn({
         let (slow, stop) = (slow.clone(), stop.clone());

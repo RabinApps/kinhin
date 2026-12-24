@@ -9,10 +9,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kinhin_bootstrap::BITBUCKET_STEP_FINISHED;
 use kinhin_domain::{InstanceId, LinuxPlatform, RuntimeError, Secret};
 use tokio_util::sync::CancellationToken;
 
 use crate::ContainerSandbox;
+
+/// Whether `line` of the log of Atlassian's runner says that a step is over. What a step prints has the name of its log
+/// after the time, but a step can print a line of its own that looks like this one. It ends only itself with that.
+#[must_use]
+pub fn ends_step(line: &str) -> bool {
+    let message = line.strip_prefix('[').and_then(|line| line.split_once(']'));
+    message.is_some_and(|(_, message)| {
+        let message = message.strip_prefix(' ');
+        message.is_some_and(|message| message.starts_with(BITBUCKET_STEP_FINISHED))
+    })
+}
 
 /// What the steps of an instance run in. No secret.
 #[derive(Clone, Debug, PartialEq, Eq)]

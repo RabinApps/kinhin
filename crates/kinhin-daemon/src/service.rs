@@ -10,6 +10,7 @@ mod examine;
 mod isolation;
 mod probe;
 mod reload;
+mod task_check;
 mod task_edit;
 mod tools;
 
@@ -331,6 +332,9 @@ impl Handler for Service {
             Call::TaskSetEnabled { name, is_enabled } => self.tasks.set_enabled(name, is_enabled).await?,
             Call::TaskSave(change) => return self.save_task(change).await,
             Call::TaskPreview(change) => return self.preview_task(change).await,
+            Call::TaskAnalyze { path } => return self.analyze_task(path).await,
+            Call::TaskCheck(change) => return self.check_task(change).await,
+            Call::TaskCheckReport { id } => return self.tasks.check_report(&id),
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,
             Call::PipelineDetail { id } => return payload(self.engine()?.pipeline_detail(&id).await?.as_ref()),
             Call::PipelineLog(asked) => {

@@ -31,11 +31,14 @@ pub trait Service: Send + Sync + 'static {
     async fn turn_away(&self, stream: UnixStream);
 }
 
-/// A socket at `path`, in a private folder, that only this user may connect to.
+/// A socket at `path`, in a private folder, that only this user may connect to. One that is there already, which nobody
+/// answers any more, is replaced.
 ///
 /// # Errors
 /// It cannot be made.
 pub fn listen(path: &str) -> io::Result<UnixListener> {
+    // Nothing is there the first time.
+    let _ = std::fs::remove_file(path);
     let listener = UnixListener::bind(path)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map(|()| listener)
 }

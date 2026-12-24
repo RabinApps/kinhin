@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use kinhin_config::{
-    Edit, Facts, MissedRuns, SandboxProfile, ScheduleDraft, Task, TaskConcurrency, TaskDraft, TaskIsolation,
-    TaskRuntime, TaskSecret, edit,
+    CronExpression, Edit, Facts, MissedRuns, SandboxProfile, ScheduleDraft, Task, TaskConcurrency, TaskDraft,
+    TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret, duration_seconds, edit, token_name,
 };
 use kinhin_domain::{HostOs, InstanceNaming};
 
@@ -47,7 +47,8 @@ fn full() -> TaskDraft {
         run: "set -e\necho \"a: b\" # c".to_owned(),
         schedule: Some(ScheduleDraft {
             cron: Some("0 3 * * *".to_owned()),
-            ..ScheduleDraft::default()
+            time_zone: Some("Europe/London".to_owned()),
+            every: None,
         }),
         runtime: Some("docker".to_owned()),
         image: Some("tools:1".to_owned()),
@@ -208,4 +209,32 @@ fn a_task_that_is_not_there_or_twice_is_not_saved() {
         save("max_runners: 2\n", Some(&tasks[0]), &tasks[0]),
         Err("no task named 'a' in config.yaml".to_owned())
     );
+}
+
+/// Written down, it would no longer be that of the machine.
+#[test]
+fn a_time_zone_that_nobody_wrote_is_not_written() {
+    let text = "tasks:\n  - {name: a, run: x, schedule: {cron: \"0 3 * * *\"}}\n";
+    let old = &config(text).tasks[0];
+    let mut new = old.clone();
+    let cron = CronExpression::parse("0 4 * * *").unwrap();
+    new.schedule = Some(TaskSchedule::Cron {
+        expression: cron,
+        time_zone: "Europe/London".to_owned(),
+        is_zone_written: false,
+    });
+    let changed = save(text, Some(old), &new).unwrap();
+    assert!(
+        changed.contains("0 4 * * *") && !changed.contains("timezone"),
+        "{changed}"
+    );
+}
+
+#[test]
+fn a_length_of_time_and_the_name_of_a_token_are_read_for_a_command() {
+    assert_eq!(
+        ["90s", "6h", "soon"].map(duration_seconds),
+        [Some(90), Some(21_600), None]
+    );
+    assert_eq!(["ops", "a b"].map(token_name), [Some("ops".to_owned()), None]);
 }

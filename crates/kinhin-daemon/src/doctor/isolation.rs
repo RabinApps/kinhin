@@ -18,9 +18,6 @@ use kinhin_schema::rpc::{
 
 use crate::DockerFindings;
 
-/// The checks that the install command of the sandbox can help with.
-const INSTALLABLE: [&str; 6] = ["node", "ripgrep", "srt", "bubblewrap", "socat", "seccomp"];
-
 /// What was looked at for a config that loads.
 #[derive(Default)]
 pub(crate) struct IsolationFindings {
@@ -87,12 +84,14 @@ pub(super) fn sandbox(
     host: Option<&HostFindings>,
 ) -> DoctorReplySandbox {
     let failed = || checks.iter().filter(|check| !check.is_ok);
-    let is_installable = failed().any(|check| INSTALLABLE.contains(&check.name));
     let is_warned = host.is_some_and(|host| host.mode.warning(os).is_some());
     let would_block = HostSandboxMode::would_block(os).iter().filter(|_| is_warned);
     DoctorReplySandbox {
         checks: checks.iter().map(engine_check).collect(),
-        fix: is_installable.then(|| install_command(os).to_owned()),
+        fix: checks
+            .iter()
+            .any(Check::needs_install)
+            .then(|| install_command(os).to_owned()),
         host_would_block: would_block.map(|what| (*what).to_owned()).collect(),
         ok: failed().next().is_none(),
         required: config.tasks.iter().any(Task::is_sandboxed),

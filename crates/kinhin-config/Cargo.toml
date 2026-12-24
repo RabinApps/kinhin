@@ -12,10 +12,12 @@ base64.workspace = true
 jiff.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
+regex.workspace = true
 # Reads a certificate as rustls does when it is told to trust it.
 rustls-pki-types.workspace = true
 rustls-webpki.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 # The YAML events serde-saphyr itself reads. A decoder on top of serde loses how a scalar was written (`1.10`, `"yes"`),
 # which decides what the file means. An edit compares the comments before and after.
@@ -25,7 +27,6 @@ granit-parser = { version = "3.1", default-features = false, features = ["std", 
 winsafe.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tempfile.workspace = true
 
 [lints]

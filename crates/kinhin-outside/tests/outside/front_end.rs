@@ -32,8 +32,6 @@ struct State {
     events: Vec<String>,
     /// How often each work fails from now on.
     failures: BTreeMap<&'static str, u32>,
-    /// What each folder is now.
-    folders: BTreeMap<String, u64>,
     look: DiskLook,
     system: StepSystem,
     kind: StepEnvironmentKind,
@@ -155,17 +153,11 @@ impl StepEnvironment for World {
 impl StepHost for World {
     async fn share(&self, shares: &[Share]) -> Result<Vec<SharedFolder>, Error> {
         self.did("share")?;
-        let state = self.state();
         let folder = |share: &Share| SharedFolder {
             name: share.name.clone(),
             path: format!("/real/{}", share.name),
-            inode: state.folders.get(&share.name).copied().unwrap_or_default(),
         };
         Ok(shares.iter().map(folder).collect())
-    }
-
-    async fn inode(&self, name: &str) -> Option<u64> {
-        self.state().folders.get(name).copied()
     }
 
     async fn take_back(&self) -> Result<(), Error> {
@@ -174,10 +166,6 @@ impl StepHost for World {
 
     async fn discard(&self) -> Result<(), Error> {
         self.did("discard")
-    }
-
-    async fn sweep(&self) -> Result<(), Error> {
-        self.did("sweep")
     }
 
     async fn look(&self) -> Result<DiskLook, Error> {
@@ -229,9 +217,6 @@ impl Bench {
             state: Mutex::new(State {
                 events: Vec::new(),
                 failures: BTreeMap::new(),
-                folders: [("build", 1), ("tmp", 2)]
-                    .map(|(name, inode)| (name.to_owned(), inode))
-                    .into(),
                 look: ROOM,
                 system: StepSystem::Linux,
                 kind: StepEnvironmentKind::Docker,
@@ -293,13 +278,6 @@ impl Bench {
         ))
         .await
     }
-
-    /// The runner made its folders anew.
-    fn renew_folders(&self) {
-        for inode in self.world.state().folders.values_mut() {
-            *inode += 10;
-        }
-    }
 }
 
 /// A release build does not serve containers of Docker, whatever its variables say.
@@ -340,7 +318,7 @@ async fn a_step_gets_two_environments_one_after_the_other() {
     bench.tart("clone image a").await.unwrap();
     bench.tart("set a --cpu 12 --memory 32768").await.unwrap();
     // Nothing is made before the runner starts a VM.
-    assert_eq!(bench.world.events(), ["destroy", "take back", "sweep"]);
+    assert_eq!(bench.world.events(), ["destroy", "take back"]);
 
     bench.run("a-clone").await.unwrap();
     let address = bench.tart("ip a-clone --wait 30").await.unwrap();
@@ -382,7 +360,7 @@ async fn an_unknown_name_is_refused() {
     assert_eq!(bench.world.events(), Vec::<String>::new());
 
     // A VM whose start never comes, and a caller that does not wait for it.
-    bench.renew_folders();
+    let bench = Bench::new();
     bench.tart("clone image b").await.unwrap();
     let late = "kinhin refuses this: the address of a VM that was not started";
     assert_eq!(bench.tart("ip b --wait 1").await.unwrap_err(), late);
@@ -392,34 +370,44 @@ async fn an_unknown_name_is_refused() {
     assert_eq!(ask.await.unwrap_err(), "cancelled");
     // Asked for first, started then.
     let (address, _) = tokio::join!(bench.tart("ip b --wait 1"), bench.run("b"));
-    assert_eq!(address.unwrap(), "203.0.113.2\n");
+    assert_eq!(address.unwrap(), "203.0.113.1\n");
 }
 
+const SECOND_STEP: &str = "kinhin refuses this: a second step of the same runner, which would find the folders of the \
+                           first. Run it again: kinhin starts another runner after each step";
+
+/// A step never gets the folders of the one before, whatever its runner says that it did with them.
 #[tokio::test(start_paused = true)]
-async fn a_step_never_gets_the_folders_of_the_one_before() {
+async fn a_runner_gets_one_step() {
     let bench = Bench::new();
     bench.boot("a").await.unwrap();
-    // The runner never deleted the VM: the next step does not join it.
-    let refused = "kinhin refuses this: a step that would find the 'build' folder of the one before";
+    // The runner never deleted the VM: the next step does not join it, and that one ends.
     bench.world.events();
-    assert_eq!(bench.boot("b").await.unwrap_err(), refused);
-    assert_eq!(bench.world.events(), ["destroy", "take back"]);
-    bench.renew_folders();
-    assert_eq!(bench.boot("b").await.unwrap(), "203.0.113.2\n");
+    for _ in 0..2 {
+        assert_eq!(bench.boot("b").await.unwrap_err(), SECOND_STEP);
+        assert_eq!(bench.world.events(), ["destroy", "take back"]);
+    }
+    let unknown = "kinhin refuses this: the unknown VM 'b'";
+    assert_eq!(bench.run("b").await.unwrap_err(), unknown);
 
-    // The third name begins the next step too, also after a listing.
-    bench.renew_folders();
-    bench.tart("list --source local -q").await.unwrap();
-    bench.boot("c-clone").await.unwrap();
-    bench.boot("c").await.unwrap();
-    assert_eq!(bench.boot("d").await.unwrap_err(), refused);
-    bench.renew_folders();
-    // What cannot be emptied stops the step.
-    bench.world.fail("sweep", 1);
-    assert_eq!(bench.boot("d").await.unwrap_err(), "sweep failed");
+    // The third name begins the next step, also after a listing and when the runner deleted both.
+    for deleted in [false, true] {
+        let bench = Bench::new();
+        bench.tart("list --source local -q").await.unwrap();
+        bench.boot("c-clone").await.unwrap();
+        bench.boot("c").await.unwrap();
+        if deleted {
+            bench.tart("delete c-clone c").await.unwrap();
+            bench.tart("list --source local -q").await.unwrap();
+        }
+        assert_eq!(bench.boot("d").await.unwrap_err(), SECOND_STEP);
+    }
+
+    // A step that never began is none: its runner may ask again.
+    let bench = Bench::new();
     bench.world.fail("destroy", 1);
-    assert_eq!(bench.boot("d").await.unwrap_err(), "destroy failed");
-    bench.boot("d").await.unwrap();
+    assert_eq!(bench.boot("a").await.unwrap_err(), "destroy failed");
+    bench.boot("a").await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]
@@ -500,9 +488,9 @@ async fn nothing_starts_after_the_end() {
         let events = bench.world.events();
         assert!(!events.iter().any(|event| event == "start" || event == "discard"));
         assert_eq!(bench.tart("list --source local -q").await.unwrap_err(), "cancelled");
-        bench.front_end.remove_everything().await;
-        let said = "removing the VM of an ended runner failed: cancelled";
-        assert_eq!(logged(&bench.log), [said]);
+        let failed = bench.front_end.remove_everything().await.unwrap_err();
+        assert_eq!(failed.to_string(), "cancelled");
+        assert_eq!(logged(&bench.log), Vec::<String>::new());
     }
 
     // A start that a newer one replaced before it began.
@@ -510,12 +498,12 @@ async fn nothing_starts_after_the_end() {
     bench.tart("clone image a").await.unwrap();
     bench.run("a").await.unwrap();
     bench.tart("stop a").await.unwrap();
-    bench.front_end.remove_everything().await;
+    bench.front_end.remove_everything().await.unwrap();
     assert_eq!(logged(&bench.log), Vec::<String>::new());
     assert!(!bench.world.events().iter().any(|event| event == "prepare"));
 }
 
-/// `testAStepWhoseDiskIsGoneIsStoppedOnceAndTheNextOneRuns`.
+/// `testAStepWhoseDiskIsGoneIsStoppedOnceAndTheNextOneRuns`, but for the next one.
 #[tokio::test(start_paused = true)]
 async fn a_step_whose_disk_is_gone_ends_once() {
     let bench = Bench::new();
@@ -548,10 +536,10 @@ async fn a_step_whose_disk_is_gone_ends_once() {
             "deleting the stopped step's VM failed; trying again: destroy failed",
         ]
     );
-    // The next step runs.
-    bench.renew_folders();
+    // Nor does the next one of the same runner.
     bench.tart("list --source local -q").await.unwrap();
-    bench.boot("b").await.unwrap();
+    assert_eq!(bench.boot("b").await.unwrap_err(), SECOND_STEP);
+    assert!(!bench.world.events().iter().any(|event| event == "start"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -572,7 +560,7 @@ async fn low_space_starts_nothing() {
     assert_eq!(bench.boot("a").await.unwrap_err(), unavailable(unknown));
 }
 
-/// The runner may be making the folders of the next step by then.
+/// The runner may be uploading them by then.
 #[tokio::test(start_paused = true)]
 async fn low_space_after_the_step_touches_no_files() {
     let bench = Bench::new();
@@ -589,7 +577,7 @@ async fn low_space_after_the_step_touches_no_files() {
         said.last().unwrap(),
         "cleaning up the stopped step failed: destroy failed"
     );
-    // No call waits for it, and the next step can begin.
+    // No call waits for it.
     bench.world.fail("destroy", 0);
     bench.world.set_left(Some(GB));
     bench.tart("list --source local -q").await.unwrap();

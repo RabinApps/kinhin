@@ -465,6 +465,7 @@ fn a_schedule_without_a_next_time_never_runs() {
         schedule: Some(TaskSchedule::Cron {
             expression: kinhin_config::CronExpression::parse("0 * * * *").unwrap(),
             time_zone: "Nowhere/Land".to_owned(),
+            is_zone_written: true,
         }),
         ..task("t")
     };

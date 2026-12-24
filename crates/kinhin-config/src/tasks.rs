@@ -123,6 +123,8 @@ pub enum TaskSchedule {
         expression: CronExpression,
         /// The IANA name of the time zone they are in.
         time_zone: String,
+        /// Whether `timezone:` names it. Otherwise it is that of this machine.
+        is_zone_written: bool,
     },
     /// Every so many seconds.
     Every(i64),
@@ -282,6 +284,7 @@ fn read_schedule(written: &written::TaskSchedule, key: &str, facts: &Facts) -> R
             Ok(TaskSchedule::Cron {
                 expression,
                 time_zone: time_zone.unwrap_or(facts.time_zone).to_owned(),
+                is_zone_written: time_zone.is_some(),
             })
         }
     }

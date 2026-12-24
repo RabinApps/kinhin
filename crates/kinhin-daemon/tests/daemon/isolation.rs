@@ -124,7 +124,13 @@ async fn the_sandbox_is_described_without_a_config() {
     assert_eq!(status.refused_accounts, [""; 0]);
     assert_eq!(status.users.is_some(), host::OS == HostOs::MacOs);
     assert_eq!(status.account_refusals, None, "nobody knows which accounts there are");
-    assert!(status.engine.unwrap().iter().any(|check| !check.ok));
+    let engine = status.engine.unwrap();
+    assert!(engine.iter().any(|check| !check.ok));
+    let programs = ["node", "ripgrep", "srt", "bubblewrap", "socat", "seccomp"];
+    let lacks_a_program = engine
+        .iter()
+        .any(|check| !check.ok && programs.contains(&check.name.as_str()));
+    assert_eq!(status.engine_install_command.is_some(), lacks_a_program, "{engine:?}");
     assert_eq!(status.profiles.is_some(), host::OS != HostOs::Windows);
     let profiles = status.profiles.unwrap_or_default();
     let names: Vec<_> = profiles.iter().map(|profile| profile.name.as_str()).collect();
@@ -134,6 +140,5 @@ async fn the_sandbox_is_described_without_a_config() {
         HostOs::Windows => (&[], None),
     };
     assert_eq!((names.as_slice(), status.gvisor_installed), (profiles, has_gvisor));
-    assert_eq!(status.engine_install_command.is_some(), host::OS != HostOs::Windows);
     daemon.end().await.unwrap();
 }

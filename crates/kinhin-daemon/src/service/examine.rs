@@ -63,7 +63,10 @@ impl Service {
 
     /// Looks at everything. The forges are only asked with `check_tokens`, as in Swift.
     pub(super) async fn doctor(&self, check_tokens: bool) -> Result<Answer, Refusal> {
-        Answer::with(&self.workshop.look_around(self.gap(), check_tokens).await?)
+        let gap = self.gap();
+        // Without a fleet the gap says what is wrong with the file.
+        let problem = if gap.is_none() { self.file_problem().await } else { None };
+        Answer::with(&self.workshop.look_around(gap, problem, check_tokens).await?)
     }
 
     fn gap(&self) -> Option<Gap> {
@@ -100,7 +103,9 @@ impl Workshop {
         let workshop = self.clone();
         let tried = spawn_blocking(move || workshop.rehearse()).await?;
         let gap = tried.err().as_ref().map(Gap::from);
-        self.look_around(gap, check_tokens).await.map_err(SetupError::from)
+        self.look_around(gap, None, check_tokens)
+            .await
+            .map_err(SetupError::from)
     }
 
     /// Does `work`, which can wait for the disk or the system, away from the async threads.
@@ -112,8 +117,13 @@ impl Workshop {
         Ok(spawn_blocking(move || work(&workshop)).await?)
     }
 
-    /// Looks at everything. `gap` is why there is no fleet.
-    async fn look_around(&self, gap: Option<Gap>, check_tokens: bool) -> Result<DoctorReply, JoinError> {
+    /// Looks at everything. `gap` is why there is no fleet, `file_problem` why one that runs does not use the config file.
+    async fn look_around(
+        &self,
+        gap: Option<Gap>,
+        file_problem: Option<String>,
+        check_tokens: bool,
+    ) -> Result<DoctorReply, JoinError> {
         let workshop = self.clone();
         let found = spawn_blocking(move || workshop.examine()).await?;
         let OnDisk {
@@ -146,6 +156,7 @@ impl Workshop {
             path: self.paths.config().display().to_string(),
             config,
             no_fleet,
+            file_problem,
             docker,
             container,
             isolation,

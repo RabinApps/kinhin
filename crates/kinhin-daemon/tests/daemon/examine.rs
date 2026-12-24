@@ -365,3 +365,28 @@ async fn a_probe_that_panics_is_an_error() {
     let _: HostInfoReply = ask(&daemon.client, RpcMethod::HostInfo).await;
     daemon.end().await.unwrap();
 }
+
+/// The fleet goes on with the config it had, so the file is what has to be mended.
+#[tokio::test]
+async fn a_config_that_was_refused_while_the_fleet_runs_is_in_the_way() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let row = async || {
+        let report = check_tokens(&daemon.client).await;
+        let row = report.checks.into_iter().find(|check| check.id == "daemon").unwrap();
+        assert!(row.ok || !report.ready);
+        assert_eq!(report.setup_problem, None, "there is a fleet");
+        (row.ok, row.detail)
+    };
+    assert!(row().await.0);
+    world.configure(&format!("{CONFIG}poll_interval: 30\n"));
+    // First what the reload looks at, then the connection of the new engine.
+    world.refuse("the token was refused");
+    daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap_err();
+    let (is_ok, detail) = row().await;
+    assert!(!is_ok && detail.starts_with("config.yaml is not in use: "), "{detail}");
+    assert!(detail.contains("the token was refused"), "{detail}");
+    daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap();
+    assert!(row().await.0);
+    daemon.end().await.unwrap();
+}

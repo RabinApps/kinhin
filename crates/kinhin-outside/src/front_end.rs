@@ -10,7 +10,6 @@
 mod steps;
 mod turn;
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -96,12 +95,12 @@ struct State {
     /// The name whose VM clones the repository. Only that one's script lists before it asks for its VM.
     cloning: Option<String>,
     has_listed: bool,
-    /// The folders that a guest had in the step so far: the next step must not have the same ones.
-    shared: BTreeMap<String, u64>,
+    /// Whether a step began. There is no other one after it.
+    has_had_step: bool,
     turns: Turns,
     /// Ends the watch over the disk, which looks from before a VM starts until it is deleted.
     watch: Option<DropGuard>,
-    /// Until the next step begins.
+    /// Until the runner lists its VMs again.
     ended: Option<Ended>,
 }
 
@@ -126,12 +125,12 @@ impl FrontEnd {
         self.0.tasks.wait().await;
     }
 
-    /// Deletes the environment of a step, for a runner that ended by itself.
-    pub async fn remove_everything(&self) {
-        if let Err(error) = self.0.forget_step().await {
-            self.0
-                .warn(&format!("removing the VM of an ended runner failed: {error}"));
-        }
+    /// Deletes the environment of a step, for a runner that has ended.
+    ///
+    /// # Errors
+    /// It may still be there, so no other step may start.
+    pub async fn remove_everything(&self) -> Result<(), Error> {
+        self.0.forget_step().await
     }
 }
 
@@ -279,8 +278,7 @@ impl Handler for FrontEnd {
         if inner.stop.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        // The runner makes the next step's folders once the calls of this one have returned, so nothing may be deleted
-        // after that.
+        // The runner goes on with the step's folders once its calls have returned, so nothing may be deleted after that.
         if let Some(ended) = inner.ended() {
             ended.cleaned.cancelled().await;
         }

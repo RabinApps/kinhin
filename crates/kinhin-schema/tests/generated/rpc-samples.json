@@ -9927,8 +9927,732 @@
       "state": "present"
     }
   },
+  "TaskAnalyzeReply": {
+    "filled": {
+      "languages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      },
+      "tools": [
+        {
+          "calledAs": "text / \"quoted\" 🦀",
+          "command": "text / \"quoted\" 🦀",
+          "spec": "text / \"quoted\" 🦀",
+          "verify": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "languages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        },
+        "timeoutSeconds": -3
+      },
+      "tools": [
+        {
+          "calledAs": "text / \"quoted\" 🦀",
+          "command": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "spec": "text / \"quoted\" 🦀",
+          "verify": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "languages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      },
+      "tools": [
+        {
+          "calledAs": "text / \"quoted\" 🦀",
+          "command": "text / \"quoted\" 🦀",
+          "spec": "text / \"quoted\" 🦀",
+          "verify": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "languages": [],
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {},
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "secrets": {},
+        "timeoutSeconds": -3
+      },
+      "tools": [],
+      "warnings": []
+    }
+  },
+  "TaskAnalyzeReplyTool": {
+    "filled": {
+      "calledAs": "text / \"quoted\" 🦀",
+      "command": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀",
+      "verify": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "calledAs": "text / \"quoted\" 🦀",
+      "command": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "spec": "text / \"quoted\" 🦀",
+      "verify": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "calledAs": "text / \"quoted\" 🦀",
+      "command": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀",
+      "verify": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "command": "text / \"quoted\" 🦀"
+    }
+  },
+  "TaskAnalyzeRequest": {
+    "filled": {
+      "path": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "path": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "path": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "path": "text / \"quoted\" 🦀"
+    }
+  },
+  "TaskCheckReply": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "TaskCheckReportReply": {
+    "filled": {
+      "report": {
+        "checkedAt": "2026-12-20T16:41:32Z",
+        "exitCode": -3,
+        "logTail": [
+          "text / \"quoted\" 🦀"
+        ],
+        "passed": true,
+        "runReason": {
+          "code": -3,
+          "count": -3,
+          "kind": "exited",
+          "limitSeconds": -3,
+          "message": "text / \"quoted\" 🦀",
+          "since": "2026-12-20T16:41:32Z"
+        },
+        "runStatus": "running",
+        "summary": "text / \"quoted\" 🦀",
+        "tools": [
+          {
+            "command": "text / \"quoted\" 🦀",
+            "state": "found",
+            "version": "text / \"quoted\" 🦀"
+          }
+        ]
+      }
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "report": {
+        "checkedAt": "2026-12-20T16:41:32Z",
+        "exitCode": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "logTail": [
+          "text / \"quoted\" 🦀"
+        ],
+        "passed": true,
+        "runReason": {
+          "code": -3,
+          "count": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "kind": "value-from-the-future",
+          "limitSeconds": -3,
+          "message": "text / \"quoted\" 🦀",
+          "since": "2026-12-20T16:41:32Z"
+        },
+        "runStatus": "value-from-the-future",
+        "summary": "text / \"quoted\" 🦀",
+        "tools": [
+          {
+            "command": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "state": "value-from-the-future",
+            "version": "text / \"quoted\" 🦀"
+          }
+        ]
+      }
+    },
+    "futureRead": {
+      "report": {
+        "checkedAt": "2026-12-20T16:41:32Z",
+        "exitCode": -3,
+        "logTail": [
+          "text / \"quoted\" 🦀"
+        ],
+        "passed": true,
+        "runReason": {
+          "code": -3,
+          "count": -3,
+          "kind": "value-from-the-future",
+          "limitSeconds": -3,
+          "message": "text / \"quoted\" 🦀",
+          "since": "2026-12-20T16:41:32Z"
+        },
+        "runStatus": "value-from-the-future",
+        "summary": "text / \"quoted\" 🦀",
+        "tools": [
+          {
+            "command": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future",
+            "version": "text / \"quoted\" 🦀"
+          }
+        ]
+      }
+    },
+    "minimal": {}
+  },
+  "TaskCheckRequest": {
+    "filled": {
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "futureRead": {
+      "replaces": "text / \"quoted\" 🦀",
+      "secretValues": [
+        {
+          "item": "text / \"quoted\" 🦀",
+          "secret": "text / \"quoted\" 🦀"
+        }
+      ],
+      "task": {
+        "allowRead": [
+          "text / \"quoted\" 🦀"
+        ],
+        "artifacts": [
+          "text / \"quoted\" 🦀"
+        ],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {
+          "some/key": "text / \"quoted\" 🦀"
+        },
+        "image": "text / \"quoted\" 🦀",
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [
+          "text / \"quoted\" 🦀"
+        ],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "schedule": {
+          "cron": "text / \"quoted\" 🦀",
+          "everySeconds": -3,
+          "timeZone": "text / \"quoted\" 🦀"
+        },
+        "secrets": {
+          "some/key": {
+            "env": true,
+            "item": "text / \"quoted\" 🦀"
+          }
+        },
+        "timeoutSeconds": -3
+      }
+    },
+    "minimal": {
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "text / \"quoted\" 🦀",
+        "env": {},
+        "inspectTLS": true,
+        "isolation": "text / \"quoted\" 🦀",
+        "masked": true,
+        "missed": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "network": [],
+        "notify": true,
+        "profile": "text / \"quoted\" 🦀",
+        "retries": -3,
+        "run": "text / \"quoted\" 🦀",
+        "secrets": {},
+        "timeoutSeconds": -3
+      }
+    }
+  },
+  "TaskCheckResult": {
+    "filled": {
+      "checkedAt": "2026-12-20T16:41:32Z",
+      "exitCode": -3,
+      "logTail": [
+        "text / \"quoted\" 🦀"
+      ],
+      "passed": true,
+      "runReason": {
+        "code": -3,
+        "count": -3,
+        "kind": "exited",
+        "limitSeconds": -3,
+        "message": "text / \"quoted\" 🦀",
+        "since": "2026-12-20T16:41:32Z"
+      },
+      "runStatus": "running",
+      "summary": "text / \"quoted\" 🦀",
+      "tools": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "state": "found",
+          "version": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "future": {
+      "checkedAt": "2026-12-20T16:41:32Z",
+      "exitCode": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "logTail": [
+        "text / \"quoted\" 🦀"
+      ],
+      "passed": true,
+      "runReason": {
+        "code": -3,
+        "count": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "kind": "value-from-the-future",
+        "limitSeconds": -3,
+        "message": "text / \"quoted\" 🦀",
+        "since": "2026-12-20T16:41:32Z"
+      },
+      "runStatus": "value-from-the-future",
+      "summary": "text / \"quoted\" 🦀",
+      "tools": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "state": "value-from-the-future",
+          "version": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "futureRead": {
+      "checkedAt": "2026-12-20T16:41:32Z",
+      "exitCode": -3,
+      "logTail": [
+        "text / \"quoted\" 🦀"
+      ],
+      "passed": true,
+      "runReason": {
+        "code": -3,
+        "count": -3,
+        "kind": "value-from-the-future",
+        "limitSeconds": -3,
+        "message": "text / \"quoted\" 🦀",
+        "since": "2026-12-20T16:41:32Z"
+      },
+      "runStatus": "value-from-the-future",
+      "summary": "text / \"quoted\" 🦀",
+      "tools": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future",
+          "version": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "minimal": {
+      "checkedAt": "2026-12-20T16:41:32Z",
+      "logTail": [],
+      "passed": true,
+      "runStatus": "running",
+      "summary": "text / \"quoted\" 🦀",
+      "tools": []
+    }
+  },
+  "TaskCheckResultTool": {
+    "filled": {
+      "command": "text / \"quoted\" 🦀",
+      "state": "found",
+      "version": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "command": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "state": "value-from-the-future",
+      "version": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "command": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "version": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "command": "text / \"quoted\" 🦀",
+      "state": "found"
+    }
+  },
+  "TaskCheckResultToolState": {
+    "filled": "found",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "found"
+  },
   "TaskDetailReply": {
     "filled": {
+      "revision": "text / \"quoted\" 🦀",
       "runs": [
         {
           "artifacts": [
@@ -10036,6 +10760,7 @@
           null
         ]
       },
+      "revision": "text / \"quoted\" 🦀",
       "runs": [
         {
           "artifacts": [
@@ -10197,6 +10922,7 @@
       }
     },
     "futureRead": {
+      "revision": "text / \"quoted\" 🦀",
       "runs": [
         {
           "artifacts": [
@@ -10378,6 +11104,7 @@
         "task": "text / \"quoted\" 🦀",
         "trigger": "schedule"
       },
+      "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
       "tasks": [
         {
@@ -10506,6 +11233,7 @@
         "task": "text / \"quoted\" 🦀",
         "trigger": "value-from-the-future"
       },
+      "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
       "tasks": [
         {
@@ -10652,6 +11380,7 @@
         "task": "text / \"quoted\" 🦀",
         "trigger": "value-from-the-future"
       },
+      "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
       "tasks": [
         {
@@ -11479,9 +12208,30 @@
     "futureRead": "value-from-the-future",
     "minimal": "schedule"
   },
+  "TaskSaveReply": {
+    "filled": {
+      "outcome": "saved"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "outcome": "value-from-the-future"
+    },
+    "futureRead": {
+      "outcome": "value-from-the-future"
+    },
+    "minimal": {
+      "outcome": "saved"
+    }
+  },
   "TaskSaveRequest": {
     "filled": {
       "replaces": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
       "secretValues": [
         {
           "item": "text / \"quoted\" 🦀",
@@ -11535,6 +12285,7 @@
         ]
       },
       "replaces": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
       "secretValues": [
         {
           "item": "text / \"quoted\" 🦀",
@@ -11606,6 +12357,7 @@
     },
     "futureRead": {
       "replaces": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
       "secretValues": [
         {
           "item": "text / \"quoted\" 🦀",

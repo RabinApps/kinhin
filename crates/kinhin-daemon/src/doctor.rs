@@ -62,6 +62,8 @@ pub(crate) struct Exam {
     pub(crate) config: ConfigFound,
     /// Why there is no fleet, if there is none. The reason has no secrets.
     pub(crate) no_fleet: Option<Gap>,
+    /// Why the fleet that runs does not use the config file as it is now, if something is wrong with it. No secrets.
+    pub(crate) file_problem: Option<String>,
     pub(crate) docker: DockerFindings,
     /// Apple's `container`, on a Mac whose config uses it.
     pub(crate) container: Option<ContainerFindings>,
@@ -75,11 +77,7 @@ pub(crate) struct Exam {
 pub(crate) fn report(exam: Exam) -> DoctorReply {
     let config = exam.config.config();
     let auth = auth(config, &exam.tokens);
-    let mut checks = vec![
-        host(exam.os, &exam.host),
-        config_file(&exam),
-        fleet(exam.no_fleet.as_ref()),
-    ];
+    let mut checks = vec![host(exam.os, &exam.host), config_file(&exam), fleet(&exam)];
     checks.extend(accounts::checks(config, &exam.tokens));
     let apple = config.and_then(|config| config.container.as_ref());
     let apple = apple.zip(exam.container.as_ref());
@@ -99,6 +97,14 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
         HostOs::Linux | HostOs::Windows => &[],
     });
+    // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
+    let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
+    let unknown = [(config.is_none(), "security"), (lacks_host, "hostRuntime")];
+    let unknown = unknown
+        .iter()
+        .filter(|(is_unknown, _)| *is_unknown)
+        .map(|(_, name)| name);
+    let not_checked = not_checked.chain(unknown);
     let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
     let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
     let findings = &exam.isolation;
@@ -195,10 +201,15 @@ fn config_file(exam: &Exam) -> DoctorReplyCheck {
 }
 
 /// Not in Swift, whose daemon does not run without a fleet. It also names the settings that this engine does not have.
-fn fleet(missing: Option<&Gap>) -> DoctorReplyCheck {
+fn fleet(exam: &Exam) -> DoctorReplyCheck {
+    let problem = exam
+        .no_fleet
+        .as_ref()
+        .map(|gap| &gap.reason)
+        .or(exam.file_problem.as_ref());
     let fine = "the config and the tokens are what it needs";
-    let detail = missing.map_or(fine, |gap| &gap.reason);
-    check("daemon", "Daemon can run the fleet", missing.is_none(), detail, None)
+    let detail = problem.map_or(fine, String::as_str);
+    check("daemon", "Daemon can run the fleet", problem.is_none(), detail, None)
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! `DockerOutsideInstanceTests`: instances whose runner stays on this machine, over runners that live in memory.
 
 use std::collections::BTreeMap;
+use std::env::consts::EXE_SUFFIX;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use kinhin_domain::{
 };
 use kinhin_runtimes::{
     ContainerSandbox, DockerRuntime, DockerSettings, HOST_GUEST_JOBS, OutsidePlan, OutsideRunning, OutsideSteps,
+    ends_step,
 };
 use kinhin_testkit::forge::FakeForge;
 use tokio_util::sync::CancellationToken;
@@ -147,7 +149,7 @@ async fn an_instance_is_its_helper_and_not_its_container() {
         sandbox: Some(ContainerSandbox::GVisor),
         ..bench.settings
     };
-    let gvisor = bench.disk.path().join("runsc");
+    let gvisor = bench.disk.path().join(format!("runsc{EXE_SUFFIX}"));
     crate::make_executable(&gvisor);
     bench.host.path = Some(bench.disk.path().into());
     bench.docker.always("image inspect", ok("sha256:1"));
@@ -314,4 +316,24 @@ async fn nothing_starts_where_a_step_could_not_run() {
     cancel.cancel();
     let stopped = runtime.provision(&id("kinhin-1"), &outside_route(), &cancel).await;
     stopped.unwrap_err();
+}
+
+#[test]
+fn the_log_says_when_a_step_is_over() {
+    const OVER: &str = "Finished executing step. StepId{accountUuid={1}, stepUuid={2}}";
+    for (line, is_over) in [
+        (format!("[2026-12-19 21:28:34,844] {OVER}"), true),
+        (
+            "[2026-12-19 21:28:34,663] Completing step with result Result{status=PASSED}.".to_owned(),
+            false,
+        ),
+        // What a step prints.
+        (format!("[2026-12-19 21:28:34,844][build] {OVER}"), false),
+        (format!("[2026-12-19 21:28:34,844]{OVER}"), false),
+        (format!("[2026-12-19 21:28:34,844 {OVER}"), false),
+        (OVER.to_owned(), false),
+        (String::new(), false),
+    ] {
+        assert_eq!(ends_step(&line), is_over, "{line}");
+    }
 }

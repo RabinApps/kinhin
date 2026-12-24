@@ -2,6 +2,8 @@
 //! sees what changes in them.
 
 mod add;
+mod analyze;
+mod check;
 mod run;
 mod show;
 
@@ -20,6 +22,10 @@ use crate::process::Machine;
 pub(super) async fn run(machine: Machine, command: TaskCommand, output: &mut Output) -> Result<u8, Failure> {
     let command = match command {
         TaskCommand::Add(task) => return add::run(machine, *task, output).await,
+        TaskCommand::Analyze { path, json } => return analyze::run(machine, &path, json, output),
+        TaskCommand::Check { task, timeout, json } => {
+            return check::run(machine, &task, timeout, json, output).await;
+        }
         TaskCommand::List { json } => return show::list(machine, json, output),
         TaskCommand::Run { name, json } => return run::run(machine, &name, json, output).await,
         TaskCommand::Logs { name, run, tail, json } => {
