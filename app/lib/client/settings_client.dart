@@ -20,7 +20,8 @@ abstract interface class SettingsClient {
   /// What a reset of [scope] would remove. Changes nothing.
   Future<ResetPlan> resetPlan(ResetScope scope);
 
-  /// kinhin on this machine. Like the calls below, this is done by the CLI in the app and needs no daemon.
+  /// kinhin on this machine. Like the calls below, this needs no daemon: the app looks itself, and has the CLI in its
+  /// bundle do the work.
   Future<Installation> installation();
 
   /// Links the command `kinhin` to the CLI in the app.
@@ -32,6 +33,15 @@ abstract interface class SettingsClient {
   /// Stops the fleet, so that no machine is left without an owner, and removes the daemon.
   Future<void> uninstallDaemon();
 
-  /// Restarts the daemon, also one that does not answer.
+  /// Restarts the daemon, also one that does not answer. New work waits, and a pause or stop survives.
   Future<void> restartDaemon();
+
+  /// Stops one of the three calls above, which then throws `CliStopped`. Does nothing while none runs.
+  void cancelDaemonWork();
+
+  /// Whether the system runs the daemon, so that one which does not answer is still starting.
+  Future<bool> isDaemonStarting();
+
+  /// The last error in the daemon's log, to say why one that did not come up ended. It may hold a credential.
+  Future<String?> lastDaemonError();
 }

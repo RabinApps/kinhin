@@ -25,7 +25,7 @@
 |---|---|---|
 | `schema/` | nothing | Types of the RPC methods that the daemon does not have yet. When a method lands, its types move to the generated `kinhin_schema` |
 | `rpc/` | nothing | One call over the socket. Every way it can fail is an `RpcFailure` type |
-| `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
+| `client/` | `desktop`, `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `LocalDaemon` does what no daemon can, with the CLI in the bundle. `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
 | `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake, the login item, the Mac's Shortcuts actions and the updater. Each has a real version and a fake one for tests |
@@ -208,6 +208,45 @@ over the channel `kinhin/updates`; `UpdateController` keeps where things stand f
 
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
 
+### The daemon on this machine
+What a daemon cannot do for itself, the CLI in the app's bundle does: install, restart, remove and reset it.
+
+| Part | Does |
+|---|---|
+| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. `FakeCli` runs nothing |
+| `desktop/daemon_service.dart` | Reads the LaunchAgent or systemd unit, and asks the system whether it runs. It changes nothing |
+| `client/local_daemon.dart` | Puts these together for the real daemon only. A demo or a test has no `LocalDaemon`, so it never runs the CLI |
+| `client/local_settings_client.dart`, `local_jobs_client.dart` | The Settings page and the reset. The rest goes to the daemon |
+| `client/command_line_link.dart` | The command `kinhin`. Only a link into another copy of the app is ever replaced |
+| `state/daemon_controller.dart` | The launch, "Start daemon", and why there is no daemon |
+
+**Launch.** Attach. If the system runs a daemon that does not answer, wait for a minute. Otherwise run `daemon install` (90 s) and wait for a minute; when nothing answers, show the last error of the daemon's log.
+A daemon that runs this app's CLI in another version is restarted, because the app was updated. One from another copy only gets a banner with "Use this app's copy".
+
+- **No daemon is replaced by a development build.** A debug build looks for no daemon to install or restart at launch. It has a CLI only when `KINHIN_APP_CLI` names one; a release build ignores that variable. The CLIs refuse to
+  install a debug build of themselves too.
+- **Setup needs the daemon first.** The wizard asks the daemon, so the app installs it also without a config. The Rust daemon then starts in setup mode, without a fleet. The Swift daemon ends without a config, and the app shows its last
+  error. The Swift app installs nothing until setup is complete, because its wizard needs no daemon.
+- **What the user did stays.** A daemon that was removed comes back with the next launch, as in the Swift app, or with "Start daemon". A reinstall waits up to two minutes for tasks and for instances that are being made, and gives up when a task
+  still runs. A pause or a stop is made again afterwards, because a new daemon starts its fleet.
+- **The version** comes from `ping`, and is compared with `kinhin --version` of the bundled CLI, which is the daemon's program. A build without a CLI compares `KINHIN_VERSION`.
+
+**The CLIs in Swift and Rust** use the same service names, files and exit codes. The app works with both. These differences matter to it:
+
+| | Swift | Rust, today |
+|---|---|---|
+| Program and `--version` | `kinhin 0.9.2` | `kinhin-rs 0.0.0`: the release must set both |
+| `reset` | Yes | No: the app removes the daemon with `daemon uninstall`, and says that it cannot reset everything |
+| Without a config | The daemon ends | Setup mode |
+| systemd unit | No `KillMode` | `KillMode=process`, so instances outlive a restart |
+| Windows | No build | `daemon install` refuses: kinhin is no service there yet |
+
+Both leave the service's file behind when `daemon install` fails, so the daemon then counts as installed, and both name `launchctl` in errors on Linux. `daemon install` replaces a daemon that runs without draining it: the app does that by RPC, and
+it would be better in the CLI.
+
+Tried on Linux with the release build of the Rust CLI (2026-12-24): the refusal without a systemd session; attaching to a daemon in setup mode; and install, restart and uninstall with a stand-in for `systemctl`. Nothing was tried with a real systemd
+session, on macOS or on Windows, or with the Swift CLI.
+
 ## 7. Tests
 
 `scripts/app-check.sh` runs all of it, and `.github/workflows/app.yml` runs that on Linux, macOS and Windows and builds the app on each.
@@ -256,14 +295,13 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_validate`, `doctor`, and what it refuses), without
   Docker and without a forge. Not the Swift daemon, and no job has run.
-- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
+- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
 - **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **Shortcuts and Siri:** not tried on a Mac. Auto-resume waits for `config_edit`. Diagnostics works with the Rust daemon.
-- **After an update:** the Swift app restarts a daemon of an older version by itself at launch. This app only shows the banner with "Restart daemon", which needs the CLI inside its bundle.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs

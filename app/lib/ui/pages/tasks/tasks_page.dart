@@ -13,6 +13,7 @@ import '../../../state/tasks_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
@@ -214,11 +215,12 @@ class _TasksPageState extends State<TasksPage> {
     final config = context.select((ConfigController config) => config.value);
     if (stopped) {
       return [
-        AppBanner(
-          t.stopped,
+        notRespondingBanner(
+          context,
+          tasks.failure!,
           widthClass: widthClass,
-          color: colors.error,
-          action: AppButton(
+          message: t.stopped,
+          otherwise: AppButton(
             t.openDaemonSettings,
             small: true,
             onPressed: () => context.read<ShellModel>().select(Section.settings),

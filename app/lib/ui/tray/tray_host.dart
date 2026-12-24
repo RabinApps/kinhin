@@ -11,9 +11,11 @@ import '../../models/app_version.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../state/app_preferences.dart';
 import '../../state/config_controller.dart';
+import '../../state/daemon_controller.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import '../../state/logs_controller.dart';
+import '../../state/settings_controller.dart';
 import '../../state/shell_model.dart';
 import '../../state/tasks_controller.dart';
 import '../components/app_dialog.dart';
@@ -52,9 +54,13 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   late final ConfigController _config = context.read<ConfigController>();
   late final HostController _host = context.read<HostController>();
   late final TasksController _tasks = context.read<TasksController>();
+  late final DaemonController _daemon = context.read<DaemonController>();
+  late final SettingsController _settings = context.read<SettingsController>();
   late final AppPreferences _preferences = context.read<AppPreferences>();
   late final UpdateController _updates = context.read<UpdateController>();
-  late final Listenable _sources = Listenable.merge([_fleet, _config, _host, _tasks, _preferences, _updates]);
+  late final Listenable _sources = Listenable.merge([
+    _fleet, _config, _host, _tasks, _preferences, _updates, _daemon, _settings, //
+  ]);
   late final Timer _taskTimer;
   late Translations _words;
   TrayMenu? _shown;
@@ -95,7 +101,9 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
       _words,
       fleet: _fleet,
       config: _config,
-      daemonVersion: _host.value?.daemonVersion,
+      mismatch: _settings.value?.mismatch,
+      daemonProblem: _daemon.problem,
+      isDaemonBusy: _daemon.isBusy,
       tasks: _tasks.value,
       needsSetup: _needsSetup,
       version: context.read<AppVersion>(),
@@ -165,10 +173,10 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
 
   @override
   void start() {
-    // The window says what is missing: the rest of setup, or how to start the daemon.
+    // The window says what is missing: the rest of setup, or what becomes of the daemon.
     if (_needsSetup) return open();
     if (_fleet.failure != null) _openAt((shell) => shell.select(Section.fleet));
-    unawaited(_run(_fleet.start, _words.fleet.actionFailed.start));
+    unawaited(_run(_daemon.startFleet, _words.fleet.actionFailed.start));
   }
 
   @override

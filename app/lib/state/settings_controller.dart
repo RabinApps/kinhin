@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../client/settings_client.dart';
+import '../rpc/rpc_failure.dart';
 import '../schema/background_job.dart';
 import '../schema/settings.dart';
 import 'app_log.dart';
@@ -55,10 +56,33 @@ final class SettingsController extends LiveController<Installation> {
   Future<void> _changeDaemon(InstallationAction action, Future<void> Function() change) async {
     try {
       await act(action, change);
+    } on CliStopped {
+      // The user did that, and sees what is there now.
+    } on RpcFailure catch (failure) {
+      _log?.error('app', '${action.name} failed: $failure');
+      rethrow;
     } finally {
       await _refreshOthers();
     }
   }
+
+  /// Whether the daemon is being installed, restarted or removed, so that one which does not answer is no surprise.
+  bool get isChangingDaemon => switch (pending) {
+    InstallationAction.installDaemon || InstallationAction.uninstallDaemon || InstallationAction.restartDaemon => true,
+    _ => false,
+  };
+
+  /// Stops what is being done to the daemon.
+  void cancelDaemonWork() => _client.cancelDaemonWork();
+
+  /// Whether the system runs the daemon, so that one which does not answer is still starting.
+  Future<bool> isDaemonStarting() => _client.isDaemonStarting();
+
+  /// The last error in the daemon's log, without credentials.
+  Future<String?> lastDaemonError() async => switch (await _client.lastDaemonError()) {
+    final line? => (_log ?? AppLog()).clean(line),
+    null => null,
+  };
 
   /// Sends a test message through the webhook [name].
   Future<void> testAlert(String name) => _client.testAlert(name);

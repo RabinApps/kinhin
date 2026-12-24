@@ -31,6 +31,8 @@ final class AppPreferences extends ChangeNotifier {
   /// Whether the preferences of the SwiftUI app were taken over.
   static const oldTakenKey = 'oldPreferencesTaken';
 
+  static const _autostartKey = 'autostartMoved';
+
   final PreferencesStore _store;
   final Map<String, Object?> _values;
   String? _problem;
@@ -58,6 +60,10 @@ final class AppPreferences extends ChangeNotifier {
   bool get sidebarFolded => _values['sidebarFolded'] == true;
   set sidebarFolded(bool folded) => _set('sidebarFolded', folded);
 
+  /// Whether what the SwiftUI app stored about starting the fleet is in `config.yaml`.
+  bool get autostartMoved => _values[_autostartKey] == true;
+  set autostartMoved(bool moved) => _set(_autostartKey, moved);
+
   /// Where the window was; null when it never moved.
   WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
   set windowPlace(WindowPlace? place) => _set('window', place?.toJson());
@@ -67,7 +73,7 @@ final class AppPreferences extends ChangeNotifier {
 
   /// Forgets everything, as if the app had never run. The SwiftUI app's preferences do not come back either.
   void reset() {
-    _values.removeWhere((key, _) => key != oldTakenKey);
+    _values.removeWhere((key, _) => key != oldTakenKey && key != _autostartKey);
     _save();
     onReset?.call();
   }

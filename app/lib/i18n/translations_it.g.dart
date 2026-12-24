@@ -53,6 +53,8 @@ class TranslationsIt extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$it phases = _Translations$phases$it._(_root);
   @override
+  late final _Translations$daemonStart$it daemonStart = _Translations$daemonStart$it._(_root);
+  @override
   late final _Translations$jobs$it jobs = _Translations$jobs$it._(_root);
   @override
   late final _Translations$accounts$it accounts = _Translations$accounts$it._(_root);
@@ -199,6 +201,24 @@ class _Translations$phases$it extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'non riuscito';
+}
+
+// Path: daemonStart
+class _Translations$daemonStart$it extends Translations$daemonStart$en {
+  _Translations$daemonStart$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'Il daemon in background si sta ancora avviando. Riaprire kinhin tra un minuto.';
+  @override
+  String failed({required Object reason}) => 'kinhin non ha potuto avviare il daemon in background: ${reason}';
+  @override
+  String get noAnswer => 'non risponde';
+  @override
+  String get needsMove =>
+      'kinhin non ha potuto avviare il daemon in background: sposta kinhin nella cartella Applicazioni, poi riaprilo.';
 }
 
 // Path: jobs
@@ -1514,9 +1534,6 @@ class _Translations$fleet$notes$it extends Translations$fleet$notes$en {
   @override
   String configProblem({required Object reason}) =>
       'La modifica alla configurazione è stata salvata ma non applicata: ${reason}. La flotta usa ancora la configurazione precedente.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'Il daemon in background esegue la versione ${daemon}, questa app è la ${app}.';
 }
 
 // Path: fleet.deleteInstance

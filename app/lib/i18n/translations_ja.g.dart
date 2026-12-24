@@ -53,6 +53,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$ja phases = _Translations$phases$ja._(_root);
   @override
+  late final _Translations$daemonStart$ja daemonStart = _Translations$daemonStart$ja._(_root);
+  @override
   late final _Translations$jobs$ja jobs = _Translations$jobs$ja._(_root);
   @override
   late final _Translations$accounts$ja accounts = _Translations$accounts$ja._(_root);
@@ -199,6 +201,23 @@ class _Translations$phases$ja extends Translations$phases$en {
   // Translations
   @override
   String get failed => '失敗';
+}
+
+// Path: daemonStart
+class _Translations$daemonStart$ja extends Translations$daemonStart$en {
+  _Translations$daemonStart$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'バックグラウンドデーモンはまだ起動中です。1 分後に kinhin を開き直してください。';
+  @override
+  String failed({required Object reason}) => 'kinhin はバックグラウンドデーモンを起動できませんでした: ${reason}';
+  @override
+  String get noAnswer => '応答がありません';
+  @override
+  String get needsMove => 'kinhin はバックグラウンドデーモンを起動できませんでした。kinhin をアプリケーションフォルダに移動してから開き直してください。';
 }
 
 // Path: jobs
@@ -1485,9 +1504,6 @@ class _Translations$fleet$notes$ja extends Translations$fleet$notes$en {
   String get startDaemon => 'この kinhin のビルドはバックグラウンドデーモンをインストールできません。ターミナルで `kinhin daemon` を実行して起動してください。';
   @override
   String configProblem({required Object reason}) => '設定の変更は保存されましたが、適用できませんでした: ${reason}。フリートは以前の設定を使用し続けています。';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'バックグラウンドデーモンは ${daemon} を実行中ですが、このアプリは ${app} です。';
 }
 
 // Path: fleet.deleteInstance

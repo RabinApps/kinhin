@@ -7,6 +7,7 @@ import '../../../state/config_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/telemetry_controller.dart';
 import '../../components/app_banner.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
@@ -45,7 +46,7 @@ class SettingsPage extends StatelessWidget {
       LanguageCard(widthClass: widthClass),
       LaunchCard(widthClass: widthClass),
       UpdatesCard(widthClass: widthClass),
-      if (installation != null) CommandLineCard(installation.commandLine, widthClass: widthClass),
+      if (installation?.commandLine case final tool?) CommandLineCard(tool, widthClass: widthClass),
       if (file != null || installation != null)
         FilesCard(widthClass: widthClass, config: file?.path, logs: installation?.logsFolder),
     ];
@@ -67,7 +68,8 @@ class SettingsPage extends StatelessWidget {
         widthClass: widthClass,
         title: context.t.sections.settings,
         banners: [
-          ...connectionBanners(context, [config, settings], widthClass: widthClass),
+          // The daemon's own card says it then.
+          if (!settings.isChangingDaemon) ...connectionBanners(context, [config, settings], widthClass: widthClass),
           if (file?.problem case final reason?)
             AppBanner(
               context.t.settings.unreadableConfig(reason: reason),

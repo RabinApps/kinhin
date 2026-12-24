@@ -14,7 +14,9 @@ enum OldPreferencesChannel {
         return
       }
       let mode = CFPreferencesCopyAppValue("kinhin.launchMode" as CFString, domain as CFString)
-      result(["launchMode": mode as? String])
+      let isOn = CFPreferencesGetAppBooleanValue("kinhin.autoStartFleet" as CFString, domain as CFString, nil)
+      let isMigrated = CFPreferencesGetAppBooleanValue("kinhin.autoStartMigrated" as CFString, domain as CFString, nil)
+      result(["launchMode": mode as? String as Any, "autoStartFleet": isOn, "autoStartMigrated": isMigrated])
     }
   }
 }

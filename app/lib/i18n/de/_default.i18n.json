@@ -44,6 +44,12 @@
   "phases": {
     "failed": "fehlgeschlagen"
   },
+  "daemonStart": {
+    "stillStarting": "Der Hintergrund-Daemon startet noch. Öffne kinhin in einer Minute erneut.",
+    "failed": "kinhin konnte den Hintergrund-Daemon nicht starten: {reason}",
+    "noAnswer": "er antwortet nicht",
+    "needsMove": "kinhin konnte den Hintergrund-Daemon nicht starten: Verschiebe kinhin in den Ordner „Programme“ und öffne es erneut."
+  },
   "jobs": {
     "succeeded": "Fertig.",
     "byHand": "\nDu kannst dies auch im Terminal ausführen: {command}",

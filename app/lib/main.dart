@@ -5,10 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'client/local_daemon.dart';
+import 'client/rpc_kinhin_client.dart';
 import 'desktop/native_services.dart';
 import 'desktop/only_copy.dart';
 import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
+import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/app_log.dart';
 import 'state/failure_record.dart';
@@ -42,15 +45,29 @@ Future<void> main({
   if (services.oldPreferences case final old?) await takeOldPreferences(preferences, old.launchMode, log: log);
   // The alert keeps the words that it opens with.
   if (failures.last != null) await locale;
+  final client = chooseClient(
+    os: os,
+    environment: environment,
+    workingDirectory: workingDirectory,
+    allowDemo: kDebugMode,
+    log: log,
+  );
   runApp(
     KinhinApp(
-      client: chooseClient(
-        os: os,
-        environment: environment,
-        workingDirectory: workingDirectory,
-        allowDemo: kDebugMode,
-        log: log,
-      ),
+      client: client,
+      // A demo has no daemon to look after.
+      local: client is! RpcKinhinClient
+          ? null
+          : LocalDaemon.onThisMachine(
+              client,
+              SocketChannel(daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory)),
+              system: Platform.operatingSystem,
+              environment: environment,
+              executable: Platform.resolvedExecutable,
+              isDebug: kDebugMode,
+              supportDirectory: directory.absolute.path,
+              version: const String.fromEnvironment('KINHIN_VERSION'),
+            ),
       services: services,
       preferences: preferences,
       log: log,

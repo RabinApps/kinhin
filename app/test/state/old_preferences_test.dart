@@ -57,6 +57,18 @@ void main() {
     expect(log.entries, hasLength(3));
   });
 
+  test('reads the switch that started the fleet', () async {
+    answer(null);
+    expect(await old.autostart(), (isOn: false, isMoved: false));
+    messenger.setMockMethodCallHandler(
+      ChannelOldPreferences.channel,
+      (_) async => {'autoStartFleet': true, 'autoStartMigrated': false},
+    );
+    expect(await old.autostart(), (isOn: true, isMoved: false));
+    messenger.setMockMethodCallHandler(ChannelOldPreferences.channel, (_) async => null);
+    expect(await old.autostart(), (isOn: false, isMoved: false));
+  });
+
   test('does it once, also after a reset', () async {
     answer('menuBarOnly');
     await take();

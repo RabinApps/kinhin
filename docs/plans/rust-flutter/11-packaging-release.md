@@ -28,6 +28,24 @@ Apple documents only the type's part (`persistentIdentifier`); the rest is what 
 - the types and parameters in `app/macos/Runner/Intents/`, and the Swift module name `kinhin_app`: set `PRODUCT_MODULE_NAME` when `PRODUCT_NAME` changes;
 - the app's name `kinhin`, which is part of every Siri phrase.
 
+## The CLI in the bundle
+The app installs, restarts and removes the daemon with the CLI in its bundle ([how](flutter-architecture.md#the-daemon-on-this-machine)). It looks in one place only, never on the `PATH`, and shows no button where nothing is.
+
+| System | The CLI | The app | The command `kinhin` |
+|---|---|---|---|
+| macOS | `kinhin.app/Contents/Resources/bin/kinhin`, as today | `Contents/MacOS/kinhin` | The app offers a link in `/opt/homebrew/bin`, `/usr/local/bin` or `~/.local/bin` |
+| Linux: tarball, deb, rpm | `kinhin`, beside the app's executable | `kinhin_app` | deb and rpm put a link at `/usr/bin/kinhin`. For the tarball the app offers a link |
+| Linux: AppImage | None that can be a service: the image is only mounted while the app runs. The app treats it as a build without a CLI | `kinhin_app` | The user installs the CLI |
+| Windows | `kinhin.exe`, beside the app's executable | `kinhin_app.exe` | The installer adds the folder to the `PATH` |
+
+- Beside each other the two need different names, also on Windows, which ignores case. An app called `kinhin` would find itself, and then has no CLI.
+- The CLI must be a **release build**, or it refuses `daemon install`. The Rust binary is called `kinhin-rs` today and must be renamed to `kinhin`.
+- Its version must be the version of the app: `kinhin --version` prints `kinhin X.Y.Z`, `ping` says the same `X.Y.Z`, and `KINHIN_VERSION` is `X.Y.Z`. The Rust workspace says `0.0.0` today. A wrong version hides updates from the app, or makes it restart
+  the daemon at every launch.
+- An update must keep the path, because the LaunchAgent or unit points at it.
+- **macOS signing:** copy the CLI in after `flutter build macos`, then sign it before the app: Developer ID, `--options runtime --timestamp`, and the identifier that `build-app.sh` gives it. Never `codesign --deep`. A file added after the app was signed breaks its
+  signature. The Keychain asks again when the signing identity of the CLI changes.
+
 ## Updates
 
 ### Swift installs that update to the Flutter app
@@ -47,7 +65,7 @@ The appcast and its signature stay as they are. An installed Swift app accepts t
 Sign from the inside out, as `build-app.sh` does: `Resources/bin/kinhin`, then in `Sparkle.framework` the XPC services, `Updater.app` and `Autoupdate`, then the framework, the other frameworks and the app.
 Xcode embeds Sparkle, but signs its helpers for distribution only in an archive, and `flutter build macos` makes none.
 
-A daemon of the old version runs on after the update. The Swift app restarts it at launch; the Flutter app must do so too once the bundle contains the CLI.
+A daemon of the old version runs on after the update. The app restarts it at its next launch, as the Swift app does, because the service runs the CLI in the bundle.
 
 ### Linux and Windows
 There is no Sparkle, and the app gets no updater of its own: it runs `kinhin update`. Until the Rust CLI offers the following, the Updates card shows the version and no button.

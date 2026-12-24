@@ -57,7 +57,6 @@
     "stopping": "Stopping the fleet… (controls disabled)",
     "startDaemon": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.",
     "configProblem": "Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.",
-    "daemonDiffers": "The background daemon runs {daemon}, this app is {app}.",
     "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version."
   },
   "deleteInstance": {

@@ -44,6 +44,12 @@
   "phases": {
     "failed": "فشل"
   },
+  "daemonStart": {
+    "stillStarting": "لا يزال daemon الخلفية قيد البدء. أعد فتح kinhin بعد دقيقة.",
+    "failed": "تعذّر على kinhin تشغيل daemon الخلفية: {reason}",
+    "noAnswer": "لا يستجيب",
+    "needsMove": "تعذّر على kinhin تشغيل daemon الخلفية: انقل kinhin إلى مجلد التطبيقات ثم أعد فتحه."
+  },
   "jobs": {
     "succeeded": "تم.",
     "byHand": "\nيمكنك أيضًا تشغيل هذا في الطرفية: {command}",

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import 'client/fake/demo_script.dart';
 import 'client/fake/fake_kinhin_client.dart';
 import 'client/fake/scripted_client.dart';
 import 'client/kinhin_client.dart';
+import 'client/local_daemon.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
 import 'desktop/system_desktop.dart';
@@ -17,10 +20,13 @@ import 'rpc/support_directory.dart';
 import 'state/accounts_controller.dart';
 import 'state/app_log.dart';
 import 'state/app_preferences.dart';
+import 'state/autostart_migration.dart';
 import 'state/benchmarks_controller.dart';
 import 'state/capacity_controller.dart';
 import 'state/config_controller.dart';
 import 'state/containers_controller.dart';
+import 'state/daemon_controller.dart';
+import 'state/daemon_problem.dart';
 import 'state/eta_controller.dart';
 import 'state/failure_record.dart';
 import 'state/fleet_controller.dart';
@@ -104,6 +110,7 @@ class KinhinApp extends StatelessWidget {
   const KinhinApp({
     super.key,
     required this.client,
+    this.local,
     this.desktop = const SystemDesktop(),
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
     this.preferences,
@@ -114,6 +121,9 @@ class KinhinApp extends StatelessWidget {
 
   /// How it reaches the daemon.
   final KinhinClient client;
+
+  /// The daemon on this machine, which the app also looks after. Without it the app only talks to the [client].
+  final LocalDaemon? local;
 
   /// Opens links and chooses files.
   final Desktop desktop;
@@ -146,19 +156,21 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
-      ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => JobsController(local?.jobs ?? client.jobs)),
       ChangeNotifierProvider(create: (_) => ToolchainsController(client.toolchains)),
       ChangeNotifierProvider(create: (_) => IsolationController(client.isolation)),
       ChangeNotifierProvider(create: (_) => EtaController(client.pipelines)),
       Provider(create: (context) => SheetControllers(client.pipelines, context.read<JobsController>())),
       ChangeNotifierProvider(create: (_) => TelemetryController(client.settings)),
       ChangeNotifierProvider(
-        create: (context) => SettingsController(client.settings, context.read(), context.read(), [
+        create: (context) => SettingsController(local?.settings ?? client.settings, context.read(), context.read(), [
           context.read<FleetController>(),
           context.read<HostController>(),
           context.read<ConfigController>(),
-        ], log: log),
+        ], log: log)..startPolling(),
       ),
+      // It brings the daemon up whatever page is open.
+      ChangeNotifierProvider(lazy: false, create: _daemonOf),
       ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem, log: log)),
       // Its checks start with the app, whatever page is open.
       ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater, log: log)),
@@ -190,6 +202,24 @@ class KinhinApp extends StatelessWidget {
       ),
     ),
   );
+
+  DaemonController _daemonOf(BuildContext context) {
+    final local = this.local;
+    final daemon = DaemonController(
+      context.read(),
+      context.read(),
+      prepare: local == null ? null : ({required hasDaemon}) => _prepare(context.read(), local, hasDaemon: hasDaemon),
+      log: log,
+    );
+    if (local != null) unawaited(daemon.launch(installs: local.installs));
+    return daemon;
+  }
+
+  Future<DaemonProblem?> _prepare(AppPreferences preferences, LocalDaemon local, {required bool hasDaemon}) async =>
+      switch (services.oldPreferences) {
+        null => null,
+        final old => moveAutostart(preferences, old.autostart, hasDaemon: hasDaemon, config: local.config, log: log),
+      };
 }
 
 /// Puts [content] under the hosts of the [services] that are there. The window comes first: the others open it.

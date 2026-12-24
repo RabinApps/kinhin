@@ -2,6 +2,8 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../rpc/rpc_failure.dart';
+import '../../schema/settings.dart';
+import '../../state/daemon_problem.dart';
 
 /// Words that several pages use. A page's own words are in a file beside the page.
 extension CommonWords on Translations {
@@ -14,6 +16,23 @@ extension CommonWords on Translations {
     DaemonTooOld() => failures.tooOld,
     ConfigChanged() => failures.configChanged,
     UnreadableAnswer(:final detail) => failures.unreadable(detail: detail),
+    CliMissing() => failures.cliMissing,
+    CliTooOld() => failures.cliTooOld,
+    CliStopped() => failures.stopped,
+  };
+
+  /// Why the app could not bring the daemon up.
+  String daemonProblem(DaemonProblem problem) => switch (problem) {
+    DaemonStillStarting() => daemonStart.stillStarting,
+    DaemonNotStarted(failure: final failure?) => daemonStart.failed(reason: failureReason(failure)),
+    DaemonNotStarted(:final lastError) => daemonStart.failed(reason: lastError ?? daemonStart.noAnswer),
+    AutostartNotWritten(:final reason) => daemonStart.failed(reason: reason.withoutTicks),
+  };
+
+  /// That the daemon is another version than the app.
+  String daemonMismatch(DaemonMismatch mismatch) => switch (mismatch.daemonVersion) {
+    null => settings.daemon.olderBuild(app: mismatch.appVersion),
+    final version => settings.daemon.mismatch(daemon: version, app: mismatch.appVersion),
   };
 
   /// A runtime's name. A runtime that this version does not know keeps the daemon's name for it.

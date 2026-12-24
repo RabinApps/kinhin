@@ -126,4 +126,7 @@ void main() {
 final class _OldPreferences implements OldPreferences {
   @override
   Future<String?> launchMode() async => 'mainWindowOnly';
+
+  @override
+  Future<({bool isOn, bool isMoved})> autostart() async => (isOn: false, isMoved: false);
 }

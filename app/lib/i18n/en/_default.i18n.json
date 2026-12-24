@@ -74,7 +74,17 @@
     "refused": "{message}",
     "unreadable": "its answer could not be read ({detail})",
     "tooOld": "the daemon is older than this app — update it",
-    "configChanged": "config.yaml changed in the meantime. It was read again; check it and try once more"
+    "configChanged": "config.yaml changed in the meantime. It was read again; check it and try once more",
+    "cliMissing": "this build of kinhin has no command line tool in it",
+    "cliTooOld": "the command line tool in this app can't do that yet",
+    "stopped": "it was cancelled"
+  },
+  "daemonStart": {
+    "start": "Start daemon",
+    "stillStarting": "The background daemon is still starting. Reopen kinhin in a minute.",
+    "failed": "kinhin couldn't start its background daemon: {reason}",
+    "noAnswer": "it isn't answering",
+    "needsMove": "kinhin couldn't start its background daemon: move kinhin to your Applications folder, then reopen it."
   },
   "jobs": {
     "running": "Working…",

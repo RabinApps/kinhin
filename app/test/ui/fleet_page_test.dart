@@ -10,6 +10,7 @@ import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
+import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -51,6 +52,9 @@ final class _SlowClient implements KinhinClient {
 
   @override
   PipelinesClient get pipelines => const NotInDaemon();
+
+  @override
+  final SettingsClient settings = FakeKinhinClient(DemoFleet.idle).settings;
 
   @override
   Future<void> pause() async {
@@ -217,7 +221,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(find.textContaining("Fleet not responding — the daemon isn't running"), findsOneWidget);
-    expect(find.textContaining('Run `kinhin daemon` in Terminal'), findsOneWidget);
+    expect(_button('Start daemon'), findsOneWidget);
     expect(find.text('Not responding'), findsOneWidget);
     expect(find.text('vm-a1'), findsOneWidget);
     for (final label in const ['Pause', 'Stop', 'Delete', 'Run next']) {
@@ -300,6 +304,9 @@ final class _SilentClient implements KinhinClient {
   PipelinesClient get pipelines => const NotInDaemon();
 
   @override
+  final SettingsClient settings = FakeKinhinClient(DemoFleet.idle).settings;
+
+  @override
   Future<FleetStatus> status({required bool includeUsage}) => Completer<FleetStatus>().future;
 
   @override
@@ -319,6 +326,9 @@ final class _FixedClient implements KinhinClient {
 
   @override
   PipelinesClient get pipelines => const NotInDaemon();
+
+  @override
+  final SettingsClient settings = FakeKinhinClient(DemoFleet.idle).settings;
 
   _FixedClient(this._status);
 

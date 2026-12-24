@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../desktop/app_window.dart';
 import '../../desktop/notifier.dart';
 import '../../i18n/translations.g.dart';
+import '../../state/daemon_controller.dart';
 import '../../state/fleet_alerts.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
@@ -36,6 +37,7 @@ class AlertsHost extends StatefulWidget {
 class _AlertsHostState extends State<AlertsHost> {
   final FleetAlerts _alerts = FleetAlerts();
   late final FleetController _fleet = context.read<FleetController>();
+  late final DaemonController _daemon = context.read<DaemonController>();
   late final HostController _host = context.read<HostController>();
   late final ShellModel _shell = context.read<ShellModel>();
 
@@ -49,6 +51,8 @@ class _AlertsHostState extends State<AlertsHost> {
     // Until setup is finished there is no fleet to miss.
     if (_host.value?.setupComplete == false) return;
     final FleetController(:failure, :value) = _fleet;
+    // A daemon that is being replaced comes back, or its step ends and says so.
+    if (failure != null && _daemon.isBusy) return;
     for (final alert in _alerts.observe(status: value, failure: failure)) {
       unawaited(widget.notifier.show(_notice(alert)));
     }

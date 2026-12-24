@@ -45,8 +45,7 @@
     "checking": "Comprobando la flota…",
     "autoResume": "La reanudación automática está activada: la flota se libera sola cuando la cola está vacía.",
     "startDaemon": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en Terminal para iniciarlo.",
-    "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior.",
-    "daemonDiffers": "El daemon en segundo plano ejecuta la versión {daemon} y esta app es la {app}."
+    "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior."
   },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",

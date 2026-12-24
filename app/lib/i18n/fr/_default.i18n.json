@@ -44,6 +44,12 @@
   "phases": {
     "failed": "échec"
   },
+  "daemonStart": {
+    "stillStarting": "Le daemon en arrière-plan démarre encore. Rouvrez kinhin dans une minute.",
+    "failed": "kinhin n’a pas pu démarrer son daemon en arrière-plan : {reason}",
+    "noAnswer": "il ne répond pas",
+    "needsMove": "kinhin n’a pas pu démarrer son daemon en arrière-plan : placez kinhin dans le dossier Applications, puis rouvrez-le."
+  },
   "jobs": {
     "succeeded": "Terminé.",
     "byHand": "\nVous pouvez aussi l’exécuter dans le Terminal : {command}",

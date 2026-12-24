@@ -235,12 +235,15 @@ app's macOS beta waits for the Rust daemon.
 
 | State | The app shows |
 |---|---|
-| Looking for the daemon (at most a minute at launch) | Last section with placeholders, "Connecting…" |
+| Looking for the daemon (at most a minute at launch), or installing it | Last section with placeholders, and a calm "Connecting…" or "Installing the daemon…" |
 | Setup mode | The wizard |
 | Connected | The page |
-| No answer | The last data, greyed, with "Fleet not responding", the reason and Restart. Actions are off |
-| Not installed | "The daemon isn't running" with Start daemon |
-| Different version | A banner with Restart daemon; pages without their methods say "Update the daemon" |
+| No answer in time | The last data, greyed, with "Fleet not responding", the reason and Restart daemon. Actions are off |
+| Not running | The same with Start daemon, and why the last try failed |
+| Not running, and the app cannot install it (disk image, no CLI in the build) | The same without a button, and what to do |
+| Different version | A banner on Fleet and Settings with Restart daemon or "Use this app's copy"; pages without their methods say "Update the daemon", with the same button |
+
+These banners are drawn in `connection-banners-states-*.png`, the Settings card in `settings-daemon-states-*.png`. The tray says the same, and its Start brings up the daemon and then the fleet.
 
 A refused connection is retried once before it counts as no answer, because the daemon's listen queue is short. An action is never retried by itself: a timed-out
 stop or delete still completes in the daemon.

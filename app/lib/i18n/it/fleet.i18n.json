@@ -45,8 +45,7 @@
     "checking": "Verifica della flotta…",
     "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.",
     "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
-    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
-    "daemonDiffers": "Il daemon in background esegue la versione {daemon}, questa app è la {app}."
+    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente."
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",
