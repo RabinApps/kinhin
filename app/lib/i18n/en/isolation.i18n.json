@@ -6,15 +6,17 @@
   "unchecked": "The daemon can't say whether sandboxed tasks can run here, so nothing in this list counts as ready.",
   "banner": {
     "ownUserAllowed": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
-    "ownUserAllowedMachine": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs.",
     "ownUserOff": "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",
-    "ownUserOffMachine": "Tested live against hostile jobs. Tasks sandboxed as your own user are off."
+    "linux": "The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust."
   },
   "reach": {
     "title": "What a sandboxed task can still reach",
     "details": "Details",
     "ownUser": "As your own user (`isolation: shared`)",
     "ownUserText": "The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local.",
+    "ownUserTextLinux": "The rest of the system, such as /etc and /opt, where your user can read it. Home folders, /tmp, /run and other disks are hidden, apart from the task's own folder, its tools and what `allow_read:` names.",
+    "kernel": "Kernel",
+    "kernelText": "It shares the machine's kernel, like a Docker task, so a kernel exploit gets out.",
     "xcode": "With the xcode profile, as your own user",
     "xcodeText": "Also your temp folder and launchd: it can read the variables set in launchd and start, disable or remove loaded jobs. kinhin puts back what it can.",
     "sandboxUser": "As a sandbox user (`isolation: strict`)",
@@ -23,6 +25,7 @@
     "networkText": "Only the hosts in `network:`. An allowed host can be asked for other sites it serves, unless the task sets `inspect_tls: true`.",
     "closed": "Closed",
     "closedText": "Shared memory is refused, and a git hook a task plants stays in its run.",
+    "closedTextLinux": "It sees only its own processes, shared memory and network, and cannot open Unix sockets, Docker's included.",
     "guide": "Read the Isolation guide"
   },
   "levels": {
@@ -70,7 +73,6 @@
     "off": "Off",
     "gvisor": "gVisor (runsc) for strict containers",
     "gvisorDetail": "Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface.",
-    "gvisorUnknown": "Checking for a runsc runtime…",
     "gvisorMissing": "Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.",
     "gvisorMissingMachine": "Unavailable: no runsc runtime was found on this machine. Install gVisor to turn this on.",
     "gvisorOff": "runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.",
@@ -118,6 +120,7 @@
     "title": "Sandbox engine",
     "subtitle": "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.",
     "missing": "Sandboxed tasks can't start until everything below is installed.",
+    "notReady": "Sandboxed tasks can't start until everything below is ready.",
     "copyCommand": "Copy command",
     "minimum": "Needs {version} or newer",
     "seatbelt": "Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships."
@@ -127,6 +130,7 @@
     "allow": "Allow tasks sandboxed as you",
     "keys": "`isolation: shared` with `runtime: sandboxed`",
     "text": "Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.",
+    "fixed": "This daemon can't change this setting yet.",
     "failed": "The setting was not changed"
   },
   "users": {
@@ -167,7 +171,8 @@
     "warning": "Host routes run unisolated. A coming release sandboxes them, which would block:",
     "blocksHooks": "installing git hooks, and writing .gitconfig or shell startup files in the job's work directory",
     "blocksKeys": "reading ~/.ssh and the login Keychain, so no code signing with an identity stored there",
-    "blocksKeysMachine": "reading ~/.ssh",
+    "blocksKeysMachine": "reading ~/.ssh and other credentials of the user",
+    "blocksDocker": "using Docker",
     "blocksSimulator": "the iOS Simulator",
     "blocksWrites": "writes outside the job's own directory",
     "blocksNetwork": "network access to hosts that are not on an allow-list",

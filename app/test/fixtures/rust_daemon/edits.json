@@ -142,7 +142,7 @@
         "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nmax_runners: 4\nwarm_pool: 1\n"
       },
       "outcome": "saved",
-      "reloadProblem": "reload failed: the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+      "reloadProblem": "reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
     }
   },
   "refused": {

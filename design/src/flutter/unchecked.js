@@ -193,3 +193,62 @@ function taskCannotRun(w) {
   // After the layout: it finds a page's buttons by their name, and puts them beside the title.
   const c = win.children.find((k) => k.name === "Content"), go = disable(c.children.find((k) => k.name === "Button")); if (w > 350) nToggle(c, go.x - 50, go.y + 4, true); return win;
 }
+
+// ---- A daemon on Linux: its sandbox, jobs on the machine itself, and what doctor finds there ----
+const RIGHTS = "Such a job can read kinhin's tokens, and use Docker if your user can.", LINUX = { os: "Linux" };
+const INSTALL = "sudo apt-get install -y bubblewrap socat ripgrep && sudo npm install -g @anthropic-ai/sandbox-runtime@0.0.83";
+const mono = (k, y, s) => { const f = frame(k, "Code", NP, y, IW, 400, { r: 8, fill: P(K.surf2) }), h = para(f, s, 10, 8, IW - 20, { color: K.tx }) + 8; f.resize(IW, h); return y + h + 8; };
+function hostCard(b, y) {
+  return nCard(b, y, "Host (this machine)", "Tasks and routes that run directly on this machine.", (k, by) => {
+    by = sRow(k, by, "acme/api", { badge: ["Unisolated", "err"] }); by = nNote(k, by, RIGHTS, "warn");
+    by = sBanner(k, by + 4, "warn", "Host routes run unisolated. A coming release sandboxes them, which would block:", null, { w: IW });
+    return notes(k, by, ...["installing git hooks, and writing .gitconfig or shell startup files in the job's work directory", "reading ~/.ssh and other credentials of the user", "using Docker", "writes outside the job's own directory", "network access to hosts that are not on an allow-list"].map((s) => "• " + s)) - 8;
+  });
+}
+function isolationLinux(w, ready) {
+  return page(w, LINUX, () => narrow("Isolation", LINUX, (b, y) => {
+    y = subtitle(b, y, "How jobs and tasks are kept apart from this machine and from each other.");
+    y = sBanner(b, y, "warn", "The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust.", "Details") + 4;
+    y = nCard(b, y, "Sandbox profile", "A task picks one with profile:, and adds hosts with network: and paths with allow_read:.", (k, by) => { segmented(k, ["generic", "node"], 0, NP, by, { iw: 72 }); by += 42; for (const [t, v] of [["Can write", "<run>/work · <run>/home · <run>/tmp"], ["Cannot read", "/home · /root · /media · /mnt · /srv · /tmp · /var/tmp · /run · Other tasks' folders"]]) { by = nLabel(k, by, t) - 2; by = para(k, v, NP, by, IW, { color: K.tx }) + 8; }
+      by = nNote(k, by, "The run’s own folder, its tools and what allow_read: names can still be read."); by = nLabel(k, by, "Network allow-list") - 2; return nNote(k, by, "No network.") - 8; });
+    y = nCard(b, y, "Sandbox engine", "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.", (k, by) => {
+      if (!ready) { by = sBanner(k, by, "warn", "Sandboxed tasks can't start until everything below is installed.", "Copy command", { w: IW }); by = mono(k, by, INSTALL); }
+      for (const [n, v, min] of [["node", "22.24.0", "22.12"], ["ripgrep", "14.1.0"], ["srt", ready && "0.0.83"], ["bubblewrap", ready && "0.9.0"], ["socat", ready && "1.8.0.0"], ...(ready ? [["seccomp", "installed"], ["self-check", "the sandbox holds"]] : [])]) by = sRow(k, by, n, { sub: min && `Needs ${min} or newer`, value: v ? `${v} ✓` : "not installed" });
+      return by - 8; });
+    return hostCard(b, y);
+  }));
+}
+function reachLinux() {
+  return dlg("What a sandboxed task can still reach", null, 440, (f, y, w) => {
+    for (const [t, s] of [["As your own user (isolation: shared)", "The rest of the system, such as /etc and /opt, where your user can read it. Home folders, /tmp, /run and other disks are hidden, apart from the task's own folder, its tools and what allow_read: names."], ["Kernel", "It shares the machine's kernel, like a Docker task, so a kernel exploit gets out."], ["Network", "Only the hosts in network:. An allowed host can be asked for other sites it serves, unless the task sets inspect_tls: true."], ["Closed", "It sees only its own processes, shared memory and network, and cannot open Unix sockets, Docker's included."]]) { y = para(f, t, 20, y, w, { size: 13, weight: 500, color: K.tx }) + 2; y = para(f, s, 20, y, w) + 12; }
+    y = para(f, "Read the Isolation guide", 20, y, w, { size: 13, color: K.accT }); return foot(f, y + 14, w, [["Close", true]]);
+  });
+}
+function hostRoute(w) {
+  return dlg("Add Route", "Send a repository, or one workflow, to a runtime. Use owner/repo or owner/repo@Workflow Name.", w, (f, y, iw) => {
+    field(f, "Repository or workflow pattern", "acme/scripts", 20, y, iw); y += 64; field(f, "Runtime", "Host (this machine)", 20, y, iw, { select: true }); y += 66;
+    check(f, 20, y, false); y = para(f, "Host only: run this repo's code directly on this machine, unisolated. " + RIGHTS, 48, y, iw - 28, { size: 13, color: K.tx }) + 10;
+    y = para(f, "Host routes run this repo's code directly on this machine with your privileges. Tick the box to confirm, or pick another runtime.", 20, y, iw, { color: K.err }) + 12;
+    return foot(f, y, iw, [["Cancel"], ["Add", true]]);
+  });
+}
+function runtimesHost(w) {
+  return page(w, LINUX, () => narrow("Runtimes", LINUX, (b, y) => nCard(b, y, "Host (this machine)", "Runs jobs directly on this machine, no isolation. Used only by routes you add.", (k, by) => notes(k, by, "No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.", [RIGHTS, "warn"]) - 8, { badge: ["unisolated", "err"] })));
+}
+function forgeRefusal(w) { // forge_probe's strictRefusal, in the daemon's words
+  return page(w, LINUX, () => narrow("Accounts", LINUX, (b, y) => nCard(b, y, "Gitea", null, (k, by) => {
+    by = nNote(k, by, "Connected ✓ — 12 repositories visible."); by = nField(k, by, "Server address", "http://10.0.0.8:3000"); by = nField(k, by, "Repository or org", "acme/api", { select: true });
+    by = sRow(k, by, "Isolation level", { pick: FOLLOWS });
+    by = para(k, "Strict starts no runner for this account, so its jobs wait. isolation: strict refuses this: 10.0.0.8 is on this machine or a private network, which a strict runner cannot reach, so it could never register. Set isolation: shared to use it (at the top level for an account with many repositories) (docs/isolation.md)", NP, by, IW, { color: K.warn }) + 8;
+    return para(k, TRUST, NP, by, IW);
+  })));
+}
+function doctorLinux(w, tab) {
+  return page(w, LINUX, () => narrow("Diagnostics", LINUX, (b, y) => {
+    y = subtitle(b, y, "Health, logs, benchmarks and tools in one place."); if (w > 350) { segmented(b, ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation"], tab ? 5 : 0, NP, y, { iw: 92 }); y += 46; }
+    const row = (k, by, [t, s, d, warn]) => { by = sRow(k, by, t, { sub: s, dot: d }); return warn ? para(k, "⚠ " + warn, NP + 28, by - 4, IW - 28, { color: K.warn }) + 10 : by; };
+    const rows = tab ? [["Sandbox engine", "node: 22.24.0 · ripgrep: 14.1.0 · srt: not installed · bubblewrap: not installed · socat: not installed", "err", INSTALL], ["Shared guests", "not checked by this daemon", "off"], ["Unisolated routes and tasks", "route acme/api, report", "err"], ["Shared toolchain cache", "not checked by this daemon", "off"], ["Runner sandbox", "off", "ok"], ["Hostile-job test suite", "not run on this system yet, so its sandbox is unproven (docs/isolation.md)", "err"]]
+      : [["Host", "4 cores · 15 GB RAM · 47 GB free", "ok"], ["Docker (Linux)", "ready — image runner", "ok"], ["Jobs on the machine itself", ["acme/api", "Fix: kinhin setup repair host-agent"], "err", "host routes run repo code directly on this machine with your privileges, unisolated. Such a job runs as the user that runs kinhin: it can read all files of that user, also kinhin's tokens, and use Docker if that user can"], ["Capacity", "2 VMs · 2 job slots — memory", "ok"], ["Isolation & transport", "No runner starts for: gitea", "err", "accounts.gitea: isolation: strict refuses this: 10.0.0.8 is on this machine or a private network, which a strict runner cannot reach, so it could never register. Set isolation: shared to use it"], ["Tasks that can't run", "tidy: the sandbox is not available, so nothing was run: srt: not installed; bubblewrap: not installed; socat: not installed", "err"], [NOT_CHECKED, "This daemon does not check: Unused images, Image disk usage, Installation, Storage, Toolchain cache", "off"]];
+    return nCard(b, y, tab ? "Isolation posture" : "Health", tab ? null : "Checked 5:50 PM · probes run when you open Diagnostics", (k, by) => { for (const r of rows) by = row(k, by, r); return by - 8; });
+  }));
+}

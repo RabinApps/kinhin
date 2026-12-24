@@ -1,6 +1,5 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../schema/sandbox_status.dart';
 import 'private_server.dart';
 
 /// How far a job is kept apart from the machine and from other jobs: `isolation:` in `config.yaml`. From the loosest to
@@ -94,9 +93,17 @@ final class IsolationOverview {
   /// strict runner cannot reach. Each has the host of that server. An account with a route to the host is served there.
   late final Map<String, String> refusedServers = {
     for (final account in _accounts)
-      if (_runnerMode(account) == IsolationMode.strict && !_hasHostRoute('${account.scope?.value ?? ''}'))
-        '${account.name?.value ?? ''}': ?privateHost(account.instance?.value),
+      if (_needsStrict(account)) '${account.name?.value ?? ''}': ?privateHost(account.instance?.value),
   };
+
+  bool _needsStrict(ConfigAccount account) =>
+      _runnerMode(account) == IsolationMode.strict && !_hasHostRoute('${account.scope?.value ?? ''}');
+
+  /// Whether the account called [name] has only strict runners. One that is not in the file would follow the fleet.
+  bool needsStrict(String name) {
+    final account = _accounts.where((account) => '${account.name?.value ?? ''}' == name).firstOrNull;
+    return account == null ? (fleetMode ?? IsolationMode.strict) == IsolationMode.strict : _needsStrict(account);
+  }
 
   /// The accounts of the file that get no runner: the [refusedServers], and those that the daemon named in [said].
   List<AccountIsolation> refusedAccounts(Set<String> said) => [
@@ -251,7 +258,7 @@ enum SandboxUsersState {
 }
 
 /// What the page says about the sandbox users.
-extension SandboxUsersReadiness on SandboxUsers {
+extension SandboxUsersReadiness on IsolationUsers {
   /// Whether strict sandboxed tasks can run.
   SandboxUsersState get state {
     if (!installed && fix != null) return SandboxUsersState.notInstalled;

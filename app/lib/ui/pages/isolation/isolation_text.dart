@@ -31,9 +31,9 @@ extension IsolationText on Translations {
     RunnerSharing.heldWithoutMacVm => isolation.runners.heldWithoutMacVm,
   };
 
-  /// Why gVisor cannot be turned on.
+  /// What there is to know before gVisor is turned on.
   String gvisorReason({required bool? installed, required bool onMac}) => switch (installed) {
-    null => isolation.jobs.gvisorUnknown,
+    null => isolation.jobs.gvisorNotChecked.withoutTicks,
     false => onMac ? isolation.jobs.gvisorMissing : isolation.jobs.gvisorMissingMachine,
     true => isolation.jobs.gvisorOff.withoutTicks,
   };
@@ -41,7 +41,13 @@ extension IsolationText on Translations {
   /// What the coming sandbox would stop a job on the host from doing.
   List<String> hostSandboxBlocks({required bool onMac}) => [
     isolation.host.blocksHooks,
-    if (onMac) ...[isolation.host.blocksKeys, isolation.host.blocksSimulator] else isolation.host.blocksKeysMachine,
+    if (onMac) ...[
+      isolation.host.blocksKeys,
+      isolation.host.blocksSimulator,
+    ] else ...[
+      isolation.host.blocksKeysMachine,
+      isolation.host.blocksDocker,
+    ],
     isolation.host.blocksWrites,
     isolation.host.blocksNetwork,
   ];

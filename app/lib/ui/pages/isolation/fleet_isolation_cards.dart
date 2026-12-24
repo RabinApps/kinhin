@@ -34,7 +34,6 @@ class JobsCard extends StatelessWidget {
     required this.widthClass,
     required this.onMac,
     required this.gvisorInstalled,
-    this.isUnchecked = false,
   });
 
   /// The settings.
@@ -48,9 +47,6 @@ class JobsCard extends StatelessWidget {
 
   /// Whether gVisor is there; null when that was not checked.
   final bool? gvisorInstalled;
-
-  /// Whether nobody can say more, so that a null [gvisorInstalled] stays one.
-  final bool isUnchecked;
 
   @override
   Widget build(BuildContext context) {
@@ -91,10 +87,8 @@ class JobsCard extends StatelessWidget {
           // The app cannot change it: only the file says so.
           trailing: AppSwitch(label: t.gvisor, value: overview.gvisor, onChanged: null),
         ),
-        if (isUnchecked && gvisorInstalled == null)
-          Note(t.gvisorNotChecked.withoutTicks, color: colors.warn)
         // Found and turned on: there is nothing to say.
-        else if (!overview.gvisor || gvisorInstalled != true)
+        if (!overview.gvisor || gvisorInstalled != true)
           Note(
             context.t.gvisorReason(installed: gvisorInstalled, onMac: onMac),
             color: colors.warn,

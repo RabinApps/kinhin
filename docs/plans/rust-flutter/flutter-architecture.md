@@ -271,15 +271,18 @@ session, on macOS or on Windows, or with the Swift CLI.
    containers of a real fleet.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
-   job runs, and replace the forge's address.
+   job runs, and replace the forge's address with `--replace=<address>=https://git.example.com`.
    With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
    with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`).
    With `--task-save`, on a daemon with `quietFleet` and `maskedTask` of `test/support/task_examples.dart` and without `KINHIN_TOKEN_STORE`, it adds and changes tasks (`task_save.json`).
    With `--tasks`, on a daemon with the tasks of `test/support/task_examples.dart` and with `telemetry:` on, it runs them (`tasks.json`); that one needs Docker with `debian:12-slim`. Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live` and `tasks`:
-   the recordings are of a machine whose Docker is stopped. `live` is older than `setup_status`.
+   the recordings are of a machine whose Docker is stopped. Run the daemon and the tool as the same ordinary user, because the task sandbox refuses root; for the tool that takes `dart compile exe`.
+   `no_config` and `no_token` have no `KINHIN_TOKEN_GITEA`. `strict` has `isolation: strict`, a server at a private address and a task with `runtime: sandboxed`; `host_route` has a route with
+   `runtime: host` and `consent: true`, and no `isolation:`. `sandbox_ready` is `ready` with a task that has `runtime: sandboxed`, on a machine with bubblewrap, socat and srt. The sandbox hides `/tmp`, so these
+   programs must not be there.
 
 `KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
-with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the estimates, the telemetry, and, on Linux, `doctor` and `reset`
+with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the sandbox, host routes for each kind of forge, the estimates, the telemetry, and, on Linux, `doctor` and `reset`
 of the CLI without a daemon. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
 
 `KINHIN_RS=<path of kinhin-rs> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
@@ -314,8 +317,12 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
     itself it uses its own sentence, else the daemon's. Settings that this engine lacks (`unsupported` in `config_validate`) are named in that reason, so no page asks for the list.
   - A daemon without the settings in `config_get` keeps the pages read-only, and "Edit YAML…" opens the file in the user's own editor. For a file that does not load, the
     capabilities in `ping` decide.
-- **Isolation:** the page needs two answers. The settings (levels, accounts, runners per VM, host routes) come from `config.yaml` and work with the Rust daemon. The sandbox comes from `isolation_status`, which
-  it does not have, so that part says "Not checked". The [list of what is missing](parity.md#4-isolation-and-sandboxes) has the fields.
+- **Isolation:** the page needs two answers. The settings (levels, accounts, runners per VM, host routes) come from `config.yaml` and work with the Rust daemon. The sandbox comes from
+  `isolation_status`. `RpcIsolationClient` asks `ping` first; a daemon that does not name the method gets "Not checked".
+  - `SandboxStatus` is a view of the generated `IsolationStatusReply`. All its parts can be null, which shows as "Not checked" and never as ready. When the schema makes `engine`, `profiles` or `ownUserAllowed`
+    optional, or gives a reason code for each refused account, only that view has to change.
+  - The switch for tasks as the own user needs `allow_own_user_sandbox` in `ping`. No daemon has that yet.
+  - `forge_probe` says in `strictRefusal` why `strict` would refuse the account. `AccountForm` keeps it for the server that was asked about, and `RefusedAccounts` shows it.
   - `IsolationOverview` finds the accounts that strict cannot serve from the file; `accountsRefusedByFleet` reads them from the alert `isolation`. `private_server_test.dart` runs the daemon's own table of addresses.
   - `safety_words_test.dart` compares warnings and consents with the Swift app's texts. A new one belongs in its list.
 - **Tasks:** the list, an open task with its log, run, cancel and the switch use the real daemon, and so do the tray and the notifications. `schema/tasks.dart` only adds to the generated types.
@@ -346,8 +353,8 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Installs and image builds** wait for `job_*`. Until then the wizard and Runtimes give the command to run in a terminal, or the guide of the tool, and see by themselves when it is done. The setup can be finished
   without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
-  document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, every level of isolation, a host route with consent, and what it refuses), also with
+  document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them. What the answer has (`sandbox`, `security`, `hostRuntime`, `blockedTasks`) comes from the generated types.
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, every level of isolation, a host route with consent, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.

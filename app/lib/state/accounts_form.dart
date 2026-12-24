@@ -51,6 +51,11 @@ final class AccountsForm extends ChangeNotifier {
   /// Whether the card of [forge] is shown.
   bool isPicked(ForgeId forge) => _cards.containsKey(forge);
 
+  /// Why `strict` would start no runner for each account, in the daemon's words, by name. Only for those it told about.
+  Map<String, String> get strictRefusals => {
+    for (final account in [...cards, ..._others]) account.name: ?account.strictRefusal,
+  };
+
   /// Whether an account has a token and something to serve.
   bool get isConnected => cards.any((card) => card.isConnected) || others.any((account) => account.hasToken);
 
@@ -203,9 +208,17 @@ final class AccountForm {
   AccountStatus? _last;
   (String, String)? _seen;
   bool _listed = false;
+  ({String server, String? why})? _strict;
 
   /// What its token sees, for the picker.
   List<String> repositories = const [];
+
+  /// Why `strict` would start no runner for it, in the daemon's words. Null when it would, or when the daemon was not
+  /// asked about the server that is typed now.
+  String? get strictRefusal => switch (_strict) {
+    (:final server, :final why) when server == _server.trim() => why,
+    _ => null,
+  };
 
   /// Whether it is its forge's own account, with a card.
   bool get isMain => name == forge.raw;
@@ -269,6 +282,13 @@ final class AccountForm {
     );
   }
 
+  Future<ForgeProbeReply> _ask([String? token]) async {
+    final (_, server) = _typed;
+    final answer = await _form._accounts.probe(_question(token));
+    _strict = (server: server, why: answer.strictRefusal);
+    return answer;
+  }
+
   (String scope, String server) get _typed => (_scope.trim(), _server.trim());
 
   /// Checks the pasted token with the forge, stores it when it works, and saves the scope and server that were typed
@@ -283,7 +303,7 @@ final class AccountForm {
     _checking = true;
     _say(const CheckingToken());
     try {
-      final answer = await _form._accounts.probe(_question(token));
+      final answer = await _ask(token);
       final check = answer.check;
       if (answer.problem case final problem?) return _say(TokenRefused(problem));
       final works = answer.repositories != null;
@@ -315,7 +335,7 @@ final class AccountForm {
     if (await _save() == null || forge != ForgeId.github) return;
     try {
       // GitHub can say whether the stored token manages the runners of the new scope.
-      final ForgeProbeCheck? check = (await _form._accounts.probe(_question())).check;
+      final ForgeProbeCheck? check = (await _ask()).check;
       if (check != null) _say(TokenChecked(check));
     } on RpcFailure {
       // The scope is saved, and that is what the line says.
@@ -360,7 +380,7 @@ final class AccountForm {
 
   Future<void> _list() async {
     try {
-      final seen = (await _form._accounts.probe(_question())).repositories ?? const [];
+      final seen = (await _ask()).repositories ?? const [];
       _form._set(() => repositories = seen);
     } on RpcFailure {
       // The picker stays empty; the user can type.

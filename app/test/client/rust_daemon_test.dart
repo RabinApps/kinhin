@@ -19,6 +19,11 @@ void main() {
       'config_get': ConfigReply.fromJson,
       'config_validate': ConfigValidation.fromJson,
       'doctor': DoctorReply.fromJson,
+      'setup_status': SetupStatusReply.fromJson,
+      'runtimes_status': RuntimesStatusReply.fromJson,
+      'credential_status': CredentialStatusReply.fromJson,
+      'isolation_status': IsolationStatusReply.fromJson,
+      'telemetry_status': TelemetryStatus.fromJson,
     };
     const needsFleet = {'eta_status': EtaStatus.fromJson, 'healing_status': HealingSnapshot.fromJson};
     void check(Object Function(Object?) read, RecordedDaemon daemon, String answer) {
@@ -36,12 +41,6 @@ void main() {
     check(PipelineDetail.fromJson, RecordedDaemon('live'), 'pipeline_detail');
     for (final moment in ['waiting', 'running', 'done']) {
       check(HealingSnapshot.fromJson, RecordedDaemon('healing'), moment);
-    }
-    // `live` was recorded before the daemon had them.
-    for (final name in recordings.where((name) => name != 'live')) {
-      check(SetupStatusReply.fromJson, RecordedDaemon(name), 'setup_status');
-      check(RuntimesStatusReply.fromJson, RecordedDaemon(name), 'runtimes_status');
-      check(CredentialStatusReply.fromJson, RecordedDaemon(name), 'credential_status');
     }
     check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'not_answering');
     check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'wrong_address');
@@ -89,6 +88,9 @@ void main() {
       'unsupported': (true, 'unsupported'),
       'not_in_use': (true, null),
       'live': (true, null),
+      'strict': (true, null),
+      'sandbox_ready': (true, null),
+      'host_route': (true, null),
     });
     final info = await RpcKinhinClient(RecordedDaemon('ready')).host.info();
     expect(info.system, HostSystem.linux);
@@ -126,7 +128,7 @@ void main() {
     final daemon = RecordedDaemon('tasks');
     final capabilities = PingReply.fromJson(daemon.payload('ping')).capabilities!;
     expect(capabilities, containsAll(daemon.answers.keys.where((key) => RpcMethod.known.any((it) => it.raw == key))));
-    expect(capabilities.where((method) => method.startsWith('task_')), hasLength(6));
+    expect(capabilities.where((method) => method.startsWith('task_')), hasLength(8));
   });
 
   test('telemetry says where each signal goes, and what failed', () async {
@@ -169,7 +171,7 @@ void main() {
 
   test('a method that was not ported means that the daemon is too old', () {
     final client = RpcKinhinClient(RecordedDaemon('ready'));
-    expect(client.settings.telemetry(), throwsA(isA<DaemonTooOld>()));
+    expect(client.toolchains.overview(), throwsA(isA<DaemonTooOld>()));
     expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
   });
 

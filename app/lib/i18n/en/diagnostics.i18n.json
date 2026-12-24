@@ -46,6 +46,10 @@
     "diskPressure": "Disk pressure",
     "diskPressureDetail": "{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns",
     "isolation": "Isolation & transport",
+    "isolationFine": "Nothing found that weakens it",
+    "isolationRefused": "No runner starts for: {names}",
+    "blockedTasks": "Tasks that can't run",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "Softnet is required but not installed — {fix}. Runner VMs will not boot.",
     "softnetOn": "Softnet on — runner VMs are isolated from each other and the LAN",
     "softnetStrict": "Softnet on for strict VMs only — other runner VMs share one network",
@@ -100,7 +104,8 @@
     "runnerSandboxOn": "on — each runner of a non-strict Linux guest is sandboxed",
     "off": "off",
     "hostileSuite": "Hostile-job test suite",
-    "hostileSuiteDetail": "run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)"
+    "hostileSuiteDetail": "run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)",
+    "hostileSuiteNotRun": "not run on this system yet, so its sandbox is unproven (docs/isolation.md)"
   },
   "healing": {
     "title": "Healing",

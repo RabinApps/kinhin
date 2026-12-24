@@ -6,6 +6,7 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tokens
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tasks
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-save
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --replace=http://10.0.0.5:3000=https://git.example.com
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
 // so give it one in a folder of its own. With `--healing` it approves the first fix that waits, so the fleet has to have
@@ -13,7 +14,7 @@
 // removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. With `--tasks` it runs
 // the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. With `--task-save` it
 // adds and changes tasks, so give it a daemon with `maskedTask` of the same file and without KINHIN_TOKEN_STORE. The name, the chip
-// and the folders of the machine are replaced, and so is the time. See "Test against a real daemon" in
+// and the folders of the machine are replaced, and so is the time; `--replace=<text>=<other>` replaces more. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
 import 'dart:io';
@@ -34,6 +35,7 @@ const _methods = [
   RpcMethod.setupStatus,
   RpcMethod.runtimesStatus,
   RpcMethod.credentialStatus,
+  RpcMethod.isolationStatus,
 ];
 
 Future<void> main(List<String> arguments) async {
@@ -48,14 +50,33 @@ Future<void> main(List<String> arguments) async {
       ? await _tasks(socket)
       : flags.contains('--task-save')
       ? await _taskSave(socket)
-      : {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
+      : await _all(socket);
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
     host['chip'] = 'Example CPU';
   }
   if (answers['status'] case {'payload': final Map<String, Object?> status}) status['updatedAt'] = 788000000.5;
   final text = const JsonEncoder.withIndent('  ').convert(answers);
-  await File(fixture).writeAsString('${text.replaceAll(File(socket).parent.path, '/home/me/.local/share/kinhin')}\n');
+  final replacements = {
+    File(socket).parent.path: '/home/me/.local/share/kinhin',
+    for (final flag in flags)
+      if (flag.split('=') case ['--replace', final from, final to]) from: to,
+  };
+  await File(fixture)
+      .writeAsString('${replacements.entries.fold(text, (text, it) => text.replaceAll(it.key, it.value))}\n');
+}
+
+/// The answers to everything that only asks.
+Future<Map<String, Object?>> _all(String socket) async {
+  Future<FleetStatus> status() async => FleetStatus.fromJson((await _ask(socket, RpcMethod.status))['payload']);
+  if ((await status()).records.isNotEmpty) {
+    // The load of the processor is that since an earlier look, and a look is used for two seconds.
+    for (var looks = 0; looks < 2; looks++) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await status();
+    }
+  }
+  return {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
 }
 
 /// The pipeline of the first instance with a job, if there is one.

@@ -14,6 +14,8 @@ DoctorReply _reply({
   DoctorReplyDocker? docker,
   DoctorReplyDockerAvailability availability = _docker,
   List<String> notChecked = const [],
+  DoctorReplySecurity? security,
+  DoctorReplyHostRuntime? hostRuntime,
 }) => DoctorReply(
   auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
   blockedTasks: const [],
@@ -23,7 +25,30 @@ DoctorReply _reply({
   host: const DoctorReplyHost(arm64: false, freeDiskGb: 100, logicalCores: 8, memoryGb: 16),
   notChecked: notChecked,
   ready: true,
+  security: security,
+  hostRuntime: hostRuntime,
 );
+
+DoctorReplySecurity _security({
+  bool ok = true,
+  bool runnerSandbox = false,
+  List<String> refused = const [],
+  List<String> warnings = const [],
+}) => DoctorReplySecurity(
+  insecureHttpAccounts: const [],
+  isolation: DoctorReplySecurityIsolation(
+    overrides: const {},
+    runnerSandbox: runnerSandbox,
+    unisolated: const [],
+    untrustedDefault: 'strict',
+  ),
+  ok: ok,
+  refusedAccounts: refused,
+  warnings: warnings,
+);
+
+/// What the daemon on Linux found, recorded as [name].
+DoctorReport _recorded(String name) => DoctorReport(DoctorReply.fromJson(RecordedDaemon(name).payload('doctor')));
 
 const _cache = ToolchainCacheCheck(usable: true, bytes: 0);
 
@@ -149,16 +174,13 @@ void main() {
   test('tells how the VMs are kept apart, on both panes', () {
     (String, String) softnet({bool enabled = false, bool required = false, bool installed = true}) {
       final report = DoctorReport(
-        _reply(),
+        _reply(security: _security(ok: false, warnings: ['one', 'two'])),
         toolchainCache: _cache,
-        security: SecurityCheck(
-          ok: false,
+        network: NetworkCheck(
           softnetEnabled: enabled,
           softnetRequired: required,
           softnetInstalled: installed,
           sharedCacheWritable: true,
-          runnerSandbox: true,
-          warnings: const ['one', 'two'],
           fix: installed ? null : 'brew install softnet',
         ),
       );
@@ -193,14 +215,12 @@ void main() {
     final open = t.isolationChecks(
       onMac: true,
       DoctorReport(
-        _reply(),
-        security: const SecurityCheck(
-          ok: true,
+        _reply(security: _security(runnerSandbox: true)),
+        network: const NetworkCheck(
           softnetEnabled: true,
           softnetRequired: false,
           softnetInstalled: true,
           sharedCacheWritable: true,
-          runnerSandbox: true,
         ),
       ),
     );
@@ -243,6 +263,65 @@ void main() {
         'Sandbox users, Storage, Base image (macOS VMs)',
       ),
     );
+  });
+
+  group('on Linux', () {
+    test('says why jobs on the machine itself do not run yet, and what they can read', () {
+      final rows = health(_recorded('host_route'), onMac: false);
+      expect(
+        _row(rows, 'Jobs on the machine itself'),
+        allOf(
+          startsWith('bad | acme/api / Fix: kinhin setup repair host-agent | host routes run repo code directly on'),
+          contains("it can read all files of that user, also kinhin's tokens, and use Docker if that user can"),
+        ),
+      );
+      expect(_row(rows, 'Isolation & transport'), 'ok | Nothing found that weakens it');
+      expect(_row(rows, 'Not checked'), isNot(contains('Jobs on the machine itself')));
+    });
+
+    test('jobs on the machine itself can also be fine, or refused for a reason', () {
+      String host({required bool ok, required String state, String? fix}) => _row(
+        health(
+          DoctorReport(
+            _reply(
+              hostRuntime: DoctorReplyHostRuntime(ok: ok, routes: ['a/b', 'a/c'], state: state, warning: 'w', fix: fix),
+            ),
+          ),
+        ),
+        'Jobs on the machine itself',
+      );
+      expect(host(ok: true, state: 'ready'), 'ok | a/b, a/c | w');
+      expect(host(ok: false, state: 'broken', fix: 'strict refuses it'), 'bad | a/b, a/c / strict refuses it | w');
+    });
+
+    test('names the accounts that get no runner and the tasks that cannot run', () {
+      final rows = health(_recorded('strict'), onMac: false);
+      expect(
+        _row(rows, 'Isolation & transport'),
+        startsWith('bad | No runner starts for: gitea | accounts.gitea: isolation: strict refuses this: 192.168.1.5'),
+      );
+      expect(_row(rows, "Tasks that can't run"), startsWith('bad | tidy: the sandbox is not available'));
+      expect(health(_recorded('ready'), onMac: false).map((row) => row.title), isNot(contains("Tasks that can't run")));
+      expect(_row(health(_recorded('live'), onMac: false), 'Isolation & transport'), startsWith('ok |  | account '));
+    });
+
+    test('the isolation pane never calls the sandbox proven, or a gap in the answer fine', () {
+      final rows = t.isolationChecks(_recorded('host_route'), onMac: false, unisolatedTasks: ['report']);
+      expect(rows.map((row) => row.title), isNot(contains('Softnet')));
+      expect(
+        _row(rows, 'Sandbox engine'),
+        allOf(startsWith('bad | node: 22.24.0'), contains('srt: not installed'), contains(' | sudo apt-get install')),
+      );
+      expect(_row(rows, 'Unisolated routes and tasks'), 'bad | route acme/api, report');
+      for (final title in ['Shared guests', 'Shared toolchain cache']) {
+        expect(_row(rows, title), 'unknown | not checked by this daemon');
+      }
+      expect(_row(rows, 'Runner sandbox'), 'ok | off');
+      expect(
+        _row(rows, 'Hostile-job test suite'),
+        'bad | not run on this system yet, so its sandbox is unproven (docs/isolation.md)',
+      );
+    });
   });
 
   test('says where a folder is and what is wrong with it', () {

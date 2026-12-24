@@ -117,7 +117,7 @@ Rust refuses both by name, in `fleet/settings/unsupported.rs`.
 
 | Part | Swift | Rust and Flutter | On | Mac |
 |---|---|---|---|---|
-| Isolation page | `kinhin-app/UI/SwiftUI/Isolation` | `app/`: made, with a fake client only | all | no |
+| Isolation page | `kinhin-app/UI/SwiftUI/Isolation` | `app/`: made, with `isolation_status` | all | try |
 | `isolation_status` in RPC | In the app itself | Made, `daemon/service/isolation.rs` | all | no |
 | Own-user consent in RPC | In the app itself | By name | M | consent |
 | `kinhin sandbox status` | M only, about the users | On all, about the task sandbox | all | no |

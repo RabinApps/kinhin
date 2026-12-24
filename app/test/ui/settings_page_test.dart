@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
+import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
@@ -516,9 +517,8 @@ void main() {
     });
 
     testWidgets('may need a repair', (tester) async {
-      client.settings.sandboxUsers = const SandboxUsers(
-        SandboxUsersState.needsAttention,
-        installed: true,
+      client.isolation.users = sandboxUsers(
+        ok: false,
         problems: ['node cannot be run'],
         fix: 'sudo kinhin sandbox setup',
       );
@@ -529,7 +529,7 @@ void main() {
     });
 
     testWidgets('that nobody can look at are not called fine', (tester) async {
-      client.settings.sandboxUsers = null;
+      client.isolation.isUnknown = true;
       await open(tester);
       expect(find.text('Not checked'), findsOneWidget);
       expect(find.textContaining('so they may still be on this Mac'), findsOneWidget);
@@ -688,12 +688,7 @@ void main() {
   FakeKinhinClient full() => FakeKinhinClient(DemoFleet.running)
     ..settings.mismatch = const DaemonMismatch(daemonVersion: '1', appVersion: '2', fix: MismatchFix.restart)
     ..settings.commandLine = const CommandLineTool(CommandLineState.notInstalled, path: '/usr/local/bin')
-    ..settings.sandboxUsers = const SandboxUsers(
-      SandboxUsersState.needsAttention,
-      installed: true,
-      problems: ['node cannot be run'],
-      fix: 'sudo kinhin sandbox setup',
-    );
+    ..isolation.users = sandboxUsers(ok: false, problems: ['node cannot be run'], fix: 'sudo kinhin sandbox setup');
   Future<void> tapNth(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
