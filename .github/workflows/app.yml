@@ -92,7 +92,7 @@ jobs:
             'set "CI=true"'
             "cd /d `"$env:GITHUB_WORKSPACE`""
             "`"$env:ProgramFiles\Git\bin\bash.exe`" scripts/app-check.sh --build > `"$log`" 2>&1 < nul"
-            "echo %errorlevel%> `"$end`""
+            "> `"$end`" echo %errorlevel%"
           ) | Set-Content -Encoding ascii $script
           New-Item -ItemType File $log | Out-Null
           $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd.exe /c `"$script`"" }
