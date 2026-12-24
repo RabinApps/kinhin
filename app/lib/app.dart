@@ -7,12 +7,15 @@ import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
 import 'desktop/system_desktop.dart';
 import 'i18n/translations.g.dart';
+import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/config_controller.dart';
+import 'state/eta_controller.dart';
 import 'state/fleet_controller.dart';
 import 'state/host_controller.dart';
 import 'state/jobs_controller.dart';
+import 'state/sheet_controllers.dart';
 import 'state/shell_model.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
@@ -35,7 +38,12 @@ KinhinClient chooseClient({
 /// The app. This is the only place that creates the state objects and hands them to the widgets.
 class KinhinApp extends StatelessWidget {
   /// Creates the app on [client].
-  const KinhinApp({super.key, required this.client, this.desktop = const SystemDesktop()});
+  const KinhinApp({
+    super.key,
+    required this.client,
+    this.desktop = const SystemDesktop(),
+    this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
+  });
 
   /// How it reaches the daemon.
   final KinhinClient client;
@@ -43,16 +51,22 @@ class KinhinApp extends StatelessWidget {
   /// Opens links and chooses files.
   final Desktop desktop;
 
+  /// The app's version, which the release build passes in as `--dart-define=KINHIN_VERSION=…`.
+  final AppVersion version;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: desktop),
+      Provider.value(value: version),
       ChangeNotifierProvider(create: (_) => ShellModel()),
       ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
       ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => EtaController(client.pipelines)),
+      Provider(create: (context) => SheetControllers(client.pipelines, context.read<JobsController>())),
     ],
     child: TranslationProvider(
       child: Builder(
