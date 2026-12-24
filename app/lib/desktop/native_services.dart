@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'keep_awake.dart';
+import 'native_login_item.dart';
 import 'native_notifier.dart';
 import 'native_tray.dart';
 import 'native_window.dart';
@@ -9,8 +10,13 @@ import 'system_services.dart';
 import 'windows_keep_awake.dart';
 
 /// What the app uses of the system it runs on.
-SystemServices nativeServices() =>
-    SystemServices(window: NativeWindow(), tray: NativeTray(), notifier: NativeNotifier(), keepAwake: _keepAwake());
+SystemServices nativeServices() => SystemServices(
+  window: NativeWindow(),
+  tray: NativeTray(),
+  notifier: NativeNotifier(),
+  keepAwake: _keepAwake(),
+  loginItem: nativeLoginItem(),
+);
 
 KeepAwake _keepAwake() {
   if (Platform.isWindows) return WindowsKeepAwake();

@@ -2222,7 +2222,26 @@ class _Translations$settings$launch$de extends Translations$settings$launch$en {
   @override
   String get title => 'Start';
   @override
+  String get show => 'Beim Start anzeigen';
+  @override
+  String get shows => 'Was kinhin beim Start zeigt';
+  @override
+  late final _Translations$settings$launch$modes$de modes = _Translations$settings$launch$modes$de._(_root);
+  @override
+  late final _Translations$settings$launch$effects$de effects = _Translations$settings$launch$effects$de._(_root);
+  @override
+  String get noMenuBar =>
+      'Dieser Desktop zeigt keine Menüleistensymbole. Unter GNOME ergänzt sie die Erweiterung AppIndicator.';
+  @override
+  String get atLogin => 'kinhin bei der Anmeldung starten';
+  @override
+  String get notInstalled => 'Gilt für die installierte kinhin.app.';
+  @override
   String get startFleet => 'Flotte bei der Anmeldung starten';
+  @override
+  late final _Translations$settings$launch$loginFailed$de loginFailed = _Translations$settings$launch$loginFailed$de._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3619,6 +3638,56 @@ class _Translations$runtimesPage$addRoute$problem$de extends Translations$runtim
   @override
   String get consentMac =>
       'Host-Routen führen den Code dieses Repos direkt auf deinem Mac mit deinen Rechten aus. Setze das Häkchen zur Bestätigung oder wähle eine andere Runtime.';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$de extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Fenster + Menüleiste';
+  @override
+  String get windowOnly => 'Nur Fenster';
+  @override
+  String get menuBarOnly => 'Nur Menüleiste';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$de extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Öffnet ein Flottenfenster und behält das ○ in der Menüleiste.';
+  @override
+  String get windowOnly => 'Eine normale App – kein Menüleistensymbol; das Schließen des Fensters beendet kinhin.';
+  @override
+  String get menuBarOnly => 'Die klassische Tray-App – öffne das Fenster jederzeit über das Menü.';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$de extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Beim Anmelden öffnen';
+  @override
+  String get needsApproval =>
+      'kinhin braucht deine Genehmigung, um bei der Anmeldung zu öffnen. Genehmige es in Systemeinstellungen → Allgemein → Anmeldeobjekte.';
+  @override
+  String notAdded({required Object reason}) =>
+      'kinhin konnte nicht zu deinen Anmeldeobjekten hinzugefügt werden: ${reason}';
+  @override
+  String notRemoved({required Object reason}) =>
+      'kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: ${reason}';
 }
 
 // Path: settings.reset.scopes

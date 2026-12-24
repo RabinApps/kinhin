@@ -8,6 +8,7 @@ import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
 import '../../rpc/rpc_failure.dart';
+import '../../state/app_preferences.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import '../../state/shell_model.dart';
@@ -17,7 +18,7 @@ import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
 import 'tray_menu.dart';
 
-/// Keeps the menu bar or tray in step with the fleet, for as long as the app runs.
+/// Keeps the menu bar or tray in step with the fleet, for as long as the app runs and the user wants an item there.
 ///
 /// A hidden window draws no frames, so this listens to the controllers itself instead of being rebuilt by them.
 class TrayHost extends StatefulWidget {
@@ -44,7 +45,8 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   late final FleetController _fleet = context.read<FleetController>();
   late final HostController _host = context.read<HostController>();
   late final TasksController _tasks = context.read<TasksController>();
-  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks]);
+  late final AppPreferences _preferences = context.read<AppPreferences>();
+  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks, _preferences]);
   late final Timer _taskTimer;
   late Translations _words;
   TrayMenu? _shown;
@@ -67,6 +69,11 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   void _update() {
+    if (_preferences.launchMode == LaunchMode.windowOnly) {
+      if (_shown != null) widget.tray.remove();
+      _shown = null;
+      return;
+    }
     final menu = trayMenu(
       _words,
       fleet: _fleet,

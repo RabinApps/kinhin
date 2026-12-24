@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "起動",
-    "startFleet": "ログイン時にフリートを開始"
+    "show": "起動時に表示",
+    "shows": "kinhin が起動時に表示する内容",
+    "modes": {
+      "windowAndMenuBar": "ウインドウ + メニューバー",
+      "windowOnly": "ウインドウのみ",
+      "menuBarOnly": "メニューバーのみ"
+    },
+    "effects": {
+      "windowAndMenuBar": "フリートのウインドウを開き、メニューバーに ○ を残します。",
+      "windowOnly": "通常のアプリです。メニューバー項目はなく、ウインドウを閉じると kinhin が終了します。",
+      "menuBarOnly": "従来のトレイアプリ — メニューからいつでもウインドウを開けます。"
+    },
+    "noMenuBar": "このデスクトップにはメニューバー項目が表示されません。GNOME では AppIndicator 拡張機能で表示できます。",
+    "atLogin": "ログイン時に kinhin を起動",
+    "notInstalled": "インストール済みの kinhin.app に適用されます。",
+    "startFleet": "ログイン時にフリートを開始",
+    "loginFailed": {
+      "title": "ログイン時に起動",
+      "needsApproval": "kinhin がログイン時に開くには、承認が必要です。システム設定 → 一般 → ログイン項目 で承認してください。",
+      "notAdded": "kinhin をログイン項目に追加できませんでした: {reason}",
+      "notRemoved": "kinhin をログイン項目から削除できませんでした: {reason}"
+    }
   },
   "commandLine": {
     "title": "コマンドラインツール",

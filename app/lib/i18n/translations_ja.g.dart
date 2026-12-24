@@ -2169,7 +2169,25 @@ class _Translations$settings$launch$ja extends Translations$settings$launch$en {
   @override
   String get title => '起動';
   @override
+  String get show => '起動時に表示';
+  @override
+  String get shows => 'kinhin が起動時に表示する内容';
+  @override
+  late final _Translations$settings$launch$modes$ja modes = _Translations$settings$launch$modes$ja._(_root);
+  @override
+  late final _Translations$settings$launch$effects$ja effects = _Translations$settings$launch$effects$ja._(_root);
+  @override
+  String get noMenuBar => 'このデスクトップにはメニューバー項目が表示されません。GNOME では AppIndicator 拡張機能で表示できます。';
+  @override
+  String get atLogin => 'ログイン時に kinhin を起動';
+  @override
+  String get notInstalled => 'インストール済みの kinhin.app に適用されます。';
+  @override
   String get startFleet => 'ログイン時にフリートを開始';
+  @override
+  late final _Translations$settings$launch$loginFailed$ja loginFailed = _Translations$settings$launch$loginFailed$ja._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3518,6 +3536,53 @@ class _Translations$runtimesPage$addRoute$problem$ja extends Translations$runtim
   String exists({required Object pattern}) => '「${pattern}」のルートはすでに存在します。';
   @override
   String get consentMac => 'ホストルートは、このリポジトリのコードをあなたの権限で Mac 上で直接実行します。確認するにはチェックを入れるか、別のランタイムを選択してください。';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$ja extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'ウインドウ + メニューバー';
+  @override
+  String get windowOnly => 'ウインドウのみ';
+  @override
+  String get menuBarOnly => 'メニューバーのみ';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$ja extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'フリートのウインドウを開き、メニューバーに ○ を残します。';
+  @override
+  String get windowOnly => '通常のアプリです。メニューバー項目はなく、ウインドウを閉じると kinhin が終了します。';
+  @override
+  String get menuBarOnly => '従来のトレイアプリ — メニューからいつでもウインドウを開けます。';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$ja extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ログイン時に起動';
+  @override
+  String get needsApproval => 'kinhin がログイン時に開くには、承認が必要です。システム設定 → 一般 → ログイン項目 で承認してください。';
+  @override
+  String notAdded({required Object reason}) => 'kinhin をログイン項目に追加できませんでした: ${reason}';
+  @override
+  String notRemoved({required Object reason}) => 'kinhin をログイン項目から削除できませんでした: ${reason}';
 }
 
 // Path: settings.reset.scopes

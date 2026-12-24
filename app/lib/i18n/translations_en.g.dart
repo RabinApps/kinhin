@@ -3746,8 +3746,29 @@ class Translations$settings$launch$en {
   /// en: 'Launch'
   String get title => 'Launch';
 
+  /// en: 'Show at launch'
+  String get show => 'Show at launch';
+
+  /// en: 'What kinhin shows at launch'
+  String get shows => 'What kinhin shows at launch';
+
+  late final Translations$settings$launch$modes$en modes = Translations$settings$launch$modes$en.internal(_root);
+  late final Translations$settings$launch$effects$en effects = Translations$settings$launch$effects$en.internal(_root);
+
+  /// en: 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.'
+  String get noMenuBar => 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.';
+
+  /// en: 'Launch kinhin at login'
+  String get atLogin => 'Launch kinhin at login';
+
+  /// en: 'Applies to the installed kinhin.app.'
+  String get notInstalled => 'Applies to the installed kinhin.app.';
+
   /// en: 'Start the fleet at login'
   String get startFleet => 'Start the fleet at login';
+
+  late final Translations$settings$launch$loginFailed$en loginFailed =
+      Translations$settings$launch$loginFailed$en.internal(_root);
 }
 
 // Path: settings.commandLine
@@ -6625,6 +6646,64 @@ class Translations$runtimesPage$addRoute$problem$en {
   /// en: 'Host routes run this repo's code directly on this machine with your privileges. Tick the box to confirm, or pick another runtime.'
   String get consentOther =>
       'Host routes run this repo\'s code directly on this machine with your privileges. Tick the box to confirm, or pick another runtime.';
+}
+
+// Path: settings.launch.modes
+class Translations$settings$launch$modes$en {
+  Translations$settings$launch$modes$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Window + menu bar'
+  String get windowAndMenuBar => 'Window + menu bar';
+
+  /// en: 'Window only'
+  String get windowOnly => 'Window only';
+
+  /// en: 'Menu bar only'
+  String get menuBarOnly => 'Menu bar only';
+}
+
+// Path: settings.launch.effects
+class Translations$settings$launch$effects$en {
+  Translations$settings$launch$effects$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Opens a fleet window and keeps the ○ in the menu bar.'
+  String get windowAndMenuBar => 'Opens a fleet window and keeps the ○ in the menu bar.';
+
+  /// en: 'A normal app — no menu bar item; closing the window quits kinhin.'
+  String get windowOnly => 'A normal app — no menu bar item; closing the window quits kinhin.';
+
+  /// en: 'The classic tray app — open the window any time from the menu.'
+  String get menuBarOnly => 'The classic tray app — open the window any time from the menu.';
+}
+
+// Path: settings.launch.loginFailed
+class Translations$settings$launch$loginFailed$en {
+  Translations$settings$launch$loginFailed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Launch at login'
+  String get title => 'Launch at login';
+
+  /// en: 'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.'
+  String get needsApproval =>
+      'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.';
+
+  /// en: 'kinhin could not be added to your login items: {reason}'
+  String notAdded({required Object reason}) => 'kinhin could not be added to your login items: ${reason}';
+
+  /// en: 'kinhin could not be removed from your login items: {reason}'
+  String notRemoved({required Object reason}) => 'kinhin could not be removed from your login items: ${reason}';
 }
 
 // Path: settings.reset.scopes

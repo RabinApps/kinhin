@@ -2238,7 +2238,26 @@ class _Translations$settings$launch$es extends Translations$settings$launch$en {
   @override
   String get title => 'Iniciar';
   @override
+  String get show => 'Mostrar al iniciar';
+  @override
+  String get shows => 'Qué muestra kinhin al iniciar';
+  @override
+  late final _Translations$settings$launch$modes$es modes = _Translations$settings$launch$modes$es._(_root);
+  @override
+  late final _Translations$settings$launch$effects$es effects = _Translations$settings$launch$effects$es._(_root);
+  @override
+  String get noMenuBar =>
+      'Este escritorio no muestra ítems en la barra de menús. En GNOME, los añade la extensión AppIndicator.';
+  @override
+  String get atLogin => 'Abrir kinhin al iniciar sesión';
+  @override
+  String get notInstalled => 'Se aplica a la app kinhin.app instalada.';
+  @override
   String get startFleet => 'Iniciar la flota al iniciar sesión';
+  @override
+  late final _Translations$settings$launch$loginFailed$es loginFailed = _Translations$settings$launch$loginFailed$es._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3643,6 +3662,54 @@ class _Translations$runtimesPage$addRoute$problem$es extends Translations$runtim
   @override
   String get consentMac =>
       'Las rutas de host ejecutan el código de este repositorio directamente en tu Mac con tus privilegios. Marca la casilla para confirmar o elige otro entorno de ejecución.';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$es extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Ventana + barra de menús';
+  @override
+  String get windowOnly => 'Solo ventana';
+  @override
+  String get menuBarOnly => 'Solo barra de menús';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$es extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Abre una ventana de la flota y mantiene el ○ en la barra de menús.';
+  @override
+  String get windowOnly => 'Una app normal: sin ítem en la barra de menús; al cerrar la ventana se sale de kinhin.';
+  @override
+  String get menuBarOnly => 'La app clásica de barra de menús: abre la ventana cuando quieras desde el menú.';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$es extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Abrir al iniciar sesión';
+  @override
+  String get needsApproval =>
+      'kinhin necesita tu aprobación para abrirse al iniciar sesión. Apruébalo en Ajustes del Sistema → General → Ítems de inicio.';
+  @override
+  String notAdded({required Object reason}) => 'No se pudo agregar kinhin a tus ítems de inicio de sesión: ${reason}';
+  @override
+  String notRemoved({required Object reason}) => 'No se pudo quitar kinhin de tus ítems de inicio de sesión: ${reason}';
 }
 
 // Path: settings.reset.scopes

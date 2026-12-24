@@ -260,4 +260,4 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 | Question | Default until answered |
 |---|---|
 | Remember the window's size and position? The SwiftUI app does not | Yes |
-| Launch mode "Menu bar only" on Linux | The tray uses a plugin ([architecture](flutter-architecture.md#6-native-code)). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |
+| Launch mode "Menu bar only" on Linux | Built: Settings asks the desktop whether it shows tray icons ([architecture](flutter-architecture.md#6-native-code)). Where it does not, as on GNOME without the AppIndicator extension, "Menu bar only" is not offered and a hint says why. A stored "Menu bar only" then shows as "Window + menu bar" and is kept |

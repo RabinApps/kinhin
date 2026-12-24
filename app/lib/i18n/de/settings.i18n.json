@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "Start",
-    "startFleet": "Flotte bei der Anmeldung starten"
+    "show": "Beim Start anzeigen",
+    "shows": "Was kinhin beim Start zeigt",
+    "modes": {
+      "windowAndMenuBar": "Fenster + Menüleiste",
+      "windowOnly": "Nur Fenster",
+      "menuBarOnly": "Nur Menüleiste"
+    },
+    "effects": {
+      "windowAndMenuBar": "Öffnet ein Flottenfenster und behält das ○ in der Menüleiste.",
+      "windowOnly": "Eine normale App – kein Menüleistensymbol; das Schließen des Fensters beendet kinhin.",
+      "menuBarOnly": "Die klassische Tray-App – öffne das Fenster jederzeit über das Menü."
+    },
+    "noMenuBar": "Dieser Desktop zeigt keine Menüleistensymbole. Unter GNOME ergänzt sie die Erweiterung AppIndicator.",
+    "atLogin": "kinhin bei der Anmeldung starten",
+    "notInstalled": "Gilt für die installierte kinhin.app.",
+    "startFleet": "Flotte bei der Anmeldung starten",
+    "loginFailed": {
+      "title": "Beim Anmelden öffnen",
+      "needsApproval": "kinhin braucht deine Genehmigung, um bei der Anmeldung zu öffnen. Genehmige es in Systemeinstellungen → Allgemein → Anmeldeobjekte.",
+      "notAdded": "kinhin konnte nicht zu deinen Anmeldeobjekten hinzugefügt werden: {reason}",
+      "notRemoved": "kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: {reason}"
+    }
   },
   "commandLine": {
     "title": "Befehlszeilenwerkzeug",

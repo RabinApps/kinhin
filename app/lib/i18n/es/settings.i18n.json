@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "Iniciar",
-    "startFleet": "Iniciar la flota al iniciar sesión"
+    "show": "Mostrar al iniciar",
+    "shows": "Qué muestra kinhin al iniciar",
+    "modes": {
+      "windowAndMenuBar": "Ventana + barra de menús",
+      "windowOnly": "Solo ventana",
+      "menuBarOnly": "Solo barra de menús"
+    },
+    "effects": {
+      "windowAndMenuBar": "Abre una ventana de la flota y mantiene el ○ en la barra de menús.",
+      "windowOnly": "Una app normal: sin ítem en la barra de menús; al cerrar la ventana se sale de kinhin.",
+      "menuBarOnly": "La app clásica de barra de menús: abre la ventana cuando quieras desde el menú."
+    },
+    "noMenuBar": "Este escritorio no muestra ítems en la barra de menús. En GNOME, los añade la extensión AppIndicator.",
+    "atLogin": "Abrir kinhin al iniciar sesión",
+    "notInstalled": "Se aplica a la app kinhin.app instalada.",
+    "startFleet": "Iniciar la flota al iniciar sesión",
+    "loginFailed": {
+      "title": "Abrir al iniciar sesión",
+      "needsApproval": "kinhin necesita tu aprobación para abrirse al iniciar sesión. Apruébalo en Ajustes del Sistema → General → Ítems de inicio.",
+      "notAdded": "No se pudo agregar kinhin a tus ítems de inicio de sesión: {reason}",
+      "notRemoved": "No se pudo quitar kinhin de tus ítems de inicio de sesión: {reason}"
+    }
   },
   "commandLine": {
     "title": "Herramienta de línea de comandos",

@@ -15,6 +15,7 @@ import 'alerts_card.dart';
 import 'app_cards.dart';
 import 'daemon_cards.dart';
 import 'language.dart';
+import 'launch_card.dart';
 import 'reset_card.dart';
 import 'telemetry_card.dart';
 
@@ -41,7 +42,7 @@ class SettingsPage extends StatelessWidget {
     Widget fromDaemon(Widget card) => Opacity(opacity: config.failure == null ? 1 : 0.5, child: card);
     final app = [
       LanguageCard(widthClass: widthClass),
-      if (file != null) fromDaemon(LaunchCard(widthClass: widthClass)),
+      LaunchCard(widthClass: widthClass),
       if (installation != null) CommandLineCard(installation.commandLine, widthClass: widthClass),
       if (file != null || installation != null)
         FilesCard(widthClass: widthClass, config: file?.path, logs: installation?.logsFolder),

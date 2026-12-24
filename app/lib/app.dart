@@ -39,6 +39,8 @@ import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/system/alerts_host.dart';
 import 'ui/system/keep_awake_host.dart';
+import 'ui/system/login_item_host.dart';
+import 'ui/system/login_switch.dart';
 import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
@@ -110,6 +112,7 @@ class KinhinApp extends StatelessWidget {
           context.read<ConfigController>(),
         ]),
       ),
+      ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem)),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
@@ -133,7 +136,9 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: LanguageFollower(child: _WindowWatcher(child: _withServices(services, const AppShell()))),
+          home: LanguageFollower(
+            child: _WindowWatcher(child: _withServices(services, const LoginItemHost(child: AppShell()))),
+          ),
         ),
       ),
     ),

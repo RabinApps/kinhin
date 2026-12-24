@@ -585,7 +585,8 @@ void main() {
     expect(find.textContaining('This page needs a newer daemon.'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Support kinhin…'), findsOneWidget);
-    for (final title in const ['Launch', 'Files', 'Alerts', 'Command line tool', 'Reset', 'Installed']) {
+    expect(tester.widget<Switch>(_switchOf('Start the fleet at login')).onChanged, isNull);
+    for (final title in const ['Files', 'Alerts', 'Command line tool', 'Reset', 'Installed']) {
       expect(find.text(title), findsNothing, reason: title);
     }
     expect(_button('Restart daemon'), findsNothing);

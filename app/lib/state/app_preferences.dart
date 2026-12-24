@@ -45,10 +45,6 @@ final class AppPreferences extends ChangeNotifier {
   LaunchMode get launchMode => _named(LaunchMode.values, 'launchMode') ?? LaunchMode.windowAndMenuBar;
   set launchMode(LaunchMode mode) => _set('launchMode', mode.name);
 
-  /// Whether the system opens the app at login.
-  bool get launchAtLogin => _values['launchAtLogin'] == true;
-  set launchAtLogin(bool launch) => _set('launchAtLogin', launch);
-
   /// Which releases it offers.
   UpdateChannel get updateChannel => _named(UpdateChannel.values, 'updateChannel') ?? UpdateChannel.stable;
   set updateChannel(UpdateChannel channel) => _set('updateChannel', channel.name);

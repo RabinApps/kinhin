@@ -1,5 +1,6 @@
 {
   "lib/desktop/native_notifier.dart": "Only calls to the system, which a test cannot load. Checked by hand; see flutter-architecture.md.",
+  "lib/desktop/native_login_item.dart": "Only calls to the system, which a test cannot load. Checked by hand; see flutter-architecture.md.",
   "lib/desktop/native_services.dart": "Only calls to the system, which a test cannot load. Checked by hand; see flutter-architecture.md.",
   "lib/desktop/native_tray.dart": "Only calls to the system, which a test cannot load. Checked by hand; see flutter-architecture.md.",
   "lib/desktop/native_window.dart": "Only calls to the system, which a test cannot load. Checked by hand; see flutter-architecture.md.",

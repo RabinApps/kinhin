@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "הפעלה",
-    "startFleet": "הפעל את הצי בהתחברות"
+    "show": "הצגה בהפעלה",
+    "shows": "מה kinhin מציג בהפעלה",
+    "modes": {
+      "windowAndMenuBar": "חלון + שורת תפריטים",
+      "windowOnly": "חלון בלבד",
+      "menuBarOnly": "שורת תפריטים בלבד"
+    },
+    "effects": {
+      "windowAndMenuBar": "פותח חלון צי ושומר את ה-○ בשורת התפריטים.",
+      "windowOnly": "אפליקציה רגילה — ללא פריט בשורת התפריטים; סגירת החלון סוגרת את kinhin.",
+      "menuBarOnly": "אפליקציית המגש הקלאסית — פתחו את החלון בכל עת מהתפריט."
+    },
+    "noMenuBar": "שולחן העבודה הזה אינו מציג פריטים בשורת התפריטים. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.",
+    "atLogin": "הפעל את kinhin בהתחברות",
+    "notInstalled": "חל על kinhin.app המותקן.",
+    "startFleet": "הפעל את הצי בהתחברות",
+    "loginFailed": {
+      "title": "הפעלה בהתחברות",
+      "needsApproval": "kinhin צריך את אישורכם כדי להיפתח בהתחברות. אשרו זאת ב-System Settings → General → Login Items.",
+      "notAdded": "לא ניתן היה להוסיף את kinhin לפריטי ההתחברות שלכם: {reason}",
+      "notRemoved": "לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: {reason}"
+    }
   },
   "commandLine": {
     "title": "כלי שורת פקודה",
