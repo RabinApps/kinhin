@@ -38,8 +38,8 @@ Rules for every run:
 
 | # | System | Problem | Effect on testing |
 |---|---|---|---|
-| B1 | macOS | The Rust engine has no Keychain. A release build refuses every token (`crates/kinhin-core/src/credentials.rs`); `kinhin-macos-helper` ([09](09-macos-helper.md)) does not exist | The packaged app cannot finish its setup or run a job. Only a debug build with tokens in its environment can |
-| B2 | macOS | The sandbox for tasks needs the same helper | Sandboxed tasks are refused; the hostile tests cannot start |
+| B1 | macOS | The Rust engine has no Keychain. A release build refuses every token (`crates/kinhin-core/src/credentials.rs`); `kinhin-macos-helper` has no Keychain yet, because [who may ask for a token](09-macos-helper.md#who-may-ask-for-a-token) is open | The packaged app cannot finish its setup or run a job. Only a debug build with tokens in its environment can |
+| B2 | macOS | The sandbox for tasks needs the same helper. Its part of it is made (2026-12-24), but `scripts/rust/sandbox-mac-test.sh` has not run with it | The hostile tests can start on a Mac for tests |
 | B3 | macOS | The Rust engine refuses Tart by name (`crates/kinhin-fleet/src/settings/unsupported.rs`) | No macOS VM jobs. Tart can only be tested with the Swift engine |
 | B4 | Windows | The app looks for a Unix socket (`app/lib/rpc/socket_channel.dart`), the daemon serves a named pipe | The app never reaches the daemon. Only the CLI can be tested end to end |
 | B5 | Windows | There is no daemon service. `daemon install`, `restart` and `uninstall` end with exit code 4 | The daemon runs only in a terminal |

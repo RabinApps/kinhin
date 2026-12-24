@@ -1,6 +1,6 @@
 # 09 macOS helper
 
-> **Phase:** P2 · **Status:** Not started · **Blocked by:** 02 · **Blocks:** 05, 12 · **Gate:** feeds G2
+> **Phase:** P2 · **Status:** `ping`, `sandbox.check` and `detach` are made (2026-12-24, `Sources/kinhin-macos-helper`). The Keychain waits for [a decision](#who-may-ask-for-a-token) · **Blocked by:** 02 · **Blocks:** 05, 12 · **Gate:** feeds G2
 > **Primary sources:** `Sources/KinhinKit/Core/TokenStore*.swift`, `TokenKeySeal.swift`, `Sources/KinhinKit/Sandbox/` (4.2k), `Sources/CKinhinSandbox/`, `Fleet/Daemon/Daemon+LaunchAgent.swift`, `Sources/kinhin-app/Intents/`
 > **Destination:** `kinhin-macos-helper` (Swift, small `Package.swift` target), bundled in the app
 
@@ -52,6 +52,26 @@ nowhere else, and starts it for each question as `kinhin-macos-helper rpc`, with
 - `kinhin-macos-helper detach PROGRAM ARGUMENTS…` becomes that program, without `launchd` and without registered ports. When it cannot, it ends with 98 and starts nothing.
 
 While the helper is missing or speaks another version, every sandboxed run on a Mac is refused by name.
+
+Both files of `sandbox.check` have to be there, or it answers `noSuchFile`. The system says "denied" about a file that is
+gone, for every process, so without the `unreadable` one all programs of the user would look like the run's. The helper asks
+about itself before it ends anything, and ends nothing once it is denied too.
+
+### Who may ask for a token
+
+**Open: this has to be decided before `credential.*` is made.** After "Always Allow", macOS gives the helper every token
+without a question. So the helper has to know that kinhin is asking, or any program of the user could ask it instead.
+
+Looking at its parent does not tell. Tried on 2026-12-24 on macOS 27.2 with harmless programs: a program opens a pair of
+sockets, starts the helper from a child, and that child becomes the real program with `exec`. The helper then sees the real
+program as its parent, by process id and by the audit token of the socket, with a good signature, and answers the one who
+holds the other socket. Pipes do not say who holds them.
+
+| Way | For | Against |
+|---|---|---|
+| **kinhin asks the Keychain itself**, with the safe crate `apple-native-keyring-store` for `keyring-core`, which the store for Windows uses already | No second program holds the tokens, so there is nothing to guard. The entry of the Swift CLI is bound to the name and signature that this CLI gets too | Changes the decision of 2026-12-18. Not tried: whether old entries open without a question, the time limit, and a question that is not shown |
+| The helper as an XPC service that checks the signature of each message | The way Apple means it | Rust has no safe way to call it, and it needs a service that is registered |
+| No guard | Least work | Any program of the user can read every token without a question |
 
 ### The environment of kinhin itself
 
