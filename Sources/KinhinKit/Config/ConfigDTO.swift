@@ -33,6 +33,7 @@ public struct PartialConfig: Decodable {
     var imageLabels: [String]?
     var imageMinIdle: Int?
     var vmBootTimeout: Int?
+    var imageBakeTimeout: PartialDuration?
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
@@ -339,6 +340,7 @@ public struct PartialConfig: Decodable {
         case imageMinIdle = "image_min_idle"
         case baseImage = "base_image"
         case vmBootTimeout = "vm_boot_timeout"
+        case imageBakeTimeout = "image_bake_timeout"
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"

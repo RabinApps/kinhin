@@ -318,8 +318,8 @@ public final class FleetEngine: Sendable {
         let projectStore = dependencies.projectImageStore ?? ProjectImageStore()
         self.projectStore = projectStore
         self.projectImages = ProjectImageBuilder(
-            tart: tart, store: projectStore, baseImage: config.image, ssh: ssh, bake: dependencies.projectBake,
-            onBake: Self.bakeRecorder(dependencies.telemetry))
+            tart: tart, store: projectStore, baseImage: config.image, stepTimeout: config.imageBakeTimeout, ssh: ssh,
+            bake: dependencies.projectBake, onBake: Self.bakeRecorder(dependencies.telemetry))
         // The primary runtime's cap; its disk estimate also feeds the
         // pre-spawn disk guard and `kinhin doctor`.
         self.capacity = Capacity.plan(for: config, host: host)

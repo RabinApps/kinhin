@@ -26,6 +26,7 @@
 
 **Added**
 
+- `image_bake_timeout` in the config, and `kinhin image prepare --timeout`, set how long each install step of an image bake, and for Docker the start and the commit, may take (such as `45m` or `2h`, from 1 minute to 1 day), on every runtime. Both are optional; without them each step keeps its default. See [Time limits](docs/runner-images.md#time-limits) ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Bitbucket under `strict` on a Linux host: the runner can stay on the host and run each step in a fresh Docker container. Atlassian's runner is in a bubblewrap sandbox with Landlock and a network of its own, and its step folders are on an ext4 disk of `docker.disk_gb` mounted with `fuse2fs`. It is not served yet: it waits for a live run, and only a debug build with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` tries it. `kinhin doctor` lists what the host needs ([Docker steps on a Linux host](docs/forges/bitbucket.md#docker-steps-on-a-linux-host)).
 - `docker.disk_gb` sets the size of the step folders' disk for a Bitbucket runner kept outside its Docker steps.
 - Bitbucket under `strict` also serves steps in fresh Linux Tart VMs and in fresh Apple containers, as it does in macOS Tart VMs: the runner and its credential stay on the Mac, and each step gets a guest of its own, deleted afterwards. Give the Linux image or the container pool a `linux` label and ask for `runs-on: [self.hosted, linux.shell]`; a container pool must not have `docker: true` or widening `flags:`. Both passed live runs against Bitbucket Cloud, including a hostile step ([Linux steps](docs/forges/bitbucket.md#linux-steps), [Apple container steps](docs/forges/bitbucket.md#apple-container-steps)).
@@ -125,6 +126,7 @@
 
 **Fixed**
 
+- `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
 - Telemetry reports an Azure DevOps job's result (success, failure) instead of unknown. Azure's pool lists no finished job, so kinhin now reads the result from the agent's last job just before it deletes the agent. A failed read is now a warning in the log.
 - A Tart VM that boots with Softnet (every VM under `strict`) no longer waits 5 minutes and fails when macOS refuses its network. Softnet picks a random address range, which another VM or container network may hold; kinhin now starts the VM again with another range, up to 6 times in all, then says why.

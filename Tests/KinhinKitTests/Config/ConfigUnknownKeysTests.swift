@@ -177,6 +177,7 @@ final class ConfigUnknownKeysTests: XCTestCase {
                 base_image: ghcr.io/cirruslabs/macos-tahoe-xcode:latest
                 labels: [xcode]
             vm_boot_timeout: 300
+            image_bake_timeout: 45m
             disk_gb: 60
             tart_path: /opt/homebrew/bin/tart
             tart_softnet: false

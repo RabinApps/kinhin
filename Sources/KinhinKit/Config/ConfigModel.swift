@@ -107,6 +107,8 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `kinhin image prepare` (after the runner agents install) — the place
     /// for toolchains every runner VM should boot with (Go, Rust, a JDK…).
     public var provisionScript: String? = nil
+    /// Seconds each step of an image bake may take, on every runtime (`image_bake_timeout`); nil = each step's default.
+    public var imageBakeTimeout: TimeInterval? = nil
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
@@ -396,6 +398,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case docker
         case runtimes
         case provisionScript = "provision_script"
+        case imageBakeTimeout = "image_bake_timeout"
         case toolchainCache = "toolchain_cache"
         case maxProjectImages = "max_project_images"
         case projects

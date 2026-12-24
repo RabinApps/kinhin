@@ -25,6 +25,7 @@ Linux) are unit-tested against fakes only. Run `kinhin help image` or `kinhin he
 - `base_image` takes a Tart ref (optionally `@sha256:` pinned) or a local VM name. `kinhin doctor` warns on mutable tags,
   so pin with `image digest`.
 - `provision_script` is a host script baked into the image. It is the version pin. A failed run keeps the previous image.
+- A bake step that "timed out" on a slow machine: `image prepare --timeout 1h`, or `image_bake_timeout: 1h` in the config.
 - Extra images go under `images:` (`name`, `base_image`). Names must not start with `kinhin-` or `orchard-`.
 - **Xcode is never a toolchain.** Use a Cirrus `-xcode` base image, for example
   `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`:

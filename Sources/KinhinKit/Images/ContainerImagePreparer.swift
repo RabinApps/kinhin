@@ -129,8 +129,8 @@ public struct ContainerImagePreparer {
         if options.platform != .arm64 { Log.warn(tag, LinuxPlatform.containerEmulationNotice) }
         argv += AppleContainerRuntime.platformRunFlags(options.platform) + [context.path]
         let timeout: TimeInterval =
-            1800 + (toolchains == nil ? 0 : options.toolchainTimeout)
-            + (provision == nil ? 0 : options.provisionTimeout)
+            options.baseStepLimit + (toolchains == nil ? 0 : options.toolchainLimit)
+            + (provision == nil ? 0 : options.provisionLimit)
 
         Log.info(tag, "building \(options.target) as layers on \(options.image)")
         var build = try await shell.run(argv, cwd: nil, timeout: timeout)
@@ -154,13 +154,13 @@ public struct ContainerImagePreparer {
             // failed toolchains step never reaches it.
             if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.provisionScript)") {
                 throw ImageError.containerProvisioningFailed(
-                    "user provision script failed: \(build.failureExcerpt)")
+                    "user provision script failed: \(build.bakeFailure(limit: timeout))")
             }
             if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.toolchainsScript)") {
                 throw ImageError.containerProvisioningFailed(
-                    "managed toolchain install failed: \(build.failureExcerpt)")
+                    "managed toolchain install failed: \(build.bakeFailure(limit: timeout))")
             }
-            throw ImageError.containerProvisioningFailed("container build failed: \(build.failureExcerpt)")
+            throw ImageError.containerProvisioningFailed("container build failed: \(build.bakeFailure(limit: timeout))")
         }
         // The previous image is only replaced by a successful build, so a failed or cancelled bake leaves it intact.
         options.bakedImages?.recordToolchains(

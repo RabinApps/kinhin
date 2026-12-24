@@ -85,6 +85,20 @@ final class ImageProvisionScriptTests: XCTestCase {
         XCTAssertEqual(ssh.timeouts[2], 60)
     }
 
+    func testImageBakeTimeoutAppliesToEveryVMProvisioningStep() async throws {
+        let ssh = FakeSSH()
+        var config = KinhinConfig.default
+        config.imageBakeTimeout = 5400
+        config.provisionScript = try writeScript("brew install wget")
+        config.toolchains = .init(specs: ["go@1.23.4"])
+        var options = ImagePreparer.Options(config: config)
+        options.storedTokens = [.github]
+
+        try await ImagePreparer(tart: FakeTart(), ssh: ssh).run(options)
+
+        XCTAssertEqual(ssh.timeouts, [60, 5400, 5400, 5400, 300], "probe and flush keep their own limits")
+    }
+
     func testNoProvisionScriptMeansSingleExec() async throws {
         let ssh = FakeSSH()
         let preparer = ImagePreparer(tart: FakeTart(), ssh: ssh)
