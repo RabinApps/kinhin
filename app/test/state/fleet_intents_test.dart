@@ -5,11 +5,14 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/fleet_intents.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
+import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// Notes the commands on their way to a fleet in memory, which can also be slow or refuse one of them.
@@ -64,6 +67,7 @@ void main() {
   late _Daemon daemon;
   late FleetController fleet;
   late HostController host;
+  late SetupController setup;
   late ConfigController config;
   late FleetIntents intents;
 
@@ -72,10 +76,11 @@ void main() {
     final client = daemon.fleet;
     fleet = FleetController(daemon);
     host = HostController(client.host);
+    setup = SetupController(client.accounts, host, fleet, AppPreferences(MemoryPreferencesStore()));
     config = ConfigController(client.config);
     final health = HealthController(client.diagnostics);
-    intents = FleetIntents(fleet: fleet, host: host, config: config, health: health);
-    for (final controller in [fleet, host, config, health]) {
+    intents = FleetIntents(fleet: fleet, setup: setup, config: config, health: health);
+    for (final controller in [setup, fleet, host, config, health]) {
       addTearDown(controller.dispose);
     }
   }
@@ -116,22 +121,23 @@ void main() {
       expect((await intents.doctor()).reply.ready, isFalse);
     });
 
-    test('that ended since the last look counts', () async {
+    test('that ended counts at once', () async {
       serve(DemoFleet.setup);
-      await host.refresh();
-      daemon.fleet.host.setupComplete = true;
+      await expectLater(intents.status(), throwsA(IntentRefusal.notSetUp));
+      setup.finished();
       expect((await intents.status()).running, isFalse);
     });
 
     test('is taken to be done when the daemon cannot say it', () async {
       serve(DemoFleet.idle);
       final old = HostController(const NotInDaemon());
+      final oldSetup = SetupController(const NotInDaemon(), old, fleet, AppPreferences(MemoryPreferencesStore()));
       final oldConfig = ConfigController(const NotInDaemon());
       final oldHealth = HealthController(const NotInDaemon());
-      for (final controller in [old, oldConfig, oldHealth]) {
+      for (final controller in [oldSetup, old, oldConfig, oldHealth]) {
         addTearDown(controller.dispose);
       }
-      final intents = FleetIntents(fleet: fleet, host: old, config: oldConfig, health: oldHealth);
+      final intents = FleetIntents(fleet: fleet, setup: oldSetup, config: oldConfig, health: oldHealth);
       expect(await intents.setPaused(paused: true), PauseOutcome.done);
       await expectLater(intents.setAutoResume(on: true), throwsA(isA<DaemonTooOld>()));
       await expectLater(intents.doctor(), throwsA(isA<DaemonTooOld>()));

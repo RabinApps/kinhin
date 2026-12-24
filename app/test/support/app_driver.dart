@@ -7,6 +7,7 @@ import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/app_version.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
+import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/theme/theme.dart';
@@ -61,6 +62,9 @@ Future<void> goTo(WidgetTester tester, Section section) async {
   shellOf(tester).select(section);
   await tester.pumpAndSettle();
 }
+
+/// The setup of the app under test.
+SetupController setupOf(WidgetTester tester) => tester.element(find.byType(AppShell)).read<SetupController>();
 
 /// Where the user is in the open app.
 ShellModel shellOf(WidgetTester tester) => tester.element(find.byType(AppShell)).read<ShellModel>();

@@ -51,7 +51,7 @@ class BuildImageButton extends StatelessWidget {
       label,
       semanticLabel: context.t.common.about(action: label, name: image),
       small: true,
-      onPressed: controller.canAct && !controller.busy
+      onPressed: controller.canAct && controller.canBuild && !controller.busy
           ? () async {
               if (built && !await confirmDanger(context, title: title, message: message, confirm: confirm)) return;
               if (!context.mounted) return;

@@ -2,9 +2,10 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
+import 'rpc_ask.dart';
 import 'settings_client.dart';
 
-/// The Settings page of a daemon. It has only `telemetry_status` yet. What is installed on this machine is no
+/// The Settings page of a daemon. It has only `telemetry_status` yet, and stores the tokens of webhooks. What is installed on this machine is no
 /// daemon's to say: `LocalSettingsClient` does that.
 final class RpcSettingsClient implements SettingsClient {
   /// Creates a client that calls over [_channel].
@@ -13,14 +14,13 @@ final class RpcSettingsClient implements SettingsClient {
   final RpcChannel _channel;
 
   @override
-  Future<TelemetryStatus> telemetry() async {
-    final answer = await _channel.call(RpcMethod.telemetryStatus);
-    try {
-      return TelemetryStatus.fromJson(answer);
-    } on FormatException catch (error) {
-      throw UnreadableAnswer('telemetry_status: ${error.message}');
-    }
-  }
+  Future<TelemetryStatus> telemetry() => _channel.ask(RpcMethod.telemetryStatus, TelemetryStatus.fromJson);
+
+  @override
+  Future<void> storeAlertToken(String account, String token) => _channel.call(
+    RpcMethod.credentialSet,
+    payload: CredentialSetRequest(webhook: account, token: token).toJson(),
+  );
 
   /// It has no reset.
   @override

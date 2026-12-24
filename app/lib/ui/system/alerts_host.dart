@@ -11,6 +11,7 @@ import '../../state/daemon_controller.dart';
 import '../../state/fleet_alerts.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../words/common_words.dart';
 
@@ -40,6 +41,7 @@ class _AlertsHostState extends State<AlertsHost> {
   late final FleetController _fleet = context.read<FleetController>();
   late final DaemonController _daemon = context.read<DaemonController>();
   late final HostController _host = context.read<HostController>();
+  late final SetupController _setup = context.read<SetupController>();
   late final ShellModel _shell = context.read<ShellModel>();
 
   @override
@@ -50,7 +52,7 @@ class _AlertsHostState extends State<AlertsHost> {
 
   void _observe() {
     // Until setup is finished there is no fleet to miss.
-    if (_host.value?.setupComplete == false) return;
+    if (_setup.isNeeded ?? false) return;
     final FleetController(:failure, :value) = _fleet;
     // A daemon that is being replaced comes back, or its step ends and says so.
     if (failure != null && _daemon.isBusy) return;

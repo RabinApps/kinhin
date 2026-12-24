@@ -126,6 +126,8 @@
       "containsSpace": "Base image must not contain spaces.",
       "badDigest": "Base image must end with a sha256 digest of 64 lowercase hex characters (sha256:<hex>)."
     },
+    "byHand": "The app can't build images on this system yet. This command builds the image in a terminal.",
+    "missingByHand": "The runner image isn't there yet, so jobs can't start. This command builds it in a terminal; the app sees it when it is done.",
     "startFailed": "Couldn't build the image",
     "costTime": "20 to 60 minutes"
   },
@@ -270,6 +272,7 @@
   "install": {
     "title": "Install {tool}?",
     "withHomebrew": "kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.",
+    "byHand": "kinhin can't install {tool} from the app on this system yet. Install it yourself: the app sees it as soon as it is there.",
     "inTerminal": "This one needs your password, so run it yourself in a terminal.",
     "prepareImage": "Download the base image afterwards",
     "prepareImageCost": "About 60 GB; takes 20–60 minutes.",

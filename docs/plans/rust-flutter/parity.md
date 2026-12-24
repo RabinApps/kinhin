@@ -25,7 +25,8 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Attach at launch, wait a minute for a daemon that starts, else install it; say why it failed | `daemon install` | Done |
 | Restart a daemon of another version, also by itself after an update; `ping` tells its version | `daemon restart` | Done |
 | Remove the daemon; reset | `daemon uninstall`, `reset` | Done with both CLIs. Not tried with the Swift one |
-| Setup on a machine without a config | A daemon that starts in setup mode, which the Rust one does and the Swift one does not | Done: the app installs the daemon first |
+| Setup on a machine without a config | A daemon that starts in setup mode, which the Rust one does and the Swift one does not | Done: the app installs the daemon first, and its wizard makes the config, stores the tokens and starts the fleet. Tried on Linux with a real Gitea |
+| Install a tool, build an image | Nothing | Waits for `job_*` in the daemon (X2). Until then the wizard and Runtimes give the command for a terminal |
 | Health check while the daemon is down | `doctor --json` | Done with the Rust CLI. The Swift one prints another document |
 | The `kinhin` command in the user's path | Nothing | Done on macOS and Linux. On Windows the installer does it |
 
@@ -36,7 +37,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The rest of the app's methods over RPC: `setup_finish`, `job_*` and what `setup_status`, `runtimes_status` and `credential_*` do not cover | X2 |
+| The rest of the app's methods over RPC: `job_*`, `pin_image` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | X4 |
 | `config export` and `import`, `issue` and the support bundle, `keychain-verify` | X5 |

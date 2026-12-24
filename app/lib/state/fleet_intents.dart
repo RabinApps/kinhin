@@ -8,7 +8,7 @@ import 'config_controller.dart';
 import 'edit_when_idle.dart';
 import 'fleet_controller.dart';
 import 'health_controller.dart';
-import 'host_controller.dart';
+import 'setup_controller.dart';
 
 /// Why a request from outside the window was not carried out, when the daemon has no part in it.
 enum IntentRefusal implements Exception {
@@ -90,10 +90,10 @@ final class DeleteFailedPaused implements Exception {
 /// Every method throws an [IntentRefusal] or an [RpcFailure], and [delete] also a [DeleteFailedPaused].
 final class FleetIntents {
   /// Creates the actions on the app's controllers.
-  const FleetIntents({required this._fleet, required this._host, required this._config, required this._health});
+  const FleetIntents({required this._fleet, required this._setup, required this._config, required this._health});
 
   final FleetController _fleet;
-  final HostController _host;
+  final SetupController _setup;
   final ConfigController _config;
   final HealthController _health;
 
@@ -168,11 +168,9 @@ final class FleetIntents {
 
   static bool _lists(FleetStatus status, String id) => status.records.any((record) => record.id == id);
 
-  /// Setup may have ended since the last look. A daemon that cannot say it is taken to be set up.
+  /// A daemon that cannot say it is taken to be set up.
   Future<void> _requireSetup() async {
-    if (_host.value?.setupComplete ?? false) return;
-    await _host.refresh();
-    if (_host.value?.setupComplete == false) throw IntentRefusal.notSetUp;
+    if (await _setup.lookNow()) throw IntentRefusal.notSetUp;
   }
 
   /// Runs [action] once no other is under way, because the controller ignores a second one and it would look done.

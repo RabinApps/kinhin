@@ -3,22 +3,24 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+import '../models/fleet_overview.dart';
 import '../models/setup_plan.dart';
 import '../rpc/rpc_failure.dart';
-import '../schema/accounts.dart';
 import '../schema/background_job.dart';
 import '../schema/config_file.dart';
 import 'accounts_form.dart';
 import 'config_controller.dart';
 import 'edit_when_idle.dart';
+import 'fleet_controller.dart';
 import 'host_controller.dart';
 import 'jobs_controller.dart';
 import 'setup_controller.dart';
+import 'setup_edits.dart';
 
 /// Where the user is in the setup wizard, and what they chose in its last two steps.
 final class SetupForm extends ChangeNotifier {
   /// Creates the form at the first step. [_accounts] is the form of that step.
-  SetupForm(this._accounts, this._host, this._config, this._setup, this._jobs) {
+  SetupForm(this._accounts, this._host, this._config, this._fleet, this._setup, this._jobs) {
     for (final source in _sources) {
       source.addListener(_follow);
     }
@@ -30,6 +32,7 @@ final class SetupForm extends ChangeNotifier {
   final AccountsForm _accounts;
   final HostController _host;
   final ConfigController _config;
+  final FleetController _fleet;
   final SetupController _setup;
   final JobsController _jobs;
 
@@ -44,6 +47,7 @@ final class SetupForm extends ChangeNotifier {
   bool _imageIsOutdated = false;
   bool _wasWorking = false;
   RpcFailure? _failure;
+  bool _isFinishing = false;
   bool _disposed = false;
 
   /// The step on screen.
@@ -77,6 +81,15 @@ final class SetupForm extends ChangeNotifier {
   /// Why the last change to `config.yaml` was not saved.
   RpcFailure? get failure => _failure;
 
+  /// Whether the fleet is being started.
+  bool get isFinishing => _isFinishing;
+
+  /// Whether the app can install tools here, and start their services. Otherwise the user does it in a terminal.
+  bool get canInstall => _jobs.canStart(JobKind.installTool);
+
+  /// Whether the app can build images here.
+  bool get canBuild => _jobs.canStart(JobKind.buildImage);
+
   /// Whether an install or a build runs.
   bool get isWorking => _jobs[work]?.isRunning ?? false;
 
@@ -87,7 +100,7 @@ final class SetupForm extends ChangeNotifier {
   };
 
   /// What is ready, and what is missing. Null until the daemon has answered.
-  SetupPlan? get plan => switch ((_host.value, _config.value?.config, _setup.value)) {
+  SetupPlan? get plan => switch ((_host.value, _config.value?.draft, _setup.value)) {
     (final host?, final config?, final status?) => SetupPlan(
       host: host,
       config: config,
@@ -116,8 +129,9 @@ final class SetupForm extends ChangeNotifier {
     final state = plan?.tool(choice.runtime)?.state;
     await turn(choice, on: true);
     if (_failure != null) return;
-    if (state == ToolState.missing) installing = choice.runtime;
-    if (state == ToolState.stopped) await startService(choice.runtime);
+    if (state == SetupToolState.missing) installing = choice.runtime;
+    // Without the job the list says how to do it.
+    if (state == SetupToolState.stopped && canInstall) await startService(choice.runtime);
   }
 
   /// Gives [runtime] a share of [percent] of the machine.
@@ -127,7 +141,7 @@ final class SetupForm extends ChangeNotifier {
     _switchedOn = null;
     RpcFailure? failure;
     try {
-      await editWhenIdle(_config, (_) => edits(plan!));
+      await editInSetup(_config, (_) => edits(plan!));
     } on RpcFailure catch (error) {
       failure = error;
     }
@@ -160,18 +174,27 @@ final class SetupForm extends ChangeNotifier {
     if (runtime == RuntimeId.tart) _set(() => _imageIsOutdated = false);
   }
 
-  /// Saves the choice of [autostart], marks the setup as done and starts the fleet. Throws an [RpcFailure] when a part
-  /// of it did not work.
+  /// Saves the choice of [autostart], starts the fleet and ends the setup. Throws an [RpcFailure] when a part of it did
+  /// not work; the setup goes on then.
   Future<void> finish() async {
-    await editWhenIdle(
-      _config,
-      (_) => [
-        SetValues({'autostart': _autostart}),
-      ],
-    );
-    await _setup.finish();
-    // While setup went on, the file was not one to run a fleet with yet.
-    _config.fleetBeganAgain();
+    if (_isFinishing) return;
+    _set(() => _isFinishing = true);
+    try {
+      await editWhenIdle(
+        _config,
+        (_) => [
+          SetValues({'autostart': _autostart}),
+        ],
+      );
+      // With the choice in the file the daemon may have started its fleet already. Then this changes nothing.
+      await _fleet.start();
+      // One that goes on with older settings is not the one that was set up.
+      if (configAlert(_fleet.value) case final problem?) throw DaemonRefused(problem);
+      _config.fleetBeganAgain();
+      _setup.finished();
+    } finally {
+      _set(() => _isFinishing = false);
+    }
   }
 
   void _follow() {

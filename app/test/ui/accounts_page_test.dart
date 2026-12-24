@@ -79,6 +79,27 @@ void main() {
     expect(tester.widget<TextField>(fieldNamed('Forgejo server address')).enabled, isFalse);
   });
 
+  testWidgets('a forge that lists nothing takes the scope with the token', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.running)..accounts.notInUse = 'the pool is gone';
+    await _open(tester, client);
+    await press(tester, _chip('Azure DevOps'));
+    await typeInto(tester, 'Azure DevOps server address', 'https://dev.azure.com/acme');
+    await typeInto(tester, 'Azure DevOps access token', 'secret');
+    await press(tester, _in('Azure DevOps', buttonNamed('Connect')));
+    expect(
+      find.text('Fill in “Agent pool” first — kinhin can only check this token together with it.'),
+      findsOneWidget,
+    );
+    await typeInto(tester, 'Azure DevOps repository or organization to serve', 'linux');
+    await press(tester, _in('Azure DevOps', buttonNamed('Connect')));
+    expect(find.text('Token works against linux'), findsOneWidget);
+    expect(await _saved(client), contains('azuredevops linux https://dev.azure.com/acme'));
+
+    await typeInto(tester, 'Azure DevOps access token', 'other');
+    await press(tester, _in('Azure DevOps', buttonNamed('Replace')));
+    expect(find.text("Token stored ✓, but the fleet doesn't use it yet — the pool is gone"), findsOneWidget);
+  });
+
   testWidgets('the repository can be typed, and is saved with Enter or by leaving the field', (tester) async {
     final client = FakeKinhinClient(DemoFleet.running);
     await _open(tester, client);
@@ -334,5 +355,18 @@ void main() {
     'Accounts with a broken file',
     () => FakeKinhinClient(DemoFleet.running)..config.problem = 'line 4: bad indentation',
     open: (tester) => goTo(tester, Section.accounts),
+  );
+  testLayout(
+    'Accounts with a token that is not in use',
+    () => FakeKinhinClient(DemoFleet.running)..accounts.notInUse = 'the forge refused it',
+    open: (tester) async {
+      await goTo(tester, Section.accounts);
+      final token = find.byWidgetPredicate((it) => it is TextField && it.obscureText).first;
+      await tester.ensureVisible(token);
+      await tester.enterText(token, 'secret');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('the forge refused it'), findsOneWidget);
+    },
   );
 }

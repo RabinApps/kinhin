@@ -310,7 +310,7 @@ void main() {
       await open(tester);
       await reset(tester, ResetScope.config);
       expect((login.on, tray.isThere), (false, true));
-      expect(store.values, isEmpty);
+      expect(store.values, {'settingUp': true});
       expect(find.byType(AppDialog), findsNothing);
     });
 
@@ -322,7 +322,7 @@ void main() {
       await open(tester);
       await reset(tester, ResetScope.all);
       expect(login.on, isTrue);
-      expect(store.values, isEmpty);
+      expect(store.values, {'settingUp': true});
       expect(find.text('kinhin could not be removed from your login items: Operation not permitted'), findsOneWidget);
     });
 

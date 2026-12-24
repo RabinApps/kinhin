@@ -58,21 +58,20 @@ class _Page extends StatelessWidget {
     final banners = [
       ...connectionBanners(context, [config, host, runtimes], widthClass: widthClass),
       ...notAppliedBanner(context, widthClass: widthClass),
+      if (config.value?.problem case final problem?)
+        AppBanner(
+          words.configProblem.banner(reason: problem),
+          widthClass: widthClass,
+          color: context.colors.error,
+          action: AppButton(words.editYaml, small: true, onPressed: () => showEditConfig(context)),
+        ),
     ];
-    if (config.value?.problem case final problem?) {
+    if (config.value?.config == null && config.value?.problem != null) {
       return PageLayout(
         widthClass: widthClass,
         title: t.sections.runtimes,
         subtitle: words.configProblem.subtitle,
-        banners: [
-          ...banners,
-          AppBanner(
-            words.configProblem.banner(reason: problem),
-            widthClass: widthClass,
-            color: context.colors.error,
-            action: AppButton(words.editYaml, small: true, onPressed: () => showEditConfig(context)),
-          ),
-        ],
+        banners: banners,
         columns: [
           [_ReadOnly(widthClass)],
         ],

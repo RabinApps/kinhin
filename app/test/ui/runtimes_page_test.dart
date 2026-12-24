@@ -438,6 +438,24 @@ void main() {
       expect(client.jobs.requests, isEmpty);
     });
 
+    testWidgets('by hand, where the app cannot', (tester) async {
+      client.jobs.unavailable.addAll(JobKind.values);
+      await open(tester);
+      await _tap(tester, _inCard('Docker', _button('Install…')));
+      expect(find.textContaining("kinhin can't install Docker from the app"), findsOneWidget);
+      expect(_button('Install'), findsNothing);
+      await _tap(tester, _button('Open guide'));
+      expect(desktop.opened, ['https://www.docker.com/products/docker-desktop/']);
+      await _tap(tester, _button('Cancel'));
+      expect(find.textContaining('kinhin image prepare'), findsNothing, reason: 'first the tool');
+
+      client.runtimes.installed.add(RuntimeId.docker);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pumpAndSettle();
+      expect(_inCard('Docker', _button('Rebuild image…')), findsNothing);
+      expect(find.text('kinhin image prepare --docker'), findsOneWidget);
+    });
+
     testWidgets('without Homebrew leads to Homebrew or to the tool itself', (tester) async {
       client.runtimes.homebrew = false;
       await open(tester);
@@ -727,6 +745,15 @@ void main() {
   });
 
   group('config.yaml', () {
+    testWidgets('with a mistake that leaves the settings readable keeps the cards', (tester) async {
+      client.config
+        ..problem = 'accounts is empty'
+        ..isReadable = true;
+      await open(tester);
+      expect(find.textContaining('config.yaml has a problem — accounts is empty.'), findsOneWidget);
+      expect(find.text('Fleet capacity'), findsOneWidget);
+    });
+
     testWidgets('that does not load makes the page read-only, and can be repaired', (tester) async {
       client.config.problem = 'line 4: unknown key';
       await open(tester);
@@ -828,6 +855,11 @@ void main() {
   testLayout(
     'Runtimes with a problem in the file',
     () => running()..config.problem = 'line 4: unknown key',
+    open: (tester) => goTo(tester, Section.runtimes),
+  );
+  testLayout(
+    'Runtimes with an image to build by hand',
+    () => running()..jobs.unavailable.addAll(JobKind.values),
     open: (tester) => goTo(tester, Section.runtimes),
   );
   testLayout('Add Route', running, open: opening(() => button((t) => t.runtimesPage.routes.add)));

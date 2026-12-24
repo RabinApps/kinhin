@@ -1,19 +1,19 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../../schema/accounts.dart';
 import '../../schema/background_job.dart';
 import '../accounts_client.dart';
 import 'fake_connection.dart';
 
 /// The Accounts page and the setup wizard, in memory. It knows which accounts have a token, and forgets the token itself.
 final class FakeAccountsClient implements AccountsClient {
-  /// Creates it on [connection]. `onSetupFinished` is called by [finishSetup].
-  FakeAccountsClient(this.connection, {this._onSetupFinished});
+  /// Creates it on [connection].
+  FakeAccountsClient(this.connection);
 
   /// Tells it to fail.
   final FakeConnection connection;
 
-  final void Function()? _onSetupFinished;
+  /// The forges that do not say what a token can see.
+  static const _unlisted = {ForgeId.azuredevops, ForgeId.bitbucket};
 
   /// The accounts that have a token, with their forges.
   final Map<String, ForgeId> stored = {'github': ForgeId.github, 'gitlab': ForgeId.gitlab};
@@ -27,31 +27,46 @@ final class FakeAccountsClient implements AccountsClient {
   /// While set, no token can manage runners, for this reason.
   String? scopeProblem;
 
+  /// While set, a token that is stored is not in use, for this reason.
+  String? notInUse;
+
+  /// Every question to a forge, without the token, for tests.
+  final List<ForgeProbeRequest> asked = [];
+
   /// How many times a forge was asked.
-  int probes = 0;
+  int get probes => asked.length;
 
   /// The tools that are installed.
-  final Map<RuntimeId, ToolState> tools = {
-    RuntimeId.tart: ToolState.missing,
-    RuntimeId.appleContainer: ToolState.missing,
-    RuntimeId.docker: ToolState.missing,
+  final Map<RuntimeId, SetupToolState> tools = {
+    RuntimeId.tart: SetupToolState.missing,
+    RuntimeId.appleContainer: SetupToolState.missing,
+    RuntimeId.docker: SetupToolState.missing,
   };
 
   /// How far tart's image is.
-  SetupImageState imageState = SetupImageState.missing;
+  RunnerImageState imageState = RunnerImageState.missing;
+
+  /// How far the image for Linux jobs is.
+  RunnerImageState linuxImage = RunnerImageState.missing;
+
+  /// Why a tool does not work.
+  final Map<RuntimeId, String> problems = {};
+
+  /// The ways to install each tool.
+  final Map<RuntimeId, List<InstallChoice>> options = {..._options};
 
   /// Whether Homebrew is installed.
   bool hasHomebrew = true;
 
   @override
-  Future<List<Credential>> credentialStatus() async {
+  Future<List<StoredCredential>> credentialStatus() async {
     connection.check();
     return [
       for (final MapEntry(key: name, value: forge) in {
         for (final forge in ForgeId.known) forge.raw: forge,
         ...stored,
       }.entries)
-        Credential(
+        StoredCredential(
           forge: forge,
           name: name,
           state: locked != null
@@ -65,9 +80,10 @@ final class FakeAccountsClient implements AccountsClient {
   }
 
   @override
-  Future<void> setCredential(ForgeId forge, String name, String token) async {
+  Future<String?> setCredential(ForgeId forge, String name, String token) async {
     connection.check();
     stored[name] = forge;
+    return notInUse;
   }
 
   @override
@@ -77,96 +93,108 @@ final class FakeAccountsClient implements AccountsClient {
   }
 
   @override
-  Future<ForgeProbe> probeForge(AccountTarget target, {String? token}) async {
+  Future<ForgeProbeReply> probeForge(ForgeProbeRequest request) async {
     connection.check();
-    probes++;
-    if (token != null && refuses(token)) return const ForgeProbe(problem: '401 unauthorized');
+    asked.add(ForgeProbeRequest.fromJson(request.toJson()..remove('token')));
+    if (request.token case final token? when refuses(token)) return const ForgeProbeReply(problem: '401 unauthorized');
     final repositories = [
       for (final name in const ['web', 'api', 'infra', 'docs', 'mobile', 'platform']) 'acme/$name',
       for (var i = 1; i <= 18; i++) 'acme/service-$i',
     ];
-    return ForgeProbe(
-      repositories: repositories,
-      visible: repositories.length,
-      check: target.scope.isEmpty || target.forge == ForgeId.gitea || target.forge == ForgeId.forgejo
-          ? null
-          : TokenCheck(ok: scopeProblem == null, message: scopeProblem ?? 'Token works against ${target.scope}'),
+    final lists = !_unlisted.contains(request.forge);
+    if (!lists && request.scope == null) {
+      return ForgeProbeReply(problem: 'kinhin can only check a ${request.forge.raw} token together with a scope');
+    }
+    return ForgeProbeReply(
+      repositories: lists ? repositories : null,
+      visible: lists ? repositories.length : null,
+      check: switch (request.scope) {
+        final scope? => ForgeProbeCheck(
+          ok: scopeProblem == null,
+          message: scopeProblem ?? 'Token works against $scope',
+        ),
+        null => null,
+      },
     );
   }
 
   @override
-  Future<SetupStatus> setupStatus() async {
+  Future<SetupStatusReply> setupStatus() async {
     connection.check();
-    return SetupStatus(
+    return SetupStatusReply(
       tools: [
         for (final MapEntry(key: runtime, value: state) in tools.entries)
-          SetupTool(
+          SetupToolStatus(
             runtime: runtime,
             state: state,
-            problem: state == ToolState.unsupported ? 'needs macOS 26 on Apple silicon' : null,
-            options: _options[runtime]!,
+            problem:
+                problems[runtime] ?? (state == SetupToolState.unsupported ? 'needs macOS 26 on Apple silicon' : null),
+            options: options[runtime]!,
+            image: runtime == RuntimeId.tart
+                ? RunnerImage(name: 'tahoe-base', state: imageState)
+                : RunnerImage(name: 'kinhin-ci-linux', state: linuxImage),
           ),
       ],
-      image: 'tahoe-base',
-      imageState: imageState,
-      hasHomebrew: hasHomebrew,
+      homebrew: hasHomebrew,
     );
-  }
-
-  @override
-  Future<void> finishSetup() async {
-    connection.check();
-    _onSetupFinished?.call();
   }
 
   /// Shows the effect of a finished [job]: the tool or the image is there.
   void onJobSucceeded(JobRequest job) {
     switch (job.kind) {
       case JobKind.installTool:
-        tools[RuntimeId(job.arguments['runtime']! as String)] = ToolState.installed;
+        tools[RuntimeId(job.arguments['runtime']! as String)] = SetupToolState.installed;
       case JobKind.buildImage when job.arguments['runtime'] == RuntimeId.tart.raw:
-        imageState = SetupImageState.ready;
+        imageState = RunnerImageState.ready;
       default:
     }
   }
 
-  static final _options = {
+  static const _options = {
     RuntimeId.tart: [
-      InstallOption(
+      InstallChoice(
+        id: 'brew',
         method: 'brew',
         title: 'tart via Homebrew',
         detail: 'Runs macOS jobs in virtual machines. Installs tart and Softnet.',
         command: 'brew install openai/tools/tart openai/tools/softnet',
-        download: Uri.parse('https://tart.run/'),
+        manualUrl: 'https://tart.run/',
         needsHomebrew: true,
+        needsTerminal: false,
       ),
     ],
     RuntimeId.appleContainer: [
-      InstallOption(
+      InstallChoice(
+        id: 'brew',
         method: 'brew',
         title: 'Apple container via Homebrew',
         detail: 'Linux containers as lightweight VMs. Installs the container CLI, then starts its system service.',
         command: 'brew install container && container system start --enable-kernel-install',
-        download: Uri.parse('https://github.com/apple/container/releases'),
+        manualUrl: 'https://github.com/apple/container/releases',
         needsHomebrew: true,
+        needsTerminal: false,
       ),
     ],
     RuntimeId.docker: [
-      InstallOption(
+      InstallChoice(
+        id: 'desktop',
         method: 'desktop',
         title: 'Docker Desktop',
         detail: 'The standard choice (large download). Open Docker once after installing to finish its setup.',
         command: 'brew install --cask docker-desktop',
-        download: Uri.parse('https://www.docker.com/products/docker-desktop/'),
+        manualUrl: 'https://www.docker.com/products/docker-desktop/',
         needsHomebrew: true,
+        needsTerminal: false,
       ),
-      InstallOption(
+      InstallChoice(
+        id: 'colima',
         method: 'colima',
         title: 'Colima + Docker CLI',
         detail: 'Command-line only, no app. Installs colima and docker, then starts colima.',
         command: 'brew install colima docker && colima start',
-        download: Uri.parse('https://github.com/abiosoft/colima'),
+        manualUrl: 'https://github.com/abiosoft/colima',
         needsHomebrew: true,
+        needsTerminal: false,
       ),
     ],
   };

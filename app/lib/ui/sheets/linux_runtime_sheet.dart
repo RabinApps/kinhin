@@ -87,7 +87,7 @@ class _Choice extends StatelessWidget {
             ],
           ),
           for (final line in lines) Text(line, style: text.bodySmall),
-          if (tool?.blocked case final blocked?)
+          if (tool?.status.blocked case final blocked?)
             Text(
               t.tool.unsupported(reason: blocked),
               style: text.bodySmall!.copyWith(color: colors.warn),
@@ -95,7 +95,7 @@ class _Choice extends StatelessWidget {
           AppButton(
             installed ? t.linux.useIt : t.linux.startInstall,
             kind: ButtonKind.primary,
-            onPressed: tool == null || tool.blocked != null ? null : () => Navigator.pop(context, runtime),
+            onPressed: tool == null || tool.status.blocked != null ? null : () => Navigator.pop(context, runtime),
           ),
         ],
       ),

@@ -74,8 +74,8 @@ void main() {
       await tester.pumpAndSettle();
       expect((shellOf(tester).section, window.opened), (section, index + 1));
     }
-    client.host.setupComplete = true;
-    await tester.pump(const Duration(minutes: 1));
+    setupOf(tester).finished();
+    await tester.pump();
     menu.row('Settings…').onChosen!();
     expect(shellOf(tester).section, Section.settings);
   });

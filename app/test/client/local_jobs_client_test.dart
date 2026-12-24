@@ -31,6 +31,8 @@ void main() {
     expect((await jobs.status(id, fromLine: 0)).state, JobState.cancelled);
     expect(daemon.jobs.requests, hasLength(1));
     expect(cli.runs, isEmpty);
+    daemon.jobs.unavailable.addAll(JobKind.values);
+    expect([jobs.canStart(JobKind.installTool), jobs.canStart(JobKind.reset)], [false, true]);
   });
 
   test('the CLI resets every scope, and its output is read once', () async {

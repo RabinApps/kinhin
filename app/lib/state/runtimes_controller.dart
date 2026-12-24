@@ -25,6 +25,12 @@ final class RuntimesController extends LiveController<RuntimesStatus> {
   /// The place of a build of [runtime]'s [image].
   static Object imagePlace(RuntimeId runtime, String image) => ('image', runtime, image);
 
+  /// Whether the app can install tools here. Otherwise the user does it in a terminal.
+  bool get canInstall => _jobs.canStart(JobKind.installTool);
+
+  /// Whether the app can build images here.
+  bool get canBuild => _jobs.canStart(JobKind.buildImage);
+
   /// Whether an install or a build runs. They run one at a time, because each keeps the machine busy.
   bool get busy => _running.isNotEmpty;
 
@@ -32,7 +38,7 @@ final class RuntimesController extends LiveController<RuntimesStatus> {
   Future<RuntimesStatus> fetch() => _client.runtimesStatus();
 
   /// Installs [runtime]'s tool with [option]. With [prepareImage] its base image follows.
-  Future<void> install(RuntimeId runtime, InstallOption option, {bool prepareImage = false}) => _start(
+  Future<void> install(RuntimeId runtime, InstallChoice option, {bool prepareImage = false}) => _start(
     installPlace(runtime),
     JobRequest(
       JobKind.installTool,

@@ -40,7 +40,9 @@ class ForgeCard extends StatelessWidget {
     final words = t.accounts.card;
     final forge = account.forge;
     final name = t.forgeName(forge);
-    final canChoose = enabled && account.hasToken;
+    // Its token can only be checked together with a scope.
+    final scopeFirst = !forge.listsRepositories;
+    final canChoose = enabled && !account.isChecking && (account.hasToken || scopeFirst);
     final hint = forge == ForgeId.github
         ? (words.gitHubHint.mac, words.gitHubHint.computer)
         : (words.hint.mac, words.hint.computer);
@@ -101,7 +103,7 @@ class ForgeCard extends StatelessWidget {
                 semanticLabel: words.scopeOf(forge: name),
                 listLabel: words.showRepositories,
                 value: account.scope,
-                hint: account.hasToken ? t.scopeHint(forge) : words.connectFirst,
+                hint: account.hasToken || scopeFirst ? t.scopeHint(forge) : words.connectFirst,
                 options: account.repositories,
                 onChanged: canChoose ? (scope) => account.scope = scope : null,
                 onCommit: () => account.commit().ignore(),

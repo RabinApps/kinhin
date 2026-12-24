@@ -48,7 +48,7 @@ class TartSettings extends StatelessWidget {
     final RuntimesView(:settings, :enabled, :status) = view;
     final tool = status?.tools[RuntimeId.tart];
     final installed = tool?.installed ?? false;
-    final built = tool?.builtImages?.contains(settings.image) ?? false;
+    final built = tool?.status.builtImages?.contains(settings.image) ?? false;
     final macOsIssue = context.watch<CapacityController>().issueOf(const {IdleFloor.macOs});
     final linux = settings.tartRunsLinux;
     return Column(

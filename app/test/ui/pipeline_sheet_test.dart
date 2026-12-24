@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
@@ -101,6 +102,9 @@ final class _Client implements KinhinClient {
 
   @override
   HostClient get host => _fleet.host;
+
+  @override
+  AccountsClient get accounts => _fleet.accounts;
 
   @override
   ConfigClient get config => _fleet.config;

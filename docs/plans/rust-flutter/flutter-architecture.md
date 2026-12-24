@@ -213,7 +213,7 @@ What a daemon cannot do for itself, the CLI in the app's bundle does: install, r
 
 | Part | Does |
 |---|---|
-| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. `FakeCli` runs nothing |
+| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. On Windows, which has no such request, `taskkill` ends it with everything it started, and it puts nothing back. `FakeCli` runs nothing |
 | `desktop/daemon_service.dart` | Reads the LaunchAgent or systemd unit, and asks the system whether it runs. It changes nothing |
 | `client/local_daemon.dart` | Puts these together for the real daemon only. A demo or a test has no `LocalDaemon`, so it never runs the CLI |
 | `client/local_settings_client.dart`, `local_jobs_client.dart` | The Settings page and every reset. The rest goes to the daemon |
@@ -261,7 +261,7 @@ session, on macOS or on Windows, or with the Swift CLI.
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
 | Contract | `test/client/rust_daemon_test.dart` and `test/ui/recorded_daemon_test.dart`: the clients and the whole app on answers that the Rust daemon really gave |
-| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`) |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`). A file for macOS and Linux only is left out on Windows and nowhere else |
 
 **Test against a real daemon.** The recordings are in `app/test/fixtures/rust_daemon/`. Make them again when the daemon's answers change, one for each config in the list of
 `test/support/recorded_daemon.dart`:
@@ -272,11 +272,17 @@ session, on macOS or on Windows, or with the Swift CLI.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
    job runs, and replace the forge's address.
-   With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`).
+   With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
+   with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`). Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live`:
+   the recordings are of a machine whose Docker is stopped. `live` is older than `setup_status`.
 
 `KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
 with a folder of its own, and looks at the file afterwards. It also checks each reason for having no fleet, the estimates, and, on Linux, `doctor` and `reset`
 of the CLI without a daemon. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
+
+`KINHIN_RS=<path of kinhin-rs> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
+ran. On the way a forge does not answer, a token is wrong, Docker stops, the user leaves halfway and changes the file by hand, and in the end resets the settings and starts over. It takes about two minutes. Run it after a
+change of the wizard, or of what the daemon does for it.
 
 ## 8. Adding a page
 
@@ -292,7 +298,7 @@ of the CLI without a daemon. It is not part of `flutter test`. Run it after a ch
 
 ## 9. Not there yet
 
-All eight sections, the setup wizard and their sheets exist. Everything beyond today's RPC runs against the fake only.
+All eight sections, the setup wizard and their sheets exist. What the daemon has no method for runs against the fake only.
 
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
@@ -306,15 +312,25 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
     itself it uses its own sentence, else the daemon's. Settings that this engine lacks (`unsupported` in `config_validate`) are named in that reason, so no page asks for the list.
   - A daemon without the settings in `config_get` keeps the pages read-only, and "Edit YAML…" opens the file in the user's own editor. For a file that does not load, the
     capabilities in `ping` decide.
-- **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, and `setupProblem` says why. Only `config_missing` and `no_accounts` count as not set up. For the others Fleet
-  shows the reason with a button: Accounts for a missing token, "Edit YAML…" for a file that does not load or asks for what the engine lacks. A reason that the app does not know, or none, is only
-  shown. No daemon with `host_info` and without `setupProblem` was ever released, so there is no fallback. The wizard needs
-  `setup_status`, which the Rust daemon has now; until the app asks for it, the app shows its pages instead. The daemon also gives the settings of a file that is refused, such as one without `docker:` on
-  Linux, makes the first file, and saves such a file step by step.
+- **Setup:** the wizard runs against the real daemon.
+  - `host_info` says why there is no fleet. Only `config_missing` and `no_accounts` open the wizard. For the other reasons Fleet shows the reason with a button: Accounts for a missing token,
+    "Edit YAML…" for a file that does not load or asks for what the engine lacks. A reason that the app does not know, or none, is only shown.
+  - `SetupController` decides once, with the first answer of a daemon. After that the setup lasts until the user presses "Start fleet", since the daemon calls it complete as soon as there is a token and
+    something to serve. An unfinished one is remembered in the app's preferences (`settingUp`), so it goes on after a restart. One that was finished in a terminal ends at the next start of the app,
+    when the fleet runs.
+  - The daemon starts its fleet as soon as the file and the tokens are complete. So every edit of the wizard goes through `state/setup_edits.dart`, which writes `autostart: false` until "Start fleet" writes the
+    user's choice. The first edit makes the file (`config_edit` with the revision `none`). Only the wizard makes one.
+  - The wizard shows the settings of a file that is refused, such as one without `docker:` on Linux, because each step mends a part of it.
+  - A daemon without `setup_status` cannot serve the wizard. There the app shows its pages, as before.
+- **Tokens:** a token goes to `forge_probe` and `credential_set` only, and the field is emptied once it is stored. A `problem` in the answer means that it is stored and not in use yet; the app never asks for the
+  fleet's `replace_account_token` after it. Azure DevOps and Bitbucket cannot check a token without its scope, so the form asks for that first. An address with `http://` outside this machine needs
+  `allow_insecure_http: true` in the file, which only the user writes.
+- **Installs and image builds** wait for `job_*`. Until then the wizard and Runtimes give the command to run in a terminal, or the guide of the tool, and see by themselves when it is done. The setup can be finished
+  without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, and what it refuses), also with
-  jobs from a real Gitea in Docker, and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, and what it refuses), also with
+  jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
 - **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.

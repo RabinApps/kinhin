@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../desktop/app_menu.dart';
 import '../../desktop/app_window.dart';
 import '../../i18n/translations.g.dart';
-import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../sheets/support_sheet.dart';
 import 'app_menus.dart';
@@ -54,7 +54,7 @@ class _MenuHostState extends State<MenuHost> {
 
   /// Opens the window at [section]. Until setup is done the wizard is the whole window, and leads to the Fleet page.
   void _openAt(Section section) {
-    if (context.read<HostController>().value?.setupComplete != false) context.read<ShellModel>().select(section);
+    if (!(context.read<SetupController>().isNeeded ?? false)) context.read<ShellModel>().select(section);
     widget.window.open();
   }
 

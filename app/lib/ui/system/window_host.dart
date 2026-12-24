@@ -10,7 +10,7 @@ import '../../i18n/translations.g.dart';
 import '../../state/app_preferences.dart';
 import '../../state/failure_record.dart';
 import '../../state/fleet_controller.dart';
-import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import 'tray_access.dart';
 import 'window_memory.dart';
 import 'window_rules.dart';
@@ -34,7 +34,7 @@ class WindowHost extends StatefulWidget {
 
 class _WindowHostState extends State<WindowHost> {
   late final AppPreferences _preferences = context.read<AppPreferences>();
-  late final HostController _host;
+  late final SetupController _setup;
   late final FailureRecord _failures = context.read<FailureRecord>();
   late final FleetController _fleet = context.read<FleetController>();
   late final WindowMemory _memory = WindowMemory(widget.window, _preferences);
@@ -48,7 +48,7 @@ class _WindowHostState extends State<WindowHost> {
   @override
   void initState() {
     super.initState();
-    _host = context.read<HostController>();
+    _setup = context.read<SetupController>();
     widget.window.listen(onOpen: _opening, onChange: _memory.changed, onClose: _close, onQuit: _quitting);
     _preferences.addListener(_updateDock);
     // The system can end the app, too: at logout, or from the Dock.
@@ -81,14 +81,14 @@ class _WindowHostState extends State<WindowHost> {
     } else {
       _tellFleet();
       _updateDock();
-      _host.addListener(_openForSetup);
+      _setup.addListener(_openForSetup);
       _openForSetup();
     }
   }
 
   /// Setup needs the window, whatever the launch mode.
   void _openForSetup() {
-    if (_host.value?.setupComplete == false) widget.window.open();
+    if (_setup.isNeeded ?? false) widget.window.open();
   }
 
   /// Whether the user has a way to open a hidden window.
@@ -105,7 +105,7 @@ class _WindowHostState extends State<WindowHost> {
     _putBack();
     _isOpen = true;
     _tellFleet();
-    _host.removeListener(_openForSetup);
+    _setup.removeListener(_openForSetup);
     _updateDock();
     _memory.opened();
   }
@@ -141,7 +141,7 @@ class _WindowHostState extends State<WindowHost> {
   void dispose() {
     unawaited(_locales.cancel());
     _lifecycle.dispose();
-    _host.removeListener(_openForSetup);
+    _setup.removeListener(_openForSetup);
     _preferences.removeListener(_updateDock);
     _memory.dispose();
     super.dispose();

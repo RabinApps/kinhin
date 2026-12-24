@@ -19,6 +19,9 @@ final class LocalJobsClient implements JobsClient {
   final List<JobStatus> _resets = [];
 
   @override
+  bool canStart(JobKind kind) => kind == JobKind.reset || _daemon.canStart(kind);
+
+  @override
   Future<String> start(JobRequest request) async {
     if (request.kind != JobKind.reset) return _daemon.start(request);
     if (_cli.cli.path == null) throw const CliMissing();

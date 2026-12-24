@@ -9,6 +9,7 @@ import 'app_preferences.dart';
 import 'config_controller.dart';
 import 'jobs_controller.dart';
 import 'live_controller.dart';
+import 'setup_controller.dart';
 
 /// What the user can have done to kinhin on this machine.
 enum InstallationAction {
@@ -28,13 +29,14 @@ enum InstallationAction {
 /// kinhin on this machine: the daemon, the command line tool, the sandbox users, and the reset of it all.
 final class SettingsController extends LiveController<Installation> {
   /// Creates the controller of the machine behind [_client]. A change of the daemon also changes what the [_others]
-  /// know. The [_log] never shows a token that went through here.
-  SettingsController(this._client, this._jobs, this._preferences, this._others, {this._log})
+  /// know, and a reset of the settings begins the [_setup] again. The [_log] never shows a token that went through here.
+  SettingsController(this._client, this._jobs, this._preferences, this._others, {this._setup, this._log})
     : super(watchedInterval: const Duration(seconds: 15));
 
   final SettingsClient _client;
   final JobsController _jobs;
   final AppPreferences _preferences;
+  final SetupController? _setup;
   final AppLog? _log;
   final List<LiveController<Object>> _others;
 
@@ -116,6 +118,7 @@ final class SettingsController extends LiveController<Installation> {
       if (scope.includesConfig && job?.state == JobState.succeeded) {
         _preferences.reset();
         _fleetBeganAgain();
+        unawaited(_setup?.startOver());
       }
       // Also after a failure, which may have removed a part.
       unawaited(refresh());

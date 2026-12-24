@@ -291,6 +291,9 @@ final class DockerSettings {
   /// The image of its containers.
   final String image;
 
+  /// The command that builds [image] in a terminal. It reads the rest from the settings.
+  String get imageCommand => 'kinhin image prepare --docker${image == defaultLinuxImage ? '' : ' --target $image'}';
+
   /// What [image] is built on; null for the usual one.
   final String? baseImage;
 

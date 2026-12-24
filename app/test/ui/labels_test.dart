@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -36,7 +35,7 @@ void main() {
   testWidgets('no two buttons of the setup sound the same', (tester) async {
     final client = FakeKinhinClient(DemoFleet.setup);
     for (final runtime in const [RuntimeId.tart, RuntimeId.appleContainer, RuntimeId.docker]) {
-      client.accounts.tools[runtime] = ToolState.missing;
+      client.accounts.tools[runtime] = SetupToolState.missing;
     }
     await openApp(tester, client, size: const Size(1300, 4000));
     expect(_repeated(tester), isEmpty);

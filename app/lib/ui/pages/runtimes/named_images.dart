@@ -170,7 +170,7 @@ class _ImageBox extends StatelessWidget {
     final t = context.t;
     final words = t.runtimesPage;
     final colors = context.colors;
-    final built = status?.tools[RuntimeId.tart]?.builtImages?.contains(image.name) ?? false;
+    final built = status?.tools[RuntimeId.tart]?.status.builtImages?.contains(image.name) ?? false;
     Future<bool> save(String key, Object? value) => _saveImage(context, image.name, key, value);
     return SettingBox(
       title: image.name,

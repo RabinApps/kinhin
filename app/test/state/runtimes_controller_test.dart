@@ -27,13 +27,16 @@ void main() {
   RuntimeTool tool(RuntimeId runtime) => runtimes.value!.tools[runtime]!;
 
   test('an install shows as soon as it is done, and holds others back until then', () async {
-    expect((tool(RuntimeId.docker).installed, tool(RuntimeId.docker).health), (false, RuntimeHealth.missing));
-    final install = runtimes.install(RuntimeId.docker, tool(RuntimeId.docker).installOptions.first);
+    expect(
+      (tool(RuntimeId.docker).installed, tool(RuntimeId.docker).status.health),
+      (false, RuntimeToolHealth.missing),
+    );
+    final install = runtimes.install(RuntimeId.docker, tool(RuntimeId.docker).status.installOptions.first);
     expect(runtimes.busy, isTrue);
     await runtimes.buildImage(RuntimeId.docker, 'x');
     await install;
     await pumpEventQueue();
-    expect((runtimes.busy, tool(RuntimeId.docker).health), (false, RuntimeHealth.ready));
+    expect((runtimes.busy, tool(RuntimeId.docker).status.health), (false, RuntimeToolHealth.ready));
     expect(client.jobs.requests.single.arguments, {
       'runtime': 'docker',
       'option': 'docker-desktop',
@@ -41,7 +44,7 @@ void main() {
     });
     await runtimes.buildImage(RuntimeId.docker, 'x');
     await pumpEventQueue();
-    expect(tool(RuntimeId.docker).builtImages, contains('x'));
+    expect(tool(RuntimeId.docker).status.builtImages, contains('x'));
   });
 
   test('a job that does not start frees the way', () async {
@@ -55,8 +58,8 @@ void main() {
       ..installed.add(RuntimeId.appleContainer)
       ..containerServiceRunning = false;
     await runtimes.refresh();
-    expect(tool(RuntimeId.appleContainer).health, RuntimeHealth.broken);
+    expect(tool(RuntimeId.appleContainer).status.health, RuntimeToolHealth.broken);
     await runtimes.startContainerService();
-    expect(tool(RuntimeId.appleContainer).health, RuntimeHealth.ready);
+    expect(tool(RuntimeId.appleContainer).status.health, RuntimeToolHealth.ready);
   });
 }

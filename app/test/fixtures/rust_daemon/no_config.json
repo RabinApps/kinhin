@@ -30,11 +30,17 @@
         "config_edit",
         "config_get",
         "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
         "doctor",
         "eta_clear",
         "eta_rebuild",
         "eta_status",
-        "host_info"
+        "forge_probe",
+        "host_info",
+        "runtimes_status",
+        "setup_status"
       ],
       "pong": true,
       "protocol": 1,
@@ -110,21 +116,45 @@
           },
           {
             "configured": false,
-            "detail": "stored in the environment — add a gitea account to config.yaml to use it",
+            "detail": "no token stored — add a gitlab account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "gitlab",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a gitea account to config.yaml, then run: kinhin auth set --account NAME",
             "id": "gitea",
-            "stored": true
+            "stored": false
           },
           {
             "configured": false,
             "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
             "id": "forgejo",
             "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "buildkite",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "azuredevops",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "bitbucket",
+            "stored": false
           }
         ]
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 48 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -149,7 +179,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 48,
+        "freeDiskGB": 47,
         "logicalCores": 4,
         "memoryGB": 15
       },
@@ -178,5 +208,105 @@
   },
   "eta_status": {
     "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one"
+  },
+  "setup_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "image": {
+            "name": "kinhin-ci-linux",
+            "problem": "could not look for image 'kinhin-ci-linux': Docker does not answer",
+            "state": "unclear"
+          },
+          "options": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker",
+          "state": "stopped"
+        }
+      ]
+    }
+  },
+  "runtimes_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "health": "broken",
+          "image": {
+            "name": "kinhin-ci-linux",
+            "problem": "could not look for image 'kinhin-ci-linux': Docker does not answer",
+            "state": "unclear"
+          },
+          "installOptions": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "labels": [],
+          "path": "/usr/bin/docker",
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker"
+        }
+      ]
+    }
+  },
+  "credential_status": {
+    "payload": {
+      "credentials": [
+        {
+          "forge": "github",
+          "name": "github",
+          "state": "missing"
+        },
+        {
+          "forge": "gitlab",
+          "name": "gitlab",
+          "state": "missing"
+        },
+        {
+          "forge": "gitea",
+          "name": "gitea",
+          "state": "missing"
+        },
+        {
+          "forge": "forgejo",
+          "name": "forgejo",
+          "state": "missing"
+        },
+        {
+          "forge": "buildkite",
+          "name": "buildkite",
+          "state": "missing"
+        },
+        {
+          "forge": "azuredevops",
+          "name": "azuredevops",
+          "state": "missing"
+        },
+        {
+          "forge": "bitbucket",
+          "name": "bitbucket",
+          "state": "missing"
+        }
+      ],
+      "place": "the environment"
+    }
   }
 }

@@ -1053,6 +1053,10 @@ class Translations$accounts$status$en {
   /// en: 'Paste a token first.'
   String get needsToken => 'Paste a token first.';
 
+  /// en: 'Fill in “{field}” first — kinhin can only check this token together with it.'
+  String needsScope({required Object field}) =>
+      'Fill in “${field}” first — kinhin can only check this token together with it.';
+
   /// en: 'Checking the token…'
   String get checking => 'Checking the token…';
 
@@ -1072,6 +1076,9 @@ class Translations$accounts$status$en {
 
   /// en: 'Now serving {scope} on {forge} ✓'
   String servingOn({required Object scope, required Object forge}) => 'Now serving ${scope} on ${forge} ✓';
+
+  /// en: 'Token stored ✓, but the fleet doesn't use it yet — {reason}'
+  String notInUse({required Object reason}) => 'Token stored ✓, but the fleet doesn\'t use it yet — ${reason}';
 
   /// en: 'Couldn't save the token — {reason}'
   String tokenNotSaved({required Object reason}) => 'Couldn\'t save the token — ${reason}';
@@ -3739,6 +3746,13 @@ class Translations$runtimesPage$image$en {
     _root,
   );
 
+  /// en: 'The app can't build images on this system yet. This command builds the image in a terminal.'
+  String get byHand => 'The app can\'t build images on this system yet. This command builds the image in a terminal.';
+
+  /// en: 'The runner image isn't there yet, so jobs can't start. This command builds it in a terminal; the app sees it when it is done.'
+  String get missingByHand =>
+      'The runner image isn\'t there yet, so jobs can\'t start. This command builds it in a terminal; the app sees it when it is done.';
+
   /// en: 'Couldn't build the image'
   String get startFailed => 'Couldn\'t build the image';
 
@@ -4175,6 +4189,10 @@ class Translations$runtimesPage$install$en {
   /// en: 'kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.'
   String get withHomebrew =>
       'kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.';
+
+  /// en: 'kinhin can't install {tool} from the app on this system yet. Install it yourself: the app sees it as soon as it is there.'
+  String byHand({required Object tool}) =>
+      'kinhin can\'t install ${tool} from the app on this system yet. Install it yourself: the app sees it as soon as it is there.';
 
   /// en: 'This one needs your password, so run it yourself in a terminal.'
   String get inTerminal => 'This one needs your password, so run it yourself in a terminal.';
@@ -5138,6 +5156,9 @@ class Translations$setup$tools$en {
 
   /// en: 'installed, but its service isn't running'
   String get stopped => 'installed, but its service isn\'t running';
+
+  /// en: 'installed, but it doesn't work — {reason}'
+  String stoppedBecause({required Object reason}) => 'installed, but it doesn\'t work — ${reason}';
 
   /// en: 'not supported — {reason}'
   String unsupported({required Object reason}) => 'not supported — ${reason}';

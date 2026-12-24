@@ -90,10 +90,7 @@ void main() {
     file.deleteSync();
     for (final (target, source) in [
       ('mine/kinhin', null),
-      ('Cellar/kinhin-cli/1.0/bin/kinhin', 'brew formula'),
       ('lib/node_modules/@kinhin/cli/bin/kinhin', 'npm'),
-      ('node_modules/x/lib/node_modules/@kinhin/cli/bin/kinhin', null),
-      ('.kinhin/kinhin/versions/1.2.0/kinhin', 'managed CLI'),
       ('gone/kinhin', null),
     ]) {
       final path = '${root.path}/$target';

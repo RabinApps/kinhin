@@ -23,6 +23,7 @@
     },
     "needsServer": "Enter your {forge} server address first.",
     "needsToken": "Paste a token first.",
+    "needsScope": "Fill in “{field}” first — kinhin can only check this token together with it.",
     "checking": "Checking the token…",
     "refused": "That token didn't work — {reason}\nIt needs — {needs}",
     "connected": {
@@ -31,6 +32,7 @@
     },
     "serving": "Now serving {scope} ✓",
     "servingOn": "Now serving {scope} on {forge} ✓",
+    "notInUse": "Token stored ✓, but the fleet doesn't use it yet — {reason}",
     "tokenNotSaved": "Couldn't save the token — {reason}",
     "notSaved": "Not saved — {reason}",
     "notRemoved": "Couldn't remove — {reason}"

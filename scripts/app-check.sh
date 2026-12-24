@@ -52,6 +52,8 @@ if [[ "$(cat lib/i18n/*.g.dart | cksum)" != "$before" ]]; then
 fi
 
 stage "analyze"
+# Written for the coverage gate below, so one from an earlier run may name files that are gone.
+rm -f test/every_file_test.dart
 dart analyze --fatal-infos
 
 if [[ $fast -eq 1 ]]; then

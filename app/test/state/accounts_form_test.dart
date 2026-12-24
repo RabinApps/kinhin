@@ -10,12 +10,14 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// A form on a fake fleet.
 final class _Setup {
-  _Setup(DemoFleet demo) : client = FakeKinhinClient(demo);
+  _Setup(DemoFleet demo, {this._isSetup = false}) : client = FakeKinhinClient(demo);
+
+  final bool _isSetup;
 
   final FakeKinhinClient client;
   late final config = ConfigController(client.config);
   late final accounts = AccountsController(client.accounts);
-  late final form = AccountsForm(accounts, config);
+  late final form = AccountsForm(accounts, config, isSetup: _isSetup);
 
   static Future<_Setup> open([DemoFleet demo = DemoFleet.running]) async {
     final setup = _Setup(demo);
@@ -86,7 +88,7 @@ void main() {
     expect(card.token, 'secret', reason: 'it was not sent');
     card.server = 'https://git.example.com';
     await card.connect();
-    expect((card.status as NowServing).scope, 'acme/api');
+    expect((card.status as TokenChecked).check.message, 'Token works against acme/api');
     expect(it.saved('gitea'), ('acme/api', 'https://git.example.com'));
   });
 
@@ -263,5 +265,114 @@ void main() {
     it.form.dispose();
     it.config.dispose();
     it.accounts.dispose();
+  });
+
+  group('forges that do not say what a token sees', () {
+    test('need the scope first, and keep no token that cannot serve it', () async {
+      final it = await _Setup.open(DemoFleet.setup);
+      it.form.pick(ForgeId.bitbucket);
+      final card = it.card(ForgeId.bitbucket)..token = 'secret';
+      await card.connect();
+      expect([card.status, it.client.accounts.probes], [isA<NeedsScope>(), 0]);
+      card.scope = 'acme';
+      it.client.accounts.scopeProblem = 'no runners for you';
+      await card.connect();
+      expect([(card.status as TokenChecked).check.ok, card.token, card.hasToken], [false, 'secret', false]);
+      it.client.accounts.scopeProblem = null;
+      await card.connect();
+      expect([(card.status as TokenChecked).check.ok, card.token, card.hasToken], [true, '', true]);
+      expect(it.saved('bitbucket'), ('acme', null));
+      expect(card.repositories, isEmpty);
+    });
+
+    test('are not asked for a list', () async {
+      final it = _Setup(DemoFleet.setup);
+      it.client.accounts.stored['azuredevops'] = ForgeId.azuredevops;
+      it.form;
+      addTearDown(it.form.dispose);
+      await it.config.refresh();
+      await it.accounts.refresh();
+      it.card(ForgeId.azuredevops).server = 'https://dev.azure.com/acme';
+      await it.config.refresh();
+      await pumpEventQueue();
+      expect(it.client.accounts.probes, 0);
+    });
+  });
+
+  test('a token that the fleet does not use says why, once the account is whole', () async {
+    final it = await _Setup.open();
+    it.client.accounts.notInUse = 'the forge refused it';
+    final card = it.card(ForgeId.github)..token = 'secret';
+    await card.connect();
+    expect((card.status as TokenNotInUse).reason, 'the forge refused it');
+    expect([card.token, card.hasToken], ['', true]);
+    card
+      ..token = 'secret'
+      ..scope = 'acme/web';
+    await card.connect();
+    expect(card.status, isA<TokenChecked>(), reason: 'the new scope was saved, which starts the fleet again');
+  });
+
+  test('what the file allows for a server goes to the forge with the question', () async {
+    final it = _Setup(DemoFleet.setup);
+    it.client.config.settings = {
+      'accounts': [
+        {'name': 'home', 'forge': 'gitea', 'instance': 'http://git.lan', 'scope': 'a/b', 'allow_insecure_http': true},
+      ],
+    };
+    it.form;
+    addTearDown(it.form.dispose);
+    await it.config.refresh();
+    await it.accounts.refresh();
+    final account = it.form.others.single..token = 'secret';
+    await account.connect();
+    expect(it.client.accounts.asked.last.allowInsecureHttp, isTrue);
+    account
+      ..server = 'http://other.lan'
+      ..token = 'secret';
+    await account.connect();
+    expect(it.client.accounts.asked.last.allowInsecureHttp, isNull, reason: 'it was allowed for the other server');
+  });
+
+  group('in the wizard', () {
+    late _Setup it;
+    setUp(() async {
+      it = _Setup(DemoFleet.setup, isSetup: true);
+      it.form;
+      addTearDown(it.form.dispose);
+      it.client.config.isMissing = true;
+      await it.config.refresh();
+      await it.accounts.refresh();
+    });
+
+    test('the first account makes the file, and the fleet waits', () async {
+      it.form.pick(ForgeId.gitlab);
+      it.client.accounts.notInUse = 'there is nothing to run jobs on';
+      final card = it.card(ForgeId.gitlab)..token = 'secret';
+      await card.connect();
+      expect(it.config.value!.isMissing, isTrue, reason: 'a token is not in the file');
+      card.scope = 'acme/web';
+      await card.commit();
+      expect(it.saved('gitlab'), ('acme/web', null));
+      expect(it.config.value!.config!.autostart?.value, isFalse);
+      card.token = 'other';
+      await card.connect();
+      expect(card.status, isA<TokenChecked>(), reason: 'the wizard says itself what is missing');
+    });
+  });
+
+  test('without a file the page offers nothing: only the setup makes one', () async {
+    final it = _Setup(DemoFleet.running);
+    it.client.config.isMissing = true;
+    it.form;
+    addTearDown(it.form.dispose);
+    await it.config.refresh();
+    await it.accounts.refresh();
+    expect(it.form.cards, isEmpty);
+    it.form
+      ..newName = 'work'
+      ..newScope = 'acme';
+    await it.form.add();
+    expect(it.config.value!.isMissing, isTrue);
   });
 }

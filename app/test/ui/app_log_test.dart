@@ -10,7 +10,6 @@ import 'package:kinhin_app/desktop/fake_updater.dart';
 import 'package:kinhin_app/desktop/login_item.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/state/accounts_controller.dart';
 import 'package:kinhin_app/state/app_log.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
@@ -78,10 +77,7 @@ void main() {
     final context = await open(tester);
     final accounts = context.read<AccountsController>();
     await accounts.saveToken(ForgeId.github, 'github', 'plain words 1');
-    await accounts.probe(
-      const AccountTarget(forge: ForgeId.github, name: 'github'),
-      token: 'plain words 2',
-    );
+    await accounts.probe(const ForgeProbeRequest(forge: ForgeId.github, name: 'github', token: 'plain words 2'));
     await context.read<SettingsController>().storeAlertToken('slack', 'plain words 3');
     expect(log.clean('plain words 1, plain words 2, plain words 3'), '[REDACTED], [REDACTED], [REDACTED]');
     await tester.pumpAndSettle();

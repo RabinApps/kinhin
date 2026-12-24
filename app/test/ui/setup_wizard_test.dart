@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/shell_model.dart';
@@ -41,10 +40,27 @@ Future<void> _skip(WidgetTester tester, int steps) async {
 
 const _skipWords = {'Skip for now', 'Vorerst überspringen', 'تخطي الآن'};
 
+/// A Linux machine whose daemon can neither install tools nor build images.
+FakeKinhinClient _byHand({SetupToolState docker = SetupToolState.missing}) => _client(docker: docker)
+  ..host.system = HostSystem.linux
+  ..jobs.unavailable.addAll(JobKind.values)
+  ..accounts.hasHomebrew = false
+  ..accounts.options[RuntimeId.docker] = const [
+    InstallChoice(
+      id: 'docker-engine',
+      method: 'engine',
+      title: 'Docker Engine',
+      detail: 'Add your user to the docker group afterwards.',
+      manualUrl: 'https://docs.docker.com/engine/install/',
+      needsHomebrew: false,
+      needsTerminal: true,
+    ),
+  ];
+
 FakeKinhinClient _client({
-  ToolState tart = ToolState.missing,
-  ToolState container = ToolState.missing,
-  ToolState docker = ToolState.missing,
+  SetupToolState tart = SetupToolState.missing,
+  SetupToolState container = SetupToolState.missing,
+  SetupToolState docker = SetupToolState.missing,
 }) =>
     FakeKinhinClient(DemoFleet.setup)
       ..accounts.tools.addAll({RuntimeId.tart: tart, RuntimeId.appleContainer: container, RuntimeId.docker: docker});
@@ -117,7 +133,7 @@ void main() {
   });
 
   testWidgets('Return goes on, and answers the question about an install first', (tester) async {
-    final client = _client(docker: ToolState.installed);
+    final client = _client(docker: SetupToolState.installed);
     await _open(tester, client, step: 2);
     await press(tester, buttonNamed('Install…').first);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -143,7 +159,7 @@ void main() {
       find.textContaining('You can also run this in Terminal: brew install openai/tools/tart openai/tools/softnet'),
       findsOneWidget,
     );
-    client.accounts.tools[RuntimeId.tart] = ToolState.installed;
+    client.accounts.tools[RuntimeId.tart] = SetupToolState.installed;
     client.jobs.errors[JobKind.buildImage] = 'no space left';
     await tester.pumpWidget(const SizedBox());
     await _open(tester, client, step: 2);
@@ -154,7 +170,7 @@ void main() {
   });
 
   testWidgets('a fleet that does not start says why, and the wizard stays', (tester) async {
-    final client = _client(docker: ToolState.installed)..accounts.stored['github'] = ForgeId.github;
+    final client = _client(docker: SetupToolState.installed)..accounts.stored['github'] = ForgeId.github;
     client.config.settings = {
       'accounts': [
         {'name': 'github', 'scope': 'acme', 'instance': 'https://github.example.com'},
@@ -200,9 +216,9 @@ void main() {
   });
 
   testWidgets('a narrow review of a ready machine', (tester) async {
-    final client = _client(tart: ToolState.installed, docker: ToolState.installed)
+    final client = _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
       ..accounts.stored['github'] = ForgeId.github
-      ..accounts.imageState = SetupImageState.building;
+      ..jobs.output[JobKind.buildImage] = List.filled(1000, 'Downloading…');
     client.config.settings = {
       'accounts': [
         {'name': 'github', 'scope': 'acme'},
@@ -212,16 +228,21 @@ void main() {
         'budget': {'tart': 0.7, 'docker': 0.3},
       },
     };
-    await _open(tester, client, step: 3, size: const Size(350, 900));
+    await _open(tester, client, step: 2, size: const Size(350, 900));
+    await press(tester, buttonNamed('Prepare image'));
+    await _skip(tester, 1);
     expect(find.text('acme — GitHub, account github'), findsOneWidget);
     expect(find.text('macOS jobs (tart) and Linux jobs (Docker)'), findsOneWidget);
     expect(find.text('still being prepared (about 60 GB)'), findsOneWidget);
     expect(find.text('tart 70% · Docker 30%'), findsOneWidget);
     expect(find.text('Ready to start.'), findsOneWidget);
+    await press(tester, buttonNamed('Back'));
+    await press(tester, buttonNamed('Cancel'));
+    await _finishJob(tester);
   });
 
   testWidgets('switches the only Linux runtime on, and the user can switch it off', (tester) async {
-    await _open(tester, _client(docker: ToolState.installed), step: 2);
+    await _open(tester, _client(docker: SetupToolState.installed), step: 2);
     expect(
       find.text("tart isn't installed, so Docker is on for Linux jobs. Change it below any time."),
       findsOneWidget,
@@ -236,7 +257,7 @@ void main() {
   });
 
   testWidgets('helps to choose a Linux runtime', (tester) async {
-    final client = _client(container: ToolState.stopped, tart: ToolState.installed);
+    final client = _client(container: SetupToolState.stopped, tart: SetupToolState.installed);
     await _open(tester, client, step: 2);
     await press(tester, buttonNamed('Set up Linux jobs…'));
     expect(find.text('Choose a Linux runtime'), findsOneWidget);
@@ -272,7 +293,7 @@ void main() {
   });
 
   testWidgets('installs, starts and builds from the list, and says when that does not start', (tester) async {
-    final client = _client(container: ToolState.stopped);
+    final client = _client(container: SetupToolState.stopped);
     client.config.settings = {
       'docker': {'enabled': false},
       'container': {'enabled': true},
@@ -299,7 +320,7 @@ void main() {
   });
 
   testWidgets('a switch that is not saved says why', (tester) async {
-    final client = _client(tart: ToolState.installed);
+    final client = _client(tart: SetupToolState.installed);
     await _open(tester, client, step: 2);
     client.config.check = (_) => 'read only';
     await press(tester, _runtime('Docker'));
@@ -308,7 +329,7 @@ void main() {
   });
 
   testWidgets('tart can run Linux', (tester) async {
-    final client = _client(tart: ToolState.installed)..accounts.imageState = SetupImageState.ready;
+    final client = _client(tart: SetupToolState.installed)..accounts.imageState = RunnerImageState.ready;
     await _open(tester, client, step: 2);
     await press(tester, _runtime('Tart (Linux VM)'));
     expect(find.textContaining('Your fleet labels include “macos”'), findsOneWidget);
@@ -318,7 +339,7 @@ void main() {
   });
 
   testWidgets('rebuilds the image after a question', (tester) async {
-    final client = _client(tart: ToolState.installed)..accounts.imageState = SetupImageState.ready;
+    final client = _client(tart: SetupToolState.installed)..accounts.imageState = RunnerImageState.ready;
     await _open(tester, client, step: 2);
     expect(find.text('tahoe-base ready ✓'), findsOneWidget);
     await press(tester, buttonNamed('Rebuild image…'));
@@ -333,7 +354,7 @@ void main() {
   group('images', () {
     late FakeKinhinClient client;
     setUp(() {
-      client = _client(tart: ToolState.installed, docker: ToolState.installed)
+      client = _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
         ..config.settings = {
           'docker': {'enabled': true},
         };
@@ -411,7 +432,7 @@ void main() {
 
   testWidgets('splits the machine and shows how toolchains work', (tester) async {
     final desktop = FakeDesktop();
-    final client = _client(tart: ToolState.installed, docker: ToolState.installed);
+    final client = _client(tart: SetupToolState.installed, docker: SetupToolState.installed);
     client.config.settings = {
       'docker': {'enabled': true},
     };
@@ -440,7 +461,7 @@ void main() {
   });
 
   testWidgets('another system has no Mac jobs', (tester) async {
-    final client = _client(docker: ToolState.installed)..host.system = HostSystem.linux;
+    final client = _client(docker: SetupToolState.installed)..host.system = HostSystem.linux;
     await _open(tester, client, step: 2);
     expect(find.text('Get this machine ready'), findsOneWidget);
     expect(find.text('macOS jobs (optional)'), findsNothing);
@@ -456,7 +477,7 @@ void main() {
   });
 
   testWidgets('a tool that cannot run here says why', (tester) async {
-    await _open(tester, _client(container: ToolState.unsupported), step: 2);
+    await _open(tester, _client(container: SetupToolState.unsupported), step: 2);
     expect(find.text('not supported — needs macOS 26 on Apple silicon'), findsOneWidget);
     expect(tester.widget<AppCheckbox>(_runtime('Apple container')).onChanged, isNull);
   });
@@ -468,6 +489,115 @@ void main() {
     expect(canPress(tester, 'Continue'), isFalse);
     await press(tester, buttonNamed('Open config.yaml'));
     expect(desktop.opened, ['/Users/me/.kinhin/config.yaml']);
+  });
+
+  group('where the app cannot install or build', () {
+    testWidgets('it says what to do, and goes on when it is done', (tester) async {
+      final desktop = FakeDesktop();
+      final client = _byHand();
+      await _open(tester, client, step: 2, desktop: desktop);
+      await press(tester, buttonNamed('Install…'));
+      expect(find.textContaining("kinhin can't install Docker from the app"), findsOneWidget);
+      expect(find.text('Add your user to the docker group afterwards.'), findsOneWidget);
+      expect(buttonNamed('Install'), findsNothing);
+      await press(tester, buttonNamed('Open guide'));
+      expect(desktop.opened, ['https://docs.docker.com/engine/install/']);
+
+      client.accounts
+        ..tools[RuntimeId.docker] = SetupToolState.stopped
+        ..problems[RuntimeId.docker] = 'permission denied';
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text("installed, but it doesn't work — permission denied"), findsOneWidget);
+      expect(buttonNamed('Start service'), findsNothing);
+
+      client.accounts
+        ..tools[RuntimeId.docker] = SetupToolState.installed
+        ..problems.clear();
+      client.config.settings = {
+        'docker': {'enabled': true, 'image': 'my/runner:1'},
+      };
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(buttonNamed('Build image…'), findsNothing);
+      expect(find.text('kinhin image prepare --docker --target my/runner:1'), findsOneWidget);
+      expect(canPress(tester, 'Continue'), isTrue, reason: 'the image can come later');
+
+      client.accounts.linuxImage = RunnerImageState.ready;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('kinhin image prepare'), findsNothing);
+    });
+
+    testWidgets('a command to install is there to be copied', (tester) async {
+      final client = _client()..jobs.unavailable.addAll(JobKind.values);
+      await _open(tester, client, step: 2);
+      await press(tester, buttonNamed('Install…').last);
+      expect(find.text('brew install --cask docker-desktop'), findsOneWidget);
+      expect([buttonNamed('Install').evaluate().length, buttonNamed('Copy Command').evaluate().length], [0, 1]);
+    });
+  });
+
+  testWidgets('a tool that asks for a password is installed in a terminal', (tester) async {
+    final client = _byHand()..jobs.unavailable.clear();
+    await _open(tester, client, step: 2);
+    await press(tester, buttonNamed('Install…'));
+    expect(find.text('This one needs your password, so run it yourself in a terminal.'), findsOneWidget);
+    expect(buttonNamed('Install'), findsNothing);
+  });
+
+  group('config.yaml', () {
+    testWidgets('that is not there yet is no problem, and the first choice makes it', (tester) async {
+      final client = _client(docker: SetupToolState.installed)
+        ..config.isMissing = true
+        ..host.setupProblem = SetupProblem.configMissing;
+      await _open(tester, client);
+      expect(find.textContaining('has a problem'), findsNothing);
+      await _skip(tester, 1);
+      expect(_isOn(tester, 'Docker'), isTrue);
+      expect((client.config.isMissing, (await client.config.read()).config!.autostart?.value), (false, false));
+    });
+
+    testWidgets('that cannot be read says so', (tester) async {
+      final client = _client()
+        ..config.isMissing = true
+        ..host.setupProblem = SetupProblem.other;
+      await _open(tester, client);
+      expect(find.textContaining('config.yaml has a problem'), findsOneWidget);
+    });
+
+    testWidgets('that still lacks something can be filled, and shows what it lacks', (tester) async {
+      final client = _client(docker: SetupToolState.installed)
+        ..host.system = HostSystem.linux
+        ..config.problem = 'turn on docker'
+        ..config.isReadable = true;
+      client.config.settings = {'accounts': <Object?>[]};
+      await _open(tester, client);
+      expect(find.textContaining('turn on docker'), findsOneWidget);
+      await press(tester, find.widgetWithText(ForgeChip, 'GitHub'));
+      expect(fieldNamed('GitHub access token'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a fleet that does not start keeps the wizard, and says why', (tester) async {
+    final client = _client(docker: SetupToolState.installed)..accounts.stored['github'] = ForgeId.github;
+    client.config.settings = {
+      'accounts': [
+        {'name': 'github', 'scope': 'acme'},
+      ],
+      'docker': {'enabled': true},
+    };
+    client.startProblem = 'the forge does not answer';
+    await _open(tester, client, step: 3);
+    await press(tester, buttonNamed('Start fleet'));
+    expect(find.text("Couldn't start the fleet"), findsOneWidget);
+    expect(find.text('the forge does not answer'), findsOneWidget);
+    await press(tester, buttonNamed('OK'));
+    expect(find.byType(SetupWizard), findsOneWidget);
+    client.startProblem = null;
+    await press(tester, buttonNamed('Start fleet'));
+    expect(find.byType(SetupWizard), findsNothing);
+    expect(shellOf(tester).section, Section.fleet);
   });
 
   testLayout(
@@ -491,7 +621,7 @@ void main() {
   );
   testLayout(
     'Setup, step 2 with images',
-    () => _client(tart: ToolState.installed, docker: ToolState.installed)
+    () => _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
       ..config.settings = {
         'images': [
           {
@@ -508,7 +638,7 @@ void main() {
   );
   testLayout(
     'Setup, step 3',
-    () => _client(tart: ToolState.installed, docker: ToolState.installed)
+    () => _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
       ..config.settings = {
         'docker': {'enabled': true},
       },
@@ -516,6 +646,24 @@ void main() {
       await tester.pumpAndSettle();
       await _skip(tester, 2);
       await press(tester, find.byType(IconButton).first);
+    },
+  );
+  testLayout(
+    'Setup, step 2 by hand',
+    _byHand,
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await _skip(tester, 1);
+      tester.widget<AppButton>(find.byType(AppButton).first).onPressed!();
+      await tester.pumpAndSettle();
+    },
+  );
+  testLayout(
+    'Setup, step 2 with an image to build by hand',
+    () => _byHand(docker: SetupToolState.installed),
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await _skip(tester, 1);
     },
   );
 }

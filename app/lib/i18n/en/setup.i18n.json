@@ -90,6 +90,7 @@
     "missing": "not installed",
     "missingBecause": "not installed — {reason}",
     "stopped": "installed, but its service isn't running",
+    "stoppedBecause": "installed, but it doesn't work — {reason}",
     "unsupported": "not supported — {reason}",
     "install": "Install…",
     "startService": "Start service"

@@ -18,7 +18,7 @@ import '../words/runtimes_text.dart';
 /// Offers to install the tool of [runtime], or Homebrew first when nothing works without it. The install itself is a
 /// job; a `JobPanel` with [RuntimesController.installPlace] shows it.
 Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus status) {
-  final all = status.tools[runtime]?.installOptions ?? const <InstallOption>[];
+  final all = status.tools[runtime]?.status.installOptions ?? const <InstallChoice>[];
   final works = [
     for (final option in all)
       if (status.homebrew || !option.needsHomebrew) option,
@@ -31,16 +31,16 @@ Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus
   );
 }
 
-final _homebrew = Uri.parse('https://brew.sh');
+const _homebrew = 'https://brew.sh';
 
 class _InstallSheet extends StatefulWidget {
   const _InstallSheet(this.runtime, this.options, {required this.first, required this.hasHomebrew});
 
   final RuntimeId runtime;
-  final List<InstallOption> options;
+  final List<InstallChoice> options;
 
   /// The best one that works now.
-  final InstallOption first;
+  final InstallChoice first;
   final bool hasHomebrew;
 
   @override
@@ -48,7 +48,7 @@ class _InstallSheet extends StatefulWidget {
 }
 
 class _InstallSheetState extends State<_InstallSheet> {
-  late InstallOption _option = widget.first;
+  late InstallChoice _option = widget.first;
   bool _prepareImage = false;
   bool _copied = false;
 
@@ -63,7 +63,7 @@ class _InstallSheetState extends State<_InstallSheet> {
   }
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _option.command));
+    await Clipboard.setData(ClipboardData(text: _option.command!));
     if (mounted) setState(() => _copied = true);
   }
 
@@ -74,11 +74,14 @@ class _InstallSheetState extends State<_InstallSheet> {
     final text = Theme.of(context).textTheme;
     final tool = t.toolName(widget.runtime);
     final manualUrl = _option.manualUrl;
+    final canInstall = context.read<RuntimesController>().canInstall;
     final lacksHomebrew = _option.needsHomebrew && !widget.hasHomebrew;
     return AppSheet(
       title: words.title(tool: tool),
       subtitle: lacksHomebrew
           ? t.runtimesPage.homebrew.message(tool: tool)
+          : !canInstall
+          ? words.byHand(tool: tool)
           : _option.needsTerminal
           ? words.inTerminal
           : words.withHomebrew,
@@ -89,9 +92,9 @@ class _InstallSheetState extends State<_InstallSheet> {
           AppButton(
             t.runtimesPage.homebrew.get,
             kind: ButtonKind.primary,
-            onPressed: () => openAddress(context, '$_homebrew'),
+            onPressed: () => openAddress(context, _homebrew),
           )
-        else if (!_option.needsTerminal)
+        else if (canInstall && !_option.needsTerminal)
           AppButton(words.install, kind: ButtonKind.primary, onPressed: _install),
       ],
       children: [
@@ -108,12 +111,13 @@ class _InstallSheetState extends State<_InstallSheet> {
               spacing: 2,
               children: [
                 Text(option.title, style: text.labelLarge),
-                Text(option.command, style: monoStyle(context).copyWith(color: text.bodySmall!.color)),
+                if (option.command case final command?)
+                  Text(command, style: monoStyle(context).copyWith(color: text.bodySmall!.color)),
               ],
             ),
           ),
         Text(_option.detail, style: text.bodySmall),
-        if (widget.runtime == RuntimeId.tart)
+        if (widget.runtime == RuntimeId.tart && canInstall)
           AppCheckbox(
             words.prepareImage,
             detail: words.prepareImageCost,
@@ -124,9 +128,9 @@ class _InstallSheetState extends State<_InstallSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            AppButton(_copied ? words.copied : words.copyCommand, onPressed: _copy),
-            if (_option.needsTerminal && manualUrl != null)
-              AppButton(words.openGuide, onPressed: () => openAddress(context, '$manualUrl')),
+            if (_option.command != null) AppButton(_copied ? words.copied : words.copyCommand, onPressed: _copy),
+            if ((_option.needsTerminal || !canInstall) && manualUrl != null)
+              AppButton(words.openGuide, onPressed: () => openAddress(context, manualUrl)),
           ],
         ),
       ],
@@ -138,15 +142,15 @@ class _HomebrewSheet extends StatelessWidget {
   const _HomebrewSheet(this.runtime, {required this.manualUrl});
 
   final RuntimeId runtime;
-  final Uri? manualUrl;
+  final String? manualUrl;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final words = t.runtimesPage.homebrew;
     final tool = t.toolName(runtime);
-    void open(Uri address) {
-      context.read<Desktop>().openLink(address).ignore();
+    void open(String address) {
+      context.read<Desktop>().openLink(Uri.parse(address)).ignore();
       Navigator.pop(context);
     }
 

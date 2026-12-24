@@ -85,13 +85,7 @@ final class FakeKinhinClient implements KinhinClient {
   late final FakeTasksClient tasks = FakeTasksClient(connection);
 
   @override
-  late final FakeAccountsClient accounts = FakeAccountsClient(
-    connection,
-    onSetupFinished: () {
-      host.setupComplete = true;
-      _running = true;
-    },
-  );
+  late final FakeAccountsClient accounts = FakeAccountsClient(connection);
 
   @override
   late final FakeToolchainsClient toolchains = FakeToolchainsClient(connection);
@@ -116,6 +110,12 @@ final class FakeKinhinClient implements KinhinClient {
 
   /// The note about an image that is being made; null when none is.
   String? imageNotice = 'Baking image for acme/api (go@1.22.5), using base meanwhile';
+
+  /// While set, the fleet does not start, for this reason.
+  String? startProblem;
+
+  /// Whether a fleet that runs goes on with its settings when it is started again.
+  bool keepsOldConfig = false;
 
   /// The error in the status; null when all is well.
   String? lastError;
@@ -171,7 +171,9 @@ final class FakeKinhinClient implements KinhinClient {
   @override
   Future<void> start() async {
     connection.check();
-    config.onFleetStarted();
+    if (startProblem case final problem?) throw DaemonRefused(problem);
+    if (!keepsOldConfig) config.onFleetStarted();
+    host.setupComplete = true;
     _running = true;
   }
 

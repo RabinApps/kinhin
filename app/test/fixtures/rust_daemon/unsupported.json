@@ -30,11 +30,17 @@
         "config_edit",
         "config_get",
         "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
         "doctor",
         "eta_clear",
         "eta_rebuild",
         "eta_status",
-        "host_info"
+        "forge_probe",
+        "host_info",
+        "runtimes_status",
+        "setup_status"
       ],
       "pong": true,
       "protocol": 1,
@@ -45,14 +51,14 @@
     "payload": {
       "alerts": [
         {
-          "message": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+          "message": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
           "source": "startup"
         }
       ],
       "capacityCap": 0,
       "desired": 0,
       "jobCapacity": 0,
-      "lastError": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+      "lastError": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
       "paused": false,
       "queueDepth": 0,
       "records": [],
@@ -125,7 +131,7 @@
         "x64"
       ],
       "notes": [
-        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
       ],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -157,6 +163,12 @@
             "stored": false
           },
           {
+            "configured": false,
+            "detail": "no token stored — add a gitlab account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "gitlab",
+            "stored": false
+          },
+          {
             "configured": true,
             "detail": "stored in the environment · scope: acme/api @ https://git.example.com",
             "id": "gitea",
@@ -168,6 +180,24 @@
             "configured": false,
             "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
             "id": "forgejo",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "buildkite",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "azuredevops",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "bitbucket",
             "stored": false
           }
         ]
@@ -181,7 +211,7 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 48 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -193,7 +223,7 @@
           "title": "Config created"
         },
         {
-          "detail": "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
+          "detail": "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine",
           "id": "daemon",
           "ok": false,
           "title": "Daemon can run the fleet"
@@ -233,7 +263,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 48,
+        "freeDiskGB": 47,
         "logicalCores": 4,
         "memoryGB": 15
       },
@@ -255,12 +285,116 @@
     "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
   },
   "healing_status": {
-    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
   },
   "eta_status": {
-    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and Buildkite accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+    "error": "the daemon has no fleet yet: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+  },
+  "setup_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "image": {
+            "name": "runner",
+            "problem": "could not look for image 'runner': Docker does not answer",
+            "state": "unclear"
+          },
+          "options": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker",
+          "state": "stopped"
+        }
+      ]
+    }
+  },
+  "runtimes_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "health": "broken",
+          "image": {
+            "name": "runner",
+            "problem": "could not look for image 'runner': Docker does not answer",
+            "state": "unclear"
+          },
+          "installOptions": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "labels": [
+            "self-hosted",
+            "kinhin-docker",
+            "x64"
+          ],
+          "path": "/usr/bin/docker",
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker"
+        }
+      ]
+    }
+  },
+  "credential_status": {
+    "payload": {
+      "credentials": [
+        {
+          "forge": "gitea",
+          "name": "gitea",
+          "state": "present"
+        },
+        {
+          "forge": "github",
+          "name": "github",
+          "state": "missing"
+        },
+        {
+          "forge": "gitlab",
+          "name": "gitlab",
+          "state": "missing"
+        },
+        {
+          "forge": "forgejo",
+          "name": "forgejo",
+          "state": "missing"
+        },
+        {
+          "forge": "buildkite",
+          "name": "buildkite",
+          "state": "missing"
+        },
+        {
+          "forge": "azuredevops",
+          "name": "azuredevops",
+          "state": "missing"
+        },
+        {
+          "forge": "bitbucket",
+          "name": "bitbucket",
+          "state": "missing"
+        }
+      ],
+      "place": "the environment"
+    }
   }
 }

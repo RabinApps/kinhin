@@ -154,6 +154,9 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (context) => _shellOf(context.read(), log)),
       ChangeNotifierProvider(create: (_) => FleetController(client, log: log)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
+      ChangeNotifierProvider(
+        create: (context) => SetupController(client.accounts, context.read(), context.read(), context.read()),
+      ),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(
         create: (context) =>
@@ -166,11 +169,14 @@ class KinhinApp extends StatelessWidget {
       Provider(create: (context) => SheetControllers(client.pipelines, context.read<JobsController>())),
       ChangeNotifierProvider(create: (_) => TelemetryController(client.settings)),
       ChangeNotifierProvider(
-        create: (context) => SettingsController(local?.settings ?? client.settings, context.read(), context.read(), [
-          context.read<FleetController>(),
-          context.read<HostController>(),
-          context.read<ConfigController>(),
-        ], log: log)..startPolling(),
+        create: (context) => SettingsController(
+          local?.settings ?? client.settings,
+          context.read(),
+          context.read(),
+          [context.read<FleetController>(), context.read<HostController>(), context.read<ConfigController>()],
+          setup: context.read(),
+          log: log,
+        )..startPolling(),
       ),
       // It brings the daemon up whatever page is open.
       ChangeNotifierProvider(lazy: false, create: _daemonOf),
@@ -179,7 +185,6 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater, log: log)),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks, log: log)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts, log: log)),
-      ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
       ChangeNotifierProvider(create: (context) => CapacityController(context.read(), context.read())),
       ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),

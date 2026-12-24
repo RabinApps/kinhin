@@ -64,6 +64,10 @@ final class AppPreferences extends ChangeNotifier {
   bool get autostartMoved => _values[_autostartKey] == true;
   set autostartMoved(bool moved) => _set(_autostartKey, moved);
 
+  /// Whether the user began the setup and has not finished it.
+  bool get isSettingUp => _values['settingUp'] == true;
+  set isSettingUp(bool on) => _set('settingUp', on ? true : null);
+
   /// Where the window was; null when it never moved.
   WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
   set windowPlace(WindowPlace? place) => _set('window', place?.toJson());

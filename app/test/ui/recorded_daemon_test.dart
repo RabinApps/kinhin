@@ -10,6 +10,7 @@ import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/pages/accounts/forge_picker.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
+import '../support/form_driver.dart';
 import '../support/recorded_daemon.dart';
 
 const _tooOld = 'This page needs a newer daemon. Update the daemon to use it.';
@@ -24,6 +26,13 @@ const _tooOld = 'This page needs a newer daemon. Update the daemon to use it.';
 Finder _banner(String text) => find.descendant(of: find.byType(AppBanner), matching: find.textContaining(text));
 
 Finder save() => find.widgetWithText(AppButton, 'Save');
+
+/// A daemon from before the setup wizard.
+RecordedDaemon _withoutSetup(String name) {
+  final daemon = RecordedDaemon(name);
+  const ['setup_status', 'runtimes_status', 'credential_status'].forEach(daemon.answers.remove);
+  return daemon;
+}
 
 /// The whole app on the daemons that there are, which have some methods and not others.
 void main() {
@@ -41,16 +50,71 @@ void main() {
     }
   }
 
-  for (final name in recordings) {
+  const setups = ['no_config', 'no_accounts'];
+  for (final (name, daemon) in [
+    for (final name in recordings)
+      if (!setups.contains(name)) (name, RecordedDaemon.new),
+    for (final name in setups) (name, _withoutSetup),
+  ]) {
     testWidgets('$name: every page opens, at the smallest size too', (tester) async {
-      await openApp(tester, RpcKinhinClient(RecordedDaemon(name)), size: const Size(1000, 1200));
+      await openApp(tester, RpcKinhinClient(daemon(name)), size: const Size(1000, 1200));
       await tester.pumpAndSettle();
-      expect(find.byType(SetupWizard), findsNothing, reason: 'this daemon has no methods for it');
+      expect(find.byType(SetupWizard), findsNothing);
       await visitAll(tester);
       await resize(tester, const Size(350, 500));
       await visitAll(tester);
     });
   }
+
+  for (final name in setups) {
+    testWidgets('$name: the wizard opens, and each step of it, at the smallest size too', (tester) async {
+      final daemon = RecordedDaemon(name);
+      daemon.answers['config_edit'] = RecordedDaemon('edits').answers['saved'];
+      await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 1200));
+      await tester.pumpAndSettle();
+      for (final size in const [Size(1000, 1200), Size(350, 500)]) {
+        await resize(tester, size);
+        expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+        await press(tester, buttonNamed('Skip for now'));
+        expect(find.textContaining('the Docker daemon is not reachable'), findsOneWidget);
+        await press(tester, buttonNamed('Skip for now'));
+        expect(find.textContaining('Step 3 of 3'), findsOneWidget);
+        expect(canPress(tester, 'Start fleet'), isFalse);
+        await press(tester, buttonNamed('Back'));
+        await press(tester, buttonNamed('Back'));
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.byType(AppBanner), findsNothing);
+    });
+  }
+
+  testWidgets('the wizard says what the forge said, and that a token is there', (tester) async {
+    final daemon = RecordedDaemon('no_config');
+    final tokens = RecordedDaemon('tokens').answers;
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 1600));
+    await tester.pumpAndSettle();
+    await press(tester, find.widgetWithText(ForgeChip, 'Gitea'));
+    await typeInto(tester, 'Gitea server address', 'http://127.0.0.1:9');
+    await typeInto(tester, 'Gitea access token', 'invented');
+    final connect = find.byWidgetPredicate((it) => it is AppButton && it.label == 'Connect');
+    daemon.answers['forge_probe'] = tokens['not_answering'];
+    await press(tester, connect);
+    expect(find.textContaining("That token didn't work — Gitea did not answer: "), findsOneWidget);
+    expect(daemon.calls.map((call) => call.$1), isNot(contains('credential_set')));
+
+    daemon.answers['forge_probe'] = {
+      'payload': {
+        'repositories': ['acme/api'],
+      },
+    };
+    daemon.answers['credential_set'] = tokens['set'];
+    daemon.answers['credential_status'] = tokens['present'];
+    await press(tester, connect);
+    expect(find.text('invented'), findsNothing);
+    expect(find.widgetWithText(AppButton, 'Replace'), findsOneWidget);
+    // Without a file there is no fleet that could use it, which the wizard is there for.
+    expect(find.textContaining('config not found'), findsNothing);
+  });
 
   testWidgets('a job at work has its load and its estimates', (tester) async {
     await openApp(tester, RpcKinhinClient(RecordedDaemon('live')), size: const Size(1000, 2400));
@@ -155,9 +219,10 @@ void main() {
   });
 
   testWidgets('without a fleet the page says why once, and leads to what is missing', (tester) async {
+    // One without a config opens the wizard, unless its daemon is too old for that.
     Future<void> open(String name, String reason) async {
       await tester.pumpWidget(const SizedBox());
-      await openApp(tester, RpcKinhinClient(RecordedDaemon(name)));
+      await openApp(tester, RpcKinhinClient(_withoutSetup(name)));
       await tester.pumpAndSettle();
       expect(_banner(reason), findsOneWidget, reason: name);
     }
@@ -177,7 +242,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(save(), findsOneWidget);
     }
-    // Nothing in the app writes the first file yet, so there is nowhere to go.
+    // Only the wizard writes the first file, so there is nowhere to go.
     await open('no_config', 'config not found');
     expect(find.descendant(of: find.byType(AppBanner), matching: find.byType(AppButton)), findsNothing);
   });
@@ -267,7 +332,7 @@ void main() {
     });
 
     testWidgets('without a fleet the pane says why, and still shows the checks', (tester) async {
-      await open(tester, RecordedDaemon('no_accounts'));
+      await open(tester, _withoutSetup('no_accounts'));
       expect(_banner('the daemon has no fleet yet'), findsOneWidget);
       expect(find.text('Healing'), findsNothing);
       expect(find.text('Not checked'), findsOneWidget);

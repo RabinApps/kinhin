@@ -3,11 +3,14 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json>      from app/
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --edits
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --healing
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tokens
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
 // so give it one in a folder of its own. With `--healing` it approves the first fix that waits, so the fleet has to have
-// one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. The name, the chip and the folders of the machine are replaced, and so is the
-// time. See "Test against a real daemon" in docs/plans/rust-flutter/flutter-architecture.md.
+// one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. With `--tokens` it stores and
+// removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. The name, the chip
+// and the folders of the machine are replaced, and so is the time. See "Test against a real daemon" in
+// docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,6 +27,9 @@ const _methods = [
   RpcMethod.healingStatus,
   RpcMethod.benchStatus,
   RpcMethod.etaStatus,
+  RpcMethod.setupStatus,
+  RpcMethod.runtimesStatus,
+  RpcMethod.credentialStatus,
 ];
 
 Future<void> main(List<String> arguments) async {
@@ -32,6 +38,8 @@ Future<void> main(List<String> arguments) async {
       ? await _edits(socket)
       : flags.contains('--healing')
       ? await _healing(socket)
+      : flags.contains('--tokens')
+      ? await _tokens(socket)
       : {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
@@ -94,6 +102,20 @@ Future<Map<String, Object?>> _healing(String socket) async {
     'done': await _ask(socket, RpcMethod.healingStatus),
     'closed': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': id}),
     'unknown': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': 'none'}),
+  };
+}
+
+/// The answers about a token of a daemon without a config. None of them has the token.
+Future<Map<String, Object?>> _tokens(String socket) async {
+  const token = {'forge': 'gitea', 'name': 'gitea', 'token': 'invented'};
+  const account = {'forge': 'gitea', 'name': 'gitea'};
+  return {
+    'not_answering': await _ask(socket, RpcMethod.forgeProbe, payload: {...token, 'instance': 'http://127.0.0.1:9'}),
+    'wrong_address': await _ask(socket, RpcMethod.forgeProbe, payload: {...token, 'instance': 'http://192.0.2.1:3000'}),
+    'missing': await _ask(socket, RpcMethod.credentialStatus),
+    'set': await _ask(socket, RpcMethod.credentialSet, payload: token),
+    'present': await _ask(socket, RpcMethod.credentialStatus),
+    'deleted': await _ask(socket, RpcMethod.credentialDelete, payload: account),
   };
 }
 
