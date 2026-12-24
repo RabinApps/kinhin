@@ -9,11 +9,18 @@ import 'desktop/system_desktop.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
+import 'state/benchmarks_controller.dart';
 import 'state/config_controller.dart';
+import 'state/containers_controller.dart';
 import 'state/fleet_controller.dart';
+import 'state/healing_controller.dart';
+import 'state/health_controller.dart';
 import 'state/host_controller.dart';
 import 'state/jobs_controller.dart';
+import 'state/logs_controller.dart';
 import 'state/shell_model.dart';
+import 'state/videos_controller.dart';
+import 'state/workflow_controller.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -53,6 +60,13 @@ class KinhinApp extends StatelessWidget {
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
       ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => BenchmarksController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => ContainersController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => WorkflowController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => VideosController(client.diagnostics)),
     ],
     child: TranslationProvider(
       child: Builder(
