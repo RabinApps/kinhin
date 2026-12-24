@@ -1,6 +1,6 @@
 # 02 Workspace and harness
 
-> **Phase:** P1 · **Status:** Not started · **Blocked by:** 01 · **Blocks:** 03 to 11 · **Gate:** G1
+> **Phase:** P1 · **Status:** In progress · **Blocked by:** 01 · **Blocks:** 03 to 11 · **Gate:** G1
 > **Primary sources:** `Package.swift`, `scripts/check.sh`, `scripts/build-linux.sh`, `.github/` workflows, `Sources/KinhinKit/Core/Log.swift`
 > **Destination:** `Cargo.toml` workspace, `crates/*`, `app/` (Flutter skeleton), `.github/` CI, `kinhin-schema`, `kinhin-testkit`
 
@@ -28,7 +28,7 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 6. Wire `scripts/check.sh --rust` and `--flutter`; add `cargo clippy -D warnings`, `cargo fmt --check`, `flutter analyze`. Exit: CI green. Test: CI.
 7. Add the coverage gate from [test-strategy.md](test-strategy.md#coverage-100): `cargo llvm-cov` and the Dart lcov check at 100%, with the reviewed exclusion list. Exit: a PR with an untested line fails on each OS. Test: a script test with a covered and an uncovered fixture.
 8. Point `Tests/E2E` at any engine and host: the binary under test, the OS and the runtime are inputs, and the unhappy cases are one shared list. Exit: the suite runs against the Swift daemon and reports each missing cell. Test: quick tier on three OSes.
-9. Confirm the core language (Rust or Go) with a one-week spike: a fake `Runtime` provider and a Windows named-pipe RPC server. Exit: decision recorded in the README. Test: spike demo.
+9. **Done.** The core language is Rust ([decision log](decision-log.md)).
 
 ## Test migration
 Nothing ports yet. `KinhinTestSupport` fakes are catalogued in the testkit README.
@@ -46,7 +46,7 @@ CI only. Rollback is deleting the workspace.
 - [ ] Workspace builds and tests on all three OSes.
 - [ ] Codegen, contract runner, trace recorder and testkit exist.
 - [ ] The 100% coverage gate and the engine-neutral e2e suite run in CI.
-- [ ] Language decision recorded.
+- [x] Language decision recorded.
 - [ ] G1 criteria shown in CI.
 
 **Open questions:** Cargo workspace at repo root or in a subfolder; monorepo versus separate Flutter repo (default: monorepo).

@@ -1,0 +1,80 @@
+{
+  "kinhin-schema": [],
+  "kinhin-domain": [
+    "kinhin-schema"
+  ],
+  "kinhin-plan": [
+    "kinhin-domain"
+  ],
+  "kinhin-core": [
+    "kinhin-domain"
+  ],
+  "kinhin-config": [
+    "kinhin-core",
+    "kinhin-domain"
+  ],
+  "kinhin-bootstrap": [
+    "kinhin-domain"
+  ],
+  "kinhin-forges": [
+    "kinhin-bootstrap",
+    "kinhin-core",
+    "kinhin-domain"
+  ],
+  "kinhin-runtimes": [
+    "kinhin-bootstrap",
+    "kinhin-core",
+    "kinhin-domain"
+  ],
+  "kinhin-images": [
+    "kinhin-bootstrap",
+    "kinhin-config",
+    "kinhin-core",
+    "kinhin-domain",
+    "kinhin-forges",
+    "kinhin-runtimes"
+  ],
+  "kinhin-outside": [
+    "kinhin-core",
+    "kinhin-domain",
+    "kinhin-runtimes"
+  ],
+  "kinhin-fleet": [
+    "kinhin-config",
+    "kinhin-core",
+    "kinhin-domain",
+    "kinhin-forges",
+    "kinhin-images",
+    "kinhin-plan",
+    "kinhin-runtimes"
+  ],
+  "kinhin-features": [
+    "kinhin-config",
+    "kinhin-core",
+    "kinhin-domain",
+    "kinhin-fleet",
+    "kinhin-forges",
+    "kinhin-images",
+    "kinhin-outside",
+    "kinhin-runtimes"
+  ],
+  "kinhin-daemon": [
+    "kinhin-config",
+    "kinhin-core",
+    "kinhin-domain",
+    "kinhin-features",
+    "kinhin-fleet",
+    "kinhin-schema"
+  ],
+  "kinhin-cli": [
+    "kinhin-config",
+    "kinhin-core",
+    "kinhin-daemon",
+    "kinhin-domain",
+    "kinhin-features"
+  ],
+  "kinhin-testkit": [
+    "kinhin-core",
+    "kinhin-domain"
+  ]
+}

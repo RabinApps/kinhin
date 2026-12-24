@@ -1,6 +1,6 @@
 # Rust core: design
 
-> **Status:** planned, 2026-12-24. No Rust code yet. This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
+> **Status:** planned, 2026-12-24; the workspace ([02](02-workspace-harness.md)) is being built. This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
 > they all follow and how they are tested. Order and gates stay in the [README](README.md); steps stay in [02](02-workspace-harness.md) to
 > [08](08-cli.md). Line counts are from `feat/rust-rewrite` at `fac7048b`.
 
@@ -110,8 +110,60 @@ cover it. Two additions to the daemon follow, both allowed by protocol 1 because
 
 ## 4. Rules for every crate
 
-**Runtime and state.** Tokio, multi-threaded. The engine keeps Swift's shape: small independent leaf locks, held only to copy data in or out, never
-across an `.await`. `clippy::await_holding_lock` is an error. The lock table in `FleetEngine.swift` is ported as documentation of the Rust struct.
+### No unsafe code
+
+- Every crate starts with `#![forbid(unsafe_code)]`, and the workspace sets `unsafe_code = "forbid"` too. `forbid` cannot be switched off further down.
+- An exception needs Alex's approval, a row in the [decision log](decision-log.md) and a crate of its own that holds nothing else. There are none.
+- What Swift does with raw system calls goes through crates with safe interfaces. A probe on 2026-12-24 type-checked these under `forbid` for Linux,
+  macOS and Windows:
+
+| Need | Safe interface |
+|---|---|
+| `flock`, open flags, statfs, sessions, process groups, boot-time clock | `rustix`; `std::process::CommandExt` |
+| Peer user of a socket, signals | `tokio` |
+| Landlock (`__outside-runner-exec` restricts itself, then `exec`s, so no `pre_exec`) | `landlock` |
+| End a whole process tree on Windows | `win32job` |
+| Named pipe only its owner can open | `interprocess`: `tokio`'s own call for this is unsafe |
+| Start time of a macOS process | `libproc`; not checked yet, it only builds on a Mac |
+| The per-user temporary folder on macOS (`confstr`) | `getconf DARWIN_USER_TEMP_DIR` |
+| Keychain, `sandbox_check`, `csops` | The Swift helper |
+
+- `std::env::set_var` is unsafe in edition 2024. Pass the environment as a value and set it only on child processes.
+
+### Rust practice
+
+- Edition 2024, a pinned toolchain, `rustfmt`, and `clippy` with `pedantic` on and warnings as errors. An `allow` carries a `reason`.
+- No `unwrap`, `expect`, `panic!`, `unreachable!`, slice indexing or lossy `as` outside tests; `clippy` denies them.
+- Types carry the rules: `InstanceId` and `AccountName` are checked on construction, states are enums with their data, and a `match` on our own enum
+  has no `_` arm.
+- Errors are typed and keep their source. No `anyhow` in a library crate and no `Box<dyn Error>` in a public signature.
+- Items are private unless another crate needs them, and public items have a doc comment. Take references, return owned values, clone on purpose.
+- Prefer a plain function to a trait. A trait exists when there are two real implementations, or a real one and a fake.
+- A new dependency needs a reason in its commit. `cargo deny` checks licenses, advisories and duplicates.
+
+### Threading
+
+One Tokio multi-threaded runtime per process, created in `kinhin-cli`. Libraries never create a runtime or a detached thread.
+
+| Crate | Model |
+|---|---|
+| `schema`, `domain`, `plan`, `bootstrap` | None. Plain synchronous code over values, so it is deterministic and callable from any thread |
+| `core` | Async process and network calls. File work is synchronous and short; callers on the runtime use `spawn_blocking` for `fsync` and for locks that wait. One writer task for the log, fed by a bounded channel |
+| `config` | Synchronous. Loading and editing run in `spawn_blocking` |
+| `forges` | Async. At most a fixed number of requests at once per account; one listener task per scale set |
+| `runtimes`, `images`, `outside` | Async around child processes. One task reads each output pipe. Image builds have a concurrency limit; hashing and archives run in `spawn_blocking` |
+| `fleet` | One reconcile task, so no two passes overlap. One task per instance lifecycle and one per teardown (at most 8 at once), one for healing. All are in a `JoinSet` or `TaskTracker`, so none is lost |
+| `features` | One scheduler task and one per task run; benchmarks run in the background with a cancel token |
+| `daemon` | One accept task, one task per connection (at most 32), one queue that runs mutations in order |
+
+- **Shared state** is behind small leaf locks (`std::sync::Mutex`), as in Swift: held only to copy data in or out, never across an `.await`, never two at
+  once. `clippy::await_holding_lock` is an error. The lock table in `FleetEngine.swift` becomes the doc comment of the Rust struct.
+- Prefer passing a value to sharing it, and a channel to a lock when one task owns the data. Channels are bounded, and a full one has a stated outcome.
+- No blocking call on a runtime thread. No parallelism for its own sake: a loop over a few dozen records stays a loop.
+- Every task has an owner that waits for it, and a panic in one is logged and handled as a failure of that task, not of the daemon.
+- `loom` tests cover any structure that needs more than a mutex. Fleet tests also run with one worker thread and with many.
+
+### Other rules
 
 **Cancellation is explicit.** Swift cancels cooperatively: a cancelled lifecycle still runs its cleanup, and a cancelled command returns after its child is
 gone. Dropping a Rust future skips both. So: pass a `CancellationToken`, never call `abort()` on engine work, never put a non-idempotent call in a
@@ -121,8 +173,6 @@ gone. Dropping a Rust future skips both. So: pass a `CancellationToken`, never c
 order changes per process, so any result that depends on it is already unstable.
 
 **Secrets** are a `Secret<T>` type with no `Debug` or `Display`, registered with the redactor when made. Scripts that hold one go over stdin, never `argv`.
-
-**Unsafe** is denied except in the per-OS modules of `kinhin-core`.
 
 ### Traps where a direct translation is wrong
 
@@ -146,7 +196,7 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 | Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 |
 | Data | `serde`, `serde_json`, `serde-saphyr` 3.1 (decided in [R4](research/R4-yaml.md)) |
 | Types from schema | `typify` 0.11 for Rust; Dart generator chosen in 02 step 2 |
-| OS | `rustix` 1.1; `landlock` 0.4 on Linux; `windows` on Windows |
+| OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1 and `interprocess` 2.4 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |
 | Telemetry | `opentelemetry` 0.33 with OTLP. `opentelemetry-prometheus` was declared discontinued at 0.29 and has newer releases since; [07](07-features.md) checks it before use and otherwise writes the text format itself |
@@ -194,6 +244,14 @@ Baseline, tests in `Tests/KinhinKitTests` today: Core 366, Config 669, Forges 50
 | `fleet` | Engine, reconcile, lifecycle, adoption | Scripted scenarios with a paused clock; kill the process at every state change, restart, compare |
 | `daemon`, `cli` | RPC, daemon and `KinhinCLITests` | `Tests/Contract`; goldens; the socket limits |
 
+### What a proper test is
+
+- It names one behavior and asserts the result, the message and the state left behind. A test that only runs a line is rejected.
+- Unit tests sit beside the code; tests of a public interface sit in `tests/`. Shared fakes live in `kinhin-testkit`, and each fake passes the same
+  conformance suite as the real thing.
+- Tests take time, randomness and the file system as inputs, run in parallel, use their own temporary directory and never sleep to wait for something.
+- Rules that hold for every input get a property test. A fixed bug gets a test that failed before the fix.
+
 ### Reaching 100%
 
 The [gate](test-strategy.md#coverage-100) is lines, functions and regions. Measured on 2026-12-24 with `cargo-llvm-cov` 0.9.4 on a throwaway crate whose
@@ -202,7 +260,8 @@ a parse, and an `unreachable!()`. Code from `derive` and `select!` was not count
 tests, and it is reachable only if the code is built for it:
 
 - Every fallible system call goes through `Os`, so a test can fail it. The real `Os` has no `?` and no branches.
-- No `unreachable!()`, `unwrap()` or `expect()` outside tests. Make the state impossible in the types, or return an error a test can trigger.
+- The [practice rules](#rust-practice) ban `unreachable!()`, `unwrap()` and `expect()`. Make the state impossible in the types, or return an error a test
+  can trigger.
 - A daemon test that kills its process loses that process's coverage data. Cover the code in process as well.
 - `#[coverage(off)]` is not available on stable Rust, so there is no per-function escape. The only exclusion is the reviewed file list.
 
