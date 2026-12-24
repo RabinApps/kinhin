@@ -1,0 +1,128 @@
+{
+  "header": "שלב {n} מתוך {total} — {title}",
+  "steps": {
+    "connect": "חיבור הקוד שלכם",
+    "machine": {
+      "mac": "הכנת ה-Mac הזה"
+    },
+    "review": "סקירה והפעלה"
+  },
+  "buttons": {
+    "skip": "דילוג לעת עתה",
+    "openConfig": "פתיחת config.yaml",
+    "next": "המשך",
+    "start": "הפעלת הצי"
+  },
+  "startFailed": "לא ניתן להפעיל את הצי",
+  "blockers": {
+    "connect": "חברו את {forges} ובחרו מאגר קוד, פרויקט או קבוצה (שלב 1).",
+    "runtime": "הגדירו משהו להרצת משימות (שלב 2): סביבת Linux (Docker או Apple container), או tart למשימות macOS.",
+    "label": "עדיין אי אפשר להמשיך: {reasons}"
+  },
+  "mac": {
+    "title": "משימות macOS (אופציונלי)",
+    "subtitle": "הריצו workflows של macOS במכונות וירטואליות חד-פעמיות המופעלות על ידי tart. דלגו על זה אם אתם צריכים רק משימות Linux.",
+    "tart": "tart",
+    "baseImage": "אימג' בסיס",
+    "prepare": "הכנת אימג'",
+    "rebuild": "בניית האימג' מחדש…",
+    "needsTart": "דורש tart קודם",
+    "imageReady": "{image} מוכן ✓",
+    "imageMissing": "{image} עדיין לא הוכן — לוקח זמן, פעם אחת",
+    "imageBuilding": "מכין את אימג' ה-runner — זה לוקח זמן…",
+    "cost": "הכנת אימג' macOS מורידה ומאחסנת כ-{gb} GB ולוקחת בערך {time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.",
+    "costTime": "20 עד 60 דקות",
+    "rebuildTitle": "לבנות מחדש את אימג' ה-runner?",
+    "rebuildMessage": "פעולה זו מחליפה את האימג' הקיים באפייה חדשה מאימג' הבסיס שנבחר ולוקחת זמן. VM שרצים ממשיכים לעבוד; חדשים משתמשים באימג' שנבנה מחדש.",
+    "rebuildConfirm": "בנייה מחדש"
+  },
+  "linux": {
+    "title": "משימות Linux (אופציונלי)",
+    "subtitle": {
+      "mac": "הפעילו אחת כדי להריץ workflows של Linux. בלי tart, זה כל מה שצריך."
+    },
+    "setUp": "הגדרת משימות Linux…",
+    "appleContainer": "Apple container",
+    "docker": "Docker",
+    "tart": "Tart (VM של Linux)",
+    "buildImage": "בניית אימג'…",
+    "macosLabel": "תוויות הצי שלכם כוללות “macos”, ולכן משימות macOS היו נשלחות ל-VM הזה של Linux. ב-config.yaml, הסירו את “macos” מ-labels (הוסיפו “linux” אם המשימות מבקשות זאת).",
+    "tartImage": "אימג' הבסיס נשמר. בנו מחדש את האימג' כדי שייכנס לתוקף.",
+    "switchedOn": {
+      "mac": "tart לא מותקן, ולכן {runtime} מופעל למשימות Linux. אפשר לשנות זאת למטה בכל עת."
+    },
+    "chooseTitle": "בחירת סביבת Linux",
+    "summaries": {
+      "appleContainer": "בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.",
+      "docker": "הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.",
+      "tart": "שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג' שפורסם."
+    },
+    "needs": {
+      "appleContainer": "Apple container CLI (brew install container)",
+      "docker": "Docker Desktop, OrbStack או colima",
+      "tart": "tart (גם עבור VM של macOS)"
+    },
+    "use": "שימוש",
+    "installAndUse": "התקנה ושימוש",
+    "startAndUse": "הפעלת השירות ושימוש",
+    "unavailable": "דורש tart קודם"
+  },
+  "tools": {
+    "installed": "מותקן ✓",
+    "missing": "לא מותקן",
+    "stopped": "מותקן, אך השירות שלו לא פועל",
+    "unsupported": "לא נתמך — {reason}",
+    "install": "התקנה…",
+    "startService": "הפעלת השירות"
+  },
+  "install": {
+    "title": "להתקין את {tool}?",
+    "hint": "kinhin יריץ זאת עם Homebrew. זה עשוי לקחת כמה דקות, וחלק מהמתקינים מבקשים את הסיסמה שלכם או דורשים הפעלה ראשונה לאחר מכן.",
+    "confirm": "התקנה",
+    "copy": "העתקת הפקודה",
+    "copied": "הועתק",
+    "download": "הורדת {tool}",
+    "brewTitle": "Homebrew לא מותקן",
+    "brewHint": "kinhin מתקין את {tool} באמצעות Homebrew. התקינו קודם את Homebrew, או הורידו את {tool} בעצמכם.",
+    "getBrew": "קבלת Homebrew"
+  },
+  "notSaved": "לא נשמר — {reason}",
+  "review": {
+    "serving": "משרת:",
+    "servingNothing": "משרת:  — עדיין לא נבחר",
+    "account": "•  {target} — {forge}, חשבון {name}",
+    "runsOn": "רץ על:  {runtimes}",
+    "image": "אימג':  עדיין בהכנה (כ-{gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.",
+    "capacity": "קיבולת:  {shares}",
+    "needed": "עדיין נדרש:",
+    "autostart": "הפעל את הצי אוטומטית בהתחברות",
+    "labels": {
+      "image": "אימג'",
+      "capacity": "קיבולת"
+    }
+  },
+  "runsOn": {
+    "mac": "משימות macOS‏ (tart)",
+    "both": "משימות macOS‏ (tart) ומשימות Linux‏ ({linux})",
+    "linux": "משימות Linux בלבד ({linux}) — משימות macOS דורשות tart, שאינו מוגדר",
+    "nothing": "עדיין כלום"
+  },
+  "tune": {
+    "title": "כוונון (אופציונלי)",
+    "single": {
+      "mac": "רק סביבה אחת מופעלת, ולכן אין מה לחלק. הפעילו נוספת בשלב הקודם (Docker, Apple container או tart) כדי לחלק את קיבולת ה-Mac הזה."
+    },
+    "toolchains": "Toolchains",
+    "intro": "כל מאגר צריך toolchains משלו, ושום דבר לא נבחר באפליקציה הזו. הגדירו אותם ב-.kinhin/config.yml של המאגר (או ב-.kinhin.yml הישן; מופעל על ידי ערך projects: עם repo_file: true ב-config.yaml), או רשמו אותם ישירות תחת projects[].toolchains ב-config.yaml.",
+    "repoTitle": "במאגר: .kinhin/config.yml",
+    "repoNote": "בצעו commit לזה בתור .kinhin/config.yml במאגר, ואז הפעילו אותו ב-config.yaml עם הקטע השני.",
+    "honorTitle": "ב-config.yaml: כיבוד קובץ המאגר",
+    "honorNote": {
+      "mac": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה."
+    },
+    "directTitle": "ב-config.yaml: toolchains שהוגדרו ישירות",
+    "directNote": "לא נדרש קובץ במאגר. הגרסאות האלה חלות על כל מאגר תואם.",
+    "none": "מאגרים ללא אף אחד מהם מקבלים את אימג' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.",
+    "docs": "קראו את התיעוד: toolchains לכל פרויקט"
+  }
+}

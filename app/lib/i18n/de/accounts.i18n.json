@@ -1,0 +1,85 @@
+{
+  "picker": {
+    "title": "Wo liegt dein Code?",
+    "hint": "Wähle jede Forge, die kinhin bedienen soll; jede erhält unten eine eigene Karte.",
+    "experimental": "Experimentell"
+  },
+  "status": {
+    "notConnected": "Noch nicht verbunden.",
+    "noToken": "Noch kein Token – füge eines ein, um zu verbinden.",
+    "stored": {
+      "mac": "Token in deinem Schlüsselbund gespeichert ✓ – füge nur ein neues ein, um es zu ersetzen."
+    },
+    "locked": {
+      "mac": "Schlüsselbundfehler – {reason}"
+    },
+    "needsServer": "Gib zuerst deine {forge}-Serveradresse ein.",
+    "needsToken": "Füge zuerst ein Token ein.",
+    "checking": "Token wird geprüft…",
+    "refused": "Dieses Token hat nicht funktioniert – {reason}\nEs benötigt – {needs}",
+    "connected": {
+      "one": "Verbunden ✓ — {n} Repository sichtbar. Wähle unten eines.",
+      "other": "Verbunden ✓ — {n} Repositories sichtbar. Wähle unten eines."
+    },
+    "serving": "{scope} wird jetzt bedient ✓",
+    "servingOn": "{scope} auf {forge} wird jetzt bedient ✓",
+    "tokenNotSaved": "Token konnte nicht gespeichert werden – {reason}",
+    "notSaved": "Nicht gespeichert – {reason}",
+    "notRemoved": "Entfernen nicht möglich – {reason}"
+  },
+  "card": {
+    "serverOf": "{forge}-Serveradresse",
+    "tokenOf": "{name}-Zugriffstoken",
+    "pasteToken": "{forge}-Zugriffstoken einfügen",
+    "connect": "Verbinden",
+    "replace": "Ersetzen",
+    "connectFirst": "Zuerst verbinden, um ein Repository zu wählen",
+    "scopeOf": "Zu bedienendes {forge}-Repository oder -Organisation",
+    "gitHubHint": {
+      "mac": "Verwende owner/name für ein Repo oder nur einen Org-Namen, um jedes Repo darin zu bedienen. Das Token wird in deinem Schlüsselbund gespeichert, nie in einer Datei. GitHub wird standardmäßig unter github.com gehostet. Füge einen Enterprise-Host nur für GHES (https://github.example.com) oder GHEC-Datenresidenz (https://acme.ghe.com) hinzu."
+    },
+    "hint": {
+      "mac": "Verwende einen Pfad für ein Repository (oder Projekt) oder einen Gruppen-/Org-Namen, um alles darunter zu bedienen. Das Token wird in deinem Schlüsselbund gespeichert, nie in einer Datei."
+    }
+  },
+  "scopeLabel": {
+    "repository": "Repository oder Org",
+    "gitlab": "Gruppe oder Projekt",
+    "buildkite": "Organisation und Cluster",
+    "azuredevops": "Agent-Pool",
+    "bitbucket": "Workspace oder workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name oder ein Org-Name",
+    "gitlab": "group/subgroup oder group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "Agent-Pool-Name",
+    "bitbucket": "workspace oder workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "z. B. https://github.example.com oder https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (optional)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "{name} nicht mehr bedienen?",
+    "message": "Dadurch werden Account und Token entfernt.",
+    "confirm": "Account und Token entfernen"
+  },
+  "more": {
+    "title": "Weitere Accounts…",
+    "subtitle": "Weitere Accounts (andere Org, zweiter Server, GitLab-Gruppe) mit eigenen Tokens bedienen.",
+    "pastePersonal": "Persönliches Zugriffstoken einfügen",
+    "add": "Account hinzufügen",
+    "name": "Name",
+    "nameHint": "Name, z. B. work",
+    "addButton": "Account hinzufügen",
+    "added": "„{name}“ hinzugefügt – füge unten das Token ein.",
+    "removed": "„{name}“ entfernt.",
+    "notAdded": "Nicht hinzugefügt – {reason}",
+    "needsServer": "Nicht hinzugefügt – gib die {forge}-Serveradresse ein."
+  },
+  "needs": {
+    "title": "Token-Berechtigungen erforderlich"
+  }
+}

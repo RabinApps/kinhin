@@ -1,0 +1,86 @@
+{
+  "picker": {
+    "title": "Dove si trova il codice?",
+    "hint": "Selezionare ogni forge che kinhin deve servire; ognuno ha la propria scheda qui sotto.",
+    "experimental": "Sperimentale"
+  },
+  "status": {
+    "notConnected": "Non ancora connesso.",
+    "noToken": "Ancora nessun token — incollarne uno per connettersi.",
+    "stored": {
+      "mac": "Token salvato nel Portachiavi ✓ — incollarne uno nuovo solo per sostituirlo."
+    },
+    "locked": {
+      "mac": "Errore del Portachiavi — {reason}"
+    },
+    "needsServer": "Inserire prima l'indirizzo del server {forge}.",
+    "needsToken": "Incollare prima un token.",
+    "checking": "Verifica del token…",
+    "refused": "Il token non ha funzionato — {reason}\nServe — {needs}",
+    "connected": {
+      "many": "Connesso ✓ — {n} repository visibili. Sceglierne uno qui sotto.",
+      "one": "Connesso ✓ — {n} repository visibile. Sceglierne uno qui sotto.",
+      "other": "Connesso ✓ — {n} repository visibili. Sceglierne uno qui sotto."
+    },
+    "serving": "Ora in servizio: {scope} ✓",
+    "servingOn": "Ora in servizio: {scope} su {forge} ✓",
+    "tokenNotSaved": "Impossibile salvare il token — {reason}",
+    "notSaved": "Non salvato — {reason}",
+    "notRemoved": "Impossibile rimuovere — {reason}"
+  },
+  "card": {
+    "serverOf": "Indirizzo server {forge}",
+    "tokenOf": "Token di accesso {name}",
+    "pasteToken": "Incolla un token di accesso {forge}",
+    "connect": "Connetti",
+    "replace": "Sostituisci",
+    "connectFirst": "Connettersi prima per scegliere un repository",
+    "scopeOf": "Repository o organizzazione {forge} da servire",
+    "gitHubHint": {
+      "mac": "Usare owner/name per un repo, o solo il nome di un'organizzazione per servire ogni repo al suo interno. Il token è conservato nel Portachiavi, mai in un file. GitHub è ospitato per impostazione predefinita su github.com. Aggiungere un host enterprise solo per GHES (https://github.example.com) o per la residenza dei dati GHEC (https://acme.ghe.com)."
+    },
+    "hint": {
+      "mac": "Usare un percorso per un repository (o progetto), oppure il nome di un gruppo/organizzazione per servire tutto ciò che contiene. Il token è conservato nel Portachiavi, mai in un file."
+    }
+  },
+  "scopeLabel": {
+    "repository": "Repository o organizzazione",
+    "gitlab": "Gruppo o progetto",
+    "buildkite": "Organizzazione e cluster",
+    "azuredevops": "Pool di agenti",
+    "bitbucket": "Workspace o workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name, o il nome di un'organizzazione",
+    "gitlab": "group/subgroup o group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "nome del pool di agenti",
+    "bitbucket": "workspace, o workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "es. https://github.example.com o https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (facoltativo)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "Smettere di servire {name}?",
+    "message": "Verranno rimossi il suo account e il token.",
+    "confirm": "Rimuovi account e token"
+  },
+  "more": {
+    "title": "Altri account…",
+    "subtitle": "Servire account aggiuntivi (un'altra organizzazione, un secondo server, un gruppo GitLab) con token propri.",
+    "pastePersonal": "Incolla un token di accesso personale",
+    "add": "Aggiungi un account",
+    "name": "Nome",
+    "nameHint": "nome, es. lavoro",
+    "addButton": "Aggiungi account",
+    "added": "Aggiunto '{name}': incollare qui sotto il suo token.",
+    "removed": "Rimosso '{name}'.",
+    "notAdded": "Non aggiunto — {reason}",
+    "needsServer": "Non aggiunto — inserire l'indirizzo del server {forge}."
+  },
+  "needs": {
+    "title": "Autorizzazioni del token necessarie"
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "header": "الخطوة {n} من {total} — {title}",
+  "steps": {
+    "connect": "اربط الشيفرة",
+    "machine": {
+      "mac": "جهّز هذا الـ Mac"
+    },
+    "review": "مراجعة وبدء"
+  },
+  "buttons": {
+    "skip": "تخطي الآن",
+    "openConfig": "فتح config.yaml",
+    "next": "متابعة",
+    "start": "بدء الأسطول"
+  },
+  "startFailed": "تعذّر بدء الأسطول",
+  "blockers": {
+    "connect": "اتصل بـ {forges} واختر مستودعًا أو مشروعًا أو مجموعة (الخطوة 1).",
+    "runtime": "أعدّ شيئًا لتشغيل المهام عليه (الخطوة 2): بيئة Linux (Docker أو حاوية Apple)، أو tart لمهام macOS.",
+    "label": "لا يمكن المتابعة بعد: {reasons}"
+  },
+  "mac": {
+    "title": "مهام macOS (اختياري)",
+    "subtitle": "شغّل سير عمل macOS في آلات افتراضية مؤقتة تعمل بـ tart. تخطَّ هذا إذا كنت تحتاج إلى مهام Linux فقط.",
+    "tart": "tart",
+    "baseImage": "الصورة الأساسية",
+    "prepare": "تجهيز الصورة",
+    "rebuild": "إعادة بناء الصورة…",
+    "needsTart": "يحتاج tart أولًا",
+    "imageReady": "{image} جاهزة ✓",
+    "imageMissing": "{image} لم تُجهَّز بعد — يستغرق وقتًا، مرة واحدة",
+    "imageBuilding": "جارٍ تجهيز صورة المشغّل — يستغرق وقتًا…",
+    "cost": "يُنزّل تجهيز صورة macOS ويخزّن حوالي {gb} GB ويستغرق نحو {time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.",
+    "costTime": "من 20 إلى 60 دقيقة",
+    "rebuildTitle": "إعادة بناء صورة المشغّل؟",
+    "rebuildMessage": "يستبدل هذا الصورة الحالية بصورة مخبوزة حديثًا من الصورة الأساسية المحددة ويستغرق وقتًا. تستمر VMs العاملة في العمل؛ وتستخدم الجديدة الصورة المعاد بناؤها.",
+    "rebuildConfirm": "إعادة البناء"
+  },
+  "linux": {
+    "title": "مهام Linux (اختياري)",
+    "subtitle": {
+      "mac": "فعّل واحدًا لتشغيل سير عمل Linux. بدون tart، هذا كل ما تحتاج إليه."
+    },
+    "setUp": "إعداد مهام Linux…",
+    "appleContainer": "حاوية Apple",
+    "docker": "Docker",
+    "tart": "Tart (VM بنظام Linux)",
+    "buildImage": "بناء الصورة…",
+    "macosLabel": "وسوم أسطولك تتضمن “macos”، لذا سترسل مهام macOS إلى هذا الـ VM بنظام Linux. في config.yaml، أزل “macos” من labels (وأضف “linux” إذا طلبته المهام).",
+    "tartImage": "تم حفظ الصورة الأساسية. أعد بناء الصورة ليسري التغيير.",
+    "switchedOn": {
+      "mac": "tart غير مثبّت، لذا {runtime} مفعّل لمهام Linux. غيّره أدناه في أي وقت."
+    },
+    "chooseTitle": "اختر بيئة تشغيل Linux",
+    "summaries": {
+      "appleContainer": "عزل بمستوى VM، بدون daemon، كثافة عالية، 8 GB لكل instance — صورة مبنية على Debian/Ubuntu فقط، بدون amd64، تجريبي.",
+      "docker": "أعلى كثافة إذا كان مزوّد Docker يعمل بالفعل؛ amd64 عبر المحاكاة مع تحفظات JIT/Go/Java/.NET؛ نواة مشتركة.",
+      "tart": "تحكم كامل: توزيعتك ووحدات النواة وsudo طويل؛ أقل كثافة، 50 GB لكل instance، يحتاج إلى ISO أو صورة منشورة."
+    },
+    "needs": {
+      "appleContainer": "أداة container من Apple (brew install container)",
+      "docker": "Docker Desktop أو OrbStack أو colima",
+      "tart": "tart (لـ VMs بنظام macOS أيضًا)"
+    },
+    "use": "استخدمه",
+    "installAndUse": "ثبّت واستخدمه",
+    "startAndUse": "ابدأ الخدمة واستخدمها",
+    "unavailable": "يحتاج tart أولًا"
+  },
+  "tools": {
+    "installed": "مثبّت ✓",
+    "missing": "غير مثبّت",
+    "stopped": "مثبّت، لكن خدمته لا تعمل",
+    "unsupported": "غير مدعوم — {reason}",
+    "install": "تثبيت…",
+    "startService": "بدء الخدمة"
+  },
+  "install": {
+    "title": "تثبيت {tool}؟",
+    "hint": "سيشغّل kinhin هذا عبر Homebrew. قد يستغرق عدة دقائق، وبعض المثبّتات تطلب كلمة مرورك أو تحتاج إلى تشغيل أول بعد ذلك.",
+    "confirm": "تثبيت",
+    "copy": "نسخ الأمر",
+    "copied": "تم النسخ",
+    "download": "تنزيل {tool}",
+    "brewTitle": "Homebrew غير مثبّت",
+    "brewHint": "يثبّت kinhin ‏{tool} عبر Homebrew. ثبّت Homebrew أولًا، أو نزّل {tool} بنفسك.",
+    "getBrew": "احصل على Homebrew"
+  },
+  "notSaved": "لم يُحفظ — {reason}",
+  "review": {
+    "serving": "يخدم:",
+    "servingNothing": "يخدم:  — لم يُختر بعد",
+    "account": "•  {target} — {forge}، الحساب {name}",
+    "runsOn": "يعمل على:  {runtimes}",
+    "image": "الصورة:  لا تزال قيد التجهيز (حوالي {gb} GB). تستمر في الخلفية؛ تبدأ مهام macOS بمجرد انتهائها.",
+    "capacity": "السعة:  {shares}",
+    "needed": "لا يزال مطلوبًا:",
+    "autostart": "بدء الأسطول تلقائيًا عند تسجيل الدخول",
+    "labels": {
+      "image": "الصورة",
+      "capacity": "السعة"
+    }
+  },
+  "runsOn": {
+    "mac": "مهام macOS (tart)",
+    "both": "مهام macOS (tart) ومهام Linux ({linux})",
+    "linux": "مهام Linux فقط ({linux}) — مهام macOS تحتاج إلى tart غير المُعدّ",
+    "nothing": "لا شيء بعد"
+  },
+  "tune": {
+    "title": "اضبطها (اختياري)",
+    "single": {
+      "mac": "مُفعّل runtime واحد فقط، فلا شيء للتقسيم. فعّل آخر في الخطوة السابقة (Docker أو حاوية Apple أو tart) لتقسيم سعة هذا الـ Mac."
+    },
+    "toolchains": "Toolchains",
+    "intro": "يحتاج كل مستودع إلى toolchains الخاصة به، ولا يُختار شيء في هذا التطبيق. صرّح بها في .kinhin/config.yml في المستودع (أو .kinhin.yml الأقدم؛ يُفعَّل بإدخال projects: مع repo_file: true في config.yaml)، أو اسردها مباشرة ضمن projects[].toolchains في config.yaml.",
+    "repoTitle": "في المستودع: .kinhin/config.yml",
+    "repoNote": "احفظ هذا باسم .kinhin/config.yml في المستودع، ثم فعّله في config.yaml باستخدام المقتطف الثاني.",
+    "honorTitle": "في config.yaml: اعتماد ملف المستودع",
+    "honorNote": {
+      "mac": "متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac."
+    },
+    "directTitle": "في config.yaml: toolchains مدرجة مباشرة",
+    "directNote": "لا حاجة إلى ملف مستودع. تنطبق هذه الإصدارات على كل مستودع مطابق.",
+    "none": "المستودعات التي لا تملك أيًّا منهما تحصل على الصورة الأساسية العادية بدون toolchains مخبوزة. ويمكن لمهامها مع ذلك تشغيل `kinhin-toolchain install` لكل مهمة.",
+    "docs": "اقرأ الوثائق: toolchains لكل مشروع"
+  }
+}
