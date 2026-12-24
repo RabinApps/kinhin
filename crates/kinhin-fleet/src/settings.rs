@@ -7,7 +7,7 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
 use kinhin_plan::scale::{Bounds, Budget};
@@ -77,7 +77,6 @@ impl Settings {
         let disk_cap = i64::from(host.free_disk_gb)
             .checked_div(disk_per_instance_gb)
             .unwrap_or(i64::MAX);
-        let is_emulated = docker.platform.is_emulated(host.arch);
         Ok(Self {
             labels: labels::of_docker(&config.fleet.labels, docker),
             image: docker.image.clone(),
@@ -97,10 +96,7 @@ impl Settings {
             disk_reserve_gb: config.reserve.disk_gb,
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
-            notes: is_emulated
-                .then(|| LinuxPlatform::EMULATION_NOTICE.to_owned())
-                .into_iter()
-                .collect(),
+            notes: notes(config, docker.platform.is_emulated(host.arch)),
             accounts,
         })
     }
@@ -165,6 +161,22 @@ impl AccountSettings {
     pub(crate) fn name(&self) -> &str {
         self.account.name.as_str()
     }
+}
+
+/// What someone who reads the config would not expect. The two settings that are not served are no reason to refuse a
+/// config: healing is on by default, and `image` only names a macOS VM.
+fn notes(config: &Config, is_emulated: bool) -> Vec<String> {
+    let image = &config.image.name;
+    let notes = [
+        is_emulated.then(|| LinuxPlatform::EMULATION_NOTICE.to_owned()),
+        config.healing.enabled.then(|| {
+            "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them"
+                .to_owned()
+        }),
+        (image != DEFAULT_IMAGE)
+            .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
+    ];
+    notes.into_iter().flatten().collect()
 }
 
 /// How many runners each instance gets. A strict container has one, and one strict account is enough for that: the plan

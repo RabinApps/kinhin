@@ -13,7 +13,7 @@ use crate::value::{at_least, script, total};
 use crate::{tart_image, toolchains, written};
 
 /// The image runner VMs are cloned from when `image:` is left out.
-pub(crate) const DEFAULT_IMAGE: &str = "tahoe-base";
+pub const DEFAULT_IMAGE: &str = "tahoe-base";
 
 /// A Tart image, which `kinhin image prepare` makes and runner VMs are cloned from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

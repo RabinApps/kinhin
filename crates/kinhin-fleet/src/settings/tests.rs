@@ -175,10 +175,21 @@ fn capacity_is_what_the_host_the_disk_and_the_limits_leave() {
 }
 
 #[test]
-fn containers_of_another_processor_are_pointed_out() {
-    assert!(settings(DOCKER).notes.is_empty());
-    let emulated = settings("docker: {image: runner, platform: linux/arm64}");
-    assert_eq!(emulated.notes, [LinuxPlatform::EMULATION_NOTICE]);
+fn what_is_not_as_expected_is_pointed_out() {
+    let healing = "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them";
+    let image = "image: my-base is not used: it is for macOS VMs. Containers run docker.image";
+    let emulated = LinuxPlatform::EMULATION_NOTICE;
+    for (config, expected) in [
+        ("docker: {image: runner}", vec![healing]),
+        (
+            "docker: {image: runner, platform: linux/arm64}",
+            vec![emulated, healing],
+        ),
+        ("docker: {image: runner}\nimage: my-base", vec![healing, image]),
+        ("docker: {image: runner}\nimage: tahoe-base", vec![healing]),
+    ] {
+        assert_eq!(settings(config).notes, expected, "{config}");
+    }
 }
 
 /// `IsolationEngineTests.testUnsetModeIsStrictBecauseTheJobsOriginIsUnknown` and
