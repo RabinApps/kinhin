@@ -293,6 +293,10 @@ version = "0.0.0"
 [[package]]
 name = "kinhin-plan"
 version = "0.0.0"
+dependencies = [
+ "kinhin-domain",
+ "proptest",
+]
 
 [[package]]
 name = "kinhin-runtimes"
