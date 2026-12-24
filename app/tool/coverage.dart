@@ -31,8 +31,8 @@ List<String> coverageProblems({required String lcov, required Map<String, String
     if (!line.startsWith('DA:') || !sources.containsKey(file)) continue;
     lines++;
     final [number, count, ...] = line.substring(3).split(',');
-    if (count == '0' && !_startsConstConstructor(sources[file]!, int.parse(number)))
-      problems.add('$file:$number never ran');
+    final ran = count != '0' || _startsConstConstructor(sources[file]!, int.parse(number));
+    if (!ran) problems.add('$file:$number never ran');
   }
   if (lines == 0) problems.add('no line of lib/ is in the coverage report');
   for (final MapEntry(:key, :value) in sources.entries) {
