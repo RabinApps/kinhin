@@ -14,6 +14,7 @@ class AppRow extends StatelessWidget {
     required this.title,
     this.lines = const [],
     this.leading,
+    this.place,
     this.badge,
     this.error,
     this.value,
@@ -22,6 +23,7 @@ class AppRow extends StatelessWidget {
     this.highlighted = false,
     this.muted = false,
     this.onTap,
+    this.onClick,
   });
 
   /// The narrowest row that keeps its value and buttons beside the text, at the normal text size.
@@ -32,6 +34,9 @@ class AppRow extends StatelessWidget {
 
   /// The name.
   final String title;
+
+  /// Before the name, small: its number in a line.
+  final String? place;
 
   /// After the name.
   final Widget? badge;
@@ -60,11 +65,15 @@ class AppRow extends StatelessWidget {
   /// Opens it.
   final VoidCallback? onTap;
 
+  /// Does with a click anywhere on the row what one of its [buttons] does. The keyboard and a screen reader use the
+  /// button, so they do not meet the same thing twice.
+  final VoidCallback? onClick;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final actions = NotSelectable(child: Wrap(spacing: 8, runSpacing: 6, children: buttons));
-    Widget selectable(Widget words) => onTap == null ? Selectable(child: words) : words;
+    Widget selectable(Widget words) => (onTap ?? onClick) == null ? Selectable(child: words) : words;
     final row = RowBox(
       highlighted: highlighted,
       child: LayoutBuilder(
@@ -99,6 +108,11 @@ class AppRow extends StatelessWidget {
                         runSpacing: 2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
+                          if (place case final place?)
+                            Text(
+                              place,
+                              style: text.bodySmall!.copyWith(color: highlighted ? context.colors.accentText : null),
+                            ),
                           Text(title, style: text.labelLarge!.copyWith(color: muted ? context.colors.textMuted : null)),
                           if (badge case final badge?) NotSelectable(child: badge),
                         ],
@@ -126,6 +140,15 @@ class AppRow extends StatelessWidget {
         },
       ),
     );
+    if (onClick case final onClick?) {
+      return InkWell(
+        onTap: onClick,
+        canRequestFocus: false,
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(8),
+        child: row,
+      );
+    }
     if (onTap == null) return row;
     return Semantics(
       button: true,

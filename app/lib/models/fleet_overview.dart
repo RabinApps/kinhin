@@ -113,6 +113,9 @@ final class CurrentJob {
   /// The runner in that instance.
   final String runner;
 
+  /// Whether the instance has several runners, so that [runner] says more than [instance].
+  bool get hasRunner => runner != instance;
+
   /// Where that instance runs.
   final RuntimeId runtime;
 
@@ -131,6 +134,8 @@ final class QueuedJob {
   const QueuedJob._({
     required this.name,
     required this.pinned,
+    required this.position,
+    required this.forge,
     this.id,
     this.repo,
     this.runtime,
@@ -143,6 +148,12 @@ final class QueuedJob {
 
   /// The job's name.
   final String name;
+
+  /// Its place in the line of the jobs that are not pinned, from 1. Meaningless for a pinned job, which left that line.
+  final int position;
+
+  /// The forge it comes from.
+  final ForgeId forge;
 
   /// Its repository.
   final String? repo;
@@ -177,6 +188,11 @@ final class FleetOverview {
       queueTotal: waiting,
       pinnedTotal: queued.where((job) => job.pinned ?? false).length,
       queueAge: _since(status.queuePolledAt, now),
+      budgetBackAt: switch (status.rateLimitResetAt?.toDateTime()) {
+        // An older daemon also sends the time while it is merely idle.
+        final reset? when status.pollSlowdown == budgetLow && reset.isAfter(now) => reset,
+        _ => null,
+      },
     );
   }
 
@@ -188,7 +204,11 @@ final class FleetOverview {
     required this.queueTotal,
     required this.pinnedTotal,
     required this.queueAge,
+    required this.budgetBackAt,
   });
+
+  /// The daemon's word for looking less often because a forge allows few more requests.
+  static const budgetLow = 'API budget low';
 
   /// How many waiting jobs the page lists. The rest are counted.
   static const queueRows = 8;
@@ -213,6 +233,9 @@ final class FleetOverview {
 
   /// How old the queue's numbers are; null before the first look at a forge.
   final Duration? queueAge;
+
+  /// When a forge allows more requests again, while the daemon looks less often because few are left.
+  final DateTime? budgetBackAt;
 
   /// The waiting jobs that [queue] leaves out.
   int get queueOverflow => queueTotal > queue.length ? queueTotal - queue.length : 0;
@@ -262,11 +285,26 @@ Iterable<CurrentJob> _currentJobs(VmRecord record) {
 }
 
 /// The daemon lists the pinned jobs first, in their order.
-List<QueuedJob> _queue(List<FleetJobsReportEntry> jobs, DateTime now) => [
-  for (final (index, job) in jobs.take(FleetOverview.queueRows).indexed) _queuedJob(job, now, index),
-];
+List<QueuedJob> _queue(List<FleetJobsReportEntry> jobs, DateTime now) {
+  // A pinned job leaves the line, so the jobs behind it move up one place.
+  final left = [
+    for (final job in jobs)
+      if (job.pinned ?? false) ?job.position,
+  ];
+  int position(FleetJobsReportEntry job, int index) {
+    final place = job.position ?? index + 1;
+    return place - left.where((pinned) => pinned < place).length;
+  }
 
-QueuedJob _queuedJob(FleetJobsReportEntry job, DateTime now, int index) => QueuedJob._(
+  return [
+    for (final (index, job) in jobs.take(FleetOverview.queueRows).indexed)
+      _queuedJob(job, now, index, position: position(job, index)),
+  ];
+}
+
+QueuedJob _queuedJob(FleetJobsReportEntry job, DateTime now, int index, {required int position}) => QueuedJob._(
+  position: position,
+  forge: ForgeId(job.forge),
   id: job.id,
   name: job.name,
   repo: job.repo,

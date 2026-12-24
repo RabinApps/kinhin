@@ -176,6 +176,21 @@ void main() {
       expect(overview.queueAge, const Duration(seconds: 42));
     });
 
+    test('numbers the jobs that are not pinned, also where the daemon does not', () {
+      FleetJobsReportEntry at(String name, int? position, {bool? pinned}) =>
+          FleetJobsReportEntry(forge: 'gitlab', name: name, position: position, pinned: pinned);
+      List<(String, int, int?)> places(List<FleetJobsReportEntry> queued) => [
+        for (final job in _overview(queued: queued).queue) (job.name, job.position, job.pinPlace),
+      ];
+      expect(places([at('c', 3, pinned: true), at('a', 1), at('b', 2), at('d', 4)]).skip(1), [
+        ('a', 1, null),
+        ('b', 2, null),
+        ('d', 3, null),
+      ]);
+      expect(places([at('a', null), at('b', null)]), [('a', 1, null), ('b', 2, null)]);
+      expect(_overview(queued: [at('a', 1)]).queue.single.forge, ForgeId.gitlab);
+    });
+
     test('lists eight and counts the rest, from the totals of the forges', () {
       final queued = [for (var i = 0; i < 20; i++) job('$i')];
       expect(_overview(queued: queued).queueOverflow, 12);

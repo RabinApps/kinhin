@@ -45,7 +45,7 @@ class QueuedWorkCard extends StatelessWidget {
           if (pins > 1 && job.id != null)
             _MovableJobRow(job, key: ValueKey(job.id), left: eta?.queued[job.id], pins: pins)
           else
-            _QueuedJobRow(job, left: eta?.queued[job.id]),
+            _QueuedJobRow(job, left: eta?.queued[job.id], pins: pins),
         if (overview.queueOverflow case final more when more > 0) Note(t.more(n: more)),
         if (pins > 0) Note(pins > 1 ? t.dragNote : t.pinnedNote),
         if (accounts != null && accounts.isEmpty && overview.queue.isEmpty) Note(t.noForges),
@@ -66,16 +66,23 @@ class _AccountRow extends StatelessWidget {
     final t = context.t.fleet;
     final controller = context.read<FleetController>();
     final canAct = context.select((FleetController fleet) => fleet.canAct);
-    AppButton button(String label, Future<void> Function(AttachedForge) action, String failureTitle) => AppButton(
-      label,
-      small: true,
-      onPressed: canAct ? () => runAction(context, () => action(account), failureTitle: failureTitle) : null,
-    );
+    AppButton button(String label, String spoken, Future<void> Function(AttachedForge) action, String failureTitle) =>
+        AppButton(
+          label,
+          small: true,
+          semanticLabel: spoken,
+          onPressed: canAct ? () => runAction(context, () => action(account), failureTitle: failureTitle) : null,
+        );
     return AppRow(
       title: account.account,
       buttons: [
-        button(t.actions.requeue, controller.requeue, t.actionFailed.requeue),
-        button(t.actions.skip, controller.skip, t.actionFailed.skip),
+        button(
+          t.actions.requeue,
+          t.actionNamed.requeue(account: account.account),
+          controller.requeue,
+          t.actionFailed.requeue,
+        ),
+        button(t.actions.skip, t.actionNamed.skip(account: account.account), controller.skip, t.actionFailed.skip),
       ],
     );
   }
@@ -117,7 +124,7 @@ class _MovableJobRow extends StatelessWidget {
       ),
     );
     final place = job.pinPlace;
-    if (place == null) return _QueuedJobRow(job, left: left, handle: handle);
+    if (place == null) return _QueuedJobRow(job, left: left, handle: handle, pins: pins);
     return DragTarget<QueuedJob>(
       onWillAcceptWithDetails: (dragged) => dragged.data.id != job.id,
       onAcceptWithDetails: (dragged) => _pinAt(context, dragged.data.id!, dragged.data.name, place),
@@ -126,7 +133,7 @@ class _MovableJobRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: over.isEmpty ? Colors.transparent : colors.accent, width: 3)),
         ),
-        child: _QueuedJobRow(job, left: left, handle: handle),
+        child: _QueuedJobRow(job, left: left, handle: handle, pins: pins),
       ),
     );
   }
@@ -162,9 +169,10 @@ class _MoveButton extends StatelessWidget {
 }
 
 class _QueuedJobRow extends StatelessWidget {
-  const _QueuedJobRow(this.job, {this.left, this.handle});
+  const _QueuedJobRow(this.job, {required this.pins, this.left, this.handle});
 
   final QueuedJob job;
+  final int pins;
   final Duration? left;
   final Widget? handle;
 
@@ -174,12 +182,23 @@ class _QueuedJobRow extends StatelessWidget {
     final t = context.t.fleet;
     final controller = context.read<FleetController>();
     final canAct = context.select((FleetController fleet) => fleet.canAct);
-    final (label, action, failureTitle) = job.pinned
-        ? (t.actions.clearNext, controller.unpinJob, t.actionFailed.unpinJob(name: job.name))
-        : (t.actions.runNext, controller.pinJob, t.actionFailed.pinJob(name: job.name));
+    final (label, spoken, action, failureTitle) = job.pinned
+        ? (
+            t.actions.clearNext,
+            t.actionNamed.clearNext(name: job.name),
+            controller.unpinJob,
+            t.actionFailed.unpinJob(name: job.name),
+          )
+        : (
+            t.actions.runNext,
+            t.actionNamed.runNext(name: job.name),
+            controller.pinJob,
+            t.actionFailed.pinJob(name: job.name),
+          );
     return AppButton(
       label,
       small: true,
+      semanticLabel: spoken,
       onPressed: canAct ? () => runAction(context, () => action(id), failureTitle: failureTitle) : null,
     );
   }
@@ -193,6 +212,7 @@ class _QueuedJobRow extends StatelessWidget {
     return AppRow(
       highlighted: job.pinned,
       leading: handle == null ? tile : Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [handle!, ?tile]),
+      place: context.t.queuePlace(job, pins: pins),
       title: job.name,
       badge: job.pinned ? AppBadge(context.t.fleet.queue.next, color: context.colors.accentText) : null,
       lines: context.t.queuedJobLines(job, left: left),

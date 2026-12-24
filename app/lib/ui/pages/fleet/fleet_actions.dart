@@ -7,25 +7,58 @@ import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
 import '../../components/run_action.dart';
 
-/// The page's buttons: Start for a stopped fleet, otherwise Stop with Pause or Resume.
+/// The page's buttons: Start for a stopped fleet, otherwise Stop with Pause or Resume. The one that is at work shows it.
 List<Widget> fleetActions(BuildContext context) {
   final controller = context.read<FleetController>();
-  final (canAct, status) = context.select((FleetController fleet) => (fleet.canAct, fleet.value));
+  final (canAct, status, pending) = context.select(
+    (FleetController fleet) => (fleet.canAct, fleet.value, fleet.pending),
+  );
   if (status == null) return const [];
   final t = context.t.fleet;
-  AppButton button(String label, Future<void> Function() action, String failureTitle, {bool primary = false}) =>
-      AppButton(
-        label,
-        kind: primary ? ButtonKind.primary : ButtonKind.plain,
-        onPressed: canAct ? () => runAction(context, action, failureTitle: failureTitle) : null,
-      );
-  if (!status.running) return [button(t.actions.start, controller.start, t.actionFailed.start, primary: true)];
+  final words = t.actionNamed;
+  AppButton button(
+    FleetAction action,
+    Future<void> Function() act, {
+    required (String label, String spoken) idle,
+    required (String label, String spoken) working,
+    required String failureTitle,
+  }) {
+    final busy = pending == action;
+    final (label, spoken) = busy ? working : idle;
+    return AppButton(
+      label,
+      semanticLabel: spoken,
+      busy: busy,
+      kind: action == FleetAction.start || action == FleetAction.resume ? ButtonKind.primary : ButtonKind.plain,
+      onPressed: canAct ? () => runAction(context, act, failureTitle: failureTitle) : null,
+    );
+  }
+
+  if (!status.running) {
+    return [
+      button(
+        FleetAction.start,
+        controller.start,
+        idle: (t.actions.start, words.start),
+        working: (t.state.starting, words.starting),
+        failureTitle: t.actionFailed.start,
+      ),
+    ];
+  }
+  final pause = (t.actions.pause, words.pause);
+  final resume = (t.actions.resume, words.resume);
   return [
     if (status.paused)
-      button(t.actions.resume, controller.resume, t.actionFailed.resume, primary: true)
+      button(FleetAction.resume, controller.resume, idle: resume, working: resume, failureTitle: t.actionFailed.resume)
     else
-      button(t.actions.pause, controller.pause, t.actionFailed.pause),
-    button(t.actions.stop, controller.stop, t.actionFailed.stop),
+      button(FleetAction.pause, controller.pause, idle: pause, working: pause, failureTitle: t.actionFailed.pause),
+    button(
+      FleetAction.stop,
+      controller.stop,
+      idle: (t.actions.stop, words.stop),
+      working: (t.state.stopping, words.stopping),
+      failureTitle: t.actionFailed.stop,
+    ),
   ];
 }
 

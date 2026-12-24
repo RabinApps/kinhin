@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -32,21 +34,64 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// A daemon that takes its time to pause and stop, and says how often it looks at the queue.
+final class _SlowClient implements KinhinClient {
+  final _daemon = FakeKinhinClient(DemoFleet.idle);
+
+  Completer<void> answer = Completer();
+
+  @override
+  HostClient get host => const NotInDaemon();
+
+  @override
+  ConfigClient get config => const NotInDaemon();
+
+  @override
+  JobsClient get jobs => const NotInDaemon();
+
+  @override
+  PipelinesClient get pipelines => const NotInDaemon();
+
+  @override
+  Future<void> pause() async {
+    await answer.future;
+    await _daemon.pause();
+  }
+
+  @override
+  Future<void> stop() async {
+    await answer.future;
+    await _daemon.stop();
+  }
+
+  @override
+  Future<FleetStatus> status({required bool includeUsage}) async {
+    final status = jsonDecode(jsonEncode(await _daemon.status(includeUsage: includeUsage))) as Map<String, Object?>;
+    return FleetStatus.fromJson({...status, 'pollInterval': 5});
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   testWidgets('shows the runtimes, the jobs and the queue', (tester) async {
     await openApp(tester, FakeKinhinClient(DemoFleet.running));
     for (final text in const [
       'Queue 4 · Desired 4 · Cap 6 · 8 job slots',
       'Queue age 42s · checking every 5s',
-      'queued: acme/web ×2, acme/api ×1, acme/infra ×1',
+      'queued: acme/web ×2, acme/api ×1',
       '3 instances · cap 2',
       'acme/web · build · CPU 120% · RAM 3.2/8 GB',
       'pool big · acme/api · 2 jobs: test, lint · CPU 90% · RAM 1.4/4 GB',
       'image not found: kinhin-linux',
       'build — acme/web',
-      'ctr-a1 · Linux (Apple container) · busy',
+      'ctr-a1 · ctr-a1-1 · Linux (Apple container) · busy',
       'Oldest first · 1 pinned · 4 queued',
-      'acme/infra · Docker',
+      'acme/infra · GitHub · Docker',
+      '▲',
+      '#1',
+      '#3',
       'waiting 8m · ≈ 1m 48s left',
       'background daemon',
       'Baking image for acme/api (go@1.22.5), using base meanwhile',
@@ -64,10 +109,52 @@ void main() {
     expect(find.text('idle'), findsNWidgets(3));
     await _tap(tester, _button('Pause'));
     expect(find.text('Paused'), findsOneWidget);
-    expect(find.textContaining('Auto-resume is on'), findsOneWidget);
+    expect(find.textContaining('Auto-resume is on — the fleet releases itself'), findsOneWidget);
     await _tap(tester, _button('Resume'));
     await _tap(tester, _button('Stop'));
     expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  testWidgets('the button of the action under way turns a spinner, and no other can be pressed', (tester) async {
+    final client = _SlowClient();
+    await openApp(tester, client);
+    expect(
+      find.text("Auto-resume is on — the engine re-checks the queue every 5s and resumes once it's empty."),
+      findsNothing,
+    );
+    await tester.tap(find.bySemanticsLabel('Pause the fleet'));
+    await tester.pump();
+    final spinner = find.byType(CircularProgressIndicator);
+    expect(find.descendant(of: _button('Pause'), matching: spinner), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Working')), findsOneWidget);
+    expect(tester.widget<AppButton>(_button('Stop')).onPressed, isNull);
+    client.answer.complete();
+    await tester.pumpAndSettle();
+    expect(spinner, findsNothing);
+    expect(
+      find.text("Auto-resume is on — the engine re-checks the queue every 5s and resumes once it's empty."),
+      findsOneWidget,
+    );
+    client.answer = Completer();
+    await tester.tap(find.bySemanticsLabel('Stop the fleet'));
+    await tester.pump();
+    expect(find.descendant(of: find.widgetWithText(AppButton, 'Stopping…'), matching: spinner), findsOneWidget);
+    client.answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  testWidgets('a click on a busy instance opens its pipeline, on another one nothing', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running), size: const Size(1000, 2000));
+    await _tap(tester, find.text('vm-a2'));
+    expect(find.byType(AppSheet), findsNothing);
+    await _tap(tester, find.text('vm-a1'));
+    expect(find.byType(AppSheet), findsOneWidget);
+  });
+
+  testWidgets('says what is around the jobs of each instance', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running), size: const Size(1000, 2000));
+    expect(find.widgetWithText(AppBadge, 'VM'), findsNWidgets(5));
   });
 
   testWidgets('deletes an instance only after the user confirms', (tester) async {
