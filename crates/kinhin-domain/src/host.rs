@@ -9,15 +9,18 @@ pub enum HostOs {
     MacOs,
     /// Linux.
     Linux,
+    /// Windows.
+    Windows,
 }
 
 impl HostOs {
-    /// This host in a message: "on this Mac", "on this Linux host".
+    /// This host in a message: "on this Mac", "on this Linux host", "on this Windows PC".
     #[must_use]
     pub const fn noun(self) -> &'static str {
         match self {
             Self::MacOs => "Mac",
             Self::Linux => "Linux host",
+            Self::Windows => "Windows PC",
         }
     }
 
@@ -26,7 +29,7 @@ impl HostOs {
     pub const fn task_runner(self) -> &'static str {
         match self {
             Self::MacOs => "runner VM",
-            Self::Linux => "Docker container",
+            Self::Linux | Self::Windows => "Docker container",
         }
     }
 }
@@ -88,6 +91,10 @@ mod tests {
         assert_eq!(
             (HostOs::Linux.noun(), HostOs::Linux.task_runner()),
             ("Linux host", "Docker container")
+        );
+        assert_eq!(
+            (HostOs::Windows.noun(), HostOs::Windows.task_runner()),
+            ("Windows PC", "Docker container")
         );
     }
 

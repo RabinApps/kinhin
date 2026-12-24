@@ -12,79 +12,6 @@ pub enum WireError {
     /// Not standard, padded base64.
     #[error("not base64 text")]
     Base64,
-    /// Not of the form `2026-12-20T16:41:32Z`.
-    #[error("not a UTC date with whole seconds, such as 2026-12-20T16:41:32Z")]
-    Iso8601,
-    /// Infinite or not a number, which JSON cannot hold.
-    #[error("not a finite number of seconds")]
-    NotFinite,
-}
-
-/// A date as Swift encodes it by default: a JSON number of seconds since 2001-01-01T00:00:00Z.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, PartialOrd, Serialize)]
-#[serde(try_from = "f64", into = "f64")]
-pub struct ReferenceDate(f64);
-
-impl ReferenceDate {
-    /// Seconds since 2001-01-01T00:00:00Z.
-    #[must_use]
-    pub const fn seconds(self) -> f64 {
-        self.0
-    }
-}
-
-impl TryFrom<f64> for ReferenceDate {
-    type Error = WireError;
-
-    fn try_from(seconds: f64) -> Result<Self, WireError> {
-        if seconds.is_finite() {
-            Ok(Self(seconds))
-        } else {
-            Err(WireError::NotFinite)
-        }
-    }
-}
-
-impl From<ReferenceDate> for f64 {
-    fn from(date: ReferenceDate) -> Self {
-        date.0
-    }
-}
-
-/// A date as ISO 8601 text in UTC with whole seconds. On the wire only `bench_status` uses it.
-///
-/// Values order by time, because the text has a fixed width.
-#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct Iso8601Date(String);
-
-impl Iso8601Date {
-    /// The text, such as `2026-12-20T16:41:32Z`.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl TryFrom<String> for Iso8601Date {
-    type Error = WireError;
-
-    /// Checks the form only: `2026-02-31T00:00:00Z` passes, as it does in the schema.
-    fn try_from(text: String) -> Result<Self, WireError> {
-        const FORM: &str = "0000-00-00T00:00:00Z";
-        let fits = text.len() == FORM.len()
-            && text.bytes().zip(FORM.bytes()).all(|(byte, form)| match form {
-                b'0' => byte.is_ascii_digit(),
-                _ => byte == form,
-            });
-        if fits { Ok(Self(text)) } else { Err(WireError::Iso8601) }
-    }
-}
-
-impl From<Iso8601Date> for String {
-    fn from(date: Iso8601Date) -> Self {
-        date.0
-    }
 }
 
 /// An envelope's payload: a JSON document that crosses the wire as base64 text, not as a nested object.
@@ -158,45 +85,6 @@ mod tests {
     use serde_json::{from_value, json, to_value};
 
     use super::*;
-
-    #[test]
-    fn a_reference_date_is_a_json_number() {
-        let date: ReferenceDate = from_value(json!(800_000_000.5)).unwrap();
-        assert!((date.seconds() - 800_000_000.5).abs() < f64::EPSILON);
-        assert_eq!(to_value(date).unwrap(), json!(800_000_000.5));
-        assert!(
-            from_value::<ReferenceDate>(json!(818_692_800)).is_ok(),
-            "Swift writes whole seconds as an integer"
-        );
-        assert!(from_value::<ReferenceDate>(json!("2026-12-20T16:41:32Z")).is_err());
-    }
-
-    #[test]
-    fn a_reference_date_is_finite() {
-        for seconds in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(ReferenceDate::try_from(seconds), Err(WireError::NotFinite));
-        }
-        assert_eq!(WireError::NotFinite.to_string(), "not a finite number of seconds");
-    }
-
-    #[test]
-    fn an_iso_date_is_utc_text_with_whole_seconds() {
-        let date: Iso8601Date = from_value(json!("2026-12-20T16:41:32Z")).unwrap();
-        assert_eq!(date.as_str(), "2026-12-20T16:41:32Z");
-        assert_eq!(to_value(&date).unwrap(), json!("2026-12-20T16:41:32Z"));
-
-        for text in [
-            "",
-            "2026-12-20",
-            "2026-12-20T16:41:32.5Z",
-            "2026-12-20T16:41:32+",
-            "2026-12-2xT16:41:32Z",
-        ] {
-            let error = from_value::<Iso8601Date>(json!(text)).unwrap_err();
-            assert_eq!(error.to_string(), WireError::Iso8601.to_string(), "{text}");
-        }
-        assert!(from_value::<Iso8601Date>(json!(818_692_800)).is_err());
-    }
 
     #[test]
     fn a_payload_is_base64_text_of_the_document() {

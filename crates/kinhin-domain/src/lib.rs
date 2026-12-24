@@ -8,7 +8,6 @@
 mod raw_enum;
 
 mod account;
-mod date;
 mod error;
 mod forge;
 mod host;
@@ -29,7 +28,6 @@ mod toolchains;
 mod usage;
 
 pub use account::{AccountName, InvalidAccountName};
-pub use date::{DateError, EpochMillisDate, Iso8601Date, ReferenceDate, Timestamp};
 pub use error::{CategorizedError, ErrorCategory, ForgeError, ProviderError, RuntimeError};
 pub use forge::{
     Forge, ForgeCredentials, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener, ForgeRateLimit, ForgeRegistration,
@@ -40,6 +38,7 @@ pub use host::{HostArch, HostFacts, HostOs, OsVersion};
 pub use instance::{BuildKind, InstanceId, InstanceNaming, InvalidInstanceId, InvalidInstancePrefix};
 pub use isolation::{CacheAccess, IsolationMode, IsolationPolicy, JobOrigin};
 pub use job::{JobCorrelation, JobOutcome, JobResult};
+pub use kinhin_schema::{DateError, EpochMillisDate, Iso8601Date, ReferenceDate, Timestamp};
 pub use pipeline::{
     PipelineDetail, PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, PipelineStepState,
 };

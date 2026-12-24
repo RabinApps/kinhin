@@ -263,6 +263,7 @@ name = "kinhin-domain"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "kinhin-schema",
  "proptest",
  "serde",
  "serde_json",
@@ -307,6 +308,7 @@ name = "kinhin-schema"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "proptest",
  "serde",
  "serde-saphyr",
  "serde_json",
