@@ -2818,16 +2818,13 @@ class Translations$isolation$banner$en {
   String get ownUserAllowed =>
       'Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.';
 
-  /// en: 'Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs.'
-  String get ownUserAllowedMachine =>
-      'Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs.';
-
   /// en: 'Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.'
   String get ownUserOff =>
       'Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.';
 
-  /// en: 'Tested live against hostile jobs. Tasks sandboxed as your own user are off.'
-  String get ownUserOffMachine => 'Tested live against hostile jobs. Tasks sandboxed as your own user are off.';
+  /// en: 'The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust.'
+  String get linux =>
+      'The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine\'s kernel, so give it only code you trust.';
 }
 
 // Path: isolation.reach
@@ -2850,6 +2847,16 @@ class Translations$isolation$reach$en {
   /// en: 'The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local.'
   String get ownUserText =>
       'The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local.';
+
+  /// en: 'The rest of the system, such as /etc and /opt, where your user can read it. Home folders, /tmp, /run and other disks are hidden, apart from the task's own folder, its tools and what `allow_read:` names.'
+  String get ownUserTextLinux =>
+      'The rest of the system, such as /etc and /opt, where your user can read it. Home folders, /tmp, /run and other disks are hidden, apart from the task\'s own folder, its tools and what `allow_read:` names.';
+
+  /// en: 'Kernel'
+  String get kernel => 'Kernel';
+
+  /// en: 'It shares the machine's kernel, like a Docker task, so a kernel exploit gets out.'
+  String get kernelText => 'It shares the machine\'s kernel, like a Docker task, so a kernel exploit gets out.';
 
   /// en: 'With the xcode profile, as your own user'
   String get xcode => 'With the xcode profile, as your own user';
@@ -2876,6 +2883,10 @@ class Translations$isolation$reach$en {
 
   /// en: 'Shared memory is refused, and a git hook a task plants stays in its run.'
   String get closedText => 'Shared memory is refused, and a git hook a task plants stays in its run.';
+
+  /// en: 'It sees only its own processes, shared memory and network, and cannot open Unix sockets, Docker's included.'
+  String get closedTextLinux =>
+      'It sees only its own processes, shared memory and network, and cannot open Unix sockets, Docker\'s included.';
 
   /// en: 'Read the Isolation guide'
   String get guide => 'Read the Isolation guide';
@@ -2944,9 +2955,6 @@ class Translations$isolation$jobs$en {
   /// en: 'Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface.'
   String get gvisorDetail =>
       'Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface.';
-
-  /// en: 'Checking for a runsc runtime…'
-  String get gvisorUnknown => 'Checking for a runsc runtime…';
 
   /// en: 'Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.'
   String get gvisorMissing => 'Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.';
@@ -3113,6 +3121,9 @@ class Translations$isolation$engine$en {
   /// en: 'Sandboxed tasks can't start until everything below is installed.'
   String get missing => 'Sandboxed tasks can\'t start until everything below is installed.';
 
+  /// en: 'Sandboxed tasks can't start until everything below is ready.'
+  String get notReady => 'Sandboxed tasks can\'t start until everything below is ready.';
+
   /// en: 'Copy command'
   String get copyCommand => 'Copy command';
 
@@ -3143,6 +3154,9 @@ class Translations$isolation$ownUser$en {
   /// en: 'Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.'
   String get text =>
       'Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.';
+
+  /// en: 'This daemon can't change this setting yet.'
+  String get fixed => 'This daemon can\'t change this setting yet.';
 
   /// en: 'The setting was not changed'
   String get failed => 'The setting was not changed';

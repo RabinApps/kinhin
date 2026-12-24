@@ -77,8 +77,7 @@ class _IsolationPageState extends State<IsolationPage> {
               color: context.colors.error,
               action: AppButton(t.isolation.openConfig, small: true, onPressed: () => openFileAt(context, file!.path)),
             ),
-          if (sandbox != null && info != null && info.system != HostSystem.windows)
-            _HostileJobsBanner(widthClass: widthClass, onMac: onMac, ownUserAllowed: sandbox.ownUserAllowed),
+          if (sandbox != null && info != null) ?_attacked(info.system, sandbox),
         ],
         columns: [
           if (file != null && info != null && (sandbox != null || controller.failure != null))
@@ -86,6 +85,22 @@ class _IsolationPageState extends State<IsolationPage> {
         ],
       ),
     );
+  }
+
+  /// What is known of attacks on the [sandbox] of [system]. On a Mac hostile jobs attacked it, and what they reached needs
+  /// a task that runs as the user. A daemon that does not know the sandbox users there has another sandbox than that. On
+  /// Linux nobody attacked the sandbox of this daemon yet, so nothing may call it tested.
+  Widget? _attacked(HostSystem system, SandboxStatus sandbox) {
+    final t = context.t.isolation.banner;
+    final ownUser = sandbox.ownUserAllowed ?? true;
+    final onMac = system == HostSystem.macos;
+    final message = switch (system) {
+      HostSystem.macos when sandbox.users != null => ownUser ? t.ownUserAllowed : t.ownUserOff,
+      HostSystem.linux => t.linux,
+      _ => null,
+    };
+    if (message == null) return null;
+    return _AttacksBanner(message, isWarning: ownUser || !onMac, widthClass: widget.widthClass, onMac: onMac);
   }
 
   /// The cards of each column (`flutter-design.md`, "Desktop widths"). Without [config], which does not load, the cards
@@ -106,15 +121,7 @@ class _IsolationPageState extends State<IsolationPage> {
     final rules = [
       LevelsCard(widthClass: widthClass, system: info.system),
       if (overview != null) ...[
-        written(
-          JobsCard(
-            overview,
-            widthClass: widthClass,
-            onMac: onMac,
-            gvisorInstalled: sandbox?.gvisorInstalled,
-            isUnchecked: sandbox == null,
-          ),
-        ),
+        written(JobsCard(overview, widthClass: widthClass, onMac: onMac, gvisorInstalled: sandbox?.gvisorInstalled)),
         if (overview.accounts.isNotEmpty)
           written(AccountsCard(overview, widthClass: widthClass, refused: refusedAccounts(context, overview))),
       ],
@@ -123,10 +130,10 @@ class _IsolationPageState extends State<IsolationPage> {
     // There is no sandbox for Windows.
     final sandboxed = info.system != HostSystem.windows;
     final profile = [
-      if (sandboxed && sandbox != null)
+      if (sandbox?.profiles case final profiles? when sandboxed && profiles.isNotEmpty)
         found(
           ProfileCard(
-            sandbox.profiles,
+            profiles,
             widthClass: widthClass,
             onMac: onMac,
             chosen: _profile,
@@ -135,14 +142,19 @@ class _IsolationPageState extends State<IsolationPage> {
         ),
       CacheCard(widthClass: widthClass),
     ];
+    final t = context.t.isolation;
+    final unchecked = [
+      if (sandboxed && sandbox?.engine == null) t.engine.title,
+      // Only a Mac asks whether tasks may run as the user, and only a Mac has other users for them.
+      if (onMac) ...[if (sandbox?.ownUserAllowed == null) t.ownUser.title, if (sandbox?.users == null) t.users.title],
+    ];
     final engine = [
-      if (sandbox == null) ...[
-        if (sandboxed) UncheckedCard(widthClass: widthClass, onMac: onMac),
-      ] else ...[
-        if (sandboxed) found(EngineCard(sandbox, widthClass: widthClass, onMac: onMac)),
-        if (onMac) found(OwnUserCard(widthClass: widthClass)),
-        if (sandbox.users case final users?) found(SandboxUsersCard(users, widthClass: widthClass)),
-      ],
+      if (sandbox?.engine case final checks? when sandboxed)
+        found(EngineCard(checks, installCommand: sandbox!.engineInstallCommand, widthClass: widthClass, onMac: onMac)),
+      if (sandbox?.ownUserAllowed case final isAllowed? when onMac)
+        found(OwnUserCard(isAllowed: isAllowed, canChange: sandbox!.canAllowOwnUser, widthClass: widthClass)),
+      if (sandbox?.users case final users?) found(SandboxUsersCard(users, widthClass: widthClass)),
+      if (unchecked.isNotEmpty) UncheckedCard(unchecked, widthClass: widthClass),
       if (overview != null) written(HostCard(overview, widthClass: widthClass, onMac: onMac)),
     ];
     return switch (widthClass) {
@@ -162,33 +174,24 @@ class _IsolationPageState extends State<IsolationPage> {
   }
 }
 
-/// What the tests against hostile jobs found. It is a warning only while tasks may run as the user themselves: every
-/// limit it names needs one of those.
-class _HostileJobsBanner extends StatelessWidget {
-  const _HostileJobsBanner({required this.widthClass, required this.onMac, required this.ownUserAllowed});
+/// What is known of attacks on the sandbox, and what it leaves open.
+class _AttacksBanner extends StatelessWidget {
+  const _AttacksBanner(this.message, {required this.isWarning, required this.widthClass, required this.onMac});
 
+  final String message;
+  final bool isWarning;
   final WidthClass widthClass;
   final bool onMac;
-  final bool ownUserAllowed;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.t.isolation;
-    final colors = context.colors;
-    return AppBanner(
-      switch ((ownUserAllowed, onMac)) {
-        (true, true) => t.banner.ownUserAllowed,
-        (true, false) => t.banner.ownUserAllowedMachine,
-        (false, true) => t.banner.ownUserOff,
-        (false, false) => t.banner.ownUserOffMachine,
-      },
-      widthClass: widthClass,
-      color: ownUserAllowed ? colors.warn : colors.accentText,
-      action: AppButton(
-        t.reach.details,
-        small: true,
-        onPressed: () => showSheet<void>(context, (_) => ReachSheet(onMac: onMac)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBanner(
+    message,
+    widthClass: widthClass,
+    color: isWarning ? context.colors.warn : context.colors.accentText,
+    action: AppButton(
+      context.t.isolation.reach.details,
+      small: true,
+      onPressed: () => showSheet<void>(context, (_) => ReachSheet(onMac: onMac)),
+    ),
+  );
 }

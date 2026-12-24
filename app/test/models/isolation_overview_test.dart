@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/models/isolation_overview.dart';
-import 'package:kinhin_app/schema/sandbox_status.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 IsolationOverview _overview(Map<String, Object?> config, {bool hasTart = true}) =>
@@ -200,15 +200,15 @@ void main() {
     const missingTool = 'srt is not installed where the sandbox users can reach it';
 
     test('that are not there get the install command, and what else is missing', () {
-      const users = SandboxUsers(installed: false, ok: false, fix: 'install', toolProblems: [missingTool]);
+      final users = sandboxUsers(installed: false, ok: false, fix: 'install', toolProblems: [missingTool]);
       expect([users.state, users.allProblems.single], [SandboxUsersState.notInstalled, missingTool]);
     });
 
     test('are ready only without problems, and do not repeat the tools', () {
-      const ready = SandboxUsers(installed: true, ok: true);
+      final ready = sandboxUsers();
       expect(ready.state, SandboxUsersState.ready);
       expect(ready.allProblems, isEmpty);
-      const broken = SandboxUsers(
+      final broken = sandboxUsers(
         installed: true,
         ok: false,
         problems: ['cannot reach srt'],
@@ -218,7 +218,7 @@ void main() {
     });
 
     test('of a manifest that is not trusted need attention, without a command', () {
-      const users = SandboxUsers(installed: false, ok: false, problems: ['not trusted']);
+      final users = sandboxUsers(installed: false, ok: false, problems: ['not trusted']);
       expect(users.state, SandboxUsersState.needsAttention);
     });
   });

@@ -1,6 +1,5 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../schema/sandbox_status.dart';
 import 'private_server.dart';
 
 /// How far a job is kept apart from the machine and from other jobs: `isolation:` in `config.yaml`. From the loosest to
@@ -251,7 +250,7 @@ enum SandboxUsersState {
 }
 
 /// What the page says about the sandbox users.
-extension SandboxUsersReadiness on SandboxUsers {
+extension SandboxUsersReadiness on IsolationUsers {
   /// Whether strict sandboxed tasks can run.
   SandboxUsersState get state {
     if (!installed && fix != null) return SandboxUsersState.notInstalled;

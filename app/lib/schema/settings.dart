@@ -73,36 +73,6 @@ final class CommandLineTool {
   final bool needsPath;
 }
 
-/// Whether the sandbox users can be used.
-enum SandboxUsersState {
-  /// They can.
-  ready,
-
-  /// There are none.
-  notInstalled,
-
-  /// Something is wrong with them.
-  needsAttention,
-}
-
-/// The users that sandboxed tasks run as on a Mac.
-final class SandboxUsers {
-  /// Creates the answer.
-  const SandboxUsers(this.state, {required this.installed, this.problems = const [], this.fix});
-
-  /// Whether they can be used.
-  final SandboxUsersState state;
-
-  /// Whether there is something to remove.
-  final bool installed;
-
-  /// What is wrong, one line each.
-  final List<String> problems;
-
-  /// The command that installs or repairs them, for a terminal.
-  final String? fix;
-}
-
 /// How a daemon gets to the app's version.
 enum MismatchFix {
   /// It is this app's CLI: a restart is enough.
@@ -149,7 +119,6 @@ final class Installation {
     this.mismatch,
     required this.logsFolder,
     this.commandLine,
-    this.sandboxUsers,
   });
 
   /// What the app can do about the daemon.
@@ -169,7 +138,4 @@ final class Installation {
 
   /// The command `kinhin`; null on a system where the app cannot link it.
   final CommandLineTool? commandLine;
-
-  /// Null on a system that has no sandbox users.
-  final SandboxUsers? sandboxUsers;
 }

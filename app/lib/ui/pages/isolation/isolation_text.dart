@@ -31,9 +31,9 @@ extension IsolationText on Translations {
     RunnerSharing.heldWithoutMacVm => isolation.runners.heldWithoutMacVm,
   };
 
-  /// Why gVisor cannot be turned on.
+  /// What there is to know before gVisor is turned on.
   String gvisorReason({required bool? installed, required bool onMac}) => switch (installed) {
-    null => isolation.jobs.gvisorUnknown,
+    null => isolation.jobs.gvisorNotChecked.withoutTicks,
     false => onMac ? isolation.jobs.gvisorMissing : isolation.jobs.gvisorMissingMachine,
     true => isolation.jobs.gvisorOff.withoutTicks,
   };

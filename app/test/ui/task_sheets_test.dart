@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/models/task_draft.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
-import 'package:kinhin_app/schema/sandbox_status.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/state/task_form_controller.dart';
@@ -196,7 +196,7 @@ void main() {
       await openForm(tester);
       await _tap(tester, find.text('Sandboxed'));
       expect(find.text('The sandbox users are installed.'), findsOneWidget);
-      client.isolation.users = const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
+      client.isolation.users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(find.textContaining("The sandbox users aren't installed."), findsOneWidget);
@@ -207,7 +207,7 @@ void main() {
       await tester.pumpAndSettle();
       final unknown = find.textContaining('Not checked: the daemon does not say whether the sandbox users');
       expect(unknown, findsOneWidget);
-      client.isolation.users = const SandboxUsers(installed: true, ok: true);
+      client.isolation.users = sandboxUsers();
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(unknown, findsNothing);
@@ -426,7 +426,7 @@ void main() {
     'New Task without sandbox users',
     () => demo()
       ..host.system = HostSystem.macos
-      ..isolation.users = const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup'),
+      ..isolation.users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup'),
     open: sheet(
       0,
       then: (tester) async {

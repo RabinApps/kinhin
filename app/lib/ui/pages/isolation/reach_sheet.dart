@@ -6,9 +6,10 @@ import '../../components/basics.dart';
 import '../../components/link_text.dart';
 import '../../words/common_words.dart';
 
-/// What a sandboxed task can still reach, as the tests against hostile jobs found it.
+/// What a sandboxed task can still reach: on a Mac as the tests against hostile jobs found it, on Linux by the rules of
+/// its sandbox.
 class ReachSheet extends StatelessWidget {
-  /// Creates the sheet. [onMac] is whether the daemon runs on a Mac, which has more to say.
+  /// Creates the sheet.
   const ReachSheet({super.key, required this.onMac});
 
   /// Whether the daemon runs on a Mac.
@@ -24,10 +25,16 @@ class ReachSheet extends StatelessWidget {
       actions: [AppButton(context.t.common.close, isDefault: true, onPressed: () => Navigator.pop(context))],
       children: [
         for (final (title, detail) in [
-          (t.ownUser, t.ownUserText),
-          if (onMac) ...[(t.xcode, t.xcodeText), (t.sandboxUser, t.sandboxUserText)],
+          if (onMac) ...[
+            (t.ownUser, t.ownUserText),
+            (t.xcode, t.xcodeText),
+            (t.sandboxUser, t.sandboxUserText),
+          ] else ...[
+            (t.ownUser, t.ownUserTextLinux),
+            (t.kernel, t.kernelText),
+          ],
           (t.network, t.networkText),
-          (t.closed, t.closedText),
+          (t.closed, onMac ? t.closedText : t.closedTextLinux),
         ])
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

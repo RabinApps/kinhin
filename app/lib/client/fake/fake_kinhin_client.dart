@@ -100,7 +100,13 @@ final class FakeKinhinClient implements KinhinClient {
   late final FakeDiagnosticsClient diagnostics = FakeDiagnosticsClient(connection);
 
   @override
-  late final FakeSettingsClient settings = FakeSettingsClient(connection, config: config, host: host, jobs: jobs);
+  late final FakeSettingsClient settings = FakeSettingsClient(
+    connection,
+    config: config,
+    host: host,
+    isolation: isolation,
+    jobs: jobs,
+  );
 
   @override
   late final FakePipelinesClient pipelines = FakePipelinesClient(connection, _records, _queue, jobs, now: _now);

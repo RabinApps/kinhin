@@ -77,14 +77,13 @@ void main() {
       expect(await client.settings.canResetSandboxUsers(), isTrue);
       client.host.system = HostSystem.linux;
       expect((await client.settings.resetPlan(ResetScope.all)).removes.join(), isNot(contains('sandbox')));
-      expect((await client.settings.installation()).sandboxUsers, isNull);
       expect(await client.settings.canResetSandboxUsers(), isFalse);
     });
 
     test('a reset takes only its scope', () async {
       await client.settings.storeAlertToken('ops', 'secret');
       await reset(ResetScope.sandbox);
-      expect(client.settings.sandboxUsers!.installed, isFalse);
+      expect(client.isolation.users!.installed, isFalse);
       expect(client.settings.tokenAccounts, {'ops'});
       await reset(ResetScope.config);
       expect((await client.config.read()).config!.accounts, isNull);

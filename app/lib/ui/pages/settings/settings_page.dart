@@ -6,6 +6,7 @@ import '../../../models/alert_settings.dart';
 import '../../../schema/host_info.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
+import '../../../state/isolation_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/telemetry_controller.dart';
 import '../../components/app_banner.dart';
@@ -40,6 +41,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = context.watch<ConfigController>();
     final settings = context.watch<SettingsController>();
+    final isolation = context.watch<IsolationController>();
     final file = config.value;
     final installation = settings.value;
     final onMac = context.select((HostController host) => host.value?.system == HostSystem.macos);
@@ -60,16 +62,20 @@ class SettingsPage extends StatelessWidget {
     ];
     final daemon = [
       DaemonCard(widthClass: widthClass),
-      if (installation?.sandboxUsers case final users?)
-        SandboxCard(users, widthClass: widthClass)
-      else if (installation != null && onMac)
-        UnknownSandboxCard(widthClass: widthClass),
+      if (onMac)
+        if (isolation.value?.users case final users?)
+          Opacity(
+            opacity: isolation.failure == null ? 1 : 0.5,
+            child: SandboxCard(users, widthClass: widthClass),
+          )
+        else if (isolation.value != null || isolation.failure != null)
+          UnknownSandboxCard(widthClass: widthClass),
       if (installation != null) ResetCard(widthClass: widthClass),
     ];
     final feedback = feedbackCards(context, widthClass: widthClass);
     final notices = daemonBanners(context, widthClass: widthClass);
     return WhileShown(
-      controllers: [config, settings, context.read<TelemetryController>()],
+      controllers: [config, settings, if (onMac) isolation, context.read<TelemetryController>()],
       child: PageLayout(
         widthClass: widthClass,
         title: context.t.sections.settings,
