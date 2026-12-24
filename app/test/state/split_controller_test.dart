@@ -119,7 +119,7 @@ void main() {
   test('there are caps only for a machine that is split', () async {
     expect(split.caps!.keys, {tart, container, docker});
     await config.edit(const [
-      RemoveValue(['runtimes', 'budget']),
+      SetValues({'runtimes.budget': null}),
     ]);
     expect(split.caps, isNull);
     split

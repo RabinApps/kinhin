@@ -4155,6 +4155,10 @@ class Translations$runtimesPage$editConfig$en {
 
   /// en: 'Saved only if it loads. The fleet restarts if needed.'
   String get help => 'Saved only if it loads. The fleet restarts if needed.';
+
+  /// en: '{mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one.'
+  String masked({required Object mask}) =>
+      '${mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one.';
 }
 
 // Path: runtimesPage.install

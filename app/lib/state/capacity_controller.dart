@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../models/runtimes/capacity_draft.dart';
 import '../models/runtimes/idle_floors.dart';
@@ -7,22 +8,25 @@ import '../models/runtimes/strict_sharing.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/config_file.dart';
 import 'config_controller.dart';
+import 'host_controller.dart';
 
 /// The numbers of the Runtimes page that wait for Apply. They outlive the page, and a file that changes meanwhile.
 final class CapacityController extends ChangeNotifier {
-  /// Creates the controller of the changes to [_config].
-  CapacityController(this._config) {
-    _config.addListener(_onConfig);
+  /// Creates the controller of the changes to [_config], for the machine of [_host].
+  CapacityController(this._config, this._host) {
+    _config.addListener(_onChange);
+    _host.addListener(_onChange);
     _look();
   }
 
   final ConfigController _config;
+  final HostController _host;
   final CapacityDraft _draft = CapacityDraft();
   bool _disposed = false;
 
   CapacityValues? _onDisk;
   CapacityValues? _staged;
-  List<SetValue> _edits = const [];
+  List<ConfigEdit> _edits = const [];
   List<IdleIssue> _issues = const [];
   StrictSharing? _sharing;
   bool _applied = false;
@@ -92,7 +96,7 @@ final class CapacityController extends ChangeNotifier {
     _refresh();
   }
 
-  void _onConfig() {
+  void _onChange() {
     _look();
     if (!_disposed) notifyListeners();
   }
@@ -116,8 +120,8 @@ final class CapacityController extends ChangeNotifier {
     final onDisk = identical(_onDisk?.config, config) ? _onDisk! : CapacityValues(config);
     _onDisk = onDisk;
     _edits = _draft.editsFor(onDisk);
-    final staged = _staged = hasPending ? CapacityValues(configWith(config, _edits)) : onDisk;
-    final settings = RuntimeSettings(staged.config);
+    final staged = _staged = hasPending ? CapacityValues(_draft.stagedOn(onDisk)) : onDisk;
+    final settings = RuntimeSettings(staged.config, hasTart: _host.value?.runtimes.contains(RuntimeId.tart) ?? true);
     _issues = hasPending ? idleIssues(settings) : const [];
     _sharing = strictSharing(settings);
   }
@@ -125,7 +129,8 @@ final class CapacityController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _config.removeListener(_onConfig);
+    _config.removeListener(_onChange);
+    _host.removeListener(_onChange);
     super.dispose();
   }
 }

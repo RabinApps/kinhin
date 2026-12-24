@@ -155,7 +155,10 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => FleetController(client, log: log)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
-      ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
+      ChangeNotifierProvider(
+        create: (context) =>
+            ConfigController(client.config, [context.read<FleetController>(), context.read<HostController>()]),
+      ),
       ChangeNotifierProvider(create: (_) => JobsController(local?.jobs ?? client.jobs)),
       ChangeNotifierProvider(create: (_) => ToolchainsController(client.toolchains)),
       ChangeNotifierProvider(create: (_) => IsolationController(client.isolation)),
@@ -178,7 +181,7 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts, log: log)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
-      ChangeNotifierProvider(create: (context) => CapacityController(context.read())),
+      ChangeNotifierProvider(create: (context) => CapacityController(context.read(), context.read())),
       ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
       ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
       ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),

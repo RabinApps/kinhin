@@ -37,14 +37,16 @@ class _TelemetryCardState extends State<TelemetryCard> {
   /// What came of the last change, and whether it was made.
   (String, {bool saved})? _result;
 
-  Future<void> _save(List<Object> path, Object? value, String done) async {
+  Future<void> _save(String key, Object? value, String done) async {
     final t = context.t;
     final telemetry = context.read<TelemetryController>();
     String? problem;
     try {
-      await context.read<ConfigController>().edit([value == null ? RemoveValue(path) : SetValue(path, value)]);
+      await context.read<ConfigController>().edit([
+        SetValues({key: value}),
+      ]);
       // A refused address stays in the field, to be corrected.
-      if (path.last == 'prometheus_listen') telemetry.addressDraft = null;
+      if (key == 'telemetry.prometheus_listen') telemetry.addressDraft = null;
     } on RpcFailure catch (failure) {
       problem = t.settings.notSaved(reason: t.failureReason(failure));
     }
@@ -76,7 +78,7 @@ class _TelemetryCardState extends State<TelemetryCard> {
       final typed = (telemetry.addressDraft ?? savedAddress).trim();
       if (!canEdit || typed == savedAddress) return;
       _save(
-        const ['telemetry', 'prometheus_listen'],
+        'telemetry.prometheus_listen',
         typed.isEmpty ? null : typed,
         typed.isEmpty ? t.addressRemoved : t.addressSaved,
       ).ignore();
@@ -129,9 +131,7 @@ class _TelemetryCardState extends State<TelemetryCard> {
           trailing: AppSwitch(
             label: t.send,
             value: configured,
-            onChanged: canEdit
-                ? (on) => _save(const ['telemetry', 'enabled'], on, on ? t.turnedOn : t.turnedOff)
-                : null,
+            onChanged: canEdit ? (on) => _save('telemetry.enabled', on, on ? t.turnedOn : t.turnedOff) : null,
           ),
         ),
         if (warn) Note(headline, color: colors.warn),

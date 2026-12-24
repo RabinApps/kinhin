@@ -4,16 +4,13 @@ import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+import '../../support/plain_edits.dart';
+
 ContainerSettings _section(Map<String, Object?> section) =>
     RuntimeSettings(Config.fromJson({'container': section})).container!;
 
-List<Object?> _plain(List<ConfigEdit> edits) => [
-  for (final edit in edits)
-    switch (edit) {
-      SetValue(:final path, :final value) => [path.skip(2).join('.'), value],
-      RemoveValue(:final path) => ['-${path.skip(2).join('.')}'],
-    },
-];
+/// The one entry that [edits] change.
+List<Object?> _only(List<ConfigEdit> edits) => plainEdits(edits).single! as List<Object?>;
 
 void main() {
   final section = _section({
@@ -89,83 +86,72 @@ void main() {
     expect(ContainerPoolDraft.of(big).problemIn(section, original: big), isNull);
   });
 
-  test('a new pool is one entry, and takes the mark from the other', () {
+  test('a new pool is one entry', () {
     final draft = ContainerPoolDraft()
       ..name = ' tiny '
       ..labels = 'a, b c'
       ..cpus = '1'
       ..docker = false
       ..isDefault = true;
-    expect(_plain(draft.editsFor(section)), [
-      ['-big.default'],
-      [
-        'tiny',
-        {
-          'cpus': 1,
-          'labels': ['a', 'b', 'c'],
-          'docker': false,
-          'default': true,
-        },
-      ],
+    expect(_only(draft.editsFor()), [
+      'add',
+      'containerPools',
+      'tiny',
+      {
+        'cpus': 1,
+        'labels': ['a', 'b', 'c'],
+        'docker': false,
+        'default': true,
+      },
     ]);
   });
 
-  test('a changed pool changes only its keys, so comments stay', () {
-    expect(ContainerPoolDraft.of(big).editsFor(section, original: big), isEmpty);
+  test('a changed pool changes only its keys', () {
+    expect(ContainerPoolDraft.of(big).editsFor(original: big), isEmpty);
     final draft = ContainerPoolDraft.of(big)
       ..cpus = '4'
       ..max = ''
       ..flags = '--foo'
       ..docker = null
       ..isDefault = false;
-    expect(_plain(draft.editsFor(section, original: big)), [
-      ['big.cpus', 4],
-      ['-big.max'],
+    expect(_only(draft.editsFor(original: big)), [
+      'update',
+      'containerPools',
+      'big',
+      {
+        'cpus': 4,
+        'max': null,
+        'flags': ['--foo'],
+        'docker': null,
+        'default': null,
+      },
+    ]);
+  });
+
+  test('a new name alone changes nothing else, so what the form does not show stays', () {
+    expect(_only((ContainerPoolDraft.of(big)..name = 'huge').editsFor(original: big)), [
+      'update',
+      'containerPools',
+      'big',
+      <String, Object?>{},
+      'huge',
+    ]);
+  });
+
+  test('the default mark is set or taken away', () {
+    expect(plainEdits([defaultPoolEdit('small', on: true), defaultPoolEdit('big', on: false)]), [
       [
-        'big.flags',
-        ['--foo'],
+        'update',
+        'containerPools',
+        'small',
+        {'default': true},
       ],
-      ['-big.docker'],
-      ['-big.default'],
-    ]);
-  });
-
-  test('a new name keeps what the form does not show', () {
-    final edits = _plain((ContainerPoolDraft.of(big)..name = 'huge').editsFor(section, original: big));
-    expect(edits.last, ['-big']);
-    final [_, entry] = edits.first! as List<Object?>;
-    expect(entry, containsPair('platform', 'linux/amd64'));
-    expect(entry, containsPair('docker', {'cache': true}));
-  });
-
-  test('there is one mark at most', () {
-    expect(_plain(defaultPoolEdits(section, 'small', on: true)), [
-      ['-big.default'],
-      ['small.default', true],
-    ]);
-    expect(_plain(defaultPoolEdits(section, 'big', on: false)), [
-      ['-big.default'],
-    ]);
-  });
-
-  test('the last pool leaves its image to a section without one', () {
-    expect(_plain(removePoolEdits(section, small)), [
-      ['-small'],
-    ]);
-    List<Object?> paths(Map<String, Object?> file) {
-      final section = _section(file);
-      return [for (final edit in removePoolEdits(section, section.pools.single)) edit.path.join('.')];
-    }
-
-    const pool = {
-      'only': {'image': 'x', 'base_image': 'debian:12', 'platform': 'linux/amd64'},
-    };
-    expect(paths({'image': 'y', 'pools': pool}), ['container.pools']);
-    expect(paths({'pools': pool}), [
-      'container.image',
-      'container.base_image',
-      'container.platform',
-      'container.pools',
+      [
+        'update',
+        'containerPools',
+        'big',
+        {'default': null},
+      ],
     ]);
   });
 }

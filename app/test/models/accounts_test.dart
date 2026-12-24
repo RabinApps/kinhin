@@ -1,13 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/models/accounts.dart';
-import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-Config _config(List<Map<String, Object?>> accounts) => Config.fromJson({'accounts': accounts});
+import '../support/plain_edits.dart';
 
-List<List<Object?>> _shown(List<ConfigEdit> edits) => [
-  for (final edit in edits) [edit.path.join('.'), edit is SetValue ? edit.value : null],
-];
+Config _config(List<Map<String, Object?>> accounts) => Config.fromJson({'accounts': accounts});
 
 void main() {
   test('every known forge was tried, and a new one is experimental', () {
@@ -36,78 +33,79 @@ void main() {
     expect(savedAccount(null, 'github'), isNull);
   });
 
-  test('a new account goes to the end of the list', () {
-    List<List<Object?>> save(Config config, String server) =>
-        _shown(saveAccountEdits(config, forge: ForgeId.gitea, name: 'gitea', scope: 'a/b', server: server));
-    expect(save(Config.fromJson(const <String, Object?>{}), ''), [
-      [
-        'accounts.0',
-        {'name': 'gitea', 'forge': 'gitea', 'scope': 'a/b'},
-      ],
-    ]);
-    expect(
-      save(
-        _config([
-          {'scope': 'acme'},
-        ]),
-        'https://git.example.com',
-      ),
-      [
-        [
-          'accounts.1',
-          {'name': 'gitea', 'forge': 'gitea', 'scope': 'a/b', 'instance': 'https://git.example.com'},
-        ],
-      ],
-    );
-  });
-
-  test('what was allowed for the old target does not follow to the new one', () {
-    List<List<Object?>> save(String scope, String server, {String isolation = 'trusted'}) => _shown(
+  test('a new account is added by its name', () {
+    List<Object?> save(String server) => plainEdits(
       saveAccountEdits(
         _config([
-          {
-            'name': 'github',
-            'scope': 'acme',
-            'instance': 'http://git.example.com',
-            'allow_insecure_http': true,
-            'isolation': isolation,
-          },
+          {'name': 'github', 'scope': 'acme'},
         ]),
-        forge: ForgeId.github,
-        name: 'github',
-        scope: scope,
+        forge: ForgeId.gitea,
+        name: 'gitea',
+        scope: 'a/b',
         server: server,
       ),
     );
-    expect(save('acme', 'http://git.example.com'), isEmpty);
-    expect(save('other', 'http://git.example.com'), [
-      ['accounts.0.scope', 'other'],
-      ['accounts.0.isolation', null],
+    expect(save(''), [
+      [
+        'add',
+        'accounts',
+        'gitea',
+        {'forge': 'gitea', 'scope': 'a/b'},
+      ],
     ]);
-    expect(save('other', 'http://git.example.com', isolation: 'strict'), [
-      ['accounts.0.scope', 'other'],
+    expect(save('https://git.example.com'), [
+      [
+        'add',
+        'accounts',
+        'gitea',
+        {'forge': 'gitea', 'scope': 'a/b', 'instance': 'https://git.example.com'},
+      ],
     ]);
-    expect(save('acme', 'https://new.example.com', isolation: 'strict'), [
-      ['accounts.0.instance', 'https://new.example.com'],
-      ['accounts.0.allow_insecure_http', null],
-    ]);
-    expect(save('acme', '').first, ['accounts.0.instance', null]);
   });
 
-  test('removes one account, and the list with the last one', () {
-    final two = _config([
+  test('what was allowed for the old target does not follow to the new one', () {
+    Object? save(String scope, String server, {String isolation = 'trusted'}) {
+      final edits = plainEdits(
+        saveAccountEdits(
+          _config([
+            {
+              'name': 'github',
+              'scope': 'acme',
+              'instance': 'http://git.example.com',
+              'allow_insecure_http': true,
+              'isolation': isolation,
+            },
+          ]),
+          forge: ForgeId.github,
+          name: 'github',
+          scope: scope,
+          server: server,
+        ),
+      );
+      if (edits.isEmpty) return null;
+      final [action, list, name, values] = edits.single! as List<Object?>;
+      expect((action, list, name), ('update', 'accounts', 'github'));
+      return values;
+    }
+
+    expect(save('acme', 'http://git.example.com'), isNull);
+    expect(save('other', 'http://git.example.com'), {'scope': 'other', 'isolation': null});
+    expect(save('other', 'http://git.example.com', isolation: 'strict'), {'scope': 'other'});
+    expect(save('acme', 'https://new.example.com', isolation: 'strict'), {
+      'instance': 'https://new.example.com',
+      'allow_insecure_http': null,
+    });
+    expect(save('acme', ''), {'instance': null, 'allow_insecure_http': null, 'isolation': null});
+  });
+
+  test('removes one account by its name', () {
+    final config = _config([
       {'scope': 'acme'},
       {'name': 'work', 'scope': 'work'},
     ]);
-    expect(_shown(removeAccountEdits(two, 'work')), [
-      ['accounts.1', null],
+    expect(plainEdits(removeAccountEdits(config, 'work')), [
+      ['remove', 'accounts', 'work'],
     ]);
-    expect(removeAccountEdits(two, 'nobody'), isEmpty);
-    final one = _config([
-      {'scope': 'acme'},
-    ]);
-    expect(_shown(removeAccountEdits(one, 'github')), [
-      ['accounts', null],
-    ]);
+    expect(removeAccountEdits(config, 'nobody'), isEmpty);
   });
 }

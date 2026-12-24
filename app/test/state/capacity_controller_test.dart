@@ -1,33 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_config_client.dart';
 import 'package:kinhin_app/client/fake/fake_connection.dart';
+import 'package:kinhin_app/client/fake/fake_host_client.dart';
 import 'package:kinhin_app/models/runtimes/capacity_draft.dart';
 import 'package:kinhin_app/models/runtimes/idle_floors.dart';
+import 'package:kinhin_app/models/runtimes/strict_sharing.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/capacity_controller.dart';
 import 'package:kinhin_app/state/config_controller.dart';
+import 'package:kinhin_app/state/host_controller.dart';
 
 void main() {
   late FakeConnection connection;
   late FakeConfigClient client;
+  late FakeHostClient machine;
+  late HostController host;
   late ConfigController config;
   late CapacityController capacity;
 
   setUp(() async {
     client = FakeConfigClient(connection = FakeConnection());
+    machine = FakeHostClient(connection);
+    host = HostController(machine);
     config = ConfigController(client);
-    capacity = CapacityController(config);
+    capacity = CapacityController(config, host);
     await config.refresh();
   });
 
   tearDown(() {
     capacity.dispose();
     config.dispose();
+    host.dispose();
   });
 
   test('knows nothing before the file does', () {
     final early = ConfigController(client);
-    final capacity = CapacityController(early);
+    final capacity = CapacityController(early, host);
     expect(
       (capacity.canEdit, capacity.number(CapacityField.vmMemory), capacity.flag(CapacitySwitch.ephemeral)),
       (
@@ -103,10 +112,21 @@ void main() {
     expect(capacity.sharing, isNotNull);
   });
 
+  test('a machine without Tart has no macOS VMs to share or to keep idle', () async {
+    client.settings = {'runners_per_vm': 2, 'image_min_idle': 3};
+    await config.refresh();
+    expect(capacity.sharing, isA<SharesMacOsVms>());
+    machine.system = HostSystem.linux;
+    await host.refresh();
+    expect(capacity.sharing, isA<NoMacOsVm>());
+    capacity.set(CapacityField.maxRunners, 1);
+    expect(capacity.issues, isEmpty);
+  });
+
   test('an Apply that ends after the app tells nobody', () async {
     final config = ConfigController(client);
     await config.refresh();
-    final capacity = CapacityController(config)..set(CapacityField.maxRunners, 8);
+    final capacity = CapacityController(config, host)..set(CapacityField.maxRunners, 8);
     final applying = capacity.apply();
     capacity.dispose();
     await applying;

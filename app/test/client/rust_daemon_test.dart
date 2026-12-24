@@ -19,19 +19,25 @@ void main() {
       'config_validate': ConfigValidation.fromJson,
       'doctor': DoctorReply.fromJson,
     };
+    void check(Object Function(Object?) read, RecordedDaemon daemon, String answer) {
+      final payload = daemon.payload(answer);
+      expect(jsonDecode(jsonEncode(read(payload))), payload, reason: answer);
+    }
+
     for (final name in recordings) {
       final daemon = RecordedDaemon(name);
-      for (final MapEntry(key: method, value: read) in readers.entries) {
-        final payload = daemon.payload(method);
-        expect(jsonDecode(jsonEncode(read(payload))), payload, reason: '$name: $method');
-      }
+      readers.forEach((method, read) => check(read, daemon, method));
+    }
+    check(HealingSnapshot.fromJson, RecordedDaemon('ready'), 'healing_status');
+    for (final outcome in ['saved', 'unchanged', 'conflict', 'not_reloaded']) {
+      check(ConfigEditReply.fromJson, RecordedDaemon('edits'), outcome);
     }
   });
 
   test('it lists the methods that it has, and no others', () {
     final daemon = RecordedDaemon('ready');
     final capabilities = PingReply.fromJson(daemon.payload('ping')).capabilities!;
-    expect(capabilities, containsAll(['status', 'host_info', 'config_get', 'config_validate', 'doctor']));
+    expect(capabilities, containsAll(['status', 'host_info', 'config_get', 'config_edit', 'healing_status']));
     for (final MapEntry(key: method, value: answer) in daemon.answers.entries) {
       expect(capabilities.contains(method), (answer! as Map).containsKey('payload'), reason: method);
     }
@@ -54,10 +60,10 @@ void main() {
     expect(info.runtimes, [RuntimeId.docker, RuntimeId.host]);
   });
 
-  test('the config comes as text, with what is wrong and what is hidden', () async {
+  test('the config comes as text and settings, with what is wrong and what is hidden', () async {
     Future<(String?, bool, bool, bool)> read(String name) async {
       final file = await RpcKinhinClient(RecordedDaemon(name)).config.read();
-      return (file.problem, file.masked, file.lacksSettings, file.text.isEmpty);
+      return (file.problem, file.masked, file.config != null, file.text.isEmpty);
     }
 
     expect(await read('ready'), (null, false, true, false));
@@ -78,7 +84,15 @@ void main() {
   test('a method that was not ported means that the daemon is too old', () {
     final client = RpcKinhinClient(RecordedDaemon('ready'));
     expect(client.settings.telemetry(), throwsA(isA<DaemonTooOld>()));
-    expect(client.diagnostics.healing(), throwsA(isA<DaemonTooOld>()));
     expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
+  });
+
+  test('healing says what waits, or that there is no fleet to look after', () async {
+    final snapshot = await RpcKinhinClient(RecordedDaemon('ready')).diagnostics.healing();
+    expect((snapshot.enabled, snapshot.automatic, snapshot.events.length), (true, true, 0));
+    expect(
+      RpcKinhinClient(RecordedDaemon('no_config')).diagnostics.healing(),
+      throwsA(isA<DaemonRefused>().having((no) => no.message, 'message', startsWith('the daemon has no fleet yet: '))),
+    );
   });
 }

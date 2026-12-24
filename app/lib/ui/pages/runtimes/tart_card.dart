@@ -6,7 +6,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
 import '../../../models/runtimes/capacity_draft.dart';
 import '../../../models/runtimes/idle_floors.dart';
-import '../../../models/runtimes/runtime_edits.dart';
+import '../../../schema/config_file.dart';
 import '../../../state/capacity_controller.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/basics.dart';
@@ -36,7 +36,7 @@ class TartSettings extends StatelessWidget {
   Future<bool> _saveBase(BuildContext context, String? reference) => saveSettings(
     context,
     (_) => [
-      writeOrRemove(const ['base_image'], reference),
+      SetValues({'base_image': reference}),
     ],
   );
 

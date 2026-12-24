@@ -92,7 +92,7 @@ class _AlertsCardState extends State<AlertsCard> {
           trailing: AppSwitch(
             label: t.send,
             value: alerts?.enabled ?? false,
-            onChanged: canEdit ? (on) => _save(AlertSettings.enable(on: on), on ? t.turnedOn : t.turnedOff) : null,
+            onChanged: canEdit ? (on) => _save([AlertSettings.enable(on: on)], on ? t.turnedOn : t.turnedOff) : null,
           ),
         ),
         for (final webhook in alerts?.webhooks ?? const <Webhook>[])
@@ -124,7 +124,9 @@ class _AlertsCardState extends State<AlertsCard> {
                 common.remove,
                 semanticLabel: common.about(action: common.remove, name: webhook.name),
                 small: true,
-                onPressed: canEdit ? () => _save(alerts.remove(webhook.name), t.removed(name: webhook.name)) : null,
+                onPressed: canEdit
+                    ? () => _save([AlertSettings.remove(webhook.name)], t.removed(name: webhook.name))
+                    : null,
               ),
             ],
           ),

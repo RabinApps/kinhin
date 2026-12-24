@@ -79,7 +79,7 @@ class _Page extends StatelessWidget {
       return PageLayout(widthClass: widthClass, title: t.sections.runtimes, subtitle: words.subtitle, banners: banners);
     }
     final view = RuntimesView(
-      settings: RuntimeSettings(loaded),
+      settings: RuntimeSettings(loaded, hasTart: machine.runtimes.contains(RuntimeId.tart)),
       host: machine,
       status: runtimes.value,
       enabled: config.failure == null,
@@ -118,7 +118,7 @@ class _Page extends StatelessWidget {
       context,
       (now) => [
         ...switchEdits(runtime, now, on: true),
-        if (runtime == RuntimeId.tart) const SetValue(['base_image'], ImageCatalog.defaultTartLinux),
+        if (runtime == RuntimeId.tart) const SetValues({'base_image': ImageCatalog.defaultTartLinux}),
       ],
     );
     if (turnedOn && tool.serviceRunning == false && context.mounted) {

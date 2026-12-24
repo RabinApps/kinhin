@@ -6,23 +6,15 @@ import 'package:kinhin_app/models/runtimes/capacity_draft.dart';
 import 'package:kinhin_app/models/runtimes/runtime_edits.dart';
 import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
 import 'package:kinhin_app/models/runtimes/strict_sharing.dart';
-import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../../support/plain_edits.dart';
 
 const _mac = [RuntimeId.tart, RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host];
 const _linuxImage = 'ghcr.io/cirruslabs/ubuntu:latest';
 
 RuntimeSettings _read(Map<String, Object?> settings) => RuntimeSettings(Config.fromJson(settings));
-
-/// The edits as plain values, to be compared.
-List<Object?> _plain(List<ConfigEdit> edits) => [
-  for (final edit in edits)
-    switch (edit) {
-      SetValue(:final path, :final value) => [path.join('.'), value],
-      RemoveValue(:final path) => ['-${path.join('.')}'],
-    },
-];
 
 void main() {
   group('settings', () {
@@ -126,19 +118,17 @@ void main() {
       );
     });
 
-    test('edits show what a file would be', () {
-      final config = configWith(
-        Config.fromJson({
-          'images': [
-            {'name': 'x'},
-          ],
-        }),
-        const [
-          SetValue(['vm', 'cpu'], 6),
-          SetValue(['images', 0, 'min_idle'], 2),
-        ],
-      );
-      expect((config.vm!.cpu, config.images!.single.minIdle), (6, 2));
+    test('Tart is off on a machine that cannot run it, unless the file says otherwise', () {
+      final config = Config.fromJson(const {'image_min_idle': 3, 'runners_per_vm': 2});
+      expect(RuntimeSettings(config, hasTart: false).tartEnabled, isFalse);
+      expect(strictSharing(RuntimeSettings(config, hasTart: false)), isA<NoMacOsVm>());
+      expect(strictSharing(RuntimeSettings(config)), isA<SharesMacOsVms>());
+      final on = Config.fromJson(const {
+        'runtimes': {
+          'tart': {'enabled': true},
+        },
+      });
+      expect(RuntimeSettings(on, hasTart: false).tartEnabled, isTrue);
     });
   });
 
@@ -335,45 +325,50 @@ void main() {
   group('waiting changes', () {
     CapacityValues values(Map<String, Object?> settings) => CapacityValues(Config.fromJson(settings));
 
-    test('only what differs from the file waits', () {
+    test('only what differs from the file waits, one edit for each change', () {
       final draft = CapacityDraft()
         ..set(CapacityField.maxRunners, 4)
         ..set(CapacityField.vmCpus, 99)
         ..setSwitch(CapacitySwitch.autoResume, on: true)
         ..setSwitch(CapacitySwitch.ephemeral, on: true);
-      expect(_plain(draft.editsFor(values({}))), [
-        ['max_runners', 4],
-        ['vm.cpu', 16],
-        ['auto_resume', true],
+      expect(plainEdits(draft.editsFor(values({}))), [
+        {'max_runners': 4},
+        {'vm.cpu': 16},
+        {'auto_resume': true},
       ]);
-      expect(_plain(draft.editsFor(values({'max_runners': 4, 'auto_resume': 'yes'}))), [
-        ['vm.cpu', 16],
+      expect(plainEdits(draft.editsFor(values({'max_runners': 4, 'auto_resume': 'yes'}))), [
+        {'vm.cpu': 16},
       ]);
       draft.clear();
       expect(draft.editsFor(values({})), isEmpty);
     });
 
-    test('a change goes with its image or its section', () {
+    test('a change goes with its image or its section, and shows what the file would be', () {
       final draft = CapacityDraft()
         ..set(CapacityField.namedImageMinIdle, 1, image: 'b')
         ..set(CapacityField.dockerMinIdle, 1);
-      expect(
-        _plain(
-          draft.editsFor(
-            values({
-              'docker': {'min_idle': 0},
-              'images': [
-                {'name': 'a'},
-                {'name': 'b'},
-              ],
-            }),
-          ),
-        ),
-        [
-          ['images.1.min_idle', 1],
-          ['docker.min_idle', 1],
+      final file = values({
+        'docker': {'min_idle': 0},
+        'images': [
+          {'name': 'a'},
+          {'name': 'b'},
         ],
-      );
+      });
+      expect(plainEdits(draft.editsFor(file)), [
+        [
+          'update',
+          'images',
+          'b',
+          {'min_idle': 1},
+        ],
+        {'docker.min_idle': 1},
+      ]);
+      draft.set(CapacityField.vmCpus, 6);
+      final staged = draft.stagedOn(file);
+      expect((staged.vm!.cpu, staged.images!.last.minIdle, staged.docker!.minIdle), (6, 1, 1));
+      expect((file.config.vm, file.config.images!.last.minIdle), (null, null));
+      expect(file.number(CapacityField.namedImageMinIdle, image: 'gone'), 0);
+      draft.set(CapacityField.vmCpus, 4);
       expect(draft.editsFor(values({})), isEmpty);
       expect(values({}).number(CapacityField.dockerMaxSlots), 8);
     });
@@ -409,105 +404,96 @@ void main() {
       expect([for (final runtime in _mac.take(3)) canSwitchOff(runtime, settings, _mac)], [false, true, false]);
     });
 
-    test('a switch writes the section, and a new one is complete', () {
-      expect(_plain(switchEdits(RuntimeId.tart, _read({}), on: false)), [
-        ['runtimes.tart.enabled', false],
-      ]);
-      expect(_plain(switchEdits(RuntimeId.appleContainer, _read({}), on: true)), [
+    test('a switch is one key', () {
+      expect(
+        plainEdits([
+          for (final runtime in _mac.take(3)) ...switchEdits(runtime, _read({}), on: runtime != RuntimeId.tart),
+        ]),
         [
-          'container',
-          {'image': 'kinhin-ci-linux', 'cpus': 4, 'memory_gb': 8},
+          {'runtimes.tart.enabled': false},
+          {'container.enabled': true},
+          {'docker.enabled': true},
         ],
-      ]);
-      expect(_plain(switchEdits(RuntimeId.docker, _read({}), on: true)), [
-        [
-          'docker',
-          {'image': 'kinhin-ci-linux', 'cpus': 2, 'memory_gb': 4, 'max_slots': 8},
-        ],
-      ]);
-      expect(_plain(switchEdits(RuntimeId.docker, _read({'docker': <String, Object?>{}}), on: false)), [
-        ['docker.enabled', false],
-      ]);
+      );
     });
 
     test('switching on wakes the pools when all of them are off', () {
-      RuntimeSettings pools(Map<String, Object?> pools) => _read({
-        'container': {'pools': pools},
-      });
+      List<Object?> switchOn(Map<String, Object?> pools) {
+        final settings = _read({
+          'container': {'pools': pools},
+        });
+        return plainEdits(switchEdits(RuntimeId.appleContainer, settings, on: true));
+      }
+
       const off = {'enabled': false};
-      expect(_plain(switchEdits(RuntimeId.appleContainer, pools({'a': off, 'b': off}), on: true)), [
-        ['container.enabled', true],
-        ['-container.pools.a.enabled'],
-        ['-container.pools.b.enabled'],
+      expect(switchOn({'a': off, 'b': off}), [
+        {'container.enabled': true},
+        for (final name in ['a', 'b'])
+          [
+            'update',
+            'containerPools',
+            name,
+            {'enabled': null},
+          ],
       ]);
-      expect(_plain(switchEdits(RuntimeId.appleContainer, pools({'a': off, 'b': <String, Object?>{}}), on: true)), [
-        ['container.enabled', true],
+      expect(switchOn({'a': off, 'b': <String, Object?>{}}), [
+        {'container.enabled': true},
       ]);
     });
 
     test('a new default runtime writes the split only when there is one', () {
-      List<Object?> edits(Map<String, double> budget) {
+      Object? edit(Map<String, double> budget) {
         final settings = _read({
           'docker': <String, Object?>{},
           'runtimes': {'budget': budget},
         });
         final now = Budget(budget, defaultRuntime: RuntimeId.tart, pools: splitPools(settings, _mac));
-        return _plain(defaultRuntimeEdits(RuntimeId.docker, settings, now));
+        return plainEdits([defaultRuntimeEdit(RuntimeId.docker, settings, now)]).single;
       }
 
-      expect(edits({}), [
-        ['runtimes.default', 'docker'],
-      ]);
-      expect(edits({'docker': 0.3}), [
-        ['runtimes.default', 'docker'],
-        [
-          'runtimes.budget',
-          {'tart': 0.7, 'docker': 0.3},
-        ],
-      ]);
+      expect(edit({}), {'runtimes.default': 'docker'});
+      expect(edit({'docker': 0.3}), {
+        'runtimes.default': 'docker',
+        'runtimes.budget': {'tart': 0.7, 'docker': 0.3},
+      });
     });
 
-    test('the first route or image comes with its list', () {
-      const some = [JobRoute('a/b', RuntimeId.tart)];
-      expect(_plain([addRouteEdit(' c/d ', RuntimeId.host, existing: const [])]), [
-        [
-          'runtimes.routes',
-          [
-            {'pattern': 'c/d', 'runtime': 'host', 'consent': true},
-          ],
-        ],
-      ]);
-      expect(_plain([addRouteEdit('c/d', RuntimeId.docker, existing: some)]), [
-        [
-          'runtimes.routes.1',
-          {'pattern': 'c/d', 'runtime': 'docker'},
-        ],
-      ]);
-      final images = _read({
-        'images': [
-          {'name': 'a'},
-        ],
-      }).images;
-      expect(_plain([addImageEdit(' b ', null, existing: images)]), [
-        [
-          'images.1',
-          {'name': 'b'},
-        ],
-      ]);
-    });
-
-    test('an empty value removes its key', () {
+    test('a route is named by its pattern, an image by its name', () {
       expect(
-        _plain([
-          writeOrRemove(const ['a'], null),
-          writeOrRemove(const ['b'], const <String>[]),
+        plainEdits([
+          addRouteEdit(' c/d ', RuntimeId.host),
+          addRouteEdit('c/d', RuntimeId.docker),
+          addImageEdit(' b ', null),
+          addImageEdit('b', 'x'),
         ]),
         [
-          ['-a'],
-          ['-b'],
+          [
+            'add',
+            'routes',
+            'c/d',
+            {'runtime': 'host', 'consent': true},
+          ],
+          [
+            'add',
+            'routes',
+            'c/d',
+            {'runtime': 'docker'},
+          ],
+          ['add', 'images', 'b', <String, Object?>{}],
+          [
+            'add',
+            'images',
+            'b',
+            {'base_image': 'x'},
+          ],
         ],
       );
+    });
+
+    test('labels are typed with commas, and none remove their key', () {
       expect(parseLabels(' a, b  c,,'), ['a', 'b  c']);
+      expect(labelsOrNone(const []), isNull);
+      expect(labelsOrNone(const ['a']), ['a']);
     });
 
     test('what a new route must have', () {

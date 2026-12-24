@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
-import '../../../models/runtimes/runtime_edits.dart';
+import '../../../schema/config_file.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/job_panel.dart';
 import 'base_image_field.dart';
@@ -39,7 +39,7 @@ class LinuxBaseImage extends StatelessWidget {
         ? (reference) => saveSettings(
             context,
             (_) => [
-              writeOrRemove([if (runtime == RuntimeId.docker) 'docker' else 'container', 'base_image'], reference),
+              SetValues({runtime == RuntimeId.docker ? 'docker.base_image' : 'container.base_image': reference}),
             ],
           )
         : null,

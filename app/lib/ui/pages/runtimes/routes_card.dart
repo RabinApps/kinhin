@@ -46,10 +46,17 @@ class RoutesCard extends StatelessWidget {
     final budget = split.budget;
     final caps = split.caps;
 
-    Widget labels(String label, List<String> path, List<String> value) => CommitField(
+    Widget labels(String label, String key, List<String> value) => CommitField(
       label: label,
       value: value.join(', '),
-      onCommit: enabled ? (text) => saveSettings(context, (_) => [writeOrRemove(path, parseLabels(text))]) : null,
+      onCommit: enabled
+          ? (text) => saveSettings(
+              context,
+              (_) => [
+                SetValues({key: labelsOrNone(parseLabels(text))}),
+              ],
+            )
+          : null,
     );
     return AppCard(
       widthClass: widthClass,
@@ -78,7 +85,7 @@ class RoutesCard extends StatelessWidget {
             value: budget.defaultRuntime,
             options: {for (final runtime in budget.pools) runtime: t.runtimeName(runtime)},
             onChanged: enabled
-                ? (runtime) => saveSettings(context, (now) => defaultRuntimeEdits(runtime, now, budget))
+                ? (runtime) => saveSettings(context, (now) => [defaultRuntimeEdit(runtime, now, budget)])
                 : null,
           )
         else if (budget != null)
@@ -90,9 +97,9 @@ class RoutesCard extends StatelessWidget {
         FieldGrid(
           minWidth: 240,
           children: [
-            labels(words.fleetLabels, const ['labels'], settings.labels),
+            labels(words.fleetLabels, 'labels', settings.labels),
             if (settings.container case final container?)
-              labels(words.containerLabels, const ['container', 'labels'], container.labels),
+              labels(words.containerLabels, 'container.labels', container.labels),
           ],
         ),
         Note(words.labelsHelp),
@@ -114,13 +121,7 @@ class _RouteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    void remove() => saveSettings(
-      context,
-      (now) => [
-        for (final (index, other) in now.routes.indexed)
-          if (other.pattern == route.pattern) RemoveValue(['runtimes', 'routes', index]),
-      ],
-    ).ignore();
+    void remove() => saveSettings(context, (_) => [RemoveEntry(ConfigList.routes, route.pattern)]).ignore();
     final onHost = route.runtime == RuntimeId.host;
     final unisolated = t.runtimesPage.card.unisolated;
     final name = t.runtimeShortName(route.runtime);

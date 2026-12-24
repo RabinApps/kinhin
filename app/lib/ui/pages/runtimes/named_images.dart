@@ -53,13 +53,7 @@ class _NamedImagesState extends State<NamedImages> {
   String? _removed;
 
   Future<void> _remove(String name) async {
-    final removed = await saveSettings(
-      context,
-      (now) => [
-        for (final (index, image) in now.images.indexed)
-          if (image.name == name) RemoveValue(['images', index]),
-      ],
-    );
+    final removed = await saveSettings(context, (_) => [RemoveEntry(ConfigList.images, name)]);
     if (removed && mounted) setState(() => _removed = name);
   }
 
@@ -87,12 +81,11 @@ class _NamedImagesState extends State<NamedImages> {
   }
 }
 
-/// Writes one value of the image [name], wherever the list has it by then.
+/// Writes one value of the image [name].
 Future<bool> _saveImage(BuildContext context, String name, String key, Object? value) => saveSettings(
   context,
-  (now) => [
-    for (final (index, image) in now.images.indexed)
-      if (image.name == name) writeOrRemove(['images', index, key], value),
+  (_) => [
+    UpdateEntry(ConfigList.images, name, {key: value}),
   ],
 );
 
@@ -211,7 +204,7 @@ class _ImageBox extends StatelessWidget {
               label: words.images.labels,
               hint: words.images.labelsHint,
               value: image.labels.join(', '),
-              onCommit: enabled ? (text) => save('labels', parseLabels(text)) : null,
+              onCommit: enabled ? (text) => save('labels', labelsOrNone(parseLabels(text))) : null,
             ),
             BaseImageField(
               label: words.image.base,
@@ -248,7 +241,7 @@ class _NewImageState extends State<_NewImage> {
   String? _baseImage = _suggested;
 
   Future<void> _add() async {
-    final added = await saveSettings(context, (now) => [addImageEdit(_name, _baseImage, existing: now.images)]);
+    final added = await saveSettings(context, (_) => [addImageEdit(_name, _baseImage)]);
     if (added && mounted) setState(() => _name = '');
   }
 

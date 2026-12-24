@@ -106,7 +106,7 @@ final class SetupForm extends ChangeNotifier {
 
   /// Switches [choice] in `config.yaml`. When it was not saved, [failure] says why.
   Future<void> turn(LinuxChoice choice, {required bool on}) async {
-    await _save((plan) => plan.switchEdits(choice, on: on));
+    await _save((plan) => [plan.switchEdit(choice, on: on)]);
     if (choice == LinuxChoice.tart && _failure == null) _set(() => _imageIsOutdated = true);
   }
 
@@ -166,7 +166,7 @@ final class SetupForm extends ChangeNotifier {
     await editWhenIdle(
       _config,
       (_) => [
-        SetValue(const ['autostart'], _autostart),
+        SetValues({'autostart': _autostart}),
       ],
     );
     await _setup.finish();

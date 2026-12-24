@@ -46,7 +46,7 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
     final untouched = _pattern.trim().isEmpty && !_consent;
 
     Future<void> add() async {
-      final added = await saveSettings(context, (now) => [addRouteEdit(_pattern, runtime, existing: now.routes)]);
+      final added = await saveSettings(context, (_) => [addRouteEdit(_pattern, runtime)]);
       if (added && context.mounted) Navigator.pop(context);
     }
 

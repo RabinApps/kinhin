@@ -3,7 +3,9 @@ import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
+import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
@@ -67,7 +69,8 @@ void main() {
   });
 
   testWidgets('settings that the daemon does not give are not shown as if they were off', (tester) async {
-    await openApp(tester, RpcKinhinClient(RecordedDaemon('ready')), size: const Size(1000, 2400));
+    final older = RecordedDaemon('ready')..payload('config_get').remove('config');
+    await openApp(tester, RpcKinhinClient(older), size: const Size(1000, 2400));
     await goTo(tester, Section.settings);
     expect(_banner(_tooOld), findsOneWidget);
     expect(find.widgetWithText(AppButton, 'Open config file'), findsOneWidget);
@@ -76,19 +79,72 @@ void main() {
     expect(_banner(_tooOld), findsOneWidget);
   });
 
-  testWidgets('a config that does not load says why once, and opens in the own editor', (tester) async {
-    final desktop = FakeDesktop();
-    final daemon = RecordedDaemon('broken_config');
-    await openApp(tester, RpcKinhinClient(daemon), desktop: desktop);
+  testWidgets('settings are shown and saved', (tester) async {
+    final daemon = RecordedDaemon('webhook');
+    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['saved'];
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
+    await goTo(tester, Section.runtimes);
+    expect(find.text('Fleet capacity'), findsOneWidget);
+    await goTo(tester, Section.settings);
+    final row = find.ancestor(of: find.text('Send alerts'), matching: find.byType(AppRow));
+    await tester.tap(find.descendant(of: row, matching: find.byType(AppSwitch)));
     await tester.pumpAndSettle();
-    expect(_banner('docker.max_slots must be Int'), findsOneWidget);
-    expect(find.textContaining('still using the previous config'), findsNothing);
+    final (_, request) = daemon.calls.singleWhere((call) => call.$1 == 'config_edit');
+    expect((request! as Map)['revision'], daemon.payload('config_get')['revision']);
+    expect((request as Map)['edits'], [
+      {
+        'action': 'set',
+        'values': [
+          {'key': 'alerts.enabled', 'flag': false},
+        ],
+      },
+    ]);
+  });
+
+  Finder save() => find.widgetWithText(AppButton, 'Save');
+
+  Future<void> openEditor(WidgetTester tester) async {
     await goTo(tester, Section.runtimes);
     await tester.tap(find.widgetWithText(AppButton, 'Edit YAML…'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('a config that does not load says why once, and is repaired in the editor', (tester) async {
+    final daemon = RecordedDaemon('broken_config');
+    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['text_refused'];
+    await openApp(tester, RpcKinhinClient(daemon));
+    await tester.pumpAndSettle();
+    expect(_banner('docker.max_slots must be Int'), findsOneWidget);
+    expect(find.textContaining('still using the previous config'), findsNothing);
+    await openEditor(tester);
+    expect(find.textContaining('[REDACTED] stands for a hidden value.'), findsOneWidget);
+    final field = find.descendant(of: find.byType(AppTextField), matching: find.byType(TextField));
+    final repaired = '${daemon.payload('config_get')['text']}# repaired\n';
+    await tester.enterText(field, repaired);
+    await tester.tap(save());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('unclosed bracket'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, repaired);
+
+    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['saved'];
+    await tester.tap(save());
+    await tester.pumpAndSettle();
+    expect(find.byType(AppTextField), findsNothing);
+    // The host page asks about the file itself. A text with masks is not the file.
+    expect(daemon.calls.where((call) => call.$1 == 'config_validate').map((call) => call.$2), everyElement(isNull));
+    final (_, request) = daemon.calls.lastWhere((call) => call.$1 == 'config_edit');
+    expect(request, {'revision': daemon.payload('config_get')['revision'], 'text': repaired});
+  });
+
+  testWidgets('a config that does not load opens in the own editor when the daemon cannot change it', (tester) async {
+    final desktop = FakeDesktop();
+    final daemon = RecordedDaemon('broken_config');
+    (daemon.payload('ping')['capabilities']! as List<Object?>).remove('config_edit');
+    await openApp(tester, RpcKinhinClient(daemon), desktop: desktop);
+    await openEditor(tester);
     expect(find.byType(AppTextField), findsNothing);
     expect(desktop.opened, ['/home/me/.local/share/kinhin/config.yaml']);
-    expect(daemon.calls.map((call) => call.$1), isNot(contains('config_replace')));
+    expect(daemon.calls.map((call) => call.$1), isNot(contains('config_edit')));
   });
 
   testWidgets('the health page names what was not checked', (tester) async {

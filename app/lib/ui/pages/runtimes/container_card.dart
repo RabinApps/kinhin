@@ -7,6 +7,7 @@ import '../../../models/runtimes/capacity_draft.dart';
 import '../../../models/runtimes/container_pool_draft.dart';
 import '../../../models/runtimes/idle_floors.dart';
 import '../../../models/runtimes/runtime_settings.dart';
+import '../../../schema/config_file.dart';
 import '../../../state/capacity_controller.dart';
 import '../../components/app_dialog.dart';
 import '../../components/app_sheet.dart';
@@ -90,7 +91,7 @@ class _Pool extends StatelessWidget {
       confirm: t.common.remove,
     );
     if (!sure || !context.mounted) return;
-    await saveSettings(context, (now) => removePoolEdits(now.container!, pool));
+    await saveSettings(context, (_) => [RemoveEntry(ConfigList.containerPools, pool.name)]);
   }
 
   @override
@@ -137,7 +138,7 @@ class _Pool extends StatelessWidget {
                   words.kDefault,
                   value: pool.isMarked,
                   onChanged: view.enabled
-                      ? (on) => saveSettings(context, (now) => defaultPoolEdits(now.container!, pool.name, on: on))
+                      ? (on) => saveSettings(context, (_) => [defaultPoolEdit(pool.name, on: on)])
                       : null,
                 ),
               ),
