@@ -32,7 +32,7 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 
 ## Found while building the crates
 Settle these before the crate named last in each line starts.
-- `kinhin-schema` and `kinhin-domain` each have an open enum and a secret type. Keep one of each: `kinhin-config`. (The dates are settled: `kinhin-schema` has the only ones.)
+- `kinhin-schema` and `kinhin-domain` each have a secret type and enums for the same values. The schema ones are for the wire only: convert them where a request comes in, so that nothing else uses them: `kinhin-daemon`.
 - The `Runtime` and `Forge` traits take no `CancellationToken` yet, which [section 4 of the core design](rust-core.md) asks for: `kinhin-runtimes`, `kinhin-forges`.
 - `existing_instance_ids` leaves out names that are not kinhin's, so images need their own listing: `kinhin-images`.
 - The generated types neither check that a payload is an object nor answer an unknown method, and require `LogEntry.seq`, which Swift reads as 0 when missing: `kinhin-daemon`.
