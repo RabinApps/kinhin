@@ -1,0 +1,8 @@
+[package]
+name = "fixture-covered"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, so that cargo does not look for this crate in the repository's.
+[workspace]

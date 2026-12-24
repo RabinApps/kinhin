@@ -1,0 +1,94 @@
+name: Rust
+
+# The gate for the Rust workspace, on the three systems it ships for. Each one must cover all the code it compiles, so
+# Windows-only and Linux-only code is tested on its own system. Path filters skip it when nothing Rust changed, so it
+# cannot be a required check as it is: a skipped workflow never reports.
+on:
+  push:
+    branches: [feat/rust-rewrite]
+    paths:
+      - "Cargo.*"
+      - "crates/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "clippy.toml"
+      - "deny.toml"
+      - "scripts/rust-check.sh"
+      - "scripts/rust/**"
+      - "docs/schema/**"
+      - "Tests/Fixtures/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "Cargo.*"
+      - "crates/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "clippy.toml"
+      - "deny.toml"
+      - "scripts/rust-check.sh"
+      - "scripts/rust/**"
+      - "docs/schema/**"
+      - "Tests/Fixtures/**"
+      - ".github/workflows/rust.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # GitHub-hosted runners for everyone, so code from a fork PR never reaches the self-hosted fleet.
+    name: check (${{ matrix.os }})
+    strategy:
+      # A gap on one system says nothing about the others, so let each one finish.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # The first run after a tool update compiles the tools, which is the slow part.
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Git Bash on Windows.
+        shell: bash
+    steps:
+      - name: Keep line endings as they are in the repository
+        # Git on the Windows runners turns LF into CRLF by default, and bash cannot run a script with CRLF.
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install the Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      - name: Cache the cargo tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-deny*
+            ~/.cargo/bin/cargo-llvm-cov*
+            ~/.cargo/bin/cargo-nextest*
+          # The script names the versions. The tools are only used from this cache if they have them.
+          key: rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/rust-check.sh', 'rust-toolchain.toml') }}
+          restore-keys: rust-tools-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install the cargo tools
+        run: bash scripts/rust-check.sh --install-tools
+
+      - name: Checks, tests and coverage
+        timeout-minutes: 30
+        run: bash scripts/rust-check.sh

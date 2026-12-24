@@ -34,6 +34,7 @@ scripts/check.sh                  # everything CI runs, in one command, failing 
                                   # format lint, l10n lint, docs lint, docs-sync --check, skills lint,
                                   # installer tests, npm package tests)
 scripts/check.sh --fast           # same, skips the ~2 min test run — iterate with this
+scripts/check.sh --rust           # only the Rust workspace; see "Rust" below
 swift build
 swift test                        # ~3100 XCTest tests, ~5 min with --parallel; no VMs or network needed
 scripts/tsan.sh                   # ThreadSanitizer run (serial); recipe below
@@ -79,7 +80,7 @@ node --test npm/test/*.test.js    # builds the npm packages from a fake release 
 **Which CI jobs a PR runs.** `scripts/ci-changes.sh` (table-tested by `scripts/ci-changes-test.sh`, which `check.sh` runs)
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
 `npm/`, `packaging/`,
-`Tests/E2E`, a workflow other than `ci.yml` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
+the Rust workspace, `Tests/E2E`, a workflow other than `ci.yml` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
 + `Tests/KinhinAppTests` runs only that test target (`swift test --filter`), and an app-only one skips the Linux jobs; anything else (KinhinKit, `KinhinTestSupport`,
 `Package.swift`, `scripts/`, `.github/workflows/ci.yml`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
 manual dispatches always run everything. The same script also gates the non-Swift work: the `npm` job runs only for `npm/`,
@@ -210,6 +211,35 @@ docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src 
 - In tests, wait for a child with `waitForExit()`, not `waitUntilExit()`, which on Linux can never return.
 - Launch children with `runWithClearSignalMask()`, not `run()`: on Linux a child otherwise ignores SIGTERM.
 - Read subprocess pipes with `readPipe`, never `readabilityHandler`: on Linux it can miss end-of-file.
+
+## Rust
+
+The Rust rewrite is the Cargo workspace in `crates/`. Its design and coding rules are in
+[docs/plans/rust-flutter/rust-core.md](docs/plans/rust-flutter/rust-core.md).
+
+You need [rustup](https://rustup.rs) and Node 22 or newer. rustup installs the compiler that `rust-toolchain.toml` names.
+The gate also needs `cargo-llvm-cov`, `cargo-nextest` and `cargo-deny`:
+
+```bash
+scripts/rust-check.sh --install-tools          # once: builds the tools at the versions CI uses
+scripts/rust-check.sh                          # everything CI runs; scripts/check.sh --rust does the same
+scripts/rust-check.sh --fast                   # skips the tests and the coverage gate; iterate with this
+scripts/rust-check.sh --package kinhin-core    # lints and tests one crate
+```
+
+- `scripts/check.sh` also runs this gate when `cargo` is installed. CI runs it on Linux, macOS and Windows
+  (`.github/workflows/rust.yml`). On Windows, run it in Git Bash from a clone made with `core.autocrlf` off.
+- **Coverage is 100%.** Every line, function and region must run in a unit or integration test, on each system that
+  compiles it. The gate prints the file and line of what never ran. A region that runs in only one copy of a generic
+  function counts as run.
+- Test code inside `src/` counts too, so do not compute a value inside an assertion message: it runs only when the
+  assertion fails. Files in `tests/` do not count.
+- Only generated code may be left out, with a reason, in `crates/coverage-exclusions.json`. The gate refuses any other
+  path. If a line cannot be reached, change the code so that it does not exist.
+- A new dependency between two crates needs a line in `crates/allowed-dependencies.json` and in the table in the design.
+  Any crate may use `kinhin-testkit` in `[dev-dependencies]`, and nowhere else.
+- `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
+- `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 
 ## Layout
 
