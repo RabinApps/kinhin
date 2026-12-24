@@ -64,7 +64,7 @@ final class SandboxHostileEnvironmentTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         _ = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         try check(output, secrets: root.appendingPathComponent("r1/secrets").path)
         XCTAssertTrue(try recorded("srt.env").contains("LANG=C"), "control: an allow-listed variable passes")
     }

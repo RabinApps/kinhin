@@ -27,6 +27,8 @@ actor ProjectImageBuilder {
     private let store: ProjectImageStore
     /// The global image every derived image is cloned from.
     private let baseImage: String
+    /// `image_bake_timeout`, for each step of a bake; nil = the defaults.
+    private let stepTimeout: TimeInterval?
     private let bake: Bake
     private let onBake: BakeObserver?
     private let now: @Sendable () -> Date
@@ -40,13 +42,15 @@ actor ProjectImageBuilder {
     private var tail: Task<Void, Never>?
 
     init(
-        tart: TartControlling, store: ProjectImageStore, baseImage: String, ssh: SSHExecuting = SSHExecutor(),
-        bake: Bake? = nil, onBake: BakeObserver? = nil, now: @escaping @Sendable () -> Date = { Date() }
+        tart: TartControlling, store: ProjectImageStore, baseImage: String, stepTimeout: TimeInterval? = nil,
+        ssh: SSHExecuting = SSHExecutor(), bake: Bake? = nil, onBake: BakeObserver? = nil,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.onBake = onBake
         self.tart = tart
         self.store = store
         self.baseImage = baseImage
+        self.stepTimeout = stepTimeout
         self.now = now
         self.bake =
             bake ?? { options in
@@ -109,11 +113,12 @@ actor ProjectImageBuilder {
         let bake = self.bake
         let onBake = self.onBake
         let base = baseImage
+        let stepTimeout = self.stepTimeout
         tail = Task { [weak self] in
             await previous?.value
             var options = ImagePreparer.Options(
                 source: base, target: name, toolchains: toolchains, shareCache: cacheRepository != nil,
-                cacheScope: cacheRepository != nil ? key : nil)
+                cacheScope: cacheRepository != nil ? key : nil, stepTimeout: stepTimeout)
             options.provisionScriptPath = nil
             options.provisionScriptsByOS = [:]
             let started = ContinuousClock.now

@@ -60,6 +60,16 @@ public struct LiveSandboxUserSystem: SandboxUserSystem {
             guard lchown(path, owner, group) == 0, chmod(path, mode_t(mode)) == 0 else {
                 throw failure("setting the owner of \(path)")
             }
+        case .claim(let path):
+            let descriptor = systemOpen(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode_t(0o600))
+            guard descriptor >= 0 else {
+                if errno == EEXIST { throw SandboxError.separateUser("\(path) is already in use") }
+                throw failure("creating \(path)")
+            }
+            defer { close(descriptor) }
+            guard fchown(descriptor, 0, 0) == 0, fchmod(descriptor, mode_t(0o600)) == 0, fsync(descriptor) == 0 else {
+                throw failure("preparing \(path)")
+            }
         case .file(let path, let contents, let owner, let group, let mode):
             try place(try staged(contents, beside: path, owner: owner, group: group, mode: mode), at: path)
         case .passwd(let path, let contents, _, _):

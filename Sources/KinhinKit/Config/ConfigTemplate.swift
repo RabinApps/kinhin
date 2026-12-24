@@ -118,6 +118,10 @@ extension ConfigLoader {
         # Seconds a freshly booted VM has to register as a runner.
         vm_boot_timeout: 300
 
+        # Optional: how long each step of `kinhin image prepare` may take, on every
+        # runtime (1m to 1d). Unset: 15 to 30 minutes, depending on the step.
+        # image_bake_timeout: 1h
+
         # Host headroom kept free so your Mac stays responsive. The scaler
         # holds new VMs when free disk would dip below reserve.disk_gb plus
         # one VM's disk footprint (50 GB unless disk_gb is set).

@@ -60,6 +60,9 @@ public struct ImagePreparer: Sendable {
         public var toolchains: KinhinConfig.ToolchainsConfig?
         /// Timeout for the managed toolchain install's SSH exec (seconds).
         var toolchainTimeout: TimeInterval
+        /// Time limit of every provisioning step (seconds), from `image_bake_timeout` or `--timeout`; it replaces the
+        /// default of each. nil = the defaults.
+        public var stepTimeout: TimeInterval?
         /// Guest OS override for the bake (nil = detect via `uname -s` in the
         /// scratch VM). A Linux guest gets the Linux agent binaries and the
         /// Linux toolchain path; macOS keeps the classic bake.
@@ -82,8 +85,10 @@ public struct ImagePreparer: Sendable {
             provisionScriptsByOS: [GuestOS: String] = [:], provisionTimeout: TimeInterval = 1800,
             toolchains: KinhinConfig.ToolchainsConfig? = nil,
             toolchainTimeout: TimeInterval = 1800, guestOS: GuestOS? = nil, shareCache: Bool = true,
-            cachePolicy: KinhinConfig.ToolchainCacheConfig? = nil, cacheScope: String? = nil
+            cachePolicy: KinhinConfig.ToolchainCacheConfig? = nil, cacheScope: String? = nil,
+            stepTimeout: TimeInterval? = nil
         ) {
+            self.stepTimeout = stepTimeout
             self.source = source
             self.target = target
             self.runnerVersion = runnerVersion
@@ -122,7 +127,9 @@ public struct ImagePreparer: Sendable {
         private init(config cfg: KinhinConfig, target: String, baseImage: String?) {
             var byOS: [GuestOS: String] = [:]
             for script in cfg.tart.provisionScripts { byOS[script.os] = script.path }
-            self.init(target: target, provisionScriptsByOS: byOS, cachePolicy: cfg.toolchainCache)
+            self.init(
+                target: target, provisionScriptsByOS: byOS, cachePolicy: cfg.toolchainCache,
+                stepTimeout: cfg.imageBakeTimeout)
             if let baseImage {
                 // An explicit registry reference is used verbatim (the config
                 // template's "a pre-configured tart image" promise);
@@ -193,7 +200,9 @@ public struct ImagePreparer: Sendable {
             try await tart.clone(source: options.target, to: tmp)
             let session = try await bootScratchVM(options, scratch: tmp)
             try await run(
-                toolchainProvisionStep(session, toolchains: toolchains, timeout: options.toolchainTimeout), in: session)
+                toolchainProvisionStep(
+                    session, toolchains: toolchains, timeout: options.stepTimeout ?? options.toolchainTimeout),
+                in: session)
             try await commitSwap(scratch: tmp, target: options.target, session: session)
         }
     }
@@ -252,19 +261,25 @@ public struct ImagePreparer: Sendable {
 
         try Task.checkCancellation()
         Log.info("image", "scratch VM at \(session.ip); injecting runner agent + tweaks")
-        try await run(try agentProvisionStep(session, selection: selection, versions: versions), in: session)
+        try await run(
+            try agentProvisionStep(
+                session, selection: selection, versions: versions, timeout: options.stepTimeout ?? 900), in: session)
 
         // Managed toolchains, then the user script: each failure aborts the
         // prepare so the previous target image stays intact.
         try Task.checkCancellation()
         if let toolchains = options.toolchains {
             try await run(
-                toolchainProvisionStep(session, toolchains: toolchains, timeout: options.toolchainTimeout), in: session)
+                toolchainProvisionStep(
+                    session, toolchains: toolchains, timeout: options.stepTimeout ?? options.toolchainTimeout),
+                in: session)
         }
         try Task.checkCancellation()
         if let provisionScript = scripts.script(for: session.guestOS) {
             Log.info("image", "user provision script will be baked: \(provisionScript.path)")
-            try await run(userScriptProvisionStep(provisionScript, timeout: options.provisionTimeout), in: session)
+            try await run(
+                userScriptProvisionStep(provisionScript, timeout: options.stepTimeout ?? options.provisionTimeout),
+                in: session)
         }
 
         try await commitSwap(scratch: tmp, target: options.target, session: session)

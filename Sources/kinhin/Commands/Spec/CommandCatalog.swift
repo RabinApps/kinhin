@@ -326,6 +326,7 @@ enum CommandCatalog {
                             .value("--iso", "FILE", "arm64 install ISO to attach with --linux"),
                             .optionalValue("--from", "REF", "Start --linux from a pre-configured image (bare: menu)"),
                             .value("--runner-version", "V", "Pin the runner agent version"),
+                            .value("--timeout", "DURATION", "Limit for each build step, e.g. 1h (default 15m to 30m)"),
                             .value("--source", "NAME", "VM to bake the agents into", hidden: true),
                         ],
                         details: [

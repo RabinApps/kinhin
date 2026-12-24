@@ -106,6 +106,8 @@ public struct KinhinConfig: Sendable, Equatable {
     /// The `tart:` section: the provision script baked into every macOS and every Linux Tart image by
     /// `kinhin image prepare` (after the runner agents install), unless an `images:` entry names its own.
     public var tart: TartConfig = .init()
+    /// Seconds each step of an image bake may take, on every runtime (`image_bake_timeout`); nil = each step's default.
+    public var imageBakeTimeout: TimeInterval? = nil
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
@@ -400,6 +402,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case docker
         case runtimes
         case tart
+        case imageBakeTimeout = "image_bake_timeout"
         case toolchainCache = "toolchain_cache"
         case maxProjectImages = "max_project_images"
         case projects

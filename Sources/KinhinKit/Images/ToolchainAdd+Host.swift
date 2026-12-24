@@ -13,11 +13,13 @@ extension ToolchainAdd {
             case .containerSection, .containerPools:
                 try await layerImage(
                     target, adding: requested, binary: AppleContainerRuntime.resolvedBinaryPath,
-                    platform: config.container?.platform(forImage: target.imageName), shell: shell)
+                    platform: config.container?.platform(forImage: target.imageName),
+                    timeout: config.imageBakeTimeout ?? installTimeout, shell: shell)
             case .docker:
                 try await layerImage(
                     target, adding: requested, binary: DockerRuntime.resolvedBinaryPath,
-                    platform: config.docker?.platform, shell: shell)
+                    platform: config.docker?.platform,
+                    timeout: config.imageBakeTimeout ?? installTimeout, shell: shell)
             }
         }
     }
@@ -43,7 +45,7 @@ extension ToolchainAdd {
 
     static func layerImage(
         _ target: Target, adding requested: KinhinConfig.ToolchainsConfig, binary: String, platform: LinuxPlatform?,
-        shell: ShellRunning
+        timeout: TimeInterval = installTimeout, shell: ShellRunning
     ) async throws {
         // `build` would try to pull a missing `FROM` image from a registry.
         let found = try await shell.run([binary, "image", "inspect", target.imageName], cwd: nil, timeout: 60)
@@ -64,8 +66,10 @@ extension ToolchainAdd {
         """.write(to: context.appendingPathComponent("Dockerfile"), atomically: true, encoding: .utf8)
         let flags = platform.map { AppleContainerRuntime.platformRunFlags($0) } ?? []
         let build = try await shell.run(
-            [binary, "build", "--tag", target.imageName] + flags + [context.path], cwd: nil, timeout: installTimeout)
-        guard build.succeeded else { throw ImageError.containerProvisioningFailed(build.failureExcerpt) }
+            [binary, "build", "--tag", target.imageName] + flags + [context.path], cwd: nil, timeout: timeout)
+        guard build.succeeded else {
+            throw ImageError.containerProvisioningFailed(build.bakeFailure(limit: timeout))
+        }
     }
 }
 

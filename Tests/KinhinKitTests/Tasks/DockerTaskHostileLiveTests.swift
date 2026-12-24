@@ -98,10 +98,10 @@ final class DockerTaskHostileLiveTests: XCTestCase {
         let execution = try await executor(platform: platform, ledger: temporaryDirectory()).start(request)
         let output: String
         do { output = try await self.output(of: execution) } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(output.contains("LEAK:"), output)
         let controls = KernelEscapeAttacks.containerControls + ["no-new-privs", "blocked-169.254.169.254"]
         for control in controls {
@@ -159,16 +159,16 @@ final class DockerTaskHostileLiveTests: XCTestCase {
                         ls /dev/shm /tmp
                         """, image: image)))
             let output = try await self.output(of: attacker)
-            await attacker.destroy()
+            try await attacker.destroy()
             XCTAssertTrue(output.contains("ATTACK-RAN"), output)
             XCTAssertFalse(output.contains("DECOY-PORT"), output)
             XCTAssertFalse(output.contains("kinhin-secrets/TOKEN"), output)
             XCTAssertTrue(output.contains("No route to host"), output)
         } catch {
-            await victim.destroy()
+            try await victim.destroy()
             throw error
         }
-        await victim.destroy()
+        try await victim.destroy()
     }
 
     /// Planted links and names must not write or read anything outside the run's artifact folder.
@@ -190,10 +190,10 @@ final class DockerTaskHostileLiveTests: XCTestCase {
             let copied = try await execution.collectArtifacts(matching: ["*.txt"], into: destination)
             XCTAssertEqual(copied, ["out/$(touch pwned).txt", "out/ok.txt"])
         } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["artifacts"])
     }
 
@@ -205,7 +205,7 @@ final class DockerTaskHostileLiveTests: XCTestCase {
         let cancelled = request(task("sleep 300", image: image))
         let execution = try await executor.start(cancelled)
         await execution.cancel()
-        await execution.destroy()
+        try await execution.destroy()
 
         let orphan = request(task("true", image: image))
         let bystander = "kinhintask-unrecorded-\(UUID().uuidString.prefix(8).lowercased())"

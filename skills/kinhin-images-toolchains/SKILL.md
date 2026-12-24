@@ -28,6 +28,7 @@ Linux) are unit-tested against fakes only. Run `kinhin help image` or `kinhin he
   Tart takes `tart.macos.provision_script` or `tart.linux.provision_script` by the guest's OS, or an `images:` entry's
   own `provision_script`; Docker and container use `docker.provision_script` / `container.provision_script`. The old
   top-level `provision_script` is refused (`kinhin config migrate` moves it).
+- A bake step that "timed out" on a slow machine: `image prepare --timeout 1h`, or `image_bake_timeout: 1h` in the config.
 - Extra images go under `images:` (`name`, `base_image`). Names must not start with `kinhin-` or `orchard-`.
 - **Xcode is never a toolchain.** Use a Cirrus `-xcode` base image, for example
   `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`:

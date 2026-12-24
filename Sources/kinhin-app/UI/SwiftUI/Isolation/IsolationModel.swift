@@ -20,6 +20,12 @@ final class IsolationModel {
     @ObservationIgnored var changeOwnUser: @Sendable (Bool) async throws -> Void = {
         try await OwnUserSandboxPolicy.change(allowed: $0)
     }
+    /// Whether doctor finds a `runsc` runtime (gVisor). Nil until doctor reports it.
+    /// Whether this host has the `runsc` binary (`ContainerSandbox.gvisor`), read locally with no sudo. Nil until
+    /// it has been read.
+    @ObservationIgnored var gvisorProbe: @Sendable () async -> Bool? = { ContainerSandbox.gvisor.isInstalled }
+    /// Whether this Mac can make an ephemeral per-task macOS user, from doctor. Nil until doctor reports it.
+    @ObservationIgnored var ephemeralUserProbe: @Sendable () async -> Bool? = { nil }
     @ObservationIgnored var onOpenConfig: () -> Void = {}
     @ObservationIgnored var onChanged: (() -> Void)?
 
@@ -37,6 +43,9 @@ final class IsolationModel {
     private(set) var changingOwnUser = false
     private(set) var ownUserStatus: StatusLine?
     var profile = SandboxProfile.generic
+    /// Nil while doctor hasn't reported it.
+    private(set) var gvisorDetected: Bool?
+    private(set) var ephemeralUsersAvailable: Bool?
 
     var engineMissing: Bool { checks?.contains { !$0.ok } ?? false }
 
@@ -62,6 +71,8 @@ final class IsolationModel {
             checks = nil
         }
         await checkSandboxUser()
+        gvisorDetected = await gvisorProbe()
+        ephemeralUsersAvailable = await ephemeralUserProbe()
     }
 
     /// Turns sandboxes as the user's own account on or off. macOS asks for an administrator first; a cancelled or

@@ -52,8 +52,8 @@ final class VMTaskExecutorTests: XCTestCase {
         let script = try XCTUnwrap(ssh.streamedScripts.first)
         XCTAssertTrue(script.contains(#"export TOKEN='s3cret'\''x'"#), script)
         XCTAssertTrue(script.contains("make report\n} </dev/null"), script)
-        await execution.destroy()
-        await execution.destroy()
+        try await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
         XCTAssertNil(tart.vms["kinhintask-r1-1"])
     }
@@ -67,7 +67,7 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertFalse(script.contains("export TOKEN"), script)
         XCTAssertTrue(script.contains(#"printf '%s' 'decoy'\''secret' > "$kinhin_secrets/TOKEN""#), script)
         XCTAssertTrue(script.contains(#"export KINHIN_SECRETS_DIR="$kinhin_secrets""#), script)
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testAnEnvSecretReachesTheGuestAsAVariableAndAFile() async throws {
@@ -85,7 +85,7 @@ final class VMTaskExecutorTests: XCTestCase {
         for call in shell.calls {
             XCTAssertFalse(call.contains { $0.contains("s3cret-token") }, "\(call)")
         }
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     /// The same lines the guest reads, through a real shell.
@@ -194,7 +194,7 @@ final class VMTaskExecutorTests: XCTestCase {
         }
         XCTAssertTrue(tart.cloneCalls.isEmpty)
         let execution = try await executor(macOS: false).start(request(task))
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(tart.cloneCalls.count, 1)
     }
 
@@ -219,7 +219,7 @@ final class VMTaskExecutorTests: XCTestCase {
         for call in shell.calls {
             XCTAssertFalse(call.prefix { $0 != "<stdin>" }.contains { $0.contains("s3cret") }, "\(call)")
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(shell.calls.contains { $0.contains("delete") && $0.contains("kinhintask-r1-1") })
     }
 
@@ -263,7 +263,7 @@ final class VMTaskExecutorTests: XCTestCase {
             for call in started {
                 XCTAssertFalse(call.prefix { $0 != "<stdin>" }.contains { $0.contains("s3cret") }, "\(call)")
             }
-            await execution.destroy()
+            try await execution.destroy()
             let removed = shell.calls.dropFirst(before).contains { $0.contains("rm") && $0.contains("kinhintask-r1-1") }
             XCTAssertTrue(removed)
             XCTAssertEqual(records, [])
@@ -307,7 +307,7 @@ final class VMTaskExecutorTests: XCTestCase {
         let task = TaskDefinition(name: "t", run: "true", runtime: .docker, isolation: .shared, timeout: 0.05)
         answerDocker(running: "postgres\nredis\nweb\nqueue\nkinhintask-r1-1\n")
         let execution = try await executor().start(request(task))
-        await execution.destroy()
+        try await execution.destroy()
         answerDocker(running: (1...4).map { "kinhin-runner-\($0)\n" }.joined())
         do {
             _ = try await executor().start(request(task))
@@ -333,7 +333,7 @@ final class VMTaskExecutorTests: XCTestCase {
         await execution.cancel()
         // The fake's script may already be over; a cancelled wait must never report success after the fact.
         do { _ = try await execution.wait() } catch { XCTAssertTrue(error is CancellationError) }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
     }
 
@@ -418,7 +418,7 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertEqual(records, ["kinhintask-r1-1.json"])
         await executor().sweepLeftovers()
         XCTAssertNotNil(tart.vms["kinhintask-r1-1"], "a live run is left alone")
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(records, [])
     }
 

@@ -190,6 +190,14 @@ extension DoctorReport {
                 )
             }
             if let versions = docker.versions { row("dock vers", versions.summaryLine) }
+            if let sandbox = docker.runtimeSandbox, let found = docker.sandboxFound {
+                row(
+                    "sandbox",
+                    found
+                        ? "\(sandbox) ✓ (strict containers run under it)"
+                        : "\(sandbox) NOT INSTALLED — strict containers refuse to start; install gVisor (runsc) or remove docker.runtime_sandbox"
+                )
+            }
             if let note = docker.note { more("⚠ \(note)") }
         }
         if let hostRuntime {

@@ -33,6 +33,7 @@ public struct PartialConfig: Decodable {
     var imageLabels: [String]?
     var imageMinIdle: Int?
     var vmBootTimeout: Int?
+    var imageBakeTimeout: PartialDuration?
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
@@ -214,6 +215,8 @@ public struct PartialConfig: Decodable {
         var provisionScript: String?
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
+        /// `runtime_sandbox: gvisor`: run `strict` containers under gVisor's `runsc` (see `ContainerSandbox`).
+        var runtimeSandbox: String?
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -227,6 +230,7 @@ public struct PartialConfig: Decodable {
             case diskGB = "disk_gb"
             case provisionScript = "provision_script"
             case toolchains
+            case runtimeSandbox = "runtime_sandbox"
         }
     }
 
@@ -356,6 +360,7 @@ public struct PartialConfig: Decodable {
         case imageMinIdle = "image_min_idle"
         case baseImage = "base_image"
         case vmBootTimeout = "vm_boot_timeout"
+        case imageBakeTimeout = "image_bake_timeout"
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"

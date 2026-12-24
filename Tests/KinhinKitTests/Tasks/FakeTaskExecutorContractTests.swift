@@ -41,7 +41,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertEqual(
             Set(realOut.split(separator: "\n")), Set(fakeOut.split(separator: "\n")), "stderr is merged into the stream"
         )
-        await real.destroy()
+        try await real.destroy()
     }
 
     func testCancelEndsAHeldProcessWithCancellationErrorInBoth() async throws {
@@ -58,7 +58,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
             } catch {
                 XCTAssertTrue(error is CancellationError, "\(type(of: execution)): \(error)")
             }
-            await execution.destroy()
+            try await execution.destroy()
         }
     }
 
@@ -77,7 +77,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
             let none = try await execution.collectArtifacts(matching: [], into: TaskTestDates.temporaryDirectory())
             XCTAssertTrue(none.isEmpty)
         }
-        await real.destroy()
+        try await real.destroy()
     }
 
     // MARK: - HostTaskExecutor only
@@ -93,7 +93,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertTrue(call.input.hasSuffix("echo $API_KEY\n"))
         XCTAssertEqual(
             call.argv.prefix(3).map { $0 }, ["/usr/bin/env", "-i", call.argv[2]], "starts from a clean environment")
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testRealProcessSeesTheEnvironmentAndNothingFromTheDaemon() async throws {
@@ -106,7 +106,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertEqual(code, 0)
         let output = await text
         XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), "[it's here][][t]")
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testASecretIsAnOwnerOnlyFileAndNeverAVariableOrAnArtifact() async throws {
@@ -129,7 +129,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertEqual(collected, [], "neither the secrets nor a link to one is collected")
         let secrets = root.appendingPathComponent("run1/secrets")
         XCTAssertTrue(FileManager.default.fileExists(atPath: secrets.path))
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(FileManager.default.fileExists(atPath: secrets.path))
     }
 
@@ -147,7 +147,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertFalse(exists("dead/secrets"))
         XCTAssertTrue(exists("dead"), "only the secrets go: something may still be working in the directory")
         XCTAssertTrue(exists("live/secrets/API_KEY"))
-        await live.destroy()
+        try await live.destroy()
     }
 
     func testASecretIsNeitherInTheScriptNorInArgv() async throws {
@@ -159,7 +159,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertFalse((call.argv.joined(separator: " ") + call.input).contains("decoy-secret"))
         XCTAssertTrue(
             call.input.contains("export KINHIN_SECRETS_DIR='\(root.appendingPathComponent("run1/secrets").path)'"))
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testDestroyRemovesTheWorkingDirectory() async throws {
@@ -168,7 +168,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
             request("touch x", runID: "run1"))
         _ = try await execution.wait()
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("run1/work/x").path))
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("run1").path))
     }
 
@@ -179,7 +179,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         _ = try await execution.wait()
         let copied = try await execution.collectArtifacts(matching: ["*.txt"], into: TaskTestDates.temporaryDirectory())
         XCTAssertEqual(copied, ["fine.txt"])
-        await execution.destroy()
+        try await execution.destroy()
     }
 }
 

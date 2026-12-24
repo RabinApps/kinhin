@@ -245,18 +245,28 @@ final class LinuxProvisionScriptTests: XCTestCase {
     func testTheLinuxBakesUseTheirOwnKeyNeverTheTartScripts() {
         let docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", provisionScript: "/tmp/docker.sh")
         XCTAssertEqual(
-            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04").provisionScriptPath, "/tmp/docker.sh")
+            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04", stepTimeout: nil).provisionScriptPath,
+            "/tmp/docker.sh")
         let container = KinhinConfig.ContainerConfig(image: "kinhin-ci", provisionScript: "/tmp/container.sh")
         XCTAssertEqual(
-            ImageBuildService.containerOptions(container, target: "kinhin-ci", base: "ubuntu:24.04")
+            ImageBuildService.containerOptions(container, target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: nil)
                 .provisionScriptPath,
             "/tmp/container.sh")
+        XCTAssertEqual(
+            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04", stepTimeout: 5400).stepTimeout, 5400)
+        XCTAssertEqual(
+            ImageBuildService.containerOptions(
+                container, target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: 5400
+            ).stepTimeout, 5400)
         // Sections without their own key bake without a script, whatever the tart: keys say.
         XCTAssertNil(
-            ImageBuildService.dockerOptions(.init(image: "kinhin-ci"), base: "ubuntu:24.04").provisionScriptPath)
-        XCTAssertNil(
-            ImageBuildService.containerOptions(.init(image: "kinhin-ci"), target: "kinhin-ci", base: "ubuntu:24.04")
+            ImageBuildService.dockerOptions(.init(image: "kinhin-ci"), base: "ubuntu:24.04", stepTimeout: nil)
                 .provisionScriptPath)
+        XCTAssertNil(
+            ImageBuildService.containerOptions(
+                .init(image: "kinhin-ci"), target: "kinhin-ci", base: "ubuntu:24.04", stepTimeout: nil
+            )
+            .provisionScriptPath)
     }
 }
 

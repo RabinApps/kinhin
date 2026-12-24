@@ -7,6 +7,19 @@ extension ConfigLoader {
     static let tokenTTLRange = 60...3600
     /// Accepted `vm_boot_timeout` seconds: below 30 no VM can boot and join; above an hour a stuck boot holds a slot.
     static let vmBootTimeoutRange = 30...3600
+    /// Accepted `image_bake_timeout` seconds: below a minute no install finishes; above a day a stuck bake never ends.
+    static let imageBakeTimeoutRange: ClosedRange<TimeInterval> = 60...86_400
+
+    /// An `image_bake_timeout` (or `image prepare --timeout`) value: a duration such as `45m`, 1 minute to 1 day.
+    public static func parseImageBakeTimeout(_ raw: String) throws -> TimeInterval {
+        // An unreadable duration gets the same message as one out of range.
+        let parsed = try? TaskDuration.parse(raw)  // nil: reported below
+        guard let seconds = parsed, imageBakeTimeoutRange.contains(seconds) else {
+            throw ConfigError.invalid(
+                "image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"\(raw)\"")
+        }
+        return seconds
+    }
 
     static func parseLabels(_ provided: [String]?) throws -> [String] {
         guard let provided else { return KinhinConfig.default.labels }
@@ -75,7 +88,8 @@ extension ConfigLoader {
         }
     }
 
-    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
+    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`,
+    /// `image_bake_timeout`, `disk_gb`,
     /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
     /// `tart:`: everything about the Tart VM images, plus
     /// how a shared guest's
@@ -121,6 +135,9 @@ extension ConfigLoader {
                         + "\(Self.vmBootTimeoutRange.upperBound) seconds, got \(boot)")
             }
             cfg.vmBootTimeout = boot
+        }
+        if let timeout = partial.imageBakeTimeout {
+            cfg.imageBakeTimeout = try Self.parseImageBakeTimeout(timeout.text)
         }
         if let disk = partial.diskGB {
             guard disk >= 0 else { throw ConfigError.invalid("disk_gb must be >= 0") }

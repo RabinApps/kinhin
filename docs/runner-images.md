@@ -21,7 +21,7 @@ Every recipe has three parts:
 
 Which key applies where:
 
-| Runtime | Script key | Runs as | Budget |
+| Runtime | Script key | Runs as | Default budget |
 | --- | --- | --- | --- |
 | Tart macOS VMs | `tart.macos.provision_script`, or an `images:` entry's | `admin` | 30 minutes |
 | Tart Linux VMs | `tart.linux.provision_script`, or an `images:` entry's | `admin` | 30 minutes |
@@ -39,9 +39,23 @@ Which key applies where:
 - **The script is your version pin.** A Tart bake starts from the pristine base and replaces the image only when
   everything succeeded, so edit the script and re-prepare to change versions. Log the versions at the end
   (`java -version`, `xcodebuild -version`): the output is the audit trail in `kinhin logs`.
-- **The script has a 30-minute budget.** An iOS platform download is several gigabytes, and an Android system image
-  one more, so keep each script to what its image needs. If it overruns, start from a base that already carries the
-  toolchain instead of installing it.
+- **The script has a 30-minute budget by default.** An iOS platform download is several gigabytes, and an Android system image
+  one more, so keep each script to what its image needs. If it overruns, raise the [time limit](#time-limits),
+  or start from a base that already carries the toolchain instead of installing it.
+
+### Time limits
+
+Every step of a bake has a time limit, so a stuck download cannot hold it forever. The agent install may take 15 minutes
+in a Tart VM; every other step (managed toolchains, the provision script, and for Docker the base image's start, the agent
+install and the commit) may take 30 minutes. On a slow machine, or with a large script, allow more:
+
+```yaml
+image_bake_timeout: 1h    # optional, 1m to 1d
+```
+
+`kinhin image prepare --timeout 1h` sets it for one run and wins over the config. The limit replaces the default of each
+step, on every runtime. An Apple container bake is one build, so it may take the sum of its steps' limits.
+Downloading and cloning a Tart image, and booting its scratch VM, keep fixed limits of their own (an hour for the download).
 
 ## Runner users in shared VMs
 
