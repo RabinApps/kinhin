@@ -14,7 +14,7 @@ pub(crate) use image::{ImageCommand, Prepare};
 /// Run and control kinhin's fleet of CI runners.
 ///
 /// This is an early version of kinhin in Rust. It runs jobs of GitHub, GitLab, Gitea, Forgejo, Buildkite, Azure
-/// DevOps and Bitbucket, so far only in Docker containers or, for Gitea and Forgejo, on this machine itself, and has
+/// DevOps and Bitbucket, so far only in Docker containers or, for GitHub, Gitea and Forgejo, on this machine itself, and has
 /// only the commands below. Use `kinhin` for everything else.
 #[derive(Debug, Parser)]
 #[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
@@ -88,6 +88,16 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: AlertsCommand,
     },
+    /// Show what the daemon tells collectors about itself, and whether that arrives
+    ///
+    /// That is off until `telemetry:` in config.yaml turns it on. Exits 0 when it is off or works, 1 when something could
+    /// not be sent lately.
+    Telemetry {
+        #[command(flatten)]
+        format: Format,
+        #[command(subcommand)]
+        command: Option<TelemetryCommand>,
+    },
     /// Create the config file
     #[command(args_conflicts_with_subcommands = true)]
     Config {
@@ -133,6 +143,20 @@ pub(crate) enum Decision {
         /// The id of the event
         id: String,
     },
+}
+
+/// What to know about telemetry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum TelemetryCommand {
+    /// Where it goes, and what could not be sent
+    Status(Format),
+}
+
+impl TelemetryCommand {
+    pub(crate) const fn format(self) -> Format {
+        let Self::Status(format) = self;
+        format
+    }
 }
 
 /// What to do with the history of finished jobs.
@@ -272,6 +296,11 @@ impl Command {
             | Self::Doctor { format, .. }
             | Self::Heal { format, .. } => format.json,
             Self::Eta { format, command } => format.or(command.map(EtaCommand::format).unwrap_or_default()).json,
+            Self::Telemetry { format, command } => {
+                format
+                    .or(command.map(TelemetryCommand::format).unwrap_or_default())
+                    .json
+            }
             Self::Image { command } => command.is_json(),
             Self::Daemon { .. }
             | Self::Start

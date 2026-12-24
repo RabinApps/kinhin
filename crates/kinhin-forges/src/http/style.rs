@@ -50,8 +50,27 @@ impl Style {
 
     /// `Authorization: Bearer <token>` and the version of the API. `None` as for [`gitea`](Self::gitea).
     pub(crate) fn github(token: &Secret<String>) -> Option<Self> {
+        Self::github_with("Bearer", token)
+    }
+
+    /// The same with a registration token of GitHub, for the request that turns it into a token of the Actions service.
+    pub(crate) fn github_registration(token: &Secret<String>) -> Option<Self> {
+        Self::github_with("RemoteAuth", token)
+    }
+
+    /// `Authorization: Bearer <token>`, for the Actions service of GitHub and its message queues.
+    pub(crate) fn github_actions(token: &Secret<String>) -> Option<Self> {
+        let accept = HeaderValue::from_static("application/json; api-version=6.0-preview");
+        let mut style = Self::json(ForgeId::GitHub, credential("Bearer", token)?);
+        style.headers.insert(ACCEPT, accept);
+        style.retries = 3;
+        style.excerpt_bytes = 500;
+        Some(style)
+    }
+
+    fn github_with(scheme: &str, token: &Secret<String>) -> Option<Self> {
         let headers = [
-            (AUTHORIZATION, credential("Bearer", token)?),
+            (AUTHORIZATION, credential(scheme, token)?),
             (ACCEPT, HeaderValue::from_static("application/vnd.github+json")),
             (
                 HeaderName::from_static("x-github-api-version"),

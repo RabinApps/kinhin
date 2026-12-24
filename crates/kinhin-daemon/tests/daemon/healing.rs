@@ -1,9 +1,10 @@
 //! Healing over the RPC, and the setup checks it looks at. `Tests/Contract/healing.test.mjs` and the setup checks of
 //! `FleetEngineHealingTests`.
 
-use kinhin_daemon::ImageFound;
+use kinhin_daemon::{ImageFound, host_agents};
 use kinhin_domain::RuntimeHealth;
 use kinhin_fleet::healing::Signal;
+use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{HealingEvent, HealingEventOutcome, HealingEventRequest, RpcMethod};
 
 use crate::calls::refusal;
@@ -140,6 +141,32 @@ async fn the_setup_is_checked_as_far_as_the_fleet_needs_it() {
     for agent in [Ok(true), Err("the disk is broken".to_owned())] {
         *world.outside.agent.lock().unwrap() = agent;
         assert_eq!(problems(&world).await, []);
+    }
+}
+
+/// Only those that jobs of this machine can need.
+#[test]
+fn each_forge_has_its_own_agent() {
+    assert_eq!(host_agents(None), [HostAgent::Gitea]);
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let account = |name: &str, forge: &str| format!("{{name: {name}, forge: {forge}, scope: acme/web}}");
+    let (hub, second, lab) = (
+        account("hub", "github"),
+        account("two", "github"),
+        account("lab", "gitlab"),
+    );
+    for (accounts, expected) in [
+        (format!("{hub}, {second}, {lab}"), vec![HostAgent::GitHub]),
+        (lab.clone(), vec![HostAgent::Gitea]),
+        (
+            format!("{hub}, {{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}}"),
+            vec![HostAgent::Gitea, HostAgent::GitHub],
+        ),
+    ] {
+        let rest = CONFIG.split_once('\n').unwrap().1;
+        world.configure(&format!("accounts: [{accounts}]\n{rest}"));
+        assert_eq!(host_agents(workshop.outline().as_ref()), expected, "{accounts}");
     }
 }
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use kinhin_domain::{
     Forge, PipelineDetail, PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep,
-    PipelineStepState, ReferenceDate, VmPhase, VmRecord,
+    PipelineStepState, ReferenceDate, RunningJobStamp, VmPhase, VmRecord,
 };
 use kinhin_forges::clean_log;
 use tokio::time::Instant;
@@ -48,6 +48,19 @@ impl PipelineCache {
     }
 }
 
+/// `detail` with the start of `record`'s own job, for a forge that does not tell it. Only for who shows it: this one is by
+/// the clock of this machine, and the log is looked up by that of the forge.
+fn with_start(mut detail: PipelineDetail, record: &VmRecord) -> PipelineDetail {
+    let stamps = record.running_jobs.as_deref().unwrap_or_default();
+    for job in detail.jobs.iter_mut().filter(|job| job.is_current) {
+        // An instance with one runner has one job, whatever its forge calls it.
+        let is_own = |stamp: &&RunningJobStamp| stamps.len() == 1 || job.runner_name.as_ref() == Some(&stamp.runner);
+        let start = stamps.iter().find(is_own).and_then(|stamp| stamp.started_at);
+        job.started_at = job.started_at.or(start);
+    }
+    detail
+}
+
 impl Fleet {
     /// The pipeline with the estimates of the time it needs.
     pub(crate) async fn pipeline_detail(&self, id: &str) -> Result<Option<PipelineDetail>, ActionError> {
@@ -56,7 +69,7 @@ impl Fleet {
             return Ok(None);
         };
         match self.plain_detail(&*forge, &record).await? {
-            Some(detail) => Ok(Some(self.with_estimates(detail, &record).await)),
+            Some(detail) => Ok(Some(self.with_estimates(with_start(detail, &record), &record).await)),
             None => Ok(None),
         }
     }
@@ -192,5 +205,29 @@ mod tests {
         cache.put("new", None);
         assert!(cache.get("0", Duration::MAX).is_none());
         assert!(cache.get("new", FRESH).is_some());
+    }
+    #[test]
+    fn each_of_several_jobs_has_the_start_of_its_own_runner() {
+        let job = |runner: &str| {
+            serde_json::json!({
+                "id": runner, "name": "build", "state": "running", "steps": [], "isCurrent": true, "runnerName": runner
+            })
+        };
+        let detail = serde_json::json!({
+            "forge": "gitea", "title": "CI", "state": "running", "granularity": "job", "fetchedAt": 0.0,
+            "jobs": [job("one-r1"), job("one-r2"), job("one-r3")]
+        });
+        let record = serde_json::json!({
+            "id": "one", "phase": "busy", "createdAt": 0.0, "updatedAt": 0.0, "runningJobs": [
+                {"runner": "one-r1", "job": "build", "startedAt": 1.0},
+                {"runner": "one-r2", "job": "build", "startedAt": 2.0},
+            ]
+        });
+        let record: VmRecord = serde_json::from_value(record).unwrap();
+        let detail = with_start(serde_json::from_value(detail).unwrap(), &record);
+        let detail = serde_json::to_value(detail).unwrap();
+        assert_eq!(detail["jobs"][0]["startedAt"], 1.0);
+        assert_eq!(detail["jobs"][1]["startedAt"], 2.0);
+        assert!(detail["jobs"][2].get("startedAt").is_none());
     }
 }

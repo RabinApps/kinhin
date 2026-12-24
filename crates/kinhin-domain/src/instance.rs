@@ -8,6 +8,9 @@ const DEFAULT_PREFIX: &str = "kinhin-";
 /// The prefix before the rename. Recognised as ours, but only alongside the default prefix.
 const LEGACY_PREFIX: &str = "orchard-";
 
+/// The prefix on the names of task instances.
+const TASK_PREFIX: &str = "kinhintask-";
+
 /// Whether this is a debug build. Only one honours `KINHIN_INSTANCE_PREFIX`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildKind {
@@ -73,6 +76,15 @@ impl InstanceNaming {
             })
         } else {
             Err(InvalidInstancePrefix(prefix.to_owned()))
+        }
+    }
+
+    /// The names of the containers and VMs of tasks. They never start with the prefix of a fleet, which would take them
+    /// for runners.
+    #[must_use]
+    pub fn tasks() -> Self {
+        Self {
+            prefix: TASK_PREFIX.to_owned(),
         }
     }
 
@@ -182,6 +194,14 @@ mod tests {
     }
 
     // InstanceNamingTests
+
+    #[test]
+    fn a_task_is_never_taken_for_a_runner() {
+        let tasks = InstanceNaming::tasks();
+        assert_eq!(tasks.prefix(), "kinhintask-");
+        assert!(tasks.is_ours("kinhintask-1") && !tasks.is_ours("kinhin-1"));
+        assert!(!InstanceNaming::default().is_ours("kinhintask-1"));
+    }
 
     #[test]
     fn no_override_means_the_fleet_prefix() {

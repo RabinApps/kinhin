@@ -28,7 +28,12 @@ impl Fleet {
         let mut cadence = PollCadence::default();
         while !run.is_cancelled() {
             let (fleet, token) = (Arc::clone(self), run.clone());
+            let began = self.now.clock().elapsed();
             let pass = supervised(&self.tasks, async move { fleet.pass(&token).await }).await;
+            let seconds = self.now.clock().elapsed().saturating_sub(began).as_secs_f64();
+            self.count_pass(seconds, pass.is_ok());
+            self.show_gauges();
+            self.measure();
             let is_idle = pass.as_ref().is_ok_and(|is_idle| *is_idle);
             let problem = pass.err().map(|panic| format!("reconcile failed: {panic}"));
             if let Some(problem) = &problem {
@@ -50,6 +55,7 @@ impl Fleet {
         self.settle().await;
         self.retire_unfit().await;
         self.clean_up().await;
+        self.offer_room();
         let is_paused = self.board.is_paused();
         let demand = self.poll_demand(is_paused).await;
         let plan = self.plan(&demand);

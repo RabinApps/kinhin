@@ -1,13 +1,15 @@
 //! Registering, and what happens when that does not work.
 
 use std::collections::BTreeMap;
+use std::fs;
 
+use kinhin_bootstrap::HostRegistration;
 use kinhin_domain::{RegistrationRequest, Runtime, RuntimeError, Secret};
 use kinhin_runtimes::Error;
 use kinhin_testkit::forge::FakeForge;
 use tokio_util::sync::CancellationToken;
 
-use crate::bench::{Bench, Line, PATIENCE, all_ended, id, provider, route};
+use crate::bench::{Bench, Line, PATIENCE, all_ended, id, provider, register_with, route};
 
 /// The instance has no processes: otherwise one would be recorded.
 fn nothing_started(bench: &Bench) -> bool {
@@ -24,7 +26,9 @@ pub async fn a_failed_registration_starts_nothing() {
     let bench = Bench::on(disk.path(), String::new());
     bench.provision().await.unwrap();
     let mut registration = bench.runners(&["job", "job"]);
-    registration.runners[1].register.push("fails".to_owned());
+    registration.runners.swap(0, 1);
+    register_with(&mut registration, &["fails"]);
+    registration.runners.swap(0, 1);
     let result = bench.register(registration).await.unwrap();
     assert_eq!((result.exit_code, result.stderr.as_str()), (3, "the forge says no\n"));
     assert!(nothing_started(&bench));
@@ -34,7 +38,7 @@ pub async fn a_failed_registration_starts_nothing() {
 
     // A token that stays would be there for the jobs.
     let mut registration = bench.runners(&["job"]);
-    registration.runners[0].register.push("keeps-token".to_owned());
+    register_with(&mut registration, &["keeps-token"]);
     let error = bench.register(registration).await.unwrap_err();
     assert!(
         error
@@ -54,9 +58,7 @@ pub async fn a_cancelled_registration_stops() {
 
     // While the agent registers.
     let mut registration = bench.runners(&["job"]);
-    registration.runners[0]
-        .register
-        .extend(["hangs".to_owned(), line.address()]);
+    register_with(&mut registration, &["hangs", &line.address()]);
     let agent = tokio::task::spawn_blocking({
         let cancel = cancel.clone();
         move || {
@@ -100,7 +102,15 @@ pub async fn it_comes_from_the_request() {
     };
     let text = runtime.registration_script(request(&gitea)).await.unwrap();
     assert!(text.expose().contains("https://gitea.example.com"), "{}", text.expose());
-    assert!(runtime.registration_script(request(&github)).await.is_err());
+    // The agent of Gitea is of no use to GitHub, and other forges have none yet.
+    let error = runtime.registration_script(request(&github)).await.unwrap_err();
+    assert!(matches!(provider(&error), Error::HostAgentMissing(path) if path.starts_with(bench.agents())));
+    assert!(
+        runtime
+            .registration_script(request(&FakeForge::gitlab()))
+            .await
+            .is_err()
+    );
 
     let never = CancellationToken::new();
     let script = Secret::new("echo hello".to_owned());
@@ -109,4 +119,63 @@ pub async fn it_comes_from_the_request() {
         .await
         .unwrap_err();
     assert!(matches!(provider(&error), Error::UnexpectedOutput { .. }), "{error}");
+}
+
+/// GitHub's runner keeps its registration beside its program, so each one gets a copy of the agent.
+pub async fn each_github_runner_has_its_own_agent() {
+    let (disk, line) = (tempfile::tempdir().unwrap(), Line::open());
+    let bench = Bench::on(disk.path(), line.address());
+    let template = bench.install_github();
+    let (runtime, forge) = (bench.runtime(), FakeForge::github());
+    let (route, id, token, none) = (route(), id(), Secret::new("RT".to_owned()), BTreeMap::new());
+    let labels = ["kinhin-host".to_owned()];
+    let request = RegistrationRequest {
+        forge: &forge,
+        token: &token,
+        runner_tokens: &none,
+        instance: &id,
+        runner_count: 2,
+        route: &route,
+        labels: Some(&labels),
+    };
+    let text = runtime.registration_script(request).await.unwrap();
+    let mut registration = HostRegistration::from_text(&text).unwrap();
+    for runner in &mut registration.runners {
+        let arguments = &mut runner.register.as_mut().unwrap().arguments;
+        assert_eq!(arguments[2], "https://github.com/acme/widgets");
+        arguments[2] = line.address();
+    }
+    bench.provision().await.unwrap();
+    let result = bench.register(registration.clone()).await.unwrap();
+    assert!(result.succeeded(), "{result:?}");
+    let programs = line.expect(&["kinhin-1-r1", "kinhin-1-r2"]);
+    assert!(!template.join(".runner").exists());
+    for number in 1..=2 {
+        assert!(bench.folder().join(format!("github-{number}/.runner")).exists());
+    }
+    bench.teardown().await;
+    assert!(all_ended(programs));
+
+    // One that a scale set made has nothing to register.
+    registration.runners.truncate(1);
+    let runner = &mut registration.runners[0];
+    runner.register = None;
+    let config = (
+        "ACTIONS_RUNNER_INPUT_JITCONFIG".to_owned(),
+        format!("{} made", line.address()),
+    );
+    runner.run.environment.extend([config]);
+    bench.provision().await.unwrap();
+    assert!(bench.register(registration.clone()).await.unwrap().succeeded());
+    let programs = line.expect(&["made"]);
+    assert!(!bench.folder().join("github-1/.runner").exists());
+    bench.teardown().await;
+    assert!(all_ended(programs));
+
+    // An agent that is gone meanwhile.
+    fs::remove_dir_all(template).unwrap();
+    bench.provision().await.unwrap();
+    let error = bench.register(registration).await.unwrap_err().to_string();
+    assert!(error.starts_with("host: preparing a runner failed"), "{error}");
+    bench.teardown().await;
 }

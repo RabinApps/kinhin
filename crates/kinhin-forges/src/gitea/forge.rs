@@ -12,7 +12,7 @@ use kinhin_domain::{
 };
 
 use super::busy::{ActivityCache, BusyWatch};
-use super::models::{CompletedJob, GiteaRunner, GiteaTask};
+use super::models::{CompletedJob, GiteaRunner, GiteaTask, ListedJob};
 use super::server_support::{OneJobSupport, is_forgejo, limits_runners_to_one_job};
 use super::{GiteaClient, GiteaServer};
 use crate::Error;
@@ -103,6 +103,18 @@ impl GiteaForge {
             }
         }
         labels
+    }
+
+    /// What the runners have now, from the best list the server has, and whether that is the one of jobs. It names the
+    /// runner of each, which the list of tasks does not do on a Gitea from 1.23 or on any Forgejo.
+    async fn running(&self) -> Result<(Vec<GiteaTask>, bool), Error> {
+        let client = self.client();
+        if let Some(running) = self.shared.busy.jobs_in_progress(client).await? {
+            let scope = client.credentials().repository();
+            let jobs = running.jobs.into_iter().map(|job| job.into_task(scope));
+            return Ok((jobs.collect(), true));
+        }
+        Ok((client.running_tasks().await?, false))
     }
 
     /// The name of a job when the server gives none.
@@ -290,7 +302,7 @@ impl Forge for GiteaForge {
     }
 
     async fn running_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
-        let tasks = self.client().running_tasks().await?;
+        let (tasks, are_jobs) = self.running().await?;
         let jobs: Vec<_> = tasks
             .into_iter()
             .filter(|task| task.runner_name.is_some())
@@ -299,7 +311,7 @@ impl Forge for GiteaForge {
                 ..self.forge_job(task)
             })
             .collect();
-        if !jobs.is_empty() {
+        if are_jobs || !jobs.is_empty() {
             return Ok(jobs);
         }
         // Where tasks do not name their runner, a busy runner still shows that it has some job.
@@ -317,13 +329,13 @@ impl Forge for GiteaForge {
         Ok(self.client().project_file(repository, git_ref).await?)
     }
 
-    /// The one task the runner has: neither server lists steps.
+    /// The one job the runner has, without its steps: Forgejo lists none.
     async fn pipeline_detail(
         &self,
         runner_name: &str,
         _repository: Option<&str>,
     ) -> Result<Option<PipelineDetail>, ForgeError> {
-        let tasks = self.client().running_tasks().await?;
+        let (tasks, _) = self.running().await?;
         let task = tasks
             .into_iter()
             .find(|task| task.runner_name.as_deref() == Some(runner_name));
@@ -356,6 +368,14 @@ impl Forge for GiteaForge {
         let Some(id) = job.job_id.as_deref().and_then(|id| id.parse().ok()) else {
             return Ok(None);
         };
+        // Only a job from the list of jobs has an attempt, and its id is not that of its task.
+        if job.run_attempt.is_some() {
+            let Some(repository) = &job.repository else {
+                return Ok(None);
+            };
+            let job = self.client().job(repository, id).await?;
+            return Ok(job.map(ListedJob::outcome));
+        }
         let task = self.client().task(id).await?;
         Ok(task.map(|task| {
             if !task.is_finished() {

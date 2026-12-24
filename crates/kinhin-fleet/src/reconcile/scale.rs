@@ -52,6 +52,10 @@ impl Fleet {
         let mut input = Input::new(now, docker);
         input.records = self.store.all();
         input.attached = self.forges().into_keys().filter(is_served).collect();
+        // Such a forge lists a job until it is done, so an instance with a job covers its own.
+        let listens = |forge: &Arc<dyn Forge>| forge.listener().is_some();
+        let listening = self.forges().into_iter().filter(|(_, forge)| listens(forge));
+        input.includes_running = listening.map(|(account, _)| account).collect();
         input.failed_accounts.clone_from(&demand.failed);
         input.pins = Pins {
             runtimes: demand.pins.clone(),
@@ -194,14 +198,14 @@ impl Fleet {
         match self.observe(&*forge, record, true).await {
             Ok(runners) if runners.iter().any(|runner| runner.busy) => {
                 self.info(id.as_str(), "keeping: its runner took a job since the pass began");
+                // Its lifecycle finds it busy already, and would not count from any time.
+                self.job_began(id);
                 self.update(id, |record| {
                     // It may be being deleted by now. A failed teardown is only tried again while the record says so.
                     if record.phase == VmPhase::Ready {
                         record.phase = VmPhase::Busy;
                     }
                 });
-                // Its lifecycle finds it busy already, and would not count from any time.
-                self.job_began(id);
                 None
             }
             // One that waited for a job may have claimed one meanwhile.

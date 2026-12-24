@@ -65,6 +65,10 @@ impl GitHubClient {
         self.transport.http().services()
     }
 
+    pub(super) const fn http(&self) -> &ForgeHttp {
+        self.transport.http()
+    }
+
     pub(super) fn rate_limit(&self) -> Option<ForgeRateLimit> {
         self.transport.rate_limit()
     }
@@ -126,7 +130,7 @@ impl GitHubClient {
     }
 
     /// `path` with its query, both encoded.
-    fn url(&self, path: &str) -> Url {
+    pub(super) fn url(&self, path: &str) -> Url {
         let mut url = self.credentials.api.clone();
         let (path, query) = path
             .split_once('?')

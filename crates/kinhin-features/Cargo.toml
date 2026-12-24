@@ -12,16 +12,26 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
+http-body-util.workspace = true
+jiff.workspace = true
 kinhin-config.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
 kinhin-fleet.workspace = true
-reqwest.workspace = true
+kinhin-runtimes.workspace = true
+percent-encoding.workspace = true
+# gRPC runs over HTTP/2.
+reqwest = { workspace = true, features = ["http2"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util", "net"] }
+tokio-util = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
+kinhin-testkit.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "test-util"] }
 wiremock.workspace = true

@@ -38,6 +38,7 @@ Because the request carries no version, the **server release decides what exists
 | GET | `{actionsBase}/runners/jobs?labels=a,b` | Queued demand (Forgejo 11+); `labels` is the runner's label set, returns a bare array or `null` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/tasks?status=waiting&page=1&limit=50` | Queued demand fallback for older servers | `GiteaClient.swift:190` |
 | GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:275` |
+| GET | `{actionsBase}/jobs?status=in_progress&page=N&limit=50` | Running jobs with their name, runner and start (Gitea 1.25+), only read by the Rust version | `kinhin-forges/src/gitea/client/jobs.rs` |
 | GET | `/api/v1/repos/search?limit=50&private=true&sorted=updated&page=N` | Repository picker | `GiteaClient.swift:91` |
 
 ## Pipeline view
@@ -45,6 +46,10 @@ Because the request carries no version, the **server release decides what exists
 The running task (`/actions/tasks?status=running`, matched by `runner_name`) is shown as one job with its run link,
 title and start time where the server reports them. Gitea and Forgejo have no stable public step list, so the view is
 job-level.
+
+Gitea 1.26 leaves `runner_name` out of the task list. The Rust version therefore reads the running jobs from `/actions/jobs`, which name
+their runner and start. Forgejo has no such list and does not say which runner took a task, so a job there is called `forgejo-task`, and its
+time counts from the moment kinhin saw the runner busy.
 
 No output is shown: there is no stable public log endpoint across Gitea and Forgejo releases.
 

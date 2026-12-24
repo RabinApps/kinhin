@@ -1,4 +1,4 @@
-use kinhin_config::{Facts, ImageUpdateMode, Machine, load};
+use kinhin_config::{Facts, ImageUpdateMode, Machine, ScaleSet, load};
 use kinhin_domain::{
     ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp, VmPhase,
 };
@@ -73,11 +73,6 @@ fn everything_this_engine_cannot_do_is_named() {
         ("max_project_images: 3", "max_project_images"),
         ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
         ("tart_cache: {max_gb: 5}", "tart_cache"),
-        (
-            "telemetry: {enabled: true, endpoint: 'http://localhost:4318'}",
-            "telemetry",
-        ),
-        ("tasks: [{name: nightly, run: 'true', isolation: none}]", "tasks"),
         ("placement: {enabled: true}", "placement"),
         ("registry_cache_path: /big/cache", "storage"),
         ("warm_pool: 1", "warm_pool"),
@@ -126,7 +121,7 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this \
+        "the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo accounts, on the machine itself, and this \
          config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket without isolation: shared or \
          none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
          settings or use the Swift engine"
@@ -142,11 +137,6 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
     let bucket = accounts("{name: bucket, forge: bitbucket, scope: acme/ci}");
     let to_host = "runtimes: {default: docker, routes: [{pattern: acme/api, runtime: host, consent: true}]}\n";
     for (text, expected) in [
-        (hub(", scale_set: {name: mine}"), "account 'hub' (scale_set)"),
-        (
-            hub("") + to_host,
-            "account 'hub' (forge: github, with a route to runtime: host)",
-        ),
         (
             accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER + to_host,
             "account 'lab' (forge: gitlab, with a route to runtime: host)",
@@ -163,6 +153,8 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
         let refusal = Settings::new(&config(&text, HostOs::Linux), &host()).unwrap_err();
         assert_eq!(refusal.0, [expected]);
     }
+    let settings = Settings::new(&config(&(hub("") + to_host), HostOs::Linux), &host()).unwrap();
+    assert!(settings.host.is_some());
     let settings = Settings::new(&config(&(hub("") + "labels: [Mine]"), HostOs::Linux), &host()).unwrap();
     assert_eq!(settings.fleet_labels, ["Mine"]);
     for isolation in ["shared", "none"] {
@@ -176,6 +168,26 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
         let settings = Settings::new(&config(&(accounts(account) + DOCKER), HostOs::Linux), &host()).unwrap();
         assert_eq!(settings.accounts[0].isolation, IsolationMode::Strict);
     }
+}
+
+/// `GitHubScaleSetForgeTests` on `scaleSetPlan`.
+#[test]
+fn each_place_where_jobs_run_has_a_scale_set() {
+    let set = ScaleSet {
+        name: "ci".to_owned(),
+        runner_group: None,
+    };
+    let sets = |more: &str| {
+        let sets = settings(&format!("{DOCKER}labels: [mine]\n{more}")).scale_sets(&set);
+        let sets = sets.into_iter();
+        sets.map(|set| (set.name, set.runtime, set.labels.join(" ")))
+            .collect::<Vec<_>>()
+    };
+    let docker = |name: &str| (name.to_owned(), RuntimeId::Docker, "mine kinhin-docker x64".to_owned());
+    assert_eq!(sets(""), [docker("ci")]);
+    let to_host = "runtimes: {routes: [{pattern: acme/api, runtime: host, consent: true}]}";
+    let on_host = ("ci-host".to_owned(), RuntimeId::Host, "mine kinhin-host".to_owned());
+    assert_eq!(sets(to_host), [docker("ci-docker"), on_host]);
 }
 
 /// `RuntimeRoutingTests` on `labelsFor`.

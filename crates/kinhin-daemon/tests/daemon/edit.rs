@@ -472,9 +472,11 @@ async fn the_first_edit_makes_the_file() {
 
     // The same request again comes too late, and so does an edit of a file that is gone.
     let again = edit_at(&daemon, "none", vec![account("gitea")]).await.unwrap();
+    // The template of a Mac has an example of a webhook, whose address looks like a secret.
+    let shown = text.replace("hooks.slack.com/services/XXX", "hooks.slack.com/services/[REDACTED]");
     assert_eq!(
         (again.outcome, again.config.text),
-        (ConfigEditReplyOutcome::Conflict, text)
+        (ConfigEditReplyOutcome::Conflict, shown)
     );
     fs::remove_file(world.file("config.yaml")).unwrap();
     let gone = edit_at(&daemon, &reply.config.revision, vec![account("b")]).await;

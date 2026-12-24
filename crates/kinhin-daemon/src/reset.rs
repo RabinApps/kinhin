@@ -13,7 +13,7 @@ use kinhin_core::os::{FileKind, Os};
 use kinhin_core::paths::{Platform, prepare_support_directories};
 use kinhin_core::{credentials, executable};
 use kinhin_domain::{CategorizedError, ErrorCategory};
-use kinhin_schema::rpc::RpcMethod;
+use kinhin_schema::rpc::{HostInfoReply, RpcMethod, VmPhase};
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
 
@@ -90,6 +90,9 @@ impl Reset {
         let paths = &self.workshop.paths;
         let mut plan = ResetPlan::new(scope, self.platform, paths.support().to_owned());
         plan.is_daemon_alive = self.daemon.is_alive().await;
+        if plan.is_daemon_alive {
+            plan.running_jobs = self.running_jobs().await;
+        }
         if scope.includes_daemon() {
             plan.service = self.service.as_ref().map(InstalledDaemon::name);
             let is_service = self.service.as_ref().is_some_and(InstalledDaemon::is_installed);
@@ -120,8 +123,9 @@ impl Reset {
             left_behind: plan.problems.clone(),
             ..ResetReport::default()
         };
-        // First the fleet, so that its instances go and nobody writes any state.
-        if plan.scope.includes_daemon() && plan.is_daemon_alive {
+        // First the fleet, so that its instances go and nobody writes any state. Swift lets it go on when only the config
+        // goes, with tokens that the user has removed and with a state that is deleted under it.
+        if plan.is_daemon_alive {
             self.stop_fleet(&mut report).await;
         }
         if plan.scope.includes_daemon()
@@ -130,10 +134,20 @@ impl Reset {
             service.uninstall(&CancellationToken::new()).await?;
             report.completed.push(format!("removed the daemon {}", service.name()));
         }
+        let (workshop, files) = (self.workshop.clone(), plan.config_files.clone());
+        let kept = spawn_blocking(move || delete(&workshop, &files)).await;
+        // The files go in two steps, and one line says whether both worked.
+        let is_config_gone = kept.as_ref().is_ok_and(Vec::is_empty);
+        report.left_behind.extend(kept.as_ref().err().map(ToString::to_string));
+        report.left_behind.extend(kept.into_iter().flatten());
+        // Before the state goes: the daemon has some of it open until then.
+        if plan.scope.includes_config() && plan.is_daemon_alive {
+            self.forget_setup(&mut report).await;
+        }
         let workshop = self.workshop.clone();
         let wipe = spawn_blocking(move || {
             if plan.scope.includes_config() {
-                wipe(&workshop, &plan, &mut report);
+                wipe(&workshop, &plan, is_config_gone, &mut report);
             }
             let (scope, count) = (plan.scope.as_str(), report.left_behind.len());
             let text = format!("kinhin was reset (scope: {scope}), and {count} item(s) were left behind");
@@ -141,6 +155,28 @@ impl Reset {
             report
         });
         wipe.await.map_err(ResetError::Broken)
+    }
+
+    /// How many jobs the fleet runs now. None when the daemon does not say.
+    async fn running_jobs(&self) -> usize {
+        let status = self.daemon.status(false).await;
+        let records = status.map(|status| status.records).unwrap_or_default();
+        records.iter().filter(|record| record.phase == VmPhase::Busy).count()
+    }
+
+    /// Has a daemon that stays look for the config, which is gone, so that it waits for a new one.
+    async fn forget_setup(&self, report: &mut ResetReport) {
+        // It refuses, because there is no config. What counts is what it says then.
+        let reloaded = self.daemon.command(RpcMethod::ReloadConfig, None).await;
+        let is_gone = matches!(reloaded, Err(Error::ConnectionFailed { .. }));
+        let answer = self.daemon.command(RpcMethod::HostInfo, None).await;
+        let payload = answer.ok().and_then(|answer| answer.payload);
+        let host = payload.and_then(|payload| serde_json::from_slice::<HostInfoReply>(payload.document()).ok());
+        // Swift's has no answer to that and keeps what it has.
+        if !is_gone && host.is_none_or(|host| host.setup_complete) {
+            let text = "the daemon still has the old config and tokens in memory; `kinhin daemon restart` ends that";
+            report.left_behind.push(text.to_owned());
+        }
     }
 
     async fn stop_fleet(&self, report: &mut ResetReport) {
@@ -230,21 +266,27 @@ fn size(os: &dyn Os, folder: &Path) -> Option<u64> {
     (bytes > 0).then_some(bytes)
 }
 
-/// Removes the files, and the tokens after them.
-fn wipe(workshop: &Workshop, plan: &ResetPlan, report: &mut ResetReport) {
+/// Deletes `files`. Returns a line for each one that stays.
+fn delete(workshop: &Workshop, files: &[PathBuf]) -> Vec<String> {
+    let kept = files.iter().filter_map(|path| {
+        let error = remove(&*workshop.os, path).err()?;
+        let name = path.file_name().unwrap_or_default().display();
+        Some(format!("could not delete {name}: {error}"))
+    });
+    kept.collect()
+}
+
+/// Removes the files beside the config, and the tokens after them.
+fn wipe(workshop: &Workshop, plan: &ResetPlan, is_config_gone: bool, report: &mut ResetReport) {
     let (os, paths) = (&*workshop.os, &workshop.paths);
     let before = report.left_behind.len();
-    let mut delete = |path: &Path| {
-        if let Err(error) = remove(os, path) {
-            let name = path.file_name().unwrap_or_default().display();
-            report.left_behind.push(format!("could not delete {name}: {error}"));
-        }
-    };
-    plan.config_files.iter().for_each(|file| delete(file));
     let support = paths.support();
     let done = if plan.scope == ResetScope::All {
         match os.read_dir(support) {
-            Ok(names) => names.iter().for_each(|name| delete(&support.join(name))),
+            Ok(names) => {
+                let files: Vec<_> = names.iter().map(|name| support.join(name)).collect();
+                report.left_behind.extend(delete(workshop, &files));
+            }
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => report.left_behind.push(format!(
                 "could not list {} ({error}); nothing in it was removed",
@@ -253,11 +295,11 @@ fn wipe(workshop: &Workshop, plan: &ResetPlan, report: &mut ResetReport) {
         }
         format!("emptied {}", support.display())
     } else {
-        delete(&paths.logs());
-        delete(&paths.state());
+        let kept = delete(workshop, &[paths.logs(), paths.state()]);
+        report.left_behind.extend(kept);
         "removed config, logs and state".to_owned()
     };
-    if report.left_behind.len() == before {
+    if is_config_gone && report.left_behind.len() == before {
         report.completed.push(done);
     }
     // Without its folder there is nothing to prepare, and doing it could bring back that of an older version.

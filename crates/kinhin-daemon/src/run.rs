@@ -14,23 +14,27 @@ use kinhin_core::log::{Log, LogWriter};
 use kinhin_core::os::Os;
 use kinhin_core::paths::{Migration, Paths, prepare_support_directories};
 use tokio::task::{JoinHandle, spawn_blocking};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
 use crate::alerting::tell_webhooks;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::service::Service;
+use crate::tasks::Tasks;
 use crate::{Client, DaemonLock, Error, Limits, Listen, Server, Stopped, Workshop, bind, lock_path, socket_path};
 
 pub use terminal::{Terminal, TerminalError};
 
 /// How long the calls that run may take to finish once the daemon has to end.
 const CALLS_END: Duration = Duration::from_secs(10);
-/// How long the engine may take after them to let go of the instances: it finishes the teardowns that are under way. Both
+/// How long the engine may take after them to let go of the instances: it finishes the teardowns that are under way. The
+/// tasks have as long to end, from the moment that the calls do. Both
 /// together stay below the 20 seconds after which launchd kills a service. Whatever is cut off is in `fleet.json`, and the
 /// next daemon goes on with it.
 const DETACH: Duration = Duration::from_secs(8);
+/// How long the last telemetry always has. What a collector does not take in time is lost.
+const LAST_WORDS: Duration = Duration::from_secs(1);
 
 /// Where the daemon's clients come in.
 #[async_trait]
@@ -175,9 +179,13 @@ async fn serve(
         .ok()
         .and_then(|now| Handoff::take(&*workshop.os, workshop.paths.support(), now, &log));
     let socket = socket_path(&workshop.paths);
-    let service = Arc::new(Service::new(workshop.clone(), handoff, version.clone()));
+    // Whatever ends the daemon ends them, also when it cannot be reached.
+    let end_tasks = stop.child_token();
+    let (tasks, tasks_end) = Tasks::start(&workshop, end_tasks.clone());
+    let service = Arc::new(Service::new(workshop.clone(), tasks.clone(), handoff, version.clone()));
     let look = Arc::clone(&service);
     let mut telling = tell_webhooks(&workshop, move || look.situation()).await;
+    let mut telling_of_tasks = tell_webhooks(&workshop, move || tasks.situation()).await;
     // The start can take long, with forges that do not answer. The end of the daemon does not wait for it: letting go of
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;
@@ -197,12 +205,25 @@ async fn serve(
         }
     };
     telling.shutdown().await;
-    if timeout(DETACH, service.detach()).await.is_err() {
+    telling_of_tasks.shutdown().await;
+    end_tasks.cancel();
+    let end = Instant::now() + DETACH;
+    let (detached, tasks_ended) = tokio::join!(timeout(DETACH, service.detach()), timeout(DETACH, tasks_end));
+    if detached.is_err() {
         log.warn(
             "daemon",
             "the engine did not let go of the instances in time; the next daemon goes on with them",
         );
     }
+    if tasks_ended.is_err() {
+        log.warn(
+            "daemon",
+            "a task did not end in time; the next daemon clears up after it",
+        );
+    }
+    // Last, because what ends is measured too.
+    let left = end.saturating_duration_since(Instant::now());
+    service.end_telemetry(left.max(LAST_WORDS)).await;
     // The server has logged what did not finish.
     served.map(|_: Stopped| ())
 }

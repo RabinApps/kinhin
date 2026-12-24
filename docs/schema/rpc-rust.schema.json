@@ -1176,6 +1176,418 @@
         "installed",
         "unsupported"
       ]
+    },
+    "ConfiguredTask": {
+      "type": "object",
+      "properties": {
+        "allowRead": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "concurrency": {
+          "type": "string"
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "image": {
+          "type": "string"
+        },
+        "inspectTLS": {
+          "type": "boolean"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "masked": {
+          "type": "boolean"
+        },
+        "missed": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "network": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notify": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "retries": {
+          "type": "integer"
+        },
+        "run": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "schedule": {
+          "$ref": "#/$defs/ConfiguredTaskSchedule"
+        },
+        "secrets": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConfiguredTaskSecret"
+          }
+        },
+        "timeoutSeconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "allowRead",
+        "artifacts",
+        "concurrency",
+        "env",
+        "inspectTLS",
+        "isolation",
+        "masked",
+        "missed",
+        "name",
+        "network",
+        "notify",
+        "profile",
+        "retries",
+        "run",
+        "secrets",
+        "timeoutSeconds"
+      ]
+    },
+    "ConfiguredTaskSchedule": {
+      "type": "object",
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "everySeconds": {
+          "type": "integer"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      }
+    },
+    "ConfiguredTaskSecret": {
+      "type": "object",
+      "properties": {
+        "env": {
+          "type": "boolean"
+        },
+        "item": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "env",
+        "item"
+      ]
+    },
+    "TaskDetailReply": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskRunRecord"
+          }
+        },
+        "secretsProblem": {
+          "type": "string"
+        },
+        "storedSecrets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/TaskListReplyTask"
+        }
+      },
+      "required": [
+        "runs",
+        "storedSecrets",
+        "summary"
+      ]
+    },
+    "TaskEnabledRequest": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "name"
+      ]
+    },
+    "TaskListReply": {
+      "type": "object",
+      "properties": {
+        "failed": {
+          "type": "integer"
+        },
+        "localTimeZone": {
+          "type": "string"
+        },
+        "missed": {
+          "type": "integer"
+        },
+        "missedRun": {
+          "$ref": "#/$defs/TaskRunRecord"
+        },
+        "succeeded": {
+          "type": "integer"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskListReplyTask"
+          }
+        },
+        "timeZones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "failed",
+        "localTimeZone",
+        "missed",
+        "succeeded",
+        "tasks",
+        "timeZones"
+      ]
+    },
+    "TaskListReplyTask": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "lastRun": {
+          "$ref": "#/$defs/TaskRunRecord"
+        },
+        "nextRun": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "place": {
+          "$ref": "#/$defs/TaskListReplyTaskPlace"
+        },
+        "placeProblem": {
+          "type": "string"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "task": {
+          "$ref": "#/$defs/ConfiguredTask"
+        }
+      },
+      "required": [
+        "enabled",
+        "place",
+        "running",
+        "task"
+      ]
+    },
+    "TaskListReplyTaskPlace": {
+      "enum": [
+        "virtualMachine",
+        "docker",
+        "sandboxUser",
+        "sandboxYou",
+        "unisolated",
+        "unavailable"
+      ],
+      "type": "string"
+    },
+    "TaskLogReply": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "lines",
+        "truncated"
+      ]
+    },
+    "TaskNameRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "TaskRunIDRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "TaskRunRecord": {
+      "type": "object",
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskRunRecordArtifact"
+          }
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "endedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "exitCode": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/TaskRunRecordReason"
+        },
+        "startedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "status": {
+          "$ref": "#/$defs/TaskRunRecordStatus"
+        },
+        "task": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/TaskRunRecordTrigger"
+        }
+      },
+      "required": [
+        "artifacts",
+        "attempts",
+        "id",
+        "startedAt",
+        "status",
+        "task",
+        "trigger"
+      ]
+    },
+    "TaskRunRecordArtifact": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "TaskRunRecordReason": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/TaskRunRecordReasonKind"
+        },
+        "limitSeconds": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "since": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "TaskRunRecordReasonKind": {
+      "enum": [
+        "exited",
+        "timedOut",
+        "cancelled",
+        "interrupted",
+        "overlapped",
+        "queueFull",
+        "missed",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "TaskRunRecordStatus": {
+      "enum": [
+        "running",
+        "succeeded",
+        "failed",
+        "timedOut",
+        "cancelled",
+        "skipped",
+        "missed"
+      ],
+      "type": "string"
+    },
+    "TaskRunRecordTrigger": {
+      "enum": [
+        "schedule",
+        "manual",
+        "catch-up",
+        "check"
+      ],
+      "type": "string"
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -1258,6 +1670,32 @@
     "setup_status": {
       "gated": false,
       "response": "SetupStatusReply"
+    },
+    "task_cancel": {
+      "gated": false,
+      "request": "TaskRunIDRequest"
+    },
+    "task_detail": {
+      "gated": false,
+      "request": "TaskNameRequest",
+      "response": "TaskDetailReply"
+    },
+    "task_list": {
+      "gated": false,
+      "response": "TaskListReply"
+    },
+    "task_log": {
+      "gated": false,
+      "request": "TaskRunIDRequest",
+      "response": "TaskLogReply"
+    },
+    "task_run": {
+      "gated": false,
+      "request": "TaskNameRequest"
+    },
+    "task_set_enabled": {
+      "gated": true,
+      "request": "TaskEnabledRequest"
     }
   },
   "x-protocol": 1

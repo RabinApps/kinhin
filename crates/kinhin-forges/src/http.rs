@@ -32,6 +32,9 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long one request may take in all.
 const TOTAL_TIMEOUT: Duration = Duration::from_mins(1);
 
+/// The same for a request that the server holds open until it has news, as long as GitHub's own client waits.
+const PATIENT_TIMEOUT: Duration = Duration::from_mins(2);
+
 /// What the forge clients need from the process they run in.
 #[derive(Clone)]
 pub struct Services {
@@ -62,6 +65,8 @@ pub struct ForgeHttp {
     client: Client,
     /// The same, for a caller that looks at redirects itself.
     unredirected: Client,
+    /// The same, for a server that takes its time.
+    patient: Client,
     services: Services,
 }
 
@@ -71,21 +76,29 @@ impl ForgeHttp {
     /// # Errors
     /// [`Error::Setup`] when the system's certificates or proxy settings cannot be read.
     pub fn new(services: Services) -> Result<Self, Error> {
-        let client = |redirects| {
+        let client = |redirects, idle, total| {
             Client::builder()
                 .user_agent("Kinhin/1.0")
-                .read_timeout(IDLE_TIMEOUT)
-                .timeout(TOTAL_TIMEOUT)
+                // Another crate turns HTTP/2 on, for telemetry.
+                .http1_only()
+                .read_timeout(idle)
+                .timeout(total)
                 .referer(false)
                 .redirect(redirects)
                 .build()
         };
-        client(redirect::policy(services.log.clone()))
-            .and_then(|followed| client(Policy::none()).map(|unredirected| (followed, unredirected)))
+        let followed = || redirect::policy(services.log.clone());
+        let usual = client(followed(), IDLE_TIMEOUT, TOTAL_TIMEOUT);
+        let unredirected = client(Policy::none(), IDLE_TIMEOUT, TOTAL_TIMEOUT);
+        let patient = client(followed(), PATIENT_TIMEOUT, PATIENT_TIMEOUT);
+        usual
+            .and_then(|usual| unredirected.map(|unredirected| (usual, unredirected)))
+            .and_then(|(usual, unredirected)| patient.map(|patient| (usual, unredirected, patient)))
             .map_err(Error::Setup)
-            .map(|(client, unredirected)| Self {
+            .map(|(client, unredirected, patient)| Self {
                 client,
                 unredirected,
+                patient,
                 services,
             })
     }

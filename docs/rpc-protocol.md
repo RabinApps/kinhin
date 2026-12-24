@@ -136,7 +136,7 @@ gives each method's request and response type. Types marked * are defined in the
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear` and `eta_rebuild` change something and take the gate; the others do not.
+`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild` and `task_set_enabled` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
@@ -155,6 +155,17 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `eta_clear` | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
 | `eta_rebuild` | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
 
+| `task_list` | none | `TaskListReply` | The tasks of the config in its order, each with its settings, where it runs here, its next and last run. Also how the runs of the last 24 hours went, and the time zones a schedule can use |
+| `task_detail` | `{"name"}` | `TaskDetailReply`: `{"summary", "runs", "storedSecrets", "secretsProblem"?}` | One task with its last 50 runs, the newest first, and which of its Keychain items have a value |
+| `task_log` | `{"id"}` | `TaskLogReply`: `{"lines", "truncated"}` | The newest 500 lines of a run, also while it goes on. Empty for a run that printed nothing |
+| `task_run` | `{"name"}` | none | Runs a task now, or lines it up. Answers once that is decided. A task that is running and has `concurrency: forbid` is an error |
+| `task_cancel` | `{"id"}` | none | Stops a run of this daemon and does not wait for its end. Any other id is an error |
+| `task_set_enabled` | `{"name", "enabled"}` | none | Lets the schedule start a task, or not |
+
+- **Tasks:** they need no engine, only a config that loads. While it does not load, the tasks of the last good one go on. A change of `tasks:` counts within seconds, without
+  `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
+  `place` says where the task really runs on this machine. `unavailable` comes with a `placeProblem`.
+  `reason.message` is for the user, and `reason.kind` with its numbers for a client that has words of its own.
 - **`eta_*`:** the names and types are those of the Swift engine, which has them in an open pull request. An `eta.sqlite` that cannot be used is an error of `eta_clear` and
   `eta_rebuild`; `eta_status` then has no samples.
 - **`estimatedDurationSeconds`:** with `eta:` on, the jobs and steps of `pipeline_detail` that are not over also say how long they typically take.

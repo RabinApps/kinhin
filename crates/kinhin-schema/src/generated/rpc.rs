@@ -739,6 +739,78 @@ pub struct ConfigValidationAccount {
     pub scope: String,
 }
 
+/// `ConfiguredTask`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfiguredTask {
+    /// `allowRead`.
+    #[serde(rename = "allowRead")]
+    pub allow_read: Vec<String>,
+    /// `artifacts`.
+    pub artifacts: Vec<String>,
+    /// `concurrency`.
+    pub concurrency: String,
+    /// `env`.
+    pub env: BTreeMap<String, String>,
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `inspectTLS`.
+    #[serde(rename = "inspectTLS")]
+    pub inspect_tls: bool,
+    /// `isolation`.
+    pub isolation: String,
+    /// `masked`.
+    pub masked: bool,
+    /// `missed`.
+    pub missed: String,
+    /// `name`.
+    pub name: String,
+    /// `network`.
+    pub network: Vec<String>,
+    /// `notify`.
+    pub notify: bool,
+    /// `profile`.
+    pub profile: String,
+    /// `retries`.
+    pub retries: i64,
+    /// `run`.
+    pub run: String,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// `schedule`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<ConfiguredTaskSchedule>,
+    /// `secrets`.
+    pub secrets: BTreeMap<String, ConfiguredTaskSecret>,
+    /// `timeoutSeconds`.
+    #[serde(rename = "timeoutSeconds")]
+    pub timeout_seconds: i64,
+}
+
+/// `ConfiguredTaskSchedule`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfiguredTaskSchedule {
+    /// `cron`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cron: Option<String>,
+    /// `everySeconds`.
+    #[serde(rename = "everySeconds", skip_serializing_if = "Option::is_none")]
+    pub every_seconds: Option<i64>,
+    /// `timeZone`.
+    #[serde(rename = "timeZone", skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
+}
+
+/// `ConfiguredTaskSecret`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfiguredTaskSecret {
+    /// `env`.
+    pub env: bool,
+    /// `item`.
+    pub item: String,
+}
+
 /// `CredentialDeleteRequest`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CredentialDeleteRequest {
@@ -2372,6 +2444,18 @@ pub enum RpcMethod {
     RuntimesStatus,
     /// `setup_status`.
     SetupStatus,
+    /// `task_cancel`.
+    TaskCancel,
+    /// `task_detail`.
+    TaskDetail,
+    /// `task_list`.
+    TaskList,
+    /// `task_log`.
+    TaskLog,
+    /// `task_run`.
+    TaskRun,
+    /// `task_set_enabled`.
+    TaskSetEnabled,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -2422,6 +2506,12 @@ impl RpcMethod {
         Self::HostInfo,
         Self::RuntimesStatus,
         Self::SetupStatus,
+        Self::TaskCancel,
+        Self::TaskDetail,
+        Self::TaskList,
+        Self::TaskLog,
+        Self::TaskRun,
+        Self::TaskSetEnabled,
     ];
 
     /// The value as it is written.
@@ -2471,6 +2561,12 @@ impl RpcMethod {
             Self::HostInfo => "host_info",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
+            Self::TaskCancel => "task_cancel",
+            Self::TaskDetail => "task_detail",
+            Self::TaskList => "task_list",
+            Self::TaskLog => "task_log",
+            Self::TaskRun => "task_run",
+            Self::TaskSetEnabled => "task_set_enabled",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2522,6 +2618,12 @@ impl From<String> for RpcMethod {
             "host_info" => Self::HostInfo,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
+            "task_cancel" => Self::TaskCancel,
+            "task_detail" => Self::TaskDetail,
+            "task_list" => Self::TaskList,
+            "task_log" => Self::TaskLog,
+            "task_run" => Self::TaskRun,
+            "task_set_enabled" => Self::TaskSetEnabled,
             _ => Self::Unknown(raw),
         }
     }
@@ -3092,6 +3194,421 @@ pub struct StoredCredential {
     pub webhook: Option<String>,
 }
 
+/// `TaskDetailReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskDetailReply {
+    /// `runs`.
+    pub runs: Vec<TaskRunRecord>,
+    /// `secretsProblem`.
+    #[serde(rename = "secretsProblem", skip_serializing_if = "Option::is_none")]
+    pub secrets_problem: Option<String>,
+    /// `storedSecrets`.
+    #[serde(rename = "storedSecrets")]
+    pub stored_secrets: Vec<String>,
+    /// `summary`.
+    pub summary: TaskListReplyTask,
+}
+
+/// `TaskEnabledRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskEnabledRequest {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `name`.
+    pub name: String,
+}
+
+/// `TaskListReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskListReply {
+    /// `failed`.
+    pub failed: i64,
+    /// `localTimeZone`.
+    #[serde(rename = "localTimeZone")]
+    pub local_time_zone: String,
+    /// `missed`.
+    pub missed: i64,
+    /// `missedRun`.
+    #[serde(rename = "missedRun", skip_serializing_if = "Option::is_none")]
+    pub missed_run: Option<TaskRunRecord>,
+    /// `succeeded`.
+    pub succeeded: i64,
+    /// `tasks`.
+    pub tasks: Vec<TaskListReplyTask>,
+    /// `timeZones`.
+    #[serde(rename = "timeZones")]
+    pub time_zones: Vec<String>,
+}
+
+/// `TaskListReplyTask`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskListReplyTask {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `lastRun`.
+    #[serde(rename = "lastRun", skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<TaskRunRecord>,
+    /// `nextRun`.
+    #[serde(rename = "nextRun", skip_serializing_if = "Option::is_none")]
+    pub next_run: Option<Iso8601Date>,
+    /// `place`.
+    pub place: TaskListReplyTaskPlace,
+    /// `placeProblem`.
+    #[serde(rename = "placeProblem", skip_serializing_if = "Option::is_none")]
+    pub place_problem: Option<String>,
+    /// `running`.
+    pub running: i64,
+    /// `task`.
+    pub task: ConfiguredTask,
+}
+
+/// `TaskListReplyTaskPlace`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskListReplyTaskPlace {
+    /// `virtualMachine`.
+    VirtualMachine,
+    /// `docker`.
+    Docker,
+    /// `sandboxUser`.
+    SandboxUser,
+    /// `sandboxYou`.
+    SandboxYou,
+    /// `unisolated`.
+    Unisolated,
+    /// `unavailable`.
+    Unavailable,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskListReplyTaskPlace {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::VirtualMachine,
+        Self::Docker,
+        Self::SandboxUser,
+        Self::SandboxYou,
+        Self::Unisolated,
+        Self::Unavailable,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::VirtualMachine => "virtualMachine",
+            Self::Docker => "docker",
+            Self::SandboxUser => "sandboxUser",
+            Self::SandboxYou => "sandboxYou",
+            Self::Unisolated => "unisolated",
+            Self::Unavailable => "unavailable",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskListReplyTaskPlace {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "virtualMachine" => Self::VirtualMachine,
+            "docker" => Self::Docker,
+            "sandboxUser" => Self::SandboxUser,
+            "sandboxYou" => Self::SandboxYou,
+            "unisolated" => Self::Unisolated,
+            "unavailable" => Self::Unavailable,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskListReplyTaskPlace> for String {
+    fn from(value: TaskListReplyTaskPlace) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `TaskLogReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskLogReply {
+    /// `lines`.
+    pub lines: Vec<String>,
+    /// `truncated`.
+    pub truncated: bool,
+}
+
+/// `TaskNameRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskNameRequest {
+    /// `name`.
+    pub name: String,
+}
+
+/// `TaskRunIDRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskRunIdRequest {
+    /// `id`.
+    pub id: String,
+}
+
+/// `TaskRunRecord`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskRunRecord {
+    /// `artifacts`.
+    pub artifacts: Vec<TaskRunRecordArtifact>,
+    /// `attempts`.
+    pub attempts: i64,
+    /// `endedAt`.
+    #[serde(rename = "endedAt", skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<Iso8601Date>,
+    /// `exitCode`.
+    #[serde(rename = "exitCode", skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i64>,
+    /// `id`.
+    pub id: String,
+    /// `reason`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<TaskRunRecordReason>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt")]
+    pub started_at: Iso8601Date,
+    /// `status`.
+    pub status: TaskRunRecordStatus,
+    /// `task`.
+    pub task: String,
+    /// `trigger`.
+    pub trigger: TaskRunRecordTrigger,
+}
+
+/// `TaskRunRecordArtifact`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskRunRecordArtifact {
+    /// `bytes`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<i64>,
+    /// `path`.
+    pub path: String,
+}
+
+/// `TaskRunRecordReason`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskRunRecordReason {
+    /// `code`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<i64>,
+    /// `count`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<i64>,
+    /// `kind`.
+    pub kind: TaskRunRecordReasonKind,
+    /// `limitSeconds`.
+    #[serde(rename = "limitSeconds", skip_serializing_if = "Option::is_none")]
+    pub limit_seconds: Option<i64>,
+    /// `message`.
+    pub message: String,
+    /// `since`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<Iso8601Date>,
+}
+
+/// `TaskRunRecordReasonKind`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskRunRecordReasonKind {
+    /// `exited`.
+    Exited,
+    /// `timedOut`.
+    TimedOut,
+    /// `cancelled`.
+    Cancelled,
+    /// `interrupted`.
+    Interrupted,
+    /// `overlapped`.
+    Overlapped,
+    /// `queueFull`.
+    QueueFull,
+    /// `missed`.
+    Missed,
+    /// `failed`.
+    Failed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskRunRecordReasonKind {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Exited,
+        Self::TimedOut,
+        Self::Cancelled,
+        Self::Interrupted,
+        Self::Overlapped,
+        Self::QueueFull,
+        Self::Missed,
+        Self::Failed,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Exited => "exited",
+            Self::TimedOut => "timedOut",
+            Self::Cancelled => "cancelled",
+            Self::Interrupted => "interrupted",
+            Self::Overlapped => "overlapped",
+            Self::QueueFull => "queueFull",
+            Self::Missed => "missed",
+            Self::Failed => "failed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskRunRecordReasonKind {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "exited" => Self::Exited,
+            "timedOut" => Self::TimedOut,
+            "cancelled" => Self::Cancelled,
+            "interrupted" => Self::Interrupted,
+            "overlapped" => Self::Overlapped,
+            "queueFull" => Self::QueueFull,
+            "missed" => Self::Missed,
+            "failed" => Self::Failed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskRunRecordReasonKind> for String {
+    fn from(value: TaskRunRecordReasonKind) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `TaskRunRecordStatus`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskRunRecordStatus {
+    /// `running`.
+    Running,
+    /// `succeeded`.
+    Succeeded,
+    /// `failed`.
+    Failed,
+    /// `timedOut`.
+    TimedOut,
+    /// `cancelled`.
+    Cancelled,
+    /// `skipped`.
+    Skipped,
+    /// `missed`.
+    Missed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskRunRecordStatus {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Running,
+        Self::Succeeded,
+        Self::Failed,
+        Self::TimedOut,
+        Self::Cancelled,
+        Self::Skipped,
+        Self::Missed,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Running => "running",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::TimedOut => "timedOut",
+            Self::Cancelled => "cancelled",
+            Self::Skipped => "skipped",
+            Self::Missed => "missed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskRunRecordStatus {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "running" => Self::Running,
+            "succeeded" => Self::Succeeded,
+            "failed" => Self::Failed,
+            "timedOut" => Self::TimedOut,
+            "cancelled" => Self::Cancelled,
+            "skipped" => Self::Skipped,
+            "missed" => Self::Missed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskRunRecordStatus> for String {
+    fn from(value: TaskRunRecordStatus) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `TaskRunRecordTrigger`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskRunRecordTrigger {
+    /// `schedule`.
+    Schedule,
+    /// `manual`.
+    Manual,
+    /// `catch-up`.
+    CatchUp,
+    /// `check`.
+    Check,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskRunRecordTrigger {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Schedule, Self::Manual, Self::CatchUp, Self::Check];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Schedule => "schedule",
+            Self::Manual => "manual",
+            Self::CatchUp => "catch-up",
+            Self::Check => "check",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskRunRecordTrigger {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "schedule" => Self::Schedule,
+            "manual" => Self::Manual,
+            "catch-up" => Self::CatchUp,
+            "check" => Self::Check,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskRunRecordTrigger> for String {
+    fn from(value: TaskRunRecordTrigger) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `TelemetryStatus`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TelemetryStatus {
@@ -3580,6 +4097,42 @@ pub const METHODS: &[MethodSpec] = &[
         method: RpcMethod::Stop,
         gated: true,
         request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TaskCancel,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskRunIDRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TaskDetail,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskNameRequest")),
+        response: Some(PayloadSpec::required("TaskDetailReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::TaskList,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("TaskListReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::TaskLog,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskRunIDRequest")),
+        response: Some(PayloadSpec::required("TaskLogReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::TaskRun,
+        gated: false,
+        request: Some(PayloadSpec::required("TaskNameRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TaskSetEnabled,
+        gated: true,
+        request: Some(PayloadSpec::required("TaskEnabledRequest")),
         response: None,
     },
     MethodSpec {

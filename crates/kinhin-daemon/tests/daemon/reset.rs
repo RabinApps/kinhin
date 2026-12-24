@@ -11,11 +11,12 @@ use kinhin_daemon::{
     Client, Connect, Doorway, Error, InstalledDaemon, Reset, ResetError, ResetReport, ResetScope, ServiceHost, Stream,
 };
 use kinhin_domain::{CategorizedError, ErrorCategory};
+use kinhin_schema::rpc::{FleetStatus, HostInfoReply, RpcMethod, SetupProblem, VmPhase};
 use kinhin_testkit::command::FakeRunner;
-use kinhin_testkit::os::Call;
+use kinhin_testkit::os::{Call, FaultyOs};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex, split};
 
-use crate::world::{CONFIG, Door, World};
+use crate::world::{CONFIG, Door, World, ask};
 
 /// Where the unit is, below the folder of the configs.
 const UNIT: &str = "systemd/user/kinhin.service";
@@ -143,7 +144,7 @@ async fn everything_is_everything_in_the_folder_and_nothing_outside() {
   this cannot be undone"
     );
     assert_eq!(plan.describe(), expected);
-    assert_eq!(plan.note(), None);
+    assert_eq!(plan.notes(), [""; 0]);
     let report = reset.execute(plan).await.unwrap();
     let expected = [
         "removed the daemon service (kinhin.service)".to_owned(),
@@ -226,13 +227,13 @@ async fn a_mac_can_have_more_than_this_version_removes() {
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
-    assert!(plan.note().unwrap().contains("the tart path came from the defaults"));
+    assert!(plan.notes()[0].contains("the tart path came from the defaults"));
     let report = reset.execute(plan).await.unwrap();
     assert_eq!(report.left_behind.len(), 2, "{report:?}");
 
     // A config that is not there is nothing to worry about.
     let plan = reset.plan(ResetScope::All).await.unwrap();
-    assert_eq!(plan.note(), None);
+    assert_eq!(plan.notes(), [""; 0]);
 }
 
 fn make_executable(file: &Path) {
@@ -355,7 +356,7 @@ async fn the_daemon_scope_stops_the_fleet_and_keeps_the_files() {
     let unit = install(&world);
     let plan = reset.plan(ResetScope::Daemon).await.unwrap();
     let expected = "kinhin reset — Daemon
-  stop the fleet (the running daemon)
+  stop the fleet (the running daemon): a job that runs by then ends with it
   remove the daemon service (kinhin.service)
   this cannot be undone";
     assert_eq!(plan.describe(), expected);
@@ -367,13 +368,71 @@ async fn the_daemon_scope_stops_the_fleet_and_keeps_the_files() {
     );
     assert!(!daemon.status().await.running && !unit.exists());
     assert!(world.file("config.yaml").exists());
+    daemon.end().await.unwrap();
+}
 
+/// Swift's daemon goes on with tokens and a config that the user has removed. This one waits for new ones, and a job never
+/// ends without a word in the plan.
+#[tokio::test]
+async fn a_daemon_without_a_config_waits_for_a_new_setup() {
+    let world = used();
+    world.wait_for_jobs(1);
+    let daemon = world.start().await;
+    let is_one = |status: &FleetStatus| status.records.len() == 1;
+    let id = daemon.until_status("an instance", is_one).await.records[0].id.clone();
+    let reset = fresh(&world, Platform::Linux);
     let plan = reset.plan(ResetScope::Config).await.unwrap();
-    assert!(
-        plan.describe().contains("\n  note: the running daemon keeps serving"),
-        "{}",
-        plan.describe()
+    assert_eq!(plan.notes(), [""; 0]);
+    let text = plan.describe();
+    for line in [
+        "\n  stop the fleet (the running daemon): a job that runs by then ends with it\n",
+        "\n  note: the daemon goes on without a fleet and waits for a new setup\n",
+    ] {
+        assert!(text.contains(line), "{text}");
+    }
+    world.outside.forge.register(&*id, true);
+    let is_busy = |status: &FleetStatus| status.records.iter().any(|record| record.phase == VmPhase::Busy);
+    daemon.until_status("a job", is_busy).await;
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    assert!(plan.describe().contains("): 1 running job(s) end with it\n"));
+    assert_eq!(plan.notes(), ["1 running job(s) end with the fleet"]);
+
+    let report = reset.execute(plan).await.unwrap();
+    assert_eq!(report.left_behind, [""; 0]);
+    let host: HostInfoReply = ask(&daemon.client, RpcMethod::HostInfo).await;
+    assert_eq!(
+        (host.setup_complete, host.setup_problem),
+        (false, Some(SetupProblem::ConfigMissing))
     );
+    assert!(daemon.status().await.records.is_empty());
+    // Which the next config is.
+    world.configure(CONFIG);
+    daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap();
+    let host: HostInfoReply = ask(&daemon.client, RpcMethod::HostInfo).await;
+    assert!(host.setup_complete);
+    daemon.end().await.unwrap();
+}
+
+/// As Swift's does, which knows no `host_info` either.
+#[tokio::test]
+async fn a_daemon_that_keeps_its_config_is_said() {
+    let world = used();
+    let daemon = world.start().await;
+    let mut reset = fresh(&world, Platform::Linux);
+    // Of its own, because the daemon removes files too.
+    let os = Arc::new(FaultyOs::new());
+    reset.workshop.os = os.clone();
+    let plan = reset.plan(ResetScope::Config).await.unwrap();
+    // The config stays, so the daemon goes on with it.
+    os.fail(Call::RemoveFile, 1, io::ErrorKind::PermissionDenied);
+    let report = reset.execute(plan).await.unwrap();
+    let left = &report.left_behind;
+    assert!(left[0].starts_with("could not delete config.yaml: "), "{left:?}");
+    assert!(
+        left[1].starts_with("the daemon still has the old config and tokens in memory; "),
+        "{left:?}"
+    );
+    assert_eq!(report.completed, ["stopped the fleet", "no stored tokens found"]);
     daemon.end().await.unwrap();
 }
 
@@ -418,4 +477,9 @@ async fn a_fleet_that_does_not_stop_is_left_behind() {
         report.left_behind[0].starts_with("could not stop the fleet ("),
         "{report:?}"
     );
+
+    // One that is gone has no config in memory either.
+    reset.daemon = Client::over(Arc::new(GoneSoon(AtomicBool::new(false))));
+    let report = run(&reset, ResetScope::Config).await;
+    assert_eq!(report.left_behind.len(), 1, "{report:?}");
 }

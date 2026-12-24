@@ -11,11 +11,13 @@ mod reload;
 mod tools;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, Redactor, Secret};
 use kinhin_features::alerts::Situation;
+use kinhin_features::telemetry::Service as Telemetry;
 use kinhin_fleet::Engine;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{self, EtaRebuildReply, RpcMethod, SetupProblem};
@@ -24,20 +26,18 @@ use tokio::task::spawn_blocking;
 use crate::alerting::situation;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
+use crate::tasks::Tasks;
 use crate::workshop::{Built, Gap};
-use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing};
+use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
 
 /// The methods of features that are not ported.
-const NOT_PORTED: &[RpcMethod] = &[
-    RpcMethod::BenchStart,
-    RpcMethod::BenchStatus,
-    RpcMethod::BenchCancel,
-    RpcMethod::TelemetryStatus,
-];
+const NOT_PORTED: &[RpcMethod] = &[RpcMethod::BenchStart, RpcMethod::BenchStatus, RpcMethod::BenchCancel];
 
 /// The daemon's engine, or why there is none.
 pub(crate) struct Service {
     workshop: Workshop,
+    tasks: Tasks,
+    telemetry: Telemetry,
     /// Of kinhin, for clients.
     version: String,
     /// A leaf lock, held only to read or replace it. Changes come one at a time, because the server puts them in line.
@@ -82,9 +82,11 @@ enum Launch {
 
 impl Service {
     /// A service without an engine. [`open`](Self::open) makes it.
-    pub(crate) fn new(workshop: Workshop, handoff: Option<Handoff>, version: String) -> Self {
+    pub(crate) fn new(workshop: Workshop, tasks: Tasks, handoff: Option<Handoff>, version: String) -> Self {
         Self {
+            telemetry: telemetry::service(&workshop, &version),
             workshop,
+            tasks,
             version,
             fleet: Mutex::new(Fleet::Missing(Gap {
                 problem: SetupProblem::Other,
@@ -101,6 +103,11 @@ impl Service {
             let text = format!("no fleet yet: {error}. Waiting for a change (`kinhin start` tries again)");
             self.log().error("daemon", &text);
         }
+    }
+
+    /// Ends the telemetry. Its last messages may take as long as `limit`.
+    pub(crate) async fn end_telemetry(&self, limit: Duration) {
+        self.telemetry.shut_down(limit).await;
     }
 
     /// Leaves the instances for the next daemon.
@@ -133,6 +140,8 @@ impl Service {
     async fn set_up(&self, launch: Launch) -> Result<(), SetupError> {
         let built = self.workshop.engine().await;
         let built = built.inspect_err(|error| *self.lock() = Fleet::Missing(Gap::from(error)))?;
+        // Before the fleet starts, so that nothing of it is missed.
+        self.telemetry.apply(&built.config.telemetry).await;
         let engine = Arc::clone(&built.engine);
         let autostart = built.config.fleet.autostart;
         let accounts: Vec<_> = built.config.accounts.iter().map(|it| it.name.to_string()).collect();
@@ -244,7 +253,7 @@ impl Service {
     }
 
     async fn status(&self, include_usage: bool) -> Result<Answer, Refusal> {
-        let status: rpc::FleetStatus = match self.fleet() {
+        let mut status: rpc::FleetStatus = match self.fleet() {
             Fleet::Present(built) => {
                 let problem = self.file_problem().await;
                 let is_partitioned = built.config.runtimes.is_some();
@@ -262,6 +271,7 @@ impl Service {
                 fleet_status::without_fleet(&reason, date(self.workshop.clock.wall())?)
             }
         };
+        status.running_tasks = Some(fleet_status::number(self.tasks.running()));
         Answer::with(&status)
     }
 }
@@ -281,11 +291,26 @@ impl Handler for Service {
             Call::ReplaceToken { token } => return self.replace_github_token(&token).await,
             Call::Stop => self.engine()?.stop().await,
             Call::Pause => self.engine()?.pause(),
-            // Without a fleet nothing is held back, and no task runs in this daemon.
-            Call::Resume => self.if_present(Engine::resume),
-            Call::Drain { lease } => self.if_present(|engine| engine.drain(lease)),
-            Call::Undrain => self.if_present(Engine::undrain),
-            Call::CancelTasks => {}
+            // Without a fleet only the tasks are held back.
+            Call::Resume => {
+                self.tasks.scheduler.undrain();
+                self.if_present(Engine::resume);
+            }
+            Call::Drain { lease } => {
+                self.tasks.scheduler.drain(lease);
+                self.if_present(|engine| engine.drain(lease));
+            }
+            Call::Undrain => {
+                self.tasks.scheduler.undrain();
+                self.if_present(Engine::undrain);
+            }
+            Call::CancelTasks => self.tasks.cancel_all().await,
+            Call::TaskList => return self.tasks.list().await,
+            Call::TaskDetail { name } => return self.tasks.detail(name).await,
+            Call::TaskLog { id } => return self.tasks.log(id).await,
+            Call::TaskRun { name } => self.tasks.run(&name).await?,
+            Call::TaskCancel { id } => self.tasks.cancel(&id)?,
+            Call::TaskSetEnabled { name, is_enabled } => self.tasks.set_enabled(name, is_enabled).await?,
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,
             Call::PipelineDetail { id } => return payload(self.engine()?.pipeline_detail(&id).await?.as_ref()),
             Call::PipelineLog(asked) => {
@@ -321,7 +346,7 @@ impl Handler for Service {
             Call::ConfigValidate { text } => return self.validate_config(text).await,
             Call::ConfigEdit { revision, change } => return self.edit_config(revision, change).await,
             Call::Doctor { check_tokens } => return self.doctor(check_tokens).await,
-            Call::TelemetryStatus => return Err(not_ported("telemetry")),
+            Call::TelemetryStatus => return Answer::with(&telemetry::on_the_wire(self.telemetry.status())?),
         }
         Ok(Answer::empty())
     }

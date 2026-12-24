@@ -1,16 +1,21 @@
 //! Installing the runner agent from a server that a test scripts. `HostAgentInstallerTests`.
 
 use std::fs;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{Cursor, ErrorKind, Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
 
+use flate2::Compression;
+use flate2::write::GzEncoder;
+use kinhin_core::host::OS;
 use kinhin_domain::{HostArch, HostOs, Runtime, RuntimeHealth};
-use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
+use kinhin_runtimes::{HostAgent, HostAgentInstaller, HostAgentSource, InstallError};
 use kinhin_testkit::os::Call;
 use sha2::{Digest, Sha256};
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 use crate::bench::Bench;
 
@@ -51,9 +56,19 @@ impl Place {
     }
 
     fn installer_for(&self, releases: String, os: HostOs, arch: HostArch) -> HostAgentInstaller {
-        let source = HostAgentSource { releases, os, arch };
+        self.installer_of(vec![HostAgent::Gitea], releases, os, arch)
+    }
+
+    fn installer_of(&self, agents: Vec<HostAgent>, releases: String, os: HostOs, arch: HostArch) -> HostAgentInstaller {
+        let source = HostAgentSource {
+            github: releases.clone(),
+            github_api: releases.clone(),
+            releases,
+            os,
+            arch,
+        };
         let (files, log) = (self.bench.files.clone(), self.bench.log.clone());
-        HostAgentInstaller::new(&self.bench.settings.support, source, files, log)
+        HostAgentInstaller::new(&self.bench.settings.support, agents, source, files, log)
     }
 
     /// The names in the folder of the agent.
@@ -103,12 +118,12 @@ pub async fn the_newest_agent_is_installed_and_kept() {
     serve(&server, "/storage/program", text(PROGRAM)).await;
     let installer = place.installer(server.uri());
     assert!(!installer.is_installed().await.unwrap());
-    assert_eq!(installer.install().await.unwrap().as_str(), "9.9.9");
+    assert_eq!(installer.install().await.unwrap().to_string(), "gitea-runner 9.9.9");
     assert!(installer.is_installed().await.unwrap());
     assert_eq!(fs::read(&place.agent).unwrap(), PROGRAM);
     assert_eq!(place.files().len(), 1, "{:?}", place.files());
     assert_eq!(place.bench.runtime().health().await, RuntimeHealth::Ready);
-    assert!(place.logged().contains("installed gitea-runner 9.9.9 at "));
+    assert!(place.logged().contains("installed gitea-runner 9.9.9 in "));
     #[cfg(unix)]
     {
         use kinhin_core::os::{Os, SystemOs};
@@ -146,7 +161,7 @@ pub async fn the_pinned_version_stands_in_for_a_feed_that_does_not_answer() {
         )
         .await;
         let installed = place.installer(server.uri()).install().await.unwrap();
-        assert_eq!(installed.as_str(), "3.5.0");
+        assert_eq!(installed.to_string(), "gitea-runner 3.5.0");
         let logged = place.logged();
         assert!(
             logged.contains("lookup failed, using pinned 3.5.0") && logged.contains(why),
@@ -166,7 +181,10 @@ pub async fn a_program_that_is_not_the_published_one_is_refused() {
     )
     .await;
     // Something is there that cannot run. It is not replaced by this either.
-    fs::create_dir_all(&place.agent).unwrap();
+    place.bench.install("gitea-runner");
+    let files = &place.bench.files;
+    let cannot_run = || files.fail(Call::CheckExecutable, 1, ErrorKind::PermissionDenied);
+    cannot_run();
     let error = place.installer(server.uri()).install().await.unwrap_err();
     assert_eq!(
         error.to_string(),
@@ -176,10 +194,11 @@ pub async fn a_program_that_is_not_the_published_one_is_refused() {
             digest(PROGRAM)
         )
     );
-    assert!(place.agent.is_dir());
+    assert_ne!(fs::read(&place.agent).unwrap(), PROGRAM);
     assert_eq!(place.files().len(), 1, "{:?}", place.files());
 
     let server = release(&format!("{published}  gitea-runner-9.9.9-linux-amd64\n")).await;
+    cannot_run();
     let error = place.installer(server.uri()).install().await.unwrap_err();
     assert_eq!(
         error.to_string(),
@@ -260,6 +279,8 @@ pub async fn the_disk_can_refuse_the_program() {
     let fail = |error| place.bench.files.fail(Call::CheckExecutable, 1, error);
     fail(ErrorKind::StorageFull);
     assert!(installer.is_installed().await.is_err());
+    fail(ErrorKind::StorageFull);
+    assert!(installer.install().await.is_err());
     // One that this user cannot run is none.
     fail(ErrorKind::PermissionDenied);
     assert!(!installer.is_installed().await.unwrap());
@@ -274,4 +295,121 @@ pub async fn windows_on_arm_has_no_agent() {
         "{error}"
     );
     assert_eq!(server.received_requests().await.unwrap().len(), 0);
+}
+
+const GITHUB_FEED: &str = "/repos/actions/runner/releases/latest";
+
+/// A server whose newest runner for `platform` is the archive `bytes`, and says so.
+async fn github_release(platform: &str, archive: &str, bytes: Vec<u8>) -> MockServer {
+    let server = MockServer::start().await;
+    let notes = format!(
+        "<!-- BEGIN SHA {platform} -->{}<!-- END SHA {platform} -->",
+        digest(&bytes)
+    );
+    let release = serde_json::json!({"tag_name": "v2.339.0", "body": notes}).to_string();
+    serve(&server, GITHUB_FEED, text(release)).await;
+    let at = format!("/actions/runner/releases/download/v2.339.0/{archive}");
+    serve(&server, &at, text(bytes)).await;
+    server
+}
+
+/// A `.tar.gz` with one program.
+fn tarball(name: &str) -> Vec<u8> {
+    let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
+    let mut header = tar::Header::new_gnu();
+    header.set_size(PROGRAM.len().try_into().unwrap());
+    header.set_mode(0o755);
+    archive.append_data(&mut header, name, PROGRAM).unwrap();
+    archive.into_inner().unwrap().finish().unwrap()
+}
+
+fn zipped(name: &str) -> Vec<u8> {
+    let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
+    archive.start_file(name, SimpleFileOptions::default()).unwrap();
+    archive.write_all(PROGRAM).unwrap();
+    archive.finish().unwrap().into_inner()
+}
+
+pub async fn github_s_runner_is_unpacked_from_its_archive() {
+    let program = HostAgent::GitHub.program(OS);
+    for (os, arch, platform, archive, bytes) in [
+        (
+            HostOs::Linux,
+            HostArch::X86_64,
+            "linux-x64",
+            "actions-runner-linux-x64-2.339.0.tar.gz",
+            tarball(program),
+        ),
+        (
+            HostOs::Windows,
+            HostArch::Arm64,
+            "win-arm64",
+            "actions-runner-win-arm64-2.339.0.zip",
+            zipped(program),
+        ),
+    ] {
+        let place = Place::new();
+        let server = github_release(platform, archive, bytes).await;
+        // Gitea's is there already, and stays.
+        let gitea = place.bench.install("gitea-runner");
+        // What an attempt that was cut off left, and an agent that cannot run.
+        let folder = place.bench.agents().join("actions-runner");
+        for old in [&folder, &folder.with_extension("new")] {
+            fs::create_dir_all(old).unwrap();
+            fs::write(old.join("old"), "").unwrap();
+        }
+        let both = vec![HostAgent::Gitea, HostAgent::GitHub];
+        let installer = place.installer_of(both, server.uri(), os, arch);
+        assert!(!installer.is_installed().await.unwrap());
+        let done = installer.install().await.unwrap();
+        assert_eq!(done.to_string(), "actions-runner 2.339.0");
+        assert!(gitea.exists());
+        assert_eq!(fs::read(folder.join(program)).unwrap(), PROGRAM);
+        assert!(!folder.join("old").exists() && !folder.with_extension("new").exists());
+        // The program in an archive for Windows is one there alone.
+        assert_eq!(
+            installer.is_installed().await.unwrap(),
+            cfg!(windows) || os != HostOs::Windows
+        );
+    }
+}
+
+pub async fn an_archive_that_is_not_a_runner_is_refused() {
+    let place = Place::new();
+    let archive = "actions-runner-osx-arm64-2.339.0.tar.gz";
+    let installer_at =
+        |server: &MockServer| place.installer_of(vec![HostAgent::GitHub], server.uri(), HostOs::MacOs, HostArch::Arm64);
+    let server = github_release("osx-arm64", archive, b"no archive".to_vec()).await;
+    let error = installer_at(&server).install().await.unwrap_err();
+    assert!(matches!(error, InstallError::Archive { .. }), "{error}");
+    assert!(error.to_string().starts_with(&format!("could not unpack {archive}: ")));
+    assert_eq!(place.files(), [""; 0]);
+
+    // The disk refuses the folder, and the name of what was unpacked.
+    let server = github_release("osx-arm64", archive, tarball("bin/Runner.Listener")).await;
+    for call in [Call::CreateDir, Call::Rename] {
+        place.bench.files.fail(call, 1, ErrorKind::StorageFull);
+        let error = installer_at(&server).install().await.unwrap_err();
+        assert!(matches!(error, InstallError::Disk(_)), "{call:?}: {error}");
+        assert_eq!(place.files(), [""; 0], "{call:?}");
+    }
+}
+
+/// Without the notes of a release nobody says what its archive has to be.
+pub async fn github_has_no_pinned_version() {
+    for (feed, expected) in [
+        (ResponseTemplate::new(403), "403 Forbidden"),
+        (
+            text("no release"),
+            "could not determine the newest release of actions-runner",
+        ),
+        (text(r#"{"tag_name": "v2.339.0", "body": null}"#), "refusing to install"),
+    ] {
+        let (place, server) = (Place::new(), MockServer::start().await);
+        serve(&server, GITHUB_FEED, feed).await;
+        let installer = place.installer_of(vec![HostAgent::GitHub], server.uri(), HostOs::Linux, HostArch::Arm64);
+        let error = installer.install().await.unwrap_err().to_string();
+        assert!(error.contains(expected), "{error}");
+        assert_eq!(place.files(), [""; 0]);
+    }
 }

@@ -14,7 +14,8 @@ pub struct Environment(BTreeMap<OsString, OsString>);
 
 impl Environment {
     /// The value of `name`, unless it is empty.
-    pub(super) fn value(&self, name: &str) -> Option<&OsStr> {
+    #[must_use]
+    pub fn value(&self, name: &str) -> Option<&OsStr> {
         let value = self.0.get(OsStr::new(name)).map(OsString::as_os_str);
         value.filter(|value| !value.is_empty())
     }

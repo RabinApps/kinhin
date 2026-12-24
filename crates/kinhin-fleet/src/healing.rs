@@ -10,7 +10,8 @@ mod reclaim;
 mod repair;
 mod signals;
 
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -146,6 +147,8 @@ pub(crate) struct Healer {
     policy: Policy,
     agent: Mutex<Agent>,
     probes: Mutex<Probes>,
+    /// How many repairs have ended. What was found out before the last one says nothing any more.
+    repairs: AtomicUsize,
     /// Whether the advisor can be asked, and when that was found out.
     is_ready: Mutex<Option<(Instant, bool)>>,
     file: journal::File,
@@ -169,9 +172,30 @@ impl Healer {
             policy,
             agent: Mutex::new(agent),
             probes: Mutex::default(),
+            repairs: AtomicUsize::new(0),
             is_ready: Mutex::default(),
             file,
         }
+    }
+}
+
+impl Healer {
+    /// The agent, unless a repair has ended since there were `repairs` of them.
+    fn agent_since(&self, repairs: usize) -> Option<MutexGuard<'_, Agent>> {
+        let agent = lock(&self.agent);
+        (self.repairs() == repairs).then_some(agent)
+    }
+
+    /// How many repairs have ended.
+    fn repairs(&self) -> usize {
+        self.repairs.load(Ordering::SeqCst)
+    }
+
+    /// A repair changed something, so nothing that was found out counts any more. Comes before [`Agent::finish`]: whoever
+    /// sees its end then also sees this.
+    fn repaired(&self) {
+        self.repairs.fetch_add(1, Ordering::SeqCst);
+        lock(&self.probes).forget();
     }
 }
 
@@ -209,6 +233,9 @@ impl Fleet {
 
     /// Looks at every problem once.
     async fn heal_once(self: &Arc<Self>, run: &CancellationToken) {
+        // A repair that the user approved can end at any time. The problem it solved is still among those found before, and
+        // would count as one that came back.
+        let mut repairs = self.healer.repairs();
         // Dropped when the engine stops: what is asked there only looks.
         let look = async {
             self.look_at_advisor().await;
@@ -217,12 +244,19 @@ impl Fleet {
         let Some(signals) = run.run_until_cancelled(look).await else {
             return;
         };
-        lock(&self.healer.agent).settle(&signals, self.now.get());
+        {
+            let Some(mut agent) = self.healer.agent_since(repairs) else {
+                return;
+            };
+            agent.settle(&signals, self.now.get());
+        }
         self.publish_healing();
         let abilities = self.abilities();
         for signal in signals.into_iter().take_while(|_| !run.is_cancelled()) {
             let at = self.moment();
-            let step = lock(&self.healer.agent).consider(&signal, &abilities, at);
+            // After another repair the next pass considers what is left.
+            let agent = self.healer.agent_since(repairs);
+            let step = agent.map_or(Step::Wait, |mut agent| agent.consider(&signal, &abilities, at));
             let order = match step {
                 Step::Wait => None,
                 Step::Run(order) => Some(order),
@@ -231,6 +265,8 @@ impl Fleet {
             self.publish_healing();
             if let Some(order) = order {
                 self.carry_out(order, run).await;
+                // The other problems are still considered in this pass.
+                repairs += 1;
             }
         }
     }

@@ -15,7 +15,7 @@ const NO_DAEMON: &str = "no daemon running; kinhin eta works while a daemon is a
 /// What `eta status --json` prints. `ETAStatusPayload`
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct StatusDocument<'a> {
+pub(super) struct StatusDocument<'a> {
     enabled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'a str>,
@@ -88,7 +88,7 @@ fn without_daemon() -> StatusDocument<'static> {
 }
 
 /// Only the sums, without the single jobs, which `status` has.
-fn document(found: EtaStatus) -> StatusDocument<'static> {
+pub(super) fn document(found: EtaStatus) -> StatusDocument<'static> {
     let queue_clear = found.queue_clear.map(|clear| QueueClearEta {
         estimated_clear_seconds: clear.estimated_clear_seconds.map(rounded),
         job_estimates: None,

@@ -1,32 +1,12 @@
-//! Recording how long a finished job took. `TimingIngest.swift`, and `noteJobPickedUp` and its neighbours in
-//! `FleetEngine+Telemetry.swift`.
+//! Recording how long a finished job took. `TimingIngest.swift`.
 
-use std::collections::{BTreeSet, VecDeque};
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::VecDeque;
 
-use kinhin_domain::{FinishedJob, Forge, InstanceId, JobCorrelation, JobOutcome, RuntimeId, Timestamp};
-use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
+use kinhin_domain::{FinishedJob, InstanceId, JobCorrelation, JobOutcome, RuntimeId, Timestamp};
 
 use super::store::JobTiming;
 use crate::fleet::Fleet;
 use crate::lock::lock;
-
-/// How many looks at a runner to wait before each new question about a job that just ended: its state changes a moment
-/// after its runner leaves.
-const PAUSES: [u32; 7] = [1, 1, 1, 2, 2, 3, 5];
-
-/// What is known about the first job of an instance.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Followed {
-    job: Option<JobCorrelation>,
-    /// When its runner was first seen busy, on the clock that runs while the machine sleeps. `None` when it was busy
-    /// before this engine looked, so nobody knows since when.
-    began: Option<Duration>,
-    /// How its last job went, where only the instance itself knows that.
-    outcome: Option<JobOutcome>,
-}
 
 /// What this engine recorded, oldest first. A rebuild after someone cleared the history starts from this.
 #[derive(Default)]
@@ -85,114 +65,32 @@ impl JobTiming {
 }
 
 impl Fleet {
-    /// The runner of `id` just took a job.
-    pub(crate) fn job_began(&self, id: &InstanceId) {
-        if !self.eta.settings.enabled {
-            return;
-        }
-        let now = self.now.clock().elapsed();
-        let is_unnamed = {
-            let mut followed = lock(&self.eta.followed);
-            let followed = followed.entry(id.clone()).or_default();
-            followed.began.get_or_insert(now);
-            followed.job.is_none()
-        };
-        // Only a look at the running jobs tells which one it is, and a short job can be over before the next.
-        if is_unnamed {
-            self.wake.notify_one();
-        }
+    /// Whether finished jobs are recorded.
+    pub(crate) fn records_jobs(&self) -> bool {
+        self.eta.settings.enabled
     }
 
-    /// The forge says that `job` runs on `id`. The first one it names is the one that is recorded, as in Swift. Later
-    /// looks can know more about it.
-    pub(crate) fn job_named(&self, id: &InstanceId, job: &JobCorrelation) {
-        if !self.eta.settings.enabled {
-            return;
-        }
-        let mut followed = lock(&self.eta.followed);
-        let first = &mut followed.entry(id.clone()).or_default().job;
-        if first.as_ref().is_none_or(|first| first.job_id == job.job_id) {
-            *first = Some(job.clone());
-        }
-    }
-
-    /// The instance `id` says how its last job went.
-    pub(crate) fn job_told(&self, id: &InstanceId, outcome: JobOutcome) {
-        if self.eta.settings.enabled {
-            lock(&self.eta.followed).entry(id.clone()).or_default().outcome = Some(outcome);
-        }
-    }
-
-    /// Forgets the instances that are not in `ids`.
-    pub(crate) fn follow_only(&self, ids: &BTreeSet<&str>) {
-        lock(&self.eta.followed).retain(|id, _| ids.contains(id.as_str()));
-    }
-
-    /// The instance `id` on `runtime` ran its jobs for `forge` and is about to be removed. Records its job beside that.
-    pub(crate) fn job_finished(self: &Arc<Self>, id: &InstanceId, runtime: RuntimeId, forge: Arc<dyn Forge>) {
-        if !self.eta.settings.enabled {
-            return;
-        }
-        let followed = lock(&self.eta.followed).remove(id).unwrap_or_default();
-        let ended = self.now.clock().elapsed();
-        let observed = followed.began.map(|began| ended.saturating_sub(began).as_secs_f64());
-        let run = lock(&self.run).clone();
-        let (fleet, id) = (Arc::clone(self), id.clone());
-        self.tasks.spawn(async move {
-            let account = forge.account();
-            // After a new token it is another one.
-            let forge = fleet.forge(account.as_str()).unwrap_or(forge);
-            let job = followed.job.unwrap_or_default();
-            let outcome = match followed.outcome {
-                Some(outcome) => outcome,
-                None => fleet.outcome(&id, &*forge, &job, &run).await.unwrap_or_default(),
-            };
-            let now = fleet.now.get();
-            if let Some(timing) = JobTiming::new(account.as_str(), Some(runtime), job, outcome, observed, now) {
-                fleet.record(timing).await;
-            } else {
-                fleet.info(
-                    id.as_str(),
-                    "nobody knows how long its job took, so no estimate counts it",
-                );
-            }
-        });
-    }
-
-    /// What the forge says about the job that ended on `id`. `None` when it cannot tell, or does not until the engine
-    /// ends.
-    async fn outcome(
+    /// Records a job that ended. The rest is as in [`JobTiming::new`].
+    pub(crate) async fn record_job(
         &self,
         id: &InstanceId,
-        forge: &dyn Forge,
+        forge: &str,
+        runtime: RuntimeId,
         job: &JobCorrelation,
-        run: &CancellationToken,
-    ) -> Option<JobOutcome> {
-        let mut pauses = PAUSES.into_iter();
-        loop {
-            let answer = if job.job_id.is_some() {
-                forge.job_outcome(job).await
-            } else {
-                // A forge that names no job may know it by its runner.
-                forge.job_outcome_of_instance(id).await
-            };
-            let answer = match answer {
-                Ok(answer) => answer,
-                Err(error) => {
-                    self.warn(id.as_str(), &format!("job outcome unavailable: {error}"));
-                    return None;
-                }
-            };
-            let is_over = |outcome: &JobOutcome| outcome.result.is_some() || outcome.completed_at.is_some();
-            if let Some(outcome) = answer.filter(is_over) {
-                return Some(outcome);
-            }
-            let pause = self.parts.timings.watch * pauses.next()?;
-            run.run_until_cancelled(sleep(pause)).await?;
+        outcome: &JobOutcome,
+        observed: Option<f64>,
+    ) {
+        if !self.records_jobs() {
+            return;
         }
-    }
-
-    async fn record(&self, timing: JobTiming) {
+        let (job, outcome, now) = (job.clone(), outcome.clone(), self.now.get());
+        let Some(timing) = JobTiming::new(forge, Some(runtime), job, outcome, observed, now) else {
+            self.info(
+                id.as_str(),
+                "nobody knows how long its job took, so no estimate counts it",
+            );
+            return;
+        };
         if !timing.steps.is_empty() && [&timing.run_id, &timing.job_id].contains(&&None) {
             self.info(
                 "eta",

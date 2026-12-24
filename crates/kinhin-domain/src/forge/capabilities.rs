@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::{ForgeError, JobCorrelation, JobOutcome, Secret, Timestamp};
+use crate::{ForgeError, JobCorrelation, JobOutcome, RuntimeId, Secret, Timestamp};
 
 /// Runners register with a generated config instead of a registration token (GitHub scale sets).
 #[async_trait]
@@ -55,6 +55,13 @@ pub trait ForgeListener: Send + Sync {
 pub trait ListenerForge: Send + Sync {
     /// Every listener this forge owns, started and stopped together.
     fn listeners(&self) -> Vec<Arc<dyn ForgeListener>>;
+
+    /// Says how many jobs each runtime can have at once, running ones included. The forge gets no more than that; until the
+    /// first call, and for a runtime that is missing, none.
+    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>);
+
+    /// Has `wake` called when the jobs change. It must not wait.
+    fn notify(&self, wake: Arc<dyn Fn() + Send + Sync>);
 
     /// Starts them in order.
     async fn start_listeners(&self) {

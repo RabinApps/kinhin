@@ -121,7 +121,7 @@ they merge. The Rust parts:
 | `finishedJobs`, as the trait `FinishedJobsForge` behind `Forge::history`. GitHub, GitLab, Gitea 1.25 or newer, Buildkite, Azure DevOps and Bitbucket have it; Forgejo does not | `kinhin-domain`, `kinhin-forges` | 04 steps 3 to 5, Gitea first | Done, against mock servers |
 | `eta.sqlite`, recording a finished job, merging histories in a rebuild | `kinhin-fleet`, module `eta` | 06 step 9 | Done |
 | `eta_status`, `eta_clear`, `eta_rebuild`, and `estimatedDurationSeconds` on pipeline jobs and steps | `kinhin-schema`, `kinhin-daemon` | 06 step 9 | Done, in `rpc-rust.schema.json`: the pull requests do not add them to `rpc.schema.json`. Once they do, they move there |
-| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | The three commands are done. `eta` in the status document is not |
+| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | Done. `kinhin-rs status --json` has `eta` while estimates are on |
 
 - **Same database file.** Both engines read and write `eta.sqlite` with the tables Swift creates, so a switch keeps the history. `daemon.lock` already
   allows one engine at a time. The file joins [state-format.md](../../state-format.md) and gets a fixture once the pull requests merge.
@@ -140,7 +140,8 @@ they merge. The Rust parts:
     reason. Swift answers `ok`.
   - `storeBuilt` says whether there is a job in the last `lookback_days`, also after a restart when all of them failed.
   - A job whose duration nobody knows is not recorded. An instance that was busy when the engine started has none, unless the forge gives the times.
-- **As in Swift:** only the first job of an instance is recorded, also with several runners in it. Steps of a job without ids are not recorded; the log says so.
+  - Every job of an instance is recorded when it ends. Swift records the first one, and only when the instance ends because its jobs did.
+- **As in Swift:** steps of a job without ids are not recorded; the log says so.
 - **Tests:** the Swift cases for estimates and confidence are ported by hand. The store is tested with a locked and a damaged file, writes that
   fail half-way, and the SQL that Swift runs. The end-to-end slice runs jobs on Gitea until an estimate appears.
 
@@ -239,7 +240,7 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 | OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1, `interprocess` 2.4 and `windows-native-keyring-store` 1.1 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |
-| Telemetry | `opentelemetry` 0.33 with OTLP. `opentelemetry-prometheus` was declared discontinued at 0.29 and has newer releases since; [07](07-features.md) checks it before use and otherwise writes the text format itself |
+| Telemetry | Own code for OTLP and the Prometheus text, on `reqwest`. The `opentelemetry` SDK starts threads of its own and does not tell why an export failed, which `telemetry_status` shows; [07](07-features.md#telemetry-in-rust) |
 | Tests | `cargo-nextest`, `cargo-llvm-cov` 0.9, `proptest`, `wiremock`, `insta` |
 
 ## 5. Traces and shadow mode

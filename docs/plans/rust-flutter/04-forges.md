@@ -22,9 +22,9 @@ Port every forge adapter and shared HTTP behavior so job demand, tokens and pipe
 `Forge` trait mirrors the Swift protocol (demand, registration, job acquisition, builds). HTTP requests must be identical (paths, headers, pagination, conditional GETs) so recorded fixtures replay.
 
 ## Work breakdown
-1. Port the shared HTTP layer (retry, rate limit, pagination, transport). Exit: behavior matches on retry and rate-limit fixtures. Test: transport parity tests. Done for what Gitea and GitHub's classic runners use, with the conditional GET, list and registration token caches. Long polls come with the scale sets, and the other authorization schemes with the forges that need them.
+1. Port the shared HTTP layer (retry, rate limit, pagination, transport). Exit: behavior matches on retry and rate-limit fixtures. Test: transport parity tests. Done for what Gitea and GitHub's classic runners use, with the conditional GET, list and registration token caches. Long polls came with the scale sets, and the other authorization schemes with the forges that need them.
 2. Record HTTP fixtures from the Swift tests into a shared fixture folder. Exit: every forge test has a replay fixture. Test: fixture replay run on Swift.
-3. Port GitHub including the scale-set listener, JIT and sessions. Exit: replay fixtures pass. Test: GitHub suite. Classic runners are ported in `kinhin_forges::github`, tested against a mock server only: no real GitHub was asked. Still to do: scale sets with their JIT runners and sessions, and host mode for GitHub's runner. The Rust engine refuses a config that asks for either.
+3. Port GitHub including the scale-set listener, JIT and sessions. Exit: replay fixtures pass. Test: GitHub suite. Classic runners and [scale sets](#scale-sets-in-rust) are ported in `kinhin_forges::github`, in Docker and on the machine itself, tested against a mock server only: no real GitHub was asked.
 4. Port GitLab, Gitea/Forgejo. Exit: replay fixtures pass. Test: per-forge suites. Gitea and Forgejo are ported in `kinhin_forges::gitea`, tested against a mock server and tried by hand against Gitea 1.26.4. Not tried on a real server: Forgejo, deleting a runner, and a job that runs. GitLab is ported in `kinhin_forges::gitlab` with its registration in Docker, also under `isolation: strict`, tested against a mock server only: [what is left](#the-other-forges-in-rust).
 5. Port Bitbucket, Azure DevOps, Buildkite. Exit: replay fixtures pass. Test: per-forge suites. All three are ported in `kinhin_forges` (`buildkite`, `azure_devops`, `bitbucket`) with their registration in Docker, tested against a mock server only: [what is left](#the-other-forges-in-rust). Bitbucket under `isolation: strict` waits for `kinhin-outside`.
 6. Port caches and token health. Exit: cache hit and miss counts equal Swift on traces. Test: cache parity tests.
@@ -32,12 +32,26 @@ Port every forge adapter and shared HTTP behavior so job demand, tokens and pipe
 
 Steps 3 to 5 include each forge's list of finished jobs, which the [queue ETA](rust-core.md#queue-eta) rebuilds its history from. Every adapter that exists has it.
 
+## Scale sets in Rust
+
+The connection is in `kinhin_forges::github::scale_set`, the engine's part in `kinhin_fleet::listening`. What differs from Swift:
+
+- A job is only acquired when the fleet has room for it. Room is 0 while the fleet is paused or drains, when an account is refused, and while a runtime waits after failures. Swift acquires every job it is offered.
+- A message is acknowledged after its jobs were acquired. A message with an unknown event is read as far as it can be, with a warning. In Swift it comes back for ever.
+- The session is recorded on the disk before its first poll. After a crash the next start takes over that session. The record stays when GitHub did not confirm its end.
+- A session that another machine holds is an alert, and is tried again with growing pauses.
+- While the connection is down the queue is unknown, not empty and not what it was last.
+- A job that was acquired stays with this fleet: GitHub has no way to give it back. It waits through a pause.
+- With a route to the machine itself there are two scale sets, `<name>-docker` and `<name>-host`. The log names them.
+
+Only a real GitHub can show: whether it offers a job again whose message was acknowledged but that nobody acquired, whether it lets a new process refresh the session of one that crashed, and what it does with a capacity of 0 while jobs run.
+
 ## The other forges in Rust
 
 What the Rust engine does not do yet for GitLab, Buildkite, Azure DevOps and Bitbucket. It refuses such a config and names the setting.
 
 - Bitbucket under `isolation: strict`: its runner has to run outside the container, which is `kinhin-outside`.
-- Runners on the machine itself. Host mode in `kinhin-runtimes` is made for Gitea's runner: its installer, the files of a registration and how it finds the processes. GitLab's runner needs no registration, gets its token when it starts and has to be deleted on the server afterwards.
+- Runners on the machine itself, which Gitea, Forgejo and GitHub have ([how](05-runtimes-images.md#host-mode-in-rust)). GitLab's comes next. `gitlab-runner run-single` takes its token from `CI_SERVER_TOKEN` and its server from `CI_SERVER_URL`, so nothing is registered. Its programs for every system and a `release.sha256` are at `gitlab-runner-downloads.s3.amazonaws.com/v<version>/`. What is missing is the step after the job: the process that looks after the runner has to delete it on the server (`DELETE /api/v4/runners` with the token in the body, as the script for containers does), or the fleet takes an instance that did its job for a lost one.
 - Images. `kinhin-bootstrap` has the scripts that install both agents in a Linux image, and nothing runs them yet ([05](05-runtimes-images.md)). Until then `docker.image` has to be one that Swift baked.
 
 Where Rust differs from Swift:
@@ -58,6 +72,8 @@ The Rust code behaves the same until Alex decides, unless the row says otherwise
 |---|---|
 | `GiteaForge.queuedJobs` | An organization account with an empty queue fails each poll: the fallback asks for the organization's task list, which Gitea does not have. Gitea 1.26.4 answers 404. Running jobs use the same list |
 | `GiteaClient+Tree.swift:17`, `GiteaClient.swift:498` | A ref with a slash is percent-encoded twice. Gitea 1.26.4 answers 400 for `feature/x` |
+| `GiteaClient.swift:310`, `GiteaForge.swift:338` | Running tasks are matched by `runner_name`, which Gitea 1.26.4 does not send. Name, start and pipeline of a job are missing. Rust reads `/actions/jobs` |
+| `GiteaForge.swift:361`, `:370` | The end of a job is read from `updated_at`. Gitea sends `completed_at`, which Rust reads |
 | `GiteaClient.swift:607` | An empty later page of tasks becomes placeholder tasks, so exactly 50, 100 or 150 finished tasks would look busy. Not reproduced |
 | `GitHubForge.swift:109` | Every listed runner counts as online, also one GitHub calls `offline` |
 | `Forge.swift:240` | GitHub has no fresh runner list of its own, so what the engine confirms before it deletes an instance can come from the 3-second cache. Rust asks GitHub |

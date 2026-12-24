@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use super::client::InProgress;
 use super::models::GiteaRunner;
 use super::server_support::lock;
 use super::{GiteaClient, GiteaServer};
@@ -64,22 +65,28 @@ impl BusyWatch {
         }
     }
 
-    /// The names of the runners the server gives a job in progress to; `None` when it has no such list.
+    /// The names of the runners the server gives a job in progress to; `None` when it cannot name them all.
     async fn runners_with_jobs(&self, client: &GiteaClient) -> Option<BTreeSet<String>> {
+        let running = self.jobs_in_progress(client).await.unwrap_or_else(|error| {
+            client.note(&format!("could not read the jobs in progress: {error}"));
+            None
+        });
+        let running = running.filter(|running| running.is_complete)?;
+        Some(running.jobs.into_iter().filter_map(|job| job.runner_name).collect())
+    }
+
+    /// The jobs in progress; `None` when the server has no such list.
+    pub(super) async fn jobs_in_progress(&self, client: &GiteaClient) -> Result<Option<InProgress>, Error> {
         let clock = &client.services().clock;
         if client.credentials().server == GiteaServer::Forgejo || self.job_list.is_known(clock.elapsed()) {
-            return None;
+            return Ok(None);
         }
-        match client.runners_with_jobs().await {
-            Ok(names) => names,
+        match client.jobs_in_progress().await {
             Err(Error::NotFound { .. }) => {
                 self.job_list.record(clock.elapsed());
-                None
+                Ok(None)
             }
-            Err(error) => {
-                client.note(&format!("could not read the jobs in progress: {error}"));
-                None
-            }
+            answer => answer.map(Some),
         }
     }
 

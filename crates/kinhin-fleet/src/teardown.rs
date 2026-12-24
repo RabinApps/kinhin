@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use kinhin_core::telemetry::Phase;
 use kinhin_domain::{Forge, InstanceId, VmPhase};
 use tokio_util::sync::CancellationToken;
 
@@ -24,8 +25,14 @@ impl Fleet {
             return None;
         }
         lock(&self.held).remove(id);
-        self.info(id.as_str(), &format!("deleting instance ({})", reason.into()));
+        let reason = reason.into();
+        self.info(id.as_str(), &format!("deleting instance ({reason})"));
+        if let Some(trace) = self.trace(id.as_str()) {
+            trace.leave(&reason);
+        }
         self.update(id, |record| record.phase = VmPhase::Deleting);
+        // Unless its lifecycle said that its work is done.
+        self.jobs_over(id, false);
         let ended = self.end_lifecycle(id);
         let done = CancellationToken::new();
         let (fleet, id, guard) = (Arc::clone(self), id.clone(), done.clone().drop_guard());
@@ -61,7 +68,7 @@ impl Fleet {
         // The record stays until the instance is gone.
         let record = self.store.get(id.as_str());
         let runtime = record.map_or(&self.parts.runtime, |record| self.runtime_of(&record));
-        let removed = runtime.teardown(&id).await;
+        let removed = self.timed(Phase::Teardown, &id, None, runtime.teardown(&id)).await;
         removed.map_err(|error| error.to_string())
     }
 
@@ -90,6 +97,7 @@ impl Fleet {
                 self.store.remove(id.as_str());
                 lock(&self.ordered).remove(id);
                 self.info(id.as_str(), "instance deleted");
+                self.end_trace(id);
             }
             Err(problem) => {
                 self.error(id.as_str(), &format!("teardown failed; will retry: {problem}"));

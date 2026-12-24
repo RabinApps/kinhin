@@ -3,6 +3,7 @@
 //! The engine decides what to do (`kinhin_fleet::healing`). Here are the checks of the setup it looks at, which are those
 //! of the doctor, the one thing this version can install, and the model that is asked when no rule fits.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -13,6 +14,7 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_domain::RuntimeHealth;
 use kinhin_features::healing::{Limits, OllamaAdvisor};
 use kinhin_fleet::healing::{Advisor, Event, HealingParts, HealingStatus, Repairs, Signal, SignalKind};
+use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{self, DoctorReplyCheck};
 
 use crate::doctor::{check, docker_checks};
@@ -23,7 +25,8 @@ struct Setup {
     outside: Arc<dyn Outside>,
     /// Docker, if the fleet uses it.
     docker: Option<Docker>,
-    uses_host: bool,
+    /// What runs its jobs on the machine itself. Nothing when none do.
+    host_agents: Vec<HostAgent>,
 }
 
 impl Setup {
@@ -42,10 +45,10 @@ impl Setup {
 
     /// `HostRunner.health` in `SetupStatusComputer+Runtimes.swift`.
     async fn host_agent(&self) -> Vec<DoctorReplyCheck> {
-        if !self.uses_host {
+        if self.host_agents.is_empty() {
             return Vec::new();
         }
-        let (is_good, detail, action) = match self.outside.has_host_agent().await {
+        let (is_good, detail, action) = match self.outside.has_host_agents(&self.host_agents).await {
             Ok(true) => (true, "installed".to_owned(), None),
             Ok(false) => {
                 let detail = "the runner agent isn't installed (host routes run directly on this machine)";
@@ -74,11 +77,24 @@ impl Repairs for Setup {
 
     async fn install_host_agent(&self) -> Result<String, String> {
         // Someone may have installed one since the user was asked, and jobs may run on it.
-        if self.outside.has_host_agent().await? {
+        if self.outside.has_host_agents(&self.host_agents).await? {
             return Ok("the host runner agent is installed already; nothing was changed".to_owned());
         }
-        let version = self.outside.install_host_agent().await?;
-        Ok(format!("installed gitea-runner {version}"))
+        let installed = self.outside.install_host_agents(&self.host_agents).await?;
+        Ok(format!("installed {installed}"))
+    }
+}
+
+/// What runs the jobs of the accounts of `config` on the machine itself. The one of Gitea when they need none: then it is
+/// not known yet what the machine will do. Swift always installs GitHub's too.
+#[must_use]
+pub fn host_agents(config: Option<&Config>) -> Vec<HostAgent> {
+    let accounts = config.iter().flat_map(|config| &config.accounts);
+    let agents: BTreeSet<_> = accounts.filter_map(|account| HostAgent::of(account.forge)).collect();
+    if agents.is_empty() {
+        vec![HostAgent::Gitea]
+    } else {
+        agents.into_iter().collect()
     }
 }
 
@@ -89,7 +105,11 @@ impl Workshop {
             repairs: Arc::new(Setup {
                 outside: Arc::clone(&self.outside),
                 docker: config.docker.clone().filter(|docker| docker.enabled),
-                uses_host: config.uses_host(),
+                host_agents: if config.uses_host() {
+                    host_agents(Some(config))
+                } else {
+                    Vec::new()
+                },
             }),
             advisor: self.advisor(config),
         }

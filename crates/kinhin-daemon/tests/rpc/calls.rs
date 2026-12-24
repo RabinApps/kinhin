@@ -66,6 +66,7 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::Drain, Call::Drain { lease: DRAIN_LEASE }),
         (RpcMethod::Undrain, Call::Undrain),
         (RpcMethod::CancelTasks, Call::CancelTasks),
+        (RpcMethod::TaskList, Call::TaskList),
         (RpcMethod::ReloadConfig, Call::ReloadConfig),
         (RpcMethod::HealingStatus, Call::HealingStatus),
         (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
@@ -139,6 +140,30 @@ fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
                 "token": "t",
             })),
             Call::ForgeProbe(target),
+        ),
+    ]
+}
+
+/// The ones about tasks and their runs.
+fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 5] {
+    let named = Some(json!({"id": "vm"}));
+    let nightly = Some(json!({"name": "nightly"}));
+    [
+        (RpcMethod::TaskLog, named.clone(), Call::TaskLog { id: id("vm") }),
+        (RpcMethod::TaskCancel, named, Call::TaskCancel { id: id("vm") }),
+        (
+            RpcMethod::TaskDetail,
+            nightly.clone(),
+            Call::TaskDetail { name: id("nightly") },
+        ),
+        (RpcMethod::TaskRun, nightly, Call::TaskRun { name: id("nightly") }),
+        (
+            RpcMethod::TaskSetEnabled,
+            Some(json!({"name": "nightly", "enabled": false})),
+            Call::TaskSetEnabled {
+                name: id("nightly"),
+                is_enabled: false,
+            },
         ),
     ]
 }
@@ -252,6 +277,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     let daemon = Daemon::start();
     let mut cases = calls_with_parameters();
     cases.extend(calls_about_tokens());
+    cases.extend(calls_about_tasks());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
     for method in RpcMethod::KNOWN {
@@ -291,6 +317,14 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
         (RpcMethod::BenchStart, "expected benchmark options"),
         (RpcMethod::HealingApprove, NEEDS_ID),
         (RpcMethod::HealingDismiss, NEEDS_ID),
+        (RpcMethod::TaskLog, NEEDS_ID),
+        (RpcMethod::TaskCancel, NEEDS_ID),
+        (RpcMethod::TaskDetail, r#"expected {"name": "..."}"#),
+        (RpcMethod::TaskRun, r#"expected {"name": "..."}"#),
+        (
+            RpcMethod::TaskSetEnabled,
+            r#"expected {"name": "...", "enabled": true}"#,
+        ),
     ] {
         for payload in [Some(json!({"wrong": 1})), None] {
             let response = daemon.call(method.clone(), payload).await.unwrap();
@@ -300,7 +334,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        14,
+        19,
         "one line per wrong payload, none for a missing one"
     );
 }

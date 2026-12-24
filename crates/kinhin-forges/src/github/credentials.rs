@@ -17,6 +17,8 @@ pub struct GitHubCredentials {
     pub(super) api: Url,
     /// Where people and runners go.
     web: String,
+    /// The same as an address.
+    pub(super) root: Url,
 }
 
 impl GitHubCredentials {
@@ -35,8 +37,7 @@ impl GitHubCredentials {
         redactor: &dyn Redactor,
     ) -> Result<Self, Error> {
         let address = instance.unwrap_or(GITHUB);
-        let root = server_root(address, allow_insecure_http);
-        let Some((web, api)) = root.map(|root| (root.origin().ascii_serialization(), api_of(root))) else {
+        let Some(root) = server_root(address, allow_insecure_http) else {
             return Err(Error::InvalidGitHubInstance(RedactedText::new(address, redactor)));
         };
         let scope = scope.into();
@@ -51,8 +52,9 @@ impl GitHubCredentials {
                 scope,
                 instance: instance.map(str::to_owned),
             },
-            api,
-            web,
+            api: api_of(root.clone()),
+            web: root.origin().ascii_serialization(),
+            root,
         })
     }
 
@@ -79,6 +81,11 @@ impl GitHubCredentials {
     /// Where people sign in, such as `https://github.com`.
     pub(super) fn web(&self) -> &str {
         &self.web
+    }
+
+    /// Whether this is another GitHub than github.com.
+    pub(super) fn is_enterprise(&self) -> bool {
+        self.web != GITHUB
     }
 
     /// What runners register at: the page of the repository or organization.

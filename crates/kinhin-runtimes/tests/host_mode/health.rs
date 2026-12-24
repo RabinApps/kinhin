@@ -32,6 +32,10 @@ pub async fn it_needs_the_runner_agent() {
     let error = bench.provision().await.unwrap_err();
     assert!(matches!(provider(&error), Error::HostAgentMissing(path) if *path == agent));
     assert!(!bench.folder().exists());
+
+    // That of any forge will do. Whether it is the right one shows when a runner registers.
+    bench.install_github();
+    assert_eq!(runtime.health().await, RuntimeHealth::Ready);
 }
 
 pub async fn isolation_is_refused_or_warned_about() {

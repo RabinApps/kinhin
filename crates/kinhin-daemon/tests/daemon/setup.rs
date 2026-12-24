@@ -69,7 +69,13 @@ async fn the_status_says_what_is_in_the_way() {
             .replace("default: docker", "default: tart")
             .replace("false", "true"),
     );
-    assert_reason(world, SetupProblem::ConfigInvalid, "config").await;
+    // A Mac could have Tart, only this version cannot use it.
+    let problem = if cfg!(target_os = "macos") {
+        SetupProblem::Unsupported
+    } else {
+        SetupProblem::ConfigInvalid
+    };
+    assert_reason(world, problem, "config").await;
 
     assert_reason(World::empty(), SetupProblem::ConfigMissing, "config not found at ").await;
     let world = World::empty();

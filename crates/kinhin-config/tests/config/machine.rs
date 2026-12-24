@@ -182,3 +182,14 @@ fn links_are_resolved_as_far_as_the_path_exists() {
     assert_eq!(id("second"), id("real/inner"));
     assert_eq!(id("dangling"), None);
 }
+
+#[test]
+fn the_time_zones_can_all_be_configured() {
+    let zones = Machine::time_zones();
+    assert!(zones.is_sorted());
+    for zone in ["Europe/Amsterdam", "America/New_York", "UTC"] {
+        assert!(zones.iter().any(|name| name == zone), "{zone}");
+    }
+    assert!(!zones.iter().any(|name| name.starts_with("right/")));
+    assert!(Machine.is_time_zone(&Machine::time_zone()));
+}

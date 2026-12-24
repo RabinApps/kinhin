@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
+use kinhin_core::telemetry::{Attributes, Counter, attribute};
 use kinhin_domain::{Forge, InstanceId, RedactedText, Runtime, RuntimeId, VmRecord};
 use kinhin_plan::backoff::SpawnBackoff;
 use tokio::sync::{Notify, Semaphore};
@@ -20,6 +21,7 @@ use crate::healing::Healer;
 use crate::hold::DrainHold;
 use crate::image_updates::ImageFollower;
 use crate::isolation::runtime_of;
+use crate::jobs::Jobs;
 use crate::live_log::LiveLogs;
 use crate::lock::lock;
 use crate::now::Now;
@@ -30,6 +32,7 @@ use crate::pipeline::PipelineCache;
 use crate::runners::Directory;
 use crate::store::Store;
 use crate::sweep::Sightings;
+use crate::telemetry::Reports;
 use crate::usage::Sampler;
 
 /// How many teardowns run at once.
@@ -54,7 +57,9 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
-/// | in `eta`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
+/// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
+///
+/// `attaching` is no such lock: whoever puts another forge in the place of one holds it until it listens to the new one.
 ///
 /// Each is a leaf: no two of them are held at once, except `writing` in [`Store`] and the file in [`Healer`], and none across an await.
 ///
@@ -72,11 +77,15 @@ pub(crate) struct Fleet {
     pub(crate) healer: Healer,
     pub(crate) follower: ImageFollower,
     pub(crate) eta: Eta,
+    pub(crate) jobs: Jobs,
     pub(crate) usage: Sampler,
+    pub(crate) reports: Reports,
     pub(crate) pipelines: PipelineCache,
     pub(crate) live_logs: LiveLogs,
     pub(crate) run: Mutex<CancellationToken>,
     pub(crate) forges: Mutex<Forges>,
+    /// Held while a forge takes the place of another, so that only one of them listens in the end.
+    pub(crate) attaching: tokio::sync::Mutex<()>,
     pub(crate) retry: Mutex<Retry>,
     pub(crate) backoff: Mutex<SpawnBackoff>,
     pub(crate) held: Mutex<BTreeMap<InstanceId, Instant>>,
@@ -91,7 +100,7 @@ pub(crate) struct Fleet {
     /// One permit for each forge that may be asked.
     pub(crate) forge_reads: Arc<Semaphore>,
     /// Starts the next pass at once.
-    pub(crate) wake: Notify,
+    pub(crate) wake: Arc<Notify>,
 }
 
 /// The lifecycle of one instance, seen from outside.
@@ -122,11 +131,14 @@ impl Fleet {
             healer: Healer::new(&parts, now.clone()),
             follower: ImageFollower::default(),
             eta: Eta::new(&parts.settings.eta, parts.eta_file.clone()),
+            jobs: Jobs::default(),
             usage: Sampler::default(),
+            reports: Reports::default(),
             pipelines: PipelineCache::default(),
             live_logs: LiveLogs::default(),
             run: Mutex::default(),
             forges: Mutex::default(),
+            attaching: tokio::sync::Mutex::default(),
             retry: Mutex::new(Retry::new(parts.timings.retry)),
             backoff: Mutex::default(),
             held: Mutex::default(),
@@ -138,7 +150,7 @@ impl Fleet {
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),
             forge_reads: Arc::new(Semaphore::new(FORGE_READS)),
-            wake: Notify::new(),
+            wake: Arc::default(),
             now,
             parts,
         })
@@ -186,6 +198,8 @@ impl Fleet {
     /// Counts an instance on `runtime` that never got a runner online.
     pub(crate) fn start_failed(&self, runtime: RuntimeId, reason: &str) {
         let reason = self.redacted(reason);
+        let attributes = Attributes::from([(attribute::POOL, runtime.as_str().to_owned())]);
+        self.telemetry().count(Counter::SpawnFailures, attributes);
         let delay = lock(&self.backoff).record_failure(runtime, reason.clone(), self.now.get());
         if delay > 0 {
             let runtime = runtime.as_str();
@@ -205,15 +219,15 @@ impl Fleet {
     }
 
     pub(crate) fn info(&self, component: &str, text: &str) {
-        self.parts.log.info(component, text);
+        self.log_of(component).info(component, text);
     }
 
     pub(crate) fn warn(&self, component: &str, text: &str) {
-        self.parts.log.warn(component, text);
+        self.log_of(component).warn(component, text);
     }
 
     pub(crate) fn error(&self, component: &str, text: &str) {
-        self.parts.log.error(component, text);
+        self.log_of(component).error(component, text);
     }
 
     /// Waits until every task has ended. No new one may be started meanwhile, except by those tasks.

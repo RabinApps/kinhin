@@ -47,6 +47,8 @@ async fn read(method: Method, url: &str, headers: HeaderMap) -> Result<Answer, r
 fn request(method: Method, url: &str, headers: HeaderMap) -> Result<(Client, Request), reqwest::Error> {
     let client = Client::builder()
         .user_agent("Kinhin/1.0")
+        // Another crate turns HTTP/2 on, for telemetry.
+        .http1_only()
         .timeout(TIMEOUT)
         .redirect(redirects())
         .build();

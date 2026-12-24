@@ -229,7 +229,10 @@ impl Fleet {
     /// Never runs twice at once: it depends on the mode whether healing or the task that follows the image calls it, and
     /// each does one thing at a time.
     pub(crate) async fn update_image(&self, run: &CancellationToken) -> Result<String, String> {
+        let began = self.now.clock().elapsed();
         let updated = self.parts.images.update(run).await;
+        let seconds = self.now.clock().elapsed().saturating_sub(began).as_secs_f64();
+        self.count_bake(seconds, updated.is_ok());
         updated.map_err(|error| error.to_string())?;
         *lock(&self.follower.state) = State::default();
         self.board.alert(ALERT, None);

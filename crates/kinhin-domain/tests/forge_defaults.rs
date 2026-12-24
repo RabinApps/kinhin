@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use kinhin_domain::{
     AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener,
     ForgeRegistration, ForgeRunner, InstanceNaming, JitForge, JobCorrelation, ListenerForge, PipelineJob,
-    PipelineStepState, RegistrationToken, Secret,
+    PipelineStepState, RegistrationToken, RuntimeId, Secret,
 };
 
 struct Minimal {
@@ -212,6 +212,10 @@ impl ListenerForge for TwoListeners {
             Arc::new(Listener("docker", self.0.clone())),
         ]
     }
+
+    fn offer(&self, _slots: &BTreeMap<RuntimeId, usize>) {}
+
+    fn notify(&self, _wake: Arc<dyn Fn() + Send + Sync>) {}
 }
 
 #[tokio::test]

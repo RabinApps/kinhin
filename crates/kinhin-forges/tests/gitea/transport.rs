@@ -4,9 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use kinhin_core::telemetry::{Counter, Options, attribute};
 use kinhin_domain::{CategorizedError as _, ErrorCategory, Secret};
 use kinhin_forges::gitea::{GiteaClient, GiteaCredentials, GiteaServer};
 use kinhin_forges::{Error, ForgeHttp};
+use kinhin_testkit::telemetry::Recorder;
 use tokio::task::JoinSet;
 use wiremock::matchers::any;
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -298,4 +300,19 @@ async fn an_answer_that_is_no_json_is_a_decoding_error_that_quotes_nothing() {
         assert!(!text.contains("secret") && !text.contains("sign in"), "{text}");
         assert_eq!(rig.pauses(), []);
     }
+}
+
+/// `ForgeRequestMetricsTests`: each attempt counts, also one that nothing answered.
+#[tokio::test]
+async fn each_request_is_counted_by_what_came_back() {
+    let rig = Rig::new();
+    let recorder = Recorder::of(rig.services.log.telemetry(), Options::default());
+    let server = recovering(vec![ResponseTemplate::new(503)]).await;
+    rig.client(&server.uri()).server_version().await.unwrap();
+    // Nobody listens there.
+    rig.client("https://127.0.0.1:1").server_version().await.unwrap_err();
+    let counted = recorder.read().counted(Counter::ForgeRequests);
+    let classes = counted.iter().map(|request| request[attribute::STATUS_CLASS].as_str());
+    assert_eq!(classes.collect::<Vec<_>>(), ["5xx", "2xx", "error", "error", "error"]);
+    assert!(counted.iter().all(|request| request[attribute::FORGE] == "gitea"));
 }

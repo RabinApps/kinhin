@@ -15,6 +15,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, check_change, load, outline};
 use kinhin_core::clock::Clock;
+use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, CredentialError};
 use kinhin_core::host::{self, HostResources, UsageProbe};
 use kinhin_core::log::Log;
@@ -30,6 +31,7 @@ use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use kinhin_images::{BakedImages, DockerImages};
+use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
@@ -157,6 +159,13 @@ pub trait Outside: Send + Sync {
     /// Runs the containers `docker` describes.
     fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime>;
 
+    /// Runs the container of a task, of the size that `docker` describes and as closed as a strict one. With
+    /// `accepts_shared_kernel` also where all containers share one VM.
+    fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime>;
+
+    /// Runs the commands of tasks. It stops all that a command started.
+    fn task_commands(&self) -> Arc<dyn CommandRunner>;
+
     /// The images of the Docker that `docker` describes. The bakes are recorded in `baked`.
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages;
 
@@ -169,11 +178,11 @@ pub trait Outside: Send + Sync {
     /// Looks for the programs that run jobs or install others. It waits for the disk.
     fn programs(&self) -> Programs;
 
-    /// Whether what runs jobs on the machine itself is installed, or why nobody can tell.
-    async fn has_host_agent(&self) -> Result<bool, String>;
+    /// Whether all of `agents`, which run jobs on the machine itself, are installed, or why nobody can tell.
+    async fn has_host_agents(&self, agents: &[HostAgent]) -> Result<bool, String>;
 
-    /// Installs it. Returns its version, or why it is not there. Only called when there is none.
-    async fn install_host_agent(&self) -> Result<String, String>;
+    /// Installs those that are not. Returns their names and versions, or why one is not there.
+    async fn install_host_agents(&self, agents: &[HostAgent]) -> Result<String, String>;
 
     /// Reaches the forges of the accounts whose tokens `tokens` has.
     ///
@@ -283,7 +292,8 @@ impl Workshop {
     }
 
     /// What there is to know from the config file, also when it does not load. `None` without one that can be read.
-    pub(crate) fn outline(&self) -> Option<Config> {
+    #[must_use]
+    pub fn outline(&self) -> Option<Config> {
         let text = self.config_bytes().and_then(|bytes| self.config_text(bytes)).ok()?;
         self.with_facts(|facts| outline(&text, facts))
     }
@@ -294,8 +304,7 @@ impl Workshop {
             naming: &self.naming,
             home: &self.home.to_string_lossy(),
             support_directory: &self.paths.support().to_string_lossy(),
-            // Only `tasks:` uses it, which this engine refuses.
-            time_zone: "UTC",
+            time_zone: &Machine::time_zone(),
             probe: &Machine,
         })
     }
@@ -392,9 +401,17 @@ impl Workshop {
 
 /// The stored token `name` of `headers_keychain:`, or why it cannot be read.
 fn alert_token(settings: credentials::Settings, name: &str) -> Result<Option<Secret<String>>, String> {
+    stored(settings, &credentials::Account::alerts(name))
+}
+
+/// What is stored for `account`, or why it cannot be read.
+pub(crate) fn stored(
+    settings: credentials::Settings,
+    account: &credentials::Account,
+) -> Result<Option<Secret<String>>, String> {
     let redactor = Arc::clone(&settings.redactor);
     let store = credentials::open(settings);
-    let token = store.and_then(|store| store.get(&credentials::Account::alerts(name)));
+    let token = store.and_then(|store| store.get(account));
     token.map_err(|error| redactor.redact(&error.to_string()))
 }
 

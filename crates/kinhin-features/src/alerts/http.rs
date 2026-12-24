@@ -43,6 +43,7 @@ impl HttpDelivery {
         let builder = || {
             Client::builder()
                 .user_agent("Kinhin/1.0")
+                .http1_only()
                 .referer(false)
                 .timeout(LIMIT)
                 // One would take the message and its token to wherever the endpoint points.

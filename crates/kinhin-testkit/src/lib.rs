@@ -6,3 +6,4 @@ pub mod control;
 pub mod forge;
 pub mod os;
 pub mod runtime;
+pub mod telemetry;

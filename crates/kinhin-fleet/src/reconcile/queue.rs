@@ -18,18 +18,21 @@ pub(super) struct Answer {
 }
 
 /// Counts a job that several accounts see once: for the one that is not refused, then for the one that covers a single
-/// repository, then for the first by name. Jobs without an id cannot be told apart and all stay. Then puts each
-/// account's jobs in order, the oldest first.
+/// repository, then for the first by name. Jobs without an id cannot be told apart and all stay, as do those a forge gave
+/// to an account. Then puts each account's jobs in order: those it was given, then the others, each the oldest first.
 pub(super) fn merge(mut answers: Vec<Answer>) -> Vec<Answer> {
     answers.sort_by(|a, b| rank(a).cmp(&rank(b)));
     let mut seen = BTreeSet::new();
     for answer in &mut answers {
-        let own: BTreeSet<_> = answer.jobs.iter().filter_map(key).collect();
+        let own: BTreeSet<_> = answer.jobs.iter().filter_map(shared_key).collect();
         answer
             .jobs
-            .retain(|job| key(job).is_none_or(|key| !seen.contains(&key)));
+            .retain(|job| shared_key(job).is_none_or(|key| !seen.contains(&key)));
         seen.extend(own);
-        ForgeJob::sort_fifo(&mut answer.jobs);
+        answer.jobs.sort_by_key(|job| {
+            let date = planned_date(job);
+            (!job.is_assigned, date.is_none(), date)
+        });
     }
     answers.sort_by(|a, b| a.account.cmp(&b.account));
     answers
@@ -39,16 +42,32 @@ fn rank(answer: &Answer) -> (bool, bool, &str) {
     (answer.is_refused, answer.attributes_by_repo, &answer.account)
 }
 
-fn key(job: &ForgeJob) -> Option<(String, String)> {
+/// Names a job that other accounts may see too.
+fn shared_key(job: &ForgeJob) -> Option<(String, String)> {
+    if job.is_assigned {
+        return None;
+    }
     let id = job.correlation.as_ref()?.job_id.clone()?;
     Some((job.repository.clone()?, id))
+}
+
+/// The date the plan counts `job` with. One that a forge gave to this fleet needs a runner whenever it was made, so
+/// without a date it counts as the oldest.
+pub(super) fn planned_date(job: &ForgeJob) -> Option<Timestamp> {
+    let oldest = || Timestamp::from_unix_seconds(0.0).ok();
+    enqueued_at(job).or_else(|| oldest().filter(|_| job.is_assigned))
+}
+
+/// The jobs that wait. Not those that a forge gave to this fleet: they have a runner, or get one next.
+pub(super) fn unassigned(answer: &Answer) -> impl Iterator<Item = &ForgeJob> {
+    answer.jobs.iter().filter(|job| !job.is_assigned)
 }
 
 /// The jobs in the queue, the oldest first and those without a date last. `runtime_for` says where one will run.
 pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> RuntimeId) -> Vec<QueuedJob> {
     let mut jobs: Vec<_> = answers
         .iter()
-        .flat_map(|answer| answer.jobs.iter().map(|job| (answer.account.as_str(), job)))
+        .flat_map(|answer| unassigned(answer).map(|job| (answer.account.as_str(), job)))
         .collect();
     jobs.sort_by_key(|(_, job)| {
         let date = enqueued_at(job);
@@ -91,7 +110,7 @@ fn queue_key(account: &str, job: &ForgeJob) -> String {
 pub(super) fn by_repo(answers: &[Answer]) -> Option<BTreeMap<String, usize>> {
     let several = || answers.iter().filter(|answer| answer.attributes_by_repo);
     several().next()?;
-    let repositories = several().flat_map(|answer| &answer.jobs);
+    let repositories = several().flat_map(unassigned);
     Some(count(repositories.filter_map(|job| job.repository.clone())))
 }
 

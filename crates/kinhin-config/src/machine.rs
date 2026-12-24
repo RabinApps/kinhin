@@ -23,6 +23,26 @@ const END: &str = "-----END CERTIFICATE-----";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Machine;
 
+impl Machine {
+    /// The IANA name of the time zone it is in, as far as it says one.
+    #[must_use]
+    pub fn time_zone() -> String {
+        let zone = TimeZone::system();
+        zone.iana_name().unwrap_or("UTC").to_owned()
+    }
+
+    /// The IANA names of the time zones that it knows, in order.
+    #[must_use]
+    pub fn time_zones() -> Vec<String> {
+        let names = jiff::tz::db().available().map(|name| name.as_str().to_owned());
+        // Unix also has each zone in folders for other ways to count leap seconds.
+        let usual = names.filter(|name| !name.starts_with("posix/") && !name.starts_with("right/"));
+        let mut names: Vec<_> = usual.filter(|name| Self.is_time_zone(name)).collect();
+        names.sort();
+        names
+    }
+}
+
 impl HostProbe for Machine {
     /// Names count as they are written in the database: `europe/london` is none.
     fn is_time_zone(&self, name: &str) -> bool {

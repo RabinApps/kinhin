@@ -23,6 +23,7 @@ scenarios!(
     a_runner_that_deregisters_is_done,
     a_job_that_ended_is_not_shown_any_more,
     a_late_answer_does_not_show_an_ended_job_again,
+    a_forge_that_does_not_answer_changes_nothing_about_its_jobs,
 );
 
 const SHARED: &str = "isolation: shared\nmax_runners: 1";
@@ -323,5 +324,19 @@ async fn a_late_list_changes_nothing() {
     world.until_phase(VmPhase::Ready, 0).await;
     let phases = |world: &World| world.docker().control().subjects(RuntimeOperation::Teardown);
     assert_eq!(phases(&world), [name]);
+    world.stop_clean().await;
+}
+
+/// The answer of one account says nothing about the jobs of another.
+async fn a_forge_that_does_not_answer_changes_nothing_about_its_jobs(mode: Mode) {
+    let setup = Setup::new(mode).accounts(&[("main", "acme/api"), ("other", "acme/web")]);
+    let world = setup.config(SHARED).start().await;
+    let name = world.until_busy().await;
+    let control = world.account("main").control();
+    control.fail_always(ForgeOperation::RunningJobs, || failure().into());
+    world.passes(3).await;
+    assert!(control.count(ForgeOperation::RunningJobs) > 1);
+    let record = world.engine.status().records.remove(0);
+    assert_eq!((record.id, record.job.as_deref()), (name, Some("job 0")));
     world.stop_clean().await;
 }

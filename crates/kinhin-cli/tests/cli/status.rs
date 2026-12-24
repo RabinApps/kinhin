@@ -67,6 +67,25 @@ async fn a_daemon_that_answers_is_healthy() {
     let quiet = world.run(&["status", "-q"]).await;
     assert_eq!((quiet.code, quiet.stdout.as_str()), (0, ""));
 
+    // While it estimates, how long the queue takes.
+    let estimates = json!({
+        "enabled": true, "storeBuilt": true, "samples": 3, "runningJobEstimates": [],
+        "queueClear": {
+            "samples": 3, "typicalDurationSeconds": 60.0, "medianDurationSeconds": 60.0, "queueDepth": 1,
+            "effectiveJobCapacity": 1, "estimatedClearSeconds": 60.1, "confidence": "low",
+            "jobEstimates": [{"id": "1", "estimatedFinishSeconds": 60.1}],
+        },
+    });
+    for (is_enabled, seconds) in [(true, Some(60.0)), (false, None)] {
+        let mut answer = estimates.clone();
+        answer["enabled"] = json!(is_enabled);
+        let answers = [("status", Ok(Some(fleet.clone()))), ("eta_status", Ok(Some(answer)))];
+        let world = World::with_daemon(&Script::new(&answers));
+        let document = world.run(&["status", "--json"]).await.json();
+        assert_eq!(document["eta"]["queueClear"]["estimatedClearSeconds"].as_f64(), seconds);
+        assert_eq!(document.get("eta").is_some(), is_enabled);
+    }
+
     // What an older daemon does not send is left out.
     let old = World::with_daemon(&Script::new(&[("status", Ok(Some(status(false, false))))]));
     let document = old.run(&["status", "--json"]).await.json();
@@ -124,12 +143,14 @@ impl Clock for FarFuture {
 async fn an_age_needs_a_date() {
     let mut world = World::new();
     world.clock = Arc::new(FarFuture);
-    let outcome = world.run(&["status"]).await;
-    assert_eq!(outcome.code, 1);
-    assert!(
-        outcome
-            .stderr
-            .starts_with("kinhin: the clock of this machine is wrong: "),
-        "{outcome:?}"
-    );
+    for command in ["status", "telemetry"] {
+        let outcome = world.run(&[command]).await;
+        assert_eq!(outcome.code, 1);
+        assert!(
+            outcome
+                .stderr
+                .starts_with("kinhin: the clock of this machine is wrong: "),
+            "{outcome:?}"
+        );
+    }
 }

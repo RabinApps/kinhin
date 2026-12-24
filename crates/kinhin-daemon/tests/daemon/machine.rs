@@ -8,6 +8,7 @@ use std::sync::Arc;
 use kinhin_config::Account;
 use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, ThisMachine, Workshop};
 use kinhin_domain::{AccountName, ForgeId, HostArch, HostOs, RuntimeHealth, RuntimeId, Secret};
+use kinhin_runtimes::HostAgent;
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
 use wiremock::matchers::path;
@@ -115,6 +116,7 @@ async fn the_doctor_asks_docker() {
 async fn the_runner_agent_is_installed_from_its_releases() {
     // The SHA-256 of `abc`, as FIPS 180 gives it.
     const DIGEST: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    const GITEA: &[HostAgent] = &[HostAgent::Gitea];
     let server = MockServer::start().await;
     let world = World::empty();
     let (workshop, _writer) = world.workshop();
@@ -123,11 +125,12 @@ async fn the_runner_agent_is_installed_from_its_releases() {
         releases: server.uri(),
         os: HostOs::Linux,
         arch: HostArch::X86_64,
+        ..HostAgentSource::default()
     };
-    assert_eq!(machine.has_host_agent().await, Ok(false));
-    let problem = machine.install_host_agent().await.unwrap_err();
+    assert_eq!(machine.has_host_agents(GITEA).await, Ok(false));
+    let problem = machine.install_host_agents(GITEA).await.unwrap_err();
     assert!(problem.contains("404"), "{problem}");
-    assert_eq!(machine.has_host_agent().await, Ok(false));
+    assert_eq!(machine.has_host_agents(GITEA).await, Ok(false));
 
     let folder = "/gitea/runner/releases/download/v9.9.9";
     for (at, body) in [
@@ -144,13 +147,16 @@ async fn the_runner_agent_is_installed_from_its_releases() {
         let answer = ResponseTemplate::new(200).set_body_string(body);
         Mock::given(path(at)).respond_with(answer).mount(&server).await;
     }
-    assert_eq!(machine.install_host_agent().await.as_deref(), Ok("9.9.9"));
-    assert_eq!(machine.has_host_agent().await, Ok(true));
+    assert_eq!(
+        machine.install_host_agents(GITEA).await.as_deref(),
+        Ok("gitea-runner 9.9.9")
+    );
+    assert_eq!(machine.has_host_agents(GITEA).await, Ok(true));
 
     let os = Arc::new(FaultyOs::new());
     os.fail(Call::CheckExecutable, 1, ErrorKind::Other);
     machine.os = os;
-    assert!(machine.has_host_agent().await.is_err());
+    assert!(machine.has_host_agents(GITEA).await.is_err());
 }
 
 #[tokio::test]

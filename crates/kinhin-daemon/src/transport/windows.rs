@@ -203,7 +203,7 @@ mod tests {
         let _listener = listen(&name_of(&path)).unwrap();
         let pipe = open(&name_of(&path)).unwrap();
         let error = talk_to(Ok(SYSTEM), pipe, &path).err().unwrap();
-        assert!(matches!(error, Error::UnsafeSocketPath { .. }));
+        assert!(error.to_string().ends_with("owned by this user"));
     }
 
     #[test]
@@ -238,9 +238,9 @@ mod tests {
             .create(name_of(&path))
             .unwrap();
         let error = bind(Arc::new(SystemOs), &path).await.err().unwrap();
-        assert!(matches!(error, Error::BindFailed { .. }));
+        assert!(error.to_string().starts_with("could not bind socket"));
         let error = connect(&path).await.err().unwrap();
-        assert!(matches!(error, Error::ConnectionFailed { source: Some(_), .. }));
+        assert!(error.to_string().starts_with("could not connect") && std::error::Error::source(&error).is_some());
     }
 
     /// Reads who may use the pipe as any program can, with the .NET that comes with Windows.

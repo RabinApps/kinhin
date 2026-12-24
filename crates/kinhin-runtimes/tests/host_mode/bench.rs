@@ -1,5 +1,6 @@
 //! A runtime on a disk of its own, and the line its programs are on.
 
+use std::collections::BTreeMap;
 use std::env::{self, consts::EXE_SUFFIX};
 use std::fs;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read};
@@ -8,13 +9,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use kinhin_bootstrap::{HostFile, HostRegistration, HostRunner};
+use kinhin_bootstrap::{HostCommand, HostFile, HostRegistration, HostRunner};
 use kinhin_core::clock::SystemClock;
 use kinhin_core::command::{Reach, SystemRunner};
+use kinhin_core::host::OS;
 use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{HostSandboxMode, InstanceId, InstanceNaming, RepoRoute, Runtime, RuntimeError, ShellResult};
-use kinhin_runtimes::{Error, HostRuntime, HostSettings, Services};
+use kinhin_runtimes::{Error, HostAgent, HostRuntime, HostSettings, Services};
 use kinhin_testkit::os::FaultyOs;
 use tokio_util::sync::CancellationToken;
 
@@ -48,15 +51,29 @@ impl Bench {
 
     /// This program under another name, as which it does something else.
     pub fn install(&self, name: &str) -> PathBuf {
-        let folder = self.settings.support.join("host-runner");
-        fs::create_dir_all(&folder).unwrap();
-        let program = folder.join(format!("{name}{EXE_SUFFIX}"));
+        let program = self.agents().join(format!("{name}{EXE_SUFFIX}"));
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
         let own = env::current_exe().unwrap();
         // The disk for short-lived files can be another one.
         if !program.exists() && fs::hard_link(&own, &program).is_err() {
             fs::copy(own, &program).unwrap();
         }
         program
+    }
+
+    pub fn agents(&self) -> PathBuf {
+        self.settings.support.join("host-runner")
+    }
+
+    /// GitHub's runner, as far as kinhin knows it. Returns its folder.
+    pub fn install_github(&self) -> PathBuf {
+        self.install("actions-runner/bin/Runner.Listener");
+        let folder = self.agents().join("actions-runner");
+        fs::write(folder.join("run.cmd"), "@\"%~dp0bin\\Runner.Listener.exe\" run\r\n").unwrap();
+        let script = folder.join("run.sh");
+        fs::write(&script, "#!/bin/sh\n\"${0%/*}/bin/Runner.Listener\" run\n").unwrap();
+        self.files.set_mode(&script, 0o700).unwrap();
+        folder
     }
 
     pub fn runtime(&self) -> HostRuntime {
@@ -95,7 +112,7 @@ impl Bench {
         let runners = manners.iter().enumerate();
         let runners = runners.map(|(index, manner)| runner(index + 1, &["daemon", &self.address, manner]));
         HostRegistration {
-            agent: "gitea-runner".to_owned(),
+            agent: HostAgent::Gitea,
             runners: runners.collect(),
         }
     }
@@ -111,6 +128,12 @@ impl Bench {
     }
 }
 
+/// Adds `words` to what registers the first runner of `registration`.
+pub fn register_with(registration: &mut HostRegistration, words: &[&str]) {
+    let register = registration.runners[0].register.as_mut().unwrap();
+    register.arguments.extend(words.iter().map(|word| (*word).to_owned()));
+}
+
 /// A runner that registers without trouble.
 pub fn runner(number: usize, run: &[&str]) -> HostRunner {
     let file = |name: &str, content: &str| HostFile {
@@ -119,14 +142,18 @@ pub fn runner(number: usize, run: &[&str]) -> HostRunner {
     };
     let arguments = |command: &[&str]| {
         let words = ["-c", "config.yaml"].iter().chain(command);
-        words.map(|word| (*word).to_owned()).collect()
+        HostCommand {
+            program: HostAgent::Gitea.program(OS).to_owned(),
+            arguments: words.map(|word| (*word).to_owned()).collect(),
+            environment: BTreeMap::new(),
+        }
     };
     HostRunner {
         folder: format!("gitea-{number}"),
         folders: vec!["joblogs".to_owned()],
-        config: file("config.yaml", "log: {}\n"),
-        token: file(".kinhin-token", "TOKEN"),
-        register: arguments(&["register"]),
+        config: Some(file("config.yaml", "log: {}\n")),
+        token: Some(file(".kinhin-token", "TOKEN")),
+        register: Some(arguments(&["register"])),
         run: arguments(run),
     }
 }

@@ -18,8 +18,15 @@ pub enum ResetScope {
 }
 
 impl ResetScope {
-    /// All of them, in the order of the menu.
-    pub const EVERY: [Self; 4] = [Self::Config, Self::Daemon, Self::Sandbox, Self::All];
+    /// Those that this version can do, in the order of the menu.
+    pub const OFFERED: [Self; 3] = [Self::Config, Self::Daemon, Self::All];
+
+    /// The scope called `name` on the command line, also one that is not offered: its refusal says what to do instead.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        let scopes = Self::OFFERED.into_iter().chain([Self::Sandbox]);
+        scopes.into_iter().find(|scope| scope.as_str() == name)
+    }
 
     /// Its name on the command line.
     #[must_use]
@@ -48,8 +55,8 @@ impl ResetScope {
     pub const fn summary(self) -> &'static str {
         match self {
             Self::Config => {
-                "Delete the config file, every stored token, logs and local state. The toolchain cache and the daemon are \
-                 kept."
+                "Stop the fleet and delete the config file, every stored token, logs and local state. The toolchain cache \
+                 and the daemon are kept."
             }
             Self::Daemon => {
                 "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` \
@@ -82,6 +89,8 @@ pub struct ResetPlan {
     /// Why nobody knows them. The reset tries to remove them all the same.
     pub(super) token_problem: Option<String>,
     pub(super) is_daemon_alive: bool,
+    /// How many jobs its fleet runs.
+    pub(super) running_jobs: usize,
     /// What the service of the daemon is called, if it goes.
     pub(super) service: Option<&'static str>,
     pub(super) cache_bytes: Option<u64>,
@@ -101,6 +110,7 @@ impl ResetPlan {
             tokens: Vec::new(),
             token_problem: None,
             is_daemon_alive: false,
+            running_jobs: 0,
             service: None,
             cache_bytes: None,
             config_error: None,
@@ -114,8 +124,13 @@ impl ResetPlan {
     pub fn describe(&self) -> String {
         let mut lines = vec![format!("kinhin reset — {}", self.scope.label())];
         let mut say = |text: String| lines.push(format!("  {text}"));
-        if self.scope.includes_daemon() && self.is_daemon_alive {
-            say("stop the fleet (the running daemon)".to_owned());
+        if self.is_daemon_alive {
+            // Also without a job: one can start before the user has answered.
+            let jobs = match self.running_jobs {
+                0 => "a job that runs by then ends with it".to_owned(),
+                count => format!("{count} running job(s) end with it"),
+            };
+            say(format!("stop the fleet (the running daemon): {jobs}"));
         }
         if let Some(service) = self.service {
             say(format!("remove the daemon {service}"));
@@ -140,7 +155,7 @@ impl ResetPlan {
             say(format!("delete {count} {noun}: {}", self.tokens.join(", ")));
         }
         if self.scope == ResetScope::Config && self.is_daemon_alive {
-            say("note: the running daemon keeps serving with its in-memory token until restarted".to_owned());
+            say("note: the daemon goes on without a fleet and waits for a new setup".to_owned());
         }
         if let Some(why) = &self.config_error {
             say(format!(
@@ -156,11 +171,12 @@ impl ResetPlan {
 
     /// What there is to say when the user did not see [`describe`](Self::describe), beside what is left behind.
     #[must_use]
-    pub fn note(&self) -> Option<String> {
-        let why = self.config_error.as_ref()?;
-        Some(format!(
-            "the config could not be read ({why}); the tart path came from the defaults"
-        ))
+    pub fn notes(&self) -> Vec<String> {
+        let jobs = (self.running_jobs > 0).then(|| format!("{} running job(s) end with the fleet", self.running_jobs));
+        let config = self.config_error.as_ref();
+        let config =
+            config.map(|why| format!("the config could not be read ({why}); the tart path came from the defaults"));
+        jobs.into_iter().chain(config).collect()
     }
 
     /// What to say when no token is left and the store removed `count`. It may have found none because its file was
@@ -224,9 +240,19 @@ mod tests {
 
     /// `ResetEverythingTests.testDescribe…`
     #[test]
+    fn a_token_is_called_what_its_system_calls_it() {
+        let noun = |platform| ResetPlan::new(ResetScope::All, platform, PathBuf::new()).token_noun();
+        assert_eq!(
+            [Platform::MacOs, Platform::Linux, Platform::Windows].map(noun),
+            ["keychain token(s)", "stored token(s)", "stored token(s)"]
+        );
+    }
+
+    #[test]
     fn a_plan_says_all_of_it() {
         let mut plan = ResetPlan::new(ResetScope::All, Platform::MacOs, "/kinhin".into());
         plan.is_daemon_alive = true;
+        plan.running_jobs = 2;
         plan.service = Some("LaunchAgent (com.kinhin.daemon)");
         plan.cache_bytes = Some(4_000);
         plan.tokens = vec!["github".to_owned(), "gitea:work".to_owned()];
@@ -234,7 +260,7 @@ mod tests {
         plan.problems = vec!["VMs stay".to_owned()];
         plan.token_problem = Some("locked".to_owned());
         let expected = "kinhin reset — Everything
-  stop the fleet (the running daemon)
+  stop the fleet (the running daemon): 2 running job(s) end with it
   remove the daemon LaunchAgent (com.kinhin.daemon)
   removing the toolchain cache (4 KB)
   empty /kinhin
@@ -250,9 +276,10 @@ mod tests {
 
     #[test]
     fn every_scope_has_its_words() {
-        let names = ResetScope::EVERY.map(ResetScope::as_str);
-        assert_eq!(names, ["config", "daemon", "sandbox", "all"]);
-        for scope in ResetScope::EVERY {
+        assert_eq!(ResetScope::named("vms"), None);
+        for name in ["config", "daemon", "sandbox", "all"] {
+            let scope = ResetScope::named(name).unwrap();
+            assert_eq!(scope.as_str(), name);
             assert!(!scope.summary().is_empty());
             let plan = ResetPlan::new(scope, Platform::Linux, "/kinhin".into());
             let text = plan.describe();

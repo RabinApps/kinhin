@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use kinhin_domain::{Forge as _, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner};
+use kinhin_domain::{
+    Forge as _, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner, JobCorrelation, Timestamp,
+};
 use kinhin_forges::gitea::{GiteaForge, GiteaServer};
 
 use crate::{Connected, Rig, Route, TOKEN, TOKEN_PATH, VERSION_PATH, owned, requests, route, routes, settings};
@@ -14,6 +16,8 @@ const FORGEJO_QUEUE: &str = "GET /api/v1/repos/acme/web/actions/runners/jobs?lab
 const QUEUE: &str = "GET /api/v1/repos/acme/web/actions/jobs?status=queued&page=1&limit=50";
 const WAITING: &str = "GET /api/v1/repos/acme/web/actions/tasks?status=waiting&page=1&limit=50";
 const RUNNING: &str = "GET /api/v1/repos/acme/web/actions/tasks?status=running&page=1&limit=50";
+/// What Gitea has from 1.25, and Forgejo not.
+const IN_PROGRESS: &str = "GET /api/v1/repos/acme/web/actions/jobs?status=in_progress&page=1&limit=50";
 const RUNNERS: &str = "GET /api/v1/repos/acme/web/actions/runners?page=1&limit=50";
 const RUNNERS_MISSING: Route = ("GET /api/v1/repos/acme/web/actions/runners", 404, "");
 const NO_TASKS: &str = r#"{"total_count":0,"workflow_runs":[]}"#;
@@ -340,6 +344,9 @@ async fn a_forgejo_that_is_configured_as_gitea_says_so() {
 #[tokio::test]
 async fn running_jobs_are_the_running_tasks_of_all_pages() {
     let connected = Connected::new(GiteaServer::Gitea, "acme/web", "1.24.0", |request| {
+        if request == IN_PROGRESS {
+            return (404, String::new());
+        }
         let task = r#"{"id":#,"name":"t#","status":"running","runner_name":"vm-#","repo_full_name":"acme/web"}"#;
         let tasks = match page(request) {
             1 => entries(50, 1, task),
@@ -356,12 +363,69 @@ async fn running_jobs_are_the_running_tasks_of_all_pages() {
     assert_eq!(jobs[97].repository.as_deref(), Some("acme/web"));
     assert_eq!(jobs[97].correlation.as_ref().unwrap().job_id.as_deref(), Some("98"));
     let second = RUNNING.replace("page=1", "page=2");
-    assert_eq!(connected.requests().await, [RUNNING, &second]);
+    assert_eq!(connected.requests().await, [IN_PROGRESS, RUNNING, &second]);
+    // The missing list is not asked for again.
+    connected.forge.running_jobs().await.unwrap();
+    assert_eq!(connected.requests().await.len(), 5);
+}
+
+/// A real Gitea 1.26.4 names no runner in its list of tasks.
+#[tokio::test]
+async fn running_jobs_are_the_jobs_in_progress_where_the_server_lists_them() {
+    let table: &'static [Route] = &[(
+        IN_PROGRESS,
+        200,
+        r#"{"total_count":4,"jobs":[
+            {"id":5,"run_id":3,"run_attempt":2,"name":"build","status":"in_progress","runner_name":"vm-1",
+             "url":"https://g/api/v1/repos/acme/web/actions/jobs/5","created_at":"2026-12-24T11:59:00Z",
+             "started_at":"2026-12-24T12:00:00Z","completed_at":"1970-01-01T00:00:00Z"},
+            {"id":5,"name":"build","runner_name":"vm-1"},
+            {"id":6,"name":"starts","started_at":"1970-01-01T00:00:00Z","runner_name":"vm-2"},
+            {"id":7,"name":"waits","status":"in_progress"}]}"#,
+    )];
+    let connected = Connected::repository(table).await;
+    let jobs = connected.forge.running_jobs().await.unwrap();
+    assert_eq!(connected.requests().await, [IN_PROGRESS]);
+    let names: Vec<_> = jobs
+        .iter()
+        .map(|job| (job.name.as_str(), job.runner_name.as_deref(), job.repository.as_deref()))
+        .collect();
+    let repository = Some("acme/web");
+    assert_eq!(
+        names,
+        [
+            ("build", Some("vm-1"), repository),
+            ("starts", Some("vm-2"), repository)
+        ]
+    );
+    let date = |text| Timestamp::parse_iso8601(text);
+    let build = JobCorrelation {
+        run_id: Some("3".to_owned()),
+        run_attempt: Some(2),
+        job_id: Some("5".to_owned()),
+        job_name: Some("build".to_owned()),
+        repository: Some("acme/web".to_owned()),
+        enqueued_at: date("2026-12-24T11:59:00Z"),
+        started_at: date("2026-12-24T12:00:00Z"),
+        ..JobCorrelation::default()
+    };
+    assert_eq!(jobs[0].correlation, Some(build));
+    assert_eq!(jobs[1].correlation.as_ref().unwrap().started_at, None);
+
+    // Nothing runs: a runner that still reads busy has just finished.
+    let connected = Connected::repository(&[(IN_PROGRESS, 200, r#"{"total_count":0,"jobs":[]}"#)]).await;
+    assert_eq!(connected.forge.running_jobs().await.unwrap(), []);
+    assert_eq!(connected.requests().await, [IN_PROGRESS]);
+    let failing = Connected::repository(&[(IN_PROGRESS, 401, "")]).await;
+    assert!(failing.forge.running_jobs().await.is_err());
 }
 
 #[tokio::test]
 async fn a_long_list_of_running_tasks_stops_after_four_pages() {
     let connected = Connected::new(GiteaServer::Gitea, "acme/web", "1.24.0", |request| {
+        if request == IN_PROGRESS {
+            return (404, String::new());
+        }
         let tasks = entries(
             50,
             page(request) * 50,
@@ -371,7 +435,7 @@ async fn a_long_list_of_running_tasks_stops_after_four_pages() {
     })
     .await;
     assert_eq!(connected.forge.running_jobs().await.unwrap().len(), 200);
-    assert_eq!(connected.requests().await.len(), 4);
+    assert_eq!(connected.requests().await.len(), 5);
 }
 
 // ForgeTests.testGiteaRunningJobsFallBackToBusyRunners

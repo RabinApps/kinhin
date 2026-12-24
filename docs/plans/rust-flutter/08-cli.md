@@ -39,8 +39,10 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - `image` has `prepare`, `digest`, `update`, `list`, `delete` and `prune`, for Docker only, so `prepare` needs `--docker`. There is no `rollback`, which Swift
   has for Tart alone. A config that is wrong ends each of them, where Swift goes on without it in the last three.
 - `heal` without a daemon shows no old events, because they are read over the RPC.
+- `status --json` has `eta` while estimates are on. `telemetry` shows what the export does.
 - `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
-  them. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
+  them. Its plan says what happens to the fleet: `config` stops the engine, and the running jobs end with it. A daemon then waits for a new config,
+  where Swift goes on with the tokens it just removed. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
 - An install that fails leaves nothing behind: it removes the service, or puts back the service that was there and starts it again. Swift leaves the new file.
 - The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
 - A debug build refuses to install itself because of how it was built, not because of its path.

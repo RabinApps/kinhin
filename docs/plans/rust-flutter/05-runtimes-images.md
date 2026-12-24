@@ -33,7 +33,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path.
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
-6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea and Forgejo on macOS, Linux and Windows, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). `kinhin setup repair host-agent` installs the agent. Still to do: the other forges, which it refuses, a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
+6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo and GitHub on macOS, Linux and Windows, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub has run a real job this way. `kinhin setup repair host-agent` installs the agent. Still to do: the other forges, which it refuses, a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
 
@@ -49,7 +49,12 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - Nothing installs the agent by itself: healing asks first, as in Swift, or the user runs `kinhin-rs setup repair host-agent`. The version is Gitea's newest, or 3.5.0 when its
   feed does not answer. The SHA-256 comes from the `checksums.txt` of the same release, so a release that was tampered with at its source passes, as in
   Swift. Without a digest nothing is installed. An agent that is there is never replaced.
-- Rust takes the plain program instead of the `.xz` that Swift takes, so it unpacks nothing. Gitea has none for Windows on ARM: the command says so.
+- Rust takes the plain program of Gitea's runner instead of the `.xz` that Swift takes, so it unpacks nothing. Gitea has none for Windows on ARM: the command says so.
+- GitHub's runner is an archive (`.tar.gz`, for Windows `.zip`). Its SHA-256 comes from the notes of the release, so there is no pinned version: without an answer of the feed nothing is installed.
+  Nothing in an archive gets out of its folder: names that lead elsewhere, hard links and devices are refused, a link may only lead to a file of the archive, and no more than 2 GB come out of it.
+- Each runner of GitHub gets a copy of the agent (420 MB, which takes no space where the disk can share files), because it keeps its registration beside its program. In Swift the first runners of all instances share one folder.
+- GitHub's runner registers with `Runner.Listener configure`, without `config.sh`. The registration token and the config of a scale set's runner are in its environment, never in its arguments. Other users cannot read that, but jobs that run at the same time can: they are the same user.
+- Only the agents of the forges in the config are installed. Swift always installs those of Gitea and GitHub.
 
 `kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
 

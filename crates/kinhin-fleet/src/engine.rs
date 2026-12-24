@@ -79,6 +79,7 @@ impl Engine {
     /// Starts no new instance until [`resume`](Self::resume). Jobs that run go on.
     pub fn pause(&self) {
         self.fleet.board.change(|status| status.paused = true);
+        self.fleet.offer_room();
         self.fleet.info("engine", "paused (no new instances will be started)");
     }
 
@@ -140,6 +141,7 @@ impl Engine {
                 self.fleet.schedule_teardown(&id, "engine stopped");
             }
             self.fleet.drain().await;
+            self.fleet.show_gauges();
             self.fleet.parts.run_stamp.clear();
         }
     }
@@ -148,10 +150,13 @@ impl Engine {
     async fn end_run(&self) {
         lock(&self.fleet.run).cancel();
         self.fleet.drain().await;
+        self.fleet.end_listening().await;
         lock(&self.fleet.held).clear();
         self.fleet.end_healing();
         self.fleet.end_following();
         self.fleet.board.change(|status| status.running = false);
+        self.fleet.show_gauges();
+        self.fleet.show_usage(&Usage::default());
     }
 }
 
