@@ -3,18 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_connection.dart';
 import 'package:kinhin_app/client/fake/fake_host_client.dart';
 import 'package:kinhin_app/client/fake/fake_jobs_client.dart';
+import 'package:kinhin_app/desktop/desktop.dart';
+import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/code_box.dart';
+import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
 import 'package:kinhin_app/ui/components/job_panel.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
+import 'package:kinhin_app/ui/components/link_text.dart';
 import 'package:kinhin_app/ui/components/live.dart';
 import 'package:kinhin_app/ui/components/page_layout.dart';
 import 'package:kinhin_app/ui/theme/width_class.dart';
@@ -340,5 +345,90 @@ void main() {
     expect(find.text('What the daemon wrote'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Apply')).dy, lessThanOrEqualTo(576));
     expect(tester.getSize(find.byType(Placeholder)).height, greaterThan(400));
+  });
+
+  testWidgets('a copy button copies and says so for a moment', (tester) async {
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await showWidget(
+      tester,
+      const Row(
+        children: [
+          CopyButton('go@1.27', name: 'go'),
+          CopyButton('x', label: 'Take'),
+        ],
+      ),
+    );
+    expect(find.text('Take'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Copy go'));
+    await tester.pump();
+    expect(copied, 'go@1.27');
+    expect(find.text('Copied'), findsOneWidget);
+    await tester.tap(find.text('Copied'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('Copied'), findsNothing);
+    // Closing the page in between is no error.
+    await tester.tap(find.text('Take'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a link opens in the browser, or shows its address', (tester) async {
+    final desktop = FakeDesktop();
+    await showWidget(
+      tester,
+      Provider<Desktop>.value(value: desktop, child: const LinkText('Docs', 'https://example.com/docs')),
+    );
+    await tester.tap(find.text('Docs'));
+    await tester.pumpAndSettle();
+    expect(desktop.opened, ['https://example.com/docs']);
+    expect(find.byType(Dialog), findsNothing);
+    desktop.canOpen = false;
+    await tester.tap(find.text('Docs'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.com/docs'), findsOneWidget);
+  });
+
+  testWidgets('a question is red only when the answer destroys something', (tester) async {
+    for (final kind in const [ButtonKind.danger, ButtonKind.primary]) {
+      late BuildContext page;
+      await showWidget(
+        tester,
+        Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox();
+          },
+        ),
+      );
+      final answer = kind == ButtonKind.danger
+          ? confirmDanger(page, title: 'Go?', message: '', confirm: 'Go')
+          : confirmDanger(page, title: 'Go?', message: '', confirm: 'Go', kind: kind);
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppButton>(find.widgetWithText(AppButton, 'Go')).kind, kind);
+      await tester.tap(find.text('Go'));
+      await tester.pumpAndSettle();
+      expect(await answer, isTrue);
+    }
+  });
+
+  testWidgets('a narrow page says what it is for, though the header has its title', (tester) async {
+    await showWidget(
+      tester,
+      const SizedBox(
+        height: 500,
+        child: PageLayout(widthClass: WidthClass.narrow, title: 'Logs', subtitle: 'What the daemon wrote'),
+      ),
+      size: const Size(350, 500),
+    );
+    expect(find.text('Logs'), findsNothing);
+    expect(find.text('What the daemon wrote'), findsOneWidget);
   });
 }

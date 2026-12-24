@@ -116,6 +116,10 @@ class _Translations$common$ja extends Translations$common$en {
   @override
   String get copy => 'コピー';
   @override
+  String get copied => 'コピーしました';
+  @override
+  String copyNamed({required Object name}) => '${name} をコピー';
+  @override
   String get add => '追加';
   @override
   String get remove => '削除';

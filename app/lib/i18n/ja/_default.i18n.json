@@ -20,6 +20,8 @@
     "back": "戻る",
     "close": "閉じる",
     "copy": "コピー",
+    "copied": "コピーしました",
+    "copyNamed": "{name} をコピー",
     "add": "追加",
     "remove": "削除",
     "edit": "編集",

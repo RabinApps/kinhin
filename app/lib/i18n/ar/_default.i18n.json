@@ -20,6 +20,8 @@
     "back": "رجوع",
     "close": "إغلاق",
     "copy": "نسخ",
+    "copied": "تم النسخ",
+    "copyNamed": "نسخ {name}",
     "add": "إضافة",
     "remove": "إزالة",
     "edit": "تحرير",

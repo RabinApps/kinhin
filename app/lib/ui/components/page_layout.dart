@@ -26,7 +26,7 @@ class PageLayout extends StatelessWidget {
   /// The page's name. In Narrow the header shows it instead.
   final String title;
 
-  /// What the page is for, under the title.
+  /// What the page is for, under the title or the Narrow header.
   final String? subtitle;
 
   /// Beside the title.
@@ -50,7 +50,9 @@ class PageLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = [
-      if (!widthClass.isNarrow) _Head(this) else if (actions.isNotEmpty) _Actions(actions),
+      if (!widthClass.isNarrow) _Head(this),
+      if (widthClass.isNarrow && subtitle != null) _Subtitle(subtitle!),
+      if (widthClass.isNarrow && actions.isNotEmpty) _Actions(actions),
       if (banners.isNotEmpty) Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: banners),
     ];
     final padding = EdgeInsets.all(widthClass.pagePadding);
@@ -115,6 +117,16 @@ class _Actions extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: actions);
 }
 
+class _Subtitle extends StatelessWidget {
+  const _Subtitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted));
+}
+
 /// The title with its badges, and the actions beside it.
 class _Head extends StatelessWidget {
   const _Head(this.page);
@@ -142,8 +154,7 @@ class _Head extends StatelessWidget {
                   ...page.badges,
                 ],
               ),
-              if (page.subtitle case final subtitle?)
-                Text(subtitle, style: text.bodyMedium!.copyWith(color: context.colors.textMuted)),
+              if (page.subtitle case final subtitle?) _Subtitle(subtitle),
             ],
           ),
         ),

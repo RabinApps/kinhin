@@ -144,6 +144,15 @@ class Translations$common$en {
   /// en: 'Copy'
   String get copy => 'Copy';
 
+  /// en: 'Copied'
+  String get copied => 'Copied';
+
+  /// en: 'Copy {name}'
+  String copyNamed({required Object name}) => 'Copy ${name}';
+
+  /// en: 'Couldn't open the link'
+  String get linkFailed => 'Couldn\'t open the link';
+
   /// en: 'Add'
   String get add => 'Add';
 

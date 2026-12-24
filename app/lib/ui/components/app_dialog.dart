@@ -5,12 +5,14 @@ import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'basics.dart';
 
-/// Asks before something that cannot be undone. True when the user confirms; Escape and a click outside mean no.
+/// Asks before something that cannot be undone, or with another [kind] before something that takes long. True when the
+/// user confirms; Escape and a click outside mean no.
 Future<bool> confirmDanger(
   BuildContext context, {
   required String title,
   required String message,
   required String confirm,
+  ButtonKind kind = ButtonKind.danger,
 }) async {
   final answer = await _show<bool>(
     context,
@@ -18,7 +20,7 @@ Future<bool> confirmDanger(
     message: message,
     buttons: (context) => [
       AppButton(context.t.common.cancel, onPressed: () => Navigator.pop(context, false)),
-      AppButton(confirm, kind: ButtonKind.danger, onPressed: () => Navigator.pop(context, true)),
+      AppButton(confirm, kind: kind, onPressed: () => Navigator.pop(context, true)),
     ],
   );
   return answer ?? false;

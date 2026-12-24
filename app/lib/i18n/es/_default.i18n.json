@@ -20,6 +20,8 @@
     "back": "Atrás",
     "close": "Cerrar",
     "copy": "Copiar",
+    "copied": "Copiado",
+    "copyNamed": "Copiar {name}",
     "add": "Agregar",
     "remove": "Quitar",
     "edit": "Edición",

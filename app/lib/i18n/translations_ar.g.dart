@@ -116,6 +116,10 @@ class _Translations$common$ar extends Translations$common$en {
   @override
   String get copy => 'نسخ';
   @override
+  String get copied => 'تم النسخ';
+  @override
+  String copyNamed({required Object name}) => 'نسخ ${name}';
+  @override
   String get add => 'إضافة';
   @override
   String get remove => 'إزالة';

@@ -33,3 +33,9 @@ extension CommonWords on Translations {
     _ => time.days(d: duration.inDays, h: duration.inHours % 24),
   };
 }
+
+/// Text shared with the SwiftUI app marks code with backticks, which it draws in another font.
+extension PlainText on String {
+  /// The text without those marks.
+  String get withoutTicks => replaceAll('`', '');
+}
