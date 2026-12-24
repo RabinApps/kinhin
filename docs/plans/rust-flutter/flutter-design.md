@@ -315,7 +315,7 @@ Where the app does not do what the Swift app does, on purpose:
 - **What strict cannot serve:** an account whose server strict cannot reach says so in its card and in the last step of the setup, with the level next to it. Swift says it only on Isolation
   and as an alert after the fleet started.
 - **Not checked:** where nobody could look at the sandbox, its users or gVisor, the page says "Not checked". Swift goes on checking, or shows nothing.
-- **The sandbox of Linux:** Isolation and Diagnostics say that nobody attacked it with hostile tasks yet. "Tested live" is only for a Mac whose daemon knows the sandbox users.
+- **The sandbox of Linux:** Isolation and Diagnostics say that it held in a cloud container and that no physical machine was tried. "Tested live" is only for a Mac whose daemon knows the sandbox users.
 - **Jobs on the machine itself:** on Linux and Windows the consent, Runtimes and Isolation also say that a job can read kinhin's tokens, and use Docker if the user can. On a Mac the words are Swift's.
 - **Health:** it also has a row for jobs on the machine itself and one for tasks that cannot run. The Isolation pane counts every host route as unisolated.
 - **gVisor:** the switch shows `docker.runtime_sandbox`. Swift says that there is no such setting.

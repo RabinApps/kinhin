@@ -319,7 +319,7 @@ void main() {
       expect(_row(rows, 'Runner sandbox'), 'ok | off');
       expect(
         _row(rows, 'Hostile-job test suite'),
-        'bad | not run on this system yet, so its sandbox is unproven (docs/isolation.md)',
+        'bad | held on Linux in a cloud container, not tried on a physical machine yet (docs/isolation.md)',
       );
     });
   });

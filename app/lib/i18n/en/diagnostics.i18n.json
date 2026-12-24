@@ -105,7 +105,7 @@
     "off": "off",
     "hostileSuite": "Hostile-job test suite",
     "hostileSuiteDetail": "run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)",
-    "hostileSuiteNotRun": "not run on this system yet, so its sandbox is unproven (docs/isolation.md)"
+    "hostileSuiteNotRun": "held on Linux in a cloud container, not tried on a physical machine yet (docs/isolation.md)"
   },
   "healing": {
     "title": "Healing",

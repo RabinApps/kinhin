@@ -59,6 +59,9 @@ final class FakeIsolationClient implements IsolationClient {
   /// The accounts that `strict` cannot serve.
   List<String> refusedAccounts = const [];
 
+  /// Why; null for a daemon that does not say.
+  List<IsolationRefusedAccount>? accountRefusals;
+
   /// Whether tasks may run in the sandbox as the user themselves.
   bool ownUserAllowed = false;
 
@@ -118,6 +121,7 @@ final class FakeIsolationClient implements IsolationClient {
         ownUserAllowed: ownUserAllowed,
         gvisorInstalled: gvisorInstalled,
         refusedAccounts: refusedAccounts,
+        accountRefusals: accountRefusals,
       ),
       canAllowOwnUser: canAllowOwnUser,
     );

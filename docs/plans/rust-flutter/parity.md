@@ -76,7 +76,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked" | No `kinhin sandbox` command | `kinhin sandbox setup`, `status`, `uninstall`, `allow-own-user` and the sudoers rule (X6, [09](09-macos-helper.md)) |
 | Remove the sandbox users | Settings, and a reset of everything after a question of its own | The same question whenever the plan names them | `reset --scope sandbox` is refused, and the plan of `--scope all` says that they stay | `reset` must remove them (X6) |
 | Health of the sandbox | Diagnostics → Isolation | The same. Health also shows jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or leaves out of `security`, shows "Not checked". Works | Checks `sandbox`, `security`, `hostRuntime` and `blockedTasks`. Not `sandboxUser`, Softnet, shared guests and the shared cache | X6 |
-| The hostile tests of the sandbox | "Tested live" on Isolation, a row on Diagnostics | The same for a Mac with sandbox users. On Linux both say that nobody attacked the sandbox yet | Not run against its sandbox | Run them on Linux (X6) |
+| The hostile tests of the sandbox | "Tested live" on Isolation, a row on Diagnostics | The same for a Mac with sandbox users. On Linux both say that it held in a cloud container, and that no physical machine was tried | 18 of 18 held in a cloud container | Run them on a physical Linux machine (X6) |
 | Hardening of the daemon's own process, runs without `launchd`, putting `launchd` back after an `xcode` run | In the daemon | Not the app's work | None | X6, [09](09-macos-helper.md) |
 
 ### While the daemon stops or changes

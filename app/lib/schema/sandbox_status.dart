@@ -31,4 +31,8 @@ final class SandboxStatus {
 
   /// The names of the accounts that get no runner, because `strict` cannot serve them.
   Iterable<String> get refusedAccounts => _reply.refusedAccounts;
+
+  /// Why the account called [name] gets no runner, in the daemon's words; null when it did not say.
+  String? refusalOf(String name) =>
+      _reply.accountRefusals?.where((refusal) => refusal.name == name).firstOrNull?.reason;
 }

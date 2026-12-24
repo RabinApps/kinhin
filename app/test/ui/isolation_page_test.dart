@@ -121,6 +121,19 @@ void main() {
       expect(await written(), isNull);
     });
 
+    testWidgets('has the reason of the daemon when it gives one', (tester) async {
+      const reason = 'the server does not limit a runner to one job.';
+      await _open(
+        tester,
+        prepare: (client) => client.isolation
+          ..refusedAccounts = const ['gitlab']
+          ..accountRefusals = const [
+            IsolationRefusedAccount(code: IsolationRefusalCode.noOneJobLimit, name: 'gitlab', reason: reason),
+          ],
+      );
+      expect(find.text('Strict starts no runner for this account, so its jobs wait. $reason'), findsOneWidget);
+    });
+
     testWidgets('says why it was not saved', (tester) async {
       final client = await _open(tester);
       client.config.check = (_) => 'gitlab needs strict';
@@ -365,7 +378,7 @@ void main() {
 
     testWidgets('is never called tested, also when all of it is there', (tester) async {
       await openOn(tester);
-      expect(find.textContaining('has not been attacked with hostile tasks yet'), findsOneWidget);
+      expect(find.textContaining('No physical Linux machine was tried yet'), findsOneWidget);
       expect(find.textContaining('Tested live'), findsNothing);
       for (final (name, version) in [('bubblewrap', '0.9.0 ✓'), ('socat', '1.8.0.0 ✓'), ('srt', '0.0.83 ✓')]) {
         expect(_inRow(name, version), findsOneWidget);

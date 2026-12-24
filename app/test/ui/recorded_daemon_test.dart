@@ -409,8 +409,8 @@ void main() {
       expect(find.textContaining("Sandboxed tasks can't start"), isReady ? findsNothing : findsOneWidget);
       expect(find.text('not installed'), isReady ? findsNothing : findsNWidgets(3));
       expect(find.text('the sandbox holds ✓'), isReady ? findsOneWidget : findsNothing);
-      // Also with everything in place nobody attacked it yet.
-      expect(find.textContaining('has not been attacked with hostile tasks yet'), findsOneWidget);
+      // Also with everything in place it says how little was tried.
+      expect(find.textContaining('No physical Linux machine was tried yet'), findsOneWidget);
       expect(find.textContaining('Tested live'), findsNothing);
       expect(find.textContaining('Mac'), findsNothing);
       expect(find.text('Allow tasks sandboxed as you'), findsNothing);

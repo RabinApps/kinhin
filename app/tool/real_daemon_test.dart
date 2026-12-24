@@ -191,7 +191,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo',
+  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -1016,11 +1016,14 @@ runtimes:
 
     // What the daemon cannot keep apart it does not run, whoever asks.
     if (Platform.isLinux) {
-      await tasks.run('walled');
-      final walled = await ended('walled');
-      expect((walled.status, walled.exitCode), (TaskRunRecordStatus.failed, null));
-      expect(walled.reason!.message, contains('so the task was not run'));
-      expect((await it.client.tasks.log(walled.id)).lines.join(), isNot(contains('never')));
+      // Refused with the reason that the list shows, and nothing of it is recorded.
+      final why = tasks.value!.tasks.firstWhere((task) => task.task.name == 'walled').placeProblem;
+      expect(why, contains('no Tart VMs'));
+      await expectLater(
+        tasks.run('walled'),
+        throwsA(isA<DaemonRefused>().having((refused) => refused.message, 'message', contains(why!))),
+      );
+      expect((await it.client.tasks.detail('walled')).runs, isEmpty);
     }
 
     if (docker) {
@@ -1089,7 +1092,7 @@ runtimes:
     expect(off.state, TelemetryState.off);
   });
 
-  test('a forge without host runners says so by name, and GitLab only while it is strict', () async {
+  test('GitLab has jobs on the machine itself, but not while it is strict, and Bitbucket has them too', () async {
     String file(String forge, {String isolation = 'strict'}) =>
         '''
 autostart: false
@@ -1100,7 +1103,7 @@ docker: {image: ci}
     for (final (forge, isolation, refusal) in [
       ('gitlab', 'shared', null),
       ('gitlab', 'strict', '(forge: gitlab, with a route to runtime: host, without isolation: shared or none)'),
-      ('bitbucket', 'shared', '(forge: bitbucket, with a route to runtime: host)'),
+      ('bitbucket', 'shared', null),
     ]) {
       final it = await _World.start(file(forge, isolation: isolation));
       await it.config.edit([addRouteEdit('acme/web', RuntimeId.host)]);

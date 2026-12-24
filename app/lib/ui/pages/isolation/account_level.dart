@@ -91,14 +91,18 @@ class RefusalNote extends StatelessWidget {
   /// The account.
   final AccountIsolation account;
 
-  /// Why, in the daemon's words; null when it did not say.
+  /// Why, in the daemon's words when it was asked about the server; null when it was not.
   final String? reason;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.isolation.accounts;
     final host = overview.refusedServers[account.name];
-    final why = reason ?? (host == null ? null : t.unreachable(host: host));
+    final why =
+        reason ??
+        (host == null
+            ? context.select((IsolationController isolation) => isolation.value?.refusalOf(account.name))
+            : t.unreachable(host: host));
     return Note([t.refused, ?why].join(' '), color: context.colors.warn);
   }
 }

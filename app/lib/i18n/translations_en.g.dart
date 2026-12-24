@@ -1632,8 +1632,9 @@ class Translations$diagnostics$posture$en {
   String get hostileSuiteDetail =>
       'run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)';
 
-  /// en: 'not run on this system yet, so its sandbox is unproven (docs/isolation.md)'
-  String get hostileSuiteNotRun => 'not run on this system yet, so its sandbox is unproven (docs/isolation.md)';
+  /// en: 'held on Linux in a cloud container, not tried on a physical machine yet (docs/isolation.md)'
+  String get hostileSuiteNotRun =>
+      'held on Linux in a cloud container, not tried on a physical machine yet (docs/isolation.md)';
 }
 
 // Path: diagnostics.healing
@@ -2837,9 +2838,9 @@ class Translations$isolation$banner$en {
   String get ownUserOff =>
       'Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.';
 
-  /// en: 'The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust.'
+  /// en: 'On Linux the sandbox held against hostile tasks in a cloud container. No physical Linux machine was tried yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust.'
   String get linux =>
-      'The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine\'s kernel, so give it only code you trust.';
+      'On Linux the sandbox held against hostile tasks in a cloud container. No physical Linux machine was tried yet. A sandboxed task runs as your own user and shares the machine\'s kernel, so give it only code you trust.';
 }
 
 // Path: isolation.reach

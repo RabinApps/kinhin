@@ -7,7 +7,7 @@
   "banner": {
     "ownUserAllowed": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
     "ownUserOff": "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",
-    "linux": "The sandbox on Linux has not been attacked with hostile tasks yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust."
+    "linux": "On Linux the sandbox held against hostile tasks in a cloud container. No physical Linux machine was tried yet. A sandboxed task runs as your own user and shares the machine's kernel, so give it only code you trust."
   },
   "reach": {
     "title": "What a sandboxed task can still reach",
