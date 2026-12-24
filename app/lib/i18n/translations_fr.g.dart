@@ -562,6 +562,8 @@ class _Translations$system$fr extends Translations$system$en {
   String get fixedProblem => 'kinhin a corrigé un problème';
   @override
   String get servingJobs => 'kinhin traite des jobs CI';
+  @override
+  late final _Translations$system$failure$fr failure = _Translations$system$failure$fr._(_root);
 }
 
 // Path: tasks
@@ -3121,6 +3123,20 @@ class _Translations$setup$tune$fr extends Translations$setup$tune$en {
       'Les dépôts sans l’un ni l’autre reçoivent l’image de base simple, sans toolchain construite. Leurs jobs peuvent toujours exécuter `kinhin-toolchain install` par job.';
   @override
   String get docs => 'Lire la doc : toolchains par projet';
+}
+
+// Path: system.failure
+class _Translations$system$failure$fr extends Translations$system$failure$en {
+  _Translations$system$failure$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'kinhin a rencontré un problème';
+  @override
+  String message({required Object reason}) =>
+      'kinhin a planté de façon inattendue :\n\n${reason}\n\nJournaux : ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty

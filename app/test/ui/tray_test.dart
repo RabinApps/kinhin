@@ -183,6 +183,7 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
     expect(looks, 0);
     tray.turnMenu(isOpen: true);
+    expect((fleet.menuOpen, fleet.windowShown), (true, false));
     await tester.pump(const Duration(milliseconds: 500));
     expect(looks, 1);
     await tester.pump(const Duration(seconds: 3));

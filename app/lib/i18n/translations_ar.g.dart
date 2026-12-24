@@ -562,6 +562,8 @@ class _Translations$system$ar extends Translations$system$en {
   String get fixedProblem => 'أصلح kinhin مشكلة';
   @override
   String get servingJobs => 'kinhin يخدم مهام CI';
+  @override
+  late final _Translations$system$failure$ar failure = _Translations$system$failure$ar._(_root);
 }
 
 // Path: tasks
@@ -3112,6 +3114,20 @@ class _Translations$setup$tune$ar extends Translations$setup$tune$en {
       'المستودعات التي لا تملك أيًّا منهما تحصل على الصورة الأساسية العادية بدون toolchains مخبوزة. ويمكن لمهامها مع ذلك تشغيل `kinhin-toolchain install` لكل مهمة.';
   @override
   String get docs => 'اقرأ الوثائق: toolchains لكل مشروع';
+}
+
+// Path: system.failure
+class _Translations$system$failure$ar extends Translations$system$failure$en {
+  _Translations$system$failure$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'واجه kinhin مشكلة';
+  @override
+  String message({required Object reason}) =>
+      'تعطّل kinhin بشكل غير متوقع:\n\n${reason}\n\nالسجلات: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty

@@ -561,6 +561,8 @@ class _Translations$system$ja extends Translations$system$en {
   String get fixedProblem => 'kinhin が問題を修正しました';
   @override
   String get servingJobs => 'kinhin が CI ジョブを処理中です';
+  @override
+  late final _Translations$system$failure$ja failure = _Translations$system$failure$ja._(_root);
 }
 
 // Path: tasks
@@ -3022,6 +3024,20 @@ class _Translations$setup$tune$ja extends Translations$setup$tune$en {
   String get none => 'どちらもないリポジトリはプレーンなベースイメージを使用し、ツールチェーンはビルドされません。ジョブごとに `kinhin-toolchain install` を実行することもできます。';
   @override
   String get docs => 'ドキュメントを読む: プロジェクトごとのツールチェーン';
+}
+
+// Path: system.failure
+class _Translations$system$failure$ja extends Translations$system$failure$en {
+  _Translations$system$failure$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'kinhin で問題が発生しました';
+  @override
+  String message({required Object reason}) =>
+      'kinhin が予期せず終了しました:\n\n${reason}\n\nログ: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty

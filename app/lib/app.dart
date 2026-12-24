@@ -12,12 +12,14 @@ import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/accounts_controller.dart';
+import 'state/app_log.dart';
 import 'state/app_preferences.dart';
 import 'state/benchmarks_controller.dart';
 import 'state/capacity_controller.dart';
 import 'state/config_controller.dart';
 import 'state/containers_controller.dart';
 import 'state/eta_controller.dart';
+import 'state/failure_record.dart';
 import 'state/fleet_controller.dart';
 import 'state/healing_controller.dart';
 import 'state/health_controller.dart';
@@ -38,6 +40,7 @@ import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/system/alerts_host.dart';
+import 'ui/system/failure_host.dart';
 import 'ui/system/intents_host.dart';
 import 'ui/system/keep_awake_host.dart';
 import 'ui/system/login_item_host.dart';
@@ -73,6 +76,8 @@ class KinhinApp extends StatelessWidget {
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
     this.preferences,
     this.services = const SystemServices(),
+    this.log,
+    this.failures,
   });
 
   /// How it reaches the daemon.
@@ -90,15 +95,22 @@ class KinhinApp extends StatelessWidget {
   /// What it uses of the system: the menu bar, notifications and so on. Without any it is only a window.
   final SystemServices services;
 
+  /// Where the app notes what it does; without one it notes nothing.
+  final AppLog? log;
+
+  /// What failed in the app.
+  final FailureRecord? failures;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: desktop),
       Provider.value(value: services),
       Provider.value(value: version),
-      ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
-      ChangeNotifierProvider(create: (context) => _shellOf(context.read())),
-      ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
+      Provider(create: (_) => failures ?? FailureRecord(AppLog())),
+      ChangeNotifierProvider(create: (_) => _preferencesOf(preferences ?? MemoryPreferencesStore(), log)),
+      ChangeNotifierProvider(create: (context) => _shellOf(context.read(), log)),
+      ChangeNotifierProvider(create: (_) => FleetController(client, log: log)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
@@ -113,20 +125,20 @@ class KinhinApp extends StatelessWidget {
           context.read<FleetController>(),
           context.read<HostController>(),
           context.read<ConfigController>(),
-        ]),
+        ], log: log),
       ),
-      ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem)),
+      ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem, log: log)),
       // Its checks start with the app, whatever page is open.
-      ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater)),
-      ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
-      ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
+      ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater, log: log)),
+      ChangeNotifierProvider(create: (_) => TasksController(client.tasks, log: log)),
+      ChangeNotifierProvider(create: (_) => AccountsController(client.accounts, log: log)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
       ChangeNotifierProvider(create: (context) => CapacityController(context.read())),
       ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
       ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
       ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),
-      ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics, log: log)),
       ChangeNotifierProvider(create: (_) => BenchmarksController(client.diagnostics)),
       ChangeNotifierProvider(create: (_) => ContainersController(client.diagnostics)),
     ],
@@ -158,16 +170,31 @@ Widget _withServices(SystemServices services, Widget content) {
   if (notifier != null) hosted = AlertsHost(notifier, window: window, child: hosted);
   if (tray != null) hosted = TrayHost(tray, window: window, child: hosted);
   if (menu != null) hosted = MenuHost(menu, window: window, child: hosted);
-  return WindowHost(window, child: hosted);
+  return WindowHost(
+    window,
+    child: FailureHost(window: window, child: hosted),
+  );
+}
+
+AppPreferences _preferencesOf(PreferencesStore store, AppLog? log) {
+  final preferences = AppPreferences(store);
+  var mode = preferences.launchMode;
+  preferences.addListener(() {
+    if (preferences.launchMode == mode) return;
+    mode = preferences.launchMode;
+    log?.info('app', 'launch mode set to ${mode.name}');
+  });
+  return preferences;
 }
 
 /// The shell where the user left it. It writes each change back.
-ShellModel _shellOf(AppPreferences preferences) {
+ShellModel _shellOf(AppPreferences preferences, AppLog? log) {
   final shell = ShellModel(section: preferences.lastSection, sidebarFolded: preferences.sidebarFolded);
-  shell.addListener(
-    () => preferences
+  shell.addListener(() {
+    if (shell.section != preferences.lastSection) log?.info('app', 'section → ${shell.section.name}');
+    preferences
       ..lastSection = shell.section
-      ..sidebarFolded = shell.sidebarFolded,
-  );
+      ..sidebarFolded = shell.sidebarFolded;
+  });
   return shell;
 }

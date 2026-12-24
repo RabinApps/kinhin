@@ -2,5 +2,9 @@
   "needsAttention": "kinhin דורש תשומת לב",
   "notResponding": "הצי של kinhin לא מגיב",
   "fixedProblem": "kinhin תיקן בעיה",
-  "servingJobs": "kinhin משרת משימות CI"
+  "servingJobs": "kinhin משרת משימות CI",
+  "failure": {
+    "title": "kinhin נתקל בבעיה",
+    "message": "kinhin קרס באופן בלתי צפוי:\n\n{reason}\n\nיומנים: ~/Library/Application Support/Kinhin/logs/"
+  }
 }

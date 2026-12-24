@@ -2,5 +2,9 @@
   "needsAttention": "kinhin requiert votre attention",
   "notResponding": "La flotte kinhin ne répond pas",
   "fixedProblem": "kinhin a corrigé un problème",
-  "servingJobs": "kinhin traite des jobs CI"
+  "servingJobs": "kinhin traite des jobs CI",
+  "failure": {
+    "title": "kinhin a rencontré un problème",
+    "message": "kinhin a planté de façon inattendue :\n\n{reason}\n\nJournaux : ~/Library/Application Support/Kinhin/logs/"
+  }
 }

@@ -10,29 +10,42 @@ import 'desktop/only_copy.dart';
 import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/support_directory.dart';
+import 'state/app_log.dart';
+import 'state/failure_record.dart';
+import 'state/log_file.dart';
 import 'state/preferences_store.dart';
+import 'ui/system/failure_host.dart';
 
 /// Runs the app. A test makes its own services with [makeServices], because it cannot load the system's.
-/// When another [copy] runs already, this one goes with [leave].
+/// When another [copy] runs already, this one goes with [leave]. The [environment] says where kinhin keeps its files.
 Future<void> main({
   SystemServices Function() makeServices = nativeServices,
   OnlyCopy? copy,
   void Function(int) leave = exit,
+  Map<String, String>? environment,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Also follows the system when the user changes the language while the app runs.
-  unawaited(LocaleSettings.useDeviceLocale());
+  final locale = LocaleSettings.useDeviceLocale();
   final os = HostOs.named(Platform.operatingSystem);
-  final environment = Platform.environment;
+  environment ??= Platform.environment;
   final workingDirectory = Directory.current.path;
   final directory = Directory(supportDirectory(os: os, environment: environment, workingDirectory: workingDirectory));
   final services = makeServices();
   if (!await (copy ?? OnlyCopy(directory)).claim(onOpen: () => services.window?.open())) return leave(0);
+  final log = AppLog(file: LogFile(Directory.fromUri(directory.absolute.uri.resolve('logs')), 'kinhin-app.log'));
+  final failures = FailureRecord(log, directory);
+  watchFailures(failures);
+  log.info('main', 'the app starts');
+  // The alert keeps the words that it opens with.
+  if (failures.last != null) await locale;
   runApp(
     KinhinApp(
       client: chooseClient(os: os, environment: environment, workingDirectory: workingDirectory, allowDemo: kDebugMode),
       services: services,
       preferences: FilePreferencesStore(directory),
+      log: log,
+      failures: failures,
     ),
   );
 }

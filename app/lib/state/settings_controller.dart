@@ -3,6 +3,7 @@ import 'dart:async';
 import '../client/settings_client.dart';
 import '../schema/background_job.dart';
 import '../schema/settings.dart';
+import 'app_log.dart';
 import 'app_preferences.dart';
 import 'jobs_controller.dart';
 import 'live_controller.dart';
@@ -25,13 +26,14 @@ enum InstallationAction {
 /// kinhin on this machine: the daemon, the command line tool, the sandbox users, and the reset of it all.
 final class SettingsController extends LiveController<Installation> {
   /// Creates the controller of the machine behind [_client]. A change of the daemon also changes what the [_others]
-  /// know.
-  SettingsController(this._client, this._jobs, this._preferences, this._others)
+  /// know. The [_log] never shows a token that went through here.
+  SettingsController(this._client, this._jobs, this._preferences, this._others, {this._log})
     : super(watchedInterval: const Duration(seconds: 15));
 
   final SettingsClient _client;
   final JobsController _jobs;
   final AppPreferences _preferences;
+  final AppLog? _log;
   final List<LiveController<Object>> _others;
 
   @override
@@ -62,7 +64,10 @@ final class SettingsController extends LiveController<Installation> {
   Future<void> testAlert(String name) => _client.testAlert(name);
 
   /// Stores the token of a webhook under [account].
-  Future<void> storeAlertToken(String account, String token) => _client.storeAlertToken(account, token);
+  Future<void> storeAlertToken(String account, String token) {
+    _log?.hide(token);
+    return _client.storeAlertToken(account, token);
+  }
 
   /// What a reset of [scope] would remove.
   Future<ResetPlan> resetPlan(ResetScope scope) => _client.resetPlan(scope);

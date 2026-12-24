@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../desktop/updater.dart';
+import '../../state/app_log.dart';
 
 /// Where the updates of the app stand.
 sealed class UpdateState {
@@ -60,7 +61,7 @@ final class UpdateFailed extends UpdateState {
 /// Follows the updater, for Settings, the navigation and the tray. The updater does the work and has its own windows.
 final class UpdateController extends ChangeNotifier {
   /// Creates the controller and starts the checks of [_updater]. Without one the app cannot update itself.
-  UpdateController(this._updater) {
+  UpdateController(this._updater, {this._log}) {
     final updater = _updater;
     if (updater == null) return;
     updater.listen(onFound: _found, onNone: () => _found(null), onFinished: _finished);
@@ -68,6 +69,7 @@ final class UpdateController extends ChangeNotifier {
   }
 
   final Updater? _updater;
+  final AppLog? _log;
   UpdateState _state = const NoUpdater();
   String? _pendingVersion;
   bool _isAsking = false;
@@ -110,11 +112,14 @@ final class UpdateController extends ChangeNotifier {
     _notify();
   }
 
-  void _finished({String? failure, DateTime? lastChecked}) => _show(switch ((failure, _pendingVersion)) {
-    (final reason?, _) => UpdateFailed(reason),
-    (_, final version?) => UpdateAvailable(version),
-    _ => UpToDate(lastChecked: lastChecked),
-  });
+  void _finished({String? failure, DateTime? lastChecked}) {
+    if (failure != null) _log?.error('app', 'update check failed: $failure');
+    _show(switch ((failure, _pendingVersion)) {
+      (final reason?, _) => UpdateFailed(reason),
+      (_, final version?) => UpdateAvailable(version),
+      _ => UpToDate(lastChecked: lastChecked),
+    });
+  }
 
   void _show(UpdateState state) {
     _state = state;

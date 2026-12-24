@@ -2,5 +2,9 @@
   "needsAttention": "kinhin の対応が必要です",
   "notResponding": "kinhin フリートが応答しません",
   "fixedProblem": "kinhin が問題を修正しました",
-  "servingJobs": "kinhin が CI ジョブを処理中です"
+  "servingJobs": "kinhin が CI ジョブを処理中です",
+  "failure": {
+    "title": "kinhin で問題が発生しました",
+    "message": "kinhin が予期せず終了しました:\n\n{reason}\n\nログ: ~/Library/Application Support/Kinhin/logs/"
+  }
 }

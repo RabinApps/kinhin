@@ -8,6 +8,7 @@ import '../../desktop/app_window.dart';
 import '../../desktop/system_services.dart';
 import '../../i18n/translations.g.dart';
 import '../../state/app_preferences.dart';
+import '../../state/failure_record.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import 'tray_access.dart';
@@ -34,6 +35,7 @@ class WindowHost extends StatefulWidget {
 class _WindowHostState extends State<WindowHost> {
   late final AppPreferences _preferences = context.read<AppPreferences>();
   late final HostController _host;
+  late final FailureRecord _failures = context.read<FailureRecord>();
   late final FleetController _fleet = context.read<FleetController>();
   late final WindowMemory _memory = WindowMemory(widget.window, _preferences);
   late final AppLifecycleListener _lifecycle;
@@ -47,7 +49,7 @@ class _WindowHostState extends State<WindowHost> {
   void initState() {
     super.initState();
     _host = context.read<HostController>();
-    widget.window.listen(onOpen: _opening, onChange: _memory.changed, onClose: _close, onQuit: _memory.store);
+    widget.window.listen(onOpen: _opening, onChange: _memory.changed, onClose: _close, onQuit: _quitting);
     _preferences.addListener(_updateDock);
     // The system can end the app, too: at logout, or from the Dock.
     _lifecycle = AppLifecycleListener(
@@ -57,12 +59,17 @@ class _WindowHostState extends State<WindowHost> {
         _tellFleet();
       },
       onExitRequested: () async {
-        _memory.store();
+        _quitting();
         return AppExitResponse.exit;
       },
     );
     _locales = LocaleSettings.getLocaleStream().listen((_) => Timer.run(_drawHidden));
     unawaited(_launch());
+  }
+
+  void _quitting() {
+    _memory.store();
+    _failures.clear();
   }
 
   Future<void> _launch() async {

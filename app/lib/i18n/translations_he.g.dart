@@ -562,6 +562,8 @@ class _Translations$system$he extends Translations$system$en {
   String get fixedProblem => 'kinhin תיקן בעיה';
   @override
   String get servingJobs => 'kinhin משרת משימות CI';
+  @override
+  late final _Translations$system$failure$he failure = _Translations$system$failure$he._(_root);
 }
 
 // Path: tasks
@@ -3091,6 +3093,20 @@ class _Translations$setup$tune$he extends Translations$setup$tune$en {
       'מאגרים ללא אף אחד מהם מקבלים את אימג\' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.';
   @override
   String get docs => 'קראו את התיעוד: toolchains לכל פרויקט';
+}
+
+// Path: system.failure
+class _Translations$system$failure$he extends Translations$system$failure$en {
+  _Translations$system$failure$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'kinhin נתקל בבעיה';
+  @override
+  String message({required Object reason}) =>
+      'kinhin קרס באופן בלתי צפוי:\n\n${reason}\n\nיומנים: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty

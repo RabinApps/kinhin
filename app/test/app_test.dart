@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_system_services.dart';
 import 'package:kinhin_app/desktop/only_copy.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/main.dart' as program;
@@ -41,20 +43,30 @@ void main() {
     await first.release();
   });
 
-  testWidgets('the program opens the window', (tester) async {
+  testWidgets('the program opens the window, keeps a log, and tells how it ended last time', (tester) async {
+    final folder = Directory.systemTemp.createTempSync('kinhin-app');
+    File('${folder.path}/app-failure.txt').writeAsStringSync('the reason');
+    final onError = FlutterError.onError;
+    final onPlatformError = PlatformDispatcher.instance.onError;
     await tester.runAsync(() async {
-      final folder = Directory.systemTemp.createTempSync('kinhin-copy');
       final copy = OnlyCopy(folder);
       addTearDown(() async {
         await copy.release();
         folder.deleteSync(recursive: true);
       });
-      await program.main(makeServices: SystemServices.new, copy: copy);
+      await program.main(
+        makeServices: () => SystemServices(window: FakeAppWindow()),
+        copy: copy,
+        environment: {'KINHIN_SUPPORT_DIR': folder.path},
+      );
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
+    FlutterError.onError = onError;
+    PlatformDispatcher.instance.onError = onPlatformError;
     await tester.pump();
-    // Which page it opens on is this machine's saved choice.
     expect(find.byType(AppShell), findsOneWidget);
+    expect(find.textContaining('the reason'), findsOneWidget);
+    expect(File('${folder.path}/logs/kinhin-app.log').readAsStringSync(), contains('[info] [main] the app starts'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

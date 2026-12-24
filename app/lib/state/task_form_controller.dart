@@ -7,12 +7,13 @@ import '../models/task_draft.dart';
 import '../models/task_template.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/tasks.dart';
+import 'app_log.dart';
 import 'task_checker.dart';
 
 /// The form of a task: what is typed, what the daemon thinks of it, and the ways out of it.
 final class TaskFormController extends ChangeNotifier {
   /// Creates the form of [draft]. It asks the daemon about it at once. A [template] fills it in.
-  TaskFormController(this._client, this.draft, {this.template})
+  TaskFormController(this._client, this.draft, {this.template, this._log})
     : checker = TaskChecker(_client),
       _templateValues = template?.initialValues ?? {} {
     if (template case final template?) draft.fill(template.task(_templateValues, timeZone: draft.timeZone));
@@ -24,6 +25,7 @@ final class TaskFormController extends ChangeNotifier {
   static const pause = Duration(milliseconds: 400);
 
   final TasksClient _client;
+  final AppLog? _log;
 
   /// What is typed. Change it with [change].
   final TaskDraft draft;
@@ -179,6 +181,7 @@ final class TaskFormController extends ChangeNotifier {
     _tried = true;
     _saveFailure = null;
     notifyListeners();
+    draft.secretValues.values.forEach(_log?.hide ?? (_) {});
     return draft.problems.isEmpty && !_templateValues.keys.any(isWrong);
   }
 

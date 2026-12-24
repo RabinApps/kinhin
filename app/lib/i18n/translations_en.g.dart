@@ -728,6 +728,8 @@ class Translations$system$en {
 
   /// en: 'kinhin is serving CI jobs'
   String get servingJobs => 'kinhin is serving CI jobs';
+
+  late final Translations$system$failure$en failure = Translations$system$failure$en.internal(_root);
 }
 
 // Path: tasks
@@ -5131,6 +5133,22 @@ class Translations$setup$tune$en {
 
   /// en: 'Read the docs: per-project toolchains'
   String get docs => 'Read the docs: per-project toolchains';
+}
+
+// Path: system.failure
+class Translations$system$failure$en {
+  Translations$system$failure$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin hit a problem'
+  String get title => 'kinhin hit a problem';
+
+  /// en: 'kinhin crashed unexpectedly: {reason} Logs: ~/Library/Application Support/Kinhin/logs/'
+  String message({required Object reason}) =>
+      'kinhin crashed unexpectedly:\n\n${reason}\n\nLogs: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty

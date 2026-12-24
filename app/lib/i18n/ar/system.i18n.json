@@ -2,5 +2,9 @@
   "needsAttention": "kinhin يحتاج إلى انتباهك",
   "notResponding": "أسطول kinhin لا يستجيب",
   "fixedProblem": "أصلح kinhin مشكلة",
-  "servingJobs": "kinhin يخدم مهام CI"
+  "servingJobs": "kinhin يخدم مهام CI",
+  "failure": {
+    "title": "واجه kinhin مشكلة",
+    "message": "تعطّل kinhin بشكل غير متوقع:\n\n{reason}\n\nالسجلات: ~/Library/Application Support/Kinhin/logs/"
+  }
 }
