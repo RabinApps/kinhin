@@ -1,0 +1,223 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/models/isolation_overview.dart';
+import 'package:kinhin_app/schema/sandbox_status.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+IsolationOverview _overview(Map<String, Object?> config, {bool hasTart = true}) =>
+    IsolationOverview(Config.fromJson(config), hasTart: hasTart);
+
+Map<String, Object?> _account({
+  String? forge = 'github',
+  String scope = 'acme',
+  Map<String, Object?> more = const {},
+}) => {'name': 'acct', 'forge': ?forge, 'scope': scope, ...more};
+
+void main() {
+  test('an empty file means strict, one runner per VM and nothing on the host', () {
+    final overview = _overview(const {});
+    expect(overview.fleetMode, isNull);
+    for (final list in [overview.overrides, overview.accounts, overview.unisolatedTasks, overview.hostRoutes]) {
+      expect(list, isEmpty);
+    }
+    expect((overview.runnersPerVm, overview.sharing), (1, RunnerSharing.off));
+    expect(overview.hostIsolation.isolation, HostRouteIsolation.asChosen);
+  });
+
+  test('a mode this version does not know counts as strict', () {
+    expect(IsolationMode.of('sealed'), IsolationMode.strict);
+    expect(IsolationMode.of('none'), IsolationMode.none);
+    expect(IsolationMode.of(null), isNull);
+  });
+
+  test('lists what has a mode of its own, and the tasks without isolation', () {
+    final overview = _overview({
+      'isolation': 'shared',
+      'projects': [
+        {'pattern': 'acme/web', 'isolation': 'strict'},
+        {'pattern': 'acme/api'},
+      ],
+      'runtimes': {
+        'routes': [
+          {'pattern': 'acme/ios', 'runtime': 'tart', 'isolation': 'none'},
+        ],
+      },
+      'accounts': [
+        _account(more: {'isolation': 'none'}),
+      ],
+      'tasks': [
+        {'name': 'deploy', 'run': 'true', 'isolation': 'none'},
+        {'name': 'backup', 'run': 'true', 'isolation': 'strict'},
+      ],
+    });
+    expect(overview.fleetMode, IsolationMode.shared);
+    expect(overview.overrides, [
+      (isRoute: false, pattern: 'acme/web', mode: IsolationMode.strict),
+      (isRoute: true, pattern: 'acme/ios', mode: IsolationMode.none),
+    ]);
+    expect(overview.accounts.single, (
+      index: 0,
+      name: 'acct',
+      forge: ConfigAccountForge.github,
+      mode: IsolationMode.none,
+    ));
+    expect(overview.unisolatedTasks, ['deploy']);
+  });
+
+  group('more than one runner per VM', () {
+    RunnerSharing sharing(Map<String, Object?> account, [Map<String, Object?> more = const {}, bool hasTart = true]) =>
+        _overview({
+          'runners_per_vm': 2,
+          'accounts': [account],
+          ...more,
+        }, hasTart: hasTart).sharing;
+
+    test('is shared by strict macOS VMs', () {
+      expect(sharing(_account()), RunnerSharing.strictShared);
+      expect(sharing(_account(forge: 'forgejo')), RunnerSharing.strictShared);
+      expect(_overview(const {'runners_per_vm': 2}).sharing, RunnerSharing.strictShared);
+    });
+
+    test('is held by an account that cannot share a strict VM', () {
+      final overview = _overview({
+        'runners_per_vm': 2,
+        'accounts': [
+          _account(),
+          _account(forge: 'gitlab'),
+          _account(
+            more: {
+              'scale_set': {'name': 'big'},
+            },
+          ),
+        ],
+      });
+      expect(overview.sharing, RunnerSharing.heldByAccounts);
+      expect([for (final account in overview.accountsHoldingRunners) account.index], [1, 2]);
+    });
+
+    test('is held where strict has no macOS VM to share', () {
+      const linux = {'base_image': 'ghcr.io/cirruslabs/ubuntu:latest'};
+      expect(sharing(_account(), linux), RunnerSharing.heldWithoutMacVm);
+      expect(
+        sharing(_account(), const {
+          ...linux,
+          'images': [
+            {'name': 'xcode', 'base_image': 'macos-tahoe-xcode'},
+          ],
+        }),
+        RunnerSharing.strictShared,
+      );
+      expect(sharing(_account(), const {}, false), RunnerSharing.heldWithoutMacVm);
+      expect(
+        sharing(_account(), const {
+          'runtimes': {
+            'tart': {'enabled': false},
+          },
+        }),
+        RunnerSharing.heldWithoutMacVm,
+      );
+    });
+
+    test('is plain sharing when no runner is strict', () {
+      expect(sharing(_account(), const {'isolation': 'shared'}), RunnerSharing.shared);
+      expect(sharing(_account(more: {'isolation': 'none'})), RunnerSharing.shared);
+    });
+
+    test('goes by the strictest job that an account can bring', () {
+      const strictProject = {
+        'isolation': 'shared',
+        'projects': [
+          {'pattern': 'acme/web', 'isolation': 'strict'},
+        ],
+      };
+      expect(sharing(_account(), strictProject), RunnerSharing.strictShared);
+      // One repository brings only its own jobs, and those of its branches.
+      expect(sharing(_account(scope: 'acme/api'), strictProject), RunnerSharing.shared);
+      expect(sharing(_account(scope: 'Acme/Web'), strictProject), RunnerSharing.strictShared);
+      expect(sharing(_account(forge: 'gitlab', scope: 'acme/api'), strictProject), RunnerSharing.heldByAccounts);
+      expect(
+        sharing(_account(scope: 'acme/api'), const {
+          'isolation': 'shared',
+          'projects': [
+            {'pattern': 'acme/*', 'isolation': 'strict'},
+          ],
+        }),
+        RunnerSharing.strictShared,
+      );
+      Map<String, Object?> route(String pattern, String isolation) => {
+        'isolation': 'shared',
+        'runtimes': {
+          'routes': [
+            {'pattern': pattern, 'runtime': 'tart', 'isolation': isolation},
+          ],
+        },
+      };
+      expect(sharing(_account(scope: 'acme/api'), route('acme/api', 'strict')), RunnerSharing.strictShared);
+      expect(sharing(_account(scope: 'acme/api'), route('acme/api@release', 'strict')), RunnerSharing.strictShared);
+      expect(sharing(_account(scope: 'acme/api'), route('acme/web@release', 'strict')), RunnerSharing.shared);
+    });
+  });
+
+  test('sandboxing the runners of a guest has no effect while every runner is strict', () {
+    bool idle(Object? on, String isolation) =>
+        _overview({'runner_sandbox': on, 'isolation': isolation}).runnerSandboxIdle;
+    expect((idle(true, 'strict'), idle(true, 'shared'), idle(false, 'strict')), (true, false, false));
+    expect(_overview(const {'runner_sandbox': 'yes'}).runnerSandbox, isTrue);
+  });
+
+  group('routes on the host', () {
+    ({HostRouteIsolation isolation, String? route}) host({String? fleet, String? route, String? project}) => _overview({
+      'isolation': ?fleet,
+      'runtimes': {
+        'routes': [
+          {'pattern': 'acme/scripts', 'runtime': 'host', 'consent': true, 'isolation': ?route},
+        ],
+      },
+      if (project != null)
+        'projects': [
+          {'pattern': 'acme/scripts', 'isolation': project},
+        ],
+    }).hostIsolation;
+
+    test('run unisolated for now when nothing is written about them', () {
+      const unset = (isolation: HostRouteIsolation.unisolatedForNow, route: null);
+      expect([host(), host(fleet: 'shared'), host(project: 'shared')], everyElement(unset));
+    });
+
+    test('run unisolated by choice with none', () {
+      const chosen = (isolation: HostRouteIsolation.asChosen, route: null);
+      expect([host(route: 'none'), host(fleet: 'none'), host(fleet: 'strict', route: 'none')], everyElement(chosen));
+    });
+
+    test('do not start when they are asked to be strict', () {
+      const refused = (isolation: HostRouteIsolation.refused, route: 'acme/scripts');
+      expect([host(fleet: 'strict'), host(project: 'strict')], everyElement(refused));
+    });
+  });
+
+  group('sandbox users', () {
+    const missingTool = 'srt is not installed where the sandbox users can reach it';
+
+    test('that are not there get the install command, and what else is missing', () {
+      const users = SandboxUsers(installed: false, ok: false, fix: 'install', toolProblems: [missingTool]);
+      expect([users.state, users.allProblems.single], [SandboxUsersState.notInstalled, missingTool]);
+    });
+
+    test('are ready only without problems, and do not repeat the tools', () {
+      const ready = SandboxUsers(installed: true, ok: true);
+      expect(ready.state, SandboxUsersState.ready);
+      expect(ready.allProblems, isEmpty);
+      const broken = SandboxUsers(
+        installed: true,
+        ok: false,
+        problems: ['cannot reach srt'],
+        toolProblems: [missingTool],
+      );
+      expect((broken.state, broken.allProblems.single), (SandboxUsersState.needsAttention, 'cannot reach srt'));
+    });
+
+    test('of a manifest that is not trusted need attention, without a command', () {
+      const users = SandboxUsers(installed: false, ok: false, problems: ['not trusted']);
+      expect(users.state, SandboxUsersState.needsAttention);
+    });
+  });
+}
