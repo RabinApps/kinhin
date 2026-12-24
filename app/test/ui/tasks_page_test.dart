@@ -68,6 +68,14 @@ void main() {
       expect(find.text('Run history'), findsOneWidget);
     });
 
+    testWidgets('puts each number under its name where large text leaves no room beside it', (tester) async {
+      await openApp(tester, client, size: const Size(350, 1200), textScale: 2);
+      await goTo(tester, Section.tasks);
+      final (name, value) = (tester.getRect(find.text('NEXT RUN')), tester.getRect(find.text('in 12 min')));
+      expect(value.top, greaterThanOrEqualTo(name.bottom));
+      expect(value.left, name.left);
+    });
+
     testWidgets('is a block per task where a table has no room', (tester) async {
       await open(tester, size: const Size(350, 1200));
       expect(find.text('ISOLATION'), findsNothing);

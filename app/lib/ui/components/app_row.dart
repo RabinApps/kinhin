@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/colors.dart';
 import 'basics.dart';
 import 'selectable.dart';
+import 'words.dart';
 
 /// A row in a card: a mark, a name with a badge, lines below, and what can be done with it. The [value] and the
 /// [buttons] are beside the text where the row has the room, and under it where it has not. The text can be selected,
@@ -29,6 +30,9 @@ class AppRow extends StatelessWidget {
 
   /// The narrowest row that keeps its value and buttons beside the text, at the normal text size.
   static const _roomBeside = 400.0;
+
+  /// The narrowest row that keeps a badge at its end, at the normal text size.
+  static const _roomForBadge = 240.0;
 
   /// Before the text: a tile or a dot.
   final Widget? leading;
@@ -84,10 +88,13 @@ class AppRow extends StatelessWidget {
       pointerOnly: onTap == null,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final beside = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(_roomBeside);
+          final scaler = MediaQuery.textScalerOf(context);
+          final beside = constraints.maxWidth >= scaler.scale(_roomBeside);
+          // A badge grows with the text and would squeeze the name; a switch does not.
+          final badgeUnder = trailing is AppBadge && constraints.maxWidth < scaler.scale(_roomForBadge);
           final answer = value == null
               ? null
-              : Text(
+              : Words(
                   value!,
                   style: text.bodyMedium!.copyWith(color: context.colors.textMuted),
                   // Two lines of it end at the row's end too.
@@ -121,15 +128,16 @@ class AppRow extends StatelessWidget {
                             ),
                           Text(title, style: text.labelLarge!.copyWith(color: muted ? context.colors.textMuted : null)),
                           if (badge case final badge?) NotSelectable(child: badge),
+                          if (badgeUnder) NotSelectable(child: trailing!),
                         ],
                       ),
                       for (final line in lines)
-                        if (line.isNotEmpty) Text(line, style: text.bodySmall),
+                        if (line.isNotEmpty) Words(line, style: text.bodySmall),
                       if (!beside) ?answer,
                       if (warning case final warning?)
-                        Text(warning, style: text.bodySmall!.copyWith(color: context.colors.warn)),
+                        Words(warning, style: text.bodySmall!.copyWith(color: context.colors.warn)),
                       if (error case final error?)
-                        Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+                        Words(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
                       if (!beside && buttons.isNotEmpty)
                         Padding(padding: const EdgeInsets.only(top: 4), child: actions),
                     ],
@@ -141,7 +149,7 @@ class AppRow extends StatelessWidget {
                   flex: 2,
                   child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: selectable(answer)),
                 ),
-              ?trailing,
+              if (!badgeUnder) ?trailing,
               if (beside && buttons.isNotEmpty) actions,
             ],
           );

@@ -4,6 +4,7 @@ import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import 'line_icon.dart';
 import 'selectable.dart';
+import 'words.dart';
 
 /// How much a button stands out.
 enum ButtonKind {
@@ -246,7 +247,7 @@ class Note extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Selectable(
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+      child: Words(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
     ),
   );
 }

@@ -120,6 +120,9 @@ class _Tile extends StatelessWidget {
 class _TileRow extends StatelessWidget {
   const _TileRow(this.name, this.value, this.detail);
 
+  /// The narrowest row with the name beside the value, at the normal text size.
+  static const _roomBeside = 240.0;
+
   final String name;
   final String value;
   final String detail;
@@ -128,22 +131,27 @@ class _TileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          Expanded(flex: 2, child: ColumnName(name)),
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(value, style: text.titleMedium, textAlign: TextAlign.end),
-                Text(detail, style: text.bodySmall, textAlign: TextAlign.end),
-              ],
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        // With large text in a small window the words would be broken in two.
+        builder: (context, constraints) => constraints.maxWidth < MediaQuery.textScalerOf(context).scale(_roomBeside)
+            ? SizedBox(width: double.infinity, child: _Tile(name, value, detail))
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  Expanded(flex: 2, child: ColumnName(name)),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(value, style: text.titleMedium, textAlign: TextAlign.end),
+                        Text(detail, style: text.bodySmall, textAlign: TextAlign.end),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

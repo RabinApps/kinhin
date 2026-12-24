@@ -768,6 +768,48 @@ void main() {
     expect(FocusManager.instance.highlightStrategy, FocusHighlightStrategy.automatic);
   });
 
+  testWidgets('a wide badge goes under the name of a row, where large text leaves no room', (tester) async {
+    Future<double> widthOfName(double textScale) async {
+      await showWidget(
+        tester,
+        size: const Size(300, 600),
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: const AppRow(title: 'Fleet-wide isolation:', trailing: AppBadge('nicht gesetzt')),
+        ),
+      );
+      return tester.getSize(find.text('Fleet-wide isolation:')).width / textScale;
+    }
+
+    final width = await widthOfName(1);
+    expect(tester.getTopLeft(find.text('nicht gesetzt')).dx, greaterThan(150));
+    expect(await widthOfName(2), greaterThan(width * 0.6));
+    expect(
+      tester.getTopLeft(find.text('nicht gesetzt')).dy,
+      greaterThan(tester.getTopLeft(find.byType(Text).first).dy),
+    );
+  });
+
+  testWidgets('a path and an English reason keep their direction beside Arabic', (tester) async {
+    await showWidget(
+      tester,
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(
+          children: [
+            AppRow(title: 'docker', lines: ['/usr/bin/docker', 'مثبت /usr/bin'], value: 'installed.'),
+            CodeBox('projects:'),
+          ],
+        ),
+      ),
+    );
+    final path = tester.widget<Text>(find.text('/usr/bin/docker'));
+    expect((path.textDirection, path.textAlign), (TextDirection.ltr, TextAlign.right));
+    expect(tester.widget<Text>(find.text('installed.')).textAlign, TextAlign.left);
+    expect(tester.widget<Text>(find.text('مثبت /usr/bin')).textDirection, isNull);
+    expect(tester.getTopLeft(find.text('projects:')).dx, lessThan(50), reason: 'code starts at the left');
+  });
+
   testWidgets('a row needs more room to keep its buttons beside larger text', (tester) async {
     Future<bool> isBeside(double textScale) async {
       await showWidget(
