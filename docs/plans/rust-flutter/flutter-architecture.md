@@ -117,6 +117,9 @@ Checked by hand on Linux (X11, 2026-12-24): size, position and maximized state c
 one and before setup; and a Dart side that fails. Not tried: Wayland, macOS and Windows. Try on macOS that the window stays hidden until it is placed, that a maximized one comes back,
 the Dock icon in each mode, and a click on it while the window is hidden.
 
+**Polling.** A window on screen and an open menu count as watching: then the fleet's poll is quick, and it asks at once when watching begins. `Poller` notices by the clock that the machine slept,
+the same way on every system, and asks within 3 seconds of waking.
+
 **One copy.** `OnlyCopy` lets the app run once for each support directory. The first copy holds a lock on `app.lock`, and a second one asks it over `app.sock` to open its window, and ends. Where the
 lock or the socket does not work, the app starts all the same. Checked by hand on Linux (2026-12-24): a second start brings a hidden window back, and after a crash the app starts again.
 

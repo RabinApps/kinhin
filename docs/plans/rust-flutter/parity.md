@@ -56,7 +56,6 @@ None of these needs the daemon to change.
 
 - Old preferences (launch mode, auto-start) are not taken over from the Swift app. The login item belongs to the bundle id.
 - No alert when the app fails, and no log of its own; the Swift app shows its lines beside the daemon's.
-- Opening the menu or waking the machine does not ask the daemon at once.
 - `KINHIN_DEMO` does not play the scripted demo that records the launch video.
 - `Info.plist` lacks the languages, the display name and the reason for using the local network.
 
