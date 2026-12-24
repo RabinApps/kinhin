@@ -200,7 +200,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Page | Has | Needs |
 |---|---|---|
 | All | `ping`; Rust: `host_info` with `setupProblem` | Nothing |
-| Setup wizard | Rust: `setup_status` | `setup_finish` |
+| Setup wizard | Rust: `setup_status`; it finishes with `config_edit` and `start` | Nothing |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job`; Rust: `eta_status`, `eta_clear`, `eta_rebuild`, `estimatedDurationSeconds` on pipeline jobs and steps | Nothing |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
@@ -212,11 +212,12 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Settings | `telemetry_status` | `alerts_test` |
 | Installs, image builds, workflow test, videos, checks | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*` and `eta_status`. Their types are in
+- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,
+  `credential_*` and `forge_probe`. Their types are in
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
-- **Done in the Rust daemon, not yet used by the app:** `setup_status`, `runtimes_status`, `credential_*` and `forge_probe`. `config_get` also gives the settings of a file that is refused,
-  and `config_edit` makes the first file and saves a setup step by step ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)).
+- **Setup:** `config_get` also gives the settings of a file that is refused, and `config_edit` makes the first file and saves a setup step by step
+  ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)). Without `job_*` the wizard and Runtimes say what to run in a terminal.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
   its place.

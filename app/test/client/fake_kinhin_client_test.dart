@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/models/accounts.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
@@ -46,5 +47,13 @@ void main() {
     final client = FakeKinhinClient(DemoFleet.running);
     expect(client.deleteVm('nope'), throwsA(isA<DaemonRefused>()));
     expect(client.pinQueuedJob('nope'), throwsA(isA<DaemonRefused>()));
+  });
+
+  test('two forges cannot say anything about a token without its scope', () async {
+    final accounts = FakeKinhinClient(DemoFleet.running).accounts;
+    for (final forge in ForgeId.known) {
+      final request = ForgeProbeRequest(forge: forge, name: forge.raw, token: 'fine');
+      expect((await accounts.probeForge(request)).problem != null, !forge.listsRepositories, reason: forge.raw);
+    }
   });
 }
