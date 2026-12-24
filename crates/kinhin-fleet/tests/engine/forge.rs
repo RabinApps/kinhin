@@ -35,6 +35,8 @@ pub struct TestForge {
     state: Mutex<State>,
     /// Whether waiting jobs can be queued again and skipped.
     pub has_queue_actions: AtomicBool,
+    /// The server says that its scope has many repositories.
+    pub covers_many: AtomicBool,
 }
 
 impl TestForge {
@@ -44,6 +46,7 @@ impl TestForge {
             fake: FakeForge::gitea().with_scope(scope),
             state: Mutex::default(),
             has_queue_actions: AtomicBool::new(false),
+            covers_many: AtomicBool::new(false),
         }
     }
 
@@ -66,16 +69,22 @@ impl TestForge {
 
     /// This many jobs wait, with the ids `0`, `1` and so on.
     pub fn queue(&self, count: usize) {
+        let names: Vec<_> = (0..count).map(|index| format!("job {index}")).collect();
+        self.queue_named(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// Jobs with these names wait, with the ids `0`, `1` and so on.
+    pub fn queue_named(&self, names: &[&str]) {
         let repository = self.fake.scope().to_owned();
-        let job = |index: usize| ForgeJob {
+        let job = |(index, name): (usize, &&str)| ForgeJob {
             repository: Some(repository.clone()),
             correlation: Some(JobCorrelation {
                 job_id: Some(index.to_string()),
                 ..JobCorrelation::default()
             }),
-            ..ForgeJob::new(format!("job {index}"))
+            ..ForgeJob::new(*name)
         };
-        self.change(|state| state.queue = (0..count).map(job).collect());
+        self.change(|state| state.queue = names.iter().enumerate().map(job).collect());
     }
 
     pub fn set_runner(&self, name: &str, online: bool, busy: bool) {
@@ -169,6 +178,10 @@ impl Forge for TestForge {
 
     fn registration(&self) -> ForgeRegistration {
         self.fake.registration()
+    }
+
+    fn covers_many_repositories(&self) -> bool {
+        self.covers_many.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn exit_semantics(&self) -> ForgeExitSemantics {

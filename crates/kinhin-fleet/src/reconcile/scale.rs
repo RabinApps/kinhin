@@ -46,21 +46,23 @@ impl Fleet {
         input.attached = self.forges().into_keys().filter(is_served).collect();
         input.failed_accounts.clone_from(&demand.failed);
         input.pins = Pins {
-            runtimes: demand.has_pin.then_some(docker).into_iter().collect(),
+            runtimes: demand.pins.clone(),
             images: Vec::new(),
         };
         input.runners_per_vm = settings.runners;
         input.bounds = settings.bounds;
-        input.runtimes = BTreeSet::from([docker]);
+        input.runtimes = BTreeSet::from([docker, RuntimeId::Host]);
+        input.runtimes.retain(|runtime| settings.runs(*runtime));
+        // An instance on the machine itself has no size, so only the limits of the fleet count for it.
         input.runtime_caps = BTreeMap::from([(docker, settings.docker_cap)]);
         input.shapes = BTreeMap::from([(docker, settings.shape)]);
         input.min_idle = BTreeMap::from([(IdleKey::runtime(docker), settings.min_idle)]);
         input.held_runtimes = lock(&self.backoff).held(now);
-        for (account, (count, dates)) in &demand.jobs {
-            input.demand.insert(account.clone(), BTreeMap::from([(docker, *count)]));
-            input
-                .queue_dates
-                .insert(account.clone(), BTreeMap::from([(docker, dates.clone())]));
+        for (account, jobs) in &demand.jobs {
+            let counts = jobs.iter().map(|(runtime, (count, _))| (*runtime, *count));
+            input.demand.insert(account.clone(), counts.collect());
+            let dates = jobs.iter().map(|(runtime, (_, dates))| (*runtime, dates.clone()));
+            input.queue_dates.insert(account.clone(), dates.collect());
         }
         if !settings.serves_any() {
             input.bounds.min_runners = 0;
@@ -84,8 +86,8 @@ impl Fleet {
             let settings = self.parts.settings.account(&slot.account);
             settings.zip(self.forge(&slot.account))
         };
-        for (settings, forge) in slots.iter().filter_map(account) {
-            self.start(settings, forge);
+        for ((settings, forge), slot) in slots.iter().filter_map(|slot| account(slot).zip(Some(slot))) {
+            self.start(settings, slot.runtime, forge);
         }
         let summary = lock(&self.backoff).summary(self.now.get());
         self.board.alert("spawn-backoff", summary);
@@ -116,7 +118,7 @@ impl Fleet {
         admission.admitted
     }
 
-    fn start(self: &Arc<Self>, account: &AccountSettings, forge: Arc<dyn Forge>) {
+    fn start(self: &Arc<Self>, account: &AccountSettings, runtime: RuntimeId, forge: Arc<dyn Forge>) {
         let mut entropy = [0; 4];
         if let Err(error) = self.parts.os.random(&mut entropy) {
             self.error("engine", &format!("could not name a new instance: {error}"));
@@ -126,7 +128,7 @@ impl Fleet {
         let id = self.parts.naming.mint(now, u32::from_be_bytes(entropy));
         let mut record = VmRecord::new(id.as_str(), VmPhase::Cloning, now);
         record.platform = Some(account.name().to_owned());
-        self.parts.settings.stamp(&mut record, account.isolation);
+        self.parts.settings.stamp(&mut record, runtime, account.isolation);
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();

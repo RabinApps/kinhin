@@ -93,7 +93,7 @@ impl ForgeConnector for GiteaConnector {
         let forge_settings = GiteaSettings {
             account: account.name.clone(),
             labels: account.labels.clone().unwrap_or_else(|| vec![DEFAULT_LABEL.to_owned()]),
-            pool_labels: settings.labels.clone(),
+            pool_labels: settings.all_labels(),
             demand_floor: usize::try_from(settings.bounds.min_runners).unwrap_or(0),
         };
         Ok(Arc::new(GiteaForge::connect(client, forge_settings).await?))

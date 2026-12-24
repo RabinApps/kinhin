@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{Forge, ForgeRunner, InstanceId, InstanceState};
+use kinhin_domain::{Forge, ForgeRunner, InstanceId, InstanceState, RuntimeId};
 use tokio::time::Instant;
 
 use crate::fleet::Fleet;
-use crate::isolation::instance_of_runner;
+use crate::isolation::{instance_of_runner, runtime_of};
 use crate::lock::lock;
 
 /// Since when something is unknown.
@@ -19,7 +19,8 @@ type Since<K> = BTreeMap<K, Instant>;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Sightings {
     swept: Option<Instant>,
-    instances: Since<InstanceId>,
+    /// By runtime and name.
+    instances: Since<(RuntimeId, InstanceId)>,
     /// By account and runner id.
     runners: Since<(String, String)>,
 }
@@ -65,28 +66,36 @@ impl Fleet {
 
     /// A record is written before its instance is made, so an instance that stays without one was lost. Only names that
     /// kinhin generates count: a person may have named another one.
-    async fn sweep_instances(self: &Arc<Self>, seen: &mut Since<InstanceId>, now: Instant) {
-        let listed = match self.parts.runtime.existing_instance_ids().await {
-            Ok(listed) => listed,
-            Err(error) => {
-                self.warn("engine", &format!("orphan sweep could not list docker: {error}"));
-                return;
+    async fn sweep_instances(self: &Arc<Self>, seen: &mut Since<(RuntimeId, InstanceId)>, now: Instant) {
+        let mut unknown = Vec::new();
+        for (runtime, instances) in self.runtimes() {
+            match instances.existing_instance_ids().await {
+                Ok(ids) => {
+                    let known = self.known();
+                    let is_unknown =
+                        |id: &InstanceId| self.parts.naming.is_generated(id.as_str()) && !known.contains(id);
+                    unknown.extend(ids.into_iter().filter(is_unknown).map(|id| (runtime, id)));
+                }
+                Err(error) => {
+                    let name = runtime.as_str();
+                    self.warn("engine", &format!("orphan sweep could not list {name}: {error}"));
+                    // What was unknown there still is.
+                    unknown.extend(seen.keys().filter(|(other, _)| *other == runtime).cloned());
+                }
             }
-        };
-        let known = self.known();
-        let is_unknown = |id: &InstanceId| self.parts.naming.is_generated(id.as_str()) && !known.contains(id);
-        *seen = since(seen, listed.into_iter().filter(is_unknown), now);
-        let names = seen.keys().map(InstanceId::as_str).collect::<Vec<_>>().join(", ");
+        }
+        *seen = since(seen, unknown, now);
+        let names = seen.keys().map(|(_, id)| id.as_str()).collect::<Vec<_>>().join(", ");
         let alert = format!("unmanaged instance(s) with no record: {names} (removed if they stay unclaimed)");
         self.board.alert("orphans", (!seen.is_empty()).then_some(alert));
         let grace = self.parts.timings.orphan;
-        for id in overdue(seen, grace, now) {
+        for (runtime, id) in overdue(seen, grace, now) {
             let text = format!(
                 "no record for {} s; asking every forge whether it runs a job",
                 grace.as_secs()
             );
             self.warn(id.as_str(), &text);
-            self.hold_unclaimed(id);
+            self.hold_unclaimed(id, runtime);
         }
     }
 
@@ -131,17 +140,24 @@ impl Fleet {
     async fn sweep_held(self: &Arc<Self>) {
         let held = lock(&self.held).clone();
         let ids = overdue(&held, self.parts.timings.unwatched, Instant::now());
-        if ids.is_empty() {
-            return;
-        }
-        match self.parts.runtime.states(&ids).await {
-            Ok(states) => {
-                for (id, _) in states.iter().filter(|(_, state)| **state != InstanceState::Running) {
-                    self.schedule_teardown(id, "the held instance no longer runs");
-                }
+        for (runtime, instances) in self.runtimes() {
+            let is_here = |id: &InstanceId| {
+                let record = self.store.get(id.as_str());
+                record.is_some_and(|record| runtime_of(&record) == runtime)
+            };
+            let ids: Vec<_> = ids.iter().filter(|id| is_here(id)).cloned().collect();
+            if ids.is_empty() {
+                continue;
             }
-            Err(error) => {
-                self.warn("engine", &format!("could not check the held instances: {error}"));
+            match instances.states(&ids).await {
+                Ok(states) => {
+                    for (id, _) in states.iter().filter(|(_, state)| **state != InstanceState::Running) {
+                        self.schedule_teardown(id, "the held instance no longer runs");
+                    }
+                }
+                Err(error) => {
+                    self.warn("engine", &format!("could not check the held instances: {error}"));
+                }
             }
         }
     }

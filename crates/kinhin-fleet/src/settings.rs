@@ -1,17 +1,19 @@
 //! What a config asks of this engine, as one value that never changes. `Capacity+Config.swift`,
-//! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that one Docker pool needs.
+//! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that a Docker pool and the machine itself need.
 
+mod host;
 mod labels;
 mod network;
 mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Route};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
 use kinhin_plan::scale::{Bounds, Budget};
 
+pub(crate) use host::HostPool;
 pub use unsupported::Unsupported;
 
 /// The disk one container is planned with when `disk_gb` does not say, in GB. It limits nothing in the container.
@@ -28,12 +30,16 @@ pub struct AccountSettings {
     pub refusal: Option<String>,
 }
 
-/// Everything the engine takes from the config and the machine: one Docker pool that serves Gitea and Forgejo accounts.
+/// Everything the engine takes from the config and the machine: one Docker pool that serves Gitea
+/// and Forgejo accounts, and the machine itself for the jobs that a route sends there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub(crate) accounts: Vec<AccountSettings>,
-    /// The labels every runner registers with.
-    pub(crate) labels: Vec<String>,
+    /// The labels the runners in Docker register with.
+    labels: Vec<String>,
+    /// The runners on the machine itself, if a route sends jobs to them.
+    pub(crate) host: Option<HostPool>,
+    routes: Vec<Route>,
     pub(crate) image: String,
     pub(crate) boot_timeout: Duration,
     sandbox: bool,
@@ -74,7 +80,11 @@ impl Settings {
         );
         let docker_cap = usable.count(shape).min(docker.max_slots);
         let disk_per_instance_gb = config.guest.disk_gb.map_or(DISK_PER_CONTAINER_GB, |size| size.max(0));
+        let routes = config.runtimes.as_ref().map(|runtimes| runtimes.routes.clone());
+        let routes = routes.unwrap_or_default();
         Ok(Self {
+            host: HostPool::new(config, &routes),
+            routes,
             labels: labels::of_docker(&config.fleet.labels, docker),
             image: docker.image.clone(),
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
@@ -178,6 +188,9 @@ fn notes(config: &Config, is_emulated: bool, docker_cap: i64) -> Vec<String> {
         }),
         (image != DEFAULT_IMAGE)
             .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
+        (config.uses_host() && config.guest.runner_sandbox).then(|| {
+            "runner_sandbox is on, but it is for containers: runners on this machine itself have none".to_owned()
+        }),
     ];
     notes.into_iter().flatten().collect()
 }

@@ -23,14 +23,13 @@ raw_enum! {
 }
 
 impl RuntimeId {
-    /// Whether a host can run this pool at all. Tart and Apple `container` need macOS. Host mode is for macOS and Windows:
-    /// on Linux, Docker takes its place.
+    /// Whether a host can run this pool at all. Tart and Apple `container` need macOS. In Swift host mode does too:
+    /// there Docker takes its place on Linux.
     #[must_use]
     pub fn is_available(self, host: &HostFacts) -> bool {
         match host.os {
             HostOs::MacOs => true,
-            HostOs::Linux => self == Self::Docker,
-            HostOs::Windows => matches!(self, Self::Docker | Self::Host),
+            HostOs::Linux | HostOs::Windows => matches!(self, Self::Docker | Self::Host),
         }
     }
 
@@ -212,7 +211,7 @@ mod tests {
         }
     }
 
-    // LinuxHostDefaultsTests.testOnlyDockerRunsHere, for every host.
+    // LinuxHostDefaultsTests.testOnlyDockerRunsHere, for every host, and with host mode.
     #[test]
     fn each_host_runs_what_it_can() {
         let available = |host: &HostFacts| {
@@ -222,7 +221,7 @@ mod tests {
                 .filter(|runtime| runtime.is_available(host))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(available(&host(HostOs::Linux)), [RuntimeId::Docker]);
+        assert_eq!(available(&host(HostOs::Linux)), [RuntimeId::Docker, RuntimeId::Host]);
         assert_eq!(available(&host(HostOs::MacOs)), RuntimeId::ALL);
         assert_eq!(available(&host(HostOs::Windows)), [RuntimeId::Docker, RuntimeId::Host]);
         assert_eq!(RuntimeId::platform_default(&host(HostOs::Windows)), RuntimeId::Docker);

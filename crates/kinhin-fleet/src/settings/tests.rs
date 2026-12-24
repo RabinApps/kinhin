@@ -1,5 +1,7 @@
 use kinhin_config::{Facts, Machine, load};
-use kinhin_domain::{HostArch, HostFacts, HostOs, InstanceNaming, OsVersion, Timestamp, VmPhase};
+use kinhin_domain::{
+    ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp, VmPhase,
+};
 
 use super::*;
 
@@ -58,10 +60,6 @@ pub(crate) fn settings_of(entries: &str, more: &str) -> Settings {
 #[test]
 fn everything_this_engine_cannot_do_is_named() {
     for (more, name) in [
-        (
-            "runtimes: {routes: [{pattern: acme/api, runtime: docker}]}",
-            "runtimes.routes",
-        ),
         ("runtimes: {borrow_idle: true}", "runtimes.borrow_idle"),
         (
             "runtimes: {budget: {tart: 0.5}, tart: {enabled: false}}",
@@ -116,13 +114,15 @@ fn settings_of_the_docker_section_are_named_too() {
 #[test]
 fn a_config_for_a_mac_is_refused_in_one_error() {
     let github = accounts("{name: hub, forge: github, scope: acme/web}");
-    let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer}}");
+    let routes = "[{pattern: acme/web, runtime: tart}]";
+    let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer, routes: {routes}}}");
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs Docker containers for Gitea and Forgejo accounts so far, and this config asks for \
-         more: a fleet without docker:, account 'hub' (forge: github), container, Tart VMs (runtimes.tart.enabled), \
-         runtimes.default. Remove these settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker or on the machine itself, for Gitea and Forgejo accounts, and this \
+         config asks for more: a fleet without docker:, account 'hub' (forge: github), container, Tart VMs \
+         (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
+         settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
@@ -193,6 +193,14 @@ fn what_is_not_as_expected_is_pointed_out() {
         (
             "docker: {image: runner}\nreserve: {cpu: 64, memory_gb: 1}",
             vec![no_room, healing],
+        ),
+        (
+            "docker: {image: runner}\nrunner_sandbox: true\nruntimes: {routes: [{pattern: acme/api, runtime: host, \
+             consent: true}]}",
+            vec![
+                healing,
+                "runner_sandbox is on, but it is for containers: runners on this machine itself have none",
+            ],
         ),
     ] {
         assert_eq!(settings(config).notes, expected, "{config}");
@@ -274,4 +282,89 @@ fn a_strict_account_on_a_private_server_gets_no_runner() {
     assert!(both.serves_any());
     assert!(!load(near, "").serves_any());
     assert!(load(near, "isolation: shared").serves_any());
+}
+
+const HOST: &str = "{pattern: acme/api, runtime: host, consent: true";
+
+/// `HostSandboxModeTests`: the isolation of the route, else that of the fleet.
+#[test]
+fn a_host_route_says_how_its_jobs_run() {
+    use HostSandboxMode::{Refuse, Unisolated, Warn};
+    let warn = || Warn(vec!["acme/api".to_owned()]);
+    for (fleet, route, expected) in [
+        ("", "", warn()),
+        ("isolation: shared", "", warn()),
+        ("isolation: none", "", Unisolated),
+        ("isolation: strict", "", Refuse("host route acme/api".to_owned())),
+        ("isolation: strict", ", isolation: none", Unisolated),
+        ("", ", isolation: none", Unisolated),
+    ] {
+        let settings = settings(&format!("{DOCKER}{fleet}\nruntimes: {{routes: [{HOST}{route}}}]}}"));
+        assert_eq!(settings.host_sandbox(), expected, "{fleet} {route}");
+        let is_refused = matches!(expected, Refuse(_));
+        assert_eq!(settings.runs(RuntimeId::Host), !is_refused, "{fleet} {route}");
+        assert_eq!(
+            settings.host.unwrap().refusal().is_some(),
+            is_refused,
+            "{fleet} {route}"
+        );
+    }
+    let none = settings(DOCKER);
+    assert_eq!(none.host_sandbox(), Unisolated);
+    assert!(!none.runs(RuntimeId::Host));
+}
+
+/// The strictest route decides, because the runners share their labels.
+#[test]
+fn one_route_that_needs_isolation_stops_them_all() {
+    let routes = "[{pattern: acme/api@One, runtime: host, consent: true, isolation: none}, {pattern: acme/api@Two, \
+                  runtime: host, consent: true}, {pattern: acme/api@Three, runtime: host, consent: true}]";
+    let settings = settings(&format!("{DOCKER}isolation: strict\nruntimes: {{routes: {routes}}}"));
+    assert_eq!(
+        settings.host_sandbox(),
+        HostSandboxMode::Refuse("host route acme/api@Two".to_owned())
+    );
+}
+
+/// `RuntimeRouterTests`
+#[test]
+fn a_job_runs_where_its_route_or_its_label_says() {
+    use RuntimeId::{Docker, Host, Tart};
+    let routes = "[{pattern: Acme/API@Deploy, runtime: host, consent: true}, {pattern: acme/web, runtime: host, \
+                  consent: true}, {pattern: acme/web@Lint, runtime: docker}, {pattern: 'acme/docs@', runtime: docker}]";
+    let with_host = settings(&format!("{DOCKER}labels: [macos, big]\nruntimes: {{routes: {routes}}}"));
+    assert_eq!(with_host.labels_on(Docker), ["big", "kinhin-docker", "x64"]);
+    assert_eq!(with_host.labels_on(Host), ["macos", "big", "kinhin-host"]);
+    assert_eq!(
+        with_host.all_labels(),
+        ["big", "kinhin-docker", "x64", "macos", "kinhin-host"]
+    );
+    let without = settings(DOCKER);
+    assert_eq!(without.labels_on(Host), without.labels_on(Docker));
+    for (repository, name, label, hint, expected) in [
+        (Some("acme/api"), "deploy / production", "big", None, Host),
+        (Some("acme/api"), "Deploy", "kinhin-docker", None, Host),
+        (Some("acme/api"), "Build / Deploy", "big", None, Docker),
+        (Some("acme/web"), "Build", "big", None, Host),
+        (Some("acme/web"), "Lint", "kinhin-host", None, Docker),
+        (Some("acme/docs"), "Build", "kinhin-host", None, Docker),
+        (Some("acme/other"), "Build", "kinhin-host", None, Host),
+        (Some("acme/other"), "Build", "kinhin-docker", None, Docker),
+        (None, "Deploy", "big", None, Docker),
+        (None, "Deploy", "big", Some(Host), Host),
+        (Some("acme/web"), "Build", "big", Some(Tart), Host),
+    ] {
+        let job = ForgeJob {
+            repository: repository.map(str::to_owned),
+            labels: Some(vec![label.to_owned()]),
+            runtime_hint: hint,
+            ..ForgeJob::new(name)
+        };
+        assert_eq!(
+            with_host.runtime_for(&job),
+            expected,
+            "{repository:?} {name} {label} {hint:?}"
+        );
+        assert_eq!(without.runtime_for(&job), Docker);
+    }
 }

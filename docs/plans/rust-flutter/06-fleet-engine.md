@@ -45,6 +45,8 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - The free disk is looked at for each new instance only, so a fleet that starts on a full disk gets runners once there is room.
 - `replace_account_token` with a token the forge refuses answers with the reason. Swift answers `ok` and only logs it.
 - The alert about an account without a token has the source `account:<name>`, not `credentials`. Healing ([07](07-features.md)) has to know both.
+- Host mode also runs on Linux. Swift allows it on a Mac only.
+- An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
 
 Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 

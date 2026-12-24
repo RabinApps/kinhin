@@ -40,7 +40,7 @@ Dependencies point down only. CI fails on an edge that is not in this table (`ca
 Notes:
 
 - **One binary.** `kinhin start` with no daemon runs the engine in its own process, and `kinhin daemon` is a subcommand, so the CLI links the engine.
-  The same binary serves the hidden commands `__outside-runner`, `__outside-runner-relay` and `__outside-runner-exec`.
+  The same binary serves the hidden commands `__outside-runner`, `__outside-runner-relay`, `__outside-runner-exec` and `__host-runner`.
 - **The traits sit in `kinhin-domain`** so `kinhin-forges` and `kinhin-runtimes` never depend on each other.
 - **Fleet does not depend on features.** Where Swift's engine calls setup, cache, benchmarks or tasks, Rust takes a trait object at construction, as
   `HealingHostActions` and `FleetEngine.Dependencies` already do.
@@ -151,7 +151,7 @@ they merge. The Rust parts:
 | Landlock (`__outside-runner-exec` restricts itself, then `exec`s, so no `pre_exec`) | `landlock` |
 | End a whole process tree on Windows | `win32job` |
 | Named pipe only its owner can open | `interprocess`: `tokio`'s own call for this is unsafe |
-| Start time of a macOS process | `libproc`; not checked yet, it only builds on a Mac |
+| Start time of a process | `/proc` on Linux, `ps` on macOS, `winsafe` on Windows |
 | The per-user temporary folder on macOS (`confstr`) | `getconf DARWIN_USER_TEMP_DIR` |
 | Windows Credential Manager | `windows-native-keyring-store`, behind the interface of `keyring-core` |
 | Keychain, `sandbox_check`, `csops` | The Swift helper |

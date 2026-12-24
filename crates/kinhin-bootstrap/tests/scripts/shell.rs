@@ -136,6 +136,9 @@ impl Guest {
         for (name, body) in STAND_INS.iter().chain(&[("setpriv", SETPRIV)]) {
             guest.write_program(&format!("bin/{name}"), &format!("#!/bin/bash\n{body}\n"));
         }
+        // Its only process, which has no name.
+        fs::create_dir_all(guest.path("proc/1")).unwrap();
+        fs::write(guest.path("proc/1/cmdline"), "").unwrap();
         guest.write_program("gitea-runner/gitea-runner", RUNNER);
         guest
     }
@@ -155,6 +158,8 @@ impl Guest {
         let opt = self.path("gitea-runner");
         let script = script
             .replace("/opt/gitea-runner", opt.to_str().unwrap())
+            // The script ends every runner it finds. On this machine that would be real ones, also those in containers.
+            .replace("in /proc/[0-9]*", r#"in "$KH_ROOT"/proc/[0-9]*"#)
             .replace("/etc/sudoers.d", self.path("sudoers.d").to_str().unwrap())
             .replace(
                 r#"kinhin_h="$(eval "printf '%s' ~$1")""#,

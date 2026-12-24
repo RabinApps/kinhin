@@ -90,7 +90,13 @@ fn the_oldest_job_is_first_and_one_without_a_date_last() {
         answer("a", true, "undated@r/one new@r/one#7+30 old@r/two+10"),
         answer("b", false, "middle@r/three+20"),
     ]);
-    let listed = waiting(&answers);
+    let listed = waiting(&answers, |job| {
+        if job.name == "new" {
+            RuntimeId::Host
+        } else {
+            RuntimeId::Docker
+        }
+    });
     let shown: Vec<_> = listed.iter().map(|job| (job.position, job.id.as_str())).collect();
     let expected = [
         (1, "a/r/two/old"),
@@ -100,6 +106,10 @@ fn the_oldest_job_is_first_and_one_without_a_date_last() {
     ];
     assert_eq!(shown, expected);
     assert_eq!(listed[2].name, "new");
+    assert_eq!(
+        listed.iter().map(|job| job.pool).collect::<Vec<_>>(),
+        [RuntimeId::Docker, RuntimeId::Docker, RuntimeId::Host, RuntimeId::Docker]
+    );
     assert_eq!(listed[2].repo.as_deref(), Some("r/one"));
     assert_eq!(listed[2].account, "a");
     assert_eq!(listed[2].enqueued_at, enqueued_at(&job("x+30")));

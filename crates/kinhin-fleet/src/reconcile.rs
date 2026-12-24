@@ -14,7 +14,7 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::fleet::{Fleet, supervised};
-use crate::isolation::UNFIT;
+use crate::isolation::{UNFIT, runtime_of};
 use crate::lock::lock;
 
 impl Fleet {
@@ -78,12 +78,13 @@ impl Fleet {
             if record.phase == VmPhase::Deleting {
                 self.schedule_teardown(&id, "retrying failed teardown");
             } else if record.phase == VmPhase::Failed {
+                let runtime = runtime_of(&record);
                 let problem = record
                     .error
                     .map_or_else(|| "unknown".to_owned(), |error| error.to_string());
                 // Counted once: from here on it is `deleting`.
                 self.schedule_teardown(&id, format!("failed: {problem}"));
-                self.start_failed(&problem);
+                self.start_failed(runtime, &problem);
             }
         }
     }

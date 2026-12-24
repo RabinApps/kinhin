@@ -1,5 +1,7 @@
 //! Why a script could not be built.
 
+use std::path::PathBuf;
+
 use kinhin_domain::{CategorizedError, ErrorCategory, ForgeId, RegistrationGuest};
 
 /// A script that was not built.
@@ -16,6 +18,9 @@ pub enum BootstrapError {
     /// A runner release that is not a plain dotted version. It would become part of a script and a download URL.
     #[error("'{0}' is not a runner version, such as 3.5.0")]
     InvalidVersion(String),
+    /// A folder whose name is not text, which no setting of an agent can hold.
+    #[error("{} has a name that is not text, so the runner cannot use it", .0.display())]
+    UnreadablePath(PathBuf),
 }
 
 impl CategorizedError for BootstrapError {
@@ -49,12 +54,16 @@ mod tests {
                 "registering a GitHub runner in a Linux container is not ported to the Rust engine yet",
             ),
             (
-                not_ported(ForgeId::Forgejo, RegistrationGuest::Host),
-                "registering a Forgejo runner on the host itself is not ported to the Rust engine yet",
+                not_ported(ForgeId::GitLab, RegistrationGuest::Host),
+                "registering a GitLab runner on the host itself is not ported to the Rust engine yet",
             ),
             (
                 BootstrapError::InvalidVersion("3".to_owned()),
                 "'3' is not a runner version, such as 3.5.0",
+            ),
+            (
+                BootstrapError::UnreadablePath("runs".into()),
+                "runs has a name that is not text, so the runner cannot use it",
             ),
         ] {
             assert_eq!(error.to_string(), message);

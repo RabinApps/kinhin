@@ -33,8 +33,10 @@ pub trait ForgeConnector: Send + Sync {
 pub struct Parts {
     /// What the config asks for.
     pub settings: Settings,
-    /// Where the instances run.
+    /// Runs the instances in Docker.
     pub runtime: Arc<dyn Runtime>,
+    /// Runs those on the machine itself. There even without a route to it: an earlier config may have left some.
+    pub host: Arc<dyn Runtime>,
     /// Gives the forges.
     pub connector: Arc<dyn ForgeConnector>,
     /// The files, and the randomness in the names of instances.

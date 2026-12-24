@@ -7,13 +7,13 @@ mod watch;
 
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, InstanceId, Runtime, RuntimeId, VmPhase, VmRecord};
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::LifecycleError;
 use crate::fleet::{Fleet, Life, supervised};
-use crate::isolation::{is_strict, runner_names};
+use crate::isolation::{is_strict, runner_names, runtime_of};
 use crate::lock::lock;
 
 /// Where a lifecycle begins.
@@ -125,7 +125,7 @@ impl Worker {
 
     /// Makes the instance, or starts the one that is there, and waits until it answers.
     async fn boot(&self) -> Result<Option<String>, LifecycleError> {
-        let runtime = &self.fleet.parts.runtime;
+        let runtime = self.runtime();
         self.enter(VmPhase::Cloning);
         let route = self.route();
         runtime.provision(&self.id, &route, &self.cancel).await?;
@@ -137,11 +137,13 @@ impl Worker {
         Ok(ip)
     }
 
+    fn runtime(&self) -> &Arc<dyn Runtime> {
+        self.fleet.runtime_of(&self.record)
+    }
+
     /// Whether the forge removes this instance's runner after one job.
     fn is_one_job(&self) -> bool {
-        self.forge.removes_one_job_runners()
-            && is_strict(&self.record)
-            && self.record.runtime_id() != Some(RuntimeId::Host)
+        self.forge.removes_one_job_runners() && is_strict(&self.record) && runtime_of(&self.record) != RuntimeId::Host
     }
 
     /// Moves the record on, unless someone removes the instance already.

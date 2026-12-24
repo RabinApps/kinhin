@@ -44,8 +44,8 @@ fn key(job: &ForgeJob) -> Option<(String, String)> {
     Some((job.repository.clone()?, id))
 }
 
-/// The jobs in the queue, the oldest first and those without a date last.
-pub(super) fn waiting(answers: &[Answer]) -> Vec<QueuedJob> {
+/// The jobs in the queue, the oldest first and those without a date last. `runtime_for` says where one will run.
+pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> RuntimeId) -> Vec<QueuedJob> {
     let mut jobs: Vec<_> = answers
         .iter()
         .flat_map(|answer| answer.jobs.iter().map(|job| (answer.account.as_str(), job)))
@@ -61,7 +61,7 @@ pub(super) fn waiting(answers: &[Answer]) -> Vec<QueuedJob> {
         account: account.to_owned(),
         enqueued_at: enqueued_at(job),
         position,
-        pool: RuntimeId::Docker,
+        pool: runtime_for(job),
         pinned: false,
     };
     (1..).zip(jobs).map(entry).collect()

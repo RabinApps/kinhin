@@ -38,7 +38,7 @@ At most three agents work at once: each needs its own share of four cores and of
 | W3 Tokens and pipe on Windows | A token store that only the user can read, and a named pipe that only the user can open | `kinhin-rs daemon` and `status` talk on Windows in CI | `kinhin-core`, then `kinhin-daemon` |
 | W4 Loose ends | Token errors keep their category, and tokens are read off the async threads. A job that ended is no longer shown on its instance | Tests in both crates | `kinhin-fleet`, `kinhin-daemon` |
 | W5 Long run | Hours of jobs with a daemon that is stopped and continued, and a clock that jumps, as after sleep | No growth of memory, open files or containers | tests only |
-| W6 Forgejo | The live suite on Forgejo 11 and 15 | Same results as Gitea | tests only |
+| W6 Forgejo, done | The live suite on Forgejo 11 and 15 | Same results as Gitea, apart from what Forgejo 11 cannot do: it keeps every runner, and `strict` needs the runner that kinhin builds | tests only |
 
 - The token store of W3 is written. W4 follows W1, and the pipe of W3 follows W4, because they share crates.
 - Docker on macOS and Windows needs a real machine: GitHub's hosted ones cannot run Linux containers there. W1 has to run on
@@ -56,7 +56,7 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 | F1 GitHub | Classic runners, JIT, scale sets, token health | `kinhin-forges` |
 | F2 GitLab, Buildkite | Both adapters | `kinhin-forges`, after F1 |
 | F3 Azure DevOps, Bitbucket | Both adapters. Bitbucket under `strict` needs `kinhin-outside` | `kinhin-forges`, after F2 |
-| R1 Host mode | Needed on Windows. With the registration script of each forge | `kinhin-runtimes`, `kinhin-bootstrap` |
+| R1 Host mode, done for Gitea and Forgejo | Still to do: download the agent and check its SHA-256, a real job on each system. Each other forge brings its own registration | `kinhin-runtimes`, `kinhin-bootstrap` |
 | R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
 | R3 Images | Preparing, toolchains, baked store, `provision_script`, `image_bake_timeout` | `kinhin-images` |
 

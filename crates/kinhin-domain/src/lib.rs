@@ -11,6 +11,7 @@ mod account;
 mod error;
 mod forge;
 mod host;
+mod host_sandbox;
 mod instance;
 mod isolation;
 mod job;
@@ -35,6 +36,7 @@ pub use forge::{
     ListenerForge, QueueActionsForge, RegistrationToken,
 };
 pub use host::{HostArch, HostFacts, HostOs, OsVersion};
+pub use host_sandbox::HostSandboxMode;
 pub use instance::{BuildKind, InstanceId, InstanceNaming, InvalidInstanceId, InvalidInstancePrefix};
 pub use isolation::{CacheAccess, IsolationMode, IsolationPolicy, JobOrigin};
 pub use job::{JobCorrelation, JobOutcome, JobResult};

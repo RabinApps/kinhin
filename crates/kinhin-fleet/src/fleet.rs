@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use kinhin_domain::{Forge, InstanceId, RedactedText, RuntimeId, VmRecord};
+use kinhin_domain::{Forge, InstanceId, RedactedText, Runtime, RuntimeId, VmRecord};
 use kinhin_plan::backoff::SpawnBackoff;
 use tokio::sync::{Notify, Semaphore};
 use tokio::task::JoinError;
@@ -16,6 +16,7 @@ use crate::accounts::Retry;
 use crate::board::Board;
 use crate::error::EngineError;
 use crate::hold::DrainHold;
+use crate::isolation::runtime_of;
 use crate::live_log::LiveLogs;
 use crate::lock::lock;
 use crate::now::Now;
@@ -142,19 +143,38 @@ impl Fleet {
         }
     }
 
-    /// Counts an instance that never got a runner online.
-    pub(crate) fn start_failed(&self, reason: &str) {
+    /// The runtimes this engine has.
+    pub(crate) fn runtimes(&self) -> [(RuntimeId, &Arc<dyn Runtime>); 2] {
+        [
+            (RuntimeId::Docker, &self.parts.runtime),
+            (RuntimeId::Host, &self.parts.host),
+        ]
+    }
+
+    /// The one `record`'s instance is on.
+    pub(crate) fn runtime_of(&self, record: &VmRecord) -> &Arc<dyn Runtime> {
+        if runtime_of(record) == RuntimeId::Host {
+            &self.parts.host
+        } else {
+            &self.parts.runtime
+        }
+    }
+
+    /// Counts an instance on `runtime` that never got a runner online.
+    pub(crate) fn start_failed(&self, runtime: RuntimeId, reason: &str) {
         let reason = self.redacted(reason);
-        let delay = lock(&self.backoff).record_failure(RuntimeId::Docker, reason.clone(), self.now.get());
+        let delay = lock(&self.backoff).record_failure(runtime, reason.clone(), self.now.get());
         if delay > 0 {
-            let text = format!("docker runners failed to start repeatedly; holding new ones for {delay}s — {reason}");
+            let runtime = runtime.as_str();
+            let text =
+                format!("{runtime} runners failed to start repeatedly; holding new ones for {delay}s — {reason}");
             self.warn("engine", &text);
         }
     }
 
-    /// A runner came online: starts work.
-    pub(crate) fn start_worked(&self) {
-        lock(&self.backoff).record_success(RuntimeId::Docker);
+    /// A runner came online on `runtime`: starts work there.
+    pub(crate) fn start_worked(&self, runtime: RuntimeId) {
+        lock(&self.backoff).record_success(runtime);
     }
 
     pub(crate) fn redacted(&self, text: &str) -> RedactedText {

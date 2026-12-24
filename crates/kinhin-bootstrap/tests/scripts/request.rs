@@ -1,10 +1,11 @@
 //! Registration requests to build scripts from.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_bootstrap::{BootstrapError, registration_script};
+use kinhin_bootstrap::{BootstrapError, HostRegistration, host_registration, registration_script};
 use kinhin_domain::{
     Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner,
     InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, RegistrationGuest, RegistrationRequest, RepoRoute,
@@ -64,6 +65,14 @@ impl Case {
     }
 
     pub fn build(&self, guest: RegistrationGuest) -> Result<Secret<String>, BootstrapError> {
+        self.with_request(|request| registration_script(request, guest))
+    }
+
+    pub fn on_host(&self, folder: &Path) -> Result<HostRegistration, BootstrapError> {
+        self.with_request(|request| host_registration(request, folder))
+    }
+
+    fn with_request<T>(&self, use_it: impl FnOnce(&RegistrationRequest<'_>) -> T) -> T {
         let forge = StubForge {
             credentials: ForgeCredentials {
                 forge: self.forge,
@@ -89,7 +98,7 @@ impl Case {
             route: &route,
             labels: self.pool_labels.as_deref(),
         };
-        registration_script(&request, guest)
+        use_it(&request)
     }
 
     pub fn script(&self) -> String {

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{InstanceId, Timestamp};
+use kinhin_domain::{InstanceId, RuntimeId, Timestamp};
 
 pub(crate) use self::clean::clean;
 use self::pages::Pages;
@@ -21,9 +21,19 @@ use crate::lock::lock;
 /// A line that starts with a record separator tells which file follows. The script takes that character out of everything
 /// it copies, so that a job cannot forge such a line. It runs in Bash on any Linux and on macOS, and ends by itself after
 /// six hours: one that could not be stopped must not stay.
-pub(crate) const TAIL: &str = include_str!("live_log/tail.sh");
+const TAIL: &str = include_str!("live_log/tail.sh");
 /// The same for a stream after another one: what is in the files already is not printed again.
-pub(crate) const TAIL_AGAIN: &str = concat!("RESUME=1\n", include_str!("live_log/tail.sh"));
+const TAIL_AGAIN: &str = concat!("RESUME=1\n", include_str!("live_log/tail.sh"));
+
+/// What prints all output on `runtime`, and what prints only what is new. The machine itself runs no script: its
+/// runtime takes these for `kinhin_runtimes::{HOST_OUTPUT, HOST_OUTPUT_AGAIN}`.
+pub(crate) fn scripts(runtime: RuntimeId) -> (&'static str, &'static str) {
+    if runtime == RuntimeId::Host {
+        ("kinhin-host-output", "kinhin-host-output again")
+    } else {
+        (TAIL, TAIL_AGAIN)
+    }
+}
 
 /// The most bytes kept of each runner's output: twice what is shown.
 const LIMIT: usize = 400_000;
