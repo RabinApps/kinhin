@@ -1,3 +1,4 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
@@ -25,6 +26,14 @@ class EtaCard extends StatelessWidget {
     final t = context.t;
     final text = Theme.of(context).textTheme;
     final headline = t.etaHeadline(eta);
+    final confidence = switch (eta.confidence) {
+      _ when eta.state != EtaState.ready => null,
+      EtaConfidence.low => t.fleet.eta.confidence.low,
+      EtaConfidence.medium => t.fleet.eta.confidence.medium,
+      EtaConfidence.high => t.fleet.eta.confidence.high,
+      // A newer daemon has a word that this version does not know.
+      _ => null,
+    };
     return AppCard(
       widthClass: widthClass,
       leading: const _ClockTile(),
@@ -44,15 +53,7 @@ class EtaCard extends StatelessWidget {
             child: ShareBar(eta.samples / eta.minSamples, label: headline!),
           ),
         Note(t.etaHint(eta)),
-        if (eta case QueueEta(state: EtaState.ready, :final confidence?))
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: AppBadge(switch (confidence) {
-              EtaConfidence.low => t.fleet.eta.confidence.low,
-              EtaConfidence.medium => t.fleet.eta.confidence.medium,
-              EtaConfidence.high => t.fleet.eta.confidence.high,
-            }),
-          ),
+        if (confidence != null) Padding(padding: const EdgeInsets.only(top: 8), child: AppBadge(confidence)),
       ],
     );
   }

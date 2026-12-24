@@ -7,13 +7,15 @@ import '../schema/queue_eta.dart';
 import '../schema/video.dart';
 import '../schema/workflow_test.dart';
 import 'pipelines_client.dart';
+import 'rpc_ask.dart';
 
 /// The pipelines of a daemon. The methods that no daemon has yet throw [DaemonTooOld].
 final class RpcPipelinesClient implements PipelinesClient {
   /// Creates a client that calls over [_channel].
-  const RpcPipelinesClient(this._channel);
+  RpcPipelinesClient(this._channel);
 
   final RpcChannel _channel;
+  bool _hasEta = false;
 
   @override
   Future<Pipeline?> pipeline(String instance) =>
@@ -45,8 +47,16 @@ final class RpcPipelinesClient implements PipelinesClient {
   Future<void> skip(ForgeId forge) =>
       _channel.call(RpcMethod.skipQueuedJobs, payload: ForgeJobsRequest(forge: forge).toJson());
 
+  /// The daemon says what it can do. It is asked until it has the estimates: a newer one may take its place.
   @override
-  Future<QueueEta> eta() => _missing();
+  Future<QueueEta> eta() async {
+    if (!_hasEta) {
+      final reply = await _channel.ask(RpcMethod.ping, PingReply.fromJson);
+      if (!(reply.capabilities?.contains(RpcMethod.etaStatus.raw) ?? false)) throw const DaemonTooOld();
+      _hasEta = true;
+    }
+    return QueueEta.of(await _channel.ask(RpcMethod.etaStatus, EtaStatus.fromJson));
+  }
 
   @override
   Future<WorkflowFile> workflow(String path) => _missing();

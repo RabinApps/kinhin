@@ -3,7 +3,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 /// A step of a job, by its place among the steps. Without a step it is the whole job.
 typedef PipelineStage = ({String job, int? step});
 
-/// The answer to `pipeline_detail`, with the typical durations that a newer daemon adds to it.
+/// The answer to `pipeline_detail`, with the typical durations by stage.
 final class Pipeline {
   /// Creates the answer.
   const Pipeline(this.detail, {this.typical = const {}});
@@ -11,27 +11,20 @@ final class Pipeline {
   /// Reads the JSON form. Throws a [FormatException].
   factory Pipeline.fromJson(Object? json) {
     final detail = PipelineDetail.fromJson(json);
-    final typical = <PipelineStage, Duration>{};
-    void take(Object? stage, PipelineStage key) {
-      // Not in the generated types yet (pull request 284).
-      if (stage case {'estimatedDurationSeconds': final num seconds}) {
-        typical[key] = Duration(milliseconds: (seconds * 1000).round());
-      }
-    }
-
-    if (json case {'jobs': final List<Object?> jobs}) {
-      for (final (index, job) in jobs.indexed) {
-        final id = detail.jobs[index].id;
-        take(job, (job: id, step: null));
-        if (job case {'steps': final List<Object?> steps}) {
-          for (final (place, step) in steps.indexed) {
-            take(step, (job: id, step: place));
-          }
-        }
-      }
-    }
-    return Pipeline(detail, typical: typical);
+    return Pipeline(
+      detail,
+      typical: {
+        for (final job in detail.jobs) ...{
+          (job: job.id, step: null): ?_seconds(job.estimatedDurationSeconds),
+          for (final (place, step) in job.steps.indexed)
+            (job: job.id, step: place): ?_seconds(step.estimatedDurationSeconds),
+        },
+      },
+    );
   }
+
+  static Duration? _seconds(double? seconds) =>
+      seconds == null ? null : Duration(milliseconds: (seconds * 1000).round());
 
   /// The jobs and their steps.
   final PipelineDetail detail;
