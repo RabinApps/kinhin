@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/isolation_overview.dart';
+import '../../../state/config_controller.dart';
 import '../../../state/health_controller.dart';
 import 'check_card.dart';
 import 'health_text.dart';
@@ -19,6 +21,7 @@ class IsolationPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final health = context.watch<HealthController>();
     final report = health.value;
+    final config = context.select((ConfigController config) => config.value?.config);
     return frame.cards(
       context,
       banners: frame.failures(context, [health]),
@@ -27,7 +30,15 @@ class IsolationPane extends StatelessWidget {
           CheckCard(
             widthClass: frame.widthClass,
             title: context.t.diagnostics.health.posture,
-            checks: report == null ? const [] : context.t.isolationChecks(report, onMac: daemonOnMac(context)),
+            checks: report == null
+                ? const []
+                : context.t.isolationChecks(
+                    report,
+                    onMac: daemonOnMac(context),
+                    unisolatedTasks: config == null
+                        ? const []
+                        : IsolationOverview(config, hasTart: false).unisolatedTasks,
+                  ),
           ),
         ],
         const [],

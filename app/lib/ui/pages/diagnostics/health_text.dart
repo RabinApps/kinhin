@@ -28,7 +28,16 @@ extension HealthText on Translations {
   /// The rows of the Health card. [imageNotice] is what the fleet says about the images of projects.
   List<CheckView> healthChecks(DoctorReport report, {required bool onMac, String? imageNotice}) {
     final t = diagnostics.checks;
-    final DoctorReply(:host, :docker, :dockerAvailability, :capacity, :diskPressure) = report.reply;
+    final DoctorReply(
+      :host,
+      :docker,
+      :dockerAvailability,
+      :hostRuntime,
+      :capacity,
+      :diskPressure,
+      :security,
+      :blockedTasks,
+    ) = report.reply;
     final skipped = skippedParts(report, onMac: onMac);
     return [
       _host(host, onMac: onMac),
@@ -70,6 +79,17 @@ extension HealthText on Translations {
         )
       else
         CheckView(t.docker, [_availability(dockerAvailability, onMac: onMac)], ok: dockerAvailability.supported),
+      if (hostRuntime != null)
+        CheckView(
+          t.parts.hostRuntime,
+          [
+            hostRuntime.routes.join(', '),
+            // Only the missing agent has a command; else it is the reason.
+            if (hostRuntime.fix case final fix?) hostRuntime.state == 'missing' ? t.fix(command: fix) : fix,
+          ],
+          ok: hostRuntime.ok,
+          warning: hostRuntime.warning,
+        ),
       if (report.images case final images?) CheckView(t.images, [images], ok: true),
       if (report.unusedImages case final images?) CheckView(t.unusedImages, [images], ok: true),
       if (capacity != null)
@@ -85,20 +105,28 @@ extension HealthText on Translations {
             reserve: diskPressure.reserveGb,
           ),
         ], ok: false),
-      if (report.security case final security?)
+      if (security != null)
         CheckView(
           t.isolation,
           [
-            switch (_softnet(security)) {
-              _Softnet.missing => t.softnetMissing(fix: security.fix ?? 'install softnet'),
-              _Softnet.on => t.softnetOn,
-              _Softnet.strictOnly => t.softnetStrict,
-              _Softnet.off => t.softnetOff,
-            },
+            if (report.network case final network?)
+              switch (_softnet(network)) {
+                _Softnet.missing => t.softnetMissing(fix: network.fix ?? 'install softnet'),
+                _Softnet.on => t.softnetOn,
+                _Softnet.strictOnly => t.softnetStrict,
+                _Softnet.off => t.softnetOff,
+              }
+            else if (security.ok && security.warnings.isEmpty)
+              t.isolationFine,
+            if (security.refusedAccounts.isNotEmpty) t.isolationRefused(names: security.refusedAccounts.join(', ')),
           ],
           ok: security.ok,
           warning: security.warnings.isEmpty ? null : security.warnings.join('\n'),
         ),
+      if (blockedTasks.isNotEmpty)
+        CheckView(t.blockedTasks, [
+          for (final task in blockedTasks) t.blockedTask(name: task.name, problem: task.problem),
+        ], ok: false),
       if (report.toolchainCache case final cache?)
         CheckView(t.toolchainCache, [
           if (cache.sharedButEmpty)
@@ -113,15 +141,23 @@ extension HealthText on Translations {
     ];
   }
 
-  /// The rows of the Isolation pane.
-  List<CheckView> isolationChecks(DoctorReport report, {required bool onMac}) {
+  /// The rows of the Isolation pane. [unisolatedTasks] are the tasks of `config.yaml` that run without isolation: the
+  /// daemon names only routes.
+  List<CheckView> isolationChecks(DoctorReport report, {required bool onMac, List<String> unisolatedTasks = const []}) {
     final t = diagnostics.posture;
     final none = diagnostics.health.none;
-    final security = report.security;
-    final softnet = security == null ? null : _softnet(security);
+    final DoctorReply(:security, :sandbox, :hostRuntime) = report.reply;
+    final network = report.network;
     CheckView skipped(String title) => CheckView(title, [t.notChecked], ok: null);
+    final softnet = network == null ? null : _softnet(network);
+    final looked = security != null || report.skips(DoctorPart.security);
+    final unisolated = {
+      ...?security?.isolation.unisolated,
+      for (final route in hostRuntime?.routes ?? const <String>[]) 'route $route',
+      ...unisolatedTasks,
+    };
     return [
-      if (security != null)
+      if (network != null)
         CheckView(
           'Softnet',
           [
@@ -132,16 +168,16 @@ extension HealthText on Translations {
               _Softnet.off => t.softnetOff,
             },
           ],
-          ok: softnet == _Softnet.on && security.softnetInstalled,
-          warning: security.fix,
+          ok: softnet == _Softnet.on && network.softnetInstalled,
+          warning: network.fix,
         )
       // It is a part of Tart.
-      else if (onMac && report.skips(DoctorPart.security))
+      else if (onMac && looked)
         skipped('Softnet'),
-      if (report.sandbox case final sandbox?)
+      if (sandbox != null)
         CheckView(
           t.engine,
-          [sandbox.parts.entries.map((part) => '${part.key}: ${part.value}').join(' · ')],
+          [sandbox.checks.map((check) => '${check.name}: ${check.detail}').join(' · ')],
           ok: sandbox.ok,
           warning: sandbox.fix,
         )
@@ -149,20 +185,28 @@ extension HealthText on Translations {
         skipped(t.engine)
       else
         CheckView(t.engine, [t.engineUnused], ok: true),
-      if (security != null) ...[
+      if (network != null)
         CheckView(t.sharedGuests, [
-          if (security.sharedGuests.isEmpty) none else t.sharedGuestsDetail(names: security.sharedGuests.join(', ')),
-        ], ok: security.sharedGuests.isEmpty),
-        CheckView(t.unisolated, [
-          if (security.unisolated.isEmpty) none else security.unisolated.join(', '),
-        ], ok: security.unisolated.isEmpty),
+          if (network.sharedGuests.isEmpty) none else t.sharedGuestsDetail(names: network.sharedGuests.join(', ')),
+        ], ok: network.sharedGuests.isEmpty)
+      else if (looked)
+        skipped(t.sharedGuests),
+      if (security != null)
+        CheckView(t.unisolated, [if (unisolated.isEmpty) none else unisolated.join(', ')], ok: unisolated.isEmpty)
+      else if (looked)
+        skipped(t.unisolated),
+      if (network != null)
         CheckView(t.sharedCache, [
-          if (security.sharedCacheWritable) t.sharedCacheWritable else t.sharedCacheSafe,
-        ], ok: !security.sharedCacheWritable),
-        CheckView(t.runnerSandbox, [if (security.runnerSandbox) t.runnerSandboxOn else t.off], ok: true),
-      ] else if (report.skips(DoctorPart.security))
-        for (final title in [t.sharedGuests, t.unisolated, t.sharedCache, t.runnerSandbox]) skipped(title),
-      CheckView(t.hostileSuite, [t.hostileSuiteDetail], ok: false),
+          if (network.sharedCacheWritable) t.sharedCacheWritable else t.sharedCacheSafe,
+        ], ok: !network.sharedCacheWritable)
+      else if (looked)
+        skipped(t.sharedCache),
+      if (security != null)
+        CheckView(t.runnerSandbox, [if (security.isolation.runnerSandbox) t.runnerSandboxOn else t.off], ok: true)
+      else if (looked)
+        skipped(t.runnerSandbox),
+      // Only the sandbox of a Mac was attacked.
+      CheckView(t.hostileSuite, [onMac ? t.hostileSuiteDetail : t.hostileSuiteNotRun], ok: false),
     ];
   }
 
@@ -263,9 +307,9 @@ extension HealthText on Translations {
 /// How far Softnet keeps the runner VMs apart.
 enum _Softnet { missing, on, strictOnly, off }
 
-_Softnet _softnet(SecurityCheck security) => switch (security) {
-  SecurityCheck(softnetRequired: true, softnetInstalled: false) => _Softnet.missing,
-  SecurityCheck(softnetEnabled: true) => _Softnet.on,
-  SecurityCheck(softnetRequired: true) => _Softnet.strictOnly,
+_Softnet _softnet(NetworkCheck security) => switch (security) {
+  NetworkCheck(softnetRequired: true, softnetInstalled: false) => _Softnet.missing,
+  NetworkCheck(softnetEnabled: true) => _Softnet.on,
+  NetworkCheck(softnetRequired: true) => _Softnet.strictOnly,
   _ => _Softnet.off,
 };

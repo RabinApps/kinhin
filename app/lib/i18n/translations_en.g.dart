@@ -1468,6 +1468,18 @@ class Translations$diagnostics$checks$en {
   /// en: 'Isolation & transport'
   String get isolation => 'Isolation & transport';
 
+  /// en: 'Nothing found that weakens it'
+  String get isolationFine => 'Nothing found that weakens it';
+
+  /// en: 'No runner starts for: {names}'
+  String isolationRefused({required Object names}) => 'No runner starts for: ${names}';
+
+  /// en: 'Tasks that can't run'
+  String get blockedTasks => 'Tasks that can\'t run';
+
+  /// en: '{name}: {problem}'
+  String blockedTask({required Object name, required Object problem}) => '${name}: ${problem}';
+
   /// en: 'Softnet is required but not installed — {fix}. Runner VMs will not boot.'
   String softnetMissing({required Object fix}) =>
       'Softnet is required but not installed — ${fix}. Runner VMs will not boot.';
@@ -1619,6 +1631,9 @@ class Translations$diagnostics$posture$en {
   /// en: 'run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)'
   String get hostileSuiteDetail =>
       'run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)';
+
+  /// en: 'not run on this system yet, so its sandbox is unproven (docs/isolation.md)'
+  String get hostileSuiteNotRun => 'not run on this system yet, so its sandbox is unproven (docs/isolation.md)';
 }
 
 // Path: diagnostics.healing

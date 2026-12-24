@@ -386,5 +386,32 @@ void main() {
     expect(find.textContaining('Toolchain cache, '), findsNothing);
     expect(find.textContaining('This daemon does not check: Unused images'), findsOneWidget);
     expect(find.text('Toolchain cache'), findsNothing);
+    shellOf(tester).showDiagnostics(DiagnosticsPane.isolation);
+    await tester.pumpAndSettle();
+    expect(find.text('not checked by this daemon'), findsNWidgets(2));
+    expect(find.textContaining('not run on this system yet'), findsOneWidget);
   });
+
+  testWidgets('the isolation pane names the routes and tasks without isolation', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon('strict')), size: const Size(1000, 1400));
+    await goTo(tester, Section.diagnostics);
+    shellOf(tester).showDiagnostics(DiagnosticsPane.isolation);
+    await tester.pumpAndSettle();
+    expect(find.text('report'), findsOneWidget);
+    expect(find.textContaining('bubblewrap: not installed'), findsOneWidget);
+  });
+
+  for (final pane in const [DiagnosticsPane.health, DiagnosticsPane.isolation]) {
+    for (final name in const ['strict', 'host_route']) {
+      testLayout(
+        'Diagnostics, ${pane.name}, of the recording $name',
+        () => RpcKinhinClient(RecordedDaemon(name)),
+        open: (tester) async {
+          await goTo(tester, Section.diagnostics);
+          shellOf(tester).showDiagnostics(pane);
+          await tester.pumpAndSettle();
+        },
+      );
+    }
+  }
 }

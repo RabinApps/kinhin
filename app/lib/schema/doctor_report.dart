@@ -13,8 +13,7 @@ final class DoctorReport {
     this.appleContainer,
     this.images,
     this.unusedImages,
-    this.security,
-    this.sandbox,
+    this.network,
     this.toolchainCache,
     this.storage = const [],
     this.registryCache,
@@ -44,11 +43,8 @@ final class DoctorReport {
   /// The unused images and how to remove them, one line in the daemon's words.
   final String? unusedImages;
 
-  /// The network and the walls between jobs.
-  final SecurityCheck? security;
-
-  /// The sandbox engine; null when nothing in the config uses it.
-  final SandboxCheck? sandbox;
+  /// The network of the runner VMs, and what jobs share. The rest of what weakens isolation is in [reply].
+  final NetworkCheck? network;
 
   /// The cache of toolchains.
   final ToolchainCacheCheck? toolchainCache;
@@ -166,24 +162,17 @@ final class RuntimeCheck {
   final String? note;
 }
 
-/// The network and the walls between jobs.
-final class SecurityCheck {
+/// The network of the runner VMs, and what jobs share.
+final class NetworkCheck {
   /// Creates the check.
-  const SecurityCheck({
-    required this.ok,
+  const NetworkCheck({
     required this.softnetEnabled,
     required this.softnetRequired,
     required this.softnetInstalled,
     required this.sharedCacheWritable,
-    required this.runnerSandbox,
     this.sharedGuests = const [],
-    this.unisolated = const [],
-    this.warnings = const [],
     this.fix,
   });
-
-  /// Whether nothing is wrong.
-  final bool ok;
 
   /// Whether every runner VM boots behind Softnet.
   final bool softnetEnabled;
@@ -197,34 +186,10 @@ final class SecurityCheck {
   /// Whether a job can write to the cache that all jobs read.
   final bool sharedCacheWritable;
 
-  /// Whether each runner of a shared Linux guest has a sandbox.
-  final bool runnerSandbox;
-
   /// The accounts whose runners share a guest and can read each other's credentials.
   final List<String> sharedGuests;
 
-  /// The routes and tasks that run on the machine without isolation.
-  final List<String> unisolated;
-
-  /// Warnings in the daemon's words.
-  final List<String> warnings;
-
   /// The command that installs Softnet.
-  final String? fix;
-}
-
-/// Whether the sandbox engine works.
-final class SandboxCheck {
-  /// Creates the check.
-  const SandboxCheck({required this.ok, required this.parts, this.fix});
-
-  /// Whether all its parts work.
-  final bool ok;
-
-  /// Each part's name with its version, or with what is wrong.
-  final Map<String, String> parts;
-
-  /// How to repair it.
   final String? fix;
 }
 
