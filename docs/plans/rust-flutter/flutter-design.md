@@ -41,6 +41,23 @@ Host. The daemon says what the host supports ([section 6](#6-talking-to-the-rust
 Every page is also drawn at 350 (`Narrow 350 / …`), 650 (`Compact 650 / …`, `Fleet / compact 650`) and 1440 (`Wide 1440 / …`), and Fleet, Tasks, Runtimes and Settings at 1920
 (`Wide 1920 / …`). For Diagnostics, 650 and 1440 cover Health and Logs.
 
+### Fleet: runtime icons and Queue ETA
+
+**Runtime icons.** Each runtime card, and each current or queued job, starts with a tinted tile: a laptop for macOS, a penguin for Linux, stacked containers for
+Docker. They are our own drawings, not vendor logos, and always stand beside the runtime's name, so screen readers skip them. The tile follows the guest OS:
+a Linux VM on Tart gets the penguin.
+
+**Queue ETA.** Taken from [PR 283](https://github.com/RabinApps/kinhin/pull/283) (engine, CLI, RPC) and [PR 284](https://github.com/RabinApps/kinhin/pull/284) (the SwiftUI card). Both are
+open drafts against `develop`; if their wording changes before they merge, these frames follow it.
+
+- **Card:** under the queue summary. Four states: ready (time to clear the queue, mean and median, job slots, confidence), building samples, store empty, off.
+  With an empty queue, ready says "Queue is empty — nothing to clear". It is left out when the daemon has no `eta_status`.
+- **Info button:** opens "How Queue ETA works", a popover, or a dialog in Narrow.
+- **Time left:** "≈ 48s left" on current jobs, queued jobs, and the pipeline sheet's jobs and steps. Without an estimate, or once a job runs past it, nothing is shown.
+- **Two small differences from PR 284:** the building state has a progress bar, and confidence is a badge instead of a line of text.
+
+Frames: `Fleet`, `Fleet / Queue ETA states`, `Narrow 350 / min window ETA …`, `Sheet / Job detail`, `Sheet / Job steps`.
+
 ## 3. Navigation
 
 - One window, one selected section. The selection rules are those of `MainTabsModel`: choosing Tasks again returns to its list, and "Setup…" opens Accounts
@@ -81,7 +98,7 @@ Every page is also drawn at 350 (`Narrow 350 / …`), 650 (`Compact 650 / …`, 
 | Log filter | Search, then a level menu and Follow | Same in Compact; one line with level segments when the card is 700 or wider |
 | Sheet | Fills the window: back button, scrolling form, pinned actions | Centered, at most 600 wide |
 | Dialog | Window width less 32, buttons stacked, Cancel last | Centered, 360 to 420 wide |
-| Popover | Bottom panel | Popover |
+| Popover | Dialog over the dimmed page, with Close | Popover |
 
 Rules in every class:
 
@@ -170,7 +187,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Page | Has | Needs |
 |---|---|---|
 | All | `ping` | `host_info` (OS, chip, supported runtimes, setup complete or not) |
-| Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | none |
+| Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check` |
 | Runtimes, Isolation, most of Settings | `reload_config` | `config_get`, `config_edit`, `config_validate` |
 | Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
