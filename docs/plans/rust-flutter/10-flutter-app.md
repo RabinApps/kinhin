@@ -5,7 +5,8 @@
 > **Destination:** `app/` (Flutter, macOS, Linux, Windows)
 
 ## Goal
-One Flutter app that is a pure RPC client and matches every page and dialog in the shared design.
+One Flutter app that is a pure RPC client and matches every page and dialog in the shared design, in any window from 350 × 500 up.
+Screens, breakpoints, window size and the RPC methods the app still lacks: [flutter-design.md](flutter-design.md).
 
 **Non-goals:** invented pages (Hosts, Capacity and a standalone Logs page do not exist today); features beyond the current SwiftUI app.
 
@@ -25,7 +26,7 @@ RPC client generated from `kinhin-schema`; the app never links the engine. UI fo
 
 ## Work breakdown
 1. Prototype the tray or menu bar item on macOS, Windows and Linux. Exit: show, hide and click-through work on each. Test: manual matrix. Decides the native-shim question.
-2. RPC client, polling and state layer with a fake backend. Exit: Fleet screen renders from the fake. Test: state unit tests.
+2. RPC client, polling and state layer with a fake backend. Exit: Fleet screen renders from the fake; the window stops at 350 × 500 on each OS. Test: state unit tests.
 3. Shared tokens and components from the `.fig`. Exit: tokens sheet reproduced. Test: golden widget screenshots.
 4. Pages: Fleet (all modes), Tasks (list, empty, daemon stopped, detail, running). Exit: match exports. Test: golden screenshots light and dark.
 5. Pages: Runtimes, Accounts, Toolchains, Isolation, Diagnostics (six tabs), Settings. Exit: match exports. Test: goldens.
@@ -37,12 +38,13 @@ RPC client generated from `kinhin-schema`; the app never links the engine. UI fo
 `KinhinAppTests` state and presenter tests ported to Dart; AppKit-specific tests dropped. Goldens and app e2e are new. Dart code is at 100% line coverage from the first page.
 
 ## Shadow, cutover and rollback
-Starts against the Swift daemon (RPC compatible), so it ships independently of the engine. SwiftUI remains the default until G5. Rollback: keep shipping SwiftUI.
+Starts against the Swift daemon, whose RPC serves only Fleet and part of Diagnostics; the other pages need methods that only the Rust daemon will have ([flutter-design.md](flutter-design.md#what-the-rpc-lacks)), so the macOS beta (step 8) waits for it. SwiftUI remains the default until G5. Rollback: keep shipping SwiftUI.
 
 ## Risks
 | Risk | Mitigation |
 |---|---|
 | Flutter tray quality on macOS | Step 1 prototype; keep a small native status item if needed |
+| Most pages need RPC methods that do not exist | [flutter-design.md](flutter-design.md#what-the-rpc-lacks) lists them per page; the fake backend unblocks the UI |
 | Design drift from `.fig` | Golden tests compare against exports; design changes go through the `.fig` first |
 | Accessibility regressions vs SwiftUI | Checklist per page in step 7 |
 
@@ -52,4 +54,4 @@ Starts against the Swift daemon (RPC compatible), so it ships independently of t
 - [ ] Runs on macOS, Linux and Windows.
 - [ ] App e2e passes on each OS, happy and unhappy.
 
-**Open questions:** State management library; tray plugin choice.
+**Open questions:** Tray plugin choice.

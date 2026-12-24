@@ -16,3 +16,7 @@
 | open | App Intents kept as a Swift target or dropped | n/a | [09](09-macos-helper.md) |
 | 2026-12-23 | Windows hosts run jobs in Docker and in host mode; Windows VMs come later, so G7 no longer accepts "at least one provider" | Hyper-V or WSL2 provider in G7 | [14](14-windows-host.md), [README](README.md#7-gates) |
 | 2026-12-23 | 100% coverage of new Rust and Dart code from the first PR, and e2e for happy and unhappy paths on every host and runtime | A lower threshold; a gate added at cutover; covering the Swift code that is being replaced | [test strategy](test-strategy.md), [02](02-workspace-harness.md) |
+| 2026-12-24 | The Flutter window's minimum is 350 × 500 on every OS, with a responsive layout | The SwiftUI app's 650 × 480 | [Flutter app design](flutter-design.md#5-window-size), `design/kinhin-flutter.fig` |
+| 2026-12-24 | Large desktop windows get two and three columns of cards | One centered column, as in SwiftUI | [Flutter app design](flutter-design.md#desktop-widths) |
+| 2026-12-24 | The RPC methods the app still lacks are added to the Rust daemon only, so the app's macOS beta waits for it | Adding them to the Swift daemon too | [Flutter app design](flutter-design.md#what-the-rpc-lacks), [10](10-flutter-app.md) |
+| open | Unix socket instead of a named pipe on Windows | n/a | [Flutter app design](flutter-design.md#transport-per-os), [14](14-windows-host.md) |

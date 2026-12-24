@@ -1,0 +1,244 @@
+# Flutter app design
+
+> Supporting doc for [10 Flutter app](10-flutter-app.md): what the app looks like at every window size, how you move through it, and how it talks to the
+> Rust core. Look and copy: [`design/kinhin-flutter.fig`](../../../design/kinhin-flutter.fig), exported to `design/exports/flutter/`.
+> Order and gates stay in the [README](README.md). No Flutter code exists yet.
+
+## 1. Summary
+
+- **A replica.** The same eight sections, setup wizard, sheets, dialogs and tray menu as the SwiftUI app. No new pages.
+- **Minimum window 350 × 500**, on every OS. The SwiftUI app stops at 650 × 480, so this adds a third, narrow layout.
+- **Five width classes:** Narrow (350 to 649), Compact (650 to 859), Regular (860 to 1239), Wide (1240 to 1727) and Extra wide (1728 and up). Compact and Regular are the
+  SwiftUI app's own. Wide and Extra wide show two and three columns of cards, where the SwiftUI app leaves the sides empty.
+- **The daemon does the work.** The app sends requests and draws answers. It never reads `config.yaml`, the Keychain or state files itself.
+- **The RPC is not enough yet.** Its 29 methods serve the Fleet page, the pipeline sheet and part of Diagnostics. The SwiftUI app does the rest in its own process, by calling
+  `KinhinKit`. [Section 6](#6-talking-to-the-rust-core) lists what the Rust daemon must add.
+
+## 2. Screens
+
+| Section | Holds | SwiftUI source (`Sources/kinhin-app/UI/SwiftUI/`) | Frames |
+|---|---|---|---|
+| Fleet | Status, start, stop, pause, banners, instances per runtime, current jobs, queued work | `Fleet/` | `Fleet`, `Fleet / …` |
+| Tasks | List, task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
+| Runtimes | Capacity, split, a card per runtime, routes, Apply bar | `Runtimes/`, `Capacity/`, `MacTools/` | `Runtimes` |
+| Accounts | Forge picker, a card per forge, more accounts | `Accounts/`, `Connect/` | `Accounts` |
+| Toolchains | Guide, repos, base images, catalog (read-only except rebuilds) | `Toolchains/` | `Toolchains` |
+| Isolation | Levels, CI jobs, runners per VM, profiles, sandbox engine and users | `Isolation/` | `Isolation` |
+| Diagnostics | Health, Logs, Benchmarks, Containers, Tools, Isolation | `Diagnostics/`, `Logs/`, `Benchmarks/`, `Containers/`, `Shell/ToolsPane.swift` | `Diagnostics / …` |
+| Settings | Launch, updates, command line tool, files, telemetry, alerts, daemon, reset, support | `AppSection/`, `Sponsor/` | `Settings` |
+| Setup wizard | Connect your code, get this machine ready, review and start | `Wizard/` | `Setup wizard / Step 1` to `3` |
+
+Over a section:
+
+- **Sheets:** pipeline (jobs, steps, output), workflow test, make a video, support, new task, run a command, add route, container pool, edit config,
+  webhook, install tool, choose a Linux runtime, Homebrew missing.
+- **Dialogs:** every confirmation, the reset scope and the typed `reset`.
+- **Outside the window:** the tray menu (five states) and notifications.
+
+A card for something this OS cannot do is left out, not disabled: Tart, Apple container and the sandbox users are macOS only, and Windows shows Docker and
+Host. The daemon says what the host supports ([section 6](#6-talking-to-the-rust-core)); the app has no list of its own.
+
+Every page is also drawn at 350 (`Narrow 350 / …`), 650 (`Compact 650 / …`, `Fleet / compact 650`) and 1440 (`Wide 1440 / …`), and Fleet, Tasks, Runtimes and Settings at 1920
+(`Wide 1920 / …`). For Diagnostics, 650 and 1440 cover Health and Logs.
+
+## 3. Navigation
+
+- One window, one selected section. The selection rules are those of `MainTabsModel`: choosing Tasks again returns to its list, and "Setup…" opens Accounts
+  once setup is done.
+- While setup is unfinished the wizard is the whole window: no sidebar, no sheets.
+- The app is one route with a state object that holds section, Diagnostics pane, task and open sheet. It is not a stack of pushed pages, so resizing across a
+  breakpoint never loses the place or what was typed.
+- The section shortcuts and menu items of the SwiftUI app stay, with Ctrl for Cmd on Linux and Windows. The sidebar shortcut (Cmd-Opt-S) folds the
+  sidebar in Regular, does nothing in Compact, and opens the drawer in Narrow.
+- Escape closes the top layer: menu, dialog, sheet, then drawer.
+
+| | Narrow, 350 to 649 | Compact, 650 to 859 | Regular and larger, 860 and up |
+|---|---|---|---|
+| Sections | Drawer (264 wide), opened by the menu button | Icon rail (56) with tooltips | Sidebar (208), can fold to the rail |
+| Page title | In a 48 px header, with the status badge | In the page | In the page |
+| Task detail | Replaces the list; back button in the header | Same, back link in the page | Same up to 1239; from 1240 the list stays and the task opens beside it |
+| Diagnostics panes | Drop-down menu | Segmented control | Segmented control |
+
+**Why a drawer and not a bottom bar:** eight sections do not fit a 350 px bar, so three or four would hide behind "More". A bar would also take about 56 of the
+500 px on every page. The cost is one extra click to change section.
+
+## 4. Responsive rules
+
+**Pick the class once.** The shell reads the window width (`MediaQuery.sizeOf`) and passes the class down. Cards that only depend on their own room use
+`LayoutBuilder`. Nothing asks for the OS or the device type to choose a layout.
+
+| Element | Narrow | Compact and larger |
+|---|---|---|
+| Page padding / card padding | 12 / 12 | 24 / 16 |
+| Page column | Full width | One column, at most 744; more columns from 1240, see [desktop widths](#desktop-widths) |
+| Page actions (Pause, Stop, New Task…) | Own line under the header | Beside the title |
+| Row (instance, job, route) | Name and badge, details below, buttons on the last line | One line; in Compact a long detail moves under the name |
+| Tables (tasks, run history) | One block per row; the column names go into the text | Columns |
+| Steppers | Two per line | Three or four per line |
+| Capacity split | Name and share, then slider and Lock | One line |
+| Isolation levels, toolchain examples | Stacked | Three columns; stacked in Compact |
+| Form fields | One per line | Side by side |
+| Log filter | Search, then a level menu and Follow | Same in Compact; one line with level segments when the card is 700 or wider |
+| Sheet | Fills the window: back button, scrolling form, pinned actions | Centered, at most 600 wide |
+| Dialog | Window width less 32, buttons stacked, Cancel last | Centered, 360 to 420 wide |
+| Popover | Bottom panel | Popover |
+
+Rules in every class:
+
+1. **Only the page body scrolls**, and only vertically. The header, the Apply bar, the wizard's buttons and a sheet's actions stay visible. Benchmark tables and
+   code blocks may scroll sideways inside their own box.
+2. **Text wraps by word.** Names, paths and labels stay on one line, shortened in the middle, with the full text in a tooltip. Error messages are never shortened.
+3. **Buttons keep their natural width** and wrap to the next line as a group (`Wrap`).
+4. **Click targets are at least 24 × 24**, and 40 × 40 for the header's icon buttons.
+5. **Crossing a breakpoint keeps state:** scroll position, unapplied capacity changes, form text and focus. A sheet that is open changes shape, it does not close.
+6. **The folded-sidebar choice is saved only in Regular.** Narrow and Compact never overwrite it, as today.
+
+### Desktop widths
+
+Extra width adds columns, not longer lines. A column is never narrower than 480.
+
+| Class | Window | Card columns | Page width |
+|---|---|---|---|
+| Regular | 860 to 1239 | 1 | At most 744, centered |
+| Wide | 1240 to 1727 | 2 | Full |
+| Extra wide | 1728 and up | 3 | At most 1680, centered |
+
+| Page | Two columns | Three columns |
+|---|---|---|
+| Fleet | Runtimes with their instances; queue and jobs | Tart; other runtimes; queue and jobs |
+| Tasks | List; the open task | Same, wider task |
+| Runtimes | Capacity, split, routes; runtime cards | Capacity, split; VM runtimes; Docker, host, routes |
+| Accounts | One card per account, filled in order | Same |
+| Toolchains | Guide, catalog; repos, base images | Guide; repos; base images, catalog |
+| Isolation | Levels, CI jobs, runners; sandbox, cache, host | Levels, CI jobs; runners, profile, cache; engine, users, host |
+| Diagnostics | Health; healing, credentials. Logs is one full-width card that fills the height | Health; healing; credentials |
+| Settings | App; telemetry, alerts, daemon, reset | App; telemetry, alerts; daemon, reset, support |
+
+- Title, page actions, banners and the Apply bar span all columns.
+- Each card has a fixed column per class, so cards do not jump when their content changes. Keyboard and screen-reader order is column by column.
+- The page scrolls as one. Only Tasks scrolls its two sides separately.
+- With no task open, the right side of Tasks says "Select a task".
+
+### Height
+
+500 px leaves about 414 for the page under the macOS or Windows title bar (38) and header (48), and 408 on Linux (title bar 44). At that size all eight sections and the
+drawer's footer fit without scrolling. Each frame named `min window` in the `.fig` is a full 350 × 500 window.
+
+## 5. Window size
+
+| | Value | Today (SwiftUI) |
+|---|---|---|
+| Minimum | **350 × 500** | 650 × 480 |
+| Default | 1000 × 680, reduced to fit the screen, never below the minimum | Same |
+| Remembered | Size, position and maximized state; moved back on screen if a display is gone | Not today; see [open questions](#8-open-questions) |
+
+Sizes are logical pixels for the whole window with its title bar, which the app draws itself. Set the minimum in each native runner, not from Dart, so it holds
+before the first frame and needs no plugin:
+
+| OS | Where | How |
+|---|---|---|
+| macOS | `MainFlutterWindow.swift` | `minSize` |
+| Windows | `runner/win32_window.cpp` | `WM_GETMINMAXINFO`, scaled by the monitor's DPI and updated when the window changes monitor |
+| Linux | `runner/my_application.cc` | GTK geometry hints (minimum size) |
+
+A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps its 350 × 500 layout and clips it; it must not throw or overflow.
+
+**Text size:** the page must work at 350 × 500 with the system text at 200%. Rows grow taller and buttons wrap; nothing is cut off.
+
+## 6. Talking to the Rust core
+
+```
+ widgets -> page models (Dart) -> KinhinClient (Dart) -> socket -> Rust daemon -> config, credentials, forges, runtimes
+                                        \-> bundled `kinhin` CLI: install, restart or remove the daemon only
+```
+
+### Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | The app uses the RPC for everything, and links no Rust code | One owner for config, credentials and locks; a UI crash cannot stop a job; the CLI and the app cannot disagree |
+| 2 | The daemon must start with no config or token ("setup mode") | Today it refuses to, so setup could not run over the RPC. In setup mode it answers setup, config, credential and health methods and starts no fleet |
+| 3 | The bundled CLI is used only for the daemon itself: `kinhin daemon install`, `restart`, `uninstall` | They must work when nothing is listening |
+| 4 | New methods are additive in protocol 1 and announced in `ping`'s `capabilities` | The wire rule of [rpc-protocol.md](../../rpc-protocol.md); a page whose methods are missing says "Update the daemon", it does not fail |
+| 5 | Polling, no push | The protocol allows one request per connection. Same pace as today: status every 3 s while a window or menu is open, 12 s otherwise, and at once after wake |
+| 6 | Dart types are generated from [`docs/schema/rpc.schema.json`](../../schema/README.md) | Already planned in [02](02-workspace-harness.md); no hand-written models |
+
+### What the RPC lacks
+
+"Has" is answered by today's Swift daemon. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
+
+| Page | Has | Needs |
+|---|---|---|
+| All | `ping` | `host_info` (OS, chip, supported runtimes, setup complete or not) |
+| Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | none |
+| Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check` |
+| Runtimes, Isolation, most of Settings | `reload_config` | `config_get`, `config_edit`, `config_validate` |
+| Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
+| Toolchains | none | `toolchains_overview` |
+| Diagnostics | `logs`, `bench_*`, `healing_*` | `doctor`, `credential_repair`, `containers_list`, `container_delete` |
+| Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
+| Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
+
+- **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
+  the app reloads and keeps what you typed. The daemon makes the edits with the ported line editors, so comments survive.
+- **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
+- **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
+  the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
+- **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.
+
+**They land in the Rust daemon only** (decided 2026-12-24). Until then Fleet and part of Diagnostics run against the Swift daemon and the other pages against the fake, so the
+app's macOS beta waits for the Rust daemon.
+
+### Connection states
+
+| State | The app shows |
+|---|---|
+| Looking for the daemon (at most a minute at launch) | Last section with placeholders, "Connecting…" |
+| Setup mode | The wizard |
+| Connected | The page |
+| No answer | The last data, greyed, with "Fleet not responding", the reason and Restart. Actions are off |
+| Not installed | "The daemon isn't running" with Start daemon |
+| Different version | A banner with Restart daemon; pages without their methods say "Update the daemon" |
+
+A refused connection is retried once before it counts as no answer, because the daemon's listen queue is short. An action is never retried by itself: a timed-out
+stop or delete still completes in the daemon.
+
+### Transport per OS
+
+| OS | Plan |
+|---|---|
+| macOS, Linux | The Unix socket `daemon.sock`, straight from `dart:io` |
+| Windows | **Proposed: the same Unix socket.** Dart supports `AF_UNIX` on Windows since [3.11](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md); current stable Flutter (3.50.4) ships Dart 3.14.4 |
+
+[14](14-windows-host.md) plans a named pipe, and [R10](research/R10-all-dart.md) says `dart:io` has no Unix sockets on Windows. The changelog says otherwise (Dart's API page still
+has the old text). Neither has been run on Windows here. A named pipe would need hand-written Win32 calls in the app. R6 must settle how the daemon checks
+that the caller is the same user, before this replaces the pipe.
+
+On macOS, Flutter's app template turns the App Sandbox on. It must be off, as in the SwiftUI app, or the app cannot reach the socket or run the CLI.
+
+### What stays in the app
+
+Window, tray, notifications, keeping the machine awake during jobs, opening files and links, the launch mode, login item and the update prompt ([11](11-packaging-release.md)). App
+preferences (section, sidebar, window size, launch mode) are the app's own file, not `config.yaml`.
+
+## 7. App structure
+
+| Layer | Holds | Tested by |
+|---|---|---|
+| `app/lib/rpc/` | Generated types, framing, socket, deadlines | Contract suite, unit tests |
+| `app/lib/client/` | `KinhinClient` interface, the RPC version and a fake with scripted states (replaces `Demo/`) | Unit tests |
+| `app/lib/models/` | One model per page, ported from the Swift `*Model` classes | Ported `KinhinAppTests` |
+| `app/lib/ui/` | Tokens, components, shell, pages | Goldens, layout tests |
+| Native runners | Minimum size, title bar, tray if needed | `integration_test` |
+
+- **State:** `ChangeNotifier` from Flutter itself, no state library. The Swift models are observable classes, so each model and its tests port one to one.
+- **Layout tests:** every page, sheet and dialog at 350 × 500, and on both sides of every breakpoint (649/650, 859/860, 1239/1240, 1727/1728) and 2560 wide, in English, German and right-to-left, light and dark, and at 200% text. A layout
+  overflow fails the test.
+- **Goldens** compare with the exports: 350, 650, 1000, 1440 and 1920 wide.
+
+## 8. Open questions
+
+| Question | Default until answered |
+|---|---|
+| Remember the window's size and position? The SwiftUI app does not | Yes |
+| Tray: Flutter plugin or native shim | Decided by step 1 of [10](10-flutter-app.md). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |
