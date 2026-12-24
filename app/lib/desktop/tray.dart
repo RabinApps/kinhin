@@ -3,6 +3,9 @@ abstract interface class Tray {
   /// Puts the item there with [menu], or gives the one that is there a new menu.
   void show(TrayMenu menu);
 
+  /// Tells [onMenu] each time the menu opens or closes, where the system tells.
+  void listen(void Function({required bool isOpen}) onMenu);
+
   /// Takes the item away. The next [show] puts it back.
   void remove();
 
@@ -27,9 +30,33 @@ final class TrayMenu {
   /// Opens the app, where a click on the item does that instead of showing the rows (Windows).
   final void Function() onOpen;
 
+  /// Every row in reading order; the rows of a submenu come after it.
+  List<TrayEntry> get rows => _flat(entries).toList();
+
+  /// Whether [other] has the same rows but for what they say and do. Then an open menu can become that one in place.
+  bool hasShapeOf(TrayMenu other) => _sameShape(entries, other.entries);
+
   /// Whether [other] looks the same. What its rows do is left out.
   bool looksLike(TrayMenu other) => title == other.title && label == other.label && _sameLooks(entries, other.entries);
 }
+
+Iterable<TrayEntry> _flat(List<TrayEntry> entries) sync* {
+  for (final entry in entries) {
+    yield entry;
+    if (entry case TraySubmenu(:final entries)) yield* _flat(entries);
+  }
+}
+
+bool _sameShape(List<TrayEntry> a, List<TrayEntry> b) =>
+    a.length == b.length &&
+    a.indexed.every(
+      (row) => switch ((row.$2, b[row.$1])) {
+        (TraySeparator(), TraySeparator()) => true,
+        (final TrayAction a, final TrayAction b) => a.shortcut == b.shortcut,
+        (final TraySubmenu a, final TraySubmenu b) => _sameShape(a.entries, b.entries),
+        _ => false,
+      },
+    );
 
 bool _sameLooks(List<TrayEntry> a, List<TrayEntry> b) {
   if (a.length != b.length) return false;

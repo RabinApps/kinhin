@@ -19,6 +19,19 @@
     "moveUp": "上へ",
     "moveDown": "下へ"
   },
+  "actionNamed": {
+    "start": "フリートを開始",
+    "starting": "フリートを開始中",
+    "stop": "フリートを停止",
+    "stopping": "フリートを停止中",
+    "runNext": "{name} を次に実行",
+    "clearNext": "{name} の「次に実行」を解除",
+    "pipeline": "{id} のパイプラインを表示",
+    "viewJob": "ジョブ {name} を表示",
+    "requeue": "{account} の待機中ジョブを再キュー",
+    "skip": "{account} の待機中ジョブをスキップ",
+    "dismissDisk": "ディスク逼迫の警告を閉じる"
+  },
   "actionFailed": {
     "start": "フリートを開始できませんでした",
     "stop": "フリートを停止できませんでした",
@@ -32,8 +45,7 @@
     "checking": "フリートを確認中…",
     "autoResume": "自動再開はオンです — キューが空になると、フリートは自動的に解放されます。",
     "startDaemon": "この kinhin のビルドはバックグラウンドデーモンをインストールできません。ターミナルで `kinhin daemon` を実行して起動してください。",
-    "configProblem": "設定の変更は保存されましたが、適用できませんでした: {reason}。フリートは以前の設定を使用し続けています。",
-    "daemonDiffers": "バックグラウンドデーモンは {daemon} を実行中ですが、このアプリは {app} です。"
+    "configProblem": "設定の変更は保存されましたが、適用できませんでした: {reason}。フリートは以前の設定を使用し続けています。"
   },
   "deleteInstance": {
     "title": "{id} を削除しますか?",
@@ -50,7 +62,12 @@
     "instancesWithCap": {
       "other": "{n} インスタンス · 上限 {cap}"
     },
-    "pool": "プール {name}"
+    "pool": "プール {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "コンテナ",
+      "none": "非分離"
+    }
   },
   "jobs": {
     "title": "現在のジョブ",

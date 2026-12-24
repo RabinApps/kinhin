@@ -4,18 +4,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../desktop/app_window.dart';
+import '../../desktop/desktop.dart';
 import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../state/app_preferences.dart';
+import '../../state/config_controller.dart';
+import '../../state/daemon_controller.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
+import '../../state/logs_controller.dart';
+import '../../state/settings_controller.dart';
 import '../../state/shell_model.dart';
 import '../../state/tasks_controller.dart';
+import '../components/app_dialog.dart';
 import '../components/run_action.dart';
 import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
+import '../system/update_controller.dart';
+import '../words/common_words.dart';
 import 'tray_menu.dart';
 
 /// Keeps the menu bar or tray in step with the fleet, for as long as the app runs and the user wants an item there.
@@ -43,10 +51,16 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   static const _taskInterval = Duration(seconds: 30);
 
   late final FleetController _fleet = context.read<FleetController>();
+  late final ConfigController _config = context.read<ConfigController>();
   late final HostController _host = context.read<HostController>();
   late final TasksController _tasks = context.read<TasksController>();
+  late final DaemonController _daemon = context.read<DaemonController>();
+  late final SettingsController _settings = context.read<SettingsController>();
   late final AppPreferences _preferences = context.read<AppPreferences>();
-  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks, _preferences]);
+  late final UpdateController _updates = context.read<UpdateController>();
+  late final Listenable _sources = Listenable.merge([
+    _fleet, _config, _host, _tasks, _preferences, _updates, _daemon, _settings, //
+  ]);
   late final Timer _taskTimer;
   late Translations _words;
   TrayMenu? _shown;
@@ -57,6 +71,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   void initState() {
     super.initState();
     _sources.addListener(_update);
+    widget.tray.listen(_turned);
     unawaited(_tasks.refresh());
     _taskTimer = Timer.periodic(_taskInterval, (_) => unawaited(_tasks.refresh()));
   }
@@ -68,6 +83,14 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
     _update();
   }
 
+  /// The menu shows the fleet, so it needs fresh numbers when it opens, and again and again until it closes.
+  void _turned({required bool isOpen}) {
+    _fleet.menuOpen = isOpen;
+    if (!isOpen) return;
+    unawaited(_tasks.refresh());
+    if (!_needsSetup) unawaited(_config.refresh());
+  }
+
   void _update() {
     if (_preferences.launchMode == LaunchMode.windowOnly) {
       if (_shown != null) widget.tray.remove();
@@ -77,9 +100,14 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
     final menu = trayMenu(
       _words,
       fleet: _fleet,
+      config: _config,
+      mismatch: _settings.value?.mismatch,
+      daemonProblem: _daemon.problem,
+      isDaemonBusy: _daemon.isBusy,
       tasks: _tasks.value,
       needsSetup: _needsSetup,
       version: context.read<AppVersion>(),
+      updates: _updates,
       actions: this,
       now: DateTime.now(),
     );
@@ -98,8 +126,9 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
     }
   }, failureTitle: failureTitle);
 
+  /// Opens the window where [go] leads. The wizard stays until setup is done, and the app goes on from the Fleet page.
   void _openAt(void Function(ShellModel shell) go) {
-    go(context.read<ShellModel>());
+    if (!_needsSetup) go(context.read<ShellModel>());
     open();
   }
 
@@ -110,10 +139,31 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   void openSettings() => _openAt((shell) => shell.select(Section.settings));
 
   @override
+  void openSetup() => open();
+
+  @override
   void openTasks() => _openAt((shell) => shell.select(Section.tasks));
 
   @override
-  void openLogs() => _openAt((shell) => shell.showDiagnostics(DiagnosticsPane.logs));
+  void openLogs() =>
+      _needsSetup ? unawaited(_openLogsFolder()) : _openAt((shell) => shell.showDiagnostics(DiagnosticsPane.logs));
+
+  Future<void> _openLogsFolder() async {
+    final desktop = context.read<Desktop>();
+    String problem;
+    try {
+      final folder = await context.read<LogsController>().folder();
+      if (await desktop.openPath(folder)) return;
+      problem = _words.diagnostics.logs.notOpened(path: folder);
+    } on RpcFailure catch (failure) {
+      problem = _words.failureReason(failure);
+    }
+    open();
+    if (mounted) await showFailure(context, title: _words.diagnostics.logs.openFailed, message: problem);
+  }
+
+  @override
+  void update() => unawaited(_updates.check());
 
   @override
   void openSupport() {
@@ -122,7 +172,12 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   @override
-  void start() => unawaited(_run(_fleet.start, _words.fleet.actionFailed.start));
+  void start() {
+    // The window says what is missing: the rest of setup, or what becomes of the daemon.
+    if (_needsSetup) return open();
+    if (_fleet.failure != null) _openAt((shell) => shell.select(Section.fleet));
+    unawaited(_run(_daemon.startFleet, _words.fleet.actionFailed.start));
+  }
 
   @override
   void stop() => unawaited(_run(_fleet.stop, _words.fleet.actionFailed.stop));

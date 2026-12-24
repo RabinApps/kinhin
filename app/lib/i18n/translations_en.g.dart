@@ -51,10 +51,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$runtimes$en runtimes = Translations$runtimes$en.internal(_root);
   late final Translations$phases$en phases = Translations$phases$en.internal(_root);
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
+  late final Translations$daemonStart$en daemonStart = Translations$daemonStart$en.internal(_root);
   late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
   late final Translations$accounts$en accounts = Translations$accounts$en.internal(_root);
   late final Translations$diagnostics$en diagnostics = Translations$diagnostics$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
+  late final Translations$intents$en intents = Translations$intents$en.internal(_root);
   late final Translations$isolation$en isolation = Translations$isolation$en.internal(_root);
   late final Translations$menu$en menu = Translations$menu$en.internal(_root);
   late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
@@ -112,6 +114,15 @@ class Translations$shell$en {
   /// en: 'Open navigation'
   String get openNavigation => 'Open navigation';
 
+  /// en: 'Show sidebar'
+  String get showSidebar => 'Show sidebar';
+
+  /// en: 'Hide sidebar'
+  String get hideSidebar => 'Hide sidebar';
+
+  /// en: 'Widen the window to show the sidebar'
+  String get sidebarNeedsRoom => 'Widen the window to show the sidebar';
+
   /// en: 'This page needs a newer daemon. Update the daemon to use it.'
   String get updateDaemon => 'This page needs a newer daemon. Update the daemon to use it.';
 
@@ -159,6 +170,15 @@ class Translations$common$en {
 
   /// en: 'Copy {name}'
   String copyNamed({required Object name}) => 'Copy ${name}';
+
+  /// en: 'Delete {name}'
+  String deleteNamed({required Object name}) => 'Delete ${name}';
+
+  /// en: '{action}: {name}'
+  String about({required Object action, required Object name}) => '${action}: ${name}';
+
+  /// en: 'Working'
+  String get working => 'Working';
 
   /// en: 'Couldn't open it'
   String get openFailed => 'Couldn\'t open it';
@@ -300,6 +320,40 @@ class Translations$failures$en {
 
   /// en: 'config.yaml changed in the meantime. It was read again; check it and try once more'
   String get configChanged => 'config.yaml changed in the meantime. It was read again; check it and try once more';
+
+  /// en: 'this build of kinhin has no command line tool in it'
+  String get cliMissing => 'this build of kinhin has no command line tool in it';
+
+  /// en: 'the command line tool in this app can't do that yet'
+  String get cliTooOld => 'the command line tool in this app can\'t do that yet';
+
+  /// en: 'it was cancelled'
+  String get stopped => 'it was cancelled';
+}
+
+// Path: daemonStart
+class Translations$daemonStart$en {
+  Translations$daemonStart$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Start daemon'
+  String get start => 'Start daemon';
+
+  /// en: 'The background daemon is still starting. Reopen kinhin in a minute.'
+  String get stillStarting => 'The background daemon is still starting. Reopen kinhin in a minute.';
+
+  /// en: 'kinhin couldn't start its background daemon: {reason}'
+  String failed({required Object reason}) => 'kinhin couldn\'t start its background daemon: ${reason}';
+
+  /// en: 'it isn't answering'
+  String get noAnswer => 'it isn\'t answering';
+
+  /// en: 'kinhin couldn't start its background daemon: move kinhin to your Applications folder, then reopen it.'
+  String get needsMove =>
+      'kinhin couldn\'t start its background daemon: move kinhin to your Applications folder, then reopen it.';
 }
 
 // Path: jobs
@@ -318,6 +372,9 @@ class Translations$jobs$en {
 
   /// en: 'It failed: {reason}'
   String failed({required Object reason}) => 'It failed: ${reason}';
+
+  /// en: ' You can also run this in Terminal: {command}'
+  String byHand({required Object command}) => '\nYou can also run this in Terminal: ${command}';
 
   /// en: 'Cancelled.'
   String get cancelled => 'Cancelled.';
@@ -396,6 +453,7 @@ class Translations$fleet$en {
   // Translations
   late final Translations$fleet$state$en state = Translations$fleet$state$en.internal(_root);
   late final Translations$fleet$actions$en actions = Translations$fleet$actions$en.internal(_root);
+  late final Translations$fleet$actionNamed$en actionNamed = Translations$fleet$actionNamed$en.internal(_root);
   late final Translations$fleet$actionFailed$en actionFailed = Translations$fleet$actionFailed$en.internal(_root);
   late final Translations$fleet$notes$en notes = Translations$fleet$notes$en.internal(_root);
   late final Translations$fleet$deleteInstance$en deleteInstance = Translations$fleet$deleteInstance$en.internal(_root);
@@ -408,6 +466,25 @@ class Translations$fleet$en {
   String get daemonBadge => 'background daemon';
 
   late final Translations$fleet$eta$en eta = Translations$fleet$eta$en.internal(_root);
+}
+
+// Path: intents
+class Translations$intents$en {
+  Translations$intents$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$intents$status$en status = Translations$intents$status$en.internal(_root);
+  late final Translations$intents$pause$en pause = Translations$intents$pause$en.internal(_root);
+  late final Translations$intents$resume$en resume = Translations$intents$resume$en.internal(_root);
+  late final Translations$intents$start$en start = Translations$intents$start$en.internal(_root);
+  late final Translations$intents$stop$en stop = Translations$intents$stop$en.internal(_root);
+  late final Translations$intents$vm$en vm = Translations$intents$vm$en.internal(_root);
+  late final Translations$intents$diagnosis$en diagnosis = Translations$intents$diagnosis$en.internal(_root);
+  late final Translations$intents$autoResume$en autoResume = Translations$intents$autoResume$en.internal(_root);
+  late final Translations$intents$doctor$en doctor = Translations$intents$doctor$en.internal(_root);
+  late final Translations$intents$failed$en failed = Translations$intents$failed$en.internal(_root);
 }
 
 // Path: isolation
@@ -637,6 +714,7 @@ class Translations$settings$en {
 
   late final Translations$settings$language$en language = Translations$settings$language$en.internal(_root);
   late final Translations$settings$launch$en launch = Translations$settings$launch$en.internal(_root);
+  late final Translations$settings$updates$en updates = Translations$settings$updates$en.internal(_root);
   late final Translations$settings$commandLine$en commandLine = Translations$settings$commandLine$en.internal(_root);
   late final Translations$settings$files$en files = Translations$settings$files$en.internal(_root);
   late final Translations$settings$telemetry$en telemetry = Translations$settings$telemetry$en.internal(_root);
@@ -707,6 +785,8 @@ class Translations$system$en {
 
   /// en: 'kinhin is serving CI jobs'
   String get servingJobs => 'kinhin is serving CI jobs';
+
+  late final Translations$system$failure$en failure = Translations$system$failure$en.internal(_root);
 }
 
 // Path: tasks
@@ -762,6 +842,9 @@ class Translations$tasks$en {
 
   /// en: 'Run now'
   String get runNow => 'Run now';
+
+  /// en: 'Run {name} now'
+  String runNamed({required Object name}) => 'Run ${name} now';
 
   /// en: 'Edit…'
   String get edit => 'Edit…';
@@ -838,8 +921,10 @@ class Translations$tray$en {
   // Translations
   late final Translations$tray$label$en label = Translations$tray$label$en.internal(_root);
 
-  /// en: 'Needs setup'
-  String get needsSetup => 'Needs setup';
+  /// en: 'Needs setup — open the Setup tab'
+  String get needsSetup => 'Needs setup — open the Setup tab';
+
+  late final Translations$tray$status$en status = Translations$tray$status$en.internal(_root);
 
   /// en: 'VMs'
   String get instances => 'VMs';
@@ -892,8 +977,14 @@ class Translations$tray$en {
   /// en: 'Resume Fleet'
   String get resume => 'Resume Fleet';
 
-  /// en: 'kinhin {version}'
-  String version({required Object version}) => 'kinhin ${version}';
+  /// en: 'Update available — kinhin {version}…'
+  String update({required Object version}) => 'Update available — kinhin ${version}…';
+
+  /// en: ' kinhin {version}'
+  String version({required Object version}) => '  kinhin ${version}';
+
+  /// en: ' kinhin {version} (up to date)'
+  String upToDate({required Object version}) => '  kinhin ${version} (up to date)';
 
   /// en: 'Open Logs'
   String get logs => 'Open Logs';
@@ -1345,6 +1436,14 @@ class Translations$diagnostics$checks$en {
   /// en: 'Disk pressure'
   String get diskPressure => 'Disk pressure';
 
+  /// en: '{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns'
+  String diskPressureDetail({
+    required Object free,
+    required Object runtime,
+    required Object disk,
+    required Object reserve,
+  }) => '${free} GB free, a new ${runtime} instance needs ${disk} GB + ${reserve} GB reserve — the fleet holds spawns';
+
   /// en: 'Isolation & transport'
   String get isolation => 'Isolation & transport';
 
@@ -1427,6 +1526,14 @@ class Translations$diagnostics$checks$en {
 
   /// en: 'entries intact ✓'
   String get hubIntact => 'entries intact ✓';
+
+  /// en: 'Not checked'
+  String get notChecked => 'Not checked';
+
+  /// en: 'This daemon does not check: {names}'
+  String notCheckedDetail({required Object names}) => 'This daemon does not check: ${names}';
+
+  late final Translations$diagnostics$checks$parts$en parts = Translations$diagnostics$checks$parts$en.internal(_root);
 }
 
 // Path: diagnostics.posture
@@ -1448,6 +1555,9 @@ class Translations$diagnostics$posture$en {
 
   /// en: 'off — runner VMs can reach each other and your LAN'
   String get softnetOff => 'off — runner VMs can reach each other and your LAN';
+
+  /// en: 'not checked by this daemon'
+  String get notChecked => 'not checked by this daemon';
 
   /// en: 'Sandbox engine'
   String get engine => 'Sandbox engine';
@@ -1634,6 +1744,7 @@ class Translations$diagnostics$logs$en {
   final Translations _root; // ignore: unused_field
 
   // Translations
+  late final Translations$diagnostics$logs$find$en find = Translations$diagnostics$logs$find$en.internal(_root);
 
   /// en: 'Logs'
   String get title => 'Logs';
@@ -1896,6 +2007,21 @@ class Translations$diagnostics$containers$en {
   /// en: 'Delete…'
   String get delete => 'Delete…';
 
+  /// en: 'Start container {name}'
+  String startNamed({required Object name}) => 'Start container ${name}';
+
+  /// en: 'Stop container {name}'
+  String stopNamed({required Object name}) => 'Stop container ${name}';
+
+  /// en: 'Restart container {name}'
+  String restartNamed({required Object name}) => 'Restart container ${name}';
+
+  /// en: 'Delete container {name}'
+  String deleteNamed({required Object name}) => 'Delete container ${name}';
+
+  /// en: 'Delete volume {name}'
+  String deleteVolumeNamed({required Object name}) => 'Delete volume ${name}';
+
   /// en: 'Stop container “{name}”?'
   String stopTitle({required Object name}) => 'Stop container “${name}”?';
 
@@ -2048,6 +2174,54 @@ class Translations$fleet$actions$en {
   String get moveDown => 'Move down';
 }
 
+// Path: fleet.actionNamed
+class Translations$fleet$actionNamed$en {
+  Translations$fleet$actionNamed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Start the fleet'
+  String get start => 'Start the fleet';
+
+  /// en: 'Starting the fleet'
+  String get starting => 'Starting the fleet';
+
+  /// en: 'Stop the fleet'
+  String get stop => 'Stop the fleet';
+
+  /// en: 'Stopping the fleet'
+  String get stopping => 'Stopping the fleet';
+
+  /// en: 'Pause the fleet'
+  String get pause => 'Pause the fleet';
+
+  /// en: 'Resume the fleet'
+  String get resume => 'Resume the fleet';
+
+  /// en: 'Run {name} next'
+  String runNext({required Object name}) => 'Run ${name} next';
+
+  /// en: 'Clear run next on {name}'
+  String clearNext({required Object name}) => 'Clear run next on ${name}';
+
+  /// en: 'Show pipeline of {id}'
+  String pipeline({required Object id}) => 'Show pipeline of ${id}';
+
+  /// en: 'View job {name}'
+  String viewJob({required Object name}) => 'View job ${name}';
+
+  /// en: 'Requeue queued jobs on {account}'
+  String requeue({required Object account}) => 'Requeue queued jobs on ${account}';
+
+  /// en: 'Skip queued jobs on {account}'
+  String skip({required Object account}) => 'Skip queued jobs on ${account}';
+
+  /// en: 'Dismiss the disk pressure warning'
+  String get dismissDisk => 'Dismiss the disk pressure warning';
+}
+
 // Path: fleet.actionFailed
 class Translations$fleet$actionFailed$en {
   Translations$fleet$actionFailed$en.internal(this._root);
@@ -2101,6 +2275,10 @@ class Translations$fleet$notes$en {
   /// en: 'Auto-resume is on — the fleet releases itself when the queue is empty.'
   String get autoResume => 'Auto-resume is on — the fleet releases itself when the queue is empty.';
 
+  /// en: 'Auto-resume is on — the engine re-checks the queue every {seconds}s and resumes once it's empty.'
+  String autoResumeEvery({required Object seconds}) =>
+      'Auto-resume is on — the engine re-checks the queue every ${seconds}s and resumes once it\'s empty.';
+
   /// en: 'Starting the fleet… (controls disabled)'
   String get starting => 'Starting the fleet… (controls disabled)';
 
@@ -2114,10 +2292,6 @@ class Translations$fleet$notes$en {
   /// en: 'Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.'
   String configProblem({required Object reason}) =>
       'Your config change was saved but couldn\'t be applied: ${reason}. The fleet is still using the previous config.';
-
-  /// en: 'The background daemon runs {daemon}, this app is {app}.'
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'The background daemon runs ${daemon}, this app is ${app}.';
 
   /// en: 'Run `kinhin daemon install` in Terminal to run this app's version.'
   String get updateDaemon => 'Run `kinhin daemon install` in Terminal to run this app\'s version.';
@@ -2158,6 +2332,16 @@ class Translations$fleet$summary$en {
 
   /// en: 'checking every {seconds}s'
   String checkingEvery({required Object seconds}) => 'checking every ${seconds}s';
+
+  /// en: 'checking every {seconds}s ({reason})'
+  String slowed({required Object seconds, required Object reason}) => 'checking every ${seconds}s (${reason})';
+
+  /// en: 'API budget low'
+  String get budgetLow => 'API budget low';
+
+  /// en: 'The forge's API budget is running low; polling is slowed until it resets at {time}.'
+  String rateLimit({required Object time}) =>
+      'The forge\'s API budget is running low; polling is slowed until it resets at ${time}.';
 
   /// en: 'Host'
   String get host => 'Host';
@@ -2213,6 +2397,7 @@ class Translations$fleet$lane$en {
   /// en: '{summary} · unisolated'
   String unisolated({required Object summary}) => '${summary} · unisolated';
 
+  late final Translations$fleet$lane$isolation$en isolation = Translations$fleet$lane$isolation$en.internal(_root);
   late final Translations$fleet$lane$hostWarning$en hostWarning = Translations$fleet$lane$hostWarning$en.internal(
     _root,
   );
@@ -2346,6 +2531,258 @@ class Translations$fleet$eta$en {
 
   late final Translations$fleet$eta$confidence$en confidence = Translations$fleet$eta$confidence$en.internal(_root);
   late final Translations$fleet$eta$help$en help = Translations$fleet$eta$help$en.internal(_root);
+}
+
+// Path: intents.status
+class Translations$intents$status$en {
+  Translations$intents$status$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is stopped.'
+  String get stopped => 'The fleet is stopped.';
+
+  /// en: 'The fleet is paused.'
+  String get paused => 'The fleet is paused.';
+
+  /// en: 'The fleet is running.'
+  String get running => 'The fleet is running.';
+
+  /// en: 'Auto-resume is on — it will release the fleet when the queue is empty.'
+  String get autoResume => 'Auto-resume is on — it will release the fleet when the queue is empty.';
+
+  /// en: 'Auto-resume is on — it re-checks the queue every {seconds}s and resumes once it's empty.'
+  String autoResumeCadence({required Object seconds}) =>
+      'Auto-resume is on — it re-checks the queue every ${seconds}s and resumes once it\'s empty.';
+
+  /// en: '{active} of {capacity} VMs active.'
+  String active({required Object active, required Object capacity}) => '${active} of ${capacity} VMs active.';
+
+  /// en: '(one) {{n} job queued.} (other) {{n} jobs queued.}'
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: '${n} job queued.',
+    other: '${n} jobs queued.',
+  );
+
+  /// en: 'Last error: {error}'
+  String lastError({required Object error}) => 'Last error: ${error}';
+}
+
+// Path: intents.pause
+class Translations$intents$pause$en {
+  Translations$intents$pause$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet isn't running, so there is nothing to pause.'
+  String get notRunning => 'The fleet isn\'t running, so there is nothing to pause.';
+
+  /// en: 'The fleet is already paused.'
+  String get already => 'The fleet is already paused.';
+
+  /// en: 'Paused. Running jobs finish, but no new VMs will start.'
+  String get done => 'Paused. Running jobs finish, but no new VMs will start.';
+}
+
+// Path: intents.resume
+class Translations$intents$resume$en {
+  Translations$intents$resume$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet isn't running, so there is nothing to resume.'
+  String get notRunning => 'The fleet isn\'t running, so there is nothing to resume.';
+
+  /// en: 'The fleet isn't paused.'
+  String get already => 'The fleet isn\'t paused.';
+
+  /// en: 'Resumed.'
+  String get done => 'Resumed.';
+}
+
+// Path: intents.start
+class Translations$intents$start$en {
+  Translations$intents$start$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is already running.'
+  String get already => 'The fleet is already running.';
+
+  /// en: 'Started. Queued jobs can begin.'
+  String get done => 'Started. Queued jobs can begin.';
+
+  /// en: 'The start is in progress — check the fleet status in a moment.'
+  String get uncertain => 'The start is in progress — check the fleet status in a moment.';
+}
+
+// Path: intents.stop
+class Translations$intents$stop$en {
+  Translations$intents$stop$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is already stopped.'
+  String get already => 'The fleet is already stopped.';
+
+  /// en: 'Stopped. No new VMs will start.'
+  String get done => 'Stopped. No new VMs will start.';
+
+  /// en: 'The stop is in progress — check the fleet status in a moment.'
+  String get uncertain => 'The stop is in progress — check the fleet status in a moment.';
+}
+
+// Path: intents.vm
+class Translations$intents$vm$en {
+  Translations$intents$vm$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'No VM was chosen.'
+  String get notChosen => 'No VM was chosen.';
+
+  /// en: 'No VM named {id} is in the fleet.'
+  String unknown({required Object id}) => 'No VM named ${id} is in the fleet.';
+
+  /// en: 'Deleted VM {id}.'
+  String deleted({required Object id}) => 'Deleted VM ${id}.';
+
+  /// en: 'Deleted VM {id}. The fleet is paused; auto-resume will release it when the queue is empty.'
+  String deletedAutoResume({required Object id}) =>
+      'Deleted VM ${id}. The fleet is paused; auto-resume will release it when the queue is empty.';
+
+  /// en: 'Deleted VM {id}. The fleet is paused, so it won't be recreated until you resume.'
+  String deletedPaused({required Object id}) =>
+      'Deleted VM ${id}. The fleet is paused, so it won\'t be recreated until you resume.';
+
+  /// en: 'Deleting {id} is in progress — check the fleet status in a moment.'
+  String deleting({required Object id}) => 'Deleting ${id} is in progress — check the fleet status in a moment.';
+
+  /// en: 'The fleet is still paused, so resume it when you want new jobs to run.'
+  String get stillPaused => 'The fleet is still paused, so resume it when you want new jobs to run.';
+}
+
+// Path: intents.diagnosis
+class Translations$intents$diagnosis$en {
+  Translations$intents$diagnosis$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'VM {id} is still cloning.'
+  String cloning({required Object id}) => 'VM ${id} is still cloning.';
+
+  /// en: 'VM {id} is booting.'
+  String booting({required Object id}) => 'VM ${id} is booting.';
+
+  /// en: 'VM {id} is registering.'
+  String registering({required Object id}) => 'VM ${id} is registering.';
+
+  /// en: 'VM {id} is warm and waiting to be claimed for a job.'
+  String warm({required Object id}) => 'VM ${id} is warm and waiting to be claimed for a job.';
+
+  /// en: 'VM {id} is ready and waiting for a job.'
+  String ready({required Object id}) => 'VM ${id} is ready and waiting for a job.';
+
+  /// en: 'VM {id} is running a job.'
+  String busy({required Object id}) => 'VM ${id} is running a job.';
+
+  /// en: 'VM {id} is being deleted.'
+  String deleting({required Object id}) => 'VM ${id} is being deleted.';
+
+  /// en: 'VM {id} failed.'
+  String failed({required Object id}) => 'VM ${id} failed.';
+
+  /// en: 'VM {id}: {phase}.'
+  String unknownPhase({required Object id, required Object phase}) => 'VM ${id}: ${phase}.';
+
+  /// en: 'It is working on job {job}.'
+  String job({required Object job}) => 'It is working on job ${job}.';
+
+  /// en: 'Its last job was {job}.'
+  String lastJob({required Object job}) => 'Its last job was ${job}.';
+
+  /// en: 'Last error: {error}.'
+  String lastError({required Object error}) => 'Last error: ${error}.';
+}
+
+// Path: intents.autoResume
+class Translations$intents$autoResume$en {
+  Translations$intents$autoResume$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Auto-resume is already on.'
+  String get alreadyOn => 'Auto-resume is already on.';
+
+  /// en: 'Auto-resume is already off.'
+  String get alreadyOff => 'Auto-resume is already off.';
+
+  /// en: 'Auto-resume is on. A paused fleet releases itself once the queue is empty.'
+  String get on => 'Auto-resume is on. A paused fleet releases itself once the queue is empty.';
+
+  /// en: 'Auto-resume is off. A pause holds until you resume the fleet.'
+  String get off => 'Auto-resume is off. A pause holds until you resume the fleet.';
+}
+
+// Path: intents.doctor
+class Translations$intents$doctor$en {
+  Translations$intents$doctor$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Everything looks good.'
+  String get ready => 'Everything looks good.';
+
+  /// en: 'Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.'
+  String get readyInPart =>
+      'Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.';
+
+  /// en: 'kinhin isn't fully ready. Open Diagnostics for details.'
+  String get notReady => 'kinhin isn\'t fully ready. Open Diagnostics for details.';
+
+  /// en: '{title}: {detail}'
+  String problem({required Object title, required Object detail}) => '${title}: ${detail}';
+
+  /// en: '{title}: {detail} (and {more} more)'
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (and ${more} more)';
+}
+
+// Path: intents.failed
+class Translations$intents$failed$en {
+  Translations$intents$failed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin isn't set up yet. Open kinhin to finish setup.'
+  String get notSetUp => 'kinhin isn\'t set up yet. Open kinhin to finish setup.';
+
+  /// en: 'The fleet is already starting or stopping. Try again in a moment.'
+  String get busy => 'The fleet is already starting or stopping. Try again in a moment.';
+
+  /// en: 'This action needs a newer daemon. Update the daemon to use it.'
+  String get tooOld => 'This action needs a newer daemon. Update the daemon to use it.';
 }
 
 // Path: isolation.banner
@@ -2745,6 +3182,12 @@ class Translations$isolation$users$en {
   /// en: 'The app does not install them. Run these commands yourself.'
   String get installHint => 'The app does not install them. Run these commands yourself.';
 
+  /// en: 'The sandbox users are installed.'
+  String get ready => 'The sandbox users are installed.';
+
+  /// en: 'Checking the sandbox users…'
+  String get checking => 'Checking the sandbox users…';
+
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missingBanner => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
 
@@ -3107,6 +3550,12 @@ class Translations$runtimesPage$split$en {
 
   /// en: 'Unlock'
   String get unlock => 'Unlock';
+
+  /// en: 'Lock {name}'s share so other sliders leave it alone'
+  String lockHint({required Object name}) => 'Lock ${name}\'s share so other sliders leave it alone';
+
+  /// en: 'Unlock {name}'
+  String unlockHint({required Object name}) => 'Unlock ${name}';
 
   /// en: 'Lock {name} share'
   String lockShare({required Object name}) => 'Lock ${name} share';
@@ -3628,6 +4077,9 @@ class Translations$runtimesPage$routes$en {
   /// en: 'Remove route {pattern}'
   String removeNamed({required Object pattern}) => 'Remove route ${pattern}';
 
+  /// en: '(workflow)'
+  String get workflow => '(workflow)';
+
   /// en: 'Jobs with no route run on'
   String get defaultRuntime => 'Jobs with no route run on';
 
@@ -3867,6 +4319,59 @@ class Translations$settings$launch$en {
 
   late final Translations$settings$launch$loginFailed$en loginFailed =
       Translations$settings$launch$loginFailed$en.internal(_root);
+}
+
+// Path: settings.updates
+class Translations$settings$updates$en {
+  Translations$settings$updates$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Updates'
+  String get title => 'Updates';
+
+  /// en: 'kinhin {current}'
+  String version({required Object current}) => 'kinhin ${current}';
+
+  /// en: 'development build'
+  String get unversioned => 'development build';
+
+  /// en: 'kinhin {current} — last checked {when}'
+  String lastChecked({required Object current, required Object when}) => 'kinhin ${current} — last checked ${when}';
+
+  /// en: 'kinhin {current} — checking…'
+  String checking({required Object current}) => 'kinhin ${current} — checking…';
+
+  /// en: 'kinhin {current} is up to date'
+  String upToDate({required Object current}) => 'kinhin ${current} is up to date';
+
+  /// en: 'kinhin {current} is up to date — last checked {when}'
+  String upToDateSince({required Object current, required Object when}) =>
+      'kinhin ${current} is up to date — last checked ${when}';
+
+  /// en: 'Update available — kinhin {version} (you have {current}).'
+  String available({required Object version, required Object current}) =>
+      'Update available — kinhin ${version} (you have ${current}).';
+
+  /// en: 'Update check failed: {reason}'
+  String failed({required Object reason}) => 'Update check failed: ${reason}';
+
+  /// en: 'This copy does not update itself. Update it the way you installed it.'
+  String get elsewhere => 'This copy does not update itself. Update it the way you installed it.';
+
+  /// en: 'Check for Updates…'
+  String get check => 'Check for Updates…';
+
+  /// en: 'Install Update…'
+  String get install => 'Install Update…';
+
+  /// en: 'Update available'
+  String get badge => 'Update available';
+
+  /// en: 'Update available — kinhin {version}'
+  String badgeHint({required Object version}) => 'Update available — kinhin ${version}';
 }
 
 // Path: settings.commandLine
@@ -4526,6 +5031,14 @@ class Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'Preparing the macOS image downloads and stores about ${gb} GB and takes roughly ${time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.';
 
+  /// en: 'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet's `macos` label automatically.'
+  String get imagesHint =>
+      'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet\'s `macos` label automatically.';
+
+  /// en: 'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.'
+  String get servesLinux =>
+      'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.';
+
   /// en: '20 to 60 minutes'
   String get costTime => '20 to 60 minutes';
 
@@ -4804,6 +5317,22 @@ class Translations$setup$tune$en {
 
   /// en: 'Read the docs: per-project toolchains'
   String get docs => 'Read the docs: per-project toolchains';
+}
+
+// Path: system.failure
+class Translations$system$failure$en {
+  Translations$system$failure$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin hit a problem'
+  String get title => 'kinhin hit a problem';
+
+  /// en: 'kinhin crashed unexpectedly: {reason} Logs: ~/Library/Application Support/Kinhin/logs/'
+  String message({required Object reason}) =>
+      'kinhin crashed unexpectedly:\n\n${reason}\n\nLogs: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty
@@ -5246,6 +5775,9 @@ class Translations$tasks$check$en {
 
   /// en: 'Checking on the runner…'
   String get running => 'Checking on the runner…';
+
+  /// en: 'Checked {time}'
+  String checked({required Object time}) => 'Checked ${time}';
 
   /// en: 'Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.'
   String get never =>
@@ -6249,6 +6781,39 @@ class Translations$tray$label$en {
     one: 'kinhin, ${n} runner, paused',
     other: 'kinhin, ${n} runners, paused',
   );
+
+  /// en: 'kinhin, updating the queue'
+  String get updatingQueue => 'kinhin, updating the queue';
+}
+
+// Path: tray.status
+class Translations$tray$status$en {
+  Translations$tray$status$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: '{state} — queue {queue} · desired {desired} · cap {cap}'
+  String counters({required Object state, required Object queue, required Object desired, required Object cap}) =>
+      '${state} — queue ${queue} · desired ${desired} · cap ${cap}';
+
+  /// en: 'auto-resume: releases when the queue is empty'
+  String get autoResume => 'auto-resume: releases when the queue is empty';
+
+  /// en: 'queue age: {n}s old'
+  String queueAge({required Object n}) => 'queue age: ${n}s old';
+
+  /// en: 'queue age: {n}s old (stale — a forge poll failed or the engine is stopped)'
+  String queueAgeStale({required Object n}) =>
+      'queue age: ${n}s old (stale — a forge poll failed or the engine is stopped)';
+
+  /// en: 'checking every {seconds}s ({reason})'
+  String slowed({required Object seconds, required Object reason}) => 'checking every ${seconds}s (${reason})';
+
+  /// en: 'forge API budget is running low; polling is slowed until it resets at {time}'
+  String apiBudget({required Object time}) =>
+      'forge API budget is running low; polling is slowed until it resets at ${time}';
 }
 
 // Path: accounts.status.stored
@@ -6505,6 +7070,75 @@ class Translations$accounts$needs$bitbucket$en {
   /// en: 'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.'
   String get note =>
       'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.';
+}
+
+// Path: diagnostics.checks.parts
+class Translations$diagnostics$checks$parts$en {
+  Translations$diagnostics$checks$parts$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Alerts'
+  String get alerts => 'Alerts';
+
+  /// en: 'Jobs on the machine itself'
+  String get hostRuntime => 'Jobs on the machine itself';
+
+  /// en: 'Installation'
+  String get install => 'Installation';
+
+  /// en: 'Sandbox users'
+  String get sandboxUsers => 'Sandbox users';
+
+  /// en: 'Storage'
+  String get storage => 'Storage';
+}
+
+// Path: diagnostics.logs.find
+class Translations$diagnostics$logs$find$en {
+  Translations$diagnostics$logs$find$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Find in the log'
+  String get field => 'Find in the log';
+
+  /// en: '{n} of {total}'
+  String count({required Object n, required Object total}) => '${n} of ${total}';
+
+  /// en: 'No matches'
+  String get none => 'No matches';
+
+  /// en: 'Previous match'
+  String get previous => 'Previous match';
+
+  /// en: 'Next match'
+  String get next => 'Next match';
+
+  /// en: 'Close the find bar'
+  String get close => 'Close the find bar';
+}
+
+// Path: fleet.lane.isolation
+class Translations$fleet$lane$isolation$en {
+  Translations$fleet$lane$isolation$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'VM'
+  String get vm => 'VM';
+
+  /// en: 'Container'
+  String get container => 'Container';
+
+  /// en: 'Unisolated'
+  String get none => 'Unisolated';
 }
 
 // Path: fleet.lane.hostWarning

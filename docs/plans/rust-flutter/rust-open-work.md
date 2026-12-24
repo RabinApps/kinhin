@@ -74,5 +74,20 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | E6 Config | The migrator, and the editors of tasks, videos and workflows. Editing `config.yaml` is done | `kinhin-config` |
 | E7 Commands | Every command of `kinhin`, with the same output | `kinhin-cli`, after the feature of each |
 
+These came from the [comparison with the Swift product](parity.md). X1 and X2 come first, because the Flutter app cannot be used on a clean machine without them.
+
+| Package | Work | Crates |
+|---|---|---|
+| X1 Daemon as a service | `daemon install`, `restart` and `uninstall`: LaunchAgent, systemd user unit, Windows. Waits for the daemon's answer and prints why it failed | `kinhin-cli` |
+| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused" | `kinhin-daemon`, after E6 |
+| X3 Usage and image notices | `UsageSampler`, `ImageUpdateChecker` and their fields in `status` | `kinhin-fleet`, `kinhin-daemon` |
+| X4 Update | `kinhin update` with `--check --json` and `--yes --json`, as [11](11-packaging-release.md#linux-and-windows) says | `kinhin-core`, `kinhin-cli` |
+| X5 Support | `config export` and `import`, `issue`, the support bundle, `keychain-verify` | `kinhin-config`, `kinhin-cli` |
+| X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |
+| X7 Workflow, Mobile, Video | [07](07-features.md) | `kinhin-features`, after E5 |
+
+`doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` and `cancel_tasks` must refuse until
+they do something.
+
 E1 and E2 share `kinhin-fleet`, and E3 to E5 share `kinhin-features`, so each group is a line of its own. After this wave the
 engine can run next to Swift in shadow mode, which is what [G2](README.md#7-gates) asks for.

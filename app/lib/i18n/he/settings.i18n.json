@@ -29,6 +29,18 @@
       "notRemoved": "לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: {reason}"
     }
   },
+  "updates": {
+    "title": "עדכונים",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — נבדק לאחרונה {when}",
+    "checking": "kinhin {current} — בודק…",
+    "upToDate": "kinhin {current} מעודכן",
+    "upToDateSince": "kinhin {current} מעודכן — נבדק לאחרונה {when}",
+    "available": "קיים עדכון — kinhin {version} (יש לכם {current}).",
+    "failed": "בדיקת העדכונים נכשלה: {reason}",
+    "check": "בדיקת עדכונים…",
+    "install": "התקנת עדכון…"
+  },
   "commandLine": {
     "title": "כלי שורת פקודה",
     "subtitle": "שימוש ב-`kinhin` במסוף.",

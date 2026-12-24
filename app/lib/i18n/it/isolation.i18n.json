@@ -89,6 +89,8 @@
     "uid": "uid {uid}",
     "busy": "Occupato",
     "idle": "Libero",
+    "ready": "Gli utenti sandbox sono installati.",
+    "checking": "Controllo degli utenti sandbox…",
     "missingBanner": "Gli utenti sandbox non sono installati. Fino ad allora le attività strict in sandbox vengono rifiutate.",
     "brokenBanner": "Gli utenti sandbox non sono pronti. Le attività strict in sandbox potrebbero essere rifiutate.",
     "installCommand": "Installa gli utenti sandbox e i loro strumenti in Terminale (un comando):",

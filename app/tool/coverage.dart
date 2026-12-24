@@ -19,6 +19,9 @@ String everyFileTest(Iterable<String> files) => [
 
 /// What stands between this run and full coverage: lines of [lcov] that never ran, and [sources] (path to content) that
 /// switch coverage off for themselves. Empty when all is well.
+///
+/// A constructor that is only used as a constant runs in the compiler, and the report names it on some runs and not on
+/// others, so a line that starts a `const` constructor does not count.
 List<String> coverageProblems({required String lcov, required Map<String, String> sources}) {
   final problems = <String>[];
   String? file;
@@ -28,7 +31,8 @@ List<String> coverageProblems({required String lcov, required Map<String, String
     if (!line.startsWith('DA:') || !sources.containsKey(file)) continue;
     lines++;
     final [number, count, ...] = line.substring(3).split(',');
-    if (count == '0') problems.add('$file:$number never ran');
+    final ran = count != '0' || _startsConstConstructor(sources[file]!, int.parse(number));
+    if (!ran) problems.add('$file:$number never ran');
   }
   if (lines == 0) problems.add('no line of lib/ is in the coverage report');
   for (final MapEntry(:key, :value) in sources.entries) {
@@ -37,6 +41,11 @@ List<String> coverageProblems({required String lcov, required Map<String, String
     }
   }
   return problems;
+}
+
+bool _startsConstConstructor(String source, int number) {
+  final line = const LineSplitter().convert(source).elementAtOrNull(number - 1);
+  return line != null && RegExp(r'^ +const [A-Z_]\w*(\.\w+)?\(').hasMatch(line);
 }
 
 /// The files of [all] that no pattern in [exclusions] matches. A `*` stands for any part of a name.

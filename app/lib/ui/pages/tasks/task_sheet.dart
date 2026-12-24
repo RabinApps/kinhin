@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/isolation_overview.dart';
 import '../../../models/task_draft.dart';
 import '../../../models/task_template.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/tasks.dart';
+import '../../../state/isolation_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/task_form_controller.dart';
 import '../../../state/tasks_controller.dart';
@@ -15,9 +17,11 @@ import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
+import '../../components/live.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import '../isolation/sandbox_users_cards.dart';
 import 'check_report.dart';
 import 'task_rows.dart';
 import 'task_source.dart';
@@ -339,6 +343,7 @@ class _TaskSheetState extends State<_TaskSheet> {
             onChanged: draft.canInspectTls ? (inspect) => _form.change((draft) => draft.inspectTls = inspect) : null,
           ),
           FormHelp(draft.hasSandboxUser ? t.sandboxUserHelp : t.sandboxYouHelp),
+          if (draft.hasSandboxUser) const _SandboxUsers(),
         ],
       },
     ];
@@ -349,5 +354,32 @@ class _TaskSheetState extends State<_TaskSheet> {
     value: _form.draft.image,
     mono: true,
     onChanged: (text) => _form.change((draft) => draft.image = text),
+  );
+}
+
+/// Whether the macOS users are there that this task runs as; without them the daemon refuses it.
+class _SandboxUsers extends StatelessWidget {
+  const _SandboxUsers();
+
+  @override
+  Widget build(BuildContext context) => WhileShown(
+    controllers: [context.read<IsolationController>()],
+    child: Builder(
+      builder: (context) {
+        final t = context.t.isolation.users;
+        final isolation = context.watch<IsolationController>();
+        final users = isolation.value?.users;
+        return switch (users?.state) {
+          null when isolation.value == null && isolation.failure == null => FormHelp(t.checking),
+          // The daemon does not say.
+          null => const SizedBox.shrink(),
+          SandboxUsersState.ready => Text(
+            t.ready,
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.ok),
+          ),
+          _ => SandboxUsersNotice(users!, widthClass: WidthClass.of(MediaQuery.sizeOf(context).width)),
+        };
+      },
+    ),
   );
 }

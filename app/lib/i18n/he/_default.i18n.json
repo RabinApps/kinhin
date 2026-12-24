@@ -9,6 +9,9 @@
     "settings": "הגדרות"
   },
   "shell": {
+    "showSidebar": "הצגת סרגל הצד",
+    "hideSidebar": "הסתרת סרגל הצד",
+    "sidebarNeedsRoom": "הרחיבו את החלון כדי להציג את סרגל הצד",
     "notResponding": "הצי לא מגיב — {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "העתקה",
     "copied": "הועתק",
     "copyNamed": "העתקת {name}",
+    "deleteNamed": "מחיקת {name}",
+    "working": "בעבודה",
     "add": "הוספה",
     "remove": "הסרה",
     "edit": "עריכה",
@@ -39,8 +44,15 @@
   "phases": {
     "failed": "נכשל"
   },
+  "daemonStart": {
+    "stillStarting": "ה-daemon ברקע עדיין מתחיל. פתחו את kinhin שוב בעוד דקה.",
+    "failed": "kinhin לא הצליח להפעיל את ה-daemon ברקע: {reason}",
+    "noAnswer": "הוא לא מגיב",
+    "needsMove": "kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש."
+  },
   "jobs": {
     "succeeded": "בוצע.",
+    "byHand": "\nאפשר גם להריץ זאת בטרמינל: {command}",
     "cancelled": "בוטל."
   }
 }

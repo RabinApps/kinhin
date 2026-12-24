@@ -57,6 +57,30 @@ void main() {
     });
   });
 
+  test('looks at once when the machine wakes, which it sees by the clock', () {
+    fakeAsync((async) {
+      looks = 0;
+      var asleep = Duration.zero;
+      final idle = Poller(() async => looks++, now: () => async.getClock(DateTime(2026)).now().add(asleep))
+        ..watched = false
+        ..start();
+      async.elapse(const Duration(seconds: 2));
+      expect(looks, 1);
+      asleep = const Duration(seconds: 5); // No more than a busy machine.
+      async.elapse(const Duration(seconds: 2));
+      expect(looks, 1);
+      asleep = const Duration(hours: 8);
+      async.elapse(const Duration(seconds: 2));
+      expect(looks, 2);
+      async.elapse(const Duration(seconds: 11));
+      expect(looks, 2);
+      async.elapse(const Duration(seconds: 1));
+      expect(looks, 3);
+      idle.stop();
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
   test('never looks twice at once', () {
     fakeAsync((async) {
       var under = 0;

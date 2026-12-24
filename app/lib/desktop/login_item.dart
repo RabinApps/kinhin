@@ -45,4 +45,7 @@ final class LoginItemRefused extends LoginItemFailure {
 
   /// Why, in the system's words.
   final String reason;
+
+  @override
+  String toString() => reason;
 }

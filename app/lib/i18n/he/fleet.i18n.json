@@ -19,6 +19,19 @@
     "moveUp": "העלאה",
     "moveDown": "הורדה"
   },
+  "actionNamed": {
+    "start": "הפעלת הצי",
+    "starting": "מפעיל את הצי",
+    "stop": "עצירת הצי",
+    "stopping": "עוצר את הצי",
+    "runNext": "הרץ את {name} הבא",
+    "clearNext": "ביטול ״הרץ הבא״ עבור {name}",
+    "pipeline": "הצגת ה-pipeline של {id}",
+    "viewJob": "הצג משימה {name}",
+    "requeue": "החזרת המשימות שבתור ב-{account} לתור",
+    "skip": "דילוג על המשימות שבתור ב-{account}",
+    "dismissDisk": "סגירת אזהרת עומס הדיסק"
+  },
   "actionFailed": {
     "start": "לא ניתן להפעיל את הצי",
     "stop": "לא ניתן לעצור את הצי",
@@ -32,8 +45,7 @@
     "checking": "בודק את הצי…",
     "autoResume": "החידוש האוטומטי פועל — הצי משתחרר מעצמו כשהתור ריק.",
     "startDaemon": "גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הרץ `kinhin daemon` ב-Terminal כדי להפעיל אותו.",
-    "configProblem": "שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: {reason}. הצי עדיין משתמש בתצורה הקודמת.",
-    "daemonDiffers": "הדמון ברקע מריץ את {daemon}, והיישום הוא {app}."
+    "configProblem": "שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: {reason}. הצי עדיין משתמש בתצורה הקודמת."
   },
   "deleteInstance": {
     "title": "למחוק את {id}?",
@@ -56,7 +68,12 @@
       "other": "{n} מופעים · תקרה {cap}",
       "two": "{n} מופעים · תקרה {cap}"
     },
-    "pool": "מאגר {name}"
+    "pool": "מאגר {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "קונטיינר",
+      "none": "לא מבודד"
+    }
   },
   "jobs": {
     "title": "משימות נוכחיות",

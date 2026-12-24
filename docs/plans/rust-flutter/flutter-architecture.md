@@ -25,10 +25,10 @@
 |---|---|---|
 | `schema/` | nothing | Types of the RPC methods that the daemon does not have yet. When a method lands, its types move to the generated `kinhin_schema` |
 | `rpc/` | nothing | One call over the socket. Every way it can fail is an `RpcFailure` type |
-| `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
+| `client/` | `desktop`, `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `LocalDaemon` does what no daemon can, with the CLI in the bundle. `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
-| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake and the login item. Each has a real version and a fake one for tests |
+| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake, the login item, the Mac's Shortcuts actions and the updater. Each has a real version and a fake one for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
 | `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
@@ -62,7 +62,7 @@ A subclass gives `fetch()` and performs its actions through `act()`. `WhileShown
 **Long work** goes through `JobsController`, one job per place in the app, and `JobPanel` shows it. It goes on when the page or the app closes.
 
 **Methods the daemon lacks:** `NotInDaemon` stands in for a client and fails every call with `DaemonTooOld`; the page then says "Update the daemon". The fake works, so the page can be
-built and tested.
+built and tested. A daemon may also answer without all that the pages need: then `LiveController.answersInPart` is true, and the page says the same and keeps the rest.
 
 **Polling:** every 3 s while the window is on screen and 12 s while it is hidden, and at once when it comes back. A look starts only after the one before it ended.
 
@@ -94,7 +94,9 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
-Added when their step starts, not before: an own title bar, updates.
+Added when their step starts, not before: an own title bar.
+
+The macOS runner itself links one Swift package, Sparkle, which updates the app as it does the Swift app (see Updates in section 6).
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
@@ -103,7 +105,7 @@ Inter and Roboto Mono are bundled in `assets/fonts/` with their licenses, so tex
 
 ## 6. Native code
 
-Each runner sets the minimum window of 350 × 500 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
+Each runner sets the minimum window of 350 × 500 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off, and the app needs macOS 15, as the SwiftUI app does. The app's name and bundle id are
 still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
 
 **Window.** The runner creates it hidden, and starts the engine without waiting for it to be seen. `WindowHost` tells the runner `ready` over the channel `kinhin/window`, puts the window
@@ -115,16 +117,34 @@ Checked by hand on Linux (X11, 2026-12-24): size, position and maximized state c
 one and before setup; and a Dart side that fails. Not tried: Wayland, macOS and Windows. Try on macOS that the window stays hidden until it is placed, that a maximized one comes back,
 the Dock icon in each mode, and a click on it while the window is hidden.
 
+**Polling.** A window on screen and an open menu count as watching: then the fleet's poll is quick, and it asks at once when watching begins. `Poller` notices by the clock that the machine slept,
+the same way on every system, and asks within 3 seconds of waking.
+
 **One copy.** `OnlyCopy` lets the app run once for each support directory. The first copy holds a lock on `app.lock`, and a second one asks it over `app.sock` to open its window, and ends. Where the
 lock or the socket does not work, the app starts all the same. Checked by hand on Linux (2026-12-24): a second start brings a hidden window back, and after a crash the app starts again.
 
+**The app's own log.** `AppLog` holds what the app did and what failed, and writes it to `logs/kinhin-app.log` in the support directory. The format, the size and the older files are those of `kinhin.log`, but
+the file is another one, because two programs cannot rotate the same file. `LogsController` puts its lines among the daemon's. Every line loses its credentials first: `log_redactor.dart` has the rules of
+the Swift app, and a test compares them. A controller that is given a credential also calls `AppLog.hide` with it, so do that for a new one. The Swift app also notes every
+error dialog. This one notes only failed actions of the fleet, the login item and the updates.
+
+**Failures.** `watchFailures` notes each error that nothing in Dart handled. The app goes on after one, so nothing is said at once. `FailureRecord` keeps the first one in `app-failure.txt`
+until the user quits; if the app ends in another way, the next start shows the Swift app's alert. A failure in native code leaves no reason, and so no alert.
+
+**The Swift app's preferences.** The first start on macOS takes over the launch mode, through `OldPreferencesChannel.swift` and `takeOldPreferences`. The rest has no counterpart here; see
+[user migration](user-migration.md).
+
 **Menus of macOS.** `appMenus` lists them, and `macos/Runner/AppMenu.swift` builds them from what it gets over the channel `kinhin/menu`. Flutter's `PlatformMenuBar` is not used: it has no
-rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
+rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. It always has both "Settings…" and "Setup…"; the tray has "Setup…" only until setup is
+done, as in the Swift app. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
 
 **Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
 controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate, like `native_window.dart`.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
-(2026-12-24, with a test panel), not yet on macOS and Windows.
+(2026-12-24, with a test panel), not yet on macOS and Windows. While the menu is open it can
+change what its rows say on macOS and Windows, but not which rows there are: a menu with other rows waits until it closes. On Linux every change waits, because nativeapi does not tell the
+panel of a changed row.
+The status lines are those of `FleetStatusFormatter.summary` in the Swift app; `ui/tray/tray_text.dart` has them.
 
 **Notifications.** `state/fleet_alerts.dart` finds what is new in each answer of the fleet, `ui/system/alerts_host.dart` finds the words and where a click goes, and
 `desktop/native_notifier.dart` shows them. They follow the Swift app's `FleetAlerts`. Nothing is told until setup is finished.
@@ -152,10 +172,80 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 | System | How | Check by hand |
 |---|---|---|
 | Linux | `desktop/xdg_login_item.dart` writes `~/.config/autostart/com.RabinApps.kinhin_app.desktop`. Not nativeapi: that misses an entry which the desktop's settings turned off, and gives no reason for a failure | Done 2026-12-24 with a release build: on, off, a refusal, a moved app, a path with spaces |
-| macOS 13 and later | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval. On macOS 12 the switch is disabled | Not yet |
+| macOS | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval | Not yet |
 | Windows | nativeapi writes the Run key of the registry | Not yet |
 
+**Shortcuts and Siri.** The App Intents are in `macos/Runner/Intents/`, in the Runner target, because Xcode extracts what the system knows of them from there. They only ask Dart, over the
+channel `kinhin/intents`. `state/fleet_intents.dart` decides and acts through the app's own controllers, so the window, the menus and the tray follow. `ui/words/intents_text.dart` has the sentences,
+and `ui/system/intents_host.dart` connects the two.
+
+- **Start.** The system may start the app for an intent. `IntentChannel` waits up to 20 seconds until Dart says `ready`, and then the intent fails with a sentence. Whether a window opens is up to the
+  launch mode, as in the Swift app; an intent opens none.
+- **No old answers.** Each intent asks the daemon first, so it does not matter whether a poll has happened. It asks about setup too, and says so when setup is not finished.
+- **One action at a time.** `LiveController.act` ignores a second action, so an intent looks before it acts: during a start or stop it fails with "Try again in a moment", and any other action it
+  waits for.
+- **A second copy** of the app ends before Dart says `ready`, so only the first copy ever acts. If the system starts a second one for an intent, which takes two copies with one bundle id in different
+  folders, the shortcut fails and the first copy's window opens.
+- **Old daemons:** none has `config_edit` yet, and the Swift one has no `doctor`. Auto-resume and diagnostics then say that they need a newer one. When the daemon left parts out of its
+  checks, the answer says so instead of "Everything looks good."
+- **Words.** Titles, descriptions and parameters are in `Intents/Localizable.xcstrings`, a part of the Swift app's catalog. The phrases are in English only, as there. They contain the app's name,
+  which must be `kinhin` for them to be the same.
+- **Names.** Saved shortcuts depend on them; see [11](11-packaging-release.md#interfaces-and-contracts). `test/desktop/mac_intents_test.dart` compares every declaration and translation with the Swift
+  app's.
+
+Not run on a Mac yet. `app-check.sh --build` checks there that the metadata and the languages are in the app. By hand: run each action from Shortcuts with the app closed, hidden and open; pick a VM;
+say a phrase to Siri; and open a shortcut that was made with the Swift app.
+
+**Updates.** On macOS Sparkle does the work, as in the Swift app: a check a day, its own prompt, the signature, the installation and the relaunch. `macos/Runner/UpdaterChannel.swift` holds it and speaks
+over the channel `kinhin/updates`; `UpdateController` keeps where things stand for the Updates card, the badge in the navigation and the tray.
+
+- A build without `KINHIN_SPARKLE_PUBLIC_KEY` never starts Sparkle, and the card then says that this copy does not update itself. `KINHIN_UPDATE_FEED` replaces the feed, to try an update.
+- Linux and Windows have no updater yet, so they show the same card without a button. They get one through `kinhin update`; [11](11-packaging-release.md#updates) says what it must offer.
+- Sparkle ends the app through `NSApp.terminate`, like "Quit", so `WindowHost` stores the window's place. It waits for the old process to end before it installs and relaunches, so `app.lock`
+  is free by then.
+- Nothing of the macOS side was built or run yet: the project file was only checked for consistency, on Linux. Try on a Mac: that it builds with the pinned Sparkle; a check with nothing newer, offline, and one that
+  finds a release in a local feed; the installation and the relaunch in each launch mode; and that Sparkle's windows come to the front in "Menu bar only".
+
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
+
+### The daemon on this machine
+What a daemon cannot do for itself, the CLI in the app's bundle does: install, restart, remove and reset it.
+
+| Part | Does |
+|---|---|
+| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. `FakeCli` runs nothing |
+| `desktop/daemon_service.dart` | Reads the LaunchAgent or systemd unit, and asks the system whether it runs. It changes nothing |
+| `client/local_daemon.dart` | Puts these together for the real daemon only. A demo or a test has no `LocalDaemon`, so it never runs the CLI |
+| `client/local_settings_client.dart`, `local_jobs_client.dart` | The Settings page and the reset. The rest goes to the daemon |
+| `client/command_line_link.dart` | The command `kinhin`. Only a link into another copy of the app is ever replaced |
+| `state/daemon_controller.dart` | The launch, "Start daemon", and why there is no daemon |
+
+**Launch.** Attach. If the system runs a daemon that does not answer, wait for a minute. Otherwise run `daemon install` (90 s) and wait for a minute; when nothing answers, show the last error of the daemon's log.
+A daemon that runs this app's CLI in another version is restarted, because the app was updated. One from another copy only gets a banner with "Use this app's copy".
+
+- **No daemon is replaced by a development build.** A debug build looks for no daemon to install or restart at launch. It has a CLI only when `KINHIN_APP_CLI` names one; a release build ignores that variable. The CLIs refuse to
+  install a debug build of themselves too.
+- **Setup needs the daemon first.** The wizard asks the daemon, so the app installs it also without a config. The Rust daemon then starts in setup mode, without a fleet. The Swift daemon ends without a config, and the app shows its last
+  error. The Swift app installs nothing until setup is complete, because its wizard needs no daemon.
+- **What the user did stays.** A daemon that was removed comes back with the next launch, as in the Swift app, or with "Start daemon". A reinstall waits up to two minutes for tasks and for instances that are being made, and gives up when a task
+  still runs. A pause or a stop is made again afterwards, because a new daemon starts its fleet.
+- **The version** comes from `ping`, and is compared with `kinhin --version` of the bundled CLI, which is the daemon's program. A build without a CLI compares `KINHIN_VERSION`.
+
+**The CLIs in Swift and Rust** use the same service names, files and exit codes. The app works with both. These differences matter to it:
+
+| | Swift | Rust, today |
+|---|---|---|
+| Program and `--version` | `kinhin 0.9.2` | `kinhin-rs 0.0.0`: the release must set both |
+| `reset` | Yes | No: the app removes the daemon with `daemon uninstall`, and says that it cannot reset everything |
+| Without a config | The daemon ends | Setup mode |
+| systemd unit | No `KillMode` | `KillMode=process`, so instances outlive a restart |
+| Windows | No build | `daemon install` refuses: kinhin is no service there yet |
+
+Both leave the service's file behind when `daemon install` fails, so the daemon then counts as installed, and both name `launchctl` in errors on Linux. `daemon install` replaces a daemon that runs without draining it: the app does that by RPC, and
+it would be better in the CLI.
+
+Tried on Linux with the release build of the Rust CLI (2026-12-24): the refusal without a systemd session; attaching to a daemon in setup mode; and install, restart and uninstall with a stand-in for `systemctl`. Nothing was tried with a real systemd
+session, on macOS or on Windows, or with the Swift CLI.
 
 ## 7. Tests
 
@@ -167,7 +257,16 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
+| Contract | `test/client/rust_daemon_test.dart` and `test/ui/recorded_daemon_test.dart`: the clients and the whole app on answers that the Rust daemon really gave |
 | Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`) |
+
+**Test against a real daemon.** The recordings are in `app/test/fixtures/rust_daemon/`. Make them again when the daemon's answers change, one for each config in the list of
+`test/support/recorded_daemon.dart`:
+
+1. `cargo build -p kinhin-cli`, and write a `config.yaml` into an empty folder of your own, with `autostart: false`.
+2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin-rs daemon`. The prefix keeps it away from the
+   containers of a real fleet.
+3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
 
 ## 8. Adding a page
 
@@ -177,7 +276,8 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 3. Port the Swift `*Model` and its tests: derived data and forms to `models/`, anything that follows the daemon to a `LiveController` in `state/`, created in `app.dart`.
 4. Add the strings in the area's own file, run the import, and run slang.
 5. Build the page in `pages/<area>/` from `PageLayout`, `AppCard`, `AppRow`, the fields and the choices. Sheets use `showSheet` with `AppSheet`; one that several pages open goes in
-   `sheets/`.
+   `sheets/`. What they bring: Return presses the primary button (`DefaultButton`), texts can be selected (`Selectable`; a row that opens something keeps its clicks).
+   Give a button whose label is only a verb a `semanticLabel` with its target; `test/ui/labels_test.dart` fails when two buttons of a page sound the same.
 6. Test each action and its failure through the whole app, and add the page and each of its sheets to a `testLayout`.
 
 ## 9. Not there yet
@@ -186,16 +286,27 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
-- **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
-- **Settings:** updates need a plugin. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
-- **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
+- **Settings are read-only:** the Rust daemon gives `config.yaml` as text, without the settings. So the pages about them say that they need a newer daemon, and "Edit YAML…"
+  opens the file in the user's own editor. When `config_get` has the settings and the daemon has `config_edit` and `config_replace`, `RpcConfigClient` passes them on and marks the file
+  `editable`; nothing else has to change. A text with `masked` is never sent back until the daemon puts the hidden values back itself: `ConfigFile.replaceable` is the one place for that rule.
+- **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, also for a mistake in the config or a missing token. `RpcHostClient` therefore looks at the
+  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error, because there is no code for them. The wizard needs
+  `setup_status`; until a daemon has it, the app shows its pages instead.
+- **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_validate`, `doctor`, and what it refuses), without
+  Docker and without a forge. Not the Swift daemon, and no job has run.
+- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
+- **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
+  auto-start into `config.yaml` ([user migration](user-migration.md)).
+- **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
+- **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
-- **macOS only:** no Shortcuts and Siri actions (`Intents/`).
+- **Shortcuts and Siri:** not tried on a Mac. Auto-resume waits for `config_edit`. Diagnostics works with the Rust daemon.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.
-- **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
+- **Translations:** about 750 of the 1,850 strings are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
   ("s 6.2").
 - **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.
 - **Version banner:** a release build must pass `--dart-define=KINHIN_VERSION=…`, or the app cannot tell that the daemon is outdated.

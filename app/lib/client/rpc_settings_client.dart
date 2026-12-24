@@ -4,7 +4,8 @@ import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
 import 'settings_client.dart';
 
-/// The Settings page of a daemon. It has only `telemetry_status` yet, and the app has no CLI in it yet.
+/// The Settings page of a daemon. It has only `telemetry_status` yet. What is installed on this machine is no
+/// daemon's to say: `LocalSettingsClient` does that.
 final class RpcSettingsClient implements SettingsClient {
   /// Creates a client that calls over [_channel].
   const RpcSettingsClient(this._channel);
@@ -20,6 +21,10 @@ final class RpcSettingsClient implements SettingsClient {
       throw UnreadableAnswer('telemetry_status: ${error.message}');
     }
   }
+
+  /// Nothing runs that it could stop.
+  @override
+  void cancelDaemonWork() {}
 
   /// Every other method: they all return futures.
   @override

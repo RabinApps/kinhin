@@ -124,6 +124,19 @@ void main() {
     });
   });
 
+  test('a tool that is gone does not take the place of the one just chosen', () async {
+    final containers = ContainersController(client);
+    addTearDown(containers.dispose);
+    await containers.select(RuntimeId.docker);
+    client.containerTools.remove(RuntimeId.docker);
+    final looking = containers.refresh();
+    final selecting = containers.select(RuntimeId.appleContainer);
+    await (looking, selecting).wait;
+    expect(containers.tool, RuntimeId.appleContainer);
+    await containers.select(RuntimeId.docker);
+    expect(containers.tool, RuntimeId.appleContainer, reason: 'the only one that is installed');
+  });
+
   test('the containers of another tool are not on screen while it loads', () async {
     final containers = ContainersController(client);
     addTearDown(containers.dispose);

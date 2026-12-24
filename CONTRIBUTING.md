@@ -266,12 +266,13 @@ scripts/app-check.sh --fast                          # skips the tests and the c
 scripts/app-check.sh --build                         # also builds the app for this system, as CI does
 ```
 
-- `KINHIN_DEMO` takes `running`, `idle`, `paused`, `stopped` or `unreachable`, in a debug build only. Without it the app
-  looks for the daemon on this machine.
+- `KINHIN_DEMO` takes `running`, `idle`, `paused`, `stopped`, `unreachable` or `setup`, in a debug build only. `launch` and
+  the path of a `.json` file play a script, as in the SwiftUI app. A demo that does not exist shows why and never the real
+  fleet. Without the variable the app looks for the daemon on this machine.
 - `scripts/check.sh` also runs this gate when `flutter` is installed. CI runs it on Linux, macOS and Windows
   (`.github/workflows/app.yml`).
 - **Coverage is 100% of the lines in `app/lib`.** Only generated code may be left out, with a reason, in
-  `app/coverage-exclusions.json`.
+  `app/coverage-exclusions.json`. The first line of a `const` constructor never counts, because the compiler runs it.
 - After changing a string in `app/lib/i18n/`, run `dart run tool/import_translations.dart` and `dart run slang` in `app/`,
   and commit what they write.
 - UI changes start in `design/kinhin-flutter.fig`; see [design/src/flutter/README.md](design/src/flutter/README.md).

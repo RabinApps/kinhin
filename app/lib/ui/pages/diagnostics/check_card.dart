@@ -5,6 +5,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/health_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
+import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'health_text.dart';
@@ -55,9 +56,8 @@ class _CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    // The text can be selected, so that a command in it can be copied.
     Widget line(String words, {required bool warns}) =>
-        SelectableText(words, style: text.bodySmall!.copyWith(color: warns ? colors.warn : null));
+        Text(words, style: text.bodySmall!.copyWith(color: warns ? colors.warn : null));
     return RowBox(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,17 +65,24 @@ class _CheckRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: StatusDot(check.ok ? colors.ok : colors.error),
+            child: StatusDot(switch (check.ok) {
+              true => colors.ok,
+              false => colors.error,
+              null => colors.textMuted,
+            }),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                Text(check.title, style: text.labelLarge),
-                if (check.details.isNotEmpty) line(check.details.join('\n'), warns: !check.ok),
-                if (check.warning case final warning?) line('⚠ $warning', warns: true),
-              ],
+            // It may hold a command to copy.
+            child: Selectable(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 3,
+                children: [
+                  Text(check.title, style: text.labelLarge),
+                  if (check.details.isNotEmpty) line(check.details.join('\n'), warns: check.ok == false),
+                  if (check.warning case final warning?) line('⚠ $warning', warns: true),
+                ],
+              ),
             ),
           ),
         ],

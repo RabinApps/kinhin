@@ -1,19 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
 import 'package:kinhin_app/desktop/fake_tray.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/desktop/tray.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/settings.dart';
+import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
+import 'package:kinhin_app/ui/shell/app_shell.dart';
+import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
+import '../support/recorded_daemon.dart';
 
 Finder _button(String label) => find.widgetWithText(AppButton, label);
 
@@ -44,12 +53,40 @@ void main() {
 
   bool isGrey(String text) => tray.rows.whereType<TrayAction>().firstWhere((row) => row.text == text).onChosen == null;
 
+  testWidgets('a config that does not load leaves the fleet on the one before', (tester) async {
+    final client = await open(tester);
+    client.config.problem = 'line 3';
+    tray.turnMenu(isOpen: true);
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains(allOf(contains("couldn't be applied: line 3"), contains('previous config'))));
+    tray.turnMenu(isOpen: false);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a daemon without a fleet says once why, and does not speak of an earlier config', (tester) async {
+    await openApp(
+      tester,
+      RpcKinhinClient(RecordedDaemon('broken_config')),
+      services: SystemServices(window: window, tray: tray),
+    );
+    tray.turnMenu(isOpen: true);
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains(contains('docker.max_slots must be Int')));
+    expect(tray.texts, isNot(contains(contains('previous config'))));
+    tray.turnMenu(isOpen: false);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('says what the fleet does, what runs and what the tasks do', (tester) async {
     await open(tester);
     expect((tray.menu.title, tray.menu.label), ('4', 'kinhin, 4 runners'));
     expect(tray.texts, [
       'kinhin',
-      'Running — Queue 4 · Desired 4 · Cap 6 · 8 job slots',
+      'Running — queue 4 · desired 4 · cap 6 · 8 job slots',
+      allOf(startsWith('⏱ queue age: 4'), endsWith('s old (stale — a forge poll failed or the engine is stopped)')),
+      '↳ acme/web ×2, acme/api ×1',
+      '▶ acme/api ×1, acme/web ×1',
+      'background daemon',
       'VMs',
       '  vm-a1 — busy — acme/web · build · CPU 120% · RAM 3.2/8 GB',
       '  vm-a2 — warm',
@@ -99,10 +136,10 @@ void main() {
     await open(tester);
     tray.choose('Stop Fleet');
     expect((tray.menu.title, tray.menu.label, isGrey('Stop Fleet')), ('⟳', 'kinhin, stopping', true));
+    expect(tray.texts.take(3), ['kinhin', 'Stopping…', 'VMs']);
     await tester.pumpAndSettle();
     expect((tray.menu.title, tray.menu.label), ('', 'kinhin, not running'));
-    expect(tray.texts, containsAll(['Stopped', 'Start Fleet']));
-    expect(tray.texts, isNot(contains('VMs')));
+    expect(tray.texts, containsAll([startsWith('Stopped — queue '), 'Start Fleet', 'VMs', '  (no VMs)']));
     tray.choose('Start Fleet');
     expect(tray.menu.label, 'kinhin, starting');
     await tester.pumpAndSettle();
@@ -128,9 +165,91 @@ void main() {
     await tester.tap(_button('OK'));
     await tester.pumpAndSettle();
     expect(tray.menu.label, 'kinhin, not running');
-    expect(tray.texts, containsAll(['Not responding', "  Not scheduled — the daemon isn't running"]));
+    expect(
+      tray.texts,
+      containsAll([
+        "Fleet not responding — the daemon isn't running",
+        'background daemon',
+        '  (no VMs)',
+        "  Not scheduled — the daemon isn't running",
+      ]),
+    );
     expect(tray.texts, isNot(contains('Run Task')));
-    expect(isGrey('Pause Fleet'), isTrue);
+    expect(tray.texts, isNot(contains('Pause Fleet')));
+    // Without the CLI in the app, to start then leads to the page that says how, and tells why it did not work.
+    client.settings.cli = AppCli.missing;
+    await tester.pump(const Duration(seconds: 16));
+    shellOf(tester).select(Section.tasks);
+    await choose(tester, 'Start Fleet');
+    expect((shellOf(tester).section, window.opened), (Section.fleet, 3));
+    expect(
+      find.descendant(of: find.byType(AppDialog), matching: find.text("Couldn't start the fleet")),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('starts the daemon and then the fleet, and says why there is none', (tester) async {
+    final client = await open(tester, DemoFleet.idle);
+    client
+      ..failure = const DaemonNotRunning()
+      ..settings.cliProblem = 'launchctl failed';
+    await tester.pump(const Duration(seconds: 5));
+    shellOf(tester).select(Section.tasks);
+    await choose(tester, 'Start Fleet');
+    expect((shellOf(tester).section, window.opened), (Section.fleet, 1));
+    expect(tray.texts, contains("⚠ kinhin couldn't start its background daemon: launchctl failed"));
+    expect(find.byType(AppDialog), findsNothing, reason: 'the page says it');
+    client.settings
+      ..cliProblem = null
+      ..cliTime = const Duration(seconds: 2);
+    tray.choose('Start Fleet');
+    await tester.pump(const Duration(seconds: 1));
+    expect(isGrey('Start Fleet'), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains('Stop Fleet'));
+    expect(tray.texts, isNot(contains(startsWith('⚠ '))));
+  });
+
+  testWidgets('says that the daemon is another version', (tester) async {
+    final client = await open(tester);
+    client.settings.mismatch = const DaemonMismatch(daemonVersion: '1', appVersion: '2');
+    await tester.pump(const Duration(seconds: 16));
+    expect(tray.texts, contains('⚠ The background daemon runs 1, this app is 2.'));
+  });
+
+  testWidgets('shows that the app works on the queue, and on anything else', (tester) async {
+    await open(tester);
+    final fleet = tester.element(find.byType(AppShell)).read<FleetController>();
+    final account = fleet.value!.forges!.first;
+    for (final (action, label) in [
+      (() => fleet.requeue(account), 'kinhin, updating the queue'),
+      (() => fleet.skip(account), 'kinhin, updating the queue'),
+      (fleet.pause, 'kinhin, 4 runners'),
+    ]) {
+      unawaited(action());
+      expect((tray.menu.title, tray.menu.label), ('⟳', label));
+      await tester.pumpAndSettle();
+      expect(tray.menu.title, isNot('⟳'));
+    }
+  });
+
+  testWidgets('looks at once when the menu opens, and quickly until it closes', (tester) async {
+    await open(tester);
+    final fleet = tester.element(find.byType(AppShell)).read<FleetController>()..windowShown = false;
+    var looks = 0;
+    fleet.addListener(() => looks++);
+    await tester.pump(const Duration(seconds: 11));
+    expect(looks, 0);
+    tray.turnMenu(isOpen: true);
+    expect((fleet.menuOpen, fleet.windowShown), (true, false));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(looks, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(looks, 2);
+    tray.turnMenu(isOpen: false);
+    await tester.pump(const Duration(seconds: 11));
+    expect(looks, 2);
   });
 
   testWidgets('opens the window at what was chosen', (tester) async {
@@ -173,12 +292,42 @@ void main() {
   testWidgets('an app that is not set up leads to the wizard', (tester) async {
     await open(tester, DemoFleet.setup);
     expect(find.byType(SetupWizard), findsOneWidget);
-    expect(tray.texts, contains('Needs setup'));
-    for (final text in ['Settings…', 'Start Fleet', 'Stop Fleet', 'Open Logs']) {
-      expect(tray.texts, isNot(contains(text)));
+    expect(tray.texts.take(4), ['kinhin', 'Needs setup — open the Setup tab', 'VMs', '  (no VMs)']);
+    expect(tray.texts, isNot(contains('Stop Fleet')));
+    tray.turnMenu(isOpen: true);
+    final section = shellOf(tester).section;
+    for (final (index, text) in ['Setup…', 'Settings…', 'Start Fleet'].indexed) {
+      await choose(tester, text);
+      expect((window.opened, shellOf(tester).section), (index + 1, section), reason: text);
+      expect(find.byType(SetupWizard), findsOneWidget);
     }
-    await choose(tester, 'Setup…');
+  });
+
+  testWidgets('opens the folder of the logs while the wizard is in the way', (tester) async {
+    final desktop = FakeDesktop();
+    final client = FakeKinhinClient(DemoFleet.setup);
+    await openApp(
+      tester,
+      client,
+      desktop: desktop,
+      services: SystemServices(window: window, tray: tray),
+    );
+    await tester.pumpAndSettle();
+    await choose(tester, 'Open Logs');
+    expect(desktop.opened, ['/Users/me/Library/Application Support/Kinhin/logs']);
+    expect(window.opened, 0);
+    desktop.canOpen = false;
+    await choose(tester, 'Open Logs');
     expect(window.opened, 1);
+    expect(find.text('No app opened /Users/me/Library/Application Support/Kinhin/logs'), findsOneWidget);
+    await tester.tap(_button('OK'));
+    await tester.pumpAndSettle();
+    client.failure = const DaemonTooOld();
+    await choose(tester, 'Open Logs');
+    expect(
+      find.descendant(of: find.byType(AppDialog), matching: find.text("Couldn't open the logs folder")),
+      findsOneWidget,
+    );
   });
 
   testWidgets('speaks the language of the app', (tester) async {
@@ -186,6 +335,34 @@ void main() {
     await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.de));
     await tester.pumpAndSettle();
     expect(tray.texts, contains('Flotte pausieren'));
+  });
+
+  test('a menu can become another one in place when only what its rows say differs', () {
+    TrayMenu menu(List<TrayEntry> entries) => TrayMenu(label: '', entries: entries, onOpen: () {});
+    final rows = [
+      const TraySeparator(),
+      const TrayAction('a', shortcut: 'q'),
+      const TraySubmenu('b', [TrayAction('c')]),
+    ];
+    expect([for (final row in menu(rows).rows) row is TraySeparator], [true, false, false, false]);
+    expect(
+      menu(rows).hasShapeOf(
+        menu([
+          rows[0],
+          TrayAction('x', onChosen: () {}, shortcut: 'q'),
+          const TraySubmenu('y', [TrayAction('z')]),
+        ]),
+      ),
+      isTrue,
+    );
+    for (final other in [
+      menu([...rows, const TraySeparator()]),
+      menu([rows[1], rows[0], rows[2]]),
+      menu([rows[0], const TrayAction('a'), rows[2]]),
+      menu([rows[0], rows[1], const TraySubmenu('b', [])]),
+    ]) {
+      expect(menu(rows).hasShapeOf(other), isFalse);
+    }
   });
 
   test('two menus look the same when a user cannot tell them apart', () {

@@ -1,18 +1,34 @@
+import 'app_intents.dart';
 import 'app_menu.dart';
 import 'app_window.dart';
 import 'keep_awake.dart';
 import 'login_item.dart';
 import 'notifier.dart';
+import 'old_preferences.dart';
 import 'tray.dart';
+import 'updater.dart';
 
 /// What the app uses of the system besides its window's content. A part that is null is not there, and the app does
 /// without it.
 final class SystemServices {
   /// Creates the services.
-  const SystemServices({this.window, this.menu, this.tray, this.notifier, this.keepAwake, this.loginItem});
+  const SystemServices({
+    this.window,
+    this.intents,
+    this.menu,
+    this.tray,
+    this.notifier,
+    this.keepAwake,
+    this.loginItem,
+    this.updater,
+    this.oldPreferences,
+  });
 
   /// The window.
   final AppWindow? window;
+
+  /// The actions in Shortcuts and Siri of macOS.
+  final AppIntents? intents;
 
   /// The app's menus in the menu bar of macOS.
   final AppMenu? menu;
@@ -28,4 +44,10 @@ final class SystemServices {
 
   /// Opens the app at login.
   final LoginItem? loginItem;
+
+  /// Updates the app.
+  final Updater? updater;
+
+  /// What the SwiftUI app stored (macOS only).
+  final OldPreferences? oldPreferences;
 }

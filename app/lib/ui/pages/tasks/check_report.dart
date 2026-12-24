@@ -10,6 +10,7 @@ import '../../components/code_box.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import '../../words/moment.dart';
 import 'task_text.dart';
 
 /// How a check goes, and what it found: one row per tool, the result, and the end of the output of a run that failed.
@@ -40,6 +41,7 @@ class CheckResult extends StatelessWidget {
           children: [
             for (final tool in report.tools) _tool(context, tool),
             Note(t.checkSummary(report), color: report.succeeded ? colors.ok : colors.error),
+            Note(t.tasks.check.checked(time: context.moment(report.checkedAt.toLocal()))),
             if (!report.succeeded && report.logTail.isNotEmpty) CodeBox(report.logTail.join('\n'), followEnd: true),
           ],
         ),

@@ -25,6 +25,26 @@
 - Rollback: set the engine flag back, restart the daemon; state is unchanged. After stage 4 rollback means installing the last Swift release.
 - Updates: the same signing key and feed format, so old clients can update ([11](11-packaging-release.md)).
 
+## Preferences of the Swift app
+The Swift app stores these in `UserDefaults` under `com.RabinApps.kinhin`.
+
+| Key | What becomes of it | Who does it |
+|---|---|---|
+| `kinhin.launchMode` | The first start of the Flutter app on macOS takes it over, once | Done: `takeOldPreferences` in `app/lib/state/old_preferences.dart` |
+| `kinhin.launchAtLogin` | Nothing: macOS keeps the login item for the bundle id. It stays when the Flutter app gets the id of the Swift app ([11](11-packaging-release.md)) | Nobody |
+| `kinhin.autoStartFleet`, `kinhin.autoStartMigrated` | Becomes `autostart:` in `config.yaml`; see below | Done: `moveAutostart` in `app/lib/state/autostart_migration.dart`. Not tried on a Mac |
+| `kinhin.lastUpdateCheck` | Nothing: Sparkle keeps its own time | Nobody |
+
+A daemon starts the fleet by itself unless the config says `autostart: false`. An old user who never turned auto-start on would get VMs that they did not ask for. So before the first
+`daemon install`, the app does what `migrateAutoStart` in `FleetController+Launch.swift` does:
+
+1. Stop here if `kinhin.autoStartMigrated` is set.
+2. If no daemon answers, none is installed, `kinhin.autoStartFleet` is not on and the config has no `autostart:`, write `autostart: false`.
+3. If that cannot be written, say so and do not install the daemon. If the config cannot be read, leave it, and try again at the next start.
+4. Remember that it is done.
+
+The app adds the line at the end of the file. A file that is no plain list of settings (`{…}`, or several documents) counts as one that cannot be written. Without a config nothing is written: the wizard comes first, and the user starts the fleet there.
+
 ## Communication plan
 Changelog entry per stage (`CHANGELOG.md`), a docs page `docs/upgrading.md` section per stage, and a beta-channel announcement; the telemetry doc states exactly
 what shadow-mode reporting sends.

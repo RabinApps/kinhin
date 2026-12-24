@@ -19,6 +19,19 @@
     "moveUp": "Monter",
     "moveDown": "Descendre"
   },
+  "actionNamed": {
+    "start": "Démarrer la flotte",
+    "starting": "Démarrage de la flotte",
+    "stop": "Arrêter la flotte",
+    "stopping": "Arrêt de la flotte",
+    "runNext": "Lancer {name} ensuite",
+    "clearNext": "Retirer « Lancer ensuite » de {name}",
+    "pipeline": "Afficher le pipeline de {id}",
+    "viewJob": "Voir le job {name}",
+    "requeue": "Remettre en file les jobs en attente sur {account}",
+    "skip": "Ignorer les jobs en attente sur {account}",
+    "dismissDisk": "Ignorer l’avertissement de pression sur le disque"
+  },
   "actionFailed": {
     "start": "Impossible de démarrer la flotte",
     "stop": "Impossible d’arrêter la flotte",
@@ -32,8 +45,7 @@
     "checking": "Vérification de la flotte…",
     "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide.",
     "startDaemon": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.",
-    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
-    "daemonDiffers": "Le démon en arrière-plan exécute la version {daemon}, cette app est en {app}."
+    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente."
   },
   "deleteInstance": {
     "title": "Supprimer {id} ?",
@@ -54,7 +66,12 @@
       "one": "{n} instance · cap {cap}",
       "other": "{n} instances · cap {cap}"
     },
-    "pool": "pool {name}"
+    "pool": "pool {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "Conteneur",
+      "none": "Non isolé"
+    }
   },
   "jobs": {
     "title": "Jobs en cours",

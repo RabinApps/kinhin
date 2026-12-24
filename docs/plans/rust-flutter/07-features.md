@@ -19,7 +19,7 @@ Port every remaining engine feature, in an order that unblocks cutover first.
 | `Benchmarks/`, `Workflow/` | Replace | Workflow test runs through the engine |
 | `Mobile/` | Replace; `templates/` and embedded templates kept | `scripts/mobile-templates-embed.py` replaced with a build step |
 | `Video/` | Replace; `video/` pipeline kept | |
-| Healing advisors (Ollama, Foundation Models) | Replace Ollama; Foundation Models is Apple-only: helper call or drop | Decision recorded here |
+| Healing advisors (Ollama, Foundation Models) | Replace Ollama; Foundation Models is Apple-only and stays, as a helper call ([parity](parity.md#3-work-that-no-package-had)) | Same decisions as Swift |
 
 ## Interfaces and contracts
 RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `config.yaml`; telemetry names; task run directories and logs.
@@ -66,12 +66,13 @@ Per feature behind the same engine flag; features not yet ported fall back to th
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Long tail delays cutover | Order by user impact; `Video` and `Mobile` last and cut from the first release if needed with a documented gap |
+| Long tail delays cutover | Order by user impact; `Video` and `Mobile` last. Nothing is cut: the first release has [the same features](parity.md) |
 | Telemetry drift breaks dashboards | Name-parity test is a gate |
 
 ## Definition of done
 - [ ] Every module has parity tests green on the OSes it supports.
 - [x] Decision recorded for Foundation Models healing: a call to the helper, and the rules alone until it exists.
+- [ ] Foundation Models healing works through the helper.
 - [ ] No feature remains Swift-only except those on the helper list in [09](09-macos-helper.md).
 
 **Open questions:** Whether `Video` and `Mobile` ship on Linux and Windows at G6 and G7 or stay macOS-only.

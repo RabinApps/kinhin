@@ -21,6 +21,11 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		4B1D0B012F00000000A10001 /* IntentChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B112F00000000A10001 /* IntentChannel.swift */; };
+		4B1D0B022F00000000A10001 /* FleetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B122F00000000A10001 /* FleetIntents.swift */; };
+		4B1D0B032F00000000A10001 /* VMIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B132F00000000A10001 /* VMIntents.swift */; };
+		4B1D0B042F00000000A10001 /* KinhinShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */; };
+		4B1D0B052F00000000A10001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4B1D0B152F00000000A10001 /* Localizable.xcstrings */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
@@ -29,6 +34,9 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		4B1D0A012F00000000A10001 /* LoginItemChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0A022F00000000A10001 /* LoginItemChannel.swift */; };
+		4B1D0D012F00000000A10004 /* OldPreferencesChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0D022F00000000A10004 /* OldPreferencesChannel.swift */; };
+		4B1D0C012F00000000A10003 /* UpdaterChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0C022F00000000A10003 /* UpdaterChannel.swift */; };
+		4B1D0C052F00000000A10003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 4B1D0C042F00000000A10003 /* Sparkle */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 /* End PBXBuildFile section */
 
@@ -63,6 +71,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4B1D0B112F00000000A10001 /* IntentChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentChannel.swift; sourceTree = "<group>"; };
+		4B1D0B122F00000000A10001 /* FleetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FleetIntents.swift; sourceTree = "<group>"; };
+		4B1D0B132F00000000A10001 /* VMIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMIntents.swift; sourceTree = "<group>"; };
+		4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KinhinShortcuts.swift; sourceTree = "<group>"; };
+		4B1D0B152F00000000A10001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
@@ -75,6 +88,8 @@
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
 		4B1D0A022F00000000A10001 /* LoginItemChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemChannel.swift; sourceTree = "<group>"; };
+		4B1D0D022F00000000A10004 /* OldPreferencesChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OldPreferencesChannel.swift; sourceTree = "<group>"; };
+		4B1D0C022F00000000A10003 /* UpdaterChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterChannel.swift; sourceTree = "<group>"; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
 		33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Flutter-Generated.xcconfig"; path = "ephemeral/Flutter-Generated.xcconfig"; sourceTree = "<group>"; };
@@ -99,12 +114,25 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				4B1D0C052F00000000A10003 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		4B1D0B202F00000000A10001 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				4B1D0B112F00000000A10001 /* IntentChannel.swift */,
+				4B1D0B122F00000000A10001 /* FleetIntents.swift */,
+				4B1D0B132F00000000A10001 /* VMIntents.swift */,
+				4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */,
+				4B1D0B152F00000000A10001 /* Localizable.xcstrings */,
+			);
+			path = Intents;
+			sourceTree = "<group>";
+		};
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -170,10 +198,13 @@
 		33FAB671232836740065AC1E /* Runner */ = {
 			isa = PBXGroup;
 			children = (
+				4B1D0B202F00000000A10001 /* Intents */,
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11142044C0100003C045 /* AppMenu.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				4B1D0A022F00000000A10001 /* LoginItemChannel.swift */,
+				4B1D0D022F00000000A10004 /* OldPreferencesChannel.swift */,
+				4B1D0C022F00000000A10003 /* UpdaterChannel.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -228,6 +259,7 @@
 			name = Runner;
 			packageProductDependencies = (
 				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
+				4B1D0C042F00000000A10003 /* Sparkle */,
 			);
 			productName = Runner;
 			productReference = 33CC10ED2044A3C60003C045 /* kinhin_app.app */;
@@ -271,10 +303,18 @@
 			knownRegions = (
 				en,
 				Base,
+				ar,
+				de,
+				es,
+				fr,
+				he,
+				it,
+				ja,
 			);
 			mainGroup = 33CC10E42044A3C60003C045;
 			packageReferences = (
 				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */,
+				4B1D0C032F00000000A10003 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
 			projectDirPath = "";
@@ -299,6 +339,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4B1D0B052F00000000A10001 /* Localizable.xcstrings in Resources */,
 				33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */,
 				33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */,
 			);
@@ -360,8 +401,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4B1D0B012F00000000A10001 /* IntentChannel.swift in Sources */,
+				4B1D0B022F00000000A10001 /* FleetIntents.swift in Sources */,
+				4B1D0B032F00000000A10001 /* VMIntents.swift in Sources */,
+				4B1D0B042F00000000A10001 /* KinhinShortcuts.swift in Sources */,
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				4B1D0A012F00000000A10001 /* LoginItemChannel.swift in Sources */,
+				4B1D0D012F00000000A10004 /* OldPreferencesChannel.swift in Sources */,
+				4B1D0C012F00000000A10003 /* UpdaterChannel.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				33CC11152044C0100003C045 /* AppMenu.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
@@ -479,7 +526,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -561,7 +608,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -611,7 +658,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -726,10 +773,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		4B1D0C032F00000000A10003 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FlutterGeneratedPluginSwiftPackage;
+		};
+		4B1D0C042F00000000A10003 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4B1D0C032F00000000A10003 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

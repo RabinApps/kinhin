@@ -161,6 +161,24 @@ void main() {
       expect(find.text('No unapplied changes'), findsOneWidget);
     });
 
+    testWidgets('Return applies, but not from behind a sheet or the open navigation', (tester) async {
+      await open(tester);
+      await _tap(tester, find.byTooltip('Most VMs at once: more'));
+      await _tap(tester, _button('Add Route…'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await resize(tester, const Size(400, 700));
+      await _tap(tester, find.byTooltip('Open navigation'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((await config()).maxRunners, 6);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect((await config()).maxRunners, 7);
+    });
+
     testWidgets('says why Apply was refused, or cannot be', (tester) async {
       await open(tester);
       client.config.check = (_) => 'max_runners is too high';
@@ -250,6 +268,16 @@ void main() {
   });
 
   group('routes', () {
+    testWidgets('say what is a workflow and what has nothing around it', (tester) async {
+      await open(tester);
+      expect(_inCard('Routes', find.text('(workflow)')), findsOneWidget);
+      expect(_inCard('Routes', find.text('Host · unisolated')), findsOneWidget);
+      await resize(tester, const Size(350, 3000));
+      expect(_inCard('Routes', find.text('(workflow)')), findsOneWidget);
+      expect(_inCard('Routes', find.text('Host')), findsOneWidget);
+      expect(_inCard('Routes', find.text('unisolated')), findsOneWidget);
+    });
+
     testWidgets('are added and removed', (tester) async {
       await open(tester);
       await _tap(tester, _button('Add Route…'));
@@ -424,6 +452,27 @@ void main() {
       expect(desktop.opened, ['https://brew.sh', 'https://tart.run/']);
       await _tap(tester, _inCard('Docker', _button('Install…')));
       expect(find.text('This one needs your password, so run it yourself in a terminal.'), findsOneWidget);
+      // The others are on offer too, and say what they need first.
+      await _tap(tester, find.text('OrbStack'));
+      expect(find.textContaining('kinhin installs Docker with Homebrew'), findsOneWidget);
+      expect(_button('Install'), findsNothing);
+      await _tap(tester, _button('Get Homebrew'));
+      expect(desktop.opened.last, 'https://brew.sh');
+    });
+
+    testWidgets('that fails names the command to run by hand', (tester) async {
+      client.jobs.errors[JobKind.installTool] = 'brew exited with code 1';
+      await open(tester);
+      await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
+      await _tap(tester, _button('Install'));
+      await _finishJob(tester);
+      expect(
+        find.text(
+          'It failed: brew exited with code 1\n'
+          'You can also run this in Terminal: brew install cirruslabs/cli/tart',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('is not offered where the tool cannot run', (tester) async {
@@ -515,7 +564,7 @@ void main() {
       final add = _button('Add image');
       await _type(tester, _field('New image name'), 'xcode');
       expect(find.text("An image named 'xcode' already exists."), findsOneWidget);
-      await _type(tester, _field('New image name'), 'old');
+      await _type(tester, _field('New image name'), 'old', enter: false);
       await _choose(tester, find.text('macOS 26 Tahoe (Xcode)').last, 'macOS 14 Sonoma (Xcode)');
       await _tap(tester, add);
       final added = (await config()).images!.last;

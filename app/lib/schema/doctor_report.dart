@@ -1,28 +1,30 @@
-/// What `kinhin doctor` finds on the daemon's machine, for the Health and Isolation panes. A check that this machine has
-/// no use for is null.
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+/// What `kinhin doctor` finds on the daemon's machine, for the Health and Isolation panes: the daemon's [reply], and the
+/// parts that no daemon has in its reply yet. A part that is null does not apply to this machine, unless [skips] says
+/// that nobody looked at it.
 final class DoctorReport {
   /// Creates the report.
-  const DoctorReport({
-    required this.host,
-    required this.toolchainCache,
+  const DoctorReport(
+    this.reply, {
     this.commandLineTools,
     this.tart,
     this.baseImage,
     this.appleContainer,
-    this.docker,
-    this.dockerAvailability,
     this.images,
     this.unusedImages,
-    this.capacity,
-    this.diskPressure,
     this.security,
     this.sandbox,
+    this.toolchainCache,
     this.storage = const [],
     this.registryCache,
   });
 
-  /// The machine.
-  final HostCheck host;
+  /// The daemon's answer to `doctor`. Its `ready` and `checks` say nothing about what [skips].
+  final DoctorReply reply;
+
+  /// Whether the daemon did not check [part].
+  bool skips(DoctorPart part) => reply.notChecked.contains(part.raw);
 
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;
@@ -36,23 +38,11 @@ final class DoctorReport {
   /// Apple container, when the config uses it.
   final RuntimeCheck? appleContainer;
 
-  /// Docker, when the config uses it.
-  final RuntimeCheck? docker;
-
-  /// Whether Docker could be used, when the config does not use it.
-  final DockerAvailability? dockerAvailability;
-
   /// The disk space that images take, one line in the daemon's words.
   final String? images;
 
   /// The unused images and how to remove them, one line in the daemon's words.
   final String? unusedImages;
-
-  /// How much fits on the machine; null when the config does not load.
-  final CapacityCheck? capacity;
-
-  /// Why new instances are held for lack of disk space, in the daemon's words; null when there is enough.
-  final String? diskPressure;
 
   /// The network and the walls between jobs.
   final SecurityCheck? security;
@@ -61,7 +51,7 @@ final class DoctorReport {
   final SandboxCheck? sandbox;
 
   /// The cache of toolchains.
-  final ToolchainCacheCheck toolchainCache;
+  final ToolchainCacheCheck? toolchainCache;
 
   /// The folders that the config places somewhere else.
   final List<StorageCheck> storage;
@@ -70,22 +60,53 @@ final class DoctorReport {
   final RegistryCacheCheck? registryCache;
 }
 
-/// The size of the machine.
-final class HostCheck {
-  /// Creates the check.
-  const HostCheck({required this.cores, required this.memoryGb, required this.freeDiskGb, required this.arm64});
+/// A part of the report that a daemon may name in `notChecked`. The names are those of `kinhin doctor --json`. It may
+/// also be one that this app does not know.
+extension type const DoctorPart(String raw) {
+  /// Whether the alerts can be sent.
+  static const alerts = DoctorPart('alerts');
 
-  /// Its cores.
-  final int cores;
+  /// Apple's Command Line Tools.
+  static const commandLineTools = DoctorPart('clt');
 
-  /// Its memory.
-  final int memoryGb;
+  /// Apple container.
+  static const appleContainer = DoctorPart('container');
 
-  /// Its free disk space.
-  final int freeDiskGb;
+  /// Jobs on the machine itself.
+  static const hostRuntime = DoctorPart('hostRuntime');
 
-  /// Whether the processor is an ARM one: on a Mac, Apple silicon.
-  final bool arm64;
+  /// The unused images.
+  static const unusedImages = DoctorPart('imagePrune');
+
+  /// The disk space that images take.
+  static const images = DoctorPart('imageTotalGB');
+
+  /// How kinhin is installed.
+  static const install = DoctorPart('install');
+
+  /// The sandbox engine.
+  static const sandbox = DoctorPart('sandbox');
+
+  /// The users that sandboxed tasks run as.
+  static const sandboxUsers = DoctorPart('sandboxUser');
+
+  /// The network and the walls between jobs.
+  static const security = DoctorPart('security');
+
+  /// The folders that the config places somewhere else.
+  static const storage = DoctorPart('storage');
+
+  /// Tart.
+  static const tart = DoctorPart('tart');
+
+  /// The configured `base_image`.
+  static const baseImage = DoctorPart('tartBaseImage');
+
+  /// The cache of toolchains.
+  static const toolchainCache = DoctorPart('toolchainCache');
+
+  /// Whether only a Mac can have it.
+  bool get isMacOnly => const {commandLineTools, appleContainer, tart, baseImage}.contains(this);
 }
 
 /// Whether a tool works.
@@ -143,39 +164,6 @@ final class RuntimeCheck {
 
   /// What else to know about it, such as how it was installed.
   final String? note;
-}
-
-/// Whether Docker could be used.
-final class DockerAvailability {
-  /// Creates the check.
-  const DockerAvailability({required this.installed, required this.supported, this.reason});
-
-  /// Whether it is installed.
-  final bool installed;
-
-  /// Whether it can run here.
-  final bool supported;
-
-  /// Why it cannot run here.
-  final String? reason;
-}
-
-/// How much fits on the machine.
-final class CapacityCheck {
-  /// Creates the check.
-  const CapacityCheck({required this.vms, required this.jobSlots, required this.limit, required this.fits});
-
-  /// The instances that fit.
-  final int vms;
-
-  /// The jobs that fit.
-  final int jobSlots;
-
-  /// What runs out first.
-  final String limit;
-
-  /// Whether at least one instance fits.
-  final bool fits;
 }
 
 /// The network and the walls between jobs.

@@ -55,7 +55,7 @@ final class SocketChannel implements RpcChannel {
     }
     final (response, result) = answer;
     // Before the id: the refusal of a request the daemon could not read has the id -1.
-    if (!response.ok) throw DaemonRefused(response.error ?? 'no reason given');
+    if (!response.ok) throw RpcFailure.refused(response.error ?? 'no reason given');
     if (response.id != request.id) throw const UnreadableAnswer('the answer belongs to another request');
     return result;
   }

@@ -2,6 +2,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../client/kinhin_client.dart';
 import '../rpc/rpc_failure.dart';
+import 'app_log.dart';
 import 'live_controller.dart';
 
 /// What the fleet is doing, in one word.
@@ -60,11 +61,49 @@ enum FleetAction {
 
 /// The fleet. The shell and the Fleet page read this object and act through it, so they cannot disagree.
 final class FleetController extends LiveController<FleetStatus> {
-  /// Creates the controller of the fleet behind [_client]. It looks at nothing until [startPolling] or [refresh].
-  FleetController(this._client);
+  /// Creates the controller of the fleet behind [_client]. It looks at nothing until [startPolling] or [refresh]. The [_log]
+  /// gets what the daemon does not do, and when it comes and goes.
+  FleetController(this._client, {this._log}) {
+    addListener(_noteConnection);
+  }
 
   final KinhinClient _client;
+  final AppLog? _log;
+  bool? _isAttached;
   bool _diskPressureDismissed = false;
+  bool _windowShown = true;
+  bool _menuOpen = false;
+
+  /// Whether the window is on screen. It counts as [watched] then, and also while the [menuOpen].
+  bool get windowShown => _windowShown;
+  set windowShown(bool shown) {
+    _windowShown = shown;
+    watched = _windowShown || _menuOpen;
+  }
+
+  /// Whether the menu in the menu bar or tray is open, which shows the fleet as well.
+  bool get menuOpen => _menuOpen;
+  set menuOpen(bool open) {
+    _menuOpen = open;
+    watched = _windowShown || _menuOpen;
+  }
+
+  void _noteConnection() {
+    final isAttached = failure == null;
+    if (isAttached == _isAttached || (isAttached && value == null)) return;
+    _isAttached = isAttached;
+    isAttached ? _log?.info('app', 'attached to the daemon') : _log?.warn('app', 'fleet poll failed: $failure');
+  }
+
+  @override
+  Future<void> act(Object action, Future<void> Function() perform) async {
+    try {
+      await super.act(action, perform);
+    } on RpcFailure catch (failure) {
+      _log?.error('app', '${(action as FleetAction).name} failed: $failure');
+      rethrow;
+    }
+  }
 
   /// The daemon also samples CPU and memory while someone watches.
   @override

@@ -9,6 +9,9 @@
     "settings": "設定"
   },
   "shell": {
+    "showSidebar": "サイドバーを表示",
+    "hideSidebar": "サイドバーを隠す",
+    "sidebarNeedsRoom": "ウインドウを広げるとサイドバーを表示できます",
     "notResponding": "フリートが応答しません — {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "コピー",
     "copied": "コピーしました",
     "copyNamed": "{name} をコピー",
+    "deleteNamed": "{name} を削除",
+    "working": "処理中",
     "add": "追加",
     "remove": "削除",
     "edit": "編集",
@@ -39,8 +44,15 @@
   "phases": {
     "failed": "失敗"
   },
+  "daemonStart": {
+    "stillStarting": "バックグラウンドデーモンはまだ起動中です。1 分後に kinhin を開き直してください。",
+    "failed": "kinhin はバックグラウンドデーモンを起動できませんでした: {reason}",
+    "noAnswer": "応答がありません",
+    "needsMove": "kinhin はバックグラウンドデーモンを起動できませんでした。kinhin をアプリケーションフォルダに移動してから開き直してください。"
+  },
   "jobs": {
     "succeeded": "完了しました。",
+    "byHand": "\nTerminal でも実行できます: {command}",
     "cancelled": "キャンセルしました。"
   }
 }

@@ -31,6 +31,8 @@
     "imageMissing": "{image} pas encore préparée — prend du temps, une seule fois",
     "imageBuilding": "Préparation de l’image du runner — cela prend du temps…",
     "cost": "La préparation de l’image macOS télécharge et stocke environ {gb} Go et prend environ {time}, une seule fois. Vous pouvez démarrer la flotte pendant ce temps : elle continue en arrière-plan et les jobs macOS commencent à la fin. Les runtimes Linux sont bien plus légers.",
+    "imagesHint": "Images préparées supplémentaires, par exemple sur une base Xcode ou Linux. Chacune a sa propre base et est reconstruite séparément. Une image au nom Linux retire automatiquement le label `macos` de la flotte.",
+    "servesLinux": "tart exécute des jobs Linux — son image de base se choisit sous Jobs Linux ci-dessous. Ajoutez une image macOS sous Plus d’images pour que les jobs macOS aient encore où s’exécuter.",
     "costTime": "20 à 60 minutes",
     "rebuildTitle": "Reconstruire l’image du runner ?",
     "rebuildMessage": "Cela remplace l’image existante par une nouvelle construction depuis l’image de base sélectionnée et prend du temps. Les VM en cours continuent de fonctionner ; les nouvelles utilisent l’image reconstruite.",

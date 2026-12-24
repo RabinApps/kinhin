@@ -10,9 +10,18 @@
     "paused": {
       "one": "kinhin, {n} runner, paused",
       "other": "kinhin, {n} runners, paused"
-    }
+    },
+    "updatingQueue": "kinhin, updating the queue"
   },
-  "needsSetup": "Needs setup",
+  "needsSetup": "Needs setup — open the Setup tab",
+  "status": {
+    "counters": "{state} — queue {queue} · desired {desired} · cap {cap}",
+    "autoResume": "auto-resume: releases when the queue is empty",
+    "queueAge": "queue age: {n}s old",
+    "queueAgeStale": "queue age: {n}s old (stale — a forge poll failed or the engine is stopped)",
+    "slowed": "checking every {seconds}s ({reason})",
+    "apiBudget": "forge API budget is running low; polling is slowed until it resets at {time}"
+  },
   "instances": "VMs",
   "noInstances": "  (no VMs)",
   "deleteHint": "(click a VM to delete it — confirms first)",
@@ -30,7 +39,9 @@
   "stop": "Stop Fleet",
   "pause": "Pause Fleet",
   "resume": "Resume Fleet",
-  "version": "kinhin {version}",
+  "update": "Update available — kinhin {version}…",
+  "version": "  kinhin {version}",
+  "upToDate": "  kinhin {version} (up to date)",
   "logs": "Open Logs",
   "support": "Support kinhin…",
   "quit": "Quit"

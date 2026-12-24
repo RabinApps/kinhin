@@ -16,7 +16,7 @@ Keep, as a minimal Swift process, exactly the Apple-only calls Rust cannot or sh
 | `Sandbox/`: `sandbox_check`, `csops`, sandbox user, macOS reaper, and `CKinhinSandbox` | Kept in the helper |
 | `Sandbox/`: policy, read rules, `SrtLauncher`, and the bubblewrap side that Linux uses | Moves to Rust ([rust-core.md](rust-core.md#2-crates)) |
 | LaunchAgent and SMAppService registration | Kept in the helper |
-| App Intents (`Intents/`) | Decision: keep as a tiny Swift target that calls the RPC, or drop; default keep |
+| App Intents (`Intents/`) | Kept, but not in the helper: in the Flutter app's Runner (`app/macos/Runner/Intents/`), where they ask Dart ([Flutter architecture](flutter-architecture.md#6-native-code)) |
 | Everything else in these files | Moves to Rust |
 
 ## Interfaces and contracts
@@ -28,7 +28,7 @@ JSON over stdio (XPC later if needed). Versioned. Methods (the entire allowed su
 3. Extract sandbox probes and user management. Exit: sandboxed task e2e green. Test: sandbox e2e and `CTestSandbox` tests.
 4. Extract service registration. Exit: login item or LaunchAgent installs and removes cleanly. Test: install-test script.
 5. Package, sign and notarize with the app ([11](11-packaging-release.md)). Exit: helper passes Gatekeeper inside the bundle. Test: `packaging/verify-signature.sh`.
-6. App Intents decision and, if kept, the Intents target. Exit: Shortcuts actions work against the Rust daemon. Test: manual checklist.
+6. App Intents: built in the Flutter app's Runner (2026-12-24). Exit: Shortcuts actions work against the Rust daemon. Test: Dart tests and a manual checklist.
 
 ## Test migration
 Keychain and sandbox tests in `KinhinKitTests` stay with the helper; `CTestSandbox` stays.
@@ -47,4 +47,4 @@ Helper ships first, used by the Swift engine too, so Keychain access is exercise
 - [ ] Swift and Rust engines both use the helper for Keychain.
 - [ ] Signed and notarized in the app bundle.
 
-**Open questions:** Stdio versus XPC; whether App Intents survive.
+**Open questions:** Stdio versus XPC.

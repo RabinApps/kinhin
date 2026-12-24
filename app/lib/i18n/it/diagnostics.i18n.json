@@ -37,7 +37,10 @@
     "toolchainCache": "Cache dei toolchain",
     "cached": "{size} in cache",
     "cachedEmpty": "{size} in cache — condivisa con i runner ma vuota (eseguire image prepare)",
-    "projectImages": "Immagini dei progetti"
+    "projectImages": "Immagini dei progetti",
+    "parts": {
+      "sandboxUsers": "Utenti sandbox"
+    }
   },
   "posture": {
     "softnetMissing": "necessario ma non installato — le VM non si avvieranno",
@@ -162,6 +165,11 @@
     "stop": "Arresta",
     "restart": "Riavvia",
     "delete": "Elimina…",
+    "startNamed": "Avvia container {name}",
+    "stopNamed": "Arresta container {name}",
+    "restartNamed": "Riavvia container {name}",
+    "deleteNamed": "Elimina container {name}",
+    "deleteVolumeNamed": "Elimina volume {name}",
     "stopTitle": "Arrestare il container “{name}”?",
     "stopMessage": "Sembra un runner CI di kinhin: arrestarlo annulla qualsiasi job in esecuzione.",
     "restartTitle": "Riavviare il container “{name}”?",

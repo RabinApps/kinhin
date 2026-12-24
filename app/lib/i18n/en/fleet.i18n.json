@@ -22,6 +22,21 @@
     "moveUp": "Move up",
     "moveDown": "Move down"
   },
+  "actionNamed": {
+    "start": "Start the fleet",
+    "starting": "Starting the fleet",
+    "stop": "Stop the fleet",
+    "stopping": "Stopping the fleet",
+    "pause": "Pause the fleet",
+    "resume": "Resume the fleet",
+    "runNext": "Run {name} next",
+    "clearNext": "Clear run next on {name}",
+    "pipeline": "Show pipeline of {id}",
+    "viewJob": "View job {name}",
+    "requeue": "Requeue queued jobs on {account}",
+    "skip": "Skip queued jobs on {account}",
+    "dismissDisk": "Dismiss the disk pressure warning"
+  },
   "actionFailed": {
     "start": "Couldn't start the fleet",
     "stop": "Couldn't stop the fleet",
@@ -37,11 +52,11 @@
     "checking": "Checking the fleet…",
     "stopped": "Fleet is stopped. Start it to pick up queued jobs.",
     "autoResume": "Auto-resume is on — the fleet releases itself when the queue is empty.",
+    "autoResumeEvery": "Auto-resume is on — the engine re-checks the queue every {seconds}s and resumes once it's empty.",
     "starting": "Starting the fleet… (controls disabled)",
     "stopping": "Stopping the fleet… (controls disabled)",
     "startDaemon": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.",
     "configProblem": "Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.",
-    "daemonDiffers": "The background daemon runs {daemon}, this app is {app}.",
     "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version."
   },
   "deleteInstance": {
@@ -53,6 +68,9 @@
     "jobSlots": "{n} job slots",
     "queueAge": "Queue age {age}",
     "checkingEvery": "checking every {seconds}s",
+    "slowed": "checking every {seconds}s ({reason})",
+    "budgetLow": "API budget low",
+    "rateLimit": "The forge's API budget is running low; polling is slowed until it resets at {time}.",
     "host": "Host",
     "queued": "queued: {repos}",
     "running": "running: {repos}"
@@ -73,6 +91,11 @@
     "memory": "RAM {used} GB",
     "memoryOf": "RAM {used}/{limit} GB",
     "unisolated": "{summary} · unisolated",
+    "isolation": {
+      "vm": "VM",
+      "container": "Container",
+      "none": "Unisolated"
+    },
     "hostWarning": {
       "mac": "These run unisolated on this Mac. Open Isolation for details.",
       "other": "These run unisolated on this machine. Open Isolation for details."

@@ -5,51 +5,23 @@ import 'package:provider/provider.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/settings.dart';
+import '../../../state/daemon_controller.dart';
 import '../../../state/fleet_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/jobs_controller.dart';
 import '../../../state/settings_controller.dart';
-import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/job_panel.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
 import 'app_cards.dart';
-
-/// Says that the daemon's program is gone, or that it is another version than the app and what helps.
-List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass}) {
-  final t = context.t.settings.daemon;
-  final settings = context.watch<SettingsController>();
-  final color = context.colors.warn;
-  final mismatch = settings.value?.mismatch;
-  AppButton button(String label, Future<void> Function() action) => AppButton(
-    label,
-    small: true,
-    onPressed: settings.canAct ? () => runAction(context, action, failureTitle: t.restartFailed) : null,
-  );
-  return [
-    if (settings.value?.daemonBinaryMissing ?? false) AppBanner(t.binaryMissing, widthClass: widthClass, color: color),
-    if (mismatch != null)
-      AppBanner(
-        switch (mismatch.daemonVersion) {
-          null => t.olderBuild(app: mismatch.appVersion),
-          final version => t.mismatch(daemon: version, app: mismatch.appVersion),
-        },
-        widthClass: widthClass,
-        color: color,
-        action: switch (mismatch.fix) {
-          MismatchFix.restart => button(t.restart, settings.restartDaemon),
-          MismatchFix.reinstall => button(t.useThisCopy, settings.installDaemon),
-          null => null,
-        },
-      ),
-  ];
-}
 
 /// The background daemon: whether it is there, and what can be done with it.
 class DaemonCard extends StatelessWidget {
@@ -74,35 +46,34 @@ class DaemonCard extends StatelessWidget {
     final settings = context.watch<SettingsController>();
     final running = context.select((FleetController fleet) => fleet.failure == null && fleet.value != null);
     final onMac = context.select((HostController host) => host.value?.system == HostSystem.macos);
-    final installed = settings.value?.daemonInstalled;
+    final installation = settings.value;
+    final progress = daemonProgress(context);
     AppButton button(String label, VoidCallback action) => AppButton(label, onPressed: settings.canAct ? action : null);
     return AppCard(
       widthClass: widthClass,
       title: t.title,
       subtitle: onMac ? t.subtitleMac : t.subtitle,
       children: [
-        if (installed != null) AppRow(title: t.installed, value: installed ? t.yes : t.no),
+        if (installation != null) AppRow(title: t.installed, value: installation.daemonInstalled ? t.yes : t.no),
         AppRow(title: t.running, value: running ? t.serving : t.notServing),
-        // Without an answer from the CLI in the app, nothing can be done.
-        if (installed != null)
+        // Without the CLI in the app, nothing can be done.
+        if (installation != null && installation.cli != AppCli.missing)
           CardButtons(
             buttons: [
-              if (installed) ...[
+              if (installation.daemonInstalled) ...[
                 button(t.restart, () => runAction(context, settings.restartDaemon, failureTitle: t.restartFailed)),
                 button(t.uninstall, () => _uninstall(context)),
-              ] else
+              ] else if (installation.cli == AppCli.ready)
                 button(t.install, () => runAction(context, settings.installDaemon, failureTitle: t.installFailed)),
+              if (progress != null)
+                AppButton(context.t.common.cancel, onPressed: context.read<DaemonController>().cancel),
             ],
           ),
-        if (switch (settings.pending) {
-              InstallationAction.installDaemon => t.installing,
-              InstallationAction.uninstallDaemon => t.uninstalling,
-              InstallationAction.restartDaemon => t.restarting,
-              _ => null,
-            }
-            case final progress?)
-          Semantics(liveRegion: true, child: Note(progress)),
-        if (installed ?? false) Note(t.uninstallHint),
+        if (progress != null) Semantics(liveRegion: true, child: Note(progress)),
+        if (installation?.cli == AppCli.missing) Note(context.t.fleet.notes.startDaemon.withoutTicks),
+        if (installation case Installation(cli: AppCli.needsMove, daemonInstalled: false))
+          Note(context.t.daemonStart.needsMove, color: context.colors.warn),
+        if (installation case Installation(cli: != AppCli.missing, daemonInstalled: true)) Note(t.uninstallHint),
       ],
     );
   }

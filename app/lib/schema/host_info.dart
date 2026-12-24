@@ -1,52 +1,12 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-/// The system a daemon runs on.
-enum HostSystem {
-  /// macOS.
-  macos,
+/// The machine the daemon runs on: its answer to `host_info`. The app asks this and never decides from its own system
+/// what a host can do.
+///
+/// `setupComplete` is false until the setup wizard was finished, and `runtimes` are those that can work there: the cards
+/// of others are left out.
+typedef HostInfo = HostInfoReply;
 
-  /// Linux.
-  linux,
-
-  /// Windows.
-  windows,
-}
-
-/// The machine the daemon runs on. The app asks this and never decides from its own system what a host can do.
-final class HostInfo {
-  /// Creates the answer.
-  const HostInfo({
-    required this.system,
-    required this.name,
-    required this.chip,
-    required this.cpus,
-    required this.memoryGb,
-    required this.runtimes,
-    required this.setupComplete,
-    required this.daemonVersion,
-  });
-
-  /// Its system.
-  final HostSystem system;
-
-  /// Its name on the network.
-  final String name;
-
-  /// Its processor.
-  final String chip;
-
-  /// Its cores.
-  final int cpus;
-
-  /// Its memory.
-  final int memoryGb;
-
-  /// The runtimes that can work here. The cards of others are left out.
-  final List<RuntimeId> runtimes;
-
-  /// False until the setup wizard was finished.
-  final bool setupComplete;
-
-  /// The daemon's version.
-  final String daemonVersion;
-}
+/// The system a daemon runs on. It may be one that this app does not know, which then counts as neither a Mac nor
+/// Windows.
+typedef HostSystem = HostInfoReplySystem;

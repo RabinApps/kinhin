@@ -16,13 +16,26 @@ final class NativeTray implements Tray {
   native.Menu? _menu;
   List<native.MenuItem> _items = [];
 
+  /// What the menu shows; the items are the rows without the lines, in the same order.
+  TrayMenu? _shown;
+
   TrayMenu? _waiting;
   bool _isOpen = false;
   void Function()? _onOpen;
+  void Function({required bool isOpen})? _onMenu;
+
+  @override
+  void listen(void Function({required bool isOpen}) onMenu) => _onMenu = onMenu;
 
   @override
   void show(TrayMenu menu) {
-    // A menu that changes under the pointer closes, or picks the wrong row.
+    // On Linux the library does not tell the panel that a row changed: the panel would show the old words, and a click
+    // would do what the new ones say.
+    if (_shown case final shown? when !Platform.isLinux && menu.hasShapeOf(shown)) {
+      _change(menu);
+      return;
+    }
+    // A menu that is replaced under the pointer closes, or picks the wrong row.
     if (_isOpen) {
       _waiting = menu;
       return;
@@ -33,9 +46,13 @@ final class NativeTray implements Tray {
     final items = <native.MenuItem>[];
     final content = _build(menu.entries, items);
     content.addListener((event) {
-      if (event is native.MenuOpenedEvent) _isOpen = true;
+      if (event is native.MenuOpenedEvent) {
+        _isOpen = true;
+        _onMenu?.call(isOpen: true);
+      }
       if (event is native.MenuClosedEvent) {
         _isOpen = false;
+        _onMenu?.call(isOpen: false);
         final waiting = _waiting;
         _waiting = null;
         // After the click that closed it has been handled.
@@ -43,14 +60,41 @@ final class NativeTray implements Tray {
       }
     });
     icon.setContextMenu(content);
-    if (Platform.isMacOS) icon.setTitle(menu.title);
-    icon.setTooltip(menu.label);
+    _name(icon, menu);
     _menu?.dispose();
     for (final item in _items) {
       item.dispose();
     }
     _menu = content;
     _items = items;
+    _shown = menu;
+  }
+
+  /// Says in the rows that are there what [menu] says, also while the menu is open.
+  void _change(TrayMenu menu) {
+    _waiting = null;
+    _onOpen = menu.onOpen;
+    _shown = menu;
+    _name(_icon!, menu);
+    for (final (index, row) in _said(menu).indexed) {
+      final item = _items[index];
+      switch (row) {
+        case TrayAction(:final text, :final onChosen):
+          item
+            ..label = text
+            ..isEnabled = onChosen != null;
+        case TraySubmenu(:final text):
+          item.label = text;
+        case TraySeparator():
+      }
+    }
+  }
+
+  static List<TrayEntry> _said(TrayMenu menu) => menu.rows.where((row) => row is! TraySeparator).toList();
+
+  void _name(native.TrayIcon icon, TrayMenu menu) {
+    if (Platform.isMacOS) icon.setTitle(menu.title);
+    icon.setTooltip(menu.label);
   }
 
   native.TrayIcon? _create() {
@@ -77,21 +121,25 @@ final class NativeTray implements Tray {
         case TraySeparator():
           menu.addSeparator();
         case TrayAction(:final text, :final onChosen, :final shortcut):
+          final place = items.length;
           final item = native.MenuItem.createWithLabelAndType(text, native.MenuItemType.normal)!;
           item.isEnabled = onChosen != null;
           if (Platform.isMacOS && shortcut != null) {
             item.accelerator = native.KeyboardAccelerator(modifiers: native.ModifierKey.meta, key: shortcut);
           }
           item.addListener((event) {
-            if (event is native.MenuItemClickedEvent) onChosen?.call();
+            if (event is! native.MenuItemClickedEvent) return;
+            // Not the row it was made for: what it does may have changed since.
+            if (_said(_shown!)[place] case TrayAction(:final onChosen)) onChosen?.call();
           });
           menu.addItem(item);
           items.add(item);
         case TraySubmenu(:final text, :final entries):
           final item = native.MenuItem.createWithLabelAndType(text, native.MenuItemType.submenu)!;
+          // Before its own rows, as in TrayMenu.rows.
+          items.add(item);
           item.submenu = _build(entries, items);
           menu.addItem(item);
-          items.add(item);
       }
     }
     return menu;
@@ -101,6 +149,7 @@ final class NativeTray implements Tray {
   void remove() {
     _icon?.dispose();
     _icon = null;
+    _shown = null;
     _waiting = null;
     _isOpen = false;
   }

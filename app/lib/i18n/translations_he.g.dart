@@ -53,6 +53,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$he phases = _Translations$phases$he._(_root);
   @override
+  late final _Translations$daemonStart$he daemonStart = _Translations$daemonStart$he._(_root);
+  @override
   late final _Translations$jobs$he jobs = _Translations$jobs$he._(_root);
   @override
   late final _Translations$accounts$he accounts = _Translations$accounts$he._(_root);
@@ -60,6 +62,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$diagnostics$he diagnostics = _Translations$diagnostics$he._(_root);
   @override
   late final _Translations$fleet$he fleet = _Translations$fleet$he._(_root);
+  @override
+  late final _Translations$intents$he intents = _Translations$intents$he._(_root);
   @override
   late final _Translations$isolation$he isolation = _Translations$isolation$he._(_root);
   @override
@@ -115,6 +119,12 @@ class _Translations$shell$he extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'הצגת סרגל הצד';
+  @override
+  String get hideSidebar => 'הסתרת סרגל הצד';
+  @override
+  String get sidebarNeedsRoom => 'הרחיבו את החלון כדי להציג את סרגל הצד';
+  @override
   String notResponding({required Object reason}) => 'הצי לא מגיב — ${reason}';
 }
 
@@ -145,6 +155,10 @@ class _Translations$common$he extends Translations$common$en {
   String get copied => 'הועתק';
   @override
   String copyNamed({required Object name}) => 'העתקת ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'מחיקת ${name}';
+  @override
+  String get working => 'בעבודה';
   @override
   String get add => 'הוספה';
   @override
@@ -189,6 +203,23 @@ class _Translations$phases$he extends Translations$phases$en {
   String get failed => 'נכשל';
 }
 
+// Path: daemonStart
+class _Translations$daemonStart$he extends Translations$daemonStart$en {
+  _Translations$daemonStart$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'ה-daemon ברקע עדיין מתחיל. פתחו את kinhin שוב בעוד דקה.';
+  @override
+  String failed({required Object reason}) => 'kinhin לא הצליח להפעיל את ה-daemon ברקע: ${reason}';
+  @override
+  String get noAnswer => 'הוא לא מגיב';
+  @override
+  String get needsMove => 'kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש.';
+}
+
 // Path: jobs
 class _Translations$jobs$he extends Translations$jobs$en {
   _Translations$jobs$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -198,6 +229,8 @@ class _Translations$jobs$he extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'בוצע.';
+  @override
+  String byHand({required Object command}) => '\nאפשר גם להריץ זאת בטרמינל: ${command}';
   @override
   String get cancelled => 'בוטל.';
 }
@@ -274,6 +307,8 @@ class _Translations$fleet$he extends Translations$fleet$en {
   @override
   late final _Translations$fleet$actions$he actions = _Translations$fleet$actions$he._(_root);
   @override
+  late final _Translations$fleet$actionNamed$he actionNamed = _Translations$fleet$actionNamed$he._(_root);
+  @override
   late final _Translations$fleet$actionFailed$he actionFailed = _Translations$fleet$actionFailed$he._(_root);
   @override
   late final _Translations$fleet$notes$he notes = _Translations$fleet$notes$he._(_root);
@@ -291,6 +326,33 @@ class _Translations$fleet$he extends Translations$fleet$en {
   String get daemonBadge => 'daemon ברקע';
   @override
   late final _Translations$fleet$eta$he eta = _Translations$fleet$eta$he._(_root);
+}
+
+// Path: intents
+class _Translations$intents$he extends Translations$intents$en {
+  _Translations$intents$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$he status = _Translations$intents$status$he._(_root);
+  @override
+  late final _Translations$intents$pause$he pause = _Translations$intents$pause$he._(_root);
+  @override
+  late final _Translations$intents$resume$he resume = _Translations$intents$resume$he._(_root);
+  @override
+  late final _Translations$intents$start$he start = _Translations$intents$start$he._(_root);
+  @override
+  late final _Translations$intents$stop$he stop = _Translations$intents$stop$he._(_root);
+  @override
+  late final _Translations$intents$vm$he vm = _Translations$intents$vm$he._(_root);
+  @override
+  late final _Translations$intents$diagnosis$he diagnosis = _Translations$intents$diagnosis$he._(_root);
+  @override
+  late final _Translations$intents$autoResume$he autoResume = _Translations$intents$autoResume$he._(_root);
+  @override
+  late final _Translations$intents$doctor$he doctor = _Translations$intents$doctor$he._(_root);
 }
 
 // Path: isolation
@@ -461,6 +523,8 @@ class _Translations$settings$he extends Translations$settings$en {
   @override
   late final _Translations$settings$launch$he launch = _Translations$settings$launch$he._(_root);
   @override
+  late final _Translations$settings$updates$he updates = _Translations$settings$updates$he._(_root);
+  @override
   late final _Translations$settings$commandLine$he commandLine = _Translations$settings$commandLine$he._(_root);
   @override
   late final _Translations$settings$files$he files = _Translations$settings$files$he._(_root);
@@ -531,6 +595,8 @@ class _Translations$system$he extends Translations$system$en {
   String get fixedProblem => 'kinhin תיקן בעיה';
   @override
   String get servingJobs => 'kinhin משרת משימות CI';
+  @override
+  late final _Translations$system$failure$he failure = _Translations$system$failure$he._(_root);
 }
 
 // Path: tasks
@@ -571,6 +637,8 @@ class _Translations$tasks$he extends Translations$tasks$en {
   String get back => '‹ כל המשימות';
   @override
   String get runNow => 'הרצה עכשיו';
+  @override
+  String runNamed({required Object name}) => 'הרצת ${name} עכשיו';
   @override
   String get edit => 'עריכה…';
   @override
@@ -683,7 +751,11 @@ class _Translations$tray$he extends Translations$tray$en {
   @override
   String get resume => 'חידוש הצי';
   @override
+  String update({required Object version}) => 'קיים עדכון — kinhin ${version}…';
+  @override
   String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String upToDate({required Object version}) => '  kinhin ${version} (מעודכן)';
   @override
   String get logs => 'פתיחת יומנים';
   @override
@@ -983,6 +1055,8 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String cachedEmpty({required Object size}) => '${size} במטמון — משותף עם runners אך ריק (הריצו image prepare)';
   @override
   String get projectImages => 'אימג\'י פרויקטים';
+  @override
+  late final _Translations$diagnostics$checks$parts$he parts = _Translations$diagnostics$checks$parts$he._(_root);
 }
 
 // Path: diagnostics.posture
@@ -1279,6 +1353,16 @@ class _Translations$diagnostics$containers$he extends Translations$diagnostics$c
   @override
   String get delete => 'מחיקה…';
   @override
+  String startNamed({required Object name}) => 'הפעלת הקונטיינר ${name}';
+  @override
+  String stopNamed({required Object name}) => 'עצירת הקונטיינר ${name}';
+  @override
+  String restartNamed({required Object name}) => 'הפעלה מחדש של הקונטיינר ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'מחיקת הקונטיינר ${name}';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'מחיקת הנפח ${name}';
+  @override
   String stopTitle({required Object name}) => 'לעצור את הקונטיינר “${name}”?';
   @override
   String get stopMessage => 'נראה שזה runner של kinhin CI — עצירתו תבטל כל משימה שהוא מריץ.';
@@ -1372,6 +1456,37 @@ class _Translations$fleet$actions$he extends Translations$fleet$actions$en {
   String get moveDown => 'הורדה';
 }
 
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$he extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'הפעלת הצי';
+  @override
+  String get starting => 'מפעיל את הצי';
+  @override
+  String get stop => 'עצירת הצי';
+  @override
+  String get stopping => 'עוצר את הצי';
+  @override
+  String runNext({required Object name}) => 'הרץ את ${name} הבא';
+  @override
+  String clearNext({required Object name}) => 'ביטול ״הרץ הבא״ עבור ${name}';
+  @override
+  String pipeline({required Object id}) => 'הצגת ה-pipeline של ${id}';
+  @override
+  String viewJob({required Object name}) => 'הצג משימה ${name}';
+  @override
+  String requeue({required Object account}) => 'החזרת המשימות שבתור ב-${account} לתור';
+  @override
+  String skip({required Object account}) => 'דילוג על המשימות שבתור ב-${account}';
+  @override
+  String get dismissDisk => 'סגירת אזהרת עומס הדיסק';
+}
+
 // Path: fleet.actionFailed
 class _Translations$fleet$actionFailed$he extends Translations$fleet$actionFailed$en {
   _Translations$fleet$actionFailed$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -1412,9 +1527,6 @@ class _Translations$fleet$notes$he extends Translations$fleet$notes$en {
   @override
   String configProblem({required Object reason}) =>
       'שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: ${reason}. הצי עדיין משתמש בתצורה הקודמת.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'הדמון ברקע מריץ את ${daemon}, והיישום הוא ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -1469,6 +1581,8 @@ class _Translations$fleet$lane$he extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'מאגר ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$he isolation = _Translations$fleet$lane$isolation$he._(_root);
 }
 
 // Path: fleet.jobs
@@ -1521,6 +1635,181 @@ class _Translations$fleet$eta$he extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'כבוי';
+}
+
+// Path: intents.status
+class _Translations$intents$status$he extends Translations$intents$status$en {
+  _Translations$intents$status$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'הצי נעצר.';
+  @override
+  String get paused => 'הצי מושהה.';
+  @override
+  String get running => 'הצי פועל.';
+  @override
+  String get autoResume => 'החידוש האוטומטי פועל — הצי ישוחרר כשהתור יתרוקן.';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} מתוך ${capacity} VM פעילים.';
+  @override
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many: '${n} משימות בתור.',
+    one: '${n} משימה בתור.',
+    other: '${n} משימות בתור.',
+    two: '${n} משימות בתור.',
+  );
+  @override
+  String lastError({required Object error}) => 'שגיאה אחרונה: ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$he extends Translations$intents$pause$en {
+  _Translations$intents$pause$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'הצי לא פועל, ולכן אין מה להשהות.';
+  @override
+  String get already => 'הצי כבר מושהה.';
+  @override
+  String get done => 'הצי מושהה. משימות רצות יסתיימו, אך VM חדשים לא יופעלו.';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$he extends Translations$intents$resume$en {
+  _Translations$intents$resume$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'הצי לא פועל, ולכן אין מה לחדש.';
+  @override
+  String get already => 'הצי לא מושהה.';
+  @override
+  String get done => 'הצי חודש.';
+}
+
+// Path: intents.start
+class _Translations$intents$start$he extends Translations$intents$start$en {
+  _Translations$intents$start$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'הצי כבר פועל.';
+  @override
+  String get done => 'הצי הופעל. משימות בתור יכולות להתחיל.';
+  @override
+  String get uncertain => 'ההפעלה מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$he extends Translations$intents$stop$en {
+  _Translations$intents$stop$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'הצי כבר נעצר.';
+  @override
+  String get done => 'הצי נעצר. VM חדשים לא יופעלו.';
+  @override
+  String get uncertain => 'העצירה מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$he extends Translations$intents$vm$en {
+  _Translations$intents$vm$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'לא נבחר VM.';
+  @override
+  String unknown({required Object id}) => 'אין VM בשם ${id} בצי.';
+  @override
+  String deleted({required Object id}) => 'ה-VM‏ ${id} נמחק.';
+  @override
+  String deletedAutoResume({required Object id}) =>
+      'ה-VM‏ ${id} נמחק. הצי מושהה; החידוש האוטומטי ישחרר אותו כשהתור יתרוקן.';
+  @override
+  String deletedPaused({required Object id}) => 'ה-VM‏ ${id} נמחק. הצי מושהה, ולכן הוא לא ייווצר מחדש עד שתחדשו.';
+  @override
+  String deleting({required Object id}) => 'המחיקה של ${id} מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$he extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'ה-VM‏ ${id} עדיין משוכפל.';
+  @override
+  String booting({required Object id}) => 'ה-VM‏ ${id} מאותחל.';
+  @override
+  String registering({required Object id}) => 'ה-VM‏ ${id} נרשם.';
+  @override
+  String warm({required Object id}) => 'ה-VM‏ ${id} חם וממתין להיות מוקצה למשימה.';
+  @override
+  String ready({required Object id}) => 'ה-VM‏ ${id} מוכן וממתין למשימה.';
+  @override
+  String busy({required Object id}) => 'ה-VM‏ ${id} מריץ משימה.';
+  @override
+  String deleting({required Object id}) => 'ה-VM‏ ${id} נמחק.';
+  @override
+  String failed({required Object id}) => 'ה-VM‏ ${id} נכשל.';
+  @override
+  String job({required Object job}) => 'הוא עובד על המשימה ${job}.';
+  @override
+  String lastJob({required Object job}) => 'המשימה האחרונה שלו הייתה ${job}.';
+  @override
+  String lastError({required Object error}) => 'שגיאה אחרונה: ${error}.';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$he extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => 'החידוש האוטומטי כבר פועל.';
+  @override
+  String get alreadyOff => 'החידוש האוטומטי כבר כבוי.';
+  @override
+  String get on => 'החידוש האוטומטי פועל. צי מושהה משתחרר מעצמו כשהתור ריק.';
+  @override
+  String get off => 'החידוש האוטומטי כבוי. השהיה נמשכת עד שתחדשו את הצי.';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$he extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => 'הכול נראה תקין.';
+  @override
+  String get notReady => 'kinhin לא מוכן לגמרי. פתחו את האבחון לפרטים.';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (ועוד ${more})';
 }
 
 // Path: isolation.banner
@@ -1742,6 +2031,10 @@ class _Translations$isolation$users$he extends Translations$isolation$users$en {
   @override
   String get idle => 'פנוי';
   @override
+  String get ready => 'משתמשי ארגז החול מותקנים.';
+  @override
+  String get checking => 'בודק את משתמשי ארגז החול…';
+  @override
   String get missingBanner => 'משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות.';
   @override
   String get brokenBanner => 'משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו.';
@@ -1933,6 +2226,10 @@ class _Translations$runtimesPage$split$he extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'חלוקה בין סביבות';
+  @override
+  String lockHint({required Object name}) => 'נעילת החלק של ${name} כך שהמחוונים האחרים לא ישנו אותו';
+  @override
+  String unlockHint({required Object name}) => 'שחרור הנעילה של ${name}';
   @override
   String lockShare({required Object name}) => 'נעילת החלק של ${name}';
   @override
@@ -2331,6 +2628,37 @@ class _Translations$settings$launch$he extends Translations$settings$launch$en {
   );
 }
 
+// Path: settings.updates
+class _Translations$settings$updates$he extends Translations$settings$updates$en {
+  _Translations$settings$updates$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'עדכונים';
+  @override
+  String version({required Object current}) => 'kinhin ${current}';
+  @override
+  String lastChecked({required Object current, required Object when}) => 'kinhin ${current} — נבדק לאחרונה ${when}';
+  @override
+  String checking({required Object current}) => 'kinhin ${current} — בודק…';
+  @override
+  String upToDate({required Object current}) => 'kinhin ${current} מעודכן';
+  @override
+  String upToDateSince({required Object current, required Object when}) =>
+      'kinhin ${current} מעודכן — נבדק לאחרונה ${when}';
+  @override
+  String available({required Object version, required Object current}) =>
+      'קיים עדכון — kinhin ${version} (יש לכם ${current}).';
+  @override
+  String failed({required Object reason}) => 'בדיקת העדכונים נכשלה: ${reason}';
+  @override
+  String get check => 'בדיקת עדכונים…';
+  @override
+  String get install => 'התקנת עדכון…';
+}
+
 // Path: settings.commandLine
 class _Translations$settings$commandLine$he extends Translations$settings$commandLine$en {
   _Translations$settings$commandLine$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -2667,6 +2995,12 @@ class _Translations$setup$mac$he extends Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
   @override
+  String get imagesHint =>
+      'אימג\'ים מוכנים נוספים, כמו אחד על בסיס Xcode או בסיס Linux. לכל אחד בסיס משלו והוא נבנה מחדש בנפרד. אימג\' בשם Linux מסיר אוטומטית את התווית `macos` של הצי.';
+  @override
+  String get servesLinux =>
+      'tart משרת משימות Linux — אימג\' הבסיס שלו נבחר תחת משימות Linux למטה. הוסיפו אימג\' macOS תחת אימג\'ים נוספים כדי שלמשימות macOS עדיין יהיה מקום לרוץ.';
+  @override
   String get costTime => '20 עד 60 דקות';
   @override
   String get rebuildTitle => 'לבנות מחדש את אימג\' ה-runner?';
@@ -2850,6 +3184,20 @@ class _Translations$setup$tune$he extends Translations$setup$tune$en {
       'מאגרים ללא אף אחד מהם מקבלים את אימג\' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.';
   @override
   String get docs => 'קראו את התיעוד: toolchains לכל פרויקט';
+}
+
+// Path: system.failure
+class _Translations$system$failure$he extends Translations$system$failure$en {
+  _Translations$system$failure$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'kinhin נתקל בבעיה';
+  @override
+  String message({required Object reason}) =>
+      'kinhin קרס באופן בלתי צפוי:\n\n${reason}\n\nיומנים: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty
@@ -3093,6 +3441,8 @@ class _Translations$tasks$check$he extends Translations$tasks$check$en {
   String get button => 'בדיקה';
   @override
   String get running => 'בודק על ה-runner…';
+  @override
+  String checked({required Object time}) => 'נבדק ${time}';
   @override
   String get never =>
       'טרם נבדק. בדיקה מפעילה פעם אחת את ה-VM, הקונטיינר או ארגז החול של המשימה ומריצה את הפקודה כפי שנכתבה.';
@@ -3589,6 +3939,8 @@ class _Translations$tray$label$he extends Translations$tray$label$en {
     other: 'kinhin, ${n} runners, מושהה',
     two: 'kinhin, ${n} runners, מושהה',
   );
+  @override
+  String get updatingQueue => 'kinhin, מעדכן את התור';
 }
 
 // Path: accounts.status.stored
@@ -3635,6 +3987,32 @@ class _Translations$accounts$card$hint$he extends Translations$accounts$card$hin
   @override
   String get mac =>
       'השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$he extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'משתמשי ארגז החול';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$he extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'קונטיינר';
+  @override
+  String get none => 'לא מבודד';
 }
 
 // Path: isolation.levels.vm

@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -55,10 +55,16 @@ for (const theme of ["light", "dark"]) {
   const call = (w, h, [name, fn, o = ""]) => (name === "Tasks" && w >= 1240 ? `tasksSplit(${w}, ${h})` : `at(${w}, ${h}, () => ${fn}${o})`);
   for (const b of big) { if (b[0] !== "Fleet") add(`Compact 650 / ${b[0]}`, call(650, 700, b), 650, 2400, 24); add(`Wide 1440 / ${b[0]}`, call(1440, 900, b), 1440, 2000, 25); if (/Fleet|Tasks|Runtimes|Settings/.test(b[0])) add(`Wide 1920 / ${b[0]}`, call(1920, 1080, b), 1920, 1600, 26); }
   for (const os of ["macOS", "Windows", "Linux"]) add(`Shell / ${os}`, `fleet("${os}", 1000, 520, "paused")`, 1000, 520, 8);
-  for (const os of ["macOS", "Windows", "Linux"]) [0, 1, 2, 3, 4].forEach((st) => add(`Menu / ${os} / ${["Running", "Needs setup", "Paused", "Tasks", "Update"][st]}`, `menu("${os}", ${st})`, 340, 380, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
+  for (const os of ["macOS", "Windows", "Linux"]) ["Running", "Needs setup", "Paused", "Tasks", "Update", "Stopped", "Not responding"].forEach((name, st) => add(`Menu / ${os} / ${name}`, `menu("${os}", ${st})`, 340, 640, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
+  // What a state adds to a page: an action under way, find in the log, setup once the tools are there.
+  add("Fleet / Pausing", 'fleet("macOS", 1000, 520, "pausing")', 1000, 520, 31); add("Diagnostics / Logs find", 'diagnostics("macOS", "find")', 1000, 640, 31); add("Setup wizard / Step 2 images", "setupImages(720)", 720, 1700, 31); add("Narrow 350 / Setup step 2 images", "setupImages(350)", 350, 2300, 31); add("Narrow 350 / Diagnostics Logs find", 'nDiagnostics("find")', 350, 900, 31);
   // Settings > Launch: every state at the three window widths, the login alert; notifications and the Mac app menu.
   for (const [w, fw, h] of [[1000, 1584, 1574], [650, 1188, 1795], [350, 1464, 1134]]) add(`Settings launch / States ${w}`, `launchStates(${w})`, fw, h, 27);
   add("Settings launch / Login alerts", "loginAlerts()", 1328, 526, 28); add("Alert / Launch at login", "loginAlertWin()", 1000, 520, 28); add("Narrow 350 / min window launch alert", "nLoginAlert()", 350, 500, 28);
+  // Settings > Updates in every state, and the navigation while a release waits.
+  add("Settings updates / States 1000", "updatesStates(1000)", 1584, 1009, 30); add("Settings updates / States 350", "updatesStates(350)", 1106, 788, 30); add("Settings updates / Navigation", "updatesSidebar()", 920, 368, 30);
+  // The app without a daemon: the banner of every page, and Settings > Daemon mode, at the three window widths.
+  for (const [w, fw, h1, h2] of [[1000, 1584, 859, 1316], [650, 1188, 921, 1347], [350, 1464, 714, 977]]) { add(`Connection banners / States ${w}`, `connectionStates(${w})`, fw, h1, 32); add(`Settings daemon / States ${w}`, `daemonStates(${w})`, fw, h2, 33); }
   add("Notifications", "notifications()", 896, 560, 29); add("Menu / macOS / App menu", "appMenu()", 696, 420, 29);
 }
 const filter = process.argv.slice(2);

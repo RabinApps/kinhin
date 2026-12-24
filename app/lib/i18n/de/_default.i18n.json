@@ -9,6 +9,9 @@
     "settings": "Einstellungen"
   },
   "shell": {
+    "showSidebar": "Seitenleiste einblenden",
+    "hideSidebar": "Seitenleiste ausblenden",
+    "sidebarNeedsRoom": "Fenster verbreitern, um die Seitenleiste anzuzeigen",
     "notResponding": "Flotte antwortet nicht – {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "copyNamed": "{name} kopieren",
+    "deleteNamed": "{name} löschen",
+    "working": "In Arbeit",
     "add": "Hinzufügen",
     "remove": "Entfernen",
     "edit": "Bearbeiten",
@@ -39,8 +44,15 @@
   "phases": {
     "failed": "fehlgeschlagen"
   },
+  "daemonStart": {
+    "stillStarting": "Der Hintergrund-Daemon startet noch. Öffne kinhin in einer Minute erneut.",
+    "failed": "kinhin konnte den Hintergrund-Daemon nicht starten: {reason}",
+    "noAnswer": "er antwortet nicht",
+    "needsMove": "kinhin konnte den Hintergrund-Daemon nicht starten: Verschiebe kinhin in den Ordner „Programme“ und öffne es erneut."
+  },
   "jobs": {
     "succeeded": "Fertig.",
+    "byHand": "\nDu kannst dies auch im Terminal ausführen: {command}",
     "cancelled": "Abgebrochen."
   }
 }

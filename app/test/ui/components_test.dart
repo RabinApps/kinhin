@@ -3,12 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_connection.dart';
 import 'package:kinhin_app/client/fake/fake_host_client.dart';
 import 'package:kinhin_app/client/fake/fake_jobs_client.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/desktop.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
+import 'package:kinhin_app/state/app_preferences.dart';
+import 'package:kinhin_app/state/daemon_controller.dart';
+import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
+import 'package:kinhin_app/state/settings_controller.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
@@ -354,11 +360,27 @@ void main() {
     addTearDown(host.dispose);
     await showWidget(
       tester,
-      WhileShown(
-        controllers: [host],
-        child: ListenableBuilder(
-          listenable: host,
-          builder: (context, _) => Column(children: connectionBanners(context, [host], widthClass: WidthClass.regular)),
+      MultiProvider(
+        providers: [
+          // The banners offer to start or restart the daemon.
+          Provider(create: (_) => FakeKinhinClient(DemoFleet.running)),
+          ChangeNotifierProvider(create: (context) => FleetController(context.read<FakeKinhinClient>())),
+          ChangeNotifierProvider(
+            create: (context) {
+              final client = context.read<FakeKinhinClient>();
+              final preferences = AppPreferences(MemoryPreferencesStore());
+              return SettingsController(client.settings, JobsController(client.jobs), preferences, const []);
+            },
+          ),
+          ChangeNotifierProvider(create: (context) => DaemonController(context.read(), context.read())),
+        ],
+        child: WhileShown(
+          controllers: [host],
+          child: ListenableBuilder(
+            listenable: host,
+            builder: (context, _) =>
+                Column(children: connectionBanners(context, [host], widthClass: WidthClass.regular)),
+          ),
         ),
       ),
     );

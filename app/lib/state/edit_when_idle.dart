@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../schema/config_file.dart';
@@ -10,11 +8,7 @@ import 'config_controller.dart';
 /// [ConfigController.edit].
 Future<bool> editWhenIdle(ConfigController controller, List<ConfigEdit> Function(Config config) edits) async {
   while (controller.pending != null) {
-    final changed = Completer<void>();
-    void onChange() => changed.isCompleted ? null : changed.complete();
-    controller.addListener(onChange);
-    await changed.future;
-    controller.removeListener(onChange);
+    await controller.nextChange();
   }
   final config = controller.value?.config;
   final list = config == null ? const <ConfigEdit>[] : edits(config);

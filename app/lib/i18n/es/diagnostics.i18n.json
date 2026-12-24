@@ -37,7 +37,10 @@
     "toolchainCache": "Caché de toolchains",
     "cached": "{size} en caché",
     "cachedEmpty": "{size} en caché: compartida con los runners pero vacía (ejecuta image prepare)",
-    "projectImages": "Imágenes de proyecto"
+    "projectImages": "Imágenes de proyecto",
+    "parts": {
+      "sandboxUsers": "Usuarios del sandbox"
+    }
   },
   "posture": {
     "softnetMissing": "necesario pero no instalado: las VM no arrancarán",
@@ -162,6 +165,11 @@
     "stop": "Detener",
     "restart": "Reiniciar",
     "delete": "Eliminar…",
+    "startNamed": "Iniciar contenedor {name}",
+    "stopNamed": "Detener contenedor {name}",
+    "restartNamed": "Reiniciar contenedor {name}",
+    "deleteNamed": "Eliminar contenedor {name}",
+    "deleteVolumeNamed": "Eliminar volumen {name}",
     "stopTitle": "¿Detener el contenedor “{name}”?",
     "stopMessage": "Parece un runner de CI de kinhin: al detenerlo se cancela el trabajo que esté ejecutando.",
     "restartTitle": "¿Reiniciar el contenedor “{name}”?",

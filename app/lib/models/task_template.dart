@@ -137,7 +137,8 @@ enum TaskTemplate {
   static List<TaskTemplate> of(HostInfo host) => switch (host.system) {
     HostSystem.macos => values,
     HostSystem.linux => [...values]..remove(aiReview),
-    HostSystem.windows => const [],
+    // Windows, or a system this version does not know.
+    _ => const [],
   };
 
   /// What the fields hold before the user types.

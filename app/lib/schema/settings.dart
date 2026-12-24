@@ -120,24 +120,40 @@ final class DaemonMismatch {
   /// The daemon's version; null for one too old to say.
   final String? daemonVersion;
 
-  /// The version of the CLI in this app.
+  /// The version of this app, as the CLI in it tells it.
   final String appVersion;
 
   /// What helps; null when the app cannot do it.
   final MismatchFix? fix;
 }
 
-/// kinhin on this machine, as the CLI in the app sees it. It can be asked while no daemon runs.
+/// Whether the app can install, restart and remove the daemon, with the CLI in its bundle.
+enum AppCli {
+  /// It can.
+  ready,
+
+  /// The app runs from a disk image or a download, so the daemon cannot be installed from it.
+  needsMove,
+
+  /// This build of the app has no CLI.
+  missing,
+}
+
+/// kinhin on this machine, as the app sees it. It can be asked while no daemon runs.
 final class Installation {
   /// Creates the answer.
   const Installation({
+    this.cli = AppCli.ready,
     required this.daemonInstalled,
     this.daemonBinaryMissing = false,
     this.mismatch,
     required this.logsFolder,
-    required this.commandLine,
+    this.commandLine,
     this.sandboxUsers,
   });
+
+  /// What the app can do about the daemon.
+  final AppCli cli;
 
   /// Whether the system starts the daemon at login.
   final bool daemonInstalled;
@@ -151,8 +167,8 @@ final class Installation {
   /// The folder of the logs.
   final String logsFolder;
 
-  /// The command `kinhin`.
-  final CommandLineTool commandLine;
+  /// The command `kinhin`; null on a system where the app cannot link it.
+  final CommandLineTool? commandLine;
 
   /// Null on a system that has no sandbox users.
   final SandboxUsers? sandboxUsers;

@@ -29,6 +29,18 @@
       "notRemoved": "kinhin をログイン項目から削除できませんでした: {reason}"
     }
   },
+  "updates": {
+    "title": "アップデート",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — 最終確認 {when}",
+    "checking": "kinhin {current} — 確認中…",
+    "upToDate": "kinhin {current} は最新です",
+    "upToDateSince": "kinhin {current} は最新です — 最終確認 {when}",
+    "available": "アップデートがあります — kinhin {version} (現在のバージョン: {current})。",
+    "failed": "アップデートの確認に失敗しました: {reason}",
+    "check": "アップデートを確認…",
+    "install": "アップデートをインストール…"
+  },
   "commandLine": {
     "title": "コマンドラインツール",
     "subtitle": "ターミナルで `kinhin` を使えるようにします。",

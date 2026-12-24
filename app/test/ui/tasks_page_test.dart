@@ -3,6 +3,7 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -69,6 +70,9 @@ void main() {
       await open(tester, size: const Size(350, 1200));
       expect(find.text('ISOLATION'), findsNothing);
       expect(find.text('Sandbox (you) · next in 3 h · last failed'), findsOneWidget);
+      expect(_button('Run now'), findsNWidgets(5));
+      await _tap(tester, find.bySemanticsLabel('Run nightly-backup now'));
+      expect(find.text('1 task'), findsOneWidget);
       await _tap(tester, find.text('sync-assets'));
       expect(shellOf(tester).openTask, 'sync-assets');
     });
@@ -171,6 +175,9 @@ void main() {
       await open(tester);
       expect(find.text('Tasks are read-only until the daemon is back.'), findsOneWidget);
       expect(_button('New Task…'), findsNothing);
+      expect(_button('Start daemon'), findsOneWidget);
+      client.settings.cli = AppCli.missing;
+      await tester.pump(const Duration(seconds: 16));
       await _tap(tester, _button('Open Daemon Settings'));
       expect(shellOf(tester).section, Section.settings);
     });
@@ -324,6 +331,7 @@ void main() {
       expect(find.text('found · v20.11.1'), findsOneWidget);
       expect(find.text('missing pnpm · the run failed (exit 127)'), findsOneWidget);
       expect(find.text('sh: pnpm: command not found'), findsAtLeast(1));
+      expect(find.textContaining(RegExp(r'^Checked \w+ \d+, \d{4}, \d+:\d\d')), findsOneWidget);
       await resize(tester, const Size(350, 1700));
       expect(find.text('missing'), findsOneWidget, reason: 'a resize keeps the report');
 

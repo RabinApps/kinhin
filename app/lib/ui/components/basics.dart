@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
 /// How much a button stands out.
 enum ButtonKind {
@@ -25,7 +27,10 @@ class AppButton extends StatelessWidget {
     this.kind = ButtonKind.plain,
     this.small = false,
     this.icon,
-  });
+    this.semanticLabel,
+    this.busy = false,
+    bool? isDefault,
+  }) : isDefault = isDefault ?? kind == ButtonKind.primary;
 
   /// What it does.
   final String label;
@@ -39,8 +44,18 @@ class AppButton extends StatelessWidget {
   /// Whether it is in a row, where it is lower.
   final bool small;
 
+  /// Whether Return presses it in a sheet or dialog. A primary button is one without being told.
+  final bool isDefault;
+
   /// Before the label.
   final LineIcon? icon;
+
+  /// What a screen reader says in place of [label], where the label alone does not say what the button is about: the
+  /// "Delete" of one row among many is "Delete vm-a1".
+  final String? semanticLabel;
+
+  /// Whether what it does is under way: it turns a spinner, and waits for no other press as [onPressed] is null then.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +70,7 @@ class AppButton extends StatelessWidget {
       style: TextButton.styleFrom(
         backgroundColor: fill,
         foregroundColor: text,
-        disabledForegroundColor: colors.textMuted.withValues(alpha: 0.6),
+        disabledForegroundColor: colors.textMuted,
         disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
         textStyle: Theme.of(context).textTheme.labelLarge,
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: small ? 5 : 7),
@@ -69,8 +84,19 @@ class AppButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
+          if (busy)
+            SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.textMuted,
+                semanticsLabel: context.t.common.working,
+              ),
+            ),
           if (icon case final icon?) LineIconView(icon, color: onPressed == null ? colors.textMuted : text),
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
+          Flexible(
+            child: Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+          ),
         ],
       ),
     );
@@ -143,7 +169,7 @@ class RowBox extends StatelessWidget {
   );
 }
 
-/// A line of small text under or between the parts of a card. [color] marks a warning or an error.
+/// A line of small text under or between the parts of a card, which can be selected. [color] marks a warning or an error.
 class Note extends StatelessWidget {
   /// Creates a note.
   const Note(this.text, {super.key, this.color});
@@ -157,7 +183,9 @@ class Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8),
-    child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+    child: Selectable(
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+    ),
   );
 }
 

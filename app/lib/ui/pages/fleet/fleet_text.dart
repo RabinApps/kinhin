@@ -40,12 +40,25 @@ extension FleetText on Translations {
     if (status.jobCapacity > 0) fleet.summary.jobSlots(n: status.jobCapacity),
   ].join(' · ');
 
-  /// The lines under the counters: how fresh they are, the machine's load, and the work by repository.
-  List<String> summaryLines(FleetOverview overview) {
+  /// The lines under the counters: how fresh they are, the machine's load, a forge that allows few more requests, and
+  /// the work by repository. At most four, so that the card stays small; the last ones go first. [clock] writes a time.
+  List<String> summaryLines(FleetOverview overview, {required String Function(DateTime time) clock}) {
     final status = overview.status;
+    final t = fleet.summary;
     final freshness = [
-      if (overview.queueAge case final age?) fleet.summary.queueAge(age: shortTime(age)),
-      if (status.currentPollInterval case final seconds?) fleet.summary.checkingEvery(seconds: seconds),
+      if (overview.queueAge case final age?) t.queueAge(age: shortTime(age)),
+      if (status.currentPollInterval case final seconds?)
+        switch (status.pollSlowdown) {
+          null => t.checkingEvery(seconds: seconds),
+          final reason => t.slowed(
+            seconds: seconds,
+            reason: switch (reason) {
+              'idle' => fleet.lane.idle,
+              FleetOverview.budgetLow => t.budgetLow,
+              _ => reason,
+            },
+          ),
+        },
     ];
     return [
       if (freshness.isNotEmpty) freshness.join(' · '),
@@ -55,9 +68,12 @@ extension FleetText on Translations {
           if (host.cpuPercent case final cpu?) fleet.lane.cpu(percent: cpu.round()),
           fleet.lane.memoryOf(used: host.memoryUsedGb.toStringAsFixed(1), limit: _short(host.memoryTotalGb)),
         ].join(' · '),
-      if (status.queueByRepo case final repos? when repos.isNotEmpty) fleet.summary.queued(repos: _byRepo(repos)),
-      if (status.runningByRepo case final repos? when repos.isNotEmpty) fleet.summary.running(repos: _byRepo(repos)),
-    ];
+      if (overview.budgetBackAt case final time?) t.rateLimit(time: clock(time.toLocal())),
+      if (status.queueByRepo case final repos? when status.queueDepth > 0 && repos.isNotEmpty)
+        t.queued(repos: _byRepo(repos)),
+      if (status.runningByRepo case final repos? when overview.currentJobs.isNotEmpty && repos.isNotEmpty)
+        t.running(repos: _byRepo(repos)),
+    ].take(4).toList();
   }
 
   /// The line under a runtime's name: "3 instances · cap 2", or "idle". The host's also says that it is unisolated.
@@ -90,8 +106,24 @@ extension FleetText on Translations {
   /// A running job: "build — acme/web".
   String currentJobTitle(CurrentJob job) => [job.name ?? fleet.jobs.unnamed, ?job.repo].join(' — ');
 
-  /// Where a running job runs: "vm-a1 · macOS (Tart) · busy".
-  String currentJobPlace(CurrentJob job) => [job.instance, runtimeName(job.runtime), phaseWord(job.phase)].join(' · ');
+  /// Where a running job runs: "ctr-a1 · runner 1 · Linux (Apple container) · busy".
+  String currentJobPlace(CurrentJob job) =>
+      [job.instance, if (job.hasRunner) job.runner, runtimeName(job.runtime), phaseWord(job.phase)].join(' · ');
+
+  /// A waiting job's place: "#2" in the line, "▲" for the only pinned job, "▲1" and "▲2" when [pins] are more.
+  String queuePlace(QueuedJob job, {required int pins}) => switch (job.pinPlace) {
+    null => '#${job.position}',
+    final place when pins > 1 => '▲${place + 1}',
+    _ => '▲',
+  };
+
+  /// What is around a job on [runtime]; null for a runtime that this version does not know.
+  String? isolationWord(RuntimeId runtime) => switch (runtime) {
+    RuntimeId.tart || RuntimeId.appleContainer => fleet.lane.isolation.vm,
+    RuntimeId.docker => fleet.lane.isolation.container,
+    RuntimeId.host => fleet.lane.isolation.none,
+    _ => null,
+  };
 
   /// The line under "Queued work".
   String queueSummary(FleetOverview overview) => switch ((overview.queueTotal, overview.pinnedTotal)) {
@@ -132,8 +164,7 @@ extension FleetText on Translations {
 
   /// Where a waiting job belongs, how long it has waited, and when it will be done.
   List<String> queuedJobLines(QueuedJob job, {Duration? left}) => [
-    if ([?job.repo, if (job.runtime case final runtime?) runtimeName(runtime)] case final place when place.isNotEmpty)
-      place.join(' · '),
+    [?job.repo, forgeName(job.forge), if (job.runtime case final runtime?) runtimeName(runtime)].join(' · '),
     if ([
           if (job.waited case final waited?) fleet.queue.waiting(time: shortTime(waited)),
           if (left != null && left.inSeconds > 0) timeLeft(left),
@@ -143,11 +174,11 @@ extension FleetText on Translations {
   ];
 }
 
-/// "acme/web ×2, acme/api ×1": the most first, then by name.
+/// "acme/web ×2, acme/api ×1": the two with the most, then by name.
 String _byRepo(Map<String, int> counts) {
   final entries = counts.entries.toList()
     ..sort((a, b) => a.value != b.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
-  return entries.map((entry) => '${entry.key} ×${entry.value}').join(', ');
+  return entries.take(2).map((entry) => '${entry.key} ×${entry.value}').join(', ');
 }
 
 /// At most one decimal, and none when it is zero: 8, 7.5.

@@ -3,16 +3,18 @@ import '../models/task_draft.dart';
 import '../models/task_template.dart';
 import '../schema/host_info.dart';
 import '../schema/tasks.dart';
+import 'app_log.dart';
 import 'live_controller.dart';
 import 'task_detail_controller.dart';
 import 'task_form_controller.dart';
 
 /// The tasks. The list, the open task and the form all act through this object, so the list is right after each action.
 final class TasksController extends LiveController<TaskList> {
-  /// Creates the controller of the tasks behind [_client].
-  TasksController(this._client);
+  /// Creates the controller of the tasks behind [_client]. The [_log] never shows a secret of a form.
+  TasksController(this._client, {this._log});
 
   final TasksClient _client;
+  final AppLog? _log;
 
   @override
   Future<TaskList> fetch() => _client.list();
@@ -38,7 +40,7 @@ final class TasksController extends LiveController<TaskList> {
         ? TaskDraft(host: host, timeZone: zone)
         : TaskDraft.edit(task, host: host, timeZone: zone);
     if (template != null) draft.name = _freeName(template.taskName);
-    return TaskFormController(_client, draft, template: template);
+    return TaskFormController(_client, draft, template: template, log: _log);
   }
 
   /// [name], with a number after it when a task has it already.

@@ -37,7 +37,10 @@
     "toolchainCache": "Toolchain-Cache",
     "cached": "{size} im Cache",
     "cachedEmpty": "{size} im Cache – mit Runnern geteilt, aber leer (image prepare ausführen)",
-    "projectImages": "Projekt-Images"
+    "projectImages": "Projekt-Images",
+    "parts": {
+      "sandboxUsers": "Sandbox-Benutzer"
+    }
   },
   "posture": {
     "softnetMissing": "erforderlich, aber nicht installiert — VMs starten nicht",
@@ -160,6 +163,11 @@
     "stop": "Stoppen",
     "restart": "Neu starten",
     "delete": "Löschen…",
+    "startNamed": "Container {name} starten",
+    "stopNamed": "Container {name} stoppen",
+    "restartNamed": "Container {name} neu starten",
+    "deleteNamed": "Container {name} löschen",
+    "deleteVolumeNamed": "Volume {name} löschen",
     "stopTitle": "Container „{name}“ stoppen?",
     "stopMessage": "Das sieht nach einem kinhin-CI-Runner aus – beim Stoppen wird ein laufender Job abgebrochen.",
     "restartTitle": "Container „{name}“ neu starten?",

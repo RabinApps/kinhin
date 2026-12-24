@@ -145,6 +145,8 @@
     "notChecked": "Not checked",
     "removeHint": "The app does not install them. Settings → Sandbox can remove them.",
     "installHint": "The app does not install them. Run these commands yourself.",
+    "ready": "The sandbox users are installed.",
+    "checking": "Checking the sandbox users…",
     "missingBanner": "The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.",
     "brokenBanner": "The sandbox users aren't ready. Strict sandboxed tasks may be refused.",
     "installCommand": "Install the sandbox users and their tools in Terminal (one command):",

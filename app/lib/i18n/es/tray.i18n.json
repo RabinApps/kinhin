@@ -12,7 +12,8 @@
       "many": "kinhin, {n} runners, en pausa",
       "one": "kinhin, {n} runner, en pausa",
       "other": "kinhin, {n} runners, en pausa"
-    }
+    },
+    "updatingQueue": "kinhin, actualizando la cola"
   },
   "instances": "VMs",
   "noInstances": "  (sin VMs)",
@@ -30,7 +31,9 @@
   "stop": "Detener flota",
   "pause": "Pausar flota",
   "resume": "Reanudar flota",
+  "update": "Actualización disponible: kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (actualizado)",
   "logs": "Abrir registros",
   "support": "Apoyar a kinhin…",
   "quit": "Salir"

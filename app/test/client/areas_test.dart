@@ -16,12 +16,12 @@ void main() {
   test('an area whose methods the daemon lacks says so', () {
     final client = RpcKinhinClient(_NoChannel());
     final areas = [
-      client.host, client.config, client.jobs, client.tasks, client.accounts, client.toolchains, //
+      client.jobs, client.tasks, client.accounts, client.toolchains, //
       client.runtimes, client.isolation, client.diagnostics, client.settings, client.pipelines,
     ];
-    expect(areas, hasLength(11));
-    expect(client.host.info(), throwsA(isA<DaemonTooOld>()));
-    expect(client.config.read(), throwsA(isA<DaemonTooOld>()));
+    expect(areas, hasLength(9));
+    expect(client.isolation.sandbox(), throwsA(isA<DaemonTooOld>()));
+    expect(client.accounts.setupStatus(), throwsA(isA<DaemonTooOld>()));
     expect('${const DaemonTooOld()} ${const ConfigChanged()}', 'DaemonTooOld ConfigChanged');
   });
 

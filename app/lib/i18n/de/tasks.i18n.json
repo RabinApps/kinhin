@@ -46,6 +46,7 @@
   },
   "back": "‹ Alle Aufgaben",
   "runNow": "Jetzt ausführen",
+  "runNamed": "{name} jetzt ausführen",
   "edit": "Bearbeiten …",
   "nextRunAt": "{schedule} · nächster Lauf {time}",
   "places": {
@@ -102,6 +103,7 @@
     "subtitle": "Führt die Aufgabe einmal auf ihrem Runner aus und listet die gefundenen Tools auf. Es ist ein echter Lauf, ohne Wiederholungen.",
     "button": "Prüfung",
     "running": "Prüfung auf dem Runner …",
+    "checked": "Geprüft {time}",
     "never": "Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
     "found": "gefunden",
     "missing": "fehlt",

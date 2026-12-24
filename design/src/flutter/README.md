@@ -7,7 +7,9 @@ Windows (no new pages: each frame mirrors a page in `design/kinhin-app.fig`). `d
 node design/src/flutter/build.mjs                 # every frame, light and dark; writes design/exports/flutter/*.png
 node design/src/flutter/build.mjs "Fleet / Paused" # frames whose name starts with this
 node design/src/flutter/build.mjs "Narrow 350"     # every page at the minimum window width
+node design/src/flutter/build.mjs "Settings updates" # the Updates card in every state, and the navigation's badge
 node design/src/flutter/build.mjs "Settings launch" # the Launch card in every state, at 1000, 650 and 350
+node design/src/flutter/build.mjs "Connection banners" "Settings daemon" # the app without a daemon, at 1000, 650 and 350
 openpencil lint design/kinhin-flutter.fig
 ```
 
@@ -16,6 +18,9 @@ our own drawings in a tinted tile, always beside its name: laptop for macOS, pen
 layout, components and copy on every OS; only the window chrome (control side, title bar), tray flyout and shortcut hints
 (Cmd or Ctrl) adapt. `lib.js` holds tokens, components and the shell, `screens.js` the screens, `sheets.js` the sheets and edge states, `narrow.js` the
 350 px layout, `wide.js` the 650, 1440 and 1920 layouts from the same page builders, `tokens.js` the token sheet,
-`launch.js` Settings > Launch in every state, the login alert, the notifications and the Mac app menu. The width classes and the 350 × 500 minimum are in
+`launch.js` Settings > Launch in every state, the login alert, the notifications and the Mac app menu,
+`updates.js` Settings > Updates in every state and the navigation while a release waits,
+`daemon.js` the banner about the daemon that every page has and Settings > Daemon mode, in every state,
+`setup.js` setup step 2 once the tools are there. The width classes and the 350 × 500 minimum are in
 [flutter-design.md](../../../docs/plans/rust-flutter/flutter-design.md). Monospace text is Roboto Mono, which the CLI downloads; offline, register the font in the CLI's
 `BUNDLED_FONTS` as `design/src/headless-fonts.py` does for SF Pro.

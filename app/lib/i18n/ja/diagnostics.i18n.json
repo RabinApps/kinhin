@@ -37,7 +37,10 @@
     "toolchainCache": "ツールチェーンのキャッシュ",
     "cached": "{size} キャッシュ済み",
     "cachedEmpty": "{size} キャッシュ済み — ランナーと共有されていますが空です (image prepare を実行してください)",
-    "projectImages": "プロジェクトイメージ"
+    "projectImages": "プロジェクトイメージ",
+    "parts": {
+      "sandboxUsers": "サンドボックス用ユーザ"
+    }
   },
   "posture": {
     "softnetMissing": "必要ですが未インストールのため、VM は起動しません",
@@ -158,6 +161,11 @@
     "stop": "停止",
     "restart": "再起動",
     "delete": "削除…",
+    "startNamed": "コンテナ {name} を開始",
+    "stopNamed": "コンテナ {name} を停止",
+    "restartNamed": "コンテナ {name} を再起動",
+    "deleteNamed": "コンテナ {name} を削除",
+    "deleteVolumeNamed": "ボリューム {name} を削除",
     "stopTitle": "コンテナ「{name}」を停止しますか?",
     "stopMessage": "kinhin の CI ランナーのようです — 停止すると、実行中のジョブはキャンセルされます。",
     "restartTitle": "コンテナ「{name}」を再起動しますか?",

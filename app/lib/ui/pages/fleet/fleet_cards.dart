@@ -16,6 +16,7 @@ import '../../sheets/pipeline_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import '../../words/moment.dart';
 import '../../words/pipeline_words.dart';
 import 'fleet_actions.dart';
 import 'fleet_text.dart';
@@ -36,7 +37,7 @@ class QueueSummaryCard extends StatelessWidget {
     widthClass: widthClass,
     title: context.t.summaryTitle(overview.status),
     children: [
-      for (final line in context.t.summaryLines(overview))
+      for (final line in context.t.summaryLines(overview, clock: context.clock))
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(line, style: Theme.of(context).textTheme.bodySmall),
@@ -96,18 +97,35 @@ class _InstanceRow extends StatelessWidget {
     final colors = context.colors;
     final canAct = context.select((FleetController fleet) => fleet.canAct);
     final detail = context.t.instanceDetail(instance);
+    void open() => showPipeline(context, instance.id, runtime: runtime);
     return AppRow(
+      onClick: instance.hasPipeline ? open : null,
       leading: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: StatusDot(colors.ofHealth(instance.health)),
       ),
       title: instance.id,
-      badge: AppBadge(
-        context.t.phaseWord(instance.phase),
-        color: switch (instance.health) {
-          InstanceHealth.working || InstanceHealth.failed => colors.ofHealth(instance.health),
-          _ => null,
-        },
+      badge: Wrap(
+        spacing: 6,
+        runSpacing: 2,
+        children: [
+          AppBadge(
+            context.t.phaseWord(instance.phase),
+            color: switch (instance.health) {
+              InstanceHealth.working || InstanceHealth.failed => colors.ofHealth(instance.health),
+              _ => null,
+            },
+          ),
+          if (context.t.isolationWord(runtime) case final word?)
+            AppBadge(
+              word,
+              color: switch (runtime) {
+                RuntimeId.docker => colors.accentText,
+                RuntimeId.host => colors.error,
+                _ => colors.ok,
+              },
+            ),
+        ],
       ),
       lines: [if (detail.isNotEmpty) detail],
       error: instance.error,
@@ -116,11 +134,13 @@ class _InstanceRow extends StatelessWidget {
           AppButton(
             context.t.fleet.actions.pipeline,
             small: true,
-            onPressed: () => showPipeline(context, instance.id, runtime: runtime),
+            semanticLabel: context.t.fleet.actionNamed.pipeline(id: instance.id),
+            onPressed: open,
           ),
         AppButton(
           context.t.common.delete,
           small: true,
+          semanticLabel: context.t.common.deleteNamed(name: instance.id),
           onPressed: canAct ? () => deleteInstance(context, instance.id) : null,
         ),
       ],
@@ -180,6 +200,7 @@ class CurrentJobsCard extends StatelessWidget {
         AppButton(
           context.t.fleet.actions.viewJob,
           small: true,
+          semanticLabel: context.t.fleet.actionNamed.viewJob(name: context.t.currentJobTitle(job)),
           onPressed: () => showPipeline(context, job.instance, runtime: job.runtime),
         ),
       ],

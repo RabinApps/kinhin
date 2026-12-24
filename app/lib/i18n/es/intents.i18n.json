@@ -1,0 +1,67 @@
+{
+  "status": {
+    "stopped": "La flota está detenida.",
+    "paused": "La flota está en pausa.",
+    "running": "La flota está en ejecución.",
+    "autoResume": "La reanudación automática está activada: liberará la flota cuando la cola esté vacía.",
+    "active": "{active} de {capacity} VMs activas.",
+    "queued": {
+      "many": "{n} trabajos en cola.",
+      "one": "{n} trabajo en cola.",
+      "other": "{n} trabajos en cola."
+    },
+    "lastError": "Último error: {error}"
+  },
+  "pause": {
+    "notRunning": "La flota no está en ejecución, así que no hay nada que pausar.",
+    "already": "La flota ya está en pausa.",
+    "done": "En pausa. Los trabajos en ejecución terminan, pero no se iniciarán VMs nuevas."
+  },
+  "resume": {
+    "notRunning": "La flota no está en ejecución, así que no hay nada que reanudar.",
+    "already": "La flota no está en pausa.",
+    "done": "Reanudada."
+  },
+  "start": {
+    "already": "La flota ya está en ejecución.",
+    "done": "Iniciada. Los trabajos en cola pueden comenzar.",
+    "uncertain": "El inicio está en curso: comprueba el estado de la flota en un momento."
+  },
+  "stop": {
+    "already": "La flota ya está detenida.",
+    "done": "Detenida. No se iniciarán VMs nuevas.",
+    "uncertain": "La detención está en curso: comprueba el estado de la flota en un momento."
+  },
+  "vm": {
+    "notChosen": "No se eligió ninguna VM.",
+    "unknown": "No hay ninguna VM llamada {id} en la flota.",
+    "deleted": "VM {id} eliminada.",
+    "deletedAutoResume": "VM {id} eliminada. La flota está en pausa; la reanudación automática la liberará cuando la cola esté vacía.",
+    "deletedPaused": "VM {id} eliminada. La flota está en pausa, así que no se volverá a crear hasta que la reanudes.",
+    "deleting": "La eliminación de {id} está en curso: comprueba el estado de la flota en un momento."
+  },
+  "diagnosis": {
+    "cloning": "La VM {id} aún se está clonando.",
+    "booting": "La VM {id} se está iniciando.",
+    "registering": "La VM {id} se está registrando.",
+    "warm": "La VM {id} está precalentada y esperando que se le asigne un trabajo.",
+    "ready": "La VM {id} está lista y esperando un trabajo.",
+    "busy": "La VM {id} está ejecutando un trabajo.",
+    "deleting": "La VM {id} se está eliminando.",
+    "failed": "La VM {id} falló.",
+    "job": "Está trabajando en el trabajo {job}.",
+    "lastJob": "Su último trabajo fue {job}.",
+    "lastError": "Último error: {error}."
+  },
+  "autoResume": {
+    "alreadyOn": "La reanudación automática ya está activada.",
+    "alreadyOff": "La reanudación automática ya está desactivada.",
+    "on": "La reanudación automática está activada. Una flota en pausa se libera sola cuando la cola está vacía.",
+    "off": "La reanudación automática está desactivada. Una pausa se mantiene hasta que reanudes la flota."
+  },
+  "doctor": {
+    "ready": "Todo parece estar bien.",
+    "notReady": "kinhin no está completamente listo. Abre Diagnóstico para ver los detalles.",
+    "problems": "{title}: {detail} (y {more} más)"
+  }
+}

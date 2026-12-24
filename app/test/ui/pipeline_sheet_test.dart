@@ -6,6 +6,7 @@ import 'package:kinhin_app/client/host_client.dart';
 import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
+import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
@@ -109,6 +110,9 @@ final class _Client implements KinhinClient {
 
   @override
   Future<FleetStatus> status({required bool includeUsage}) => _fleet.status(includeUsage: includeUsage);
+
+  @override
+  final SettingsClient settings = FakeKinhinClient(DemoFleet.idle).settings;
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

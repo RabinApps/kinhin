@@ -14,7 +14,6 @@ void main() {
 
   void expectDefaults(AppPreferences preferences) {
     expect(preferences.launchMode, LaunchMode.windowAndMenuBar);
-    expect(preferences.updateChannel, UpdateChannel.stable);
     expect(preferences.language, isNull);
     expect(preferences.lastSection, Section.fleet);
     expect(preferences.sidebarFolded, isFalse);
@@ -29,15 +28,14 @@ void main() {
     preferences
       ..addListener(() => told++)
       ..launchMode = LaunchMode.windowOnly
-      ..updateChannel = UpdateChannel.beta
       ..language = 'de'
       ..lastSection = Section.settings
       ..sidebarFolded = true
       ..sidebarFolded = true;
-    expect(told, 5);
+    expect(told, 4);
     final again = AppPreferences(store);
     expect(again.launchMode, LaunchMode.windowOnly);
-    expect((again.updateChannel, again.language), (UpdateChannel.beta, 'de'));
+    expect(again.language, 'de');
     expect((again.lastSection, again.sidebarFolded), (Section.settings, true));
     expect(Directory('${directory.path}/Kinhin').listSync(), hasLength(1), reason: 'no temporary file stays');
     again.language = null;

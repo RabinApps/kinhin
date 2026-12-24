@@ -5,7 +5,7 @@ import '../../schema/doctor_report.dart';
 
 /// The checks of the design's Health and Isolation frames.
 const demoReport = DoctorReport(
-  host: HostCheck(cores: 10, memoryGb: 32, freeDiskGb: 210, arm64: true),
+  demoReply,
   commandLineTools: ToolCheck(ok: true, state: 'Installed', version: '16.1'),
   tart: ToolCheck(ok: true, state: 'healthy', version: '0.31.0'),
   baseImage: BaseImageCheck(
@@ -21,11 +21,8 @@ const demoReport = DoctorReport(
         "container is ad-hoc signed and its data is on an external volume. Install Apple's signed package "
         'instead.',
   ),
-  dockerAvailability: DockerAvailability(installed: false, supported: true),
   images: 'tart 45 GB · container 4 GB',
   unusedImages: '2 unused image(s) (up to ~3 GB allocated) — review with: kinhin image prune',
-  capacity: CapacityCheck(vms: 6, jobSlots: 8, limit: 'memory', fits: true),
-  diskPressure: '8 GB free, a new tart instance needs 50 GB + 20 GB reserve — the fleet holds spawns',
   security: SecurityCheck(
     ok: true,
     softnetEnabled: true,
@@ -55,6 +52,27 @@ const demoReport = DoctorReport(
     ttl: '168h',
     brokenEntries: 3,
   ),
+);
+
+/// The part of [demoReport] that daemons have in their answer.
+const demoReply = DoctorReply(
+  auth: DoctorReplyAuth(accounts: [], allGood: true, forges: []),
+  capacity: DoctorReplyCapacity(
+    bindingConstraint: 'memory',
+    fits: true,
+    jobSlots: 8,
+    maxConcurrent: 6,
+    runnersPerVmIgnored: false,
+  ),
+  checks: [
+    DoctorReplyCheck(id: 'tart', title: 'Tart', ok: true, detail: '0.31.0'),
+    DoctorReplyCheck(id: 'container', title: 'Apple container', ok: false, detail: 'image not found: kinhin-linux'),
+  ],
+  diskPressure: DoctorReplyDiskPressure(freeGb: 8, instanceDiskGb: 50, reserveGb: 20, runtime: 'tart'),
+  dockerAvailability: DoctorReplyDockerAvailability(installed: false, supported: true),
+  host: DoctorReplyHost(arm64: true, freeDiskGb: 210, logicalCores: 10, memoryGb: 32),
+  notChecked: [],
+  ready: false,
 );
 
 ReferenceDate _ago(DateTime now, Duration age) => ReferenceDate.fromDateTime(now.subtract(age));

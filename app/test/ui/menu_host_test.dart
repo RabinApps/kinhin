@@ -34,6 +34,7 @@ void main() {
       'About kinhin',
       null,
       'Settings…',
+      'Setup…',
       null,
       'Hide kinhin',
       'Hide Others',
@@ -55,24 +56,28 @@ void main() {
     menu.row('Settings…').onChosen!();
     await tester.pumpAndSettle();
     expect((shellOf(tester).section, window.opened), (Section.settings, 1));
+    menu.row('Setup…').onChosen!();
+    await tester.pumpAndSettle();
+    expect((shellOf(tester).section, window.opened), (Section.accounts, 2));
     menu.row('Support kinhin…').onChosen!();
     await tester.pumpAndSettle();
-    expect((find.byType(AppSheet).evaluate().length, window.opened), (1, 2));
+    expect((find.byType(AppSheet).evaluate().length, window.opened), (1, 3));
     menu.row('Quit kinhin').onChosen!();
     expect(window.hasQuit, isTrue);
   });
 
-  testWidgets('offers setup until it is done', (tester) async {
+  testWidgets('leads to the wizard until setup is done', (tester) async {
     await open(tester, demo: DemoFleet.setup);
-    expect(menu.texts(0), contains('Setup…'));
-    expect(menu.texts(0), isNot(contains('Settings…')));
-    expect(menu.row('Setup…').shortcut, isNull);
-    menu.row('Setup…').onChosen!();
-    expect(window.opened, 1);
+    final section = shellOf(tester).section;
+    for (final (index, text) in ['Settings…', 'Setup…'].indexed) {
+      menu.row(text).onChosen!();
+      await tester.pumpAndSettle();
+      expect((shellOf(tester).section, window.opened), (section, index + 1));
+    }
     client.host.setupComplete = true;
     await tester.pump(const Duration(minutes: 1));
-    expect(menu.texts(0), contains('Settings…'));
-    expect(menu.texts(0), isNot(contains('Setup…')));
+    menu.row('Settings…').onChosen!();
+    expect(shellOf(tester).section, Section.settings);
   });
 
   testWidgets('speaks the language of the app, and follows a change', (tester) async {

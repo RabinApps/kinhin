@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../rpc/rpc_failure.dart';
 import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../components/line_icon.dart';
 import '../pages/accounts/accounts_page.dart';
@@ -62,24 +64,39 @@ class _AtLeast extends StatelessWidget {
   }
 }
 
-class _Shell extends StatelessWidget {
+class _Shell extends StatefulWidget {
   const _Shell();
+
+  @override
+  State<_Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<_Shell> {
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// What the sidebar's shortcut does in a narrow window.
+  void _toggleDrawer() {
+    final scaffold = _scaffold.currentState!;
+    scaffold.isDrawerOpen ? scaffold.closeDrawer() : scaffold.openDrawer();
+  }
 
   @override
   Widget build(BuildContext context) {
     final widthClass = WidthClass.of(MediaQuery.sizeOf(context).width);
-    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up.
-    if (context.select((HostController host) => host.value?.setupComplete == false)) {
+    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up, and one that has no
+    // methods for the wizard must not lock the user in it.
+    final needsSetup = context.select((HostController host) => host.value?.setupComplete == false);
+    if (needsSetup && !context.select((SetupController setup) => setup.failure is DaemonTooOld)) {
       return SetupWizard(widthClass: widthClass);
     }
     final folded = context.select((ShellModel shell) => shell.sidebarFolded);
     final onMac = defaultTargetPlatform == TargetPlatform.macOS;
     return CallbackShortcuts(
       bindings: {
-        if (widthClass.hasSidebar)
-          SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): context
-              .read<ShellModel>()
-              .toggleSidebar,
+        if (widthClass.hasSidebar || widthClass.isNarrow)
+          SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): widthClass.isNarrow
+              ? _toggleDrawer
+              : context.read<ShellModel>().toggleSidebar,
         // On macOS it belongs to the row in the app's menu.
         if (!onMac)
           const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
@@ -88,6 +105,7 @@ class _Shell extends StatelessWidget {
       child: Focus(
         autofocus: true,
         child: Scaffold(
+          key: _scaffold,
           drawer: widthClass.isNarrow ? const _NavigationDrawer() : null,
           drawerScrimColor: context.colors.scrim,
           // One Flex for all widths, so that the page keeps its state across the breakpoints.
@@ -101,7 +119,10 @@ class _Shell extends StatelessWidget {
               else
                 SizedBox(
                   width: widthClass.hasSidebar && !folded ? 208 : 56,
-                  child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
+                  child: Navigation(
+                    iconsOnly: !widthClass.hasSidebar || folded,
+                    toggle: SidebarToggle(folded: folded, hasRoom: widthClass.hasSidebar),
+                  ),
                 ),
               Expanded(child: _Page(widthClass)),
             ],

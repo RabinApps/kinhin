@@ -9,6 +9,9 @@
     "settings": "Réglages"
   },
   "shell": {
+    "showSidebar": "Afficher la barre latérale",
+    "hideSidebar": "Masquer la barre latérale",
+    "sidebarNeedsRoom": "Élargissez la fenêtre pour afficher la barre latérale",
     "notResponding": "La flotte ne répond pas — {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "Copier",
     "copied": "Copié",
     "copyNamed": "Copier {name}",
+    "deleteNamed": "Supprimer {name}",
+    "working": "En cours",
     "add": "Ajouter",
     "remove": "Retirer",
     "edit": "Édition",
@@ -39,8 +44,15 @@
   "phases": {
     "failed": "échec"
   },
+  "daemonStart": {
+    "stillStarting": "Le daemon en arrière-plan démarre encore. Rouvrez kinhin dans une minute.",
+    "failed": "kinhin n’a pas pu démarrer son daemon en arrière-plan : {reason}",
+    "noAnswer": "il ne répond pas",
+    "needsMove": "kinhin n’a pas pu démarrer son daemon en arrière-plan : placez kinhin dans le dossier Applications, puis rouvrez-le."
+  },
   "jobs": {
     "succeeded": "Terminé.",
+    "byHand": "\nVous pouvez aussi l’exécuter dans le Terminal : {command}",
     "cancelled": "Annulé."
   }
 }

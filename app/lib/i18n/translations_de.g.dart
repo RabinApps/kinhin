@@ -53,6 +53,8 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$de phases = _Translations$phases$de._(_root);
   @override
+  late final _Translations$daemonStart$de daemonStart = _Translations$daemonStart$de._(_root);
+  @override
   late final _Translations$jobs$de jobs = _Translations$jobs$de._(_root);
   @override
   late final _Translations$accounts$de accounts = _Translations$accounts$de._(_root);
@@ -60,6 +62,8 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$diagnostics$de diagnostics = _Translations$diagnostics$de._(_root);
   @override
   late final _Translations$fleet$de fleet = _Translations$fleet$de._(_root);
+  @override
+  late final _Translations$intents$de intents = _Translations$intents$de._(_root);
   @override
   late final _Translations$isolation$de isolation = _Translations$isolation$de._(_root);
   @override
@@ -115,6 +119,12 @@ class _Translations$shell$de extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'Seitenleiste einblenden';
+  @override
+  String get hideSidebar => 'Seitenleiste ausblenden';
+  @override
+  String get sidebarNeedsRoom => 'Fenster verbreitern, um die Seitenleiste anzuzeigen';
+  @override
   String notResponding({required Object reason}) => 'Flotte antwortet nicht – ${reason}';
 }
 
@@ -145,6 +155,10 @@ class _Translations$common$de extends Translations$common$en {
   String get copied => 'Kopiert';
   @override
   String copyNamed({required Object name}) => '${name} kopieren';
+  @override
+  String deleteNamed({required Object name}) => '${name} löschen';
+  @override
+  String get working => 'In Arbeit';
   @override
   String get add => 'Hinzufügen';
   @override
@@ -189,6 +203,24 @@ class _Translations$phases$de extends Translations$phases$en {
   String get failed => 'fehlgeschlagen';
 }
 
+// Path: daemonStart
+class _Translations$daemonStart$de extends Translations$daemonStart$en {
+  _Translations$daemonStart$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'Der Hintergrund-Daemon startet noch. Öffne kinhin in einer Minute erneut.';
+  @override
+  String failed({required Object reason}) => 'kinhin konnte den Hintergrund-Daemon nicht starten: ${reason}';
+  @override
+  String get noAnswer => 'er antwortet nicht';
+  @override
+  String get needsMove =>
+      'kinhin konnte den Hintergrund-Daemon nicht starten: Verschiebe kinhin in den Ordner „Programme“ und öffne es erneut.';
+}
+
 // Path: jobs
 class _Translations$jobs$de extends Translations$jobs$en {
   _Translations$jobs$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -198,6 +230,8 @@ class _Translations$jobs$de extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'Fertig.';
+  @override
+  String byHand({required Object command}) => '\nDu kannst dies auch im Terminal ausführen: ${command}';
   @override
   String get cancelled => 'Abgebrochen.';
 }
@@ -274,6 +308,8 @@ class _Translations$fleet$de extends Translations$fleet$en {
   @override
   late final _Translations$fleet$actions$de actions = _Translations$fleet$actions$de._(_root);
   @override
+  late final _Translations$fleet$actionNamed$de actionNamed = _Translations$fleet$actionNamed$de._(_root);
+  @override
   late final _Translations$fleet$actionFailed$de actionFailed = _Translations$fleet$actionFailed$de._(_root);
   @override
   late final _Translations$fleet$notes$de notes = _Translations$fleet$notes$de._(_root);
@@ -291,6 +327,33 @@ class _Translations$fleet$de extends Translations$fleet$en {
   String get daemonBadge => 'Hintergrund-Daemon';
   @override
   late final _Translations$fleet$eta$de eta = _Translations$fleet$eta$de._(_root);
+}
+
+// Path: intents
+class _Translations$intents$de extends Translations$intents$en {
+  _Translations$intents$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$de status = _Translations$intents$status$de._(_root);
+  @override
+  late final _Translations$intents$pause$de pause = _Translations$intents$pause$de._(_root);
+  @override
+  late final _Translations$intents$resume$de resume = _Translations$intents$resume$de._(_root);
+  @override
+  late final _Translations$intents$start$de start = _Translations$intents$start$de._(_root);
+  @override
+  late final _Translations$intents$stop$de stop = _Translations$intents$stop$de._(_root);
+  @override
+  late final _Translations$intents$vm$de vm = _Translations$intents$vm$de._(_root);
+  @override
+  late final _Translations$intents$diagnosis$de diagnosis = _Translations$intents$diagnosis$de._(_root);
+  @override
+  late final _Translations$intents$autoResume$de autoResume = _Translations$intents$autoResume$de._(_root);
+  @override
+  late final _Translations$intents$doctor$de doctor = _Translations$intents$doctor$de._(_root);
 }
 
 // Path: isolation
@@ -461,6 +524,8 @@ class _Translations$settings$de extends Translations$settings$en {
   @override
   late final _Translations$settings$launch$de launch = _Translations$settings$launch$de._(_root);
   @override
+  late final _Translations$settings$updates$de updates = _Translations$settings$updates$de._(_root);
+  @override
   late final _Translations$settings$commandLine$de commandLine = _Translations$settings$commandLine$de._(_root);
   @override
   late final _Translations$settings$files$de files = _Translations$settings$files$de._(_root);
@@ -531,6 +596,8 @@ class _Translations$system$de extends Translations$system$en {
   String get fixedProblem => 'kinhin hat ein Problem behoben';
   @override
   String get servingJobs => 'kinhin bearbeitet CI-Jobs';
+  @override
+  late final _Translations$system$failure$de failure = _Translations$system$failure$de._(_root);
 }
 
 // Path: tasks
@@ -571,6 +638,8 @@ class _Translations$tasks$de extends Translations$tasks$en {
   String get back => '‹ Alle Aufgaben';
   @override
   String get runNow => 'Jetzt ausführen';
+  @override
+  String runNamed({required Object name}) => '${name} jetzt ausführen';
   @override
   String get edit => 'Bearbeiten …';
   @override
@@ -683,7 +752,11 @@ class _Translations$tray$de extends Translations$tray$en {
   @override
   String get resume => 'Flotte fortsetzen';
   @override
+  String update({required Object version}) => 'Update verfügbar – kinhin ${version}…';
+  @override
   String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String upToDate({required Object version}) => '  kinhin ${version} (aktuell)';
   @override
   String get logs => 'Logs öffnen';
   @override
@@ -984,6 +1057,8 @@ class _Translations$diagnostics$checks$de extends Translations$diagnostics$check
       '${size} im Cache – mit Runnern geteilt, aber leer (image prepare ausführen)';
   @override
   String get projectImages => 'Projekt-Images';
+  @override
+  late final _Translations$diagnostics$checks$parts$de parts = _Translations$diagnostics$checks$parts$de._(_root);
 }
 
 // Path: diagnostics.posture
@@ -1273,6 +1348,16 @@ class _Translations$diagnostics$containers$de extends Translations$diagnostics$c
   @override
   String get delete => 'Löschen…';
   @override
+  String startNamed({required Object name}) => 'Container ${name} starten';
+  @override
+  String stopNamed({required Object name}) => 'Container ${name} stoppen';
+  @override
+  String restartNamed({required Object name}) => 'Container ${name} neu starten';
+  @override
+  String deleteNamed({required Object name}) => 'Container ${name} löschen';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'Volume ${name} löschen';
+  @override
   String stopTitle({required Object name}) => 'Container „${name}“ stoppen?';
   @override
   String get stopMessage =>
@@ -1370,6 +1455,37 @@ class _Translations$fleet$actions$de extends Translations$fleet$actions$en {
   String get moveDown => 'Nach unten';
 }
 
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$de extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'Flotte starten';
+  @override
+  String get starting => 'Flotte wird gestartet';
+  @override
+  String get stop => 'Flotte stoppen';
+  @override
+  String get stopping => 'Flotte wird gestoppt';
+  @override
+  String runNext({required Object name}) => '${name} als Nächstes ausführen';
+  @override
+  String clearNext({required Object name}) => '„Als Nächstes“ für ${name} aufheben';
+  @override
+  String pipeline({required Object id}) => 'Pipeline von ${id} anzeigen';
+  @override
+  String viewJob({required Object name}) => 'Job ${name} ansehen';
+  @override
+  String requeue({required Object account}) => 'Wartende Jobs auf ${account} neu einreihen';
+  @override
+  String skip({required Object account}) => 'Wartende Jobs auf ${account} überspringen';
+  @override
+  String get dismissDisk => 'Warnung zu Speicherdruck verwerfen';
+}
+
 // Path: fleet.actionFailed
 class _Translations$fleet$actionFailed$de extends Translations$fleet$actionFailed$en {
   _Translations$fleet$actionFailed$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -1410,9 +1526,6 @@ class _Translations$fleet$notes$de extends Translations$fleet$notes$en {
   @override
   String configProblem({required Object reason}) =>
       'Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: ${reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'Der Hintergrunddienst läuft mit ${daemon}, diese App ist ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -1460,6 +1573,8 @@ class _Translations$fleet$lane$de extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'Pool ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$de isolation = _Translations$fleet$lane$isolation$de._(_root);
 }
 
 // Path: fleet.jobs
@@ -1512,6 +1627,181 @@ class _Translations$fleet$eta$de extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'Aus';
+}
+
+// Path: intents.status
+class _Translations$intents$status$de extends Translations$intents$status$en {
+  _Translations$intents$status$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'Die Flotte ist gestoppt.';
+  @override
+  String get paused => 'Die Flotte ist pausiert.';
+  @override
+  String get running => 'Die Flotte läuft.';
+  @override
+  String get autoResume => 'Auto-Resume ist an – es gibt die Flotte frei, sobald die Warteschlange leer ist.';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} von ${capacity} VMs aktiv.';
+  @override
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+    n,
+    one: '${n} Job in der Warteschlange.',
+    other: '${n} Jobs in der Warteschlange.',
+  );
+  @override
+  String lastError({required Object error}) => 'Letzter Fehler: ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$de extends Translations$intents$pause$en {
+  _Translations$intents$pause$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'Die Flotte läuft nicht, daher gibt es nichts zu pausieren.';
+  @override
+  String get already => 'Die Flotte ist bereits pausiert.';
+  @override
+  String get done => 'Pausiert. Laufende Jobs werden beendet, aber es starten keine neuen VMs.';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$de extends Translations$intents$resume$en {
+  _Translations$intents$resume$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'Die Flotte läuft nicht, daher gibt es nichts fortzusetzen.';
+  @override
+  String get already => 'Die Flotte ist nicht pausiert.';
+  @override
+  String get done => 'Fortgesetzt.';
+}
+
+// Path: intents.start
+class _Translations$intents$start$de extends Translations$intents$start$en {
+  _Translations$intents$start$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'Die Flotte läuft bereits.';
+  @override
+  String get done => 'Gestartet. Wartende Jobs können beginnen.';
+  @override
+  String get uncertain => 'Der Start läuft – prüfe gleich den Flottenstatus.';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$de extends Translations$intents$stop$en {
+  _Translations$intents$stop$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'Die Flotte ist bereits gestoppt.';
+  @override
+  String get done => 'Gestoppt. Es starten keine neuen VMs.';
+  @override
+  String get uncertain => 'Das Stoppen läuft – prüfe gleich den Flottenstatus.';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$de extends Translations$intents$vm$en {
+  _Translations$intents$vm$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'Es wurde keine VM gewählt.';
+  @override
+  String unknown({required Object id}) => 'In der Flotte gibt es keine VM namens ${id}.';
+  @override
+  String deleted({required Object id}) => 'VM ${id} gelöscht.';
+  @override
+  String deletedAutoResume({required Object id}) =>
+      'VM ${id} gelöscht. Die Flotte ist pausiert; Auto-Resume gibt sie frei, sobald die Warteschlange leer ist.';
+  @override
+  String deletedPaused({required Object id}) =>
+      'VM ${id} gelöscht. Die Flotte ist pausiert, daher wird sie erst nach dem Fortsetzen neu erstellt.';
+  @override
+  String deleting({required Object id}) => '${id} wird gerade gelöscht – prüfe gleich den Flottenstatus.';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$de extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'VM ${id} wird noch geklont.';
+  @override
+  String booting({required Object id}) => 'VM ${id} bootet.';
+  @override
+  String registering({required Object id}) => 'VM ${id} registriert sich.';
+  @override
+  String warm({required Object id}) => 'VM ${id} ist vorgewärmt und wartet darauf, einem Job zugewiesen zu werden.';
+  @override
+  String ready({required Object id}) => 'VM ${id} ist bereit und wartet auf einen Job.';
+  @override
+  String busy({required Object id}) => 'VM ${id} führt einen Job aus.';
+  @override
+  String deleting({required Object id}) => 'VM ${id} wird gelöscht.';
+  @override
+  String failed({required Object id}) => 'VM ${id} ist fehlgeschlagen.';
+  @override
+  String job({required Object job}) => 'Sie arbeitet am Job ${job}.';
+  @override
+  String lastJob({required Object job}) => 'Ihr letzter Job war ${job}.';
+  @override
+  String lastError({required Object error}) => 'Letzter Fehler: ${error}.';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$de extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => 'Auto-Resume ist bereits an.';
+  @override
+  String get alreadyOff => 'Auto-Resume ist bereits aus.';
+  @override
+  String get on =>
+      'Auto-Resume ist an. Eine pausierte Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.';
+  @override
+  String get off => 'Auto-Resume ist aus. Eine Pause bleibt bestehen, bis du die Flotte fortsetzt.';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$de extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => 'Alles in Ordnung.';
+  @override
+  String get notReady => 'kinhin ist nicht vollständig bereit. Öffne die Diagnose für Details.';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (und ${more} weitere)';
 }
 
 // Path: isolation.banner
@@ -1739,6 +2029,10 @@ class _Translations$isolation$users$de extends Translations$isolation$users$en {
   @override
   String get idle => 'Frei';
   @override
+  String get ready => 'Die Sandbox-Benutzer sind installiert.';
+  @override
+  String get checking => 'Sandbox-Benutzer werden geprüft…';
+  @override
   String get missingBanner =>
       'Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt.';
   @override
@@ -1930,6 +2224,10 @@ class _Translations$runtimesPage$split$de extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'Auf Runtimes aufteilen';
+  @override
+  String lockHint({required Object name}) => 'Anteil von ${name} sperren, damit andere Regler ihn nicht ändern';
+  @override
+  String unlockHint({required Object name}) => '${name} entsperren';
   @override
   String lockShare({required Object name}) => 'Anteil von ${name} sperren';
   @override
@@ -2331,6 +2629,37 @@ class _Translations$settings$launch$de extends Translations$settings$launch$en {
   );
 }
 
+// Path: settings.updates
+class _Translations$settings$updates$de extends Translations$settings$updates$en {
+  _Translations$settings$updates$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Updates';
+  @override
+  String version({required Object current}) => 'kinhin ${current}';
+  @override
+  String lastChecked({required Object current, required Object when}) => 'kinhin ${current} — zuletzt geprüft ${when}';
+  @override
+  String checking({required Object current}) => 'kinhin ${current} — Prüfung läuft…';
+  @override
+  String upToDate({required Object current}) => 'kinhin ${current} ist aktuell';
+  @override
+  String upToDateSince({required Object current, required Object when}) =>
+      'kinhin ${current} ist aktuell — zuletzt geprüft ${when}';
+  @override
+  String available({required Object version, required Object current}) =>
+      'Update verfügbar – kinhin ${version} (du hast ${current}).';
+  @override
+  String failed({required Object reason}) => 'Update-Prüfung fehlgeschlagen: ${reason}';
+  @override
+  String get check => 'Nach Updates suchen…';
+  @override
+  String get install => 'Update installieren…';
+}
+
 // Path: settings.commandLine
 class _Translations$settings$commandLine$de extends Translations$settings$commandLine$en {
   _Translations$settings$commandLine$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -2678,6 +3007,12 @@ class _Translations$setup$mac$de extends Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'Das Vorbereiten des macOS-Images lädt etwa ${gb} GB herunter, speichert sie und dauert einmalig ungefähr ${time}. Du kannst die Flotte währenddessen starten: Es läuft im Hintergrund weiter, und macOS-Jobs beginnen, sobald es fertig ist. Linux-Runtimes sind deutlich kleiner.';
   @override
+  String get imagesHint =>
+      'Zusätzliche vorbereitete Images, etwa auf Xcode- oder Linux-Basis. Jedes hat seine eigene Basis und wird separat neu gebaut. Ein Image mit Linux im Namen entfernt automatisch das Label `macos` der Flotte.';
+  @override
+  String get servesLinux =>
+      'tart bedient Linux-Jobs – sein Basis-Image wird unten unter „Linux-Jobs“ gewählt. Füge unter „Weitere Images“ ein macOS-Image hinzu, damit macOS-Jobs weiterhin laufen können.';
+  @override
   String get costTime => '20 bis 60 Minuten';
   @override
   String get rebuildTitle => 'Runner-Image neu bauen?';
@@ -2863,6 +3198,20 @@ class _Translations$setup$tune$de extends Translations$setup$tune$en {
       'Repos mit keinem von beiden erhalten das einfache Basis-Image ohne gebackene Toolchains. Ihre Jobs können weiterhin pro Job `kinhin-toolchain install` ausführen.';
   @override
   String get docs => 'Doku lesen: Toolchains pro Projekt';
+}
+
+// Path: system.failure
+class _Translations$system$failure$de extends Translations$system$failure$en {
+  _Translations$system$failure$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Bei kinhin ist ein Problem aufgetreten';
+  @override
+  String message({required Object reason}) =>
+      'kinhin ist unerwartet abgestürzt:\n\n${reason}\n\nLogs: ~/Library/Application Support/Kinhin/logs/';
 }
 
 // Path: tasks.empty
@@ -3098,6 +3447,8 @@ class _Translations$tasks$check$de extends Translations$tasks$check$en {
   String get button => 'Prüfung';
   @override
   String get running => 'Prüfung auf dem Runner …';
+  @override
+  String checked({required Object time}) => 'Geprüft ${time}';
   @override
   String get never =>
       'Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.';
@@ -3594,6 +3945,8 @@ class _Translations$tray$label$de extends Translations$tray$label$en {
     one: 'kinhin, ${n} Runner, pausiert',
     other: 'kinhin, ${n} Runner, pausiert',
   );
+  @override
+  String get updatingQueue => 'kinhin, aktualisiert die Warteschlange';
 }
 
 // Path: accounts.status.stored
@@ -3640,6 +3993,32 @@ class _Translations$accounts$card$hint$de extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Verwende einen Pfad für ein Repository (oder Projekt) oder einen Gruppen-/Org-Namen, um alles darunter zu bedienen. Das Token wird in deinem Schlüsselbund gespeichert, nie in einer Datei.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$de extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'Sandbox-Benutzer';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$de extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'Container';
+  @override
+  String get none => 'Unisoliert';
 }
 
 // Path: isolation.levels.vm

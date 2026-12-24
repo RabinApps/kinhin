@@ -507,7 +507,7 @@ void main() {
           ['-b'],
         ],
       );
-      expect(parseLabels(' a, b  c,,'), ['a', 'b', 'c']);
+      expect(parseLabels(' a, b  c,,'), ['a', 'b  c']);
     });
 
     test('what a new route must have', () {

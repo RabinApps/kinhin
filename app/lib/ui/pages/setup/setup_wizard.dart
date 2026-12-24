@@ -14,6 +14,7 @@ import '../../../state/setup_controller.dart';
 import '../../../state/setup_form.dart';
 import '../../../state/shell_model.dart';
 import '../../components/basics.dart';
+import '../../components/default_button.dart';
 import '../../components/live.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
@@ -270,6 +271,8 @@ class _Foot extends StatelessWidget {
       kind: ButtonKind.primary,
       onPressed: plan == null || reasons.isNotEmpty || finishing ? null : (isLast ? onStart : () => go(1)),
     );
+    // While the step asks how to install something, Return answers that.
+    final continues = form.installing == null ? DefaultButton(next) : next;
     final padding = widthClass.pagePadding;
     return Container(
       // With large text in a small window this scrolls, from the buttons up, so that the step keeps half of the room.
@@ -291,7 +294,7 @@ class _Foot extends StatelessWidget {
             children: [
               ?note,
               if (widthClass.isNarrow)
-                Wrap(spacing: 8, runSpacing: 8, children: [?back, ?skip, next, openConfig])
+                Wrap(spacing: 8, runSpacing: 8, children: [?back, ?skip, continues, openConfig])
               else
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -299,7 +302,7 @@ class _Foot extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     Wrap(spacing: 8, runSpacing: 8, children: [?skip, openConfig]),
-                    Wrap(spacing: 8, runSpacing: 8, children: [?back, next]),
+                    Wrap(spacing: 8, runSpacing: 8, children: [?back, continues]),
                   ],
                 ),
             ],

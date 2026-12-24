@@ -33,7 +33,7 @@ Over a section:
 - **Sheets:** pipeline (jobs, steps, output), workflow test, make a video, support, new task, run a command, add route, container pool, edit config,
   webhook, install tool, choose a Linux runtime, Homebrew missing.
 - **Dialogs:** every confirmation, the reset scope and the typed `reset`.
-- **Outside the window:** the tray menu (five states) and notifications.
+- **Outside the window:** the tray menu (seven states) and notifications.
 
 A card for something this OS cannot do is left out, not disabled: Tart, Apple container and the sandbox users are macOS only, and Windows shows Docker and
 Host. The daemon says what the host supports ([section 6](#6-talking-to-the-rust-core)); the app has no list of its own.
@@ -67,7 +67,7 @@ Frames: `Fleet`, `Fleet / Queue ETA states`, `Narrow 350 / min window ETA …`, 
 - The app is one route with a state object that holds section, Diagnostics pane, task and open sheet. It is not a stack of pushed pages, so resizing across a
   breakpoint never loses the place or what was typed.
 - The section shortcuts and menu items of the SwiftUI app stay, with Ctrl for Cmd on Linux and Windows. The sidebar shortcut (Cmd-Opt-S) folds the
-  sidebar in Regular, does nothing in Compact, and opens the drawer in Narrow.
+  sidebar in Regular, does nothing in Compact, and opens the drawer in Narrow. A button at the top of the sidebar and of the rail does the same; in Compact it is disabled and its tooltip says why.
 - Escape closes the top layer: menu, dialog, sheet, then drawer.
 
 | | Narrow, 350 to 649 | Compact, 650 to 859 | Regular and larger, 860 and up |
@@ -195,25 +195,27 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 
 ### What the RPC lacks
 
-"Has" is answered by today's Swift daemon. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
+"Has" is answered by today's Swift daemon, or where it says so by the Rust daemon only. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
 
 | Page | Has | Needs |
 |---|---|---|
-| All | `ping` | `host_info` (OS, chip, supported runtimes, setup complete or not) |
+| All | `ping`; Rust: `host_info` | A code for why setup is not complete |
 | Setup wizard | none | `setup_status`, `setup_finish` |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
-| Runtimes, Isolation, most of Settings | `reload_config` | `config_get`, `config_edit`, `config_validate` |
+| Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get` (text only), `config_validate` | The settings in `config_get`, `config_edit`, `config_replace` |
 | Runtimes | none | `runtimes_status`, `start_container_service`, `pin_image` |
 | Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
 | Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
-| Diagnostics | `logs`, `bench_*`, `healing_*` | `doctor`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
 | Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon:** `host_info`, `config_get` (the text, the settings and a `revision`), `config_edit`, `config_validate` and `doctor`. Their final types
-  are in [rpc-protocol.md](../../rpc-protocol.md#4-methods); they are not those of `app/lib/schema/`, which has to map them.
+- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_validate` and `doctor`. Their types are in
+  [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones.
+- **Done in the Rust daemon only:** the settings (`config`) in the answer of `config_get`, and `config_edit`, for edits and for the whole text. It puts masked values
+  back that come unchanged. The app can use them now.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
   its place, so the app has to translate the paths it uses.
@@ -234,12 +236,15 @@ app's macOS beta waits for the Rust daemon.
 
 | State | The app shows |
 |---|---|
-| Looking for the daemon (at most a minute at launch) | Last section with placeholders, "Connecting…" |
+| Looking for the daemon (at most a minute at launch), or installing it | Last section with placeholders, and a calm "Connecting…" or "Installing the daemon…" |
 | Setup mode | The wizard |
 | Connected | The page |
-| No answer | The last data, greyed, with "Fleet not responding", the reason and Restart. Actions are off |
-| Not installed | "The daemon isn't running" with Start daemon |
-| Different version | A banner with Restart daemon; pages without their methods say "Update the daemon" |
+| No answer in time | The last data, greyed, with "Fleet not responding", the reason and Restart daemon. Actions are off |
+| Not running | The same with Start daemon, and why the last try failed |
+| Not running, and the app cannot install it (disk image, no CLI in the build) | The same without a button, and what to do |
+| Different version | A banner on Fleet and Settings with Restart daemon or "Use this app's copy"; pages without their methods say "Update the daemon", with the same button |
+
+These banners are drawn in `connection-banners-states-*.png`, the Settings card in `settings-daemon-states-*.png`. The tray says the same, and its Start brings up the daemon and then the fleet.
 
 A refused connection is retried once before it counts as no answer, because the daemon's listen queue is short. An action is never retried by itself: a timed-out
 stop or delete still completes in the daemon.
@@ -269,6 +274,22 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 - **Layout tests:** every page, sheet and dialog at 350 × 500, and on both sides of every breakpoint (649/650, 859/860, 1239/1240, 1727/1728) and 2560 wide, in English, German and right-to-left, light and dark, and at 200% text. A layout
   overflow fails the test.
 - **Goldens** compare with the exports: 350, 650, 1000, 1440 and 1920 wide.
+
+### Deliberate differences
+
+Where the app does not do what the Swift app does, on purpose:
+
+- **Return and danger:** Return never presses a red button; the Swift alerts accept it. A focused button gets Return before the default one, and typing `reset` and
+  pressing Return still works.
+- **Install without Homebrew:** an option that needs a missing Homebrew offers "Get Homebrew" instead of starting an install that fails.
+- **VMs kept ready:** the stepper shows 0 instead of "Off", and saves with each press instead of 600 ms after the last one.
+- **Fleet counters:** "checking every 5s" always shows, not only when the daemon has slowed down. The line does not call the queue's age stale, because the age and
+  the interval stand side by side.
+- **Spinner:** Pause and Resume show it too, not only Start and Stop.
+- **Webhooks:** a row also has the least severity ("warning+").
+- **Find in the log:** a new text starts at the newest match, and lines that arrive do not move the view while the bar is open. It looks in the component and the
+  message, not in the time and level.
+- **Labels for screen readers:** buttons in rows that Swift leaves as "Remove" or "Edit" name their target.
 
 ## 8. Open questions
 

@@ -2,24 +2,43 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// `config.yaml` as the daemon read it.
 final class ConfigFile {
-  /// Creates the answer. There is either a [config] or a [problem].
-  const ConfigFile({required this.path, required this.text, required this.revision, this.config, this.problem})
-    : assert((config == null) != (problem == null), 'a file loads, or it has a problem');
+  /// Creates the answer.
+  const ConfigFile({
+    required this.path,
+    required this.text,
+    required this.revision,
+    this.config,
+    this.problem,
+    this.masked = false,
+    this.editable = true,
+  }) : assert(config == null || problem == null, 'a file that loads has no problem');
 
   /// Where it is on the daemon's machine.
   final String path;
 
-  /// Its text, for the editor.
+  /// Its text, for the editor. It is not the whole truth when it is [masked].
   final String text;
 
   /// Changes with every change of the file. An edit names the one it was made for.
   final String revision;
 
-  /// The settings; null when the file does not load.
+  /// The settings; null when the file does not load, or when the daemon [lacksSettings].
   final Config? config;
 
   /// Why the file does not load, in the daemon's words.
   final String? problem;
+
+  /// Whether the daemon hid something in [text] that gives access, such as the address of a webhook.
+  final bool masked;
+
+  /// Whether the daemon can change the file.
+  final bool editable;
+
+  /// Whether the daemon is too old to say what the settings are, although the file loads.
+  bool get lacksSettings => config == null && problem == null;
+
+  /// Whether a text made from [text] can become the file. Saving a [masked] one would destroy what it hides.
+  bool get replaceable => editable && !masked;
 }
 
 /// One change to `config.yaml`. The daemon makes it line by line, so comments and order survive.

@@ -8,7 +8,7 @@ void main() {
   setUp(() => folder = Directory.systemTemp.createTempSync('kinhin-copy'));
   tearDown(() => folder.deleteSync(recursive: true));
 
-  /// A copy that finds the lock taken. The system's lock is per process, so the test cannot hold it against itself.
+  /// A copy that finds the lock taken. On Linux and macOS a process cannot hold the lock against itself.
   OnlyCopy second() => OnlyCopy(folder, lock: (_) async => null);
 
   test('a second copy opens the window of the first, and ends', () async {
@@ -60,4 +60,12 @@ void main() {
     await holder.stdin.close();
     await holder.exitCode;
   }, testOn: '!windows');
+
+  test('another holder has the lock on Windows, where a process can hold it against itself', () async {
+    final holder = await File('${folder.path}/app.lock').open(mode: FileMode.append);
+    await holder.lock();
+    expect(await OnlyCopy(folder).claim(onOpen: () {}), isTrue);
+    expect(FileSystemEntity.typeSync('${folder.path}/app.sock'), FileSystemEntityType.notFound);
+    await holder.close();
+  }, testOn: 'windows');
 }

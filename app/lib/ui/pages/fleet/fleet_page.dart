@@ -3,21 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../models/app_version.dart';
 import '../../../models/fleet_overview.dart';
 import '../../../rpc/rpc_failure.dart';
 import '../../../schema/queue_eta.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/eta_controller.dart';
 import '../../../state/fleet_controller.dart';
-import '../../../state/host_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/basics.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
-import '../../words/common_words.dart';
 import 'eta_card.dart';
 import 'fleet_actions.dart';
 import 'fleet_cards.dart';
@@ -94,38 +92,32 @@ class FleetPage extends StatelessWidget {
     final colors = context.colors;
     final status = fleet.value;
     final configProblem = context.select((ConfigController config) => config.value?.problem);
-    final daemon = context.select((HostController host) => host.value?.daemonVersion);
-    final app = context.read<AppVersion>();
     Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
     Widget error(String text) => AppBanner(text, widthClass: widthClass, color: colors.error);
     return [
-      if (fleet.failure case final failure?)
-        error(
-          [
-            t.shell.notResponding(reason: t.failureReason(failure)),
-            if (failure is DaemonNotRunning) t.fleet.notes.startDaemon,
-          ].join('\n'),
-        ),
+      if (fleet.failure case final failure?) notRespondingBanner(context, failure, widthClass: widthClass),
       if (fleet.diskPressureNotice case final notice?)
         AppBanner(
           notice,
           widthClass: widthClass,
           color: colors.warn,
-          action: AppButton(t.common.dismiss, small: true, onPressed: fleet.dismissDiskPressure),
+          action: AppButton(
+            t.common.dismiss,
+            small: true,
+            semanticLabel: t.fleet.actionNamed.dismissDisk,
+            onPressed: fleet.dismissDiskPressure,
+          ),
         ),
-      if (configProblem != null) error(t.fleet.notes.configProblem(reason: configProblem)),
+      // Without a fleet the last error says it, and no earlier config is in use.
+      if (configProblem != null && !hasNoFleet(status)) error(t.fleet.notes.configProblem(reason: configProblem)),
       if (status?.lastError case final text?) error(text),
-      if (daemon != null && app.differsFrom(daemon))
-        AppBanner(
-          '${t.fleet.notes.daemonDiffers(daemon: daemon, app: app.text)}\n${t.fleet.notes.updateDaemon}',
-          widthClass: widthClass,
-          color: colors.warn,
-        ),
+      ...daemonBanners(context, widthClass: widthClass),
       if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),
       if (fleet.state == FleetState.starting) note(t.fleet.notes.starting),
       if (fleet.state == FleetState.stopping) note(t.fleet.notes.stopping),
       if (fleet.state == FleetState.stopped) note(t.fleet.notes.stopped),
-      if (status case FleetStatus(paused: true, autoResume: true)) note(t.fleet.notes.autoResume),
+      if (status case FleetStatus(paused: true, autoResume: true, :final pollInterval))
+        note(pollInterval == null ? t.fleet.notes.autoResume : t.fleet.notes.autoResumeEvery(seconds: pollInterval)),
     ];
   }
 

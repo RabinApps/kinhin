@@ -1,0 +1,1087 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Checks that Tart, the container runtimes, credentials and the base image are ready." : {
+      "comment" : "IntentDescription in RunDoctorIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتحقق من جاهزية Tart وبيئات تشغيل الحاويات وبيانات الاعتماد والصورة الأساسية."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüft, ob Tart, die Container-Runtimes, Zugangsdaten und das Basis-Image bereit sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que Tart, los entornos de ejecución de contenedores, las credenciales y la imagen base estén listos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que Tart, les runtimes de conteneurs, les identifiants et l’image de base sont prêts."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בודק ש-Tart, סביבות הקונטיינרים, האישורים ואימג' הבסיס מוכנים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla che Tart, i runtime dei container, le credenziali e l'immagine di base siano pronti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tart、コンテナランタイム、認証情報、ベースイメージの準備状況を確認します。"
+          }
+        }
+      }
+    },
+    "Delete VM" : {
+      "comment" : "LocalizedStringResource in DeleteVMIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف VM"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar VM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la VM"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מחיקת VM"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina VM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM を削除"
+          }
+        }
+      }
+    },
+    "Deletes a stalled runner VM without opening the window. Pauses first so autoscale can't recreate it." : {
+      "comment" : "IntentDescription in DeleteVMIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحذف VM مشغّل متوقفًا دون فتح النافذة. يوقف مؤقتًا أولًا حتى لا يعيد التحجيم التلقائي إنشاءه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht eine hängende Runner-VM, ohne das Fenster zu öffnen. Pausiert zuerst, damit die automatische Skalierung sie nicht neu erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina una VM de runner bloqueada sin abrir la ventana. Primero pausa, para que el autoescalado no pueda volver a crearla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprime une VM de runner bloquée sans ouvrir la fenêtre. Met d’abord en pause pour que l’autoscale ne puisse pas la recréer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוחק VM של runner תקוע בלי לפתוח את החלון. משהה קודם כדי שהקצאת הקיבולת האוטומטית לא תיצור אותו מחדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina una VM bloccata senza aprire la finestra. Prima mette in pausa, così l'autoscaling non può ricrearla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止したランナー VM を、ウインドウを開かずに削除します。オートスケールで再作成されないよう、先に一時停止します。"
+          }
+        }
+      }
+    },
+    "Diagnose VM" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشخيص VM"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM diagnostizieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnosticar VM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostiquer la VM"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אבחון VM"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostica VM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM を診断"
+          }
+        }
+      }
+    },
+    "Disable Auto-Resume" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعطيل الاستئناف التلقائي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Resume deaktivieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar reanudación automática"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactiver la reprise automatique"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כיבוי חידוש אוטומטי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattiva ripresa automatica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動再開を無効にする"
+          }
+        }
+      }
+    },
+    "Enable Auto-Resume" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفعيل الاستئناف التلقائي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Resume aktivieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar reanudación automática"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer la reprise automatique"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפעלת חידוש אוטומטי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva ripresa automatica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動再開を有効にする"
+          }
+        }
+      }
+    },
+    "Fleet Status" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالة الأسطول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flottenstatus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de la flota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État de la flotte"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצב הצי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stato flotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートの状態"
+          }
+        }
+      }
+    },
+    "Lets a paused fleet resume on its own once the job queue is empty." : {
+      "comment" : "IntentDescription in AutoResumeIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتيح لأسطول موقوف مؤقتًا أن يستأنف من تلقاء نفسه عندما يصبح طابور المهام فارغًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lässt eine pausierte Flotte von selbst fortsetzen, sobald die Job-Warteschlange leer ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que una flota en pausa se reanude sola cuando la cola de trabajos esté vacía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet à une flotte en pause de reprendre d’elle-même une fois la file de jobs vide."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאפשר לצי מושהה להתחדש מעצמו כשתור המשימות ריק."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consente a una flotta in pausa di riprendere da sola quando la coda dei job è vuota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キューが空になったら、一時停止中のフリートが自動で再開するようにします。"
+          }
+        }
+      }
+    },
+    "Lets a paused fleet start runner VMs again." : {
+      "comment" : "IntentDescription in PauseFleetIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتيح لأسطول موقوف مؤقتًا أن يبدأ VMs المشغّلات من جديد."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lässt eine pausierte Flotte wieder Runner-VMs starten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite que una flota en pausa vuelva a iniciar VMs de runner."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet à une flotte en pause de démarrer de nouveau des VM de runner."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאפשר לצי מושהה להפעיל שוב VM של runners."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consente a una flotta in pausa di avviare di nuovo le VM runner."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中のフリートが、ランナー VM を再び起動できるようにします。"
+          }
+        }
+      }
+    },
+    "Makes a pause hold until the fleet is resumed by hand." : {
+      "comment" : "IntentDescription in AutoResumeIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجعل الإيقاف المؤقت قائمًا حتى يُستأنف الأسطول يدويًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lässt eine Pause bestehen, bis die Flotte von Hand fortgesetzt wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace que una pausa se mantenga hasta que la flota se reanude manualmente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fait durer une pause jusqu’à ce que la flotte soit reprise manuellement."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גורם להשהיה להימשך עד שהצי מחודש ידנית."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fa sì che una pausa resti attiva finché la flotta non viene ripresa manualmente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止を、フリートを手動で再開するまで続けるようにします。"
+          }
+        }
+      }
+    },
+    "Pause Fleet" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول مؤقتًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte pausieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar flota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre la flotte en pause"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "השהיית הצי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa flotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを一時停止"
+          }
+        }
+      }
+    },
+    "Pause Fleet First" : {
+      "comment" : "Parameter in DeleteVMIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول مؤقتًا أولًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte zuerst pausieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar la flota primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre d’abord la flotte en pause"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשהות את הצי קודם"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa flotta prima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にフリートを一時停止"
+          }
+        }
+      }
+    },
+    "Reports one runner VM's phase, assigned job, and last error — useful before deleting a stalled VM." : {
+      "comment" : "IntentDescription in DiagnoseVMIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض مرحلة VM مشغّل واحد والمهمة المسندة إليه وآخر خطأ — مفيد قبل حذف VM متوقف."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldet Phase, zugewiesenen Job und letzten Fehler einer Runner-VM – nützlich, bevor eine hängende VM gelöscht wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informa de la fase, el trabajo asignado y el último error de una VM de runner; útil antes de eliminar una VM bloqueada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indique la phase d’une VM de runner, son job assigné et sa dernière erreur — utile avant de supprimer une VM bloquée."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מדווח על השלב, המשימה המוקצית והשגיאה האחרונה של VM אחד של runner — שימושי לפני מחיקת VM תקוע."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riporta fase, job assegnato e ultimo errore di una VM runner — utile prima di eliminare una VM bloccata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 台のランナー VM のフェーズ、割り当てられたジョブ、最後のエラーを報告します — 停止した VM を削除する前に役立ちます。"
+          }
+        }
+      }
+    },
+    "Reports whether the runner fleet is running, how busy it is and how many jobs are queued." : {
+      "comment" : "IntentDescription in FleetStatusIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض ما إذا كان أسطول المشغّلات يعمل ومدى انشغاله وعدد المهام المنتظرة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldet, ob die Runner-Flotte läuft, wie ausgelastet sie ist und wie viele Jobs in der Warteschlange sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informa de si la flota de runners está en ejecución, de cuán ocupada está y de cuántos trabajos hay en cola."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indique si la flotte de runners tourne, son niveau d’occupation et le nombre de jobs en file."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מדווח אם צי ה-runners פועל, כמה הוא עסוק וכמה משימות בתור."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riporta se la flotta runner è in esecuzione, quanto è occupata e quanti job sono in coda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーフリートが実行中か、どれくらい忙しいか、キューに何件のジョブがあるかを報告します。"
+          }
+        }
+      }
+    },
+    "Resume Fleet" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استئناف الأسطول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte fortsetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar flota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre la flotte"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חידוש הצי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprendi flotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを再開"
+          }
+        }
+      }
+    },
+    "Run Diagnostics" : {
+      "comment" : "AppShortcut in KinhinShortcuts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل التشخيص"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnose ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar diagnóstico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer le diagnostic"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרצת אבחון"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegui diagnostica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断を実行"
+          }
+        }
+      }
+    },
+    "Runner VM" : {
+      "comment" : "TypeDisplayRepresentation in VMEntity",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM المشغّل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner-VM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM de runner"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM de runner"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM של runner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM runner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナー VM"
+          }
+        }
+      }
+    },
+    "Start Fleet" : {
+      "comment" : "Status-bar menu item",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء الأسطول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar flota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la flotte"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפעלת הצי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia flotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを開始"
+          }
+        }
+      }
+    },
+    "Starts the runner fleet so queued jobs can begin." : {
+      "comment" : "IntentDescription in StartStopFleetIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبدأ أسطول المشغّلات لتبدأ المهام المنتظرة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet die Runner-Flotte, damit wartende Jobs beginnen können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia la flota de runners para que los trabajos en cola puedan comenzar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarre la flotte de runners pour que les jobs en file puissent commencer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מפעיל את צי ה-runners כדי שמשימות בתור יוכלו להתחיל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia la flotta runner così i job in coda possono iniziare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーフリートを開始し、待機中のジョブを開始できるようにします。"
+          }
+        }
+      }
+    },
+    "Stop Fleet" : {
+      "comment" : "Status-bar menu item",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener flota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la flotte"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עצירת הצי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arresta flotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを停止"
+          }
+        }
+      }
+    },
+    "Stops the fleet from starting new runner VMs. Running jobs finish." : {
+      "comment" : "IntentDescription in PauseFleetIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمنع الأسطول من بدء VMs مشغّلات جديدة. تنتهي المهام الجارية."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verhindert, dass die Flotte neue Runner-VMs startet. Laufende Jobs werden beendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impide que la flota inicie nuevas VMs de runner. Los trabajos en ejecución terminan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empêche la flotte de démarrer de nouvelles VM de runner. Les jobs en cours se terminent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מונע מהצי להפעיל VM חדשים של runners. משימות רצות יסתיימו."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impedisce alla flotta di avviare nuove VM runner. I job in esecuzione terminano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートが新しいランナー VM を起動しないようにします。実行中のジョブは完了します。"
+          }
+        }
+      }
+    },
+    "Stops the runner fleet. Running jobs finish before the VMs go down." : {
+      "comment" : "IntentDescription in StartStopFleetIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوقف أسطول المشغّلات. تنتهي المهام الجارية قبل إيقاف VMs."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppt die Runner-Flotte. Laufende Jobs werden beendet, bevor die VMs heruntergefahren werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detiene la flota de runners. Los trabajos en ejecución terminan antes de que las VMs se apaguen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrête la flotte de runners. Les jobs en cours se terminent avant l’arrêt des VM."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוצר את צי ה-runners. משימות רצות מסתיימות לפני כיבוי ה-VM."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arresta la flotta runner. I job in esecuzione terminano prima che le VM si spengano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーフリートを停止します。実行中のジョブが完了してから VM が停止します。"
+          }
+        }
+      }
+    },
+    "VM" : {
+      "comment" : "Parameter in DeleteVMIntent",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

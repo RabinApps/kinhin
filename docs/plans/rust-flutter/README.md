@@ -42,7 +42,7 @@
 
 ## 3. Keep vs replace
 
-Detail per directory: [appendix-inventory.md](appendix-inventory.md).
+Detail per directory: [appendix-inventory.md](appendix-inventory.md). What is still missing compared with the Swift product: [parity.md](parity.md).
 
 | Area | Fate | Destination | Owner |
 |---|---|---|---|
@@ -52,7 +52,8 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md).
 | `KinhinKit/Fleet` (+ RPC, daemon) | Replace; **wire protocol kept** | `kinhin-fleet`, `kinhin-daemon` | [06](06-fleet-engine.md) |
 | `KinhinKit` Tasks, Setup, Telemetry, Alerting, Cache, Benchmarks, Workflow, Mobile, Video | Replace, after the engine | feature crates | [07](07-features.md) |
 | `kinhin` CLI | Replace; **commands, flags, output, exit codes kept** | `kinhin-cli` (clap) | [08](08-cli.md) |
-| Keychain (`Core/TokenStore*`), `Sandbox/`, `CKinhinSandbox`, LaunchAgent, App Intents | **Keep, as the Swift helper** | `kinhin-macos-helper` | [09](09-macos-helper.md) |
+| Keychain (`Core/TokenStore*`), `Sandbox/`, `CKinhinSandbox`, LaunchAgent | **Keep, as the Swift helper** | `kinhin-macos-helper` | [09](09-macos-helper.md) |
+| App Intents (`kinhin-app/Intents/`) | **Keep in Swift, thin**; Dart does the work | `app/macos/Runner/Intents/` | [09](09-macos-helper.md) |
 | `kinhin-app` (SwiftUI/AppKit) | Replace | Flutter app | [10](10-flutter-app.md) |
 | Signing, notarization, appcast, npm, Homebrew | Keep the process, swap the binaries; add MSI, winget, deb, rpm | release scripts | [11](11-packaging-release.md) |
 | `firewall/` (Go), `skills/`, `templates`, `examples/`, `video/`, `website/`, `docs/` | **Keep** | unchanged | [12](12-cutover-removal.md) |
@@ -164,7 +165,7 @@ A gate is passed when its owner doc's Definition of done is fully checked and it
 | Schedule risk from the size (121k lines) | Critical path is explicit; non-engine features follow cutover order | this README |
 
 Open questions: whether the tray is Flutter or a small native
-shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([09](09-macos-helper.md)).
+shim ([10](10-flutter-app.md)).
 
 ## 10. Document rules
 

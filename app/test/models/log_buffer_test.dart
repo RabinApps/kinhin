@@ -55,4 +55,17 @@ void main() {
       '2026-12-24 12:04:11 [info] [fleet] one\n    2026-12-24 12:04:12 [error] [fleet] two',
     );
   });
+
+  test('finds every place of a text, in capitals or not', () {
+    LogEntry entry(int seq, String message) =>
+        LogEntry(seq: seq, timestamp: const ReferenceDate(0), level: 'info', component: 'fleet', message: message);
+    final entries = [entry(1, 'Fleet up, fleet.'), entry(2, 'x'), entry(3, 'a.b')];
+    expect(
+      [for (final match in findInLog(entries, 'FLEET')) (match.entry.seq, match.start, match.end)],
+      [(1, 0, 5), (1, 7, 12), (1, 17, 22), (2, 0, 5), (3, 0, 5)],
+    );
+    expect(findInLog(entries, '.'), hasLength(2), reason: 'it is a text and not a pattern');
+    expect(findInLog(entries, ''), isEmpty);
+    expect({...findInLog(entries, 'x'), ...findInLog(entries, 'x')}, hasLength(1));
+  });
 }

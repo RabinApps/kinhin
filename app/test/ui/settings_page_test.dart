@@ -16,6 +16,7 @@ import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -64,7 +65,7 @@ Future<Config> _configOf(FakeKinhinClient client) async => (await client.config.
 final class _OldDaemon implements RpcChannel {
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async =>
-      throw const DaemonRefused('unknown method');
+      throw RpcFailure.refused('undecodable request');
 }
 
 void main() {
@@ -91,7 +92,7 @@ void main() {
       'Exported by the daemon.',
       'http://127.0.0.1:9464/metrics',
       'No export problems reported.',
-      'hooks.slack.com · warning+ · all events',
+      'slack · https://hooks.slack.com · warning+ · all events',
       'Serving the fleet',
       'Sandbox users',
     ]) {
@@ -335,7 +336,7 @@ void main() {
       client.config.check = (_) => null;
       await _tap(tester, _onTop('Add'));
       expect(find.text('Webhook ops saved.'), findsOneWidget);
-      expect(find.text('chat.example.com · critical+ · disk'), findsOneWidget);
+      expect(find.text('discord · https://chat.example.com · critical+ · disk'), findsOneWidget);
       expect(client.settings.tokenAccounts, {'ops'});
       expect((await client.config.read()).text, isNot(contains('very-secret')));
     });
@@ -433,7 +434,10 @@ void main() {
 
       await open(tester);
       await look('0.9.1', '0.9.2');
-      expect(find.text('The background daemon runs 0.9.1, this app is 0.9.2.'), findsOneWidget);
+      expect(
+        find.textContaining('The background daemon runs 0.9.1, this app is 0.9.2.\nRun kinhin daemon install'),
+        findsOneWidget,
+      );
       expect(_button('Restart daemon'), findsOneWidget, reason: 'only the one in the card');
       await look(null, '0.9.2', MismatchFix.reinstall);
       expect(find.text('The background daemon runs an older build than this app (0.9.2).'), findsOneWidget);
@@ -444,6 +448,48 @@ void main() {
       expect(find.textContaining('its binary is missing'), findsOneWidget);
       await _tap(tester, _button('Restart daemon').first);
       expect(find.textContaining('its binary is missing'), findsNothing);
+    });
+  });
+
+  group('the daemon card', () {
+    testWidgets('stops what it does when asked to', (tester) async {
+      client.settings.cliTime = const Duration(minutes: 5);
+      await open(tester);
+      expect(_button('Cancel'), findsNothing);
+      await _tap(tester, _button('Restart daemon'));
+      await _tap(tester, _button('Cancel'));
+      expect(find.text('Restarting the daemon…'), findsNothing);
+      expect(_button('Cancel'), findsNothing);
+      expect(find.byType(AppDialog), findsNothing, reason: 'the user knows');
+      await tester.pump(const Duration(minutes: 5));
+    });
+
+    testWidgets('has no buttons in a build without the CLI, and says how to start one', (tester) async {
+      client.settings.cli = AppCli.missing;
+      client.failure = const DaemonNotRunning();
+      await open(tester);
+      for (final label in const ['Start daemon', 'Restart daemon', 'Install daemon…', 'Uninstall daemon…']) {
+        expect(_button(label), findsNothing, reason: label);
+      }
+      expect(find.textContaining("can't install the background daemon. Run kinhin daemon in"), findsNWidgets(2));
+    });
+
+    testWidgets('installs nothing from a disk image', (tester) async {
+      client.settings
+        ..cli = AppCli.needsMove
+        ..daemonInstalled = false;
+      client.failure = const DaemonNotRunning();
+      await open(tester);
+      expect(_button('Install daemon…'), findsNothing);
+      expect(_button('Start daemon'), findsNothing);
+      expect(find.textContaining('move kinhin to your Applications folder'), findsNWidgets(2));
+    });
+
+    testWidgets('leaves out the command where the app cannot link it', (tester) async {
+      client.settings.commandLine = null;
+      await open(tester);
+      expect(find.text('Command line tool'), findsNothing);
+      expect(find.text('Files'), findsOneWidget);
     });
   });
 

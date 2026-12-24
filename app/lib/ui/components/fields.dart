@@ -5,6 +5,7 @@ import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import '../theme/theme.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
 /// The label over a control, with the help or the error under it.
 class Labelled extends StatelessWidget {
@@ -39,7 +40,9 @@ class Labelled extends StatelessWidget {
         if (error case final error?)
           Semantics(
             liveRegion: true,
-            child: Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+            child: Selectable(
+              child: Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+            ),
           )
         else if (help case final help?)
           Text(help, style: text.bodySmall),
@@ -54,6 +57,35 @@ BoxDecoration _box(BuildContext context, {required bool error}) => BoxDecoration
   borderRadius: BorderRadius.circular(8),
   border: Border.all(color: error ? context.colors.error : context.colors.line),
 );
+
+/// The box around the text of a field, with [hint] in [style] while it is empty.
+InputDecoration fieldDecoration(
+  BuildContext context, {
+  required String? hint,
+  required TextStyle style,
+  bool hasError = false,
+}) {
+  final colors = context.colors;
+  OutlineInputBorder border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(8),
+    borderSide: BorderSide(color: color),
+  );
+  final rest = border(hasError ? colors.error : colors.line);
+  return InputDecoration(
+    isDense: true,
+    filled: true,
+    fillColor: colors.surface,
+    hoverColor: Colors.transparent,
+    hintText: hint,
+    hintStyle: style.copyWith(color: colors.textMuted),
+    hintMaxLines: 1,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    border: rest,
+    enabledBorder: rest,
+    disabledBorder: rest,
+    focusedBorder: border(hasError ? colors.error : colors.accent),
+  );
+}
 
 /// A text field. The page owns the [value]; the field keeps the cursor.
 class AppTextField extends StatefulWidget {
@@ -98,7 +130,7 @@ class AppTextField extends StatefulWidget {
   /// Whether it holds a command, a path or code.
   final bool mono;
 
-  /// Whether the text is hidden until the user asks to see it.
+  /// Whether the text is hidden until the user asks to see it. It hides again once they leave the field.
   final bool secret;
 
   /// How many lines high it is.
@@ -116,7 +148,24 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late final _controller = TextEditingController(text: widget.value);
+  final _focus = FocusNode();
   bool _hidden = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_hideAgain);
+  }
+
+  void _hideAgain() {
+    if (!_focus.hasFocus && !_hidden) setState(() => _hidden = true);
+  }
+
+  /// Shows or hides the text. The field gets the focus, so that leaving it hides the text again.
+  void _toggle() {
+    setState(() => _hidden = !_hidden);
+    if (!_hidden) _focus.requestFocus();
+  }
 
   @override
   void didUpdateWidget(AppTextField old) {
@@ -127,6 +176,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -135,11 +185,6 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final style = widget.mono ? monoStyle(context, size: 13) : Theme.of(context).textTheme.bodyMedium!;
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: color),
-    );
-    final rest = border(widget.error == null ? colors.line : colors.error);
     return Labelled(
       label: widget.label,
       help: widget.help,
@@ -148,6 +193,7 @@ class _AppTextFieldState extends State<AppTextField> {
         label: widget.semanticLabel ?? widget.label,
         child: TextField(
           controller: _controller,
+          focusNode: _focus,
           enabled: widget.onChanged != null,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
@@ -158,29 +204,18 @@ class _AppTextFieldState extends State<AppTextField> {
           maxLines: widget.lines,
           inputFormatters: [if (widget.digitsOnly) FilteringTextInputFormatter.digitsOnly],
           style: style,
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: colors.surface,
-            hoverColor: Colors.transparent,
-            hintText: widget.hint,
-            hintStyle: style.copyWith(color: colors.textMuted),
-            hintMaxLines: 1,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            border: rest,
-            enabledBorder: rest,
-            disabledBorder: rest,
-            focusedBorder: border(widget.error == null ? colors.accent : colors.error),
-            suffixIconConstraints: const BoxConstraints.tightFor(width: 34, height: 32),
-            suffixIcon: widget.secret
-                ? IconButton(
-                    padding: EdgeInsets.zero,
-                    tooltip: _hidden ? context.t.common.showValue : context.t.common.hideValue,
-                    onPressed: () => setState(() => _hidden = !_hidden),
-                    icon: LineIconView(LineIcon.eye, color: _hidden ? null : colors.accentText),
-                  )
-                : null,
-          ),
+          decoration: fieldDecoration(context, hint: widget.hint, style: style, hasError: widget.error != null)
+              .copyWith(
+                suffixIconConstraints: const BoxConstraints.tightFor(width: 34, height: 32),
+                suffixIcon: widget.secret
+                    ? IconButton(
+                        padding: EdgeInsets.zero,
+                        tooltip: _hidden ? context.t.common.showValue : context.t.common.hideValue,
+                        onPressed: _toggle,
+                        icon: LineIconView(LineIcon.eye, color: _hidden ? null : colors.accentText),
+                      )
+                    : null,
+              ),
         ),
       ),
     );

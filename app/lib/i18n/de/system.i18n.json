@@ -2,5 +2,9 @@
   "needsAttention": "kinhin braucht Aufmerksamkeit",
   "notResponding": "kinhin-Flotte antwortet nicht",
   "fixedProblem": "kinhin hat ein Problem behoben",
-  "servingJobs": "kinhin bearbeitet CI-Jobs"
+  "servingJobs": "kinhin bearbeitet CI-Jobs",
+  "failure": {
+    "title": "Bei kinhin ist ein Problem aufgetreten",
+    "message": "kinhin ist unerwartet abgestürzt:\n\n{reason}\n\nLogs: ~/Library/Application Support/Kinhin/logs/"
+  }
 }

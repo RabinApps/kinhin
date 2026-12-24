@@ -18,21 +18,20 @@ enum LaunchMode {
   menuBarOnly,
 }
 
-/// Which releases the app offers as updates.
-enum UpdateChannel {
-  /// Finished releases.
-  stable,
-
-  /// Releases to try, too.
-  beta,
-}
-
 /// The app's own settings. The daemon has no part in them, so they are not in `config.yaml`.
 ///
 /// A value that this version does not know reads as the default, and stays in the store until it is changed.
 final class AppPreferences extends ChangeNotifier {
   /// Reads the preferences from [_store].
   AppPreferences(this._store) : _values = _store.read();
+
+  /// Where the [launchMode] is stored, by its name.
+  static const launchModeKey = 'launchMode';
+
+  /// Whether the preferences of the SwiftUI app were taken over.
+  static const oldTakenKey = 'oldPreferencesTaken';
+
+  static const _autostartKey = 'autostartMoved';
 
   final PreferencesStore _store;
   final Map<String, Object?> _values;
@@ -43,12 +42,8 @@ final class AppPreferences extends ChangeNotifier {
   String? get problem => _problem;
 
   /// What the app shows of itself.
-  LaunchMode get launchMode => _named(LaunchMode.values, 'launchMode') ?? LaunchMode.windowAndMenuBar;
-  set launchMode(LaunchMode mode) => _set('launchMode', mode.name);
-
-  /// Which releases it offers.
-  UpdateChannel get updateChannel => _named(UpdateChannel.values, 'updateChannel') ?? UpdateChannel.stable;
-  set updateChannel(UpdateChannel channel) => _set('updateChannel', channel.name);
+  LaunchMode get launchMode => _named(LaunchMode.values, launchModeKey) ?? LaunchMode.windowAndMenuBar;
+  set launchMode(LaunchMode mode) => _set(launchModeKey, mode.name);
 
   /// The code of the language the user chose, such as `de`; null for the system's.
   String? get language => switch (_values['language']) {
@@ -65,6 +60,10 @@ final class AppPreferences extends ChangeNotifier {
   bool get sidebarFolded => _values['sidebarFolded'] == true;
   set sidebarFolded(bool folded) => _set('sidebarFolded', folded);
 
+  /// Whether what the SwiftUI app stored about starting the fleet is in `config.yaml`.
+  bool get autostartMoved => _values[_autostartKey] == true;
+  set autostartMoved(bool moved) => _set(_autostartKey, moved);
+
   /// Where the window was; null when it never moved.
   WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
   set windowPlace(WindowPlace? place) => _set('window', place?.toJson());
@@ -72,9 +71,9 @@ final class AppPreferences extends ChangeNotifier {
   /// Called after a [reset], to undo what the app itself set up in the system.
   void Function()? onReset;
 
-  /// Forgets everything, as if the app had never run.
+  /// Forgets everything, as if the app had never run. The SwiftUI app's preferences do not come back either.
   void reset() {
-    _values.clear();
+    _values.removeWhere((key, _) => key != oldTakenKey && key != _autostartKey);
     _save();
     onReset?.call();
   }

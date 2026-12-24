@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../desktop/login_item.dart';
+import '../../state/app_log.dart';
 
 /// Whether the system opens the app at login. The system's list is the only truth: this shows it, and keeps nothing.
 final class LoginSwitch extends ChangeNotifier {
   /// Creates the switch of [_item] and reads it. Without an item the app cannot be on the list.
-  LoginSwitch(this._item) {
+  LoginSwitch(this._item, {this._log}) {
     unawaited(look());
   }
 
   final LoginItem? _item;
+  final AppLog? _log;
   LoginItemState _state = LoginItemState.off;
   int _changes = 0;
   Future<LoginItemFailure?> _lastChange = Future.value();
@@ -45,8 +47,12 @@ final class LoginSwitch extends ChangeNotifier {
     LoginItemFailure? failure;
     try {
       await _item!.turn(on: on);
+      _log?.info('app', 'launch-at-login: ${on ? 'registered' : 'removed'} main-app login item');
     } on LoginItemFailure catch (error) {
       failure = error;
+      error is LoginItemNeedsApproval
+          ? _log?.warn('app', 'launch-at-login: registered; waiting for approval in System Settings')
+          : _log?.error('app', 'launch-at-login ${on ? 'register' : 'unregister'} failed: $error');
     }
     _changes--;
     await look();

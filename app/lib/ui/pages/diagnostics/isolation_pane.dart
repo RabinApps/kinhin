@@ -27,7 +27,7 @@ class IsolationPane extends StatelessWidget {
           CheckCard(
             widthClass: frame.widthClass,
             title: context.t.diagnostics.health.posture,
-            checks: report == null ? const [] : context.t.isolationChecks(report),
+            checks: report == null ? const [] : context.t.isolationChecks(report, onMac: daemonOnMac(context)),
           ),
         ],
         const [],

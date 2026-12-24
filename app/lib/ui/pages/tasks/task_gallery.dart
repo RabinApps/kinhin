@@ -94,6 +94,7 @@ class _TemplateCard extends StatelessWidget {
               Wrap(spacing: 6, runSpacing: 4, children: [AppBadge(t.tasks.places.sandboxed), AppBadge(schedule)]),
               AppButton(
                 t.tasks.gallery.customize,
+                semanticLabel: t.common.about(action: t.tasks.gallery.customize, name: t.templateName(template)),
                 kind: ButtonKind.primary,
                 onPressed: enabled ? () => showTaskSheet(context, host: host, template: template) : null,
               ),

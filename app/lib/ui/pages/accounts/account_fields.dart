@@ -69,9 +69,14 @@ class ConnectButton extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => AppButton(
-    account.hasToken ? context.t.accounts.card.replace : context.t.accounts.card.connect,
-    kind: ButtonKind.primary,
-    onPressed: enabled && !account.isChecking ? account.connect : null,
-  );
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final label = account.hasToken ? t.accounts.card.replace : t.accounts.card.connect;
+    return AppButton(
+      label,
+      semanticLabel: t.common.about(action: label, name: t.accountName(account)),
+      kind: ButtonKind.primary,
+      onPressed: enabled && !account.isChecking ? account.connect : null,
+    );
+  }
 }

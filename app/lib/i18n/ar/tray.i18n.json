@@ -18,7 +18,8 @@
       "other": "kinhin، {n} مشغّل، متوقف مؤقتًا",
       "two": "kinhin، مشغّلان، متوقف مؤقتًا",
       "zero": "kinhin، {n} مشغّل، متوقف مؤقتًا"
-    }
+    },
+    "updatingQueue": "kinhin، يحدّث الطابور"
   },
   "instances": "VMs",
   "noInstances": "  (لا توجد VMs)",
@@ -36,7 +37,9 @@
   "stop": "إيقاف الأسطول",
   "pause": "إيقاف الأسطول مؤقتًا",
   "resume": "استئناف الأسطول",
+  "update": "يتوفر تحديث — kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (محدّث)",
   "logs": "فتح السجلات",
   "support": "ادعم kinhin…",
   "quit": "إنهاء"

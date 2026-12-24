@@ -9,16 +9,20 @@ import '../components/app_dialog.dart';
 import '../components/app_sheet.dart';
 import '../components/basics.dart';
 import '../components/fields.dart';
+import '../components/open_target.dart';
 import '../theme/colors.dart';
 import '../words/common_words.dart';
 
-/// Opens `config.yaml` as text, also when it does not load. The daemon keeps the old file unless the new one loads.
+/// Opens `config.yaml` as text, also when it does not load. The daemon keeps the old file unless the new one loads. A file
+/// that the daemon could not take back opens in the user's own editor instead.
 Future<void> showEditConfig(BuildContext context) async {
   final config = context.read<ConfigController>();
   // The text as it is now, not as the last look found it.
   await config.refresh();
   if (!context.mounted) return;
   switch ((config.failure, config.value)) {
+    case (null, final file?) when !file.replaceable:
+      await openFileAt(context, file.path);
     case (null, final file?):
       await showSheet<void>(context, (_) => _EditConfigSheet(file));
     case (final failure, _):

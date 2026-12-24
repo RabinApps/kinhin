@@ -5,8 +5,8 @@ import '../../rpc/rpc_failure.dart';
 import '../../state/live_controller.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
-import '../words/common_words.dart';
 import 'app_banner.dart';
+import 'daemon_banners.dart';
 
 /// Keeps [controllers] fresh while [child] is on screen and the window is in view, and lets them rest otherwise.
 class WhileShown extends StatefulWidget {
@@ -63,24 +63,26 @@ class _WhileShownState extends State<WhileShown> {
 }
 
 /// What a page says about its connection: nothing when all is well; that it is connecting; that the daemon does not
-/// answer; or that the daemon is too old for this page. The first of [controllers] with something to say speaks.
+/// answer; or that the daemon is too old for this page, or for a part of it. The first of [controllers] with something to say speaks.
 List<Widget> connectionBanners(
   BuildContext context,
   List<LiveController<Object>> controllers, {
   required WidthClass widthClass,
 }) {
   final t = context.t;
-  final colors = context.colors;
   final failures = [for (final controller in controllers) ?controller.failure];
+  List<Widget> tooOld() => [
+    AppBanner(
+      t.shell.updateDaemon,
+      widthClass: widthClass,
+      color: context.colors.warn,
+      action: daemonUpdateButton(context),
+    ),
+  ];
   return switch (failures) {
-    [DaemonTooOld(), ...] => [AppBanner(t.shell.updateDaemon, widthClass: widthClass, color: colors.warn)],
-    [final failure, ...] => [
-      AppBanner(
-        t.shell.notResponding(reason: t.failureReason(failure)),
-        widthClass: widthClass,
-        color: colors.error,
-      ),
-    ],
+    [DaemonTooOld(), ...] => tooOld(),
+    [final failure, ...] => [notRespondingBanner(context, failure, widthClass: widthClass)],
+    [] when controllers.any((controller) => controller.answersInPart) => tooOld(),
     [] when controllers.any((controller) => controller.value == null) => [
       Text(t.shell.connecting, style: Theme.of(context).textTheme.bodySmall),
     ],

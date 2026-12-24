@@ -7,6 +7,7 @@ import '../../../state/config_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/telemetry_controller.dart';
 import '../../components/app_banner.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
@@ -18,8 +19,9 @@ import 'language.dart';
 import 'launch_card.dart';
 import 'reset_card.dart';
 import 'telemetry_card.dart';
+import 'updates_card.dart';
 
-/// The app and the daemon themselves: login, files, telemetry, alerts, the daemon, reset and support.
+/// The app and the daemon themselves: login, updates, files, telemetry, alerts, the daemon, reset and support.
 ///
 /// What a card needs and nobody could tell yet leaves the card out; a banner says why.
 class SettingsPage extends StatelessWidget {
@@ -43,13 +45,14 @@ class SettingsPage extends StatelessWidget {
     final app = [
       LanguageCard(widthClass: widthClass),
       LaunchCard(widthClass: widthClass),
-      if (installation != null) CommandLineCard(installation.commandLine, widthClass: widthClass),
+      UpdatesCard(widthClass: widthClass),
+      if (installation?.commandLine case final tool?) CommandLineCard(tool, widthClass: widthClass),
       if (file != null || installation != null)
         FilesCard(widthClass: widthClass, config: file?.path, logs: installation?.logsFolder),
     ];
     final reporting = [
       fromDaemon(TelemetryCard(widthClass: widthClass, now: now)),
-      if (file != null)
+      if (file != null && !file.lacksSettings)
         fromDaemon(AlertsCard(file.config == null ? null : AlertSettings(file.config!), widthClass: widthClass)),
     ];
     final daemon = [
@@ -65,7 +68,8 @@ class SettingsPage extends StatelessWidget {
         widthClass: widthClass,
         title: context.t.sections.settings,
         banners: [
-          ...connectionBanners(context, [config, settings], widthClass: widthClass),
+          // The daemon's own card says it then.
+          if (!settings.isChangingDaemon) ...connectionBanners(context, [config, settings], widthClass: widthClass),
           if (file?.problem case final reason?)
             AppBanner(
               context.t.settings.unreadableConfig(reason: reason),

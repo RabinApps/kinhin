@@ -100,21 +100,29 @@ class _AlertsCardState extends State<AlertsCard> {
             title: webhook.name,
             lines: [
               [
-                webhook.host,
+                webhook.format.raw,
+                webhook.endpoint,
                 // It also receives what is worse.
                 '${webhook.minSeverity.raw}+',
                 webhook.events?.map((event) => event.raw).join(', ') ?? t.allEvents,
               ].join(' · '),
             ],
             buttons: [
-              AppButton(common.edit, small: true, onPressed: canEdit ? () => _edit(webhook) : null),
+              AppButton(
+                common.edit,
+                semanticLabel: common.about(action: common.edit, name: webhook.name),
+                small: true,
+                onPressed: canEdit ? () => _edit(webhook) : null,
+              ),
               AppButton(
                 t.test,
+                semanticLabel: common.about(action: t.test, name: webhook.name),
                 small: true,
                 onPressed: _testing == null && config.failure == null ? () => _test(webhook.name) : null,
               ),
               AppButton(
                 common.remove,
+                semanticLabel: common.about(action: common.remove, name: webhook.name),
                 small: true,
                 onPressed: canEdit ? () => _save(alerts.remove(webhook.name), t.removed(name: webhook.name)) : null,
               ),
@@ -124,7 +132,11 @@ class _AlertsCardState extends State<AlertsCard> {
         CardButtons(
           buttons: [
             AppButton(t.add, onPressed: canEdit ? _edit : null),
-            AppButton(common.refresh, onPressed: config.refresh),
+            AppButton(
+              common.refresh,
+              semanticLabel: common.about(action: common.refresh, name: t.title),
+              onPressed: config.refresh,
+            ),
           ],
         ),
         if (_result case (final text, :final worked)?) Note(text, color: worked ? colors.ok : colors.error),

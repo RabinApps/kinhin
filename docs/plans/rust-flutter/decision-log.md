@@ -12,7 +12,7 @@
 | 2026-12-18 | Windows guests on Apple Silicon is out of scope, built later in Rust, nothing in Swift | Ship it in Swift first | [README](README.md#1-status-and-scope) |
 | 2026-12-18 | Plan is a master README plus numbered sub-plans on one template | One long plan | [README](README.md#10-document-rules) |
 | 2026-12-24 | Tray and menu bar through the `nativeapi` package, no shim of our own | A native shim per system; `system_tray` (last release 2023) | [10](10-flutter-app.md) |
-| open | App Intents kept as a Swift target or dropped | n/a | [09](09-macos-helper.md) |
+| open | App Intents kept as a Swift target or dropped (settled on 2026-12-24, below) | n/a | [09](09-macos-helper.md) |
 | 2026-12-23 | Windows hosts run jobs in Docker and in host mode; Windows VMs come later, so G7 no longer accepts "at least one provider" | Hyper-V or WSL2 provider in G7 | [14](14-windows-host.md), [README](README.md#7-gates) |
 | 2026-12-23 | 100% coverage of new Rust and Dart code from the first PR, and e2e for happy and unhappy paths on every host and runtime | A lower threshold; a gate added at cutover; covering the Swift code that is being replaced | [test strategy](test-strategy.md), [02](02-workspace-harness.md) |
 | 2026-12-24 | The Flutter window's minimum is 350 × 500 on every OS, with a responsive layout | The SwiftUI app's 650 × 480 | [Flutter app design](flutter-design.md#5-window-size), `design/kinhin-flutter.fig` |
@@ -30,3 +30,6 @@
 | 2026-12-24 | The Flutter app is started with Fleet, on a fleet in memory, before step 1 (tray) is done | The tray prototype first | [10](10-flutter-app.md) |
 | 2026-12-24 | Tokens on Windows are in the Windows Credential Manager, through `windows-native-keyring-store` | A file sealed with DPAPI: the safe crates for it have few users, and the one that seals for a user is built on `winapi` | [03](03-core-config-state.md), [state-format.md](../../state-format.md#8-secrets) |
 | 2026-12-24 | Notifications through the `flutter_local_notifications` package; the machine is kept awake with each system's own means | A native shim of our own per system; `wakelock_plus`, which keeps the screen on | [Flutter architecture](flutter-architecture.md#6-native-code) |
+| 2026-12-24 | App Intents stay, in the Flutter app's Runner: Swift declares them and Dart does the work | Dropping them; a Swift target of their own that calls the RPC, which the app's menus and tray would not follow | [09](09-macos-helper.md), [Flutter architecture](flutter-architecture.md#6-native-code) |
+| 2026-12-24 | The replacement has the same features as the Swift product; only the app's design differs (Alex asked for it). So Foundation Models healing, Video and Mobile stay in the first release | Leaving some for later, as 07 allowed | [parity.md](parity.md) |
+| 2026-12-24 | The Flutter app's bundle contains the CLI, which installs and repairs the daemon and checks a machine without one | An installer written in Dart | [parity.md](parity.md#2-the-app-without-a-daemon) |

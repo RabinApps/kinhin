@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
+import 'default_button.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
 /// Opens a sheet over the page: a form, or a closer look at one thing. [builder] returns an [AppSheet]. Escape and its
 /// buttons close it; a click beside it does not, so nothing typed is lost by accident.
@@ -33,7 +35,7 @@ class AppSheet extends StatelessWidget {
   /// The widest it gets outside Narrow.
   final double maxWidth;
 
-  /// The buttons at the bottom, in reading order: Cancel first.
+  /// The buttons at the bottom, in reading order: Cancel first. Return presses the default one ([DefaultButton]).
   final List<Widget> actions;
 
   /// The body, from top to bottom.
@@ -91,7 +93,11 @@ class AppSheet extends StatelessWidget {
                             icon: LineIconView(LineIcon.back, color: colors.text),
                           ),
                         Expanded(
-                          child: Semantics(namesRoute: true, header: true, child: Text(title, style: text.titleLarge)),
+                          child: Semantics(
+                            namesRoute: true,
+                            header: true,
+                            child: Selectable(child: Text(title, style: text.titleLarge)),
+                          ),
                         ),
                       ],
                     ),
@@ -109,7 +115,9 @@ class AppSheet extends StatelessWidget {
                         spacing: 12,
                         children: [
                           if (subtitle case final subtitle?)
-                            Text(subtitle, style: text.bodyMedium!.copyWith(color: colors.textMuted)),
+                            Selectable(
+                              child: Text(subtitle, style: text.bodyMedium!.copyWith(color: colors.textMuted)),
+                            ),
                           ...children,
                         ],
                       ),
@@ -121,7 +129,12 @@ class AppSheet extends StatelessWidget {
                       decoration: BoxDecoration(
                         border: Border(top: BorderSide(color: colors.line)),
                       ),
-                      child: Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: actions),
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: DefaultButton.among(actions),
+                      ),
                     ),
                 ],
               ),

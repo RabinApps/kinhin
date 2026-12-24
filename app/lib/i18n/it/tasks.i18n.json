@@ -48,6 +48,7 @@
   },
   "back": "‹ Tutte le attività",
   "runNow": "Esegui ora",
+  "runNamed": "Esegui {name} ora",
   "edit": "Modifica…",
   "nextRunAt": "{schedule} · prossima esecuzione {time}",
   "places": {
@@ -105,6 +106,7 @@
     "subtitle": "Esegue l’attività una volta sul suo runner ed elenca gli strumenti trovati. È un’esecuzione reale, senza nuovi tentativi.",
     "button": "Verifica",
     "running": "Verifica sul runner…",
+    "checked": "Controllato alle {time}",
     "never": "Non ancora verificato. Una verifica avvia una volta la VM, il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.",
     "found": "trovato",
     "missing": "mancante",

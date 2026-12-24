@@ -1,0 +1,173 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "config_get",
+        "config_validate",
+        "doctor",
+        "host_info"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "status": {
+    "payload": {
+      "alerts": [
+        {
+          "message": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+          "source": "startup"
+        }
+      ],
+      "capacityCap": 0,
+      "desired": 0,
+      "jobCapacity": 0,
+      "lastError": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "paused": false,
+      "queueDepth": 0,
+      "records": [],
+      "running": false,
+      "runningTasks": 0,
+      "updatedAt": 788000000.5
+    }
+  },
+  "host_info": {
+    "payload": {
+      "chip": "Example CPU",
+      "cpus": 4,
+      "daemonVersion": "0.0.0",
+      "memoryGB": 15,
+      "name": "runner-01",
+      "runtimes": [
+        "docker",
+        "host"
+      ],
+      "setupComplete": false,
+      "system": "linux"
+    }
+  },
+  "config_get": {
+    "payload": {
+      "masked": false,
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "problem": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "revision": "none",
+      "text": ""
+    }
+  },
+  "config_validate": {
+    "payload": {
+      "accounts": [],
+      "error": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "labels": [],
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "runtimeRoutes": 0,
+      "valid": false
+    }
+  },
+  "doctor": {
+    "payload": {
+      "auth": {
+        "accounts": [],
+        "allGood": false,
+        "forges": [
+          {
+            "configured": false,
+            "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+            "id": "github",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "stored in the token file — add a gitea account to config.yaml to use it",
+            "id": "gitea",
+            "stored": true
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "forgejo",
+            "stored": false
+          }
+        ]
+      },
+      "checks": [
+        {
+          "detail": "4 cores · 15 GB RAM · 49 GB free disk",
+          "id": "arch",
+          "ok": true,
+          "title": "Linux host"
+        },
+        {
+          "action": "create_config",
+          "detail": "not created yet",
+          "id": "config",
+          "ok": false,
+          "title": "Config created"
+        },
+        {
+          "detail": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+          "id": "daemon",
+          "ok": false,
+          "title": "Daemon can run the fleet"
+        }
+      ],
+      "dockerAvailability": {
+        "installed": true,
+        "supported": true
+      },
+      "host": {
+        "arm64": false,
+        "freeDiskGB": 49,
+        "logicalCores": 4,
+        "memoryGB": 15
+      },
+      "notChecked": [
+        "alerts",
+        "container",
+        "hostRuntime",
+        "imagePrune",
+        "imageTotalGB",
+        "install",
+        "sandbox",
+        "sandboxUser",
+        "security",
+        "storage",
+        "toolchainCache"
+      ],
+      "ready": false
+    }
+  },
+  "telemetry_status": {
+    "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "healing_status": {
+    "error": "kinhin's Rust daemon does not have the healing agent yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "bench_status": {
+    "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  }
+}

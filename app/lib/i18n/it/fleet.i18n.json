@@ -19,6 +19,19 @@
     "moveUp": "Sposta su",
     "moveDown": "Sposta giù"
   },
+  "actionNamed": {
+    "start": "Avvia la flotta",
+    "starting": "Avvio della flotta",
+    "stop": "Arresta la flotta",
+    "stopping": "Arresto della flotta",
+    "runNext": "Esegui {name} per prossimo",
+    "clearNext": "Rimuovi «Esegui prossimo» da {name}",
+    "pipeline": "Mostra pipeline di {id}",
+    "viewJob": "Mostra job {name}",
+    "requeue": "Riaccoda i job in coda su {account}",
+    "skip": "Salta i job in coda su {account}",
+    "dismissDisk": "Ignora l'avviso di pressione sul disco"
+  },
   "actionFailed": {
     "start": "Impossibile avviare la flotta",
     "stop": "Impossibile arrestare la flotta",
@@ -32,8 +45,7 @@
     "checking": "Verifica della flotta…",
     "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.",
     "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
-    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
-    "daemonDiffers": "Il daemon in background esegue la versione {daemon}, questa app è la {app}."
+    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente."
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",
@@ -54,7 +66,12 @@
       "one": "{n} istanza · limite {cap}",
       "other": "{n} istanze · limite {cap}"
     },
-    "pool": "pool {name}"
+    "pool": "pool {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "Contenitore",
+      "none": "Non isolato"
+    }
   },
   "jobs": {
     "title": "Job correnti",

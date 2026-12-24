@@ -45,6 +45,9 @@ enum LineIcon {
   /// Three lines: opens the navigation.
   menu('M3 5 L17 5 M3 10 L17 10 M3 15 L17 15'),
 
+  /// A window with its sidebar: folds the sidebar, or opens it.
+  sidebar('M5 3 L15 3 Q18 3 18 6 L18 14 Q18 17 15 17 L5 17 Q2 17 2 14 L2 6 Q2 3 5 3 Z M7.5 3 L7.5 17'),
+
   /// A warning triangle.
   alert('M10 3 L18 17 L2 17 Z M10 8 L10 12 M10 14.5 L10 14.6'),
 
@@ -71,11 +74,19 @@ enum LineIcon {
   /// Opens a list.
   down('M4 7 L10 13 L16 7'),
 
+  /// Goes to the one before.
+  up('M4 13 L10 7 L16 13'),
+
   /// Support.
   star('M10 2 L12.4 7.4 L18 8 L13.8 11.8 L15 17.5 L10 14.6 L5 17.5 L6.2 11.8 L2 8 L7.6 7.4 Z'),
 
   /// Looks again.
   refresh('M16 7 C14.5 3.5 9 2 5.5 5 M4 3 L4 7 L8 7 M4 13 C5.5 16.5 11 18 14.5 15 M16 17 L16 13 L12 13'),
+
+  /// A newer version to get.
+  update(
+    'M18 10 C18 14.4 14.4 18 10 18 C5.6 18 2 14.4 2 10 C2 5.6 5.6 2 10 2 C14.4 2 18 5.6 18 10 Z M10 6 L10 14 M6.5 10.5 L10 14 L13.5 10.5',
+  ),
 
   /// Shows a hidden value.
   eye(

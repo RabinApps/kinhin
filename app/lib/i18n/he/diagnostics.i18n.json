@@ -37,7 +37,10 @@
     "toolchainCache": "מטמון toolchains",
     "cached": "{size} במטמון",
     "cachedEmpty": "{size} במטמון — משותף עם runners אך ריק (הריצו image prepare)",
-    "projectImages": "אימג'י פרויקטים"
+    "projectImages": "אימג'י פרויקטים",
+    "parts": {
+      "sandboxUsers": "משתמשי ארגז החול"
+    }
   },
   "posture": {
     "softnetMissing": "נדרש אך לא מותקן — ה-VM לא יופעלו",
@@ -164,6 +167,11 @@
     "stop": "עצירה",
     "restart": "הפעלה מחדש",
     "delete": "מחיקה…",
+    "startNamed": "הפעלת הקונטיינר {name}",
+    "stopNamed": "עצירת הקונטיינר {name}",
+    "restartNamed": "הפעלה מחדש של הקונטיינר {name}",
+    "deleteNamed": "מחיקת הקונטיינר {name}",
+    "deleteVolumeNamed": "מחיקת הנפח {name}",
     "stopTitle": "לעצור את הקונטיינר “{name}”?",
     "stopMessage": "נראה שזה runner של kinhin CI — עצירתו תבטל כל משימה שהוא מריץ.",
     "restartTitle": "להפעיל מחדש את הקונטיינר “{name}”?",

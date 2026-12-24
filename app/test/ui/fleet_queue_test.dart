@@ -1,16 +1,15 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
 import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
-import 'package:kinhin_app/desktop/fake_desktop.dart';
-import 'package:kinhin_app/models/app_version.dart';
+import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/fleet/queue_card.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -74,6 +73,12 @@ void main() {
     await open(tester);
     expect(find.textContaining('Drag pinned jobs'), findsOneWidget);
     expect(_order(tester), ['e2e', 'test', 'build', 'deploy']);
+    expect(
+      [
+        for (final place in const ['▲1', '▲2', '#1', '#2']) find.text(place).evaluate().length,
+      ],
+      [1, 1, 1, 1],
+    );
     await dragOnto(tester, 'test', 'e2e');
     expect(_order(tester), ['test', 'e2e', 'build', 'deploy']);
     await dragOnto(tester, 'deploy', 'test');
@@ -124,12 +129,8 @@ void main() {
   });
 
   testWidgets('says that the daemon belongs to another version', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1000, 700);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(KinhinApp(client: client, desktop: FakeDesktop(), version: const AppVersion('1.9.0')));
-    addTearDown(() => tester.pumpWidget(const SizedBox()));
-    await tester.pumpAndSettle();
+    client.settings.mismatch = const DaemonMismatch(daemonVersion: '1.8.0', appVersion: '1.9.0');
+    await open(tester, pinned: false);
     expect(find.textContaining('The background daemon runs 1.8.0, this app is 1.9.0.'), findsOneWidget);
     expect(find.textContaining('kinhin daemon install'), findsOneWidget);
   });
@@ -163,6 +164,9 @@ final class _HostFleet implements KinhinClient {
 
   @override
   PipelinesClient get pipelines => _fleet.pipelines;
+
+  @override
+  SettingsClient get settings => _fleet.settings;
 
   @override
   Future<FleetStatus> status({required bool includeUsage}) async => const FleetStatus(

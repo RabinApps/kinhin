@@ -8,6 +8,7 @@ import 'package:kinhin_app/models/task_draft.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/schema/tasks.dart';
+import 'package:kinhin_app/state/app_log.dart';
 import 'package:kinhin_app/state/task_form_controller.dart';
 
 void main() {
@@ -96,6 +97,26 @@ void main() {
       expect((form.saveFailure, form.draft.secretRows.single.value), (null, ''));
       expect(client.secrets['report-TOKEN'], 'hunter2');
     });
+  });
+
+  test('the log of the app hides a typed secret', () async {
+    final log = AppLog();
+    final form = TaskFormController(
+      client,
+      TaskDraft(host: host, timeZone: 'UTC'),
+      log: log,
+    );
+    addTearDown(form.dispose);
+    form
+      ..change(fill)
+      ..change((draft) {
+        addSecret(draft);
+        draft.secretRows.single.value = 'correct horse';
+        draft.envRows.add(EnvRow(name: 'URL', value: 'battery staple'));
+      });
+    await form.save();
+    log.warn('tasks', 'refused: correct horse, battery staple');
+    expect(log.entries.single.message, 'refused: [REDACTED], [REDACTED]');
   });
 
   test('a check runs the draft unsaved, and says nothing about a changed one', () {

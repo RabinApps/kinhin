@@ -88,7 +88,12 @@ class SandboxUsersCard extends StatelessWidget {
             },
           ),
         ),
-        ...state == SandboxUsersState.ready ? _ready(context) : _notReady(context, state),
+        if (state == SandboxUsersState.ready)
+          ..._ready(context)
+        else ...[
+          const SizedBox(height: 10),
+          SandboxUsersNotice(users, widthClass: widthClass),
+        ],
       ],
     );
   }
@@ -112,27 +117,43 @@ class SandboxUsersCard extends StatelessWidget {
       Note(t.removeHint),
     ];
   }
+}
 
-  List<Widget> _notReady(BuildContext context, SandboxUsersState state) {
+/// Why strict sandboxed tasks are refused, and the command that puts it right. The Isolation page and the form of a task
+/// show it. The users are not ready.
+class SandboxUsersNotice extends StatelessWidget {
+  /// Creates the notice.
+  const SandboxUsersNotice(this.users, {super.key, required this.widthClass});
+
+  /// The users.
+  final SandboxUsers users;
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t.isolation.users;
-    final missing = state == SandboxUsersState.notInstalled;
-    return [
-      const SizedBox(height: 10),
-      AppBanner(
-        missing ? t.missingBanner : t.brokenBanner,
-        widthClass: widthClass,
-        color: context.colors.warn,
-        action: switch (users.fix) {
-          final command? => CopyButton(command, label: context.t.isolation.engine.copyCommand),
-          null => null,
-        },
-      ),
-      for (final problem in users.allProblems) Note(problem, color: context.colors.error),
-      if (users.fix case final command?) ...[
-        Note(missing ? t.installCommand : t.repairCommand),
-        CodeBox(command),
-        Note(t.installHint),
+    final missing = users.state == SandboxUsersState.notInstalled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppBanner(
+          missing ? t.missingBanner : t.brokenBanner,
+          widthClass: widthClass,
+          color: context.colors.warn,
+          action: switch (users.fix) {
+            final command? => CopyButton(command, label: context.t.isolation.engine.copyCommand),
+            null => null,
+          },
+        ),
+        for (final problem in users.allProblems) Note(problem, color: context.colors.error),
+        if (users.fix case final command?) ...[
+          Note(missing ? t.installCommand : t.repairCommand),
+          CodeBox(command),
+          Note(t.installHint),
+        ],
       ],
-    ];
+    );
   }
 }

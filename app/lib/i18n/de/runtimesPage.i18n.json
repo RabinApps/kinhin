@@ -33,6 +33,8 @@
   },
   "split": {
     "title": "Auf Runtimes aufteilen",
+    "lockHint": "Anteil von {name} sperren, damit andere Regler ihn nicht ändern",
+    "unlockHint": "{name} entsperren",
     "lockShare": "Anteil von {name} sperren",
     "unlockShare": "Anteil von {name} entsperren",
     "share": "{name} Budgetanteil",

@@ -108,8 +108,8 @@ function notifications() {
 }
 // ---- the Mac app menu: schematic, the system draws it ----
 function appMenu() {
-  const b = board("Mac app menu", "Schematic: macOS draws it. The menu beside the Apple menu while the app has a window. Not on Windows and Linux.", 2 * 332 + 32), both = [["Hide kinhin", "⌘H"], ["Hide Others", "⌥⌘H"], ["Show All"], null, ["Quit kinhin", "⌘Q"]];
-  return grid(b, 2, 300, [["Setup is done", "Settings… opens the window on Settings.", [["About kinhin"], null, ["Settings…", "⌘,"], null, ...both]], ["Setup is not done", "Setup… opens the window on the setup wizard. It has no shortcut.", [["About kinhin"], null, ["Setup…"], null, ...both]]], (f, x, y, rows) => {
+  const b = board("Mac app menu", "Schematic: macOS draws it. The menu beside the Apple menu while the app has a window. Not on Windows and Linux.", 332 + 32), both = [["Hide kinhin", "⌘H"], ["Hide Others", "⌥⌘H"], ["Show All"], null, ["Quit kinhin", "⌘Q"]];
+  return grid(b, 1, 300, [["Always the same", "Settings… opens the window on Settings. Setup… opens the setup wizard, or Accounts once setup is done. It has no shortcut.", [["About kinhin"], null, ["Settings…", "⌘,"], ["Setup…"], null, ...both]]], (f, x, y, rows) => {
     text(f, "kinhin", x + 14, y + 2, { size: 13, weight: 600 }); const m = frame(f, "Menu", x, y + 26, 300, 600, { r: 8, fill: P(K.surf), stroke: P(K.line, 0.18) }); let my = 6;
     for (const r of rows) { if (!r) { hline(m, 14, my + 5, 272); my += 11; continue; } text(m, r[0], 14, my + 5, { size: 13 }); if (r[1]) text(m, r[1], 14, my + 5, { size: 13, color: K.dim, w: 272, align: "RIGHT" }); my += 26; } m.resize(300, my + 6); return y + 26 + m.height; });
 }
