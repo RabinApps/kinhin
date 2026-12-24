@@ -8,6 +8,8 @@
 
 use std::fmt::Write;
 
+use base64::prelude::{BASE64_STANDARD, Engine as _};
+
 use super::{RUN_VARIABLE, SECRETS, SECRETS_VARIABLE};
 use crate::tasks::Attempt;
 
@@ -46,6 +48,12 @@ pub(super) fn script(attempt: &Attempt, folder: &std::path::Path) -> String {
     script + &task.run + LAST
 }
 
+/// `script` as PowerShell gets it on its standard input. PowerShell reads that by itself, as `$input` and in the old
+/// encoding of the console, which letters without accents survive.
+pub(super) fn input(script: &str) -> String {
+    BASE64_STANDARD.encode(script)
+}
+
 /// `value` as a text of PowerShell in which nothing is special. PowerShell ends one at a typographic quote too.
 fn quoted(value: &str) -> String {
     let mut quoted = String::from("'");
@@ -63,7 +71,8 @@ mod supervisor {
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
 
-    /// Has PowerShell run what it reads. All of it is read first: the task then finds nothing on its standard input.
+    /// Has PowerShell run what it was given as `$input`. All of it is read first: the task then finds nothing on its
+    /// standard input. Reading that here instead would race with PowerShell, which reads it in any case.
     pub(super) const ARGUMENTS: [&str; 7] = [
         "-NoLogo",
         "-NoProfile",
@@ -71,8 +80,7 @@ mod supervisor {
         "-ExecutionPolicy",
         "Bypass",
         "-Command",
-        ". ([scriptblock]::Create((New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), \
-         (New-Object System.Text.UTF8Encoding $false)).ReadToEnd()))",
+        ". ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(-join @($input)))))",
     ];
 
     /// What a task gets of the variables of kinhin: those that Windows itself sets, without which few programs run. The
@@ -212,6 +220,11 @@ mod tests {
             .join("powershell.exe");
         assert_eq!(supervisor::program(&kept), Path::new("root").join(&shell));
         assert_eq!(supervisor::program(&[]), Path::new(r"C:\Windows").join(shell));
+    }
+
+    #[test]
+    fn powershell_gets_the_script_in_plain_letters() {
+        assert_eq!(input("echo \u{e9}\n"), "ZWNobyDDqQo=");
     }
 
     /// Rust quotes an argument with spaces for Windows. A quote in it would only survive with luck.

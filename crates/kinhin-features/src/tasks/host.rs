@@ -40,6 +40,8 @@ pub(crate) const OWNER: &str = "owner.lock";
 const RUN_VARIABLE: &str = "KINHIN_TASK_RUN_ID";
 /// The runner of the task keeps the time. This is only not for ever.
 pub(super) const NO_LIMIT: Duration = Duration::from_hours(24 * 365 * 10);
+/// How long bringing files from a container, or from another user, may take.
+pub(super) const COPYING: Duration = Duration::from_mins(10);
 /// How much of the output is kept beside the log.
 pub(super) const RETAINED: usize = 64 * 1024;
 /// How often processes are looked for that go on after a stop. Those that were just starting others need a second look.
@@ -182,7 +184,7 @@ impl HostExecution {
         };
         let script = match self.executor.system {
             HostOs::MacOs | HostOs::Linux => self.script(),
-            HostOs::Windows => powershell::script(&self.attempt, &self.folder),
+            HostOs::Windows => powershell::input(&powershell::script(&self.attempt, &self.folder)),
         };
         Command {
             input: Some(Secret::new(script.into_bytes())),
@@ -256,7 +258,7 @@ impl Execution for HostExecution {
     }
 }
 
-/// Copies the files that match `patterns` from `source`, where nothing of the run goes on.
+/// Copies the files that match `patterns` from `source`.
 pub(super) async fn collect(
     os: &Arc<dyn Os>,
     log: &Log,
@@ -265,8 +267,10 @@ pub(super) async fn collect(
     destination: &Path,
 ) -> Result<Vec<String>, String> {
     let (os, patterns, destination) = (Arc::clone(os), patterns.to_vec(), destination.to_path_buf());
-    let copying =
-        spawn_blocking(move || artifacts::copy(&*os, &patterns, &source, &destination, artifacts::MOST_BYTES));
+    let copying = spawn_blocking(move || {
+        let source = artifacts::open(&*os, &source);
+        artifacts::copy(&*os, &patterns, source.as_deref(), &destination, artifacts::MOST_BYTES)
+    });
     let copied = copying.await.map_err(io::Error::from).map_err(kinhin_core::Error::Os);
     let copied = copied.and_then(|copied| copied).map_err(|error| error.to_string())?;
     if let Some(file) = copied.left_out {

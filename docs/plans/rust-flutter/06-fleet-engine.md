@@ -56,6 +56,10 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - `healing` shows the image as a problem only once Docker works.
 - The memory in use on a Mac is what Activity Monitor shows; Swift leaves out some inactive pages. A `docker stats` that keeps failing is logged once.
 - The history of finished jobs differs in the points listed under [Queue ETA](rust-core.md#queue-eta).
+- A fleet can have pools of Docker, Apple containers and the host at once (`crates/kinhin-fleet/src/settings/pools.rs`). VMs are missing. In these points Rust differs:
+  - Docker keeps its `max_slots` also without a share in `runtimes.budget`.
+  - `scale_set` together with `container.pools` is refused by name.
+  - An account on a private server, whose jobs a host route takes, gets no strict container either, as with Docker.
 
 Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 

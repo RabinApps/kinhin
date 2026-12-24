@@ -10,6 +10,8 @@ mod doctor;
 mod eta;
 mod heal;
 mod image;
+#[cfg(target_os = "linux")]
+mod outside;
 mod reset;
 mod sandbox;
 mod service;

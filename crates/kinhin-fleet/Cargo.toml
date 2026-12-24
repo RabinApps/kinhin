@@ -19,6 +19,7 @@ kinhin-domain.workspace = true
 kinhin-forges.workspace = true
 kinhin-images.workspace = true
 kinhin-plan.workspace = true
+kinhin-runtimes.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

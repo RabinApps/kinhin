@@ -86,6 +86,7 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("DoctorReplyHost", round_trip::<rpc::DoctorReplyHost>),
     ("DoctorReplyHostRuntime", round_trip::<rpc::DoctorReplyHostRuntime>),
     ("DoctorReplySandbox", round_trip::<rpc::DoctorReplySandbox>),
+    ("DoctorReplySandboxUser", round_trip::<rpc::DoctorReplySandboxUser>),
     ("DoctorReplySecurity", round_trip::<rpc::DoctorReplySecurity>),
     (
         "DoctorReplySecurityIsolation",

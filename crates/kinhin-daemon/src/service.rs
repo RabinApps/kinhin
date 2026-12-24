@@ -19,8 +19,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_core::host;
 use kinhin_core::log::Log;
-use kinhin_domain::{ForgeId, Redactor, Secret};
+use kinhin_domain::{ForgeId, HostOs, Redactor, Secret};
 use kinhin_features::alerts::Situation;
+use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_features::telemetry::Service as Telemetry;
 use kinhin_fleet::Engine;
 use kinhin_schema::SecretText;
@@ -30,20 +31,25 @@ use tokio::task::spawn_blocking;
 use crate::alerting::situation;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
-use crate::tasks::Tasks;
+use crate::tasks::{Tasks, sandbox};
 use crate::workshop::{Built, Gap};
 use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
 
 pub use accounts::{AccountToken, TokenKey};
-pub use isolation::own_user_refusal;
 
-/// The methods of features that are not ported.
-const NOT_PORTED: &[RpcMethod] = &[
-    RpcMethod::BenchStart,
-    RpcMethod::BenchStatus,
-    RpcMethod::BenchCancel,
-    RpcMethod::AllowOwnUserSandbox,
-];
+/// The methods that do nothing on `os`: of features that are not ported, and about what that system does not have.
+const fn unported_on(os: HostOs) -> &'static [RpcMethod] {
+    if no_own_user_choice(os).is_none() {
+        &[RpcMethod::BenchStart, RpcMethod::BenchStatus, RpcMethod::BenchCancel]
+    } else {
+        &[
+            RpcMethod::BenchStart,
+            RpcMethod::BenchStatus,
+            RpcMethod::BenchCancel,
+            RpcMethod::AllowOwnUserSandbox,
+        ]
+    }
+}
 
 /// The daemon's engine, or why there is none.
 pub(crate) struct Service {
@@ -291,7 +297,7 @@ impl Service {
 #[async_trait]
 impl Handler for Service {
     fn unported(&self) -> &[RpcMethod] {
-        NOT_PORTED
+        unported_on(host::OS)
     }
 
     async fn handle(&self, call: Call) -> Result<Answer, Refusal> {
@@ -351,7 +357,7 @@ impl Handler for Service {
             Call::EtaRebuild => return self.rebuild_eta().await,
             Call::HostInfo => return self.host_info().await,
             Call::IsolationStatus => return self.isolation_status().await,
-            Call::AllowOwnUserSandbox { .. } => return Err(Refusal::new(own_user_refusal(host::OS))),
+            Call::AllowOwnUserSandbox { is_allowed } => sandbox(&self.workshop).choose_own_user(is_allowed).await?,
             Call::SetupStatus => return self.setup_status().await,
             Call::RuntimesStatus => return self.runtimes_status().await,
             Call::CredentialStatus => return self.credential_status().await,
@@ -402,4 +408,18 @@ fn payload(payload: Option<&impl serde::Serialize>) -> Result<Answer, Refusal> {
 /// `forge` in the words of the engine. The dispatcher has refused the forges that this version does not know.
 fn known(forge: &rpc::ForgeId) -> Result<ForgeId, Refusal> {
     ForgeId::from_raw(forge.as_str()).ok_or(Refusal::new(format!("unknown forge '{}'", forge.as_str())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_mac_names_the_question_for_an_administrator() {
+        let is_named = |os| !unported_on(os).contains(&RpcMethod::AllowOwnUserSandbox);
+        assert_eq!(
+            [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(is_named),
+            [true, false, false]
+        );
+    }
 }

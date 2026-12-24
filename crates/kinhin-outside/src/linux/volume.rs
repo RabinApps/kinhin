@@ -22,6 +22,7 @@ use crate::Error;
 use crate::disk::{make_file_system_arguments, mount_arguments};
 use crate::layout::Layout;
 use crate::mount_table::{Mount, parse};
+use crate::prerequisite::Find;
 
 const MAKE_TIME: Duration = Duration::from_mins(2);
 const UNMOUNT_TIME: Duration = Duration::from_mins(1);
@@ -75,6 +76,19 @@ pub struct VolumeTools {
     pub mount: PathBuf,
     /// `fusermount3`.
     pub unmount: PathBuf,
+}
+
+impl VolumeTools {
+    /// Those of this machine. One that is not there keeps its name, for the error of whoever runs it.
+    #[must_use]
+    pub fn of_machine(find: &Find) -> Self {
+        let tool = |name: &str| find(name).unwrap_or_else(|| name.into());
+        Self {
+            make: tool("mkfs.ext4"),
+            mount: tool("fuse2fs"),
+            unmount: tool("fusermount3"),
+        }
+    }
 }
 
 /// The disk of one instance.

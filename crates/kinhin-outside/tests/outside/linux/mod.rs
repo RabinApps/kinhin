@@ -1,12 +1,14 @@
 //! What only Linux does, with this user's own files, processes and sockets. The programs are made up.
 
 mod bytes;
+mod command;
 mod confine;
 mod control;
 mod helper;
 mod host;
 mod machine;
 mod processes;
+mod running;
 mod shares;
 mod sockets;
 mod volume;

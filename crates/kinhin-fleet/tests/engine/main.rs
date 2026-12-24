@@ -8,6 +8,7 @@
 
 mod actions;
 mod adoption;
+mod apple;
 mod capabilities;
 mod claims;
 mod connection;
@@ -22,6 +23,7 @@ mod healing;
 mod held;
 mod host;
 mod images;
+mod outside;
 mod own_tokens;
 mod pipelines;
 mod reclaim;

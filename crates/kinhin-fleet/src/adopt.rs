@@ -15,6 +15,7 @@ use self::claim::{Claim, claim};
 use self::decide::{Decision, Finding, Listing, decide, needs_listing};
 use self::sort::{Listed, sort};
 use crate::fleet::{Fleet, Forges};
+use crate::isolation::stamp_outside;
 use crate::lifecycle::Entry;
 use crate::lock::lock;
 use crate::runners::Unread;
@@ -27,12 +28,18 @@ impl Fleet {
         for (runtime, instances) in self.runtimes() {
             match instances.existing_instance_ids().await {
                 Ok(ids) => drop(listed.insert(runtime, ids)),
+                // Nothing is known to be there, and that it may not be installed is no news.
+                Err(_) if !self.needs(runtime) => {}
                 Err(error) => {
                     let runtime = runtime.as_str();
                     let text = format!("could not list {runtime} instances ({error}); keeping their records");
                     self.warn("engine", &text);
                 }
             }
+        }
+        if self.parts.apple.is_none() {
+            // A record from a Mac, in a state folder that was copied here.
+            listed.insert(RuntimeId::AppleContainer, Vec::new());
         }
         let new = |id: &InstanceId, runtime| self.unclaimed(id, runtime);
         let sorted = sort(self.store.all(), &listed, &self.parts.naming, new);
@@ -58,6 +65,9 @@ impl Fleet {
         record.set_runtime_id(Some(runtime));
         let mode = self.parts.settings.lost_mode(runtime);
         record.isolation = mode.map(|mode| mode.as_str().to_owned());
+        if self.runtime(runtime).keeps_runner_outside(id) {
+            stamp_outside(&mut record);
+        }
         record
     }
 

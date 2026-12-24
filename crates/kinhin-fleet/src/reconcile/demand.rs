@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeError, RuntimeId, Timestamp};
+use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp};
 
 use super::queue::{Answer, by_repo, merge, planned_date, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
@@ -18,6 +18,8 @@ pub(super) struct Demand {
     pub(super) depth: usize,
     /// How many want a runner, by account and runtime, with their dates.
     pub(super) jobs: BTreeMap<String, BTreeMap<RuntimeId, (i64, Vec<Timestamp>)>>,
+    /// How many of those are for each named container pool, by account.
+    pub(super) by_pool: BTreeMap<String, BTreeMap<String, (i64, Vec<Timestamp>)>>,
     /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
     pub(super) failed: BTreeSet<String>,
     /// Where the jobs run that the user wants to run next, in their order.
@@ -26,25 +28,36 @@ pub(super) struct Demand {
 
 impl Demand {
     fn new(answers: &[Answer], failed: BTreeSet<String>, settings: &Settings, refusals: &Refusals) -> Self {
-        let wanted = answers.iter().filter(|answer| !answer.is_refused).map(|answer| {
-            let mut jobs = BTreeMap::<_, (i64, Vec<_>)>::new();
-            for job in &answer.jobs {
+        let mut demand = Self {
+            depth: answers.iter().map(|answer| unassigned(answer).count()).sum(),
+            failed,
+            ..Self::default()
+        };
+        for Answer { account, jobs, .. } in answers.iter().filter(|answer| !answer.is_refused) {
+            let by_runtime = demand.jobs.entry(account.clone()).or_default();
+            for job in jobs {
                 let runtime = settings.runtime_for(job);
-                if settings.runs(runtime) && !refusals.refuse(&answer.account, runtime) {
-                    let (count, dates) = jobs.entry(runtime).or_default();
-                    *count += 1;
-                    dates.extend(planned_date(job));
+                // A job that no pool can take gets no runner: it would only stand idle beside it.
+                let Ok(pool) = settings.pool_for(job, runtime) else {
+                    continue;
+                };
+                if !settings.runs(runtime) || refusals.refuse(account, runtime) || refusals.refuse_pool(account, pool) {
+                    continue;
+                }
+                count(by_runtime.entry(runtime).or_default(), job);
+                if let Some(pool) = pool {
+                    let by_pool = demand.by_pool.entry(account.clone()).or_default();
+                    count(by_pool.entry(pool.to_owned()).or_default(), job);
                 }
             }
-            (answer.account.clone(), jobs)
-        });
-        Self {
-            depth: answers.iter().map(|answer| unassigned(answer).count()).sum(),
-            jobs: wanted.collect(),
-            failed,
-            pins: Vec::new(),
         }
+        demand
     }
+}
+
+fn count((jobs, dates): &mut (i64, Vec<Timestamp>), job: &ForgeJob) {
+    *jobs += 1;
+    dates.extend(planned_date(job));
 }
 
 impl Fleet {

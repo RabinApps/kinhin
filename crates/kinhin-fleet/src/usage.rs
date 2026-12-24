@@ -48,8 +48,17 @@ pub(crate) struct Sampler {
 struct State {
     /// Whether a sample is being made. There is never more than one.
     is_busy: bool,
-    /// What was wrong with the last one, so that it is logged once.
-    problem: Option<String>,
+    /// What was wrong with the last one on each runtime, so that it is logged once.
+    problems: BTreeMap<RuntimeId, String>,
+}
+
+/// What people call `runtime`, at the start of a sentence.
+fn name_of(runtime: RuntimeId) -> &'static str {
+    if runtime == RuntimeId::Docker {
+        "Docker"
+    } else {
+        "Apple container"
+    }
 }
 
 impl Fleet {
@@ -91,27 +100,44 @@ impl Fleet {
     async fn sample(&self) -> Usage {
         let measure = Arc::clone(&self.parts.host_usage);
         let host = self.tasks.spawn_blocking(move || measure());
-        let by_instance = self.usage_in_docker().await;
+        let by_instance = self.usage_in_containers().await;
         let host = host.await.ok().flatten();
         Usage { host, by_instance }
     }
 
-    async fn usage_in_docker(&self) -> BTreeMap<String, ResourceUsage> {
-        let is_there = |record: &VmRecord| record.phase.is_active() && runtime_of(record) == RuntimeId::Docker;
-        if !self.store.all().iter().any(is_there) {
-            return BTreeMap::new();
-        }
-        // The end of the engine does not wait for Docker.
+    async fn usage_in_containers(&self) -> BTreeMap<String, ResourceUsage> {
+        let mut by_instance = BTreeMap::new();
+        // The end of the engine does not wait for them.
         let run = lock(&self.run).clone();
-        let (usage, problem) = match self.parts.runtime.usage(&run).await {
-            Ok(usage) => (usage, None),
-            Err(RuntimeError::Cancelled) => return BTreeMap::new(),
-            Err(error) => (BTreeMap::new(), Some(error.to_string())),
-        };
-        let last = replace(&mut lock(&self.usage.state).problem, problem.clone());
-        if let Some(problem) = problem.filter(|problem| last.as_ref() != Some(problem)) {
-            self.warn("usage", &format!("Docker stats unavailable: {problem}"));
+        let records = self.store.all();
+        for (runtime, instances) in self.runtimes().filter(|(runtime, _)| *runtime != RuntimeId::Host) {
+            let is_there = |record: &VmRecord| record.phase.is_active() && runtime_of(record) == runtime;
+            if !records.iter().any(is_there) {
+                continue;
+            }
+            let problem = match instances.usage(&run).await {
+                Ok(usage) => {
+                    by_instance.extend(usage.into_iter().map(|(id, usage)| (id.to_string(), usage)));
+                    None
+                }
+                Err(RuntimeError::Cancelled) => return by_instance,
+                Err(error) => Some(error.to_string()),
+            };
+            self.note_unmeasured(runtime, problem);
         }
-        usage.into_iter().map(|(id, usage)| (id.to_string(), usage)).collect()
+        by_instance
+    }
+
+    /// Says once that the instances on `runtime` cannot be measured.
+    fn note_unmeasured(&self, runtime: RuntimeId, problem: Option<String>) {
+        let problems = &mut lock(&self.usage.state).problems;
+        let Some(problem) = problem else {
+            problems.remove(&runtime);
+            return;
+        };
+        if problems.insert(runtime, problem.clone()).as_ref() != Some(&problem) {
+            let name = name_of(runtime);
+            self.warn("usage", &format!("{name} stats unavailable: {problem}"));
+        }
     }
 }

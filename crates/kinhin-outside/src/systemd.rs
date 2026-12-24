@@ -15,7 +15,7 @@ use crate::layout::Layout;
 pub const HELPER_ARGUMENT: &str = "__outside-runner";
 
 /// The variables of this process that a helper gets. A token for the forge can be among the others.
-const KEPT: [&str; 8] = [
+const KEPT: [&str; 11] = [
     "PATH",
     "HOME",
     "USER",
@@ -24,6 +24,10 @@ const KEPT: [&str; 8] = [
     "LANG",
     "XDG_RUNTIME_DIR",
     "KINHIN_SUPPORT_DIR",
+    // Where Docker is, as this process found it. The Swift engine leaves them out, so its helper finds no rootless Docker.
+    "DOCKER_CONFIG",
+    "DOCKER_CONTEXT",
+    "DOCKER_HOST",
 ];
 
 /// The service of an instance; `None` when its name is too long for one. An id has only characters that a unit name may

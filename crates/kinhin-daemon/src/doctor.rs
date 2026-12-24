@@ -6,6 +6,7 @@
 
 mod accounts;
 mod alerts;
+mod container;
 mod docker;
 mod isolation;
 mod room;
@@ -13,19 +14,23 @@ mod room;
 use kinhin_config::Config;
 use kinhin_core::host::HostResources;
 use kinhin_domain::{HostArch, HostOs};
-use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyTokenCheck};
+use kinhin_schema::rpc::{
+    DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplySandboxUser, DoctorReplyTokenCheck,
+};
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
+pub(crate) use container::{checks as container_checks, image_problem as container_image_problem};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 
-use crate::DockerFindings;
 use crate::workshop::{Gap, labels};
+use crate::{ContainerFindings, DockerFindings};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
 const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage", "toolchainCache"];
-/// Those that only a Mac has.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "sandboxUser", "softnet", "tart", "tartBaseImage"];
+/// Those that only a Mac has. The one about Apple's `container` has its size and its flags; what is in the way of its
+/// runners is in the list of checks.
+const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "softnet", "tart", "tartBaseImage"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -58,6 +63,8 @@ pub(crate) struct Exam {
     /// Why there is no fleet, if there is none. The reason has no secrets.
     pub(crate) no_fleet: Option<Gap>,
     pub(crate) docker: DockerFindings,
+    /// Apple's `container`, on a Mac whose config uses it.
+    pub(crate) container: Option<ContainerFindings>,
     pub(crate) isolation: IsolationFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
@@ -74,6 +81,13 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         fleet(exam.no_fleet.as_ref()),
     ];
     checks.extend(accounts::checks(config, &exam.tokens));
+    let apple = config.and_then(|config| config.container.as_ref());
+    let apple = apple.zip(exam.container.as_ref());
+    checks.extend(
+        apple
+            .into_iter()
+            .flat_map(|(container, found)| container_checks(container, found)),
+    );
     let used = config
         .and_then(|config| config.docker.as_ref())
         .filter(|docker| docker.enabled);
@@ -103,9 +117,9 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         alerts,
         auth,
         blocked_tasks,
-        capacity: config.and_then(|config| room::capacity(config, &exam.host)),
+        capacity: config.and_then(|config| room::capacity(exam.os, config, &exam.host)),
         checks,
-        disk_pressure: config.and_then(|config| room::disk_pressure(config, &exam.host)),
+        disk_pressure: config.and_then(|config| room::disk_pressure(exam.os, config, &exam.host)),
         docker: used.map(|(docker, health)| docker::section(exam.host.arch, docker, health, &exam.docker)),
         docker_availability: docker::availability(exam.os, exam.host.memory_gb, exam.docker.is_installed),
         host: DoctorReplyHost {
@@ -117,6 +131,10 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         host_runtime,
         not_checked: not_checked.map(|name| (*name).to_owned()).collect(),
         sandbox,
+        sandbox_user: exam.isolation.sandbox_user.map(|status| DoctorReplySandboxUser {
+            required: exam.isolation.needs_sandbox_user,
+            status,
+        }),
         security,
         setup_problem: exam.no_fleet.map(|gap| gap.problem),
         token_checks: exam.token_checks,

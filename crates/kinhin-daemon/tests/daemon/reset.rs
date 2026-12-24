@@ -9,10 +9,11 @@ use async_trait::async_trait;
 use kinhin_core::paths::Platform;
 use kinhin_daemon::{
     Client, Connect, Doorway, Error, InstalledDaemon, Reset, ResetError, ResetReport, ResetScope, ServiceHost, Stream,
+    UsersUninstall,
 };
 use kinhin_domain::{CategorizedError, ErrorCategory};
 use kinhin_schema::rpc::{FleetStatus, HostInfoReply, RpcMethod, SetupProblem, VmPhase};
-use kinhin_testkit::command::FakeRunner;
+use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex, split};
 
@@ -43,7 +44,13 @@ fn fresh(world: &World, platform: Platform) -> Reset {
         service: InstalledDaemon::new(host).ok(),
         platform,
         path: None,
-        sandbox_homes: world.folder.path().join("sandbox"),
+        sandbox: UsersUninstall {
+            homes: world.folder.path().join("sandbox"),
+            commands: Arc::new(FakeRunner::new()),
+            kinhin: Some("/bin/kinhin".into()),
+            effective_user: 501,
+            is_interactive: false,
+        },
     }
 }
 
@@ -183,11 +190,9 @@ async fn a_folder_that_holds_the_home_is_never_emptied() {
 #[tokio::test]
 async fn what_this_version_cannot_do_is_refused() {
     let world = used();
-    let error = fresh(&world, Platform::MacOs)
-        .plan(ResetScope::Sandbox)
-        .await
-        .unwrap_err();
-    assert!(error.to_string().contains("this version cannot remove them"), "{error}");
+    let linux = fresh(&world, Platform::Linux);
+    let error = linux.plan(ResetScope::Sandbox).await.unwrap_err();
+    assert_eq!(error.to_string(), "only a Mac has sandbox users");
     let windows = fresh(&world, Platform::Windows);
     let error = windows.plan(ResetScope::Daemon).await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::Runtime);
@@ -210,7 +215,6 @@ async fn a_mac_can_have_more_than_this_version_removes() {
             .contains("remove the daemon LaunchAgent (com.kinhin.daemon)")
     );
 
-    std::fs::create_dir(&reset.sandbox_homes).unwrap();
     let tools = world.folder.path().join("tools");
     std::fs::create_dir(&tools).unwrap();
     let tart = tools.join(format!("tart{}", std::env::consts::EXE_SUFFIX));
@@ -223,17 +227,62 @@ async fn a_mac_can_have_more_than_this_version_removes() {
     for part in [
         "\n  note: the config could not be read (config: ",
         "\n  warning: this version cannot remove Tart VMs and images",
-        "\n  warning: this version cannot remove the kinhin sandbox users",
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
     assert!(plan.notes()[0].contains("the tart path came from the defaults"));
     let report = reset.execute(plan).await.unwrap();
-    assert_eq!(report.left_behind.len(), 2, "{report:?}");
+    assert_eq!(report.left_behind.len(), 1, "{report:?}");
 
     // A config that is not there is nothing to worry about.
     let plan = reset.plan(ResetScope::All).await.unwrap();
     assert_eq!(plan.notes(), [""; 0]);
+}
+
+/// `SandboxUninstallTests`.
+#[tokio::test]
+async fn the_sandbox_users_go_through_an_administrator() {
+    let world = used();
+    let mut reset = fresh(&world, Platform::MacOs);
+    let plan = reset.plan(ResetScope::Sandbox).await.unwrap();
+    let report = reset.execute(plan).await.unwrap();
+    assert_eq!(report.completed, ["no sandbox users installed"]);
+
+    std::fs::create_dir(&reset.sandbox.homes).unwrap();
+    for (user, is_interactive, line) in [
+        (0, false, "/bin/kinhin sandbox uninstall"),
+        (501, true, "/usr/bin/sudo /bin/kinhin sandbox uninstall"),
+        (501, false, "/usr/bin/sudo -n /bin/kinhin sandbox uninstall"),
+    ] {
+        let runner = Arc::new(FakeRunner::new());
+        runner.on("uninstall", [Reply::says(""), Reply::fails(1, "a task is running")]);
+        reset.sandbox.commands = runner.clone();
+        reset.sandbox.effective_user = user;
+        reset.sandbox.is_interactive = is_interactive;
+        let plan = reset.plan(ResetScope::Sandbox).await.unwrap();
+        assert!(plan.describe().contains("remove the kinhin sandbox users (_kinhinsb*)"));
+        assert_eq!(
+            reset.execute(plan).await.unwrap().completed,
+            ["removed the sandbox users"]
+        );
+        assert_eq!(runner.calls()[0].join(" "), line);
+        // Everything else goes all the same.
+        let plan = reset.plan(ResetScope::Sandbox).await.unwrap();
+        let left = reset.execute(plan).await.unwrap().left_behind;
+        assert!(
+            left[0].contains("could not be removed: a task is running; run sudo "),
+            "{left:?}"
+        );
+    }
+    let runner = Arc::new(FakeRunner::new());
+    runner.on("uninstall", [Reply::Missing]);
+    reset.sandbox.commands = runner;
+    let plan = reset.plan(ResetScope::Sandbox).await.unwrap();
+    assert_eq!(reset.execute(plan.clone()).await.unwrap().left_behind.len(), 1);
+    reset.sandbox.kinhin = None;
+    let left = reset.execute(plan).await.unwrap().left_behind;
+    assert!(left[0].contains("does not know where it is"), "{left:?}");
+    assert!(world.paths().config().exists());
 }
 
 fn make_executable(file: &Path) {

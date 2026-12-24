@@ -96,6 +96,24 @@ impl RunFolder {
         self.at("check.sh")
     }
 
+    /// What runs the script on a Mac, and ends its processes.
+    #[must_use]
+    pub fn supervisor(&self) -> String {
+        self.at("supervise.sh")
+    }
+
+    /// Starts `srt` on a Mac.
+    #[must_use]
+    pub fn launcher(&self) -> String {
+        self.at("launch.mjs")
+    }
+
+    /// A file that only this run can read, of all that run in a sandbox. On a Mac that tells which processes are of the run.
+    #[must_use]
+    pub fn inside_marker(&self) -> String {
+        self.at("marker")
+    }
+
     /// A file beside the folder that no run can read.
     #[must_use]
     pub fn outside_marker(&self) -> String {

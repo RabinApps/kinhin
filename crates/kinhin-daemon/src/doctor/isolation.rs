@@ -13,7 +13,7 @@ use kinhin_features::tasks::{Placement, RuntimeProblem, SandboxProblem, TaskProb
 use kinhin_fleet::StrictRefusals;
 use kinhin_schema::rpc::{
     DoctorReplyBlockedTask, DoctorReplyHostRuntime, DoctorReplySandbox, DoctorReplySecurity,
-    DoctorReplySecurityIsolation, IsolationEngineCheck,
+    DoctorReplySecurityIsolation, IsolationEngineCheck, IsolationUsers,
 };
 
 use crate::DockerFindings;
@@ -26,10 +26,16 @@ const INSTALLABLE: [&str; 6] = ["node", "ripgrep", "srt", "bubblewrap", "socat",
 pub(crate) struct IsolationFindings {
     /// What `strict` refuses.
     pub(crate) refused: StrictRefusals,
+    /// What the runners that stay outside their containers miss here, if there are any.
+    pub(crate) outside_lacks: Option<String>,
     /// The runners on the machine itself, if a route sends jobs to them.
     pub(crate) host: Option<HostFindings>,
     /// What the task sandbox needs, if something could use it.
     pub(crate) sandbox: Option<Vec<Check>>,
+    /// The separate users of a Mac for tasks.
+    pub(crate) sandbox_user: Option<IsolationUsers>,
+    /// Whether a task runs as one.
+    pub(crate) needs_sandbox_user: bool,
     /// Whether the tokens are in a file that is not encrypted.
     pub(crate) has_plain_tokens: bool,
     /// The tasks that cannot run, each with the reason. It has no secrets.
@@ -127,11 +133,16 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
     warnings.extend(versions.flat_map(kinhin_runtimes::DockerVersions::warnings));
     let StrictRefusals { entries, accounts } = &found.refused;
     warnings.extend(entries.iter().map(|(key, why)| format!("{key}: {why}")));
+    let lacks = found.outside_lacks.iter();
+    warnings.extend(lacks.map(|missing| format!("strict Bitbucket jobs wait: {missing}")));
     DoctorReplySecurity {
         insecure_http_accounts: insecure,
         isolation,
         // The other entries only refuse a part of an account, whose other jobs run.
-        ok: accounts.is_empty() && entries.iter().all(|(key, _)| key != "docker"),
+        ok: accounts.is_empty()
+            && entries
+                .iter()
+                .all(|(key, _)| !["docker", "container"].contains(&key.as_str())),
         refused_accounts: accounts.iter().map(|account| account.name.clone()).collect(),
         warnings,
     }
@@ -173,12 +184,14 @@ pub(super) fn blocked_tasks(found: &IsolationFindings) -> Vec<DoctorReplyBlocked
 }
 
 /// Why `task` cannot run on a machine with `os`, where `sandbox` and `docker` were looked at. `None` when nothing is in
-/// its way that can be seen without a run.
+/// its way that can be seen without a run. With `is_own_user_off` no task runs in the sandbox as the user themselves.
 pub(crate) fn task_problem(
     task: &Task,
     os: HostOs,
     sandbox: Option<&[Check]>,
     docker: Option<&RuntimeHealth>,
+    is_own_user_off: bool,
+    users_problem: Option<&str>,
 ) -> Option<String> {
     let place = match placement(task, os) {
         Ok(place) => place,
@@ -187,7 +200,11 @@ pub(crate) fn task_problem(
     let is_xcode = task.profile == SandboxProfile::Xcode && os != HostOs::MacOs;
     let limit = SandboxLimit::required_by(&task.run).or(is_xcode.then_some(SandboxLimit::Xcode));
     match (place, limit, docker) {
-        (Placement::Sandbox, Some(limit), _) => Some(sandbox_problem(SandboxProblem::LimitUnavailable { limit })),
+        (Placement::Sandbox, ..) if is_own_user_off => Some(sandbox_problem(SandboxProblem::OwnUserOff {})),
+        (Placement::Sandbox | Placement::SandboxUser, Some(limit), _) => {
+            Some(sandbox_problem(SandboxProblem::LimitUnavailable { limit }))
+        }
+        (Placement::SandboxUser, None, _) => users_problem.map(str::to_owned),
         (Placement::Sandbox, None, _) => {
             let failed = sandbox.unwrap_or_default().iter().filter(|check| !check.is_ok);
             let failed: Vec<_> = failed

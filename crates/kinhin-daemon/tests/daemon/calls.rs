@@ -1,13 +1,15 @@
 //! What each call does: `DaemonHandlerTests` and `docs/rpc-protocol.md`.
 
 use kinhin_core::host;
-use kinhin_daemon::{Client, Error, own_user_refusal};
+use kinhin_daemon::{Client, Error};
 use kinhin_domain::{InstanceNaming, ResourceUsage};
+use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest,
     PipelineLogRequest, QueuedJobRequest, RpcMethod, TokenReplaceRequest,
 };
+use kinhin_testkit::command::Reply;
 use kinhin_testkit::runtime::RuntimeOperation;
 use serde::Serialize;
 
@@ -158,12 +160,20 @@ async fn features_that_are_not_ported_are_refused_and_not_advertised() {
 
     let capabilities = client.ping().await.unwrap().capabilities.unwrap();
     assert!(!capabilities.iter().any(|name| name.starts_with("bench")));
-    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 4);
-    // Who asks for it anyway hears why, by the system.
-    assert!(!capabilities.contains(&"allow_own_user_sandbox".to_owned()));
+    // Only a Mac asks an administrator. Who asks for it elsewhere hears why.
+    let refusal_here = no_own_user_choice(host::OS);
+    let missing = if refusal_here.is_some() { 4 } else { 3 };
+    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - missing);
+    let is_named = capabilities.contains(&"allow_own_user_sandbox".to_owned());
+    assert_eq!(is_named, refusal_here.is_none());
     let allow = AllowOwnUserSandboxRequest { allowed: true };
+    let not_agreed = Reply::fails(1, "execution error: User canceled. (-128)");
+    let answers = [not_agreed, Reply::says("")];
+    world.outside.task_commands.on("on run argv", answers);
     let why = refusal(client, RpcMethod::AllowOwnUserSandbox, &allow).await;
-    assert_eq!(why, own_user_refusal(host::OS));
+    assert!(why.starts_with(refusal_here.unwrap_or("cancelled: ")), "{why}");
+    let agreed = client.command_with(RpcMethod::AllowOwnUserSandbox, &allow).await;
+    assert_eq!(agreed.is_ok(), refusal_here.is_none());
     daemon.end().await.unwrap();
 }
 

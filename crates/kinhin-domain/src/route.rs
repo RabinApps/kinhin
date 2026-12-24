@@ -35,6 +35,8 @@ pub struct RepoRoute {
     pub isolation: IsolationPolicy,
     /// Its runner stays on the host and gets a fresh VM per step.
     pub outside_runner: bool,
+    /// The named Apple container pool that the instance belongs to; `None` for the default one.
+    pub container_pool: Option<String>,
 }
 
 impl RepoRoute {
@@ -53,6 +55,7 @@ impl RepoRoute {
             runner_sandbox: false,
             isolation: IsolationPolicy::default(),
             outside_runner: false,
+            container_pool: None,
         }
     }
 

@@ -1,14 +1,14 @@
 //! What a [`Runtime`] that only has the required methods answers.
 #![expect(clippy::unwrap_used, reason = "helpers of these tests")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
     InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError,
-    RuntimeHealth, RuntimeId, Secret, ShellResult,
+    RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -112,6 +112,15 @@ async fn a_runtime_measures_nothing_unless_it_says_so() {
     };
     let usage = runtime.usage(&CancellationToken::new()).await.unwrap();
     assert_eq!(usage, BTreeMap::new());
+}
+
+#[tokio::test]
+async fn a_runtime_has_one_pool_and_leaves_nothing_unless_it_says_so() {
+    let runtime = Minimal { present: None };
+    assert_eq!(runtime.pools_without_image().await.unwrap(), BTreeSet::new());
+    assert!(!runtime.keeps_runner_outside(&id("kinhin-1")));
+    let now = Timestamp::from_reference_seconds(0.0).unwrap();
+    runtime.sweep_leftovers(Duration::ZERO, now).await.unwrap();
 }
 
 #[tokio::test]

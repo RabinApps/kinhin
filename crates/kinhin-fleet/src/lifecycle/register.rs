@@ -13,7 +13,7 @@ use kinhin_domain::{
 use super::Worker;
 use super::claim::Claim;
 use crate::error::LifecycleError;
-use crate::isolation::{policy, runtime_of};
+use crate::isolation::{is_outside, runtime_of};
 use crate::one_job::refusal_in;
 use crate::refusals::{OneJob, Refusal};
 
@@ -27,7 +27,7 @@ impl Worker {
     /// how the next engine knows that a strict instance may have run its job.
     pub(super) async fn register(&self, ip: Option<&str>) -> Result<(), LifecycleError> {
         let names = self.fleet.runner_names(&self.record);
-        let labels = self.fleet.parts.settings.labels_on(runtime_of(&self.record));
+        let labels = self.fleet.parts.settings.labels_of(&self.record);
         let claim = self.claim(labels).await?;
         self.enter(VmPhase::Registering);
         // Waiting for a job to claim is no part of it.
@@ -144,7 +144,10 @@ impl Worker {
     }
 
     pub(super) fn route(&self) -> RepoRoute {
-        self.fleet.parts.settings.route(policy(&self.record))
+        RepoRoute {
+            outside_runner: is_outside(&self.record),
+            ..self.fleet.parts.settings.route_of(&self.record)
+        }
     }
 
     /// Notes whether the server holds a runner to one job, once the script has shown it. One that failed for another

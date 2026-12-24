@@ -251,6 +251,15 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
 - `scripts/rust/sandbox-test.sh` attacks the real sandbox for tasks (`crates/kinhin-features/tests/sandbox_live`) with decoys
   that it makes itself. Run it after a change to `crates/kinhin-features/src/sandbox`. It needs Linux and the programs in
   [the guide to tasks](docs/tasks.md#sandboxed-runs-on-linux). Its first lines list the options.
+- `scripts/rust/sandbox-mac-test.sh` does it on a Mac. Nobody has run it yet: see
+  [the plan](docs/plans/rust-flutter/09-macos-helper.md#the-sandbox-tests-on-a-mac).
+- `scripts/rust/outside-test.sh` runs steps with a runner that stays outside its containers, as strict Bitbucket has it on Linux
+  (`crates/kinhin-cli/tests/outside`): the real bubblewrap, Landlock, `fuse2fs` and Docker, and stand-ins for Bitbucket's server
+  and runner. Run it after a change to `crates/kinhin-outside`. It needs root. Its first lines list the options.
+- `scripts/rust/container-test.sh` runs the Apple container runtime over the real `container` of a Mac: its life cycle, a strict
+  container with its firewall and its own network, and what strict refuses. Run it after a change to
+  `crates/kinhin-runtimes/src/apple` or `firewall`. It needs Apple silicon, macOS 26 and a started container system. Nobody
+  has run it yet: it was written on Linux.
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 

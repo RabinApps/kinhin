@@ -1,8 +1,10 @@
-//! `SetupStatusComputerTests`, `RuntimeInstallerTests` and `HostRequirementsTests`, for Docker.
+//! `SetupStatusComputerTests`, `RuntimeInstallerTests` and `HostRequirementsTests`, for Docker and Apple's `container`.
 
 use kinhin_domain::{HostArch, HostOs, LinuxPlatform, OsVersion};
 
 use super::*;
+use crate::ContainerFindings;
+use crate::doctor::tests::{apple_config, container_found};
 
 fn host(os: HostOs, major: u32, memory_gb: u32) -> HostFacts {
     HostFacts {
@@ -45,6 +47,7 @@ fn healthy() -> Survey {
         docker: Docker::new("runner".to_owned(), LinuxPlatform::Arm64),
         labels: vec!["docker".to_owned()],
         found: found(Some(RuntimeHealth::Ready), Some(ImageFound::Yes("arm64".to_owned()))),
+        container: None,
     }
 }
 
@@ -200,4 +203,100 @@ fn each_system_has_its_ways_to_install_docker() {
     assert!(old[0].detail.contains(warning));
     let linux = &options::docker(&host(HostOs::Linux, 6, 8))[0];
     assert!(linux.needs_terminal && !linux.needs_homebrew && linux.command.is_none());
+}
+
+/// Apple's `container` is a tool of a Mac, beside Docker.
+#[test]
+fn a_mac_also_has_apple_containers() {
+    let missing = RuntimeHealth::Missing {
+        tool: "container".to_owned(),
+        fix: "install it".to_owned(),
+    };
+    let config = apple_config("container: {pools: {big: {image: big, labels: [b]}, small: {image: small}}}");
+    let look = |found: ContainerFindings| {
+        let section = config.container.as_ref().unwrap();
+        let survey = Survey {
+            container: Some(ContainerSurvey::new(section, vec!["fast".to_owned()], found)),
+            ..healthy()
+        };
+        let (mut setup, mut runtimes) = (survey.setup().tools, survey.runtimes().tools);
+        assert_eq!((setup.len(), runtimes.len()), (2, 2));
+        (setup.remove(1), runtimes.remove(1))
+    };
+    let (setup, runtime) = look(container_found());
+    assert_eq!((setup.state, setup.problem), (SetupToolState::Installed, None));
+    assert_eq!((runtime.health, runtime.problem), (RuntimeToolHealth::Ready, None));
+    assert_eq!(
+        (setup.runtime, runtime.runtime),
+        (RuntimeId::AppleContainer, RuntimeId::AppleContainer)
+    );
+    assert_eq!(
+        (runtime.image.name.as_str(), &runtime.image.state),
+        ("big, small", &RunnerImageState::Ready)
+    );
+    assert_eq!(runtime.built_images, Some(vec!["big".to_owned(), "small".to_owned()]));
+    assert_eq!(
+        (runtime.labels, runtime.source),
+        (vec!["fast".to_owned()], Some("Homebrew".to_owned()))
+    );
+    let command = "brew install container && container system start --enable-kernel-install";
+    assert_eq!(setup.options[0].command.as_deref(), Some(command));
+    assert_eq!(setup.options, runtime.install_options);
+
+    let (setup, runtime) = look(ContainerFindings {
+        has_kernel: false,
+        missing_images: Some(Ok(vec!["big".to_owned()])),
+        ..container_found()
+    });
+    assert!(setup.problem.unwrap().starts_with("no Linux kernel is installed"));
+    assert!(runtime.problem.unwrap().starts_with("no Linux kernel is installed"));
+    assert_eq!(
+        (setup.image.state, setup.image.problem),
+        (RunnerImageState::Missing, None)
+    );
+    assert_eq!(runtime.built_images, Some(vec!["small".to_owned()]));
+
+    for (missing_images, why) in [
+        (None, "Apple container does not answer"),
+        (Some(Err("no".to_owned())), "no"),
+    ] {
+        let found = ContainerFindings {
+            program: None,
+            health: missing.clone(),
+            blocked: Some("too old".to_owned()),
+            has_kernel: false,
+            missing_images,
+        };
+        let (setup, runtime) = look(found);
+        assert_eq!(
+            (setup.state, setup.problem.as_deref()),
+            (SetupToolState::Unsupported, Some("too old"))
+        );
+        assert_eq!(
+            (runtime.health, runtime.blocked.as_deref()),
+            (RuntimeToolHealth::Missing, Some("too old"))
+        );
+        assert_eq!((runtime.path, runtime.source, runtime.built_images), (None, None, None));
+        let problem = format!("could not look for image 'big, small': {why}");
+        assert_eq!(
+            (setup.image.state, setup.image.problem),
+            (RunnerImageState::Unclear, Some(problem))
+        );
+    }
+}
+
+/// `HostRequirementsTests`
+#[test]
+fn apple_containers_need_a_new_mac() {
+    let blocked = |arch, major| {
+        container_blocked(&HostFacts {
+            arch,
+            ..host(HostOs::MacOs, major, 16)
+        })
+    };
+    assert_eq!(blocked(HostArch::Arm64, 26), None);
+    let old = "Apple container needs macOS 26 or later (this Mac runs 15.1).";
+    assert_eq!(blocked(HostArch::Arm64, 15).as_deref(), Some(old));
+    let intel = "Apple container needs a Mac with Apple silicon.";
+    assert_eq!(blocked(HostArch::X86_64, 26).as_deref(), Some(intel));
 }

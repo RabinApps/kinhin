@@ -7,3 +7,5 @@ pub mod forge;
 pub mod os;
 pub mod runtime;
 pub mod telemetry;
+#[cfg(unix)]
+pub mod tree;

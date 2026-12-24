@@ -45,6 +45,11 @@ impl Fleet {
         }
     }
 
+    /// This engine just made `id`: every job of it is one that starts from now on.
+    pub(crate) fn follow_new(&self, id: &InstanceId) {
+        self.jobs.change(id, Followed::watch);
+    }
+
     /// The runner of `id` just took a job.
     pub(crate) fn job_began(&self, id: &InstanceId) {
         let now = self.seen_now();

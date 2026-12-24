@@ -9,6 +9,7 @@
 //! | `process` | What a command gets from the process it runs in |
 //! | `commands` | The commands |
 //! | `failure` | How a command fails, and the exit code of that |
+//! | `outside` | What kinhin calls itself for a runner outside its containers, on Linux |
 //! | `output` | Text and JSON that cannot drive the terminal |
 //! | `findings` | What the doctor found, for a person |
 //! | `requirements` | What a token has to be allowed to do |
@@ -21,11 +22,15 @@ mod commands;
 mod failure;
 mod findings;
 mod output;
+#[cfg(target_os = "linux")]
+mod outside;
 mod process;
 mod report;
 mod requirements;
 mod terminal;
 
+#[cfg(target_os = "linux")]
+pub use outside::OutsideCommand;
 pub use process::{EndRequest, Process};
 pub use terminal::Hidden;
 
@@ -52,5 +57,16 @@ pub async fn run(process: Process) -> u8 {
             }
         }
         Err(stop) => stop.show(&mut output),
+    }
+}
+
+/// Looks after the runner in the folder that `arguments` name, until that ends or `process` is asked to. Returns the exit
+/// status.
+#[cfg(target_os = "linux")]
+pub async fn help_outside_runner(process: Process, arguments: Vec<String>) -> u8 {
+    let (machine, mut output) = process.split();
+    match machine.outside_helper(arguments) {
+        Ok((helper, asked)) => helper.run(asked).await,
+        Err(failure) => output.fail(&failure),
     }
 }

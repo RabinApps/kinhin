@@ -20,6 +20,11 @@ impl Environment {
         value.filter(|value| !value.is_empty())
     }
 
+    /// The names of all of them.
+    pub fn names(&self) -> impl Iterator<Item = String> {
+        self.0.keys().map(|name| name.to_string_lossy().into_owned())
+    }
+
     /// The token in the variable of `account`, without the white space around it. A blank one is none.
     pub(super) fn token(&self, account: &Account) -> Option<Secret<String>> {
         let value = self.value(account.variable())?.to_string_lossy();

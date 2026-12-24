@@ -37,7 +37,7 @@ note() {
 echo "the helper says hello" >&2
 @REST@
 "#;
-const UP: &str = "note ',\"runnerSince\":700000000'; trap 'exit 0' TERM; while :; do sleep 0.02; done";
+pub(super) const UP: &str = "note ',\"runnerSince\":700000000'; trap 'exit 0' TERM; while :; do sleep 0.02; done";
 
 /// `systemd-run`, `systemctl` and nothing else.
 #[derive(Default)]
@@ -105,15 +105,15 @@ impl Mounts for NoMounts {
     }
 }
 
-struct Bench {
+pub(super) struct Bench {
     folder: TempDir,
     systemd: Arc<Systemd>,
-    runners: OutsideRunners,
+    pub(super) runners: OutsideRunners,
 }
 
 impl Bench {
     /// Whose helper does `rest`.
-    fn new(rest: &str) -> Self {
+    pub(super) fn new(rest: &str) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let cli = folder.path().join("kinhin");
         fs::write(&cli, HELPER.replace("@REST@", rest)).unwrap();
@@ -153,7 +153,7 @@ impl Bench {
         bench
     }
 
-    fn path(&self, name: &str) -> PathBuf {
+    pub(super) fn path(&self, name: &str) -> PathBuf {
         self.runners.base.join("kinhin-1-ab").join(name)
     }
 
@@ -179,7 +179,7 @@ fn spec() -> Spec {
     .unwrap()
 }
 
-fn other() -> InstanceId {
+pub(super) fn other() -> InstanceId {
     InstanceNaming::default().instance_id("kinhin-2-cd").unwrap()
 }
 

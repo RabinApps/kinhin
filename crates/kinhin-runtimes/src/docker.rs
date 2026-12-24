@@ -5,11 +5,13 @@
 //! address. On every host the containers are Linux ones, so paths inside them are Unix paths and paths of the host never
 //! get in.
 //!
-//! Not here yet: the shared toolchain cache and runners that stay outside the container. An instance that asks for one of
-//! them is refused.
+//! The runner of some instances stays outside the container; see [`OutsideRunning`](crate::OutsideRunning).
+//!
+//! Not here yet: the shared toolchain cache. An instance that asks for it is refused.
 
 mod exec;
 mod health;
+mod outside;
 mod provision;
 mod stats;
 mod step;
@@ -31,9 +33,11 @@ use kinhin_domain::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::firewall::HelperImage;
+use crate::firewall::FirewallImages;
+use crate::outside::OutsideSteps;
 use crate::tool::{Tool, says};
 use crate::{ContainerSandbox, Error, Host, Services};
+use outside::outside_state;
 
 /// The `docker:` settings this runtime uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,10 +81,12 @@ pub struct DockerRuntime {
     naming: InstanceNaming,
     host: Host,
     services: Services,
-    firewall: HelperImage,
+    firewall: FirewallImages,
     /// Whether the `docker` at this path is Podman's stand-in, once it said so. A daemon that stays down then costs one
     /// question, not one for every health check. Held only to copy the answer in or out.
     podman: Mutex<Option<(PathBuf, bool)>>,
+    /// The runners that stay outside the containers, where there can be some.
+    outside: Option<OutsideSteps>,
 }
 
 impl DockerRuntime {
@@ -92,8 +98,9 @@ impl DockerRuntime {
             naming,
             host,
             services,
-            firewall: HelperImage::new(),
+            firewall: FirewallImages::new(),
             podman: Mutex::new(None),
+            outside: None,
         }
     }
 
@@ -149,10 +156,22 @@ impl DockerRuntime {
         let names = self.container_names(all, cancel).await?;
         Ok(names.iter().any(|name| name == id.as_str()))
     }
+
+    /// `--rm` usually got there first, so a container that is not there is fine.
+    async fn remove_container(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        let tool = self.tool()?;
+        let command = tool.command(["rm", "--force", id.as_str()], COMMAND_TIMEOUT);
+        let result = tool.run(&command, &CancellationToken::new()).await?;
+        if says(&result, &["no such container", "not found"]) {
+            return Ok(());
+        }
+        tool.require(result, format!("docker: removing container {id}"))?;
+        Ok(())
+    }
 }
 
-fn outside_runner(id: &InstanceId, reason: &'static str) -> RuntimeError {
-    let instance = id.clone();
+fn outside_runner(id: &InstanceId, reason: &str) -> RuntimeError {
+    let (instance, reason) = (id.clone(), reason.to_owned());
     Error::OutsideRunner { instance, reason }.into()
 }
 
@@ -184,7 +203,10 @@ impl Runtime for DockerRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Option<String>, RuntimeError> {
-        self.await_running(id, timeout, cancel).await?;
+        // Its container comes with its first step.
+        if self.outside_of(id).is_none() {
+            self.await_running(id, timeout, cancel).await?;
+        }
         Ok(None)
     }
 
@@ -196,7 +218,10 @@ impl Runtime for DockerRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        self.exec(id, script.expose(), timeout, cancel).await
+        match self.outside_of(id) {
+            Some(runners) => Self::exec_outside(runners, id, &script, cancel).await,
+            None => self.exec(id, script.expose(), timeout, cancel).await,
+        }
     }
 
     async fn stream_exec(
@@ -208,15 +233,25 @@ impl Runtime for DockerRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
+        if self.outside_of(id).is_some() {
+            return Err(RuntimeError::StreamUnsupported);
+        }
         self.stream(id, script, timeout, cancel, out).await
     }
 
+    fn keeps_runner_outside(&self, id: &InstanceId) -> bool {
+        self.outside_of(id).is_some()
+    }
+
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
+        let outside = self.outside_instances().await?;
         let names = self.container_names(true, &CancellationToken::new()).await?;
         let ours = names
             .iter()
-            .filter_map(|name| self.naming.existing_instance_id(name).ok());
-        Ok(ours.collect())
+            .filter_map(|name| self.naming.existing_instance_id(name).ok())
+            // One with a runner outside has a container only while a step runs.
+            .filter(|id| !outside.contains(id));
+        Ok(ours.chain(outside.iter().cloned()).collect())
     }
 
     async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
@@ -226,6 +261,9 @@ impl Runtime for DockerRuntime {
     /// Asks twice, because Docker names the running containers and all of them, not the state of each. A `--rm` container
     /// that exited is removed, so it is gone.
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        if let Some(runners) = self.outside_of(id) {
+            return Ok(outside_state(runners, id).await);
+        }
         let cancel = CancellationToken::new();
         if self.has_container(id, false, &cancel).await? {
             return Ok(InstanceState::Running);
@@ -241,7 +279,7 @@ impl Runtime for DockerRuntime {
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
         let (id, route) = (request.instance, request.route);
         if route.outside_runner {
-            return Err(outside_runner(id, "no script registers it"));
+            return Self::outside_registration(&request);
         }
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
@@ -252,15 +290,10 @@ impl Runtime for DockerRuntime {
         )?)
     }
 
-    /// `--rm` usually got there first, so a container that is not there is fine.
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        let tool = self.tool()?;
-        let command = tool.command(["rm", "--force", id.as_str()], COMMAND_TIMEOUT);
-        let result = tool.run(&command, &CancellationToken::new()).await?;
-        if says(&result, &["no such container", "not found"]) {
-            return Ok(());
+        match self.outside_of(id) {
+            Some(runners) => self.teardown_outside(runners, id).await,
+            None => self.remove_container(id).await,
         }
-        tool.require(result, format!("docker: removing container {id}"))?;
-        Ok(())
     }
 }

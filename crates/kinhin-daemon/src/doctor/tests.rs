@@ -70,9 +70,26 @@ pub(super) fn healthy() -> Exam {
             versions: None,
             has_sandbox: None,
         },
+        container: None,
         isolation: IsolationFindings::default(),
         tokens: tokens(TokenState::Stored),
         token_checks: None,
+    }
+}
+
+/// A config of a Mac.
+pub(crate) fn apple_config(more: &str) -> Config {
+    config_with(HostOs::MacOs, ACCOUNT, more)
+}
+
+/// Apple's `container` with everything it needs.
+pub(crate) fn container_found() -> ContainerFindings {
+    ContainerFindings {
+        program: Some("/opt/homebrew/bin/container".into()),
+        health: RuntimeHealth::Ready,
+        blocked: None,
+        has_kernel: true,
+        missing_images: Some(Ok(Vec::new())),
     }
 }
 
@@ -592,5 +609,49 @@ fn a_config_without_docker_has_no_docker_in_it() {
         let reply = report(exam);
         assert_eq!((reply.docker, reply.capacity, reply.disk_pressure), (None, None, None));
         assert!(reply.checks.iter().all(|check| !check.id.starts_with("docker")));
+    }
+}
+
+/// A Mac whose jobs run in Apple containers has rows and a size of its own for them, and none for Docker.
+#[test]
+fn apple_containers_are_looked_at_on_a_mac() {
+    let exam = |os, more: &str| Exam {
+        os,
+        config: ConfigFound::Good(Box::new(apple_config(more))),
+        container: Some(container_found()),
+        ..healthy()
+    };
+    let one = "container: {image: runner, cpus: 4, memory_gb: 8, disk_gb: 100}\nmax_runners: 50";
+    let reply = report(exam(HostOs::MacOs, one));
+    let ids = reply.checks.iter().map(|check| check.id.as_str());
+    let ids: Vec<_> = ids.filter(|id| id.contains("cli") || id.contains("image")).collect();
+    assert_eq!(ids, ["container-cli", "container-image"]);
+    let capacity = reply.capacity.unwrap();
+    assert_eq!(capacity.binding_constraint, "cpu (need 4 cores per VM, 14 usable)");
+    assert_eq!((capacity.max_concurrent, capacity.fits), (3, true));
+
+    let mut full = exam(HostOs::MacOs, one);
+    full.host.free_disk_gb = 90;
+    let pressure = report(full).disk_pressure.unwrap();
+    assert_eq!(
+        (pressure.runtime.as_str(), pressure.instance_disk_gb),
+        ("appleContainer", 100)
+    );
+
+    // The default runtime is the one that `runtimes:` names.
+    let both = format!("{one}\n{DOCKER}");
+    for (os, more, slots) in [
+        (HostOs::MacOs, "", 3),
+        (
+            HostOs::MacOs,
+            "runtimes: {default: appleContainer, tart: {enabled: false}}",
+            3,
+        ),
+        (HostOs::MacOs, "runtimes: {default: docker, tart: {enabled: false}}", 7),
+        // Elsewhere there are none.
+        (HostOs::Linux, "", 7),
+    ] {
+        let reply = report(exam(os, &format!("{both}\n{more}")));
+        assert_eq!(reply.capacity.unwrap().max_concurrent, slots, "{os:?} {more}");
     }
 }

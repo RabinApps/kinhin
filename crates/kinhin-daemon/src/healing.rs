@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kinhin_config::{Config, Docker, Ollama};
+use kinhin_config::{Config, Container, Docker, Ollama};
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
 use kinhin_core::redact::LogRedactor;
@@ -17,14 +17,16 @@ use kinhin_fleet::healing::{Advisor, Event, HealingParts, HealingStatus, Repairs
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{self, DoctorReplyCheck};
 
-use crate::doctor::{check, docker_checks};
-use crate::{Outside, Workshop};
+use crate::doctor::{check, container_checks, docker_checks};
+use crate::{ContainerFindings, Outside, Workshop};
 
 /// The setup of the fleet that a config describes.
 struct Setup {
     outside: Arc<dyn Outside>,
     /// Docker, if the fleet uses it.
     docker: Option<Docker>,
+    /// `container:`, if the fleet uses it.
+    container: Option<Container>,
     /// What runs its jobs on the machine itself. Nothing when none do.
     host_agents: Vec<HostAgent>,
 }
@@ -60,11 +62,27 @@ impl Setup {
     }
 }
 
+/// The rows about `container`, as far as they say something. As with Docker, nobody can say anything about the images
+/// before it works.
+fn container_problems(container: Option<&Container>, found: Option<&ContainerFindings>) -> Vec<DoctorReplyCheck> {
+    let Some((container, found)) = container.zip(found) else {
+        return Vec::new();
+    };
+    let mut checks = container_checks(container, found);
+    if !found.health.is_ready() {
+        checks.truncate(1);
+    }
+    checks
+}
+
 #[async_trait]
 impl Repairs for Setup {
     /// Only what has a fix, as in Swift.
     async fn setup_problems(&self) -> Vec<Signal> {
         let mut checks = self.docker().await;
+        let container = self.container.as_ref();
+        let found = self.outside.examine_container(container).await;
+        checks.extend(container_problems(container, found.as_ref()));
         checks.extend(self.host_agent().await);
         let failed = checks.into_iter().filter(|check| !check.ok && check.action.is_some());
         failed
@@ -83,6 +101,12 @@ impl Repairs for Setup {
         let installed = self.outside.install_host_agents(&self.host_agents).await?;
         Ok(format!("installed {installed}"))
     }
+}
+
+/// `container:`, if one of its pools takes jobs.
+pub(crate) fn used_container(config: &Config) -> Option<&Container> {
+    let container = config.container.as_ref();
+    container.filter(|container| container.enabled_pools().next().is_some())
 }
 
 /// What runs the jobs of the accounts of `config` on the machine itself. The one of Gitea when they need none: then it is
@@ -105,6 +129,7 @@ impl Workshop {
             repairs: Arc::new(Setup {
                 outside: Arc::clone(&self.outside),
                 docker: config.docker.clone().filter(|docker| docker.enabled),
+                container: used_container(config).cloned(),
                 host_agents: if config.uses_host() {
                     host_agents(Some(config))
                 } else {
@@ -176,6 +201,24 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::doctor::tests::{apple_config, container_found};
+
+    #[test]
+    fn healing_looks_at_the_apple_containers_that_are_used() {
+        let config = apple_config("container: {image: runner}");
+        let container = used_container(&config);
+        let ids = |container, found: Option<&ContainerFindings>| {
+            let problems = container_problems(container, found);
+            problems.into_iter().map(|check| check.id).collect::<Vec<_>>()
+        };
+        let mut found = container_found();
+        assert_eq!(ids(container, Some(&found)), ["container-cli", "container-image"]);
+        assert!(ids(None, Some(&found)).is_empty() && ids(container, None).is_empty());
+        found.health = RuntimeHealth::Broken("it sleeps".to_owned());
+        assert_eq!(ids(container, Some(&found)), ["container-cli"]);
+        let unused = apple_config("container: {image: runner, enabled: false}\ndocker: {image: runner}");
+        assert_eq!(used_container(&unused), None);
+    }
 
     #[test]
     fn every_field_has_its_place() {

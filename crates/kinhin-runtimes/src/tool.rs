@@ -1,6 +1,6 @@
 //! Running a container command line tool (`docker`, `container`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +35,12 @@ impl Tool {
     #[must_use]
     pub const fn new(program: PathBuf, services: Services) -> Self {
         Self { program, services }
+    }
+
+    /// Where it is.
+    #[must_use]
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     /// What it needs from the rest of the process.

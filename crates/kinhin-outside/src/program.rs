@@ -22,6 +22,9 @@ pub const LOGBACK: &str = r#"<configuration>
 </configuration>
 "#;
 
+/// Java in the folder of the installed runner.
+pub const JAVA: &str = "jdk/bin/java";
+
 /// The user that the runner's sandbox knows. Not the real name, which is nothing a step has to learn.
 pub const USER: &str = "kinhin";
 
@@ -41,6 +44,8 @@ pub fn java_arguments(layout: &Layout, program: &str, credential: &Credential, r
         format!("-Dlogback.configurationFile={link}/logback.xml"),
         "-Dfile.encoding=UTF-8".to_owned(),
         "-Dsun.jnu.encoding=UTF-8".to_owned(),
+        // The fleet reads the times in its log.
+        "-Duser.timezone=UTC".to_owned(),
     ];
     let proxy = ["http", "https"].into_iter().flat_map(|scheme| {
         [

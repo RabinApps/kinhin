@@ -1,0 +1,77 @@
+#!/bin/bash
+# Stands in for Atlassian's runner: `java` of the installed package. It asks the stand-in for Bitbucket's server for steps
+# over the proxy that it is told, and runs each as `start-tart-runner.sh` of the real one does.
+set -u
+LC_ALL=C
+
+for argument in "$@"; do
+    case "$argument" in
+    @*) secret="$(<"${argument#@}")" ;;
+    -Dhttps.proxyPort=*) port="${argument#*=}" ;;
+    -Dbitbucket.pipelines.runner.uuid=*) runner="${argument#*=}" ;;
+    -Dbitbucket.pipelines.runner.directory.working=*) work="${argument#*=}" ;;
+    esac
+done
+folder="${runner#\{}"
+folder="$work/${folder%\}}"
+# Not the secret itself: this goes to the runner's log.
+[[ -n "$secret" ]] && say_secret=yes || say_secret=no
+
+say() { printf '[%(%Y-%m-%d %H:%M:%S)T,000] %s\n' -1 "$1"; }
+
+# ask METHOD PATH [BODY]: prints the body of the answer.
+ask() {
+    local body="${3:-}" line
+    exec 3<>"/dev/tcp/127.0.0.1/$port" || return 1
+    printf 'CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\n\r\n' 9.9.9.9 9.9.9.9 >&3
+    IFS= read -r line <&3
+    [[ "$line" == *" 200 "* ]] || { say "the proxy says $line"; return 1; }
+    while IFS= read -r line <&3 && [[ "$line" != $'\r' ]]; do :; done
+    printf '%s %s HTTP/1.1\r\nHost: 9.9.9.9\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' \
+        "$1" "$2" "${#body}" "$body" >&3
+    while IFS= read -r line <&3 && [[ "$line" != $'\r' ]]; do :; done
+    cat <&3
+    exec 3>&-
+}
+
+# The real one deletes and makes its folders at both ends of a step.
+renew_folders() {
+    for name in artifact build cache ssh tmp; do
+        rm -rf "${folder:?}/$name"
+        mkdir -p "$folder/$name"
+    done
+}
+
+run_step() {
+    local vm="kinhin-stand-in-$RANDOM" address output code shares=() name
+    renew_folders
+    # The real one goes on without its VMs when any of these fails; the step fails then too.
+    tart list --source local -q
+    tart pull image:latest
+    tart clone image:latest "$vm"
+    tart set "$vm" --cpu 4 --memory 8192
+    for name in artifact build cache ssh tmp; do shares+=("--dir=$name:$folder/$name"); done
+    tart run "$vm" --no-audio --no-graphics "${shares[@]}" &
+    address="$(tart ip "$vm" --wait 60)" || address=none
+    output="$(sshpass -p admin ssh "admin@$address" "$1" 2>&1)"
+    code=$?
+    tart stop "$vm"
+    tart delete "$vm"
+    renew_folders
+    [[ $code -eq 0 ]] && say 'Completing step with result Result{status=PASSED}' ||
+        say 'Completing step with result Result{status=FAILED}'
+    ask POST "/result/$code" "$output" >/dev/null
+}
+
+say "Runner version: stand-in, secret read: $say_secret"
+while true; do
+    step="$(ask GET /step)"
+    case "$step" in
+    '') sleep 0.5 ;;
+    end) say 'the runner ends'; exit 0 ;;
+    *)
+        say 'Executing step.'
+        run_step "$step"
+        ;;
+    esac
+done

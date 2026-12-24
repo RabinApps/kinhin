@@ -380,6 +380,9 @@
         "sandbox": {
           "$ref": "#/$defs/DoctorReplySandbox"
         },
+        "sandboxUser": {
+          "$ref": "#/$defs/DoctorReplySandboxUser"
+        },
         "security": {
           "$ref": "#/$defs/DoctorReplySecurity"
         },
@@ -793,6 +796,21 @@
         "hostWouldBlock",
         "ok",
         "required"
+      ]
+    },
+    "DoctorReplySandboxUser": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/IsolationUsers"
+        }
+      },
+      "required": [
+        "required",
+        "status"
       ]
     },
     "DoctorReplySecurity": {
@@ -2009,7 +2027,9 @@
       "enum": [
         "privateServer",
         "sharedVirtualMachine",
-        "noOneJobLimit"
+        "noOneJobLimit",
+        "outsideRunner",
+        "widenedContainer"
       ],
       "type": "string"
     },

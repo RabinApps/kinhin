@@ -146,6 +146,11 @@ pub struct World {
     pub build: BuildKind,
     pub executable: fn() -> io::Result<PathBuf>,
     pub runner: Arc<FakeRunner>,
+    /// Who runs the command: 0 for root. The disk of root is `folder/root`.
+    #[cfg(unix)]
+    pub user: u32,
+    #[cfg(unix)]
+    pub disk: Arc<kinhin_testkit::tree::FakeTree>,
     pub agent_source: HostAgentSource,
     pub log: Buffer,
     /// What the user types.
@@ -173,6 +178,13 @@ impl World {
             build: BuildKind::CURRENT,
             executable: || Ok("/usr/local/bin/kinhin-rs".into()),
             runner: Arc::new(FakeRunner::new()),
+            #[cfg(unix)]
+            user: 501,
+            #[cfg(unix)]
+            disk: Arc::new(kinhin_testkit::tree::FakeTree::new(
+                &folder.path().join("root"),
+                Some((0, 0)),
+            )),
             agent_source: HostAgentSource::default(),
             log: Buffer::default(),
             answers: String::new(),
@@ -210,10 +222,31 @@ impl World {
 
     /// Runs `kinhin-rs` with these arguments.
     pub async fn run(&self, arguments: &[&str]) -> Outcome {
+        self.outcome(arguments, kinhin_cli::run).await
+    }
+
+    /// Runs what looks after a runner outside its containers, with these arguments after its name.
+    #[cfg(target_os = "linux")]
+    pub async fn help_outside_runner(&self, arguments: &[&str]) -> Outcome {
+        let arguments: Vec<_> = arguments.iter().map(|word| (*word).to_owned()).collect();
+        let help = |process| kinhin_cli::help_outside_runner(process, arguments);
+        self.outcome(&[], help).await
+    }
+
+    async fn outcome<F: Future<Output = u8>>(&self, arguments: &[&str], run: impl FnOnce(Process) -> F) -> Outcome {
         let (stdout, stderr) = (Buffer::default(), Buffer::default());
+        let code = Box::pin(run(self.process(arguments, &stdout, &stderr))).await;
+        Outcome {
+            code,
+            stdout: stdout.text(),
+            stderr: stderr.text(),
+        }
+    }
+
+    fn process(&self, arguments: &[&str], stdout: &Buffer, stderr: &Buffer) -> Process {
         let daemon = self.daemon.clone();
         let (interrupts, is_deaf) = (self.interrupts.clone(), self.is_deaf);
-        let code = Box::pin(kinhin_cli::run(Process {
+        Process {
             arguments: ["kinhin-rs"].iter().chain(arguments).map(OsString::from).collect(),
             environment: self.environment.clone(),
             home: self.folder.path().join("home"),
@@ -250,6 +283,13 @@ impl World {
             build: self.build,
             executable: self.executable,
             runner: self.runner.clone(),
+            #[cfg(unix)]
+            root: kinhin_features::sandbox::RootHost {
+                tree: self.disk.clone(),
+                effective_user: self.user,
+            },
+            #[cfg(unix)]
+            exec: |line| io::Error::other(format!("became {}", line.join(" "))),
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
             agent_source: self.agent_source.clone(),
             // Nobody is there, so the versions that kinhin knows are taken.
@@ -258,12 +298,6 @@ impl World {
                 gitea: "http://127.0.0.1:1".to_owned(),
                 gitlab: "http://127.0.0.1:1".to_owned(),
             },
-        }))
-        .await;
-        Outcome {
-            code,
-            stdout: stdout.text(),
-            stderr: stderr.text(),
         }
     }
 }

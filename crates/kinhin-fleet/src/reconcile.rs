@@ -6,6 +6,7 @@ mod queue;
 mod replacement;
 mod scale;
 mod spare;
+mod unbuilt;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,6 +22,7 @@ use crate::lock::lock;
 
 pub(crate) use attribution::forget_jobs;
 pub(crate) use replacement::Replacement;
+pub(crate) use unbuilt::Unbuilt;
 
 impl Fleet {
     /// Runs one pass after another until `run` is cancelled. A pass that began is finished.
@@ -60,6 +62,7 @@ impl Fleet {
         let demand = self.poll_demand(is_paused).await;
         // Asking for the queue may have shown what a server can do now.
         self.show_refusals();
+        self.find_unbuilt_pools().await;
         let plan = self.plan(&demand);
         // Asked again: a pause or a stop may have come while the forges were asked.
         if !is_paused && !self.is_held_back() && !run.is_cancelled() {

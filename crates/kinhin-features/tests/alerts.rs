@@ -12,7 +12,7 @@ use kinhin_core::clock::Clock;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{RedactedText, Redactor, Secret};
-use kinhin_features::alerts::{Delivery, Error, Event, HttpDelivery, Situation, State, Watch};
+use kinhin_features::alerts::{Delivery, Error, Event, HttpDelivery, Situation, State, Watch, send_test};
 use kinhin_fleet::Alert;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep};
@@ -174,6 +174,24 @@ impl Delivery for Remembers {
             _ => Ok(()),
         }
     }
+}
+
+#[tokio::test]
+async fn a_test_tries_every_webhook_and_shows_no_path() {
+    let list = alerts(&[("ops", "https://hooks.example.com/secret"), ("old", "down")]);
+    let told = Remembers::default();
+    let trial = send_test(
+        list.webhooks.iter(),
+        &told,
+        &Plain,
+        "mac".to_owned(),
+        SystemTime::UNIX_EPOCH,
+    )
+    .await;
+    assert!(!trial.arrived);
+    assert_eq!(trial.lines[0], "test alert sent to ops (https://hooks.example.com)");
+    assert!(trial.lines[1].starts_with("old: "), "{trial:?}");
+    assert_eq!(told.0.lock().unwrap().len(), 2);
 }
 
 /// The time of the runtime, which a test lets pass.

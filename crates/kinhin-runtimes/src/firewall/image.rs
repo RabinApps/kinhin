@@ -1,22 +1,27 @@
-//! The image of the helper that loads the firewall's rules. Ported from the Docker half of `GuestFirewallImages.swift`.
+//! The two images of the firewall: the helper that loads its rules into a Docker container, and the init image of an Apple
+//! container. Ported from `GuestFirewallImages.swift`.
 //!
-//! kinhin builds it on first use from the sources it carries: the Go toolchain is pinned by digest, the modules by
+//! kinhin builds them on first use from the sources it carries: the Go toolchain is pinned by digest, the modules by
 //! `go.sum`. The tag names what went into the image, so a new kinhin builds anew, and both engines use the same one.
 
 use std::fmt::Write;
+use std::path::Path;
 use std::time::Duration;
 
 use kinhin_core::private_file::write_private_file;
-use kinhin_domain::RuntimeError;
+use kinhin_domain::{RuntimeError, ShellResult};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
+use super::init_image;
 use crate::tool::Tool;
 use crate::{Error, Host};
 
 const REPOSITORY: &str = "kinhin-firewall";
+/// The repository of the init image that strict Apple containers start with.
+const FIREWALL_INIT_REPOSITORY: &str = "kinhin-firewall-init";
 /// Everything under `firewall/`, by name.
 const SOURCES: [(&str, &str); 4] = [
     ("Dockerfile", include_str!("../../../../firewall/Dockerfile")),
@@ -28,27 +33,65 @@ const INSPECT_TIMEOUT: Duration = Duration::from_mins(1);
 /// The first build downloads the Go toolchain and the modules.
 const BUILD_TIMEOUT: Duration = Duration::from_mins(15);
 
-/// Builds the helper image when the daemon does not have it.
-pub(crate) struct HelperImage {
+/// Which of the images, with what it needs besides the sources.
+enum Target {
+    Helper,
+    /// Wraps this init image, the one of the installed `container`: the host and what runs first in the virtual machine
+    /// have to speak the same protocol.
+    Init(String),
+}
+
+impl Target {
+    fn tag(&self) -> String {
+        match self {
+            Self::Helper => firewall_image(),
+            Self::Init(base) => firewall_init_image(base),
+        }
+    }
+}
+
+/// Builds an image when it is not there.
+pub(crate) struct FirewallImages {
     /// Admits one build at a time, however many containers ask at once. It guards no data.
     turn: Semaphore,
 }
 
-impl HelperImage {
+impl FirewallImages {
     pub(crate) const fn new() -> Self {
         Self {
             turn: Semaphore::const_new(1),
         }
     }
 
-    /// The image's tag, once the daemon has it.
-    pub(crate) async fn ensure(
+    /// The tag of the helper image, once the Docker daemon has it.
+    pub(crate) async fn helper(
         &self,
         tool: &Tool,
         host: &Host,
         cancel: &CancellationToken,
     ) -> Result<String, RuntimeError> {
-        let tag = firewall_image();
+        self.ensure(tool, host, Target::Helper, cancel).await
+    }
+
+    /// The tag of the init image for the installed `container`, once that has it.
+    pub(crate) async fn init(
+        &self,
+        tool: &Tool,
+        host: &Host,
+        cancel: &CancellationToken,
+    ) -> Result<String, RuntimeError> {
+        let base = init_image::reference(tool, cancel).await?;
+        self.ensure(tool, host, Target::Init(base), cancel).await
+    }
+
+    async fn ensure(
+        &self,
+        tool: &Tool,
+        host: &Host,
+        target: Target,
+        cancel: &CancellationToken,
+    ) -> Result<String, RuntimeError> {
+        let tag = target.tag();
         if is_present(tool, &tag, cancel).await? {
             return Ok(tag);
         }
@@ -62,17 +105,23 @@ impl HelperImage {
             turn.ok_or(RuntimeError::Cancelled)?
         };
         if !waited || !is_present(tool, &tag, cancel).await? {
-            build(tool, host, &tag, cancel).await?;
+            make(tool, host, &target, &tag, cancel).await?;
         }
         Ok(tag)
     }
 }
 
-/// The tag of the image that strict containers need now. A `kinhin-firewall` image with any other tag is from another
-/// version of kinhin.
+/// The tag of the image that strict Docker containers need now. A `kinhin-firewall` image with any other tag is from
+/// another version of kinhin.
 #[must_use]
 pub fn firewall_image() -> String {
-    tag(&SOURCES)
+    tag(REPOSITORY, &SOURCES, &[])
+}
+
+/// The same for strict Apple containers, when the installed `container` starts its virtual machines with `base`.
+#[must_use]
+pub fn firewall_init_image(base: &str) -> String {
+    tag(FIREWALL_INIT_REPOSITORY, &SOURCES, &[base])
 }
 
 async fn is_present(tool: &Tool, tag: &str, cancel: &CancellationToken) -> Result<bool, RuntimeError> {
@@ -80,26 +129,54 @@ async fn is_present(tool: &Tool, tag: &str, cancel: &CancellationToken) -> Resul
     Ok(tool.run(&command, cancel).await?.succeeded())
 }
 
-async fn build(tool: &Tool, host: &Host, tag: &str, cancel: &CancellationToken) -> Result<(), RuntimeError> {
+/// Builds the image in a folder of its own, which is removed afterwards.
+async fn make(
+    tool: &Tool,
+    host: &Host,
+    target: &Target,
+    tag: &str,
+    cancel: &CancellationToken,
+) -> Result<(), RuntimeError> {
     let context = write_context(host).map_err(Error::FirewallContext)?;
     let text = format!("building {tag}, which isolation: strict needs (first time only)");
     tool.services().log.info("firewall", &text);
-    let directory = context.path().display().to_string();
-    let file = context.path().join("Dockerfile").display().to_string();
-    let command = tool.command(
-        ["build", "--file", &file, "--target", "helper", "--tag", tag, &directory],
-        BUILD_TIMEOUT,
-    );
-    let result = tool.run(&command, cancel).await;
+    let built = build(tool, context.path(), target, tag, cancel).await;
     if let Err(error) = context.close() {
         let text = format!("could not remove the build context: {error}");
         tool.services().log.warn("firewall", &text);
     }
-    let result = result?;
+    built
+}
+
+async fn build(
+    tool: &Tool,
+    context: &Path,
+    target: &Target,
+    tag: &str,
+    cancel: &CancellationToken,
+) -> Result<(), RuntimeError> {
+    let directory = context.display().to_string();
+    let file = context.join("Dockerfile").display().to_string();
+    let mut arguments = vec!["build", "--file", &file, "--target"];
+    match target {
+        Target::Helper => arguments.push("helper"),
+        Target::Init(base) => {
+            init_image::add_root_file_system(tool, base, context, cancel).await?;
+            // The virtual machine's own architecture, whatever that of the container is: amd64 runs under Rosetta.
+            arguments.extend(["initfs", "--platform", "linux/arm64"]);
+        }
+    }
+    arguments.extend(["--tag", tag, &directory]);
+    let result = tool.run(&tool.command(arguments, BUILD_TIMEOUT), cancel).await?;
+    require(tool, &result, &format!("building {tag}"))
+}
+
+/// The error that says that `what` failed, when it did.
+pub(super) fn require(tool: &Tool, result: &ShellResult, what: &str) -> Result<(), RuntimeError> {
     if result.succeeded() {
         return Ok(());
     }
-    Err(Error::Firewall(format!("building {tag} failed: {}", tool.excerpt(&result))).into())
+    Err(Error::Firewall(format!("{what} failed: {}", tool.excerpt(result))).into())
 }
 
 /// A new directory with the sources, removed when it is dropped.
@@ -113,10 +190,12 @@ fn write_context(host: &Host) -> Result<TempDir, kinhin_core::Error> {
     Ok(context)
 }
 
-fn tag(sources: &[(&str, &str)]) -> String {
-    let parts: Vec<&str> = sources.iter().flat_map(|(name, text)| [*name, *text]).collect();
+/// `inputs` are what goes into the image besides the sources.
+fn tag(repository: &str, sources: &[(&str, &str)], inputs: &[&str]) -> String {
+    let sources = sources.iter().flat_map(|(name, text)| [*name, *text]);
+    let parts: Vec<&str> = sources.chain(inputs.iter().copied()).collect();
     let digest = Sha256::digest(parts.join("\0"));
-    let mut tag = format!("{REPOSITORY}:");
+    let mut tag = format!("{repository}:");
     for byte in digest.iter().take(8) {
         // Writing to a string does not fail.
         let _ = write!(tag, "{byte:02x}");
@@ -144,7 +223,21 @@ mod tests {
     // The value is what Swift's GuestFirewallImages.tag gives: `printf 'a\0001\000b\0002' | sha256sum`.
     #[test]
     fn the_tag_is_the_start_of_the_digest_of_names_and_texts() {
-        assert_eq!(tag(&[("a", "1"), ("b", "2")]), "kinhin-firewall:e47bef49ec7a4c7d");
+        let sources = [("a", "1"), ("b", "2")];
+        assert_eq!(tag(REPOSITORY, &sources, &[]), "kinhin-firewall:e47bef49ec7a4c7d");
+        // As if it were one more part.
+        assert_eq!(
+            tag("x", &sources[..1], &["b", "2"]).split_once(':').unwrap().1,
+            "e47bef49ec7a4c7d"
+        );
+    }
+
+    // GuestFirewallTests.testTheInitImagesTagFollowsTheContainerReleasesVminit
+    #[test]
+    fn the_init_image_belongs_to_a_release_of_container() {
+        let one = firewall_init_image("vminit:0.54.0");
+        assert!(one.starts_with("kinhin-firewall-init:"), "{one}");
+        assert_ne!(one, firewall_init_image("vminit:0.55.0"));
     }
 
     // GuestFirewallTests.testBothBasesArePinned

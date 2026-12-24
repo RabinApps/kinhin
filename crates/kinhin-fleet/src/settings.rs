@@ -1,9 +1,10 @@
 //! What a config asks of this engine, as one value that never changes. `Capacity+Config.swift`,
-//! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that a Docker pool and the machine itself need.
+//! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that containers and the machine itself need.
 
 mod host;
 pub(crate) mod labels;
 mod network;
+mod pools;
 mod scale_sets;
 mod unsupported;
 
@@ -11,15 +12,18 @@ use std::time::Duration;
 
 use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route};
 use kinhin_core::host::{HostResources, OS};
-use kinhin_domain::{HostOs, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
+use kinhin_domain::{
+    BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, RuntimeId,
+    StepFrontEnd, StepPairings, VmRecord,
+};
 use kinhin_images::Candidate;
-use kinhin_plan::scale::{Bounds, Budget};
+use kinhin_plan::scale::Bounds;
+
+use crate::isolation::{policy, runtime_of};
 
 pub(crate) use host::HostPool;
+pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
-
-/// The disk one container is planned with when `disk_gb` does not say, in GB. It limits nothing in the container.
-const DISK_PER_CONTAINER_GB: i64 = 8;
 
 /// One account, and what its runners need.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,33 +38,30 @@ pub struct AccountSettings {
     pub(crate) has_host_route: bool,
 }
 
-/// Everything the engine takes from the config and the machine: one Docker pool that serves the
-/// accounts, and the machine itself for the jobs that a route sends there.
+/// Everything the engine takes from the config and the machine: the pools of containers that
+/// serve the accounts, and the machine itself for the jobs that a route sends there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// The system of this machine.
     pub(crate) os: HostOs,
+    /// Where `strict` keeps a runner outside its guest.
+    pub(crate) pairings: StepPairings,
     pub(crate) accounts: Vec<AccountSettings>,
     /// `labels:` of the config. GitHub jobs that ask for all of them are the fleet's.
     pub(crate) fleet_labels: Vec<String>,
-    /// The labels the runners in Docker register with.
-    labels: Vec<String>,
+    /// The containers.
+    pub(crate) pools: Pools,
+    /// How many of them there may be.
+    pub(crate) shares: Shares,
     /// The runners on the machine itself, if a route sends jobs to them.
     pub(crate) host: Option<HostPool>,
     routes: Vec<Route>,
-    pub(crate) image: String,
     pub(crate) boot_timeout: Duration,
     sandbox: bool,
     runner_user_sudo: bool,
     /// How many runners each instance gets.
     pub(crate) runners: i64,
-    /// The size of one instance.
-    pub(crate) shape: Budget,
     pub(crate) bounds: Bounds,
-    /// How many instances Docker has room for, whatever `max_runners` says.
-    pub(crate) docker_cap: i64,
-    pub(crate) min_idle: i64,
-    pub(crate) disk_per_instance_gb: i64,
     pub(crate) disk_reserve_gb: i64,
     /// Seconds between two looks at the queue.
     pub(crate) poll_interval: u32,
@@ -88,53 +89,55 @@ impl Settings {
     /// # Errors
     /// As for [`new`](Self::new).
     pub fn on(os: HostOs, config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
-        let docker = unsupported::check(os, config)?;
+        let pools = unsupported::check(os, config)?;
         let accounts: Vec<_> = config
             .accounts
             .iter()
             .map(|account| AccountSettings::new(config, account))
             .collect();
-        let shape = Budget::new(docker.cpus, docker.memory_gb);
-        let usable = Budget::new(
-            (i64::from(host.logical_cores) - config.reserve.cpu).max(0),
-            (i64::from(host.memory_gb) - config.reserve.memory_gb).max(0),
-        );
-        let docker_cap = usable.count(shape).min(docker.max_slots);
-        let disk_per_instance_gb = config.guest.disk_gb.map_or(DISK_PER_CONTAINER_GB, |size| size.max(0));
+        let shares = Shares::new(config, &pools, host);
+        // Only an image in Docker is made and followed by this engine.
+        let docker = config
+            .docker
+            .as_ref()
+            .filter(|_| pools.on(RuntimeId::Docker).next().is_some());
         let routes = config.runtimes.as_ref().map(|runtimes| runtimes.routes.clone());
         let routes = routes.unwrap_or_default();
         Ok(Self {
             os,
+            pairings: StepPairings::served(BuildKind::Release, |_| None),
             host: HostPool::new(config, &routes),
             routes,
             fleet_labels: config.fleet.labels.clone(),
-            labels: labels::of_docker(&config.fleet.labels, docker),
-            image: docker.image.clone(),
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
             sandbox: config.guest.runner_sandbox,
             runner_user_sudo: config.guest.runner_user_sudo,
             runners: runners(&accounts, config.fleet.runners_per_vm),
-            shape,
             bounds: Bounds {
                 min_runners: config.fleet.min_runners,
                 max_runners: config.fleet.max_runners,
                 // Not the free disk, as Swift does: a fleet that starts on a full disk would stay without runners after
                 // someone made room. Each spawn looks at it instead, and says so when it is short.
-                capacity: docker_cap.min(config.fleet.max_runners),
+                capacity: shares.total.min(config.fleet.max_runners),
             },
-            docker_cap,
-            min_idle: docker.min_idle,
-            disk_per_instance_gb,
             disk_reserve_gb: config.reserve.disk_gb,
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
             eta: config.eta.clone(),
-            followed: Candidate::followed(docker, config.image_updates.mode),
+            followed: docker.and_then(|docker| Candidate::followed(docker, config.image_updates.mode)),
             image_updates: config.image_updates.clone(),
-            notes: notes(config, docker.platform.is_emulated(host.arch), docker_cap),
+            notes: notes(config, &pools, &shares, host.arch),
             accounts,
+            pools,
+            shares,
         })
+    }
+
+    /// The same, where `strict` serves `pairings`. Without this it serves what a release serves.
+    #[must_use]
+    pub fn serving(self, pairings: StepPairings) -> Self {
+        Self { pairings, ..self }
     }
 
     /// The accounts, in the order of the config.
@@ -150,15 +153,32 @@ impl Settings {
             .find(|account| account.account.name.as_str() == name)
     }
 
+    /// The image in Docker, the one that this engine makes and follows. "" without Docker.
+    pub(crate) fn docker_image(&self) -> &str {
+        let mut docker = self.pools.on(RuntimeId::Docker);
+        docker.next().map(|pool| pool.image.as_str()).unwrap_or_default()
+    }
+
+    /// The pool that `record`'s container is from.
+    pub(crate) fn pool_of(&self, record: &VmRecord) -> &Pool {
+        self.pools.of(runtime_of(record), record.pool.as_deref())
+    }
+
     /// What the runtime needs to know to build `record`'s instance and its runners.
-    pub(crate) fn route(&self, isolation: IsolationPolicy) -> RepoRoute {
+    pub(crate) fn route_of(&self, record: &VmRecord) -> RepoRoute {
+        self.route(policy(record), self.pool_of(record))
+    }
+
+    /// The same for a new instance from `pool`.
+    pub(crate) fn route(&self, isolation: IsolationPolicy, pool: &Pool) -> RepoRoute {
         let sandbox = self.sandbox && isolation.mode != IsolationMode::Strict;
         RepoRoute {
             runner_user_sudo: self.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
             runner_sandbox: sandbox,
             isolation,
+            container_pool: pool.name.clone(),
             // The runtime takes the repository from the forge; Swift passes the scope of the GitHub account here.
-            ..RepoRoute::new("", &self.image, true, self.boot_timeout)
+            ..RepoRoute::new("", &pool.image, true, self.boot_timeout)
         }
     }
 
@@ -182,6 +202,16 @@ impl AccountSettings {
         }
     }
 
+    /// Whether no guest may hold the credential of its runners: it is good for more than one job.
+    pub(crate) fn needs_outside_runner(&self) -> bool {
+        self.isolation == IsolationMode::Strict && self.has_outside_front_end()
+    }
+
+    /// Whether there is a way to keep its runners outside their guests.
+    pub(crate) fn has_outside_front_end(&self) -> bool {
+        StepFrontEnd::of(self.account.forge).is_some()
+    }
+
     /// Its name.
     pub(crate) fn name(&self) -> &str {
         self.account.name.as_str()
@@ -190,12 +220,22 @@ impl AccountSettings {
 
 /// What someone who reads the config would not expect. `image` is not served, which is no reason to refuse a config: it
 /// only names a macOS VM.
-fn notes(config: &Config, is_emulated: bool, docker_cap: i64) -> Vec<String> {
+fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec<String> {
     let image = &config.image.name;
+    let is_emulated = pools
+        .iter()
+        .any(|pool| pool.is_enabled && pool.platform.is_emulated(arch));
+    let has_room = |runtime| shares.caps.get(&runtime).is_none_or(|cap| *cap > 0);
+    let is_full = |runtime| pools.runtimes().any(|used| used == runtime) && !has_room(runtime);
     let notes = [
         is_emulated.then(|| LinuxPlatform::EMULATION_NOTICE.to_owned()),
-        (docker_cap < 1).then(|| {
+        is_full(RuntimeId::Docker).then(|| {
             "this machine has no room for a runner: `reserve` and the size in `docker` leave none, or `max_slots` is 0"
+                .to_owned()
+        }),
+        is_full(RuntimeId::AppleContainer).then(|| {
+            "this machine has no room for an Apple container: `reserve`, `runtimes.budget` and the size in `container` \
+             leave none"
                 .to_owned()
         }),
         (image != DEFAULT_IMAGE)

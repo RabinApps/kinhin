@@ -274,3 +274,13 @@ fn users_owners_and_transfer_sizes_can_be_set() {
     assert_eq!(os.read(&reader, &mut buffer).unwrap(), 2);
     assert_eq!(&buffer, b"wx\0\0");
 }
+
+#[test]
+fn a_folder_can_stand_for_the_whole_disk() {
+    let root = tempdir().unwrap();
+    let os = FaultyOs::new();
+    os.serve_below(root.path());
+    os.create_dir(Path::new("/private"), 0o700).unwrap();
+    assert!(root.path().join("private").is_dir());
+    assert!(os.metadata(&root.path().join("private")).is_ok());
+}

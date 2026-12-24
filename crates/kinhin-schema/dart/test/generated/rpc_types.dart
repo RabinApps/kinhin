@@ -57,6 +57,7 @@ final Map<String, Object? Function(Object?)> rpcTypes = {
   'DoctorReplyHost': DoctorReplyHost.fromJson,
   'DoctorReplyHostRuntime': DoctorReplyHostRuntime.fromJson,
   'DoctorReplySandbox': DoctorReplySandbox.fromJson,
+  'DoctorReplySandboxUser': DoctorReplySandboxUser.fromJson,
   'DoctorReplySecurity': DoctorReplySecurity.fromJson,
   'DoctorReplySecurityIsolation': DoctorReplySecurityIsolation.fromJson,
   'DoctorReplyTokenCheck': DoctorReplyTokenCheck.fromJson,

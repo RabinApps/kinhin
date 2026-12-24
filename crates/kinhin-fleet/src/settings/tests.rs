@@ -18,7 +18,7 @@ fn host() -> HostResources {
     }
 }
 
-fn config(text: &str, os: HostOs) -> Config {
+pub(crate) fn config(text: &str, os: HostOs) -> Config {
     let facts = Facts {
         host: HostFacts {
             os,
@@ -43,7 +43,7 @@ fn accounts(entries: &str) -> String {
     format!("accounts: [{entries}]\n")
 }
 
-fn gitea(more: &str) -> String {
+pub(crate) fn gitea(more: &str) -> String {
     let account = "{name: main, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
     format!("{}{more}", accounts(account))
 }
@@ -138,7 +138,13 @@ fn a_runner_has_the_labels_of_the_toolchains_in_its_image() {
     let text = "docker: {image: runner, base_image: 'debian:13', provision_script: /setup.sh, toolchains: {specs: \
                 [node@22, go]}}\nimage_bake_timeout: 45m\nimage_updates: {mode: approve}";
     let settings = Settings::on(HostOs::Linux, &config(&gitea(text), HostOs::Linux), &host()).unwrap();
-    assert!(settings.labels.ends_with(&["node".to_owned(), "node-22".to_owned()]));
+    assert!(
+        settings
+            .pools
+            .default()
+            .labels
+            .ends_with(&["node".to_owned(), "node-22".to_owned()])
+    );
     let followed = settings.followed.unwrap();
     assert_eq!(
         (followed.image.as_str(), followed.reference.as_str()),
@@ -155,10 +161,10 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on \
-         the machine itself, and this config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket \
-         without isolation: shared or none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, \
-         runtimes.routes to a VM or an Apple container. Remove these settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, \
+         Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: a fleet without docker:, container, Tart VMs \
+         (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
+         settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
     let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
@@ -170,19 +176,12 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
     let hub = |more: &str| accounts(&format!("{{name: hub, forge: github, scope: acme/web{more}}}")) + DOCKER;
     let bucket = accounts("{name: bucket, forge: bitbucket, scope: acme/ci}");
     let to_host = "runtimes: {default: docker, routes: [{pattern: acme/api, runtime: host, consent: true}]}\n";
-    for (text, expected) in [
-        (
-            accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER + to_host,
-            "account 'lab' (forge: gitlab, with a route to runtime: host, without isolation: shared or none)",
-        ),
-        (
-            bucket.clone() + DOCKER,
-            "account 'bucket' (forge: bitbucket without isolation: shared or none)",
-        ),
-    ] {
-        let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap_err();
-        assert_eq!(refusal.0, [expected]);
-    }
+    let text = accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER + to_host;
+    let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap_err();
+    assert_eq!(
+        refusal.0,
+        ["account 'lab' (forge: gitlab, with a route to runtime: host, without isolation: shared or none)"]
+    );
     let on_host = config(
         &(bucket.clone() + DOCKER + "isolation: shared\n" + to_host),
         HostOs::Linux,
@@ -217,7 +216,8 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
     )
     .unwrap();
     assert_eq!(settings.fleet_labels, ["Mine"]);
-    for isolation in ["shared", "none"] {
+    // A strict one is refused by itself, and keeps no other account from running.
+    for isolation in ["strict", "shared", "none"] {
         let text = format!("{bucket}{DOCKER}isolation: {isolation}");
         Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap();
     }
@@ -265,12 +265,16 @@ fn a_container_has_the_labels_of_the_fleet_that_fit_it() {
             vec!["Linux", "X64", "kinhin-docker"],
         ),
     ] {
-        assert_eq!(settings(&format!("{DOCKER}{more}")).labels, labels, "{more}");
+        assert_eq!(
+            settings(&format!("{DOCKER}{more}")).pools.default().labels,
+            labels,
+            "{more}"
+        );
     }
     let own = settings("docker: {image: runner, fleet_labels: false}");
-    assert_eq!(own.labels, ["x64", "kinhin-docker"]);
+    assert_eq!(own.pools.default().labels, ["x64", "kinhin-docker"]);
     let arm = settings("docker: {image: runner, platform: linux/arm64}");
-    assert_eq!(arm.labels, ["self-hosted", "arm64", "kinhin-docker"]);
+    assert_eq!(arm.pools.default().labels, ["self-hosted", "arm64", "kinhin-docker"]);
 }
 
 /// `CapacityTests` and `RuntimeRoutingTests.testDockerPartitionRespectsMaxSlots`, for a fleet with one Docker pool.
@@ -289,14 +293,14 @@ fn capacity_is_what_the_host_and_the_limits_leave() {
     ] {
         let settings = settings(more);
         assert_eq!(
-            (settings.docker_cap, settings.bounds.capacity),
+            (settings.shares.caps[&RuntimeId::Docker], settings.bounds.capacity),
             (docker_cap, capacity),
             "{more}"
         );
     }
     let default = settings(DOCKER);
-    assert_eq!(default.disk_per_instance_gb, 8);
-    assert_eq!(settings(&format!("{base}{DOCKER}")).disk_per_instance_gb, 0);
+    assert_eq!(default.pools.default().disk_gb, 8);
+    assert_eq!(settings(&format!("{base}{DOCKER}")).pools.default().disk_gb, 0);
     assert_eq!(default.poll_interval, 20);
     assert_eq!(default.boot_timeout, Duration::from_mins(5));
 }
@@ -332,7 +336,10 @@ fn what_is_not_as_expected_is_pointed_out() {
 fn isolation_decides_the_runners_and_what_they_may_do() {
     let strict = settings(DOCKER);
     assert_eq!(settings(&format!("{DOCKER}isolation: strict")), strict);
-    let route = strict.route(IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown));
+    let route = strict.route(
+        IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown),
+        strict.pools.default(),
+    );
     assert_eq!(
         (strict.runners, strict.accounts()[0].isolation),
         (1, IsolationMode::Strict)
@@ -345,10 +352,13 @@ fn isolation_decides_the_runners_and_what_they_may_do() {
     ));
     let policy = IsolationPolicy::new(IsolationMode::Shared, false, JobOrigin::Unknown);
     assert_eq!(shared.runners, 3);
-    assert!(shared.route(policy).runner_user_sudo);
+    assert!(shared.route(policy, shared.pools.default()).runner_user_sudo);
 
     let sandboxed = settings(&format!("{DOCKER}isolation: shared\nrunner_sandbox: true"));
-    assert!(sandboxed.route(policy).runner_sandbox && !sandboxed.route(policy).runner_user_sudo);
+    assert!(
+        sandboxed.route(policy, sandboxed.pools.default()).runner_sandbox
+            && !sandboxed.route(policy, sandboxed.pools.default()).runner_user_sudo
+    );
 }
 
 /// `IsolationStampTests`: turning on the sandbox or turning off sudo retires what was built otherwise.
@@ -449,14 +459,14 @@ fn a_job_runs_where_its_route_or_its_label_says() {
     let routes = "[{pattern: Acme/API@Deploy, runtime: host, consent: true}, {pattern: acme/web, runtime: host, \
                   consent: true}, {pattern: acme/web@Lint, runtime: docker}, {pattern: 'acme/docs@', runtime: docker}]";
     let with_host = settings(&format!("{DOCKER}labels: [macos, big]\nruntimes: {{routes: {routes}}}"));
-    assert_eq!(with_host.labels_on(Docker), ["big", "kinhin-docker", "x64"]);
-    assert_eq!(with_host.labels_on(Host), ["macos", "big", "kinhin-host"]);
+    assert_eq!(with_host.labels_on(Docker, None), ["big", "kinhin-docker", "x64"]);
+    assert_eq!(with_host.labels_on(Host, None), ["macos", "big", "kinhin-host"]);
     assert_eq!(
         with_host.all_labels(),
         ["big", "kinhin-docker", "x64", "macos", "kinhin-host"]
     );
     let without = settings(DOCKER);
-    assert_eq!(without.labels_on(Host), without.labels_on(Docker));
+    assert_eq!(without.labels_on(Host, None), without.labels_on(Docker, None));
     for (repository, name, label, hint, expected) in [
         (Some("acme/api"), "deploy / production", "big", None, Host),
         (Some("acme/api"), "Deploy", "kinhin-docker", None, Host),

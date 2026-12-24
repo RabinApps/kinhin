@@ -236,7 +236,10 @@ impl Fleet {
         updated.map_err(|error| error.to_string())?;
         *lock(&self.follower.state) = State::default();
         self.board.alert(ALERT, None);
-        Ok(format!("rebuilt {} from the latest version", self.parts.settings.image))
+        Ok(format!(
+            "rebuilt {} from the latest version",
+            self.parts.settings.docker_image()
+        ))
     }
 
     /// Forgets what was found: the engine ends.

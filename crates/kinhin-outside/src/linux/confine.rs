@@ -43,6 +43,14 @@ pub fn enforce(rules: &Confinement) -> Result<(), Error> {
     status.map_err(|Why(reason)| Error::NoLandlock(reason))
 }
 
+/// Whether this kernel has Landlock, turned on. Restricts nothing.
+#[must_use]
+pub fn is_available() -> bool {
+    let ruleset = Ruleset::default().set_compatibility(CompatLevel::HardRequirement);
+    let ruleset = ruleset.handle_access(AccessFs::from_all(ABI::V1));
+    ruleset.and_then(Ruleset::create).is_ok()
+}
+
 fn restrict(rules: &Confinement) -> Result<RulesetStatus, Why> {
     // Not the crate's `from_read`, which holds the right to run a file too.
     let read = AccessFs::ReadFile | AccessFs::ReadDir;

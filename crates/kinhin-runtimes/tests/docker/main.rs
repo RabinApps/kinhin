@@ -2,11 +2,13 @@
 //! Swift. `live.rs` runs it against a real daemon when asked to.
 #![cfg(test)]
 
+mod apple;
 mod fake;
 mod health;
 mod lifecycle;
 mod live;
 mod networks;
+mod outside;
 mod registration;
 mod step;
 mod strict;

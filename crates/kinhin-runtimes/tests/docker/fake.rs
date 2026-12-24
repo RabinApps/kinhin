@@ -50,17 +50,21 @@ struct Rule {
 }
 
 #[derive(Default)]
-struct State {
+pub struct State {
     calls: Vec<Call>,
     rules: Vec<Rule>,
     /// The containers, and whether each runs.
-    containers: BTreeMap<String, bool>,
-    images: Vec<String>,
+    pub containers: BTreeMap<String, bool>,
+    pub images: Vec<String>,
+    /// The networks, and the instance each is for. Only of Apple's `container`.
+    pub networks: BTreeMap<String, String>,
 }
 
 #[derive(Default)]
 pub struct FakeDocker {
     state: Mutex<State>,
+    /// What another tool than Docker does.
+    other_tool: Option<fn(&mut State, &Call) -> ShellResult>,
     released: Notify,
 }
 
@@ -80,6 +84,14 @@ pub fn failure(stderr: &str) -> ShellResult {
 }
 
 impl FakeDocker {
+    /// One that does what `tool` does.
+    pub fn other(tool: fn(&mut State, &Call) -> ShellResult) -> Self {
+        Self {
+            other_tool: Some(tool),
+            ..Self::default()
+        }
+    }
+
     /// Answers every command whose arguments, joined with spaces, contain `fragment`. The first match wins.
     pub fn always(&self, fragment: &str, result: ShellResult) {
         self.rule(fragment, [], Some(result));
@@ -111,6 +123,10 @@ impl FakeDocker {
             .insert(name.to_owned(), is_running);
     }
 
+    pub fn networks(&self) -> Vec<String> {
+        self.state.lock().unwrap().networks.keys().cloned().collect()
+    }
+
     pub fn containers(&self) -> Vec<String> {
         self.state.lock().unwrap().containers.keys().cloned().collect()
     }
@@ -136,6 +152,9 @@ impl FakeDocker {
     /// What the real command prints.
     fn simulate(&self, call: &Call) -> ShellResult {
         let mut state = self.state.lock().unwrap();
+        if let Some(other_tool) = self.other_tool {
+            return other_tool(&mut state, call);
+        }
         let words: Vec<_> = call.arguments.iter().map(String::as_str).collect();
         match words.as_slice() {
             ["info", "--format", "{{.OSType}}"] => ok("linux\n"),

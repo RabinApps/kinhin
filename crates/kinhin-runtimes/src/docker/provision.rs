@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use kinhin_domain::{CacheAccess, HostOs, InstanceId, IsolationMode, RepoRoute, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
-use super::{COMMAND_TIMEOUT, DockerRuntime, DockerSettings, outside_runner};
+use super::{COMMAND_TIMEOUT, DockerRuntime, DockerSettings};
 use crate::tool::Tool;
 use crate::{ContainerSandbox, Error, firewall, hardening};
 
@@ -24,7 +24,7 @@ impl DockerRuntime {
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         if route.outside_runner {
-            return Err(outside_runner(id, "this version cannot run one yet"));
+            return self.provision_outside(id, route, cancel).await;
         }
         let is_strict = route.isolation.mode == IsolationMode::Strict;
         // Before anything starts: a container without its limits would run a job on the kernel the user asked to avoid.
@@ -73,7 +73,7 @@ impl DockerRuntime {
     ) -> Result<(), RuntimeError> {
         let enforced = firewall::enforce(tool, &self.firewall, &self.host, id, cancel).await;
         if enforced.is_err()
-            && let Err(error) = kinhin_domain::Runtime::teardown(self, id).await
+            && let Err(error) = self.remove_container(id).await
         {
             let text = format!("removing the container its firewall does not hold in failed: {error}");
             self.services.log.warn(id.as_str(), &text);
@@ -100,14 +100,14 @@ impl DockerRuntime {
 }
 
 /// Strict containers need a kernel that other jobs do not share. Docker on macOS and Windows runs them all in one VM.
-const fn refuse_shared_kernel(os: HostOs) -> Result<(), Error> {
+fn refuse_shared_kernel(os: HostOs) -> Result<(), Error> {
     match os {
         HostOs::Linux => Ok(()),
         HostOs::MacOs => Err(Error::StrictRefused(
-            "the Docker runtime on macOS puts every runner in one shared VM",
+            "the Docker runtime on macOS puts every runner in one shared VM".to_owned(),
         )),
         HostOs::Windows => Err(Error::StrictRefused(
-            "the Docker runtime on Windows puts every runner in one shared VM",
+            "the Docker runtime on Windows puts every runner in one shared VM".to_owned(),
         )),
     }
 }

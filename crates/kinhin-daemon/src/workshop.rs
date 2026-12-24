@@ -1,10 +1,15 @@
 //! From the config file to the parts of an engine. `ConfigLoader.load`, `ConfigLoader.engineToken` and
 //! `FleetEngine.production`.
 
+mod apple;
 mod config_file;
 mod docker;
 mod images;
 mod machine;
+#[cfg(not(target_os = "linux"))]
+mod no_outside;
+#[cfg(target_os = "linux")]
+mod outside;
 mod repositories;
 mod secrets;
 
@@ -13,7 +18,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, check_change, load, outline};
+use kinhin_config::{
+    Account, Config, ConfigError, Container, Docker, Facts, LINUX_IMAGE, Loaded, Machine, check_change, load, outline,
+};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, CredentialError};
@@ -24,7 +31,8 @@ use kinhin_core::paths::Paths;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
-    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, Redactor, Runtime, Secret,
+    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, LinuxPlatform, Redactor,
+    Runtime, Secret, StepPairings,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
@@ -37,6 +45,8 @@ use tokio::task::{JoinError, spawn_blocking};
 
 use crate::Programs;
 
+pub use apple::ContainerFindings;
+pub(crate) use apple::{images as container_images, usual as usual_container};
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
 pub use images::Images;
@@ -156,8 +166,16 @@ pub trait Outside: Send + Sync {
     /// The disk that is free for new instances, in GB.
     fn free_disk_gb(&self) -> u32;
 
-    /// Runs the containers `docker` describes.
-    fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime>;
+    /// Runs the containers `docker` describes. A step leaves `reserve_disk_gb` GB of the disk of this machine free.
+    fn runtime(&self, docker: &Docker, reserve_disk_gb: u32) -> Arc<dyn Runtime>;
+
+    /// Runs the Apple containers that `container` describes, on a Mac. Without it, the runtime only finds and removes what
+    /// an earlier config left. `None` on another system.
+    fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>>;
+
+    /// What is missing here for a runner that stays outside its Docker containers, with the command that helps. `None` when
+    /// all is there.
+    async fn outside_lacks(&self) -> Option<String>;
 
     /// Runs the container of a task, of the size that `docker` describes and as closed as a strict one. With
     /// `accepts_shared_kernel` also where all containers share one VM.
@@ -177,6 +195,10 @@ pub trait Outside: Send + Sync {
 
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
+
+    /// Looks at Apple's `container` for the doctor, and whether it can run the containers `container` describes. `None`
+    /// without any, and on another system than a Mac's.
+    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings>;
 
     /// Looks for the programs that run jobs or install others. It waits for the disk.
     fn programs(&self) -> Programs;
@@ -236,6 +258,8 @@ pub struct Workshop {
     pub redactor: Arc<LogRedactor>,
     /// How instances are named.
     pub naming: InstanceNaming,
+    /// Where `strict` keeps a runner outside its guest.
+    pub pairings: StepPairings,
     /// Where the tokens are. Opened anew for each engine, so that a store that did not work once is tried again.
     pub credentials: credentials::Settings,
     /// Docker and the forges.
@@ -340,7 +364,10 @@ impl Workshop {
         Ok(Parts {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
-            runtime: self.outside.runtime(docker),
+            apple: self.outside.apple_runtime(config.container.as_ref()),
+            runtime: self
+                .outside
+                .runtime(&docker, u32::try_from(config.reserve.disk_gb).unwrap_or(u32::MAX)),
             connector: self.outside.connector(Arc::new(tokens))?,
             os: Arc::clone(&self.os),
             clock: Arc::clone(&self.clock),
@@ -354,21 +381,25 @@ impl Workshop {
             run_stamp: self.run_stamp(),
             timings: self.timings,
             healing: self.healing(config),
-            images: Arc::new(Images::new(self, Some(config.clone()), docker)),
+            images: Arc::new(Images::new(self, Some(config.clone()), &docker)),
         })
     }
 
-    fn settings<'a>(&self, config: &'a Config) -> Result<(Settings, &'a Docker), SetupError> {
+    /// What `config` asks of the engine on this machine, which has `host`.
+    pub(crate) fn fleet_settings(&self, config: &Config, host: &HostResources) -> Result<Settings, Unsupported> {
+        Settings::new(config, host).map(|settings| settings.serving(self.pairings.clone()))
+    }
+
+    /// What `config` asks of the engine, and its Docker. A Mac that only runs Apple containers still has the usual one:
+    /// an earlier config may have left some in it.
+    fn settings(&self, config: &Config) -> Result<(Settings, Docker), SetupError> {
         if config.accounts.is_empty() {
             return Err(SetupError::NoAccount);
         }
-        match (Settings::new(config, &self.outside.resources()), &config.docker) {
-            (Ok(settings), Some(docker)) => Ok((settings, docker)),
-            (refused, _) => {
-                let no_docker = Unsupported(vec!["a fleet without docker:".to_owned()]);
-                Err(refused.err().unwrap_or(no_docker).into())
-            }
-        }
+        let host = self.outside.resources();
+        let settings = self.fleet_settings(config, &host)?;
+        let usual = Docker::new(LINUX_IMAGE.to_owned(), LinuxPlatform::native(host.arch));
+        Ok((settings, config.docker.clone().unwrap_or(usual)))
     }
 
     /// Why the config file as it is now is of no use to an engine, if it is not. Asks nothing about tokens.

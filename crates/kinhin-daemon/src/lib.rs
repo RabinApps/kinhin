@@ -95,10 +95,10 @@ pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
 pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
-pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope};
+pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
-pub use service::{AccountToken, TokenKey, own_user_refusal};
+pub use service::{AccountToken, TokenKey};
 pub use signals::EndRequests;
 pub use tools::Programs;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
@@ -113,6 +113,9 @@ pub use kinhin_images::{
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+// For the same program, which on Linux also looks after a runner that stays outside its containers.
+#[cfg(target_os = "linux")]
+pub use kinhin_outside as outside;
 // For the same program, which on Windows also has to be the process that looks after a task.
 #[cfg(windows)]
 pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
@@ -120,7 +123,8 @@ pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
 pub use healing::host_agents;
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
 pub use workshop::{
-    ALERT_INTERVAL, Built, DockerFindings, ImageFound, Images, Outside, SetupError, ThisMachine, Workshop,
+    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, ImageFound, Images, Outside, SetupError, ThisMachine,
+    Workshop,
 };
 
 /// The daemon's socket.

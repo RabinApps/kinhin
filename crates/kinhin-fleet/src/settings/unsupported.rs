@@ -1,7 +1,9 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Docker, Fleet, Guest, Placement, Storage, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Fleet, Guest, Placement, Storage, TartCache, ToolchainCache, Vm};
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
+
+use super::pools::Pools;
 
 /// The value of `max_project_images` when the config has none.
 const MAX_PROJECT_IMAGES: i64 = 8;
@@ -9,20 +11,33 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the \
-     machine itself, and this config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, Forgejo and \
+     Bitbucket accounts, on the machine itself, and this config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
 
-/// The Docker pool of a `config` this engine can serve in full on a machine with `os`.
-pub(super) fn check(os: HostOs, config: &Config) -> Result<&Docker, Unsupported> {
+/// The pools of a `config` this engine can serve in full on a machine with `os`.
+pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
+    let container = config.container.as_ref().filter(|container| {
+        // Apple's runtime is for a Mac.
+        os == HostOs::MacOs && container.enabled_pools().next().is_some()
+    });
     let docker = config.docker.as_ref().filter(|docker| docker.enabled);
+    // Without `runtimes:` there is one runtime, and Apple's comes first.
+    let docker = docker.filter(|_| container.is_none() || config.runtimes.is_some());
     let mut found = forges(os, config);
-    found.extend(sections(config));
+    found.extend(
+        container
+            .into_iter()
+            .flat_map(|container| containers(config, container)),
+    );
+    // A Mac without `runtimes:` runs Tart VMs only when there is nothing else.
+    let has_tart = config.tart_enabled && (config.runtimes.is_some() || container.is_none() && docker.is_none());
+    found.extend(sections(config, container.is_some(), has_tart));
     found.extend(limits(&config.fleet, &config.guest));
-    match docker {
-        Some(docker) if found.is_empty() => Ok(docker),
+    match Pools::new(config, docker, container) {
+        Some(pools) if found.is_empty() => Ok(pools),
         Some(_) => Err(Unsupported(found)),
         None => {
             found.insert(0, "a fleet without docker:".to_owned());
@@ -54,11 +69,6 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
         forge @ (ForgeId::Buildkite | ForgeId::AzureDevOps) if uses_host => {
             Some(format!("forge: {}, with a route to runtime: host", forge.as_str()))
         }
-        // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step. On
-        // the machine itself a job can read it. This engine cannot do the first yet, and must go on refusing the second.
-        ForgeId::Bitbucket if config.required_isolation(account) == IsolationMode::Strict => {
-            Some("forge: bitbucket without isolation: shared or none".to_owned())
-        }
         _ => None,
     };
     let found = accounts
@@ -69,7 +79,25 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
         .collect()
 }
 
-fn sections(config: &Config) -> Vec<String> {
+/// What an Apple `container` can have that this engine does not give it.
+fn containers(config: &Config, container: &Container) -> Vec<String> {
+    let mut docker = container.enabled_pools().filter_map(|pool| pool.docker);
+    let has_scale_set = config.accounts.iter().any(|account| account.scale_set.is_some());
+    in_use([
+        (
+            docker.any(|docker| docker.cache || docker.build_cache),
+            "container.docker with a cache (write docker: {cache: false})",
+        ),
+        (
+            has_scale_set && !container.named_pools.is_empty(),
+            "scale_set with container.pools",
+        ),
+    ])
+}
+
+/// `has_apple` when Apple containers take jobs, and `has_tart` when VMs do.
+fn sections(config: &Config, has_apple: bool, has_tart: bool) -> Vec<String> {
+    let is_served = |runtime| runtime == RuntimeId::Docker || has_apple && runtime == RuntimeId::AppleContainer;
     let runtimes = config.runtimes.as_ref();
     let image = &config.image;
     let has_image_settings = image.base_image.is_some()
@@ -82,25 +110,29 @@ fn sections(config: &Config) -> Vec<String> {
         ..config.vm.clone()
     } != Vm::default();
     in_use([
-        (config.container.is_some(), "container"),
-        (config.tart_enabled, "Tart VMs (runtimes.tart.enabled)"),
+        (config.container.is_some() && !has_apple, "container"),
+        (has_tart, "Tart VMs (runtimes.tart.enabled)"),
         (
-            runtimes.is_some_and(|runtimes| runtimes.default != RuntimeId::Docker),
+            runtimes.is_some_and(|runtimes| !is_served(runtimes.default)),
             "runtimes.default",
         ),
         (
-            runtimes.is_some_and(|runtimes| runtimes.budget.keys().any(|name| *name != RuntimeId::Docker)),
+            runtimes.is_some_and(|runtimes| runtimes.budget.keys().any(|name| !is_served(*name))),
             "runtimes.budget",
         ),
         (
             runtimes.is_some_and(|runtimes| {
                 let mut routes = runtimes.routes.iter();
-                routes.any(|route| !matches!(route.runtime, RuntimeId::Docker | RuntimeId::Host))
+                routes.any(|route| route.runtime != RuntimeId::Host && !is_served(route.runtime))
             }),
-            "runtimes.routes to a VM or an Apple container",
+            if has_apple {
+                "runtimes.routes to a VM"
+            } else {
+                "runtimes.routes to a VM or an Apple container"
+            },
         ),
         (
-            runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
+            !has_apple && runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
             "runtimes.borrow_idle",
         ),
         (!config.vm.ephemeral, "vm.ephemeral: false"),

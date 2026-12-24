@@ -454,15 +454,25 @@ fn with_shell(name: &str, run: &str) -> World {
 
 #[tokio::test]
 async fn a_run_without_a_daemon_shows_what_it_prints() {
-    let mut world = with_shell("here", "echo one");
+    let world = with_shell("here", "echo one");
     let ended = world.run(&["task", "run", "here"]).await;
     assert_eq!(ended.code, 0, "{ended:?}");
     let lines: Vec<_> = ended.stdout.lines().collect();
     assert_eq!(lines.len(), 2, "{ended:?}");
     assert!(lines[0] == "one" && lines[1].ends_with(": succeeded"), "{ended:?}");
+}
+
+#[tokio::test]
+async fn a_run_in_a_terminal_shows_what_it_prints_at_once() {
+    let mut world = with_shell("here", "echo one");
     world.shows_in_terminal = true;
     let shown = world.run(&["task", "run", "here"]).await;
     assert!(shown.stdout.starts_with("one\n"), "{shown:?}");
+}
+
+#[tokio::test]
+async fn a_run_can_be_told_as_json_and_a_failure_with_its_code() {
+    let world = with_shell("here", "echo one");
     let json = world.run(&["task", "run", "here", "--json"]).await.json();
     assert_eq!((&json["status"], &json["exitCode"]), (&json!("succeeded"), &json!(0)));
 

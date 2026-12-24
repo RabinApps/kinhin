@@ -2,9 +2,10 @@
 //! `KinhinConfig.hostSandboxMode`.
 
 use kinhin_config::{Config, Route};
-use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, RuntimeId};
+use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, LinuxPlatform, RuntimeId, VmRecord};
 
 use super::{Settings, labels};
+use crate::isolation::runtime_of;
 
 /// The runners on the machine itself. There are some only when a route sends jobs to them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,28 +76,49 @@ impl Settings {
 
     /// Whether runners may start on `runtime`.
     pub(crate) fn runs(&self, runtime: RuntimeId) -> bool {
-        runtime == RuntimeId::Docker || self.host.as_ref().is_some_and(|pool| pool.refusal().is_none())
+        match runtime {
+            RuntimeId::Host => self.host.as_ref().is_some_and(|pool| pool.refusal().is_none()),
+            _ => self.pools.runtimes().any(|used| used == runtime),
+        }
     }
 
-    /// The labels the runners on `runtime` register with.
-    pub(crate) fn labels_on(&self, runtime: RuntimeId) -> &[String] {
+    /// Every runtime on which runners may start.
+    pub(crate) fn runtimes(&self) -> impl Iterator<Item = RuntimeId> {
+        let host = Some(RuntimeId::Host).filter(|host| self.runs(*host));
+        self.pools.runtimes().chain(host)
+    }
+
+    /// The labels the runners of `record`'s instance register with.
+    pub(crate) fn labels_of(&self, record: &VmRecord) -> &[String] {
+        self.labels_on(runtime_of(record), record.pool.as_deref())
+    }
+
+    /// The labels the runners on `runtime` register with, in the container pool `pool` if it has such.
+    pub(crate) fn labels_on(&self, runtime: RuntimeId, pool: Option<&str>) -> &[String] {
         let host = self.host.as_ref().filter(|_| runtime == RuntimeId::Host);
-        host.map_or(&self.labels, |pool| &pool.labels)
+        host.map_or_else(|| &self.pools.of(runtime, pool).labels, |host| &host.labels)
     }
 
     /// Every label some runner registers with. A forge is asked for the jobs that fit these.
     pub(crate) fn all_labels(&self) -> Vec<String> {
-        let mut labels = self.labels.clone();
         let host = self.host.iter().flat_map(|pool| &pool.labels);
-        labels.extend(host.filter(|label| !self.labels.contains(label)).cloned());
+        let pools = self.pools.iter().filter(|pool| pool.is_enabled);
+        let mut labels = Vec::new();
+        for label in pools.flat_map(|pool| &pool.labels).chain(host) {
+            if !labels.contains(label) {
+                labels.push(label.clone());
+            }
+        }
         labels
     }
 
     /// Where `job` runs: where a route for its workflow says, else one for its repository, else where one of its labels
-    /// says, else in Docker.
+    /// says, else on the default runtime.
     pub(crate) fn runtime_for(&self, job: &ForgeJob) -> RuntimeId {
-        let Some(host) = &self.host else {
-            return RuntimeId::Docker;
+        // A refused place on the machine itself keeps its jobs waiting.
+        let has = |runtime: &RuntimeId| match runtime {
+            RuntimeId::Host => self.host.is_some(),
+            _ => self.runs(*runtime),
         };
         // GitHub names a job `Workflow / job`.
         let workflow = job.name.split(" / ").next().unwrap_or_default().trim();
@@ -110,26 +132,60 @@ impl Settings {
                 let is_its_workflow = only.map_or(!wants_workflow, |only| {
                     wants_workflow && only.eq_ignore_ascii_case(workflow)
                 });
-                is_its_repository && is_its_workflow
+                is_its_repository && is_its_workflow && has(&route.runtime)
             });
             routes.next().map(|route| route.runtime)
         };
         let asked = job.labels.as_deref().unwrap_or_default();
         let marked = || {
-            let pools = [
-                (RuntimeId::Docker, &self.labels, labels::DOCKER),
-                (RuntimeId::Host, &host.labels, labels::HOST),
-            ];
-            let mut pools = pools.into_iter().filter(|(_, labels, marker)| {
-                let is_marker = |label: &String| label == marker;
-                labels.iter().any(is_marker) && asked.iter().any(is_marker)
-            });
-            pools.next().map(|(runtime, ..)| runtime)
+            let named = self.pools.marked(asked).map(|pool| pool.runtime);
+            named.or_else(|| self.marked(asked))
         };
-        let known = job
-            .runtime_hint
-            .filter(|runtime| matches!(runtime, RuntimeId::Docker | RuntimeId::Host));
-        let found = known.or_else(|| routed(true)).or_else(|| routed(false)).or_else(marked);
-        found.unwrap_or(RuntimeId::Docker)
+        let default = self.pools.default().runtime;
+        let hint = job.runtime_hint.filter(has);
+        let found = hint.or_else(|| routed(true)).or_else(|| routed(false)).or_else(marked);
+        found.or_else(|| self.for_x64(asked, default)).unwrap_or(default)
+    }
+
+    /// The runtime whose own label is one of `asked`.
+    fn marked(&self, asked: &[String]) -> Option<RuntimeId> {
+        let places = [
+            (RuntimeId::AppleContainer, labels::APPLE),
+            (RuntimeId::Docker, labels::DOCKER),
+            (RuntimeId::Host, labels::HOST),
+        ];
+        let is_there = |runtime| match runtime {
+            RuntimeId::Host => self.host.is_some(),
+            _ => self.runs(runtime),
+        };
+        let mut places = places
+            .into_iter()
+            .filter(|(runtime, marker)| is_there(*runtime) && asked.iter().any(|label| label == marker));
+        places.next().map(|(runtime, _)| runtime)
+    }
+
+    /// The runtime for a job that asks for `x64`, when the `default` one has no such runners and could never take it.
+    fn for_x64(&self, asked: &[String], default: RuntimeId) -> Option<RuntimeId> {
+        let x64 = LinuxPlatform::Amd64.runner_label();
+        let is_asked = asked.iter().any(|label| label.eq_ignore_ascii_case(x64));
+        let mut others = self.pools.runtimes().filter(|runtime| self.pools.serves_x64(*runtime));
+        others.next().filter(|_| is_asked && !self.pools.serves_x64(default))
+    }
+
+    /// The named container pool that `job` is for, when there are such and it runs in one. The answer is an error for a
+    /// job that none of them can take.
+    pub(crate) fn pool_for(&self, job: &ForgeJob, runtime: RuntimeId) -> Result<Option<&str>, NoPool> {
+        if runtime != RuntimeId::AppleContainer {
+            return Ok(None);
+        }
+        let asked = job.labels.as_deref().unwrap_or_default();
+        self.pools
+            .for_labels(asked)
+            .map(|pool| pool.name.as_deref())
+            .ok_or(NoPool)
     }
 }
+
+/// No container pool has what a job asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct NoPool;

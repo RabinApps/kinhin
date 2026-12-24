@@ -21,9 +21,11 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, RunnerFeeds,
-    ServiceError, ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
+    ServiceError, ServiceHost, ThisMachine, Timings, UsersUninstall, Workshop, service_binary, socket_path,
 };
-use kinhin_domain::{BuildKind, InstanceNaming};
+use kinhin_domain::{BuildKind, InstanceNaming, StepPairings};
+#[cfg(unix)]
+use kinhin_features::sandbox::UsersMachine;
 use tokio::task::spawn_blocking;
 
 use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
@@ -32,6 +34,9 @@ use crate::terminal::{Hidden, hide_input};
 
 /// Where the sandbox users of a Mac have their homes. `SandboxUser` in Swift.
 const SANDBOX_HOMES: &str = "/private/var/kinhin-sandbox";
+
+/// Why the commands about them do nothing elsewhere.
+pub(crate) const NO_SANDBOX_USERS: &str = "the sandbox users exist on macOS only";
 
 /// Is done when the process is asked to end. Whoever goes on can wait for it again, for the next request.
 pub type EndRequest = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -78,6 +83,12 @@ pub struct Process {
     pub executable: fn() -> io::Result<PathBuf>,
     /// Runs the tools of the system.
     pub runner: Arc<dyn CommandRunner>,
+    /// What the commands work with that need root.
+    #[cfg(unix)]
+    pub root: kinhin_features::sandbox::RootHost,
+    /// Becomes the program of a command line, with these arguments. It only returns when it cannot.
+    #[cfg(unix)]
+    pub exec: fn(&[String]) -> io::Error,
     /// Reaches the daemon whose socket is at a path.
     pub connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
     /// Where the runner agent of host mode is downloaded from.
@@ -112,6 +123,13 @@ impl Process {
             build: BuildKind::CURRENT,
             executable,
             runner: Arc::new(SystemRunner::new(Reach::Process)),
+            #[cfg(unix)]
+            root: kinhin_features::sandbox::RootHost {
+                tree: Arc::new(kinhin_core::tree::SystemTree),
+                effective_user: SystemOs.effective_user(),
+            },
+            #[cfg(unix)]
+            exec,
             connect: Box::new(Client::new),
             agent_source: HostAgentSource::default(),
             runner_feeds: RunnerFeeds::default(),
@@ -137,12 +155,26 @@ impl Process {
             build: self.build,
             executable: self.executable,
             runner: self.runner,
+            #[cfg(unix)]
+            root: self.root,
+            #[cfg(unix)]
+            exec: self.exec,
             connect: self.connect,
             agent_source: self.agent_source,
             runner_feeds: self.runner_feeds,
         };
         (machine, Output::new(self.stdout, self.stderr, self.shows_in_terminal))
     }
+}
+
+#[cfg(unix)]
+fn exec(line: &[String]) -> io::Error {
+    use std::os::unix::process::CommandExt;
+
+    let (program, arguments) = line
+        .split_first()
+        .map_or(("", line), |(program, rest)| (program.as_str(), rest));
+    std::process::Command::new(program).args(arguments).exec()
 }
 
 fn listen() -> io::Result<EndRequest> {
@@ -182,6 +214,13 @@ impl Input {
     }
 }
 
+/// Who a command of root is for.
+#[cfg(unix)]
+pub(crate) struct Caller {
+    pub(crate) name: Option<String>,
+    pub(crate) id: Option<String>,
+}
+
 /// The daemon as a service.
 pub(crate) struct Service {
     pub(crate) daemon: InstalledDaemon,
@@ -210,6 +249,10 @@ pub(crate) struct Machine {
     build: BuildKind,
     executable: fn() -> io::Result<PathBuf>,
     runner: Arc<dyn CommandRunner>,
+    #[cfg(unix)]
+    pub(crate) root: kinhin_features::sandbox::RootHost,
+    #[cfg(unix)]
+    pub(crate) exec: fn(&[String]) -> io::Error,
     connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
     pub(crate) agent_source: HostAgentSource,
     runner_feeds: RunnerFeeds,
@@ -265,6 +308,13 @@ impl Machine {
     /// What a reset works with, and the writer of its log.
     pub(crate) fn reset(self) -> Result<(Reset, LogWriter), Failure> {
         let (daemon, platform, path) = (self.client(), self.platform, self.variable("PATH"));
+        let sandbox = UsersUninstall {
+            homes: PathBuf::from(SANDBOX_HOMES),
+            commands: Arc::clone(&self.runner),
+            kinhin: (self.executable)().ok(),
+            effective_user: SystemOs.effective_user(),
+            is_interactive: self.is_interactive,
+        };
         let (service, workshop, writer) = self.installed()?;
         let reset = Reset {
             workshop,
@@ -272,7 +322,7 @@ impl Machine {
             service: service.ok(),
             platform,
             path,
-            sandbox_homes: PathBuf::from(SANDBOX_HOMES),
+            sandbox,
         };
         Ok((reset, writer))
     }
@@ -305,6 +355,34 @@ impl Machine {
         Input::new(stdin)
     }
 
+    /// What the commands about the sandbox users of a Mac work with, and who called `sudo`.
+    #[cfg(unix)]
+    pub(crate) fn sandbox_users(&self) -> Result<(UsersMachine, Caller), Failure> {
+        if self.platform != Platform::MacOs {
+            return Err(Failure::new(NO_SANDBOX_USERS, NEEDS_ATTENTION));
+        }
+        let kinhin = (self.executable)().map_err(|error| Failure::new(error.to_string(), RUNTIME))?;
+        let text = |name: &str| Some(self.variable(name)?.to_string_lossy().into_owned());
+        let caller = if self.root.effective_user == 0 {
+            Caller {
+                name: text("SUDO_USER"),
+                id: text("SUDO_UID"),
+            }
+        } else {
+            Caller {
+                name: text("USER"),
+                id: Some(self.root.effective_user.to_string()),
+            }
+        };
+        let machine = UsersMachine {
+            root: self.root.clone(),
+            commands: Arc::clone(&self.runner),
+            redactor: Arc::new(self.redactor()?),
+            kinhin,
+        };
+        Ok((machine, caller))
+    }
+
     /// The path by which a service runs this program.
     fn service_binary(&self) -> Result<String, Failure> {
         let executable = (self.executable)().map_err(|_| {
@@ -315,13 +393,58 @@ impl Machine {
             .map_err(|refused| Failure::new(refused.to_string(), USAGE))
     }
 
+    /// How the instances of this process are named.
+    fn naming(&self) -> Result<InstanceNaming, Failure> {
+        let prefix = self.variable("KINHIN_INSTANCE_PREFIX");
+        let prefix = prefix.map(|prefix| prefix.to_string_lossy().into_owned());
+        InstanceNaming::resolve(prefix.as_deref(), self.build)
+            .map_err(|error| Failure::new(error.to_string(), NEEDS_ATTENTION))
+    }
+
+    /// Where `strict` keeps a runner outside its guest.
+    fn pairings(&self) -> StepPairings {
+        StepPairings::served(self.build, |name| {
+            self.variable(name).map(|value| value.to_string_lossy().into_owned())
+        })
+    }
+
+    /// What looks after a runner outside its containers, and what asks it to end.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn outside_helper(
+        self,
+        arguments: Vec<String>,
+    ) -> Result<(kinhin_daemon::outside::linux::command::HelperProcess, EndRequest), Failure> {
+        use kinhin_core::executable::find;
+        use kinhin_daemon::outside::linux::{command::HelperProcess, links::own_link_directory, volume::SystemMounts};
+
+        let asked = self.listen_in_terminal()?;
+        let path = self.variable("PATH");
+        let runtime_directory = self.variable("XDG_RUNTIME_DIR");
+        let runtime_directory = runtime_directory.as_deref().and_then(OsStr::to_str);
+        let search = path.clone();
+        let helper = HelperProcess {
+            arguments,
+            cli: (self.executable)().map_err(|error| Failure::new(error.to_string(), RUNTIME))?,
+            find: Arc::new(move |name| find(&SystemOs, name, None, search.as_deref(), &[])),
+            mounts: Arc::new(SystemMounts),
+            path,
+            link_directory: own_link_directory(runtime_directory),
+            naming: self.naming()?,
+            pairings: self.pairings(),
+            redactor: Arc::new(self.redactor()?),
+            clock: self.clock,
+            home: self.home,
+            temporary_directory: self.temporary_directory,
+            input: Box::new(self.stdin),
+            errors: self.log,
+        };
+        Ok((helper, asked))
+    }
+
     /// Everything an engine is made of on this machine, and the writer of its log.
     pub(crate) fn workshop(self) -> Result<(Workshop, LogWriter), Failure> {
         let paths = self.paths();
-        let prefix = self.variable("KINHIN_INSTANCE_PREFIX");
-        let prefix = prefix.map(|prefix| prefix.to_string_lossy().into_owned());
-        let naming = InstanceNaming::resolve(prefix.as_deref(), BuildKind::CURRENT)
-            .map_err(|error| Failure::new(error.to_string(), NEEDS_ATTENTION))?;
+        let (naming, pairings) = (self.naming()?, self.pairings());
         let redactor = Arc::new(self.redactor()?);
         let os: Arc<dyn Os> = Arc::new(SystemOs);
         let options = LogOptions {
@@ -334,11 +457,19 @@ impl Machine {
         let docker = own_docker(self.variable("KINHIN_DOCKER_PATH"), BuildKind::CURRENT);
         let timings = timings(self.variable("KINHIN_HEALING_TIMINGS").as_deref(), BuildKind::CURRENT);
         let (log, writer) = Log::new(options, Arc::clone(&redactor), Arc::clone(&self.clock), self.log);
+        let environment = self.environment.iter().filter_map(|(name, value)| {
+            // One that is no text is none that anything of ours reads.
+            name.to_str().zip(value.to_str())
+        });
+        let environment = environment.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let environment = environment.collect();
         let machine = ThisMachine {
             support: paths.support().to_owned(),
             home: self.home.clone(),
             path,
             docker,
+            environment,
+            pairings: pairings.clone(),
             runner: self.runner,
             supervisor,
             temporary_directory: self.temporary_directory,
@@ -366,6 +497,7 @@ impl Machine {
             log,
             redactor,
             naming,
+            pairings,
             credentials,
             outside: Arc::new(machine),
             boot_id: boot_id(),
@@ -399,6 +531,14 @@ fn timings(healing: Option<&OsStr>, build: BuildKind) -> Timings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_is_not_there_is_not_run() {
+        for line in [vec!["/nothing/here".to_owned(), "word".to_owned()], Vec::new()] {
+            assert_eq!(exec(&line).kind(), io::ErrorKind::NotFound);
+        }
+    }
 
     #[test]
     fn only_a_debug_build_takes_a_docker_from_the_environment() {

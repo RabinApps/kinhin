@@ -29,6 +29,7 @@ use crate::one_job::{MARKS, OneJobMarks};
 use crate::pacer::Pacer;
 use crate::parts::Parts;
 use crate::pipeline::PipelineCache;
+use crate::reconcile::Unbuilt;
 use crate::refusals::Refusal;
 use crate::runners::Directory;
 use crate::store::Store;
@@ -58,6 +59,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `refused` | what `isolation: strict` refused at the last look | to replace it |
+/// | `unbuilt` | the container pools without an image, at the last look | to replace it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -96,6 +98,7 @@ pub(crate) struct Fleet {
     pub(crate) spared: Mutex<BTreeMap<InstanceId, Instant>>,
     pub(crate) ordered: Mutex<BTreeSet<InstanceId>>,
     pub(crate) refused: Mutex<Vec<(String, Refusal)>>,
+    pub(crate) unbuilt: Mutex<Unbuilt>,
     pub(crate) sightings: Mutex<Sightings>,
     pub(crate) tasks: TaskTracker,
     /// One permit for each teardown that may run.
@@ -150,6 +153,7 @@ impl Fleet {
             spared: Mutex::default(),
             ordered: Mutex::default(),
             refused: Mutex::default(),
+            unbuilt: Mutex::default(),
             sightings: Mutex::default(),
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),
@@ -178,11 +182,19 @@ impl Fleet {
     }
 
     /// The runtimes this engine has.
-    pub(crate) fn runtimes(&self) -> [(RuntimeId, &Arc<dyn Runtime>); 2] {
-        [
+    pub(crate) fn runtimes(&self) -> impl Iterator<Item = (RuntimeId, &Arc<dyn Runtime>)> {
+        let apple = self.parts.apple.iter().map(|apple| (RuntimeId::AppleContainer, apple));
+        let others = [
             (RuntimeId::Docker, &self.parts.runtime),
             (RuntimeId::Host, &self.parts.host),
-        ]
+        ];
+        apple.chain(others)
+    }
+
+    /// Whether it matters that `runtime` does not answer. One that the config does not name may not be installed at all.
+    pub(crate) fn needs(&self, runtime: RuntimeId) -> bool {
+        let is_there = |record: &VmRecord| runtime_of(record) == runtime;
+        self.parts.settings.runs(runtime) || self.store.all().iter().any(is_there)
     }
 
     /// The one `record`'s instance is on.
@@ -190,13 +202,10 @@ impl Fleet {
         self.runtime(runtime_of(record))
     }
 
-    /// The runtime `id`. There are two: whatever is not on the machine itself is in Docker.
+    /// The runtime `id`, or Docker where there is none such.
     pub(crate) fn runtime(&self, id: RuntimeId) -> &Arc<dyn Runtime> {
-        if id == RuntimeId::Host {
-            &self.parts.host
-        } else {
-            &self.parts.runtime
-        }
+        let found = self.runtimes().find(|(runtime, _)| *runtime == id);
+        found.map_or(&self.parts.runtime, |(_, runtime)| runtime)
     }
 
     /// Counts an instance on `runtime` that never got a runner online.

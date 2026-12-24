@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use kinhin_config::{HostProbe, Machine};
 use kinhin_core::command::Command;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{HostArch, HostOs};
@@ -11,13 +10,19 @@ use serde_json::Value;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
-use super::{Sandbox, text};
+use super::own_user::environment;
+use super::{HELPER_NAME, Sandbox, text};
 use crate::tasks::SandboxProblem;
 
 /// The one version of `srt` whose settings were tried. The next one can change what they mean.
 pub const SRT_VERSION: &str = "0.0.83";
 /// The oldest Node that it runs with.
 pub const MINIMUM_NODE: &str = "22.12";
+/// Installs what the sandbox needs where the sandbox users of a Mac can reach it. Every path is written out: a Homebrew or npm
+/// in the home of a person would put it out of reach.
+pub const USERS_TOOLS: &str = "/opt/homebrew/bin/brew install node ripgrep && PATH=\"/opt/homebrew/bin:$PATH\" \
+                               /opt/homebrew/bin/npm install -g --prefix /opt/homebrew \
+                               @anthropic-ai/sandbox-runtime@0.0.83";
 /// How long a program may take to tell its version.
 const ANSWER: Duration = Duration::from_secs(20);
 /// A manifest is no larger.
@@ -62,7 +67,7 @@ impl Check {
     }
 }
 
-/// The programs of the sandbox on Linux.
+/// The programs of the sandbox.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tools {
     /// Node.
@@ -71,10 +76,26 @@ pub struct Tools {
     pub ripgrep: PathBuf,
     /// `srt`.
     pub srt: PathBuf,
+    /// Those that only Linux needs. A Mac has Seatbelt.
+    pub linux: Option<LinuxTools>,
+}
+
+/// The programs that only Linux needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinuxTools {
     /// `bwrap`.
     pub bubblewrap: PathBuf,
     /// `socat`.
     pub socat: PathBuf,
+}
+
+impl Tools {
+    /// Those that run in the sandbox too, or have to be found there.
+    pub(crate) fn programs(&self) -> Vec<&Path> {
+        let socat = self.linux.iter().map(|linux| &linux.socat);
+        let programs = [&self.node, &self.ripgrep, &self.srt].into_iter().chain(socat);
+        programs.map(PathBuf::as_path).collect()
+    }
 }
 
 /// What the disk tells. Nothing, when nobody could look.
@@ -116,17 +137,17 @@ impl Sandbox {
         if self.system == HostOs::MacOs {
             let seatbelt = found.has_seatbelt.then(|| "installed".to_owned());
             checks.push(Check::new("sandbox-exec", seatbelt.ok_or("not on this Mac".to_owned())));
-            // Until the helper can end what a run leaves behind.
-            let missing = "this version of kinhin cannot run tasks in the sandbox on a Mac yet";
-            checks.push(Check::new("kinhin", Err(missing.to_owned())));
-            return (checks, None);
+            let helper = self.mac.helper.ping().await;
+            checks.push(Check::new(HELPER_NAME, helper.map_err(|error| error.to_string())));
+            checks.push(Check::new("environment", environment(&self.mac.exposed)));
+        } else {
+            checks.push(Check::new(
+                "bubblewrap",
+                self.bubblewrap(found.bubblewrap.as_deref()).await,
+            ));
+            checks.push(Check::new("socat", self.version(found.socat.as_deref(), "-V").await));
         }
-        checks.push(Check::new(
-            "bubblewrap",
-            self.bubblewrap(found.bubblewrap.as_deref()).await,
-        ));
-        checks.push(Check::new("socat", self.version(found.socat.as_deref(), "-V").await));
-        if found.package.is_some() {
+        if self.system == HostOs::Linux && found.package.is_some() {
             let missing = format!("{} is missing or not executable", found.seccomp.display());
             let helper = found.has_seccomp.then(|| "installed".to_owned());
             checks.push(Check::new("seccomp", helper.ok_or(missing)));
@@ -135,19 +156,21 @@ impl Sandbox {
             let text = "kinhin runs as root here; run it as an ordinary user".to_owned();
             checks.push(Check::new("user", Err(text)));
         }
-        let programs = (found.node, found.ripgrep, found.srt, found.bubblewrap, found.socat);
-        let (Some(node), Some(ripgrep), Some(srt), Some(bubblewrap), Some(socat)) = programs else {
+        let is_ok = checks.iter().all(|check| check.is_ok);
+        let (Some(node), Some(ripgrep), Some(srt), true) = (found.node, found.ripgrep, found.srt, is_ok) else {
             return (checks, None);
         };
+        // Each check that is good has found its program.
+        let linux = found.bubblewrap.zip(found.socat);
+        let linux = linux.filter(|_| self.system == HostOs::Linux);
+        let linux = linux.map(|(bubblewrap, socat)| LinuxTools { bubblewrap, socat });
         let tools = Tools {
             node,
             ripgrep,
             srt,
-            bubblewrap,
-            socat,
+            linux,
         };
-        let is_ok = checks.iter().all(|check| check.is_ok);
-        (checks, is_ok.then_some(tools))
+        (checks, Some(tools))
     }
 
     /// The programs, or everything that is wrong with them.
@@ -193,7 +216,7 @@ impl Sandbox {
     /// The npm package that the link `srt` leads into. Its version is read there, so that no unknown argument of `srt`
     /// matters.
     fn package(&self, srt: &Path) -> Option<PathBuf> {
-        let real = PathBuf::from(Machine.resolve_links(&text(srt)));
+        let real = PathBuf::from(self.probe.resolve_links(&text(srt)));
         let has_manifest = |folder: &&Path| self.os.metadata(&folder.join("package.json")).is_ok();
         real.ancestors().skip(1).find(has_manifest).map(Path::to_path_buf)
     }

@@ -2,6 +2,7 @@
 //! is in the modules above this one.
 
 pub mod bytes;
+pub mod command;
 pub mod confine;
 pub mod control;
 mod empty;
@@ -12,6 +13,7 @@ pub mod links;
 pub mod machine;
 pub mod processes;
 pub mod runner;
+pub mod running;
 pub mod shares;
 pub mod sockets;
 pub mod volume;

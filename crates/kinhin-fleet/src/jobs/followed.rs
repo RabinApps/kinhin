@@ -50,9 +50,18 @@ pub(super) struct Followed {
 }
 
 impl Followed {
-    /// A runner took a job. Returns whether the forge still has to say which.
+    /// This engine made the instance, so that no job of it ran before.
+    pub(super) fn watch(&mut self) {
+        self.is_watched = true;
+    }
+
+    /// A runner took a job. Returns whether the forge still has to say which. An instance that is being removed takes
+    /// none: who says so read an old list.
     pub(super) fn begin(&mut self, now: Moment) -> bool {
         self.is_watched = true;
+        if self.is_over {
+            return false;
+        }
         // The running jobs can name it before the list of runners shows that it is busy.
         if self.running.is_empty() {
             self.new += usize::from(self.unnamed.is_none());
@@ -69,7 +78,7 @@ impl Followed {
             let Some(named) = job.filter(|job| job.job_id.is_some()) else {
                 return self.unnamed.or(since);
             };
-            if named.job_id.as_ref().is_some_and(|id| self.ended.contains(id)) {
+            if self.is_over || named.job_id.as_ref().is_some_and(|id| self.ended.contains(id)) {
                 return None;
             }
             let known = self.running.iter_mut().find(|job| job.named.job_id == named.job_id);
@@ -224,6 +233,26 @@ mod tests {
         assert!(!followed.begin(at(4)));
         assert_eq!(followed.leave(false), [job(Some("1"), Some(at(3)))]);
         assert_eq!(followed.leave(true), [], "it is over once");
+    }
+
+    #[test]
+    fn an_instance_that_is_removed_takes_no_job() {
+        let first = named("1");
+        let mut followed = Followed::default();
+        followed.begin(at(1));
+        assert_eq!(followed.leave(true).len(), 1);
+        assert_eq!(followed.taken(), 1);
+        assert!(!followed.begin(at(2)));
+        assert_eq!(followed.name(&[Some(&first)], at(3)), [None]);
+        assert_eq!((followed.taken(), followed.without(&[])), (0, vec![]));
+    }
+
+    #[test]
+    fn a_new_instance_had_no_job_before() {
+        let first = named("1");
+        let mut followed = Followed::default();
+        followed.watch();
+        assert_eq!(followed.name(&[Some(&first)], at(3)), [Some(at(3).date)]);
     }
 
     #[test]

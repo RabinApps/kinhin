@@ -1,16 +1,23 @@
 //! Copies the files that a task on this machine leaves. `ArtifactCopier.swift`.
 //!
-//! No link is followed, and a copy is a new file that only its owner can read. Unlike the Swift version it goes by path,
-//! not by open folders: a task that runs on this machine without isolation can read all that kinhin can anyway.
+//! No link is followed, and a copy is a new file that only its owner can read. Something of the task can still run and swap a
+//! folder for a link. So each file is opened by its name in an open folder, and what is read is what was looked at.
 
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use kinhin_core::os::{FileKind, OpenHow, Os};
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, create_private_directory};
 
 use super::glob::matches;
+
+#[cfg_attr(unix, path = "artifacts/open.rs")]
+#[cfg_attr(windows, path = "artifacts/named.rs")]
+mod source;
+
+pub(super) use source::open;
 
 /// How many files are kept of one run.
 pub(super) const MOST_FILES: usize = 1_000;
@@ -18,6 +25,18 @@ pub(super) const MOST_FILES: usize = 1_000;
 pub(super) const MOST_BYTES: u64 = 256 * 1024 * 1024;
 /// How deep the folders are searched.
 const DEEPEST: usize = 64;
+
+/// A folder of the task.
+pub(super) trait Folder {
+    /// The names in it. One that cannot be read has none.
+    fn names(&self) -> Vec<OsString>;
+    /// What is behind a name. A link is one itself.
+    fn kind(&self, name: &OsStr) -> io::Result<FileKind>;
+    /// The folder `name` in it, which is no link.
+    fn folder(&self, name: &OsStr) -> io::Result<Box<dyn Folder + '_>>;
+    /// Opens the ordinary file `name` in it to read it. `None` when it is no such file any more.
+    fn file(&self, name: &OsStr) -> io::Result<Option<File>>;
+}
 
 /// What was copied.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -29,79 +48,101 @@ pub(super) struct Copied {
 }
 
 /// Copies files that match one of `patterns` from below `source` to below `destination`, in the order of their names.
+/// Without a source nothing is copied.
 pub(super) fn copy(
     os: &dyn Os,
     patterns: &[String],
-    source: &Path,
+    source: Option<&dyn Folder>,
     destination: &Path,
     most_bytes: u64,
 ) -> Result<Copied, kinhin_core::Error> {
-    let mut copied = Copied::default();
-    let mut room = most_bytes;
-    let mut found = Vec::new();
-    // A link in the place of the folder leads to files that are not of the run.
-    if is_folder(os, source) {
-        search(os, source, "", 0, &mut found);
-    }
-    for (path, relative) in found {
-        if !patterns.iter().any(|pattern| matches(pattern, &relative)) {
-            continue;
+    let mut copying = Copying {
+        os,
+        patterns,
+        room: most_bytes,
+        copied: Copied::default(),
+    };
+    let copied = source.map(|source| copying.folder(source, destination, "", 0));
+    copied.unwrap_or(Ok(())).map(|()| copying.copied)
+}
+
+struct Copying<'a> {
+    os: &'a dyn Os,
+    patterns: &'a [String],
+    /// How many bytes may still come.
+    room: u64,
+    copied: Copied,
+}
+
+impl Copying<'_> {
+    /// Copies what is in `source` to `target`, until a limit is reached.
+    fn folder(
+        &mut self,
+        source: &dyn Folder,
+        target: &Path,
+        prefix: &str,
+        depth: usize,
+    ) -> Result<(), kinhin_core::Error> {
+        let mut names = source.names();
+        names.sort();
+        for name in names {
+            let shown = name.to_string_lossy();
+            // Whoever runs git in the copies would run the hooks that a task put there. Most disks of a Mac ignore the case.
+            if self.copied.left_out.is_some() || shown.eq_ignore_ascii_case(".git") {
+                continue;
+            }
+            let (path, target) = (format!("{prefix}{shown}"), target.join(&name));
+            match source.kind(&name) {
+                Ok(FileKind::Directory) if depth < DEEPEST => {
+                    // One that cannot be opened holds nothing for us.
+                    let copied = source
+                        .folder(&name)
+                        .map(|inner| self.folder(&*inner, &target, &format!("{path}/"), depth + 1));
+                    copied.unwrap_or(Ok(()))?;
+                }
+                Ok(FileKind::Regular) if self.patterns.iter().any(|pattern| matches(pattern, &path)) => {
+                    self.file(source, &name, &target, path)?;
+                }
+                _ => {}
+            }
         }
-        let target = relative
-            .split('/')
-            .fold(destination.to_path_buf(), |folder, name| folder.join(name));
-        let size = if copied.files.len() < MOST_FILES {
-            copy_file(os, &path, &target, room)?
+        Ok(())
+    }
+
+    fn file(
+        &mut self,
+        source: &dyn Folder,
+        name: &OsStr,
+        target: &Path,
+        path: String,
+    ) -> Result<(), kinhin_core::Error> {
+        let Some(file) = source.file(name)? else {
+            return Ok(());
+        };
+        let size = if self.copied.files.len() < MOST_FILES {
+            copy_file(self.os, &file, target, self.room)?
         } else {
             None
         };
-        let Some(size) = size else {
-            copied.left_out = Some(relative);
-            break;
-        };
-        room = room.saturating_sub(size);
-        copied.files.push(relative);
-    }
-    Ok(copied)
-}
-
-fn is_folder(os: &dyn Os, path: &Path) -> bool {
-    os.symlink_metadata(path)
-        .is_ok_and(|info| info.kind == FileKind::Directory)
-}
-
-/// Adds the files below `folder`. One that cannot be read has none.
-fn search(os: &dyn Os, folder: &Path, prefix: &str, depth: usize, found: &mut Vec<(PathBuf, String)>) {
-    let mut names = os.read_dir(folder).unwrap_or_default();
-    names.sort();
-    for name in names {
-        let path = folder.join(&name);
-        let name = name.to_string_lossy();
-        // Whoever runs git in the copies would run the hooks that a task put there. Most disks of a Mac ignore the case.
-        if name.eq_ignore_ascii_case(".git") {
-            continue;
+        if let Some(size) = size {
+            self.room = self.room.saturating_sub(size);
+            self.copied.files.push(path);
+        } else {
+            self.copied.left_out = Some(path);
         }
-        let relative = format!("{prefix}{name}");
-        match os.symlink_metadata(&path).map(|info| info.kind) {
-            Ok(FileKind::Directory) if depth < DEEPEST => {
-                search(os, &path, &format!("{relative}/"), depth + 1, found);
-            }
-            Ok(FileKind::Regular) => found.push((path, relative)),
-            _ => {}
-        }
+        Ok(())
     }
 }
 
 /// Copies one file and returns its size, or nothing when it has more than `room` bytes.
-fn copy_file(os: &dyn Os, source: &Path, target: &Path, room: u64) -> Result<Option<u64>, kinhin_core::Error> {
-    let source = os.open(source, OpenHow::ReadNonBlocking)?;
+fn copy_file(os: &dyn Os, source: &File, target: &Path, room: u64) -> Result<Option<u64>, kinhin_core::Error> {
     let folder = target.parent().unwrap_or(target);
     create_private_directory(os, folder)?;
     let how = OpenHow::CreateNew {
         mode: PRIVATE_FILE_MODE,
     };
     let file = os.open(target, how)?;
-    let size = transfer(os, &source, &file, room)?;
+    let size = transfer(os, source, &file, room)?;
     drop(file);
     if size.is_none() {
         os.remove_file(target)?;
@@ -133,6 +174,7 @@ fn transfer(os: &dyn Os, source: &File, target: &File, room: u64) -> io::Result<
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::PathBuf;
 
     use kinhin_testkit::os::{Call, FaultyOs};
     use tempfile::TempDir;
@@ -164,7 +206,8 @@ mod tests {
 
         fn copy(&self, pattern: &str) -> Result<Copied, kinhin_core::Error> {
             let patterns = ["nothing".to_owned(), pattern.to_owned()];
-            copy(&self.os, &patterns, &self.at("work"), &self.at("kept"), 10)
+            let source = open(&self.os, &self.at("work"));
+            copy(&self.os, &patterns, source.as_deref(), &self.at("kept"), 10)
         }
 
         fn files(&self, pattern: &str) -> Vec<String> {
@@ -233,13 +276,7 @@ mod tests {
 
     #[test]
     fn a_copy_that_does_not_work_is_an_error() {
-        for (call, nth) in [
-            (Call::Open, 1),
-            (Call::CreateDir, 1),
-            (Call::Open, 2),
-            (Call::Read, 1),
-            (Call::Write, 1),
-        ] {
+        for (call, nth) in [(Call::CreateDir, 1), (Call::Open, 1), (Call::Read, 1), (Call::Write, 1)] {
             let rig = Rig::new(&[("a", "A")]);
             rig.os.fail(call, nth, io::ErrorKind::PermissionDenied);
             assert!(rig.copy("*").is_err());

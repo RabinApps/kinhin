@@ -1,13 +1,18 @@
 //! The real collaborators, as far as they work without a Docker and a forge.
 
+use std::collections::BTreeMap;
 use std::env::consts::EXE_SUFFIX;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kinhin_config::Account;
+use kinhin_config::{Account, Container, Pool};
+use kinhin_core::host;
 use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, ThisMachine, Workshop};
-use kinhin_domain::{AccountName, ForgeId, HostArch, HostOs, RuntimeHealth, RuntimeId, Secret};
+use kinhin_domain::{
+    AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RuntimeHealth,
+    RuntimeId, Secret, StepPairings,
+};
 use kinhin_runtimes::HostAgent;
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
@@ -16,6 +21,13 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::world::{CONFIG, World};
 
+/// `strict` keeps the runner of this account outside its containers.
+const BITBUCKET: &str = "accounts: [{name: team, forge: bitbucket, scope: team/project}]
+docker: {image: runner, max_slots: 20}
+runtimes: {default: docker, tart: {enabled: false}}
+isolation: strict
+";
+
 /// This machine, but `runner` answers for its programs.
 pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> ThisMachine {
     ThisMachine {
@@ -23,6 +35,8 @@ pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>)
         home: workshop.home.clone(),
         path: None,
         docker: None,
+        environment: BTreeMap::new(),
+        pairings: StepPairings::served(BuildKind::Release, |_| None),
         runner,
         supervisor: "/opt/kinhin".into(),
         temporary_directory: world.folder.path().to_owned(),
@@ -111,6 +125,67 @@ async fn the_doctor_asks_docker() {
     assert!(matches!(found.image, Some(ImageFound::Unknown(why)) if why.contains("No such file")));
 }
 
+/// The container parts of `SetupStatusComputerTests`. What the machine is does not matter to the fake `container`.
+#[tokio::test]
+async fn the_doctor_asks_apples_container() {
+    let world = World::empty();
+    let (mut workshop, _writer) = world.workshop();
+    let folder = world.folder.path();
+    workshop.home = folder.join("home");
+    let runner = Arc::new(FakeRunner::new());
+    let running = || Reply::says("running");
+    runner.on("status", [running(), running(), Reply::fails(1, "down")]);
+    runner.on("image", [Reply::says("runner:latest\n"), Reply::fails(1, "denied")]);
+    let mut machine = this_machine(&world, &workshop, runner.clone());
+    machine.path = Some(folder.into());
+    install(folder, "container");
+    let mut container = Container::new("runner".to_owned(), LinuxPlatform::Arm64);
+    let named = |name: &str, image: &str| Pool {
+        name: Some(name.to_owned()),
+        image: image.to_owned(),
+        ..container.section.clone()
+    };
+    container.named_pools = vec![named("a", "runner"), named("b", "other"), named("c", "runner")];
+    let mac = HostFacts {
+        os: HostOs::MacOs,
+        arch: HostArch::X86_64,
+        ..host::facts()
+    };
+    let linux = HostFacts {
+        os: HostOs::Linux,
+        ..mac
+    };
+    assert_eq!(machine.container_findings(&linux, Some(&container)).await, None);
+    assert_eq!(machine.container_findings(&mac, None).await, None);
+    assert_eq!(runner.calls().len(), 0);
+
+    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    assert_eq!(found.health, RuntimeHealth::Ready);
+    assert_eq!(found.missing_images, Some(Ok(vec!["other".to_owned()])));
+    assert!(found.program.is_some() && found.blocked.is_some() && !found.has_kernel);
+    let kernels = workshop
+        .home
+        .join("Library/Application Support/com.apple.container/kernels");
+    std::fs::create_dir_all(&kernels).unwrap();
+    std::fs::write(kernels.join("default.kernel-arm64"), "").unwrap();
+    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    assert!(found.has_kernel);
+    assert!(found.missing_images.unwrap().unwrap_err().contains("denied"));
+    // One that does not work is not asked about images.
+    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    assert!(!found.health.is_ready() && found.missing_images.is_none());
+
+    // Another system has none, and there is one also for what an earlier config left.
+    assert!(machine.containers_on(HostOs::Linux, Some(&container)).is_none());
+    let runtime = machine.containers_on(HostOs::MacOs, None).unwrap();
+    assert_eq!(runtime.id(), RuntimeId::AppleContainer);
+    let is_mac = cfg!(target_os = "macos");
+    assert_eq!(machine.apple_runtime(Some(&container)).is_some(), is_mac);
+    machine.path = None;
+    machine.home = folder.join("nobody");
+    assert_eq!(machine.examine_container(Some(&container)).await.is_some(), is_mac);
+}
+
 /// `HostRunnerInstallerTests`, as healing uses it.
 #[tokio::test]
 async fn the_runner_agent_is_installed_from_its_releases() {
@@ -173,6 +248,51 @@ async fn a_daemon_can_be_made_for_this_machine() {
     assert_eq!(built.parts.host.id(), RuntimeId::Host);
     assert!(!built.engine.status().running);
     let _ = (built.parts.free_disk_gb)();
+}
+
+/// Only Linux has them. The doctor says what is missing, and an instance that is there is found also when none is served.
+#[tokio::test]
+async fn the_runners_outside_their_containers_are_looked_after() {
+    let world = World::new();
+    let (workshop, _writer) = world.workshop();
+    let mut config = workshop.config().unwrap().docker.unwrap();
+    config.disk_gb = Some(40);
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    machine.docker = Some(world.folder.path().join("nothing"));
+    let is_linux = cfg!(target_os = "linux");
+    let missing = "the docker CLI is not installed: kinhin setup repair docker";
+    let missing = is_linux.then(|| missing.to_owned());
+    assert_eq!(machine.outside_lacks().await, missing);
+
+    let id = InstanceNaming::default().instance_id("kinhin-0a1b2c").unwrap();
+    let folder = world.folder.path().join("outside-runners").join(id.as_str());
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("spec.json"), "{}").unwrap();
+    assert_eq!(machine.runtime(&config, 5).keeps_runner_outside(&id), is_linux);
+}
+
+/// `testServedBitbucket…` of `OutsideRunnersOnDockerTests`: the account runs in a trial, and the doctor says what it
+/// lacks.
+#[tokio::test]
+async fn a_strict_bitbucket_account_waits_for_what_is_missing() {
+    let mut world = World::empty();
+    world.configure(BITBUCKET);
+    let warnings = async |world: &World| {
+        let (workshop, _writer) = world.workshop();
+        let security = workshop.doctor(false).await.unwrap().security.unwrap();
+        (security.refused_accounts, security.warnings.join("\n"))
+    };
+    let (refused, said) = warnings(&world).await;
+    assert_eq!(refused, ["team"]);
+    assert!(!said.contains("strict Bitbucket jobs wait"), "{said}");
+
+    let is_on = |name: &str| (name == "KINHIN_TRIAL_BITBUCKET_DOCKER").then(|| "1".to_owned());
+    world.pairings = StepPairings::served(BuildKind::Debug, is_on);
+    let (refused, said) = warnings(&world).await;
+    let is_linux = cfg!(target_os = "linux");
+    assert_eq!(refused.is_empty(), is_linux);
+    let waits = "strict Bitbucket jobs wait: socat is not installed";
+    assert_eq!(said.contains(waits), is_linux, "{said}");
 }
 
 #[tokio::test]

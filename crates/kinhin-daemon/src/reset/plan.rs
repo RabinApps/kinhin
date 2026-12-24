@@ -18,14 +18,20 @@ pub enum ResetScope {
 }
 
 impl ResetScope {
-    /// Those that this version can do, in the order of the menu.
-    pub const OFFERED: [Self; 3] = [Self::Config, Self::Daemon, Self::All];
+    /// Those that a system has, in the order of the menu.
+    #[must_use]
+    pub const fn offered(platform: Platform) -> &'static [Self] {
+        match platform {
+            Platform::MacOs => &[Self::Config, Self::Daemon, Self::Sandbox, Self::All],
+            Platform::Linux | Platform::Windows => &[Self::Config, Self::Daemon, Self::All],
+        }
+    }
 
     /// The scope called `name` on the command line, also one that is not offered: its refusal says what to do instead.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        let scopes = Self::OFFERED.into_iter().chain([Self::Sandbox]);
-        scopes.into_iter().find(|scope| scope.as_str() == name)
+        let mut scopes = Self::offered(Platform::MacOs).iter().copied();
+        scopes.find(|scope| scope.as_str() == name)
     }
 
     /// Its name on the command line.
@@ -62,8 +68,14 @@ impl ResetScope {
                 "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` \
                  reinstalls it."
             }
-            Self::Sandbox => "Remove the kinhin sandbox users of a Mac. This version cannot do it.",
-            Self::All => "A factory reset: config, tokens, logs, state, the daemon and the toolchain cache.",
+            Self::Sandbox => {
+                "Remove the kinhin sandbox users (_kinhinsb*) and their home directories under \
+                 /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them."
+            }
+            Self::All => {
+                "A factory reset: config, tokens, logs, state, the daemon, the toolchain cache, and the kinhin sandbox \
+                 users of a Mac."
+            }
         }
     }
 
@@ -93,6 +105,8 @@ pub struct ResetPlan {
     pub(super) running_jobs: usize,
     /// What the service of the daemon is called, if it goes.
     pub(super) service: Option<&'static str>,
+    /// Whether the sandbox users go.
+    pub(super) has_sandbox_users: bool,
     pub(super) cache_bytes: Option<u64>,
     /// Why nobody knows which `tart` the fleet used.
     pub(super) config_error: Option<String>,
@@ -112,6 +126,7 @@ impl ResetPlan {
             is_daemon_alive: false,
             running_jobs: 0,
             service: None,
+            has_sandbox_users: false,
             cache_bytes: None,
             config_error: None,
             problems: Vec::new(),
@@ -134,6 +149,10 @@ impl ResetPlan {
         }
         if let Some(service) = self.service {
             say(format!("remove the daemon {service}"));
+        }
+        if self.has_sandbox_users {
+            let text = "remove the kinhin sandbox users (_kinhinsb*) and their home directories, as an administrator";
+            say(text.to_owned());
         }
         if let Some(bytes) = self.cache_bytes {
             say(format!("removing the toolchain cache ({})", size_text(bytes)));
@@ -254,6 +273,7 @@ mod tests {
         plan.is_daemon_alive = true;
         plan.running_jobs = 2;
         plan.service = Some("LaunchAgent (com.kinhin.daemon)");
+        plan.has_sandbox_users = true;
         plan.cache_bytes = Some(4_000);
         plan.tokens = vec!["github".to_owned(), "gitea:work".to_owned()];
         plan.config_error = Some("bad".to_owned());
@@ -262,6 +282,7 @@ mod tests {
         let expected = "kinhin reset — Everything
   stop the fleet (the running daemon): 2 running job(s) end with it
   remove the daemon LaunchAgent (com.kinhin.daemon)
+  remove the kinhin sandbox users (_kinhinsb*) and their home directories, as an administrator
   removing the toolchain cache (4 KB)
   empty /kinhin
   delete 2 keychain token(s): github, gitea:work

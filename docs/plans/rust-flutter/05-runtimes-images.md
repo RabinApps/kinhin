@@ -31,7 +31,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 1. Define the `Runtime` trait and error types; port `RuntimeHealth`, `InstanceState`. Exit: trait compiles with a fake. Test: fake-provider conformance suite.
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
-4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path.
+4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container`. No Mac has run it ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Still to do: `scripts/rust/container-test.sh` and a real job on a Mac, its images, the Docker caches and the outside runner.
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows and for Bitbucket on macOS and Linux, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub, GitLab or Bitbucket has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Buildkite and Azure DevOps cannot run there, in Swift neither ([why](04-forges.md#the-other-forges-in-rust)). Still to do: a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
@@ -83,6 +83,13 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - The engine remembers a newer version over a restart, in the file `image-update-check`, and notices within a minute when someone made the image again.
 - An automatic bake that fails is tried again after the next check, not every minute.
 
+### Apple containers in Rust
+
+- The archive of an init image is read in this process. Swift runs `tar`.
+- An answer of `container stats` that cannot be read is an error, which the engine logs. In Swift nothing is measured then.
+- The networks that strict containers left are removed by the same sweep as the containers, and only after the containers were listed.
+- A `container` that the config does not use is only asked for what an earlier config left. When it is not installed, nothing is said.
+
 ## Suspected bugs in the Swift runtimes
 
 The Rust code behaves the same until Alex decides, except where the table says otherwise. Rust has none of the bugs about images.
@@ -91,6 +98,8 @@ The Rust code behaves the same until Alex decides, except where the table says o
 |---|---|
 | `LinuxContainerCLI.swift:212` | Teardown takes any "not found" in the error output as "already gone", so "context not found" leaves the container behind |
 | `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
+| `StrictRefusal.swift` | The list of flags that widen a container (`wideningLong`) lacks `-e NAME` and `--env NAME` without a value. If `container` then takes the value from the daemon, a strict job gets a variable of the daemon. Not tried on a Mac. Rust has the same list |
+| `RuntimeCapacity+Config.swift` (`partitionedCaps`) | Docker without a share in `runtimes.budget`, beside another default, ignores its `max_slots`. Rust applies it |
 | `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning |
 | `RunnerBootstrap.swift:37` | `shellQuote` may leave a `'` unescaped when a combining accent follows it, because Foundation compares whole characters. That would allow shell injection. Try `shellQuote("'\u{301}")` on a Mac. Rust always escapes it |
 | `HostRuntime+Gitea.swift:78` | Removing an instance ends only the agent, with one `SIGTERM`, and does not wait. Processes of the job can live on, and their folder goes under them. Rust ends all of them first |

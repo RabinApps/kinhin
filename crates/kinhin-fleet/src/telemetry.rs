@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use kinhin_core::host::ProcessProbe;
 use kinhin_core::log::Log;
 use kinhin_core::telemetry::{Attributes, Component, Counter, ErrorType, Histogram, Phase, Telemetry, attribute};
-use kinhin_domain::{InstanceId, JobCorrelation, JobOutcome, RuntimeId, Timestamp, VmRecord};
+use kinhin_domain::{InstanceId, JobCorrelation, JobOutcome, Timestamp, VmRecord};
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use self::trace::{Seen, Trace};
@@ -92,8 +92,11 @@ impl Fleet {
 
     /// The kind of `record`'s instance: where it runs, from which image and with which labels.
     fn kind_of(&self, record: Option<&VmRecord>) -> Attributes {
-        let runtime = record.map_or(RuntimeId::Docker, runtime_of);
-        let mut labels = self.parts.settings.labels_on(runtime).to_vec();
+        let settings = &self.parts.settings;
+        let runtime = record.map_or(settings.pools.default().runtime, runtime_of);
+        let mut labels = settings
+            .labels_on(runtime, record.and_then(|record| record.pool.as_deref()))
+            .to_vec();
         labels.sort_unstable();
         let image = record.and_then(|record| record.image.clone());
         Attributes::from([
@@ -239,7 +242,7 @@ impl Fleet {
     pub(crate) fn count_bake(&self, seconds: f64, is_done: bool) {
         let outcome = if is_done { "success" } else { "failure" };
         let attributes = Attributes::from([
-            (attribute::IMAGE, self.parts.settings.image.clone()),
+            (attribute::IMAGE, self.parts.settings.docker_image().to_owned()),
             (attribute::OUTCOME, outcome.to_owned()),
         ]);
         self.telemetry()

@@ -32,6 +32,19 @@ struct State {
     actions: Vec<&'static str>,
 }
 
+impl State {
+    /// Lists `name` like this. A runner that is there already keeps its id.
+    fn set_runner(&mut self, name: &str, online: bool, busy: bool) {
+        self.last_id += 1;
+        let old = self.runners.iter().position(|runner| runner.name == name);
+        let id = old.map_or(self.last_id.to_string(), |index| self.runners.remove(index).id);
+        self.runners.push(ForgeRunner {
+            online,
+            ..ForgeRunner::online(id, name, busy)
+        });
+    }
+}
+
 /// The testkit's forge under an account's name, with its own runners and jobs.
 pub struct TestForge {
     account: AccountName,
@@ -97,6 +110,16 @@ impl TestForge {
         self.queue_named(&names.iter().map(String::as_str).collect::<Vec<_>>());
     }
 
+    /// One job for each of these labels waits.
+    pub fn queue_labeled(&self, labels: &[&str]) {
+        self.queue(labels.len());
+        self.change(|state| {
+            for (job, label) in state.queue.iter_mut().zip(labels) {
+                job.labels = Some(vec![(*label).to_owned()]);
+            }
+        });
+    }
+
     /// Jobs with these names wait, with the ids `0`, `1` and so on.
     pub fn queue_named(&self, names: &[&str]) {
         let repository = self.fake.scope().to_owned();
@@ -132,22 +155,13 @@ impl TestForge {
     }
 
     pub fn set_runner(&self, name: &str, online: bool, busy: bool) {
-        self.change(|state| {
-            state.last_id += 1;
-            let id = state.last_id.to_string();
-            let old = state.runners.iter().position(|runner| runner.name == name);
-            let id = old.map_or(id, |index| state.runners.remove(index).id);
-            state.runners.push(ForgeRunner {
-                online,
-                ..ForgeRunner::online(id, name, busy)
-            });
-        });
+        self.change(|state| state.set_runner(name, online, busy));
     }
 
     /// The first waiting job goes to `runner`.
     pub fn take_job(&self, runner: &str) {
-        self.set_runner(runner, true, true);
         self.change(|state| {
+            state.set_runner(runner, true, true);
             let mut job = state.queue.remove(0);
             job.runner_name = Some(runner.to_owned());
             state.running.push(job);
@@ -156,24 +170,26 @@ impl TestForge {
 
     /// A new job goes to `runner` before anyone sees it wait.
     pub fn start_job(&self, runner: &str) {
-        self.set_runner(runner, true, true);
         let job = ForgeJob {
             runner_name: Some(runner.to_owned()),
             ..ForgeJob::new("quick")
         };
-        self.change(|state| state.running.push(job));
+        self.change(|state| {
+            state.set_runner(runner, true, true);
+            state.running.push(job);
+        });
     }
 
     /// The job of `runner` ends. The server removes a runner for one job.
     pub fn finish_job(&self, runner: &str, is_one_job: bool) {
         self.change(|state| {
             state.running.retain(|job| job.runner_name.as_deref() != Some(runner));
+            if is_one_job {
+                state.runners.retain(|known| known.name != runner);
+            } else {
+                state.set_runner(runner, true, false);
+            }
         });
-        if is_one_job {
-            self.remove_runner(runner);
-        } else {
-            self.set_runner(runner, true, false);
-        }
     }
 
     pub fn remove_runner(&self, name: &str) {

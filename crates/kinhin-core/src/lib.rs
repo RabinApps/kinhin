@@ -17,5 +17,7 @@ pub mod state_file;
 pub mod telemetry;
 pub mod terminal;
 mod timestamp;
+#[cfg(unix)]
+pub mod tree;
 
 pub use error::{Error, Warning};

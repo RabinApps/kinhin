@@ -3,13 +3,14 @@
 //! Each run has a folder of its own, which goes with it. Nothing of the task runs before a look from the inside has shown
 //! that its sandbox holds.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use kinhin_config::SandboxProfile;
-use kinhin_core::command::{Command, CommandError, OnText};
+use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
 use kinhin_core::file_lock::{FileLock, is_held};
 use kinhin_domain::{HostOs, Secret};
 use tokio::task::spawn_blocking;
@@ -18,14 +19,53 @@ use tokio_util::sync::CancellationToken;
 use super::host::{NO_LIMIT, OWNER, RETAINED, collect};
 use super::store::COMPONENT;
 use super::{Attempt, Execution, Executor, LostError, SandboxProblem, StartError, TaskProblem};
-use crate::sandbox::{PrepareError, Request, RunFolder, Sandbox, SandboxLimit, SelfCheckError, Tools};
+use crate::sandbox::{PrepareError, Request, RunFolder, Sandbox, SandboxLimit, Script, SelfCheckError, Tools};
 
 /// Runs tasks in the sandbox of this machine.
 #[derive(Clone)]
 pub struct SandboxExecutor(pub Sandbox);
 
-const fn refused(problem: SandboxProblem) -> StartError {
+pub(super) const fn refused(problem: SandboxProblem) -> StartError {
     StartError::Refused(TaskProblem::Sandbox { problem })
+}
+
+/// The variables of a run.
+pub(super) fn variables(attempt: &Attempt) -> BTreeMap<String, Secret<String>> {
+    let mut variables = attempt.environment.clone();
+    for (name, value) in [
+        ("KINHIN_TASK", attempt.task.name.clone()),
+        ("KINHIN_TASK_RUN_ID", attempt.run.clone()),
+        ("KINHIN_TASK_ATTEMPT", attempt.number.to_string()),
+    ] {
+        variables.insert(name.to_owned(), Secret::new(value));
+    }
+    variables
+}
+
+/// Runs a task in its sandbox to the end. When it fails, `on_text` also gets what the sandbox had to do with it.
+pub(super) async fn stream(
+    commands: &dyn CommandRunner,
+    command: &Command,
+    cancel: &CancellationToken,
+    on_text: &mut OnText<'_>,
+) -> Result<i32, LostError> {
+    let mut note = None;
+    let mut pass_on = |text: &str| {
+        note = note.or(SandboxLimit::explanation(text));
+        on_text(text);
+    };
+    match commands.stream(command, cancel, &mut pass_on).await {
+        Ok(result) => {
+            if result.exit_code != 0 {
+                // The errors of the task are in its output. These are of `srt`.
+                on_text(&result.stderr);
+                on_text(note.unwrap_or_default());
+            }
+            Ok(result.exit_code)
+        }
+        Err(CommandError::Cancelled) => Err(LostError::Cancelled),
+        Err(error) => Err(LostError::Lost(error.to_string())),
+    }
 }
 
 impl From<PrepareError> for StartError {
@@ -56,6 +96,8 @@ impl SandboxExecutor {
         cancel: &CancellationToken,
     ) -> Result<FileLock, StartError> {
         let sandbox = &self.0;
+        let user = sandbox.mac_user(attempt.task.profile).await.map_err(refused)?;
+        let identity = user.identity.clone();
         let (theirs, place, programs, asked) = (sandbox.clone(), folder.clone(), tools.clone(), Arc::clone(attempt));
         let preparing = spawn_blocking(move || {
             let request = Request {
@@ -64,7 +106,7 @@ impl SandboxExecutor {
                 reads: &asked.task.allow_read,
                 inspect_tls: asked.task.inspect_tls,
             };
-            theirs.prepare(&place, &programs, &request)
+            theirs.prepare(&place, &programs, &user, &request)
         });
         let prepared = preparing.await.map_err(io::Error::from).map_err(PrepareError::from);
         let prepared = prepared.and_then(|prepared| prepared)?;
@@ -75,18 +117,16 @@ impl SandboxExecutor {
             );
             sandbox.log.warn(COMPONENT, &text);
         }
-        sandbox.self_check(folder, tools, cancel).await?;
+        sandbox.self_check(folder, tools, attempt.task.profile, cancel).await?;
         let (theirs, place, asked) = (sandbox.clone(), folder.clone(), Arc::clone(attempt));
         let writing = spawn_blocking(move || {
-            let mut environment = asked.environment.clone();
-            for (name, value) in [
-                ("KINHIN_TASK", asked.task.name.clone()),
-                ("KINHIN_TASK_RUN_ID", asked.run.clone()),
-                ("KINHIN_TASK_ATTEMPT", asked.number.to_string()),
-            ] {
-                environment.insert(name.to_owned(), Secret::new(value));
-            }
-            theirs.write_script(&place, &environment, &asked.secrets, &asked.task.run)
+            let script = Script {
+                profile: asked.task.profile,
+                identity: identity.as_ref(),
+                environment: &variables(&asked),
+                command: &asked.task.run,
+            };
+            theirs.write_script(&place, &script, &asked.secrets)
         });
         let written = writing.await.map_err(io::Error::from).map_err(PrepareError::from);
         written.and_then(|written| Ok(written?))?;
@@ -97,8 +137,14 @@ impl SandboxExecutor {
 #[async_trait]
 impl Executor for SandboxExecutor {
     async fn start(&self, attempt: Attempt, cancel: &CancellationToken) -> Result<Box<dyn Execution>, StartError> {
-        let is_xcode = attempt.task.profile == SandboxProfile::Xcode && self.0.system != HostOs::MacOs;
-        let limit = SandboxLimit::required_by(&attempt.task.run).or(is_xcode.then_some(SandboxLimit::Xcode));
+        // Its administrator has not allowed it. Before the rest, because nothing else about the task matters then.
+        if self.0.is_own_user_off().await {
+            return Err(refused(SandboxProblem::OwnUserOff {}));
+        }
+        let is_xcode = attempt.task.profile == SandboxProfile::Xcode;
+        let has_xcode = self.0.system == HostOs::MacOs;
+        let limit = SandboxLimit::required_by(&attempt.task.run);
+        let limit = limit.or((is_xcode && !has_xcode).then_some(SandboxLimit::Xcode));
         if let Some(limit) = limit {
             return Err(refused(SandboxProblem::LimitUnavailable { limit }));
         }
@@ -107,7 +153,12 @@ impl Executor for SandboxExecutor {
         match self.set_up(&folder, &tools, &attempt, cancel).await {
             Ok(owner) => Ok(Box::new(SandboxExecution {
                 sandbox: self.0.clone(),
-                arguments: self.0.arguments(&folder, &tools, &folder.script()),
+                command: Command {
+                    timeout: NO_LIMIT,
+                    retained_output: Some(RETAINED),
+                    ..self.0.command(&folder, &tools, attempt.task.profile, &folder.script())
+                },
+                keeps_launchd: is_xcode,
                 folder,
                 _owner: owner,
             })),
@@ -150,7 +201,9 @@ impl Executor for SandboxExecutor {
 struct SandboxExecution {
     sandbox: Sandbox,
     folder: RunFolder,
-    arguments: Vec<String>,
+    command: Command,
+    /// The run has a connection to `launchd`, so what it changes there is put back.
+    keeps_launchd: bool,
     /// Tells a sweep that the folder is in use.
     _owner: FileLock,
 }
@@ -158,32 +211,17 @@ struct SandboxExecution {
 #[async_trait]
 impl Execution for SandboxExecution {
     async fn run(&self, cancel: &CancellationToken, on_text: &mut OnText<'_>) -> Result<i32, LostError> {
-        let command = Command {
-            directory: Some(self.folder.work().into()),
-            timeout: NO_LIMIT,
-            retained_output: Some(RETAINED),
-            ..Command::new("/usr/bin/env", self.arguments.iter().cloned())
-        };
-        let mut note = None;
-        let mut pass_on = |text: &str| {
-            note = note.or(SandboxLimit::explanation(text));
-            on_text(text);
-        };
-        let ended = self.sandbox.commands.stream(&command, cancel, &mut pass_on).await;
+        let launchd = &self.sandbox.mac.launchd;
+        let is_noted = self.keeps_launchd && launchd.begin().await;
+        let ended = stream(&*self.sandbox.commands, &self.command, cancel, on_text).await;
         // However it ended, and before anyone looks for its files.
-        self.sandbox.reap(&self.folder).await;
-        match ended {
-            Ok(result) => {
-                if result.exit_code != 0 {
-                    // The errors of the task are in its output. These are of `srt`.
-                    on_text(&result.stderr);
-                    on_text(note.unwrap_or_default());
-                }
-                Ok(result.exit_code)
-            }
-            Err(CommandError::Cancelled) => Err(LostError::Cancelled),
-            Err(error) => Err(LostError::Lost(error.to_string())),
+        let reaped = self.sandbox.reap(&self.folder).await;
+        if is_noted {
+            // Only now can nothing of the run change it again.
+            launchd.end().await;
         }
+        reaped.map_err(LostError::Lost)?;
+        ended
     }
 
     async fn collect(&self, patterns: &[String], destination: &Path) -> Result<Vec<String>, String> {

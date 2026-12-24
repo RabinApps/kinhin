@@ -32,6 +32,9 @@ tokio-util = { workspace = true, features = ["rt"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+kinhin-outside.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 interprocess.workspace = true
 sha2.workspace = true

@@ -124,6 +124,7 @@ impl Worker {
                 self.wait_until(turn).await?;
             }
             address = self.boot().await?;
+            self.fleet.follow_new(&self.id);
             self.register(address.as_deref()).await?;
             self.enter(VmPhase::Ready);
         }

@@ -4,11 +4,13 @@
 //! [`Survey`] holds what was found, and its methods turn it into the answers without asking anything. What nobody could
 //! find out is never shown as fine: it has a `problem`.
 //!
-//! Docker is the only tool. Jobs on the machine itself need none before the first one: `kinhin setup repair host-agent`
+//! Docker is a tool everywhere, and Apple's `container` on a Mac. Jobs on the machine itself need none before the first one: `kinhin setup repair host-agent`
 //! and the healing install the runner agent.
 
+mod container;
 mod options;
 
+use std::iter::once;
 use std::path::{Path, PathBuf};
 
 use kinhin_config::Docker;
@@ -17,6 +19,9 @@ use kinhin_schema::rpc::{
     RunnerImage, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimeToolStatus, RuntimesStatusReply,
     SetupStatusReply, SetupToolState, SetupToolStatus,
 };
+
+pub(crate) use container::ContainerSurvey;
+pub(crate) use options::container_blocked;
 
 use crate::doctor::{availability, image_problem};
 use crate::{DockerFindings, ImageFound};
@@ -35,6 +40,35 @@ pub struct Programs {
     pub homebrew: Option<PathBuf>,
 }
 
+/// How a tool is for the wizard, and what is wrong with it. `blocked` is why it cannot be installed here.
+fn setup_state(health: Option<&RuntimeHealth>, blocked: Option<String>) -> (SetupToolState, Option<String>) {
+    match (health, blocked) {
+        (Some(RuntimeHealth::Ready), _) => (SetupToolState::Installed, None),
+        (Some(RuntimeHealth::Broken(why)), _) => (SetupToolState::Stopped, Some(why.clone())),
+        (Some(RuntimeHealth::Missing { .. }) | None, Some(why)) => (SetupToolState::Unsupported, Some(why)),
+        (Some(RuntimeHealth::Missing { .. }) | None, None) => (SetupToolState::Missing, None),
+    }
+}
+
+/// The same for the page about the runtimes.
+fn tool_health(health: Option<&RuntimeHealth>) -> (RuntimeToolHealth, Option<String>) {
+    match health {
+        Some(RuntimeHealth::Ready) => (RuntimeToolHealth::Ready, None),
+        Some(RuntimeHealth::Broken(why)) => (RuntimeToolHealth::Broken, Some(why.clone())),
+        Some(RuntimeHealth::Missing { .. }) | None => (RuntimeToolHealth::Missing, None),
+    }
+}
+
+fn shown(path: &Path) -> String {
+    path.display().to_string()
+}
+
+/// Where the program at `path` came from, if that is known.
+fn source(path: Option<&Path>) -> Option<String> {
+    path.filter(|path| path.starts_with(HOMEBREW))
+        .map(|_| "Homebrew".to_owned())
+}
+
 /// Everything that was looked at.
 pub(crate) struct Survey {
     pub(crate) host: HostFacts,
@@ -44,17 +78,13 @@ pub(crate) struct Survey {
     /// The labels of its runners, as far as the config says them.
     pub(crate) labels: Vec<String>,
     pub(crate) found: DockerFindings,
+    /// Apple's `container`, on a Mac.
+    pub(crate) container: Option<ContainerSurvey>,
 }
 
 impl Survey {
     pub(crate) fn setup(&self) -> SetupStatusReply {
-        let blocked = self.blocked();
-        let (state, problem) = match (&self.found.health, blocked) {
-            (Some(RuntimeHealth::Ready), _) => (SetupToolState::Installed, None),
-            (Some(RuntimeHealth::Broken(why)), _) => (SetupToolState::Stopped, Some(why.clone())),
-            (Some(RuntimeHealth::Missing { .. }) | None, Some(why)) => (SetupToolState::Unsupported, Some(why)),
-            (Some(RuntimeHealth::Missing { .. }) | None, None) => (SetupToolState::Missing, None),
-        };
+        let (state, problem) = setup_state(self.found.health.as_ref(), self.blocked());
         let tool = SetupToolStatus {
             image: self.image(),
             options: options::docker(&self.host),
@@ -64,23 +94,20 @@ impl Survey {
         };
         SetupStatusReply {
             homebrew: self.programs.homebrew.is_some(),
-            tools: vec![tool],
+            tools: once(tool)
+                .chain(self.container.as_ref().map(ContainerSurvey::setup))
+                .collect(),
         }
     }
 
     pub(crate) fn runtimes(&self) -> RuntimesStatusReply {
-        let (health, problem) = match &self.found.health {
-            Some(RuntimeHealth::Ready) => (RuntimeToolHealth::Ready, None),
-            Some(RuntimeHealth::Broken(why)) => (RuntimeToolHealth::Broken, Some(why.clone())),
-            Some(RuntimeHealth::Missing { .. }) | None => (RuntimeToolHealth::Missing, None),
-        };
+        let (health, problem) = tool_health(self.found.health.as_ref());
         let image = self.image();
         let built_images = match image.state {
             RunnerImageState::Ready => Some(vec![image.name.clone()]),
             RunnerImageState::Missing => Some(Vec::new()),
             RunnerImageState::Unclear | RunnerImageState::Unknown(_) => None,
         };
-        let shown = |path: &Path| path.display().to_string();
         let path = self.programs.docker.as_deref();
         let tool = RuntimeToolStatus {
             app_path: self.programs.docker_app.as_deref().map(shown),
@@ -93,13 +120,13 @@ impl Survey {
             path: path.map(shown),
             problem,
             runtime: RuntimeId::Docker,
-            source: path
-                .filter(|path| path.starts_with(HOMEBREW))
-                .map(|_| "Homebrew".to_owned()),
+            source: source(path),
         };
         RuntimesStatusReply {
             homebrew: self.programs.homebrew.is_some(),
-            tools: vec![tool],
+            tools: once(tool)
+                .chain(self.container.as_ref().map(ContainerSurvey::runtime))
+                .collect(),
         }
     }
 

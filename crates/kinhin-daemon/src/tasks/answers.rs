@@ -275,6 +275,7 @@ const fn place(placement: Option<&Placement>) -> TaskListReplyTaskPlace {
     match placement {
         Some(Placement::Host) => TaskListReplyTaskPlace::Unisolated,
         Some(Placement::Sandbox) => TaskListReplyTaskPlace::SandboxYou,
+        Some(Placement::SandboxUser) => TaskListReplyTaskPlace::SandboxUser,
         Some(Placement::Docker) => TaskListReplyTaskPlace::Docker,
         None => TaskListReplyTaskPlace::Unavailable,
     }
@@ -376,6 +377,8 @@ mod tests {
         assert_eq!(host, TaskListReplyTaskPlace::Unisolated);
         let sandbox = place(Some(&Placement::Sandbox));
         assert_eq!(sandbox, TaskListReplyTaskPlace::SandboxYou);
+        let user = place(Some(&Placement::SandboxUser));
+        assert_eq!(user, TaskListReplyTaskPlace::SandboxUser);
     }
 
     #[test]

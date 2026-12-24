@@ -1,10 +1,14 @@
 //! `sandbox`. `SandboxCommand.swift`, whose `status` is only about the separate macOS users. This one says what the
 //! sandbox needs on every system.
 
-use kinhin_core::host;
-use kinhin_daemon::own_user_refusal;
+#[cfg(unix)]
+mod users;
+
+#[cfg(unix)]
+use kinhin_core::paths::Platform;
 use kinhin_domain::HostOs;
-use kinhin_schema::rpc::{IsolationProfile, IsolationStatusReply};
+use kinhin_features::sandbox::USERS_TOOLS;
+use kinhin_schema::rpc::{IsolationProfile, IsolationStatusReply, IsolationUsers};
 
 use crate::arguments::{Format, SandboxCommand};
 use crate::failure::{Failure, NEEDS_ATTENTION};
@@ -12,28 +16,45 @@ use crate::output::Output;
 use crate::process::Machine;
 
 pub(super) async fn run(machine: Machine, command: SandboxCommand, output: &mut Output) -> Result<u8, Failure> {
-    let why = match command {
+    let done = match command {
         SandboxCommand::Status(format) => return status(machine, format, output).await,
-        SandboxCommand::Install(_) | SandboxCommand::Uninstall(_) => users_refusal(host::OS),
-        SandboxCommand::AllowOwnUser | SandboxCommand::RefuseOwnUser => own_user_refusal(host::OS),
+        #[cfg(unix)]
+        SandboxCommand::Install { users, dry_run } => return users::install(&machine, users, dry_run, output).await,
+        #[cfg(unix)]
+        SandboxCommand::Uninstall { dry_run } => return users::uninstall(&machine, dry_run, output).await,
+        #[cfg(unix)]
+        SandboxCommand::Ephemeral { words } => return users::ephemeral(&machine, &words, output).await,
+        #[cfg(not(unix))]
+        SandboxCommand::Install { .. } | SandboxCommand::Uninstall { .. } | SandboxCommand::Ephemeral { .. } => {
+            Err(crate::process::NO_SANDBOX_USERS.to_owned())
+        }
+        SandboxCommand::AllowOwnUser => change_own_user(&machine, true),
+        SandboxCommand::RefuseOwnUser => change_own_user(&machine, false),
     };
-    Err(Failure {
-        message: why.to_owned(),
-        code: NEEDS_ATTENTION,
-    })
+    let told = done.map(|text| output.print(text));
+    let failure = |message| Failure::new(message, NEEDS_ATTENTION);
+    told.map(|()| 0).map_err(failure)
 }
 
-const fn users_refusal(os: HostOs) -> &'static str {
-    match os {
-        HostOs::MacOs => "this version of kinhin cannot manage the sandbox users yet",
-        HostOs::Linux | HostOs::Windows => "the sandbox users exist on macOS only",
-    }
+#[cfg(unix)]
+fn change_own_user(machine: &Machine, is_allowed: bool) -> Result<&'static str, String> {
+    let os = match machine.platform {
+        Platform::MacOs => HostOs::MacOs,
+        Platform::Linux | Platform::Windows => HostOs::Linux,
+    };
+    kinhin_features::sandbox::change_own_user(&machine.root, os, is_allowed)
+}
+
+#[cfg(not(unix))]
+fn change_own_user(_: &Machine, _: bool) -> Result<&'static str, String> {
+    let why = kinhin_features::sandbox::no_own_user_choice(HostOs::Windows);
+    Err(why.unwrap_or_default().to_owned())
 }
 
 /// Looks itself, also when a daemon runs.
 async fn status(machine: Machine, format: Format, output: &mut Output) -> Result<u8, Failure> {
     let (workshop, _) = machine.workshop()?;
-    let found = workshop.isolation_status().await;
+    let found = workshop.isolation_status(true).await;
     let show = |found: IsolationStatusReply| {
         let mut checks = found.engine.iter().flatten();
         let is_usable = found.engine.is_some() && checks.all(|check| check.ok);
@@ -67,6 +88,7 @@ fn text(found: &IsolationStatusReply, is_usable: bool) -> String {
     let install = found.engine_install_command.iter().filter(|_| !is_usable);
     lines.extend(install.map(|command| format!("install with: {command}")));
     lines.extend(found.profiles.iter().flatten().map(profile));
+    lines.extend(found.users.as_ref().map(users_text));
     let refused = &found.refused_accounts;
     if !refused.is_empty() {
         let names = refused.join(", ");
@@ -74,6 +96,26 @@ fn text(found: &IsolationStatusReply, is_usable: bool) -> String {
             "isolation: strict starts no runner for {names} (kinhin doctor says why)"
         ));
     }
+    lines.join("\n")
+}
+
+/// Of the separate users of a Mac.
+fn users_text(users: &IsolationUsers) -> String {
+    let title = match (users.installed, users.ok) {
+        (true, true) => "sandbox users for isolation: strict: installed",
+        (true, false) => "sandbox users for isolation: strict: installed, with problems",
+        (false, _) => "sandbox users not installed: isolation: strict tasks with runtime: sandboxed are refused",
+    };
+    let mut lines = vec![title.to_owned()];
+    lines.extend(users.users.iter().map(|user| {
+        let busy = if user.busy { ", running a task" } else { "" };
+        format!("  {} (uid {}){busy}", user.name, user.uid)
+    }));
+    let problems = users.problems.iter().chain(&users.tool_problems);
+    lines.extend(problems.map(|problem| format!("problem: {problem}")));
+    let has_tools = users.tool_problems.is_empty();
+    lines.extend((!has_tools).then(|| format!("install the tools with: {USERS_TOOLS}")));
+    lines.extend(users.fix.iter().map(|fix| format!("install with: {fix}")));
     lines.join("\n")
 }
 
@@ -89,7 +131,7 @@ fn profile(profile: &IsolationProfile) -> String {
 
 #[cfg(test)]
 mod tests {
-    use kinhin_schema::rpc::IsolationEngineCheck;
+    use kinhin_schema::rpc::{IsolationEngineCheck, IsolationUser};
 
     use super::*;
 
@@ -133,8 +175,41 @@ mod tests {
     }
 
     #[test]
-    fn only_a_mac_has_sandbox_users() {
-        let texts = [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(users_refusal);
-        assert!(texts[0].contains("yet") && texts[1].contains("macOS only") && texts[2].contains("macOS only"));
+    fn it_says_whether_tasks_can_have_a_user_of_their_own() {
+        let users = |installed: bool, ok: bool| IsolationUsers {
+            fix: (!ok).then(|| "fix it".to_owned()),
+            installed,
+            ok,
+            per_task_users: None,
+            problems: if ok { Vec::new() } else { vec!["bad".to_owned()] },
+            tool_problems: if ok { Vec::new() } else { vec!["no srt".to_owned()] },
+            users: vec![user("a", false), user("b", true)],
+        };
+        let good = "sandbox users for isolation: strict: installed\n  a (uid 451)\n  b (uid 451), running a task";
+        assert_eq!(users_text(&users(true, true)), good);
+        let bad = users_text(&users(true, false));
+        assert!(
+            bad.starts_with("sandbox users for isolation: strict: installed, with problems\n"),
+            "{bad}"
+        );
+        let end = format!("problem: bad\nproblem: no srt\ninstall the tools with: {USERS_TOOLS}\ninstall with: fix it");
+        assert!(bad.ends_with(&end), "{bad}");
+        let none = users_text(&users(false, false));
+        assert!(
+            none.starts_with(
+                "sandbox users not installed: isolation: strict tasks with runtime: sandboxed are refused"
+            )
+        );
+        let mut status = found(true, &[]);
+        status.users = Some(users(true, true));
+        assert!(text(&status, true).ends_with(good));
+    }
+
+    fn user(name: &str, busy: bool) -> IsolationUser {
+        IsolationUser {
+            busy,
+            name: name.to_owned(),
+            uid: 451,
+        }
     }
 }

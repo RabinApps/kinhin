@@ -35,9 +35,7 @@ impl Settings {
     /// How many jobs each runtime can run at once. They share the limit of the fleet.
     fn job_slots(&self) -> BTreeMap<RuntimeId, usize> {
         let slots = usize::try_from(self.bounds.job_capacity(self.runners)).unwrap_or(0);
-        let runtimes = [RuntimeId::Docker, RuntimeId::Host].into_iter();
-        let used = runtimes.filter(|runtime| self.runs(*runtime));
-        used.map(|runtime| (runtime, slots)).collect()
+        self.runtimes().map(|runtime| (runtime, slots)).collect()
     }
 }
 
