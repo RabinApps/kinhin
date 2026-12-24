@@ -123,7 +123,7 @@ class _SetupWizardState extends State<SetupWizard> {
                 style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted),
               ),
             ...connectionBanners(context, controllers, widthClass: widthClass),
-            if (!_makesFile(context)) ...configProblemBanner(context, widthClass: widthClass),
+            if (!_makesFile(context)) ...configEditorBanner(context, widthClass: widthClass),
             if (plan != null)
               for (final part in switch (_form.step) {
                 SetupStep.connect => [
