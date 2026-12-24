@@ -3,8 +3,8 @@ kinhin task add — Add a task to the config
 usage: kinhin task add NAME [--run COMMAND] [--cron EXPR] [--timezone ZONE] [--every DURATION]
            [--isolation TIER] [--runtime NAME] [--image IMAGE] [--profile NAME] [--timeout DURATION]
            [--retries N] [--concurrency MODE] [--missed MODE] [--env NAME=VALUE] [--secret
-           NAME=ITEM] [--env-secret NAME=ITEM] [--network HOST] [--artifact PATH] [--no-notify]
-           [--json]
+           NAME=ITEM] [--env-secret NAME=ITEM] [--network HOST] [--inspect-tls] [--artifact PATH]
+           [--no-notify] [--json]
 
 A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. The edit is
 validated like the whole config before it is written.
@@ -31,6 +31,8 @@ OPTIONS:
     --env-secret NAME=ITEM  A secret file NAME, also exported as $NAME (repeatable); needs isolation
                             strict
     --network HOST          A host the task may reach (repeatable)
+    --inspect-tls           Sandboxed tasks: decrypt HTTPS in the sandbox's proxy and refuse
+                            requests for another host
     --artifact PATH         A file or glob to keep after the run (repeatable)
     --no-notify             Do not alert when a run fails or is missed
     --json                  Machine-readable output on stdout

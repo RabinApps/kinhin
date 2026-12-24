@@ -1,16 +1,16 @@
 $ kinhin reset
 exit: 2
 --- stderr
-kinhin: kinhin reset needs --scope config|daemon|all when stdin is not a terminal (add --yes to run without prompts)
+kinhin: kinhin reset needs --scope config|daemon|sandbox|all when stdin is not a terminal (add --yes to run without prompts)
 
 $ kinhin reset --scope nosuch
 exit: 2
 --- stderr
-kinhin: --scope must be one of: config, daemon, all
+kinhin: --scope must be one of: config, daemon, sandbox, all
 
 $ kinhin reset --nope
 exit: 2
 --- stderr
 kinhin: unknown option '--nope' for 'reset'; did you mean '--scope'?
-usage: kinhin reset [--scope config|daemon|all] [--yes]
+usage: kinhin reset [--scope config|daemon|sandbox|all] [--yes]
 See: kinhin reset --help

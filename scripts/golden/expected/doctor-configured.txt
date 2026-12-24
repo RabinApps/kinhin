@@ -123,11 +123,10 @@ exit: 1
       "overrides": {},
       "runnerSandbox": false,
       "runnersPerVM": 1,
+      "runnersPerVMHeldBy": [],
+      "runnersPerVMInForce": 1,
       "sharedGuestsWithoutRunnerUsers": [],
       "strictNeedsSoftnet": false,
-      "strictRunnersPerVM": 1,
-      "strictRunnersPerVMInForce": 1,
-      "strictSharedGuestHeldBy": [],
       "unisolated": [],
       "untrustedDefault": "strict"
     },

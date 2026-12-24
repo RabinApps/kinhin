@@ -46,10 +46,10 @@ export function hiddenCommands() {
   const catalog = join(repo, "Sources/kinhin/Commands/Spec/CommandCatalog.swift");
   if (!existsSync(catalog)) return [];
   return readFileSync(catalog, "utf8")
-    .split(/^ {8}(?=CommandSpec\()/m)
+    .split(/^ {12}(?=CommandSpec\()/m)
     .slice(1)
-    .filter((block) => /^ {12}hidden: true/m.test(block))
-    .map((block) => /^ {12}name: "([^"]+)"/m.exec(block)[1]);
+    .filter((block) => /^ {16}hidden: true/m.test(block))
+    .map((block) => /^ {16}name: "([^"]+)"/m.exec(block)[1]);
 }
 
 /** Every command path mapped to its --help page. */

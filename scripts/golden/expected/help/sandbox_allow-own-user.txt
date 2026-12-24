@@ -1,0 +1,8 @@
+kinhin sandbox allow-own-user — Let tasks run in the sandbox as your own user (run with sudo)
+
+usage: kinhin sandbox allow-own-user
+
+Off by default: a task sandboxed as your own user (isolation: shared) can read the variables of your
+other programs. The answer is kept in a file only root can write.
+
+Run `kinhin help` for every command.

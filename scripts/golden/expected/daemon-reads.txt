@@ -5,7 +5,7 @@ engine:    running
 queue age:  <AGE>
 host:      RAM <N>/<N> GB
 repo:      (see config)   queue: 2   desired: 1   capacity cap: 1
-job slots: 1 concurrent jobs (VM cap × runners_per_vm)
+job slots: 1 concurrent jobs (VM cap × runners_per_vm, where isolation allows it)
 VMs:
   kct-busy  busy [gitea]  up=<AGE>  job=job-7
 
@@ -455,16 +455,16 @@ exit: 0
 }
 
 $ kinhin requeue gitea
-exit: 2
---- stderr
-kinhin: usage: kinhin requeue <forge> [--yes]
+exit: 0
+--- stdout
+would requeue the queued jobs of 'Gitea' (use --yes to confirm)
 
 $ kinhin skip gitea
-exit: 2
---- stderr
-kinhin: usage: kinhin skip <forge> [--yes]
+exit: 0
+--- stdout
+would skip the queued jobs of 'Gitea' (use --yes to confirm)
 
 $ kinhin requeue nosuch
 exit: 2
 --- stderr
-kinhin: usage: kinhin requeue <forge> [--yes]
+kinhin: unknown forge 'nosuch'; available: github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket, or add one in config first

@@ -92,7 +92,7 @@ exit: 0
 $ kinhin start
 exit: 0
 --- stdout
-daemon fleet started
+the daemon's fleet is already running
 
 $ kinhin stop --json
 exit: 0
@@ -106,7 +106,7 @@ exit: 0
 $ kinhin start
 exit: 0
 --- stdout
-daemon fleet started
+daemon fleet started (`kinhin stop` stops it)
 
 $ kinhin stop
 exit: 0

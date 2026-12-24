@@ -6,6 +6,7 @@ usage: kinhin toolchains [--json] [--project OWNER/NAME] [--ref REF]
 COMMANDS:
     add <id[@version]>...  Add tools to an image and its running instances, no rebake
     detect [path]          Scan a checkout for the toolchains it needs
+    inspect                Scan the repos the projects: config selects
     list-images            Derived per-project images: size and last used
     prune                  Expire stale cache entries and unused derived images
     helper                 Print the per-job kinhin-toolchain helper script

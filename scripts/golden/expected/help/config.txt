@@ -7,8 +7,8 @@ COMMANDS:
     validate [FILE]  Check the config without starting anything
     reload           Make the running daemon re-read the config
     migrate          Translate removed config keys to the current schema
-    export [FILE]    Write the config for another Mac (no tokens)
-    import FILE      Use a config exported on another Mac
+    export [FILE]    Write the config for another machine (no tokens)
+    import FILE      Use a config exported on another machine
 
 Details: website/guide/config.md
 Run `kinhin help` for every command.

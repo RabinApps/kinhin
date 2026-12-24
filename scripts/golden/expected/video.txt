@@ -47,11 +47,12 @@ See: kinhin video theme --help
 $ kinhin video theme list
 exit: 0
 --- stdout
-paper      Soft white to pale blue, black ink. The kinhin launch look.
-clean      Flat near-white with one blue accent.
-midnight   Deep navy with a periwinkle accent.
-blueprint  White line work on blueprint blue, monospaced.
-chalk      Chalk on a green board, handwritten.
+paper        Soft white to pale blue, black ink. The kinhin launch look.
+clean        Flat near-white with one blue accent.
+midnight     Deep navy with a periwinkle accent.
+blueprint    White line work on blueprint blue, monospaced.
+chalk        Chalk on a green board, handwritten.
+kinhin-site  The website's dark look: near-black ground, blue accent, the same muted grey text.
 
 $ kinhin video theme list --json
 exit: 0
@@ -82,6 +83,11 @@ exit: 0
       "builtIn": true,
       "name": "chalk",
       "summary": "Chalk on a green board, handwritten."
+    },
+    {
+      "builtIn": true,
+      "name": "kinhin-site",
+      "summary": "The website's dark look: near-black ground, blue accent, the same muted grey text."
     }
   ]
 }
@@ -131,6 +137,11 @@ exit: 0
       "builtIn": true,
       "name": "chalk",
       "summary": "Chalk on a green board, handwritten."
+    },
+    {
+      "builtIn": true,
+      "name": "kinhin-site",
+      "summary": "The website's dark look: near-black ground, blue accent, the same muted grey text."
     },
     {
       "builtIn": false,

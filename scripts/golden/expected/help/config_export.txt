@@ -1,10 +1,10 @@
-kinhin config export — Write the config for another Mac (no tokens)
+kinhin config export — Write the config for another machine (no tokens)
 
 usage: kinhin config export [FILE] [--force]
 
-To stdout without FILE (or with -). Tokens stay in this Mac's Keychain.
+To stdout without FILE (or with -). Tokens stay on this Mac.
 
-One step over SSH: kinhin config export | ssh other-mac kinhin config import - --yes
+One step over SSH: kinhin config export | ssh other-host kinhin config import - --yes
 
 OPTIONS:
     --force  Overwrite FILE if it exists

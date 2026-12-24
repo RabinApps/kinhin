@@ -1,0 +1,14 @@
+kinhin toolchains inspect — Scan the repos the projects: config selects
+
+usage: kinhin toolchains inspect [--json] [--project OWNER/NAME] [--ref REF]
+
+Lists the repos each account can see, keeps those a projects: entry selects, and reads
+
+their file trees through the forge. Nothing is cloned or changed.
+
+OPTIONS:
+    --json                Machine-readable output on stdout
+    --project OWNER/NAME  Show one repo's dependencies and recommendations
+    --ref REF             Read each repo at this branch or tag (default: its branch)
+
+Run `kinhin help` for every command.

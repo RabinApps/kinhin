@@ -4154,7 +4154,7 @@ kt_run() {
     vars="$(kt_cache_vars "$id")"
   fi
   state="$(mktemp -d)"
-  echo "==> kinhin-toolchain: installing $spec"
+  echo "==> kinhin-toolchain: installing $spec" >&2
   if ! KT_STATE="$state" KT_VARS="$vars" KT_SPEC="$spec" bash -c "$body
 $KT_EPILOGUE"; then
     rm -rf "$state"
@@ -9849,7 +9849,7 @@ kt_run() {
     vars="$(kt_cache_vars "$id")"
   fi
   state="$(mktemp -d)"
-  echo "==> kinhin-toolchain: installing $spec"
+  echo "==> kinhin-toolchain: installing $spec" >&2
   if ! KT_STATE="$state" KT_VARS="$vars" KT_SPEC="$spec" bash -c "$body
 $KT_EPILOGUE"; then
     rm -rf "$state"
@@ -9916,3 +9916,36 @@ $ kinhin toolchains add nosuch-tool
 exit: 2
 --- stderr
 kinhin: unknown toolchain id: nosuch-tool (see: kinhin toolchains)
+
+$ kinhin toolchains inspect
+exit: 0
+--- stdout
+0 repos · 0 owners · 0 with .kinhin/config.yml · 0 covered · 0 missing · 0 not inspected
+
+  no repos selected: add a projects: entry to config.yaml
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin toolchains inspect --json
+exit: 0
+--- stdout
+{
+  "repos": [],
+  "summary": {
+    "covered": 0,
+    "missing": 0,
+    "notInspected": 0,
+    "owners": 0,
+    "repos": 0,
+    "withRecommendations": 0,
+    "withRepoFile": 0
+  }
+}
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+
+$ kinhin toolchains inspect --project nosuch/repo
+exit: 3
+--- stderr
+<TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
+kinhin: config: nosuch/repo is not selected by any projects: entry

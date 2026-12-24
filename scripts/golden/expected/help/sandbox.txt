@@ -6,10 +6,12 @@ isolation: strict tasks with runtime: sandboxed run as these users, so they cann
 processes, environment or home. Exits 1 from status when they are missing or broken.
 
 COMMANDS:
-    setup      Install the sandbox users and their tools (run with sudo)
-    install    Create the sandbox users (run with sudo)
-    uninstall  Remove what install created (run with sudo)
-    status     Whether the sandbox users are usable
+    setup            Install or update the sandbox users and tools (run with sudo)
+    install          Create or update the sandbox users (run with sudo)
+    uninstall        Remove what install created (run with sudo)
+    status           Whether the sandbox users are usable
+    allow-own-user   Let tasks run in the sandbox as your own user (run with sudo)
+    refuse-own-user  Refuse tasks sandboxed as your own user again (run with sudo)
 
 Details: docs/isolation.md
 Run `kinhin help` for every command.

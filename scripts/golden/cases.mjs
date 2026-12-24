@@ -203,7 +203,8 @@ export const scenarios = [
       "toolchains", "toolchains --json", "toolchains detect project", "toolchains detect project --json",
       "toolchains detect project --write", "toolchains detect project --write", "toolchains detect nosuch",
       "toolchains list-images", "toolchains prune --dry-run", "toolchains prune", "toolchains helper",
-      "toolchains helper --linux", "toolchains add", "toolchains add nosuch-tool"
+      "toolchains helper --linux", "toolchains add", "toolchains add nosuch-tool",
+      "toolchains inspect", "toolchains inspect --json", "toolchains inspect --project nosuch/repo"
     ),
   },
   {
@@ -280,7 +281,8 @@ export const scenarios = [
     name: "sandbox",
     steps: steps(
       "sandbox", "sandbox status", "sandbox status --json", "sandbox status --quiet", "sandbox install --users lots",
-      "sandbox setup --users lots", "sandbox uninstall --dry-run", "sandbox install --nope", "sandbox setup --nope"
+      "sandbox setup --users lots", "sandbox uninstall --dry-run", "sandbox install --nope", "sandbox setup --nope",
+      "sandbox allow-own-user --nope", "sandbox refuse-own-user --nope"
     ),
   },
 

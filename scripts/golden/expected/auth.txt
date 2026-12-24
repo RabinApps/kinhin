@@ -176,7 +176,7 @@ $ kinhin auth set --account second --token-stdin
 stdin: "golden-second\n"
 exit: 0
 --- stdout
-Gitea access token for account 'second' stored in Keychain
+Gitea access token for account 'second' stored in the Keychain
 --- stderr
 <TIME> [info] [keychain] token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used
 <TIME> [warn] [keychain] environment token mode: tokens entered now last for this run only — set the env var to keep one

@@ -3,7 +3,7 @@ exit: 1
 --- stdout
 daemon: not running
 capacity: 1 concurrent VM(s) available (binding: <HOST-BINDING>)
-job slots:  1 concurrent jobs (1 VM(s) × runners_per_vm 1)
+job slots:  1 concurrent jobs (1 instance(s), up to 1 runner(s) each)
 
 $ kinhin status --json
 exit: 1
@@ -176,9 +176,9 @@ exit: 2
 kinhin: usage: kinhin requeue <forge> [--yes]
 
 $ kinhin requeue gitea
-exit: 2
---- stderr
-kinhin: usage: kinhin requeue <forge> [--yes]
+exit: 0
+--- stdout
+would requeue the queued jobs of 'Gitea' (use --yes to confirm)
 
 $ kinhin skip
 exit: 2
@@ -186,6 +186,6 @@ exit: 2
 kinhin: usage: kinhin skip <forge> [--yes]
 
 $ kinhin skip gitea
-exit: 2
---- stderr
-kinhin: usage: kinhin skip <forge> [--yes]
+exit: 0
+--- stdout
+would skip the queued jobs of 'Gitea' (use --yes to confirm)

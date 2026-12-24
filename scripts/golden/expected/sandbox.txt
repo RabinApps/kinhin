@@ -1,7 +1,7 @@
 $ kinhin sandbox
 exit: 2
 --- stderr
-kinhin: 'sandbox' needs a subcommand: setup, install, uninstall, status
+kinhin: 'sandbox' needs a subcommand: setup, install, uninstall, status, allow-own-user, refuse-own-user
 See: kinhin sandbox --help
 
 $ kinhin sandbox status
@@ -9,6 +9,7 @@ exit: 1
 --- stdout
 sandbox users not installed: isolation: strict tasks with runtime: sandboxed are refused
 install with: sudo "$(command -v kinhin)" sandbox setup
+sandboxed tasks as your own user are refused; isolation: strict runs them as a sandbox user
 
 $ kinhin sandbox status --json
 exit: 1
@@ -43,12 +44,26 @@ $ kinhin sandbox install --nope
 exit: 2
 --- stderr
 kinhin: unknown option '--nope' for 'sandbox install'
-usage: kinhin sandbox install [--users N] [--dry-run]
+usage: kinhin sandbox install [--users N] [--dry-run] [--verify]
 See: kinhin sandbox install --help
 
 $ kinhin sandbox setup --nope
 exit: 2
 --- stderr
 kinhin: unknown option '--nope' for 'sandbox setup'
-usage: kinhin sandbox setup [--users N] [--dry-run]
+usage: kinhin sandbox setup [--users N] [--dry-run] [--verify]
 See: kinhin sandbox setup --help
+
+$ kinhin sandbox allow-own-user --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'sandbox allow-own-user'
+usage: kinhin sandbox allow-own-user
+See: kinhin sandbox allow-own-user --help
+
+$ kinhin sandbox refuse-own-user --nope
+exit: 2
+--- stderr
+kinhin: unknown option '--nope' for 'sandbox refuse-own-user'
+usage: kinhin sandbox refuse-own-user
+See: kinhin sandbox refuse-own-user --help

@@ -1,6 +1,6 @@
-kinhin sandbox install — Create the sandbox users (run with sudo)
+kinhin sandbox install — Create or update the sandbox users (run with sudo)
 
-usage: kinhin sandbox install [--users N] [--dry-run]
+usage: kinhin sandbox install [--users N] [--dry-run] [--verify]
 
 Creates hidden users with no password, their own group, and a sudoers rule that lets you run a shell
 as them and as nobody else. --dry-run needs no sudo.
@@ -8,5 +8,7 @@ as them and as nobody else. --dry-run needs no sudo.
 OPTIONS:
     --users N  How many tasks can run at once (default 2, at most 8)
     --dry-run  Print what it would do as root, and change nothing
+    --verify   Re-copy Node, ripgrep and the srt package and its libraries from where they are, and
+               check them
 
 Run `kinhin help` for every command.

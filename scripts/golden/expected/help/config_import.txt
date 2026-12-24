@@ -1,4 +1,4 @@
-kinhin config import — Use a config exported on another Mac
+kinhin config import — Use a config exported on another machine
 
 usage: kinhin config import FILE [--yes]
 

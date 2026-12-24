@@ -2,8 +2,8 @@ $ kinhin config export
 exit: 0
 --- stdout
 # kinhin export: from <HOSTNAME> at <TIME>.
-# kinhin export: tokens are not included; they stay in that Mac's Keychain.
-# kinhin export: on the other Mac run: kinhin config import <this file>
+# kinhin export: tokens are not included; they stay on that Mac.
+# kinhin export: on the other machine run: kinhin config import <this file>
 {
   "accounts": [
     {
@@ -37,7 +37,7 @@ $ kinhin config export out.yaml
 exit: 0
 --- stdout
 wrote <ROOT>/work/out.yaml — tokens are not included
-next: on the other Mac run `kinhin config import out.yaml`
+next: on the other machine run `kinhin config import out.yaml`
 
 $ kinhin config export out.yaml
 exit: 2
@@ -48,12 +48,12 @@ $ kinhin config export out.yaml --force
 exit: 0
 --- stdout
 wrote <ROOT>/work/out.yaml — tokens are not included
-next: on the other Mac run `kinhin config import out.yaml`
+next: on the other machine run `kinhin config import out.yaml`
 
 $ cat out.yaml
 # kinhin export: from <HOSTNAME> at <TIME>.
-# kinhin export: tokens are not included; they stay in that Mac's Keychain.
-# kinhin export: on the other Mac run: kinhin config import <this file>
+# kinhin export: tokens are not included; they stay on that Mac.
+# kinhin export: on the other machine run: kinhin config import <this file>
 {
   "accounts": [
     {
@@ -87,7 +87,9 @@ $ kinhin config import out.yaml
 exit: 0
 --- stdout
 <ROOT>/s/config.yaml already matches; nothing to import
-review: this config sets keys that run code or choose what runs on this Mac:
+review: this config sets keys that run code, name a server or choose what runs on this Mac and how:
+  accounts.gitea.instance = <FORGE>
+  isolation = shared
   tart_path = <ROOT>/bin/tart
 next: `kinhin setup status` shows the images to prepare on this Mac
 --- stderr

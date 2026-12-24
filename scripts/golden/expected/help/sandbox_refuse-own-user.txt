@@ -1,0 +1,5 @@
+kinhin sandbox refuse-own-user — Refuse tasks sandboxed as your own user again (run with sudo)
+
+usage: kinhin sandbox refuse-own-user
+
+Run `kinhin help` for every command.
