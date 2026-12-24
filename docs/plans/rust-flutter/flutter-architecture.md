@@ -144,6 +144,8 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
 - **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
+- **Notifications:** the Swift app's `FleetAlerts` (a rejected token, a full disk, a daemon that stopped answering, a finished repair) are not shown.
+- **macOS only:** no Shortcuts and Siri actions (`Intents/`), and no Settings… and Setup… in the app's menu.
 - **Title bar:** the system's. The window's size is not remembered.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.
