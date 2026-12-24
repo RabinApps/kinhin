@@ -1,0 +1,19 @@
+Package: kinhin
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Rabin Apps <support@rabinapps.com>
+Installed-Size: @SIZE@
+Depends: ca-certificates, libegl1, libgl1, libgles2, @DEPENDS@
+Recommends: default-dbus-session-bus | dbus-session-bus
+Suggests: docker.io | docker-ce, bubblewrap
+Section: devel
+Priority: optional
+Homepage: https://kinhin.dev
+Description: Run CI jobs on your own machine, each in its own clean room
+ kinhin starts a runner for each CI job that waits on GitHub, Gitea, Forgejo,
+ GitLab, Azure DevOps, Buildkite or Bitbucket, and removes it when the job ends.
+ This package has the desktop app and the kinhin command. On Linux each job runs
+ in a Docker container, so Docker is needed too.
+ .
+ Installing starts nothing: the app or "kinhin daemon install" sets up the
+ daemon, as a service of the user.

@@ -1,0 +1,29 @@
+.TH KINHIN 1 "" "kinhin @VERSION@" "User Commands"
+.SH NAME
+kinhin \- run CI jobs on this machine, each in its own clean room
+.SH SYNOPSIS
+.B kinhin
+.I command
+[\fIoptions\fR]
+.SH DESCRIPTION
+.B kinhin
+starts runners for the CI jobs that wait on GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and Bitbucket, and
+removes each one when its job ends. Its daemon does the work;
+.B kinhin daemon install
+makes that a service of the user, and nothing starts it before.
+.PP
+.B kinhin \-\-help
+lists the commands, and
+.B kinhin
+.I command
+.B \-\-help
+the options of one.
+.SH FILES
+.TP
+.I ~/.local/share/Kinhin
+Settings, state and logs.
+.TP
+.I ~/.config/systemd/user/kinhin.service
+The daemon, once it is installed.
+.SH SEE ALSO
+https://kinhin.dev

@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: kinhin
+Upstream-Contact: Rabin Apps, LLC <support@rabinapps.com>
+Source: https://github.com/RabinApps/kinhin
+Comment: The licenses of what is built in are in THIRD-PARTY-NOTICES.gz, beside this file.
+
+Files: *
+Copyright: 2026 Rabin Apps, LLC
+License: Apache-2.0
+ On Debian systems, the full text of the Apache License, Version 2.0 is in
+ /usr/share/common-licenses/Apache-2.0.
