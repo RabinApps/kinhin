@@ -55,7 +55,6 @@ None of these needs the daemon to change.
 **Outside the window**
 
 - `KINHIN_DEMO` does not play the scripted demo that records the launch video.
-- `Info.plist` lacks the languages, the display name and the reason for using the local network.
 
 **In the window**
 
