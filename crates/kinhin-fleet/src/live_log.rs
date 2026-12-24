@@ -9,7 +9,8 @@ mod pages;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use kinhin_domain::{InstanceId, Redactor, Timestamp};
+use kinhin_core::redact::LogRedactor;
+use kinhin_domain::{InstanceId, Timestamp};
 
 pub(crate) use self::clean::clean;
 use self::pages::Pages;
@@ -48,7 +49,7 @@ impl LiveLog {
     }
 
     /// Files the next piece of the stream, which arrived at `now`.
-    pub(crate) fn append(&self, chunk: &str, now: Timestamp, redactor: &dyn Redactor) {
+    pub(crate) fn append(&self, chunk: &str, now: Timestamp, redactor: &LogRedactor) {
         lock(&self.0).append(chunk, now, redactor);
     }
 }
@@ -71,9 +72,9 @@ impl LiveLogs {
     }
 
     /// The output of the instance `id` so far; `None` when there is none.
-    pub(crate) fn read(&self, id: &str, wanted: Wanted) -> Option<String> {
+    pub(crate) fn read(&self, id: &str, wanted: Wanted, redactor: &LogRedactor) -> Option<String> {
         let log = lock(&self.0).get(id).cloned()?;
-        let text = lock(&log.0).text(wanted);
+        let text = lock(&log.0).text(wanted, redactor);
         (!text.is_empty()).then_some(text)
     }
 }

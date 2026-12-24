@@ -83,7 +83,8 @@ impl Fleet {
     /// A pipeline of one job for an instance whose forge says nothing about its job, as an older Gitea, but whose output
     /// arrives from the inside.
     fn streamed_detail(&self, forge: &dyn Forge, record: &VmRecord) -> Option<PipelineDetail> {
-        self.live_logs.read(&record.id, Wanted::default())?;
+        self.live_logs
+            .read(&record.id, Wanted::default(), &self.parts.redactor)?;
         let name = record.job.as_deref().unwrap_or("Job");
         let job = PipelineJob {
             is_current: true,
@@ -108,7 +109,7 @@ impl Fleet {
             since: job.started_at.map(ReferenceDate::timestamp),
             only_current: is_step,
         };
-        let (text, truncated) = clean(&self.live_logs.read(&record.id, wanted)?);
+        let (text, truncated) = clean(&self.live_logs.read(&record.id, wanted, &self.parts.redactor)?);
         Some(PipelineLog {
             text,
             scope: if is_step {

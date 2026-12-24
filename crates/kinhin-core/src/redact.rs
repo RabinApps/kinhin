@@ -84,6 +84,13 @@ impl LogRedactor {
         masked.graphemes(true).skip(start).collect()
     }
 
+    /// How many bytes of `text`, which goes on, can be masked and shown now: all of it in front of a known secret whose end
+    /// has not arrived.
+    #[must_use]
+    pub fn showable(&self, text: &str) -> usize {
+        text.floor_char_boundary(self.occurrences(text.as_bytes()).partial)
+    }
+
     /// The masked start of `bytes`, about as much as the window holds.
     fn masked_start(&self, bytes: &[u8]) -> String {
         let Some(window) = bytes.get(..EXCERPT_WINDOW) else {

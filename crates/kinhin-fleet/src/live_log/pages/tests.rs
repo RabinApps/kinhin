@@ -25,10 +25,15 @@ fn at(seconds: f64) -> Timestamp {
     Timestamp::from_unix_seconds(seconds).unwrap()
 }
 
-/// The pages after each of `chunks` arrived. `@` stands for the start of a header.
-fn pages(limit: usize, chunks: &[&str]) -> Pages {
+fn redactor() -> LogRedactor {
     let redactor = LogRedactor::new().unwrap();
     redactor.register_registration_secret("registration-secret-value");
+    redactor
+}
+
+/// The pages after each of `chunks` arrived. `@` stands for the start of a header.
+fn pages(limit: usize, chunks: &[&str]) -> Pages {
+    let redactor = redactor();
     let mut pages = Pages::new(limit);
     for chunk in chunks {
         let chunk = chunk.replace('@', "\u{1e}KINHIN-STEP ");
@@ -52,10 +57,18 @@ fn output_is_sorted_by_page() {
         ),
         (vec!["@1\none\n@2\ntwo\n"], CURRENT, "two\n"),
         // testAPartialLineWaitsForItsNewlineAcrossChunks
+        (vec!["@1\n2026-12-01T10:00:00Z hello wor"], ALL, "hello wo"),
+        // Swift shows such a line as it arrived. The `r` above could start the secret too.
         (
-            vec!["@1\n2026-12-01T10:00:00Z hello wor"],
+            vec!["@1\ntoken registration-secret-value, then regis"],
             ALL,
-            "2026-12-01T10:00:00Z hello wor",
+            "token [REDACTED], then ",
+        ),
+        (vec!["@1\ntoken registration-secr"], ALL, "token "),
+        (
+            vec!["@1\ntoken registration-secr", "ets\n"],
+            ALL,
+            "token registration-secrets\n",
         ),
         (vec!["@1\n2026-12-01T10:00:00Z hello wor", "ld\n"], ALL, "hello world\n"),
         // testAHeaderCutByTheReadBoundaryIsStillRecognised
@@ -90,7 +103,7 @@ fn output_is_sorted_by_page() {
             "12Z x\n2026-12-01T10:00:0xZ x\n2026-12-01TZ x\n9:30 Z x\n",
         ),
     ] {
-        assert_eq!(pages(10_000, &chunks).text(wanted), expected, "{chunks:?}");
+        assert_eq!(pages(10_000, &chunks).text(wanted, &redactor()), expected, "{chunks:?}");
     }
 }
 
@@ -98,7 +111,7 @@ fn output_is_sorted_by_page() {
 /// `testAnEarlierJobsLastWriteJustBeforeTheNextJobStartsIsStillLeftOut`
 #[test]
 fn a_page_of_an_earlier_job_is_left_out() {
-    let redactor = LogRedactor::new().unwrap();
+    let redactor = redactor();
     let mut pages = pages(10_000, &["@1 1 a\nprevious\n"]);
     pages.append("\u{1e}KINHIN-STEP 2 1 a\nthis\n", at(1_300.0), &redactor);
     for (since, expected) in [
@@ -111,7 +124,7 @@ fn a_page_of_an_earlier_job_is_left_out() {
             since: Some(at(since)),
             ..of(1)
         };
-        assert_eq!(pages.text(wanted), expected, "{since}");
+        assert_eq!(pages.text(wanted, &redactor), expected, "{since}");
     }
 }
 
@@ -119,12 +132,12 @@ fn a_page_of_an_earlier_job_is_left_out() {
 /// `testAHeaderCutByAFailedStreamIsNotReadIntoTheNextStreamsFirst`
 #[test]
 fn another_stream_counts_its_pages_anew() {
-    let redactor = LogRedactor::new().unwrap();
+    let redactor = redactor();
     let mut pages = pages(10_000, &["@1 1 a\nfirst\n", "\u{1e}KINHIN-ST"]);
     pages.begin_stream();
     pages.append("\u{1e}KINHIN-STEP 1 1 a\nsecond\n", at(1_000.0), &redactor);
-    assert_eq!(pages.text(ALL), "first\n\nsecond\n");
-    assert_eq!(pages.text(CURRENT), "second\n");
+    assert_eq!(pages.text(ALL, &redactor), "first\n\nsecond\n");
+    assert_eq!(pages.text(CURRENT, &redactor), "second\n");
 }
 
 /// `testTheOldestOutputIsDroppedPastTheLimit`, `testOneChattyRunnerDoesNotEvictAnotherRunnersOutput`
@@ -133,18 +146,18 @@ fn the_oldest_output_of_a_runner_goes_first() {
     let line = |text: &str| text.repeat(30);
     let (a, b) = (line("a"), line("b"));
     let two = format!("@1\n{a}\n@2\n{b}\n");
-    assert_eq!(pages(40, &[&two]).text(ALL), format!("{b}\n"));
-    assert_eq!(pages(62, &[&two]).text(ALL), format!("{a}\n\n{b}\n"));
+    assert_eq!(pages(40, &[&two]).text(ALL, &redactor()), format!("{b}\n"));
+    assert_eq!(pages(62, &[&two]).text(ALL, &redactor()), format!("{a}\n\n{b}\n"));
 
     let chatty = format!("@1 2 q\nquiet\n@2 1 a\n{a}\n@3 1 a\n{a}\n@4 1 a\n{b}\n");
     let kept = pages(40, &[&chatty]);
-    assert_eq!(kept.text(of(2)), "quiet\n");
-    assert_eq!(kept.text(of(1)), format!("{b}\n"));
+    assert_eq!(kept.text(of(2), &redactor()), "quiet\n");
+    assert_eq!(kept.text(of(1), &redactor()), format!("{b}\n"));
 
     // The one page there is loses its start, but not within a character.
-    assert_eq!(pages(4, &["@1\nabcdef\n"]).text(ALL), "def\n");
-    assert_eq!(pages(4, &["@1\na✓def\n"]).text(ALL), "def\n");
-    assert_eq!(pages(4, &["@1\nabcdef"]).text(ALL), "abcdef");
+    assert_eq!(pages(4, &["@1\nabcdef\n"]).text(ALL, &redactor()), "def\n");
+    assert_eq!(pages(4, &["@1\na✓def\n"]).text(ALL, &redactor()), "def\n");
+    assert_eq!(pages(4, &["@1\nabcdef"]).text(ALL, &redactor()), "abcdef");
 }
 
 /// `testARecordSeparatorFollowedByEndlessDataDoesNotGrowThePendingBuffer`,
@@ -157,7 +170,7 @@ fn a_line_that_never_ends_is_bounded() {
         chunks.extend([endless.as_str(); 100]);
         let pages = pages(10_000, &chunks);
         assert!(pages.pending.len() <= LONGEST_HEADER + 1);
-        assert!(pages.text(ALL).len() < 40_000);
+        assert!(pages.text(ALL, &redactor()).len() < 40_000);
     }
 }
 
@@ -167,8 +180,8 @@ fn what_is_too_long_for_a_header_is_output() {
     let long = format!("@9 {}", "z".repeat(1_000));
     let chunks = ["@1 1 job\n", &long, "\nafter\n@2 1 job\nreal\n"];
     let pages = pages(10_000, &chunks);
-    assert_eq!(pages.text(CURRENT), "real\n");
-    assert!(pages.text(ALL).ends_with("zz\nafter\n\nreal\n"));
+    assert_eq!(pages.text(CURRENT, &redactor()), "real\n");
+    assert!(pages.text(ALL, &redactor()).ends_with("zz\nafter\n\nreal\n"));
 }
 
 /// `testLongHostileLinesAreRedactedQuicklyAndSecretsInThemAreMasked`
@@ -176,5 +189,24 @@ fn what_is_too_long_for_a_header_is_output() {
 fn a_secret_in_a_long_line_is_masked() {
     let secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
     let line = format!("@1\n{}{secret}{}\n", "token=".repeat(2_000), "a ".repeat(6_000));
-    assert!(!pages(100_000, &[&line]).text(ALL).contains(secret));
+    assert!(!pages(100_000, &[&line]).text(ALL, &redactor()).contains(secret));
+}
+
+/// A line that is filed in pieces is not cut through a secret, however long that is.
+#[test]
+fn a_piece_of_a_long_line_does_not_end_in_a_secret() {
+    let before = "x".repeat(LONGEST_LINE - 6);
+    let line = format!("@1\n{before} registration-secret-value and more");
+    let expected = format!("{before} \n[REDACTED] and more\n");
+    assert_eq!(pages(100_000, &[&line, "\n"]).text(ALL, &redactor()), expected);
+
+    let secret = "0123456789".repeat(LONGEST_LINE / 5);
+    let redactor = redactor();
+    redactor.register_registration_secret(&secret);
+    let mut pages = pages(100_000, &["@1\n"]);
+    let (start, end) = secret.split_at(LONGEST_LINE + 5);
+    pages.append(start, at(1_000.0), &redactor);
+    assert_eq!(pages.text(ALL, &redactor), "");
+    pages.append(&format!("{end}\n"), at(1_000.0), &redactor);
+    assert_eq!(pages.text(ALL, &redactor), "[REDACTED]\n");
 }

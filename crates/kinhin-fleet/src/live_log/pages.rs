@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 
+use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{Redactor, Timestamp};
 
 use super::Wanted;
@@ -64,7 +65,7 @@ impl Pages {
     }
 
     /// Files the next piece of the stream.
-    pub(super) fn append(&mut self, chunk: &str, now: Timestamp, redactor: &dyn Redactor) {
+    pub(super) fn append(&mut self, chunk: &str, now: Timestamp, redactor: &LogRedactor) {
         let received = std::mem::take(&mut self.pending) + chunk;
         let mut rest = received.as_str();
         while let Some((before, after)) = rest.split_once(MARK) {
@@ -113,7 +114,7 @@ impl Pages {
     }
 
     /// Adds `text` to the current page. Without one it belongs nowhere.
-    fn file(&mut self, text: &str, now: Timestamp, redactor: &dyn Redactor) {
+    fn file(&mut self, text: &str, now: Timestamp, redactor: &LogRedactor) {
         let Some(page) = self.written.last_mut().filter(|_| !text.is_empty()) else {
             return;
         };
@@ -126,7 +127,14 @@ impl Pages {
             rest = after;
         }
         while rest.len() > LONGEST_LINE {
-            let (piece, after) = rest.split_at(rest.floor_char_boundary(LONGEST_LINE));
+            let longest = rest.split_at(rest.floor_char_boundary(LONGEST_LINE)).0;
+            // A piece that ends in a secret would leave two halves that nothing recognises. One that is all secret so far
+            // waits, for no longer than the secret is.
+            let end = redactor.showable(longest);
+            if end == 0 {
+                break;
+            }
+            let (piece, after) = rest.split_at(end);
             page.text += &line_of(piece, redactor);
             rest = after;
         }
@@ -157,8 +165,9 @@ impl Pages {
         }
     }
 
-    /// The output that is `wanted`, a blank line between two pages. The line that has not ended is as it arrived.
-    pub(super) fn text(&self, wanted: Wanted) -> String {
+    /// The output that is `wanted`, a blank line between two pages. The line that has not ended is masked too, and
+    /// ends in front of a secret that has only partly arrived.
+    pub(super) fn text(&self, wanted: Wanted, redactor: &LogRedactor) -> String {
         let is_wanted = |page: &&Page| {
             wanted.runner.is_none_or(|runner| page.runner == runner)
                 && wanted.since.is_none_or(|since| page.updated >= since)
@@ -170,20 +179,27 @@ impl Pages {
             .rev()
             .filter(is_wanted)
             .take(count)
-            .map(|page| format!("{}{}", page.text, page.unfinished))
+            .map(|page| {
+                let unfinished = page.unfinished.split_at(redactor.showable(&page.unfinished)).0;
+                format!("{}{}", page.text, masked(unfinished, redactor))
+            })
             .collect();
         texts.reverse();
         texts.join("\n")
     }
 }
 
-/// `line` with its end, and without the date the runner puts first, without control characters and with secrets masked.
-/// Tabs, carriage returns and escape sequences stay for [`clean`](super::clean).
+/// `line` with its end, [`masked`].
 fn line_of(line: &str, redactor: &dyn Redactor) -> String {
-    let line = line.strip_suffix('\r').unwrap_or(line);
+    masked(line.strip_suffix('\r').unwrap_or(line), redactor) + "\n"
+}
+
+/// `line` without the date the runner puts first, without control characters and with secrets masked. Tabs, carriage
+/// returns and escape sequences stay for [`clean`](super::clean).
+fn masked(line: &str, redactor: &dyn Redactor) -> String {
     let is_kept = |char: &char| !char.is_control() || matches!(char, '\t' | '\r' | '\u{1b}');
     let text: String = without_date(line).chars().filter(is_kept).collect();
-    redactor.redact(&text) + "\n"
+    redactor.redact(&text)
 }
 
 /// `line` without a date such as `2026-12-01T10:00:00.1234567Z ` at its start.

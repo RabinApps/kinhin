@@ -34,7 +34,7 @@ impl Worker {
     async fn follow_output(&self, ip: Option<&str>, stop: &CancellationToken) {
         let fleet = &self.fleet;
         let log = fleet.live_logs.open(&self.id);
-        let file = |chunk: &str| log.append(chunk, fleet.now.get(), &*fleet.parts.redactor);
+        let file = |chunk: &str| log.append(chunk, fleet.now.get(), &fleet.parts.redactor);
         let mut wait = WAIT;
         let mut script = TAIL;
         loop {
