@@ -26,6 +26,9 @@ final class JobsController extends ChangeNotifier {
   /// The last job of [place]; null when it had none, or it was dismissed.
   FollowedJob? operator [](Object place) => _jobs[place];
 
+  /// Whether a job of [kind] can be started here at all. Where it cannot, the app says what to do in a terminal.
+  bool canStart(JobKind kind) => _client.canStart(kind);
+
   /// Starts [request] for [place] and follows it. Throws an [RpcFailure] when it does not start. Does nothing while a
   /// job of that place runs. The future ends when the job has started.
   Future<void> start(Object place, JobRequest request) async {

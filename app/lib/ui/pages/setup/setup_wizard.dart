@@ -7,7 +7,6 @@ import '../../../models/setup_plan.dart';
 import '../../../state/accounts_controller.dart';
 import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
-import '../../../state/fleet_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/live_controller.dart';
 import '../../../state/setup_controller.dart';
@@ -41,8 +40,15 @@ class SetupWizard extends StatefulWidget {
 }
 
 class _SetupWizardState extends State<SetupWizard> {
-  late final AccountsForm _accounts = AccountsForm(context.read(), context.read());
-  late final SetupForm _form = SetupForm(_accounts, context.read(), context.read(), context.read(), context.read());
+  late final AccountsForm _accounts = AccountsForm(context.read(), context.read(), isSetup: true);
+  late final SetupForm _form = SetupForm(
+    _accounts,
+    context.read(),
+    context.read(),
+    context.read(),
+    context.read(),
+    context.read(),
+  );
 
   @override
   void dispose() {
@@ -52,16 +58,11 @@ class _SetupWizardState extends State<SetupWizard> {
   }
 
   Future<void> _start() async {
-    final (host, fleet, shell) = (
-      context.read<HostController>(),
-      context.read<FleetController>(),
-      context.read<ShellModel>(),
-    );
+    final (host, shell) = (context.read<HostController>(), context.read<ShellModel>());
     final done = await runAction(context, _form.finish, failureTitle: context.t.setup.startFailed);
     if (!done) return;
     shell.select(Section.fleet);
-    // The shell shows the app as soon as the host says that setup is complete.
-    await Future.wait([fleet.refresh(), host.refresh()]);
+    await host.refresh();
   }
 
   @override
@@ -85,6 +86,14 @@ class _SetupWizardState extends State<SetupWizard> {
       ),
     ),
   );
+
+  /// Whether there is no `config.yaml` yet, which is no problem here: the first choice makes it. The daemon has another
+  /// reason for a file that it may not read.
+  bool _makesFile(BuildContext context) =>
+      context.select((ConfigController config) => config.value?.isMissing ?? false) &&
+      context.select(
+        (HostController host) => (host.value?.setupProblem ?? SetupProblem.configMissing) == SetupProblem.configMissing,
+      );
 
   Widget _body(BuildContext context) {
     final widthClass = widget.widthClass;
@@ -110,7 +119,7 @@ class _SetupWizardState extends State<SetupWizard> {
                 style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted),
               ),
             ...connectionBanners(context, controllers, widthClass: widthClass),
-            ...configProblemBanner(context, widthClass: widthClass),
+            if (!_makesFile(context)) ...configProblemBanner(context, widthClass: widthClass),
             if (plan != null)
               for (final part in switch (_form.step) {
                 SetupStep.connect => [
@@ -252,7 +261,6 @@ class _Foot extends StatelessWidget {
     final reasons = [
       for (final blocker in plan?.blockers(step) ?? const <SetupBlocker>[]) t.blocker(blocker, accounts, onMac: onMac),
     ];
-    final finishing = context.select((SetupController setup) => setup.pending != null);
     void go(int by) => form.show(SetupStep.values[step.index + by]);
     final note = reasons.isNotEmpty
         ? Semantics(
@@ -269,7 +277,7 @@ class _Foot extends StatelessWidget {
     final next = AppButton(
       isLast ? t.setup.buttons.start : t.setup.buttons.next,
       kind: ButtonKind.primary,
-      onPressed: plan == null || reasons.isNotEmpty || finishing ? null : (isLast ? onStart : () => go(1)),
+      onPressed: plan == null || reasons.isNotEmpty || form.isFinishing ? null : (isLast ? onStart : () => go(1)),
     );
     // While the step asks how to install something, Return answers that.
     final continues = form.installing == null ? DefaultButton(next) : next;

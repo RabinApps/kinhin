@@ -1,6 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-/// Keeps the tokens of the forges, asks the forges with them, and finishes the setup.
+/// Keeps the tokens of the forges, asks the forges with them, and says what the machine has to run jobs on.
 ///
 /// A token goes in and never comes back.
 abstract interface class AccountsClient {
@@ -8,8 +8,9 @@ abstract interface class AccountsClient {
   /// called like the forge) even when it is not in the file.
   Future<List<StoredCredential>> credentialStatus();
 
-  /// Stores [token] for the account [name] on [forge], in place of the old one. A running fleet uses it at once.
-  Future<void> setCredential(ForgeId forge, String name, String token);
+  /// Stores [token] for the account [name] on [forge], in place of the old one. A running fleet uses it at once. Gives
+  /// the reason, in the daemon's words, when the token is stored and not in use.
+  Future<String?> setCredential(ForgeId forge, String name, String token);
 
   /// Forgets the token of the account [name] on [forge]. No error when there is none.
   Future<void> deleteCredential(ForgeId forge, String name);
@@ -20,7 +21,4 @@ abstract interface class AccountsClient {
 
   /// What the machine has to run jobs on.
   Future<SetupStatusReply> setupStatus();
-
-  /// Marks the setup as done and starts the fleet.
-  Future<void> finishSetup();
 }

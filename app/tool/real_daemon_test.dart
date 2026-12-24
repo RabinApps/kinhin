@@ -30,6 +30,7 @@ import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
 import 'package:kinhin_app/schema/settings.dart';
+import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/capacity_controller.dart';
 import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
@@ -37,6 +38,8 @@ import 'package:kinhin_app/state/fleet_intents.dart';
 import 'package:kinhin_app/state/healing_controller.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
+import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/split_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -260,7 +263,9 @@ void main() {
 
     final health = HealthController(it.client.diagnostics);
     addTearDown(health.dispose);
-    final intents = FleetIntents(fleet: it.fleet, host: it.host, config: it.config, health: health);
+    final setup = SetupController(it.client.accounts, it.host, it.fleet, AppPreferences(MemoryPreferencesStore()));
+    addTearDown(setup.dispose);
+    final intents = FleetIntents(fleet: it.fleet, setup: setup, config: it.config, health: health);
     expect(await intents.setAutoResume(on: false), isTrue);
     expect(await intents.setAutoResume(on: false), isFalse);
     expect(it.text, contains('auto_resume: false'));

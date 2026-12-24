@@ -21,6 +21,9 @@ final class FakeHostClient implements HostClient {
   /// Why there is no fleet; null while there is one.
   SetupProblem? setupProblem;
 
+  /// Its version. Another one is another daemon.
+  String daemonVersion = '1.8.0';
+
   @override
   Future<HostInfo> info() async {
     connection.check();
@@ -34,7 +37,7 @@ final class FakeHostClient implements HostClient {
       runtimes: [if (mac) RuntimeId.tart, if (mac) RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host],
       setupComplete: setupComplete,
       setupProblem: setupProblem,
-      daemonVersion: '1.8.0',
+      daemonVersion: daemonVersion,
     );
   }
 }

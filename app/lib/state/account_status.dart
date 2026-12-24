@@ -40,6 +40,12 @@ final class NeedsToken extends AccountStatus {
   const NeedsToken();
 }
 
+/// The user pressed Connect without a scope, and this forge's tokens can only be checked with one.
+final class NeedsScope extends AccountStatus {
+  /// Creates the status.
+  const NeedsScope();
+}
+
 /// The forge is being asked.
 final class CheckingToken extends AccountStatus {
   /// Creates the status.
@@ -71,6 +77,15 @@ final class TokenChecked extends AccountStatus {
 
   /// The verdict.
   final ForgeProbeCheck check;
+}
+
+/// The token is stored, and the fleet does not use it.
+final class TokenNotInUse extends AccountStatus {
+  /// Creates the status.
+  const TokenNotInUse(this.reason);
+
+  /// Why, in the daemon's words.
+  final String reason;
 }
 
 /// The account is in `config.yaml` with a new scope or server.

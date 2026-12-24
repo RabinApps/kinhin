@@ -14,6 +14,9 @@ final class FakeJobsClient implements JobsClient {
   /// Every request so far, for tests.
   final List<JobRequest> requests = [];
 
+  /// The kinds that the daemon does not have.
+  final Set<JobKind> unavailable = {};
+
   /// The output of a job of each kind. Others print two lines.
   final Map<JobKind, List<String>> output = {};
 
@@ -27,6 +30,9 @@ final class FakeJobsClient implements JobsClient {
 
   _FakeJob _job(String id) =>
       _jobs.where((job) => job.id == id).firstOrNull ?? (throw DaemonRefused("no job matches '$id'"));
+
+  @override
+  bool canStart(JobKind kind) => !unavailable.contains(kind);
 
   @override
   Future<String> start(JobRequest request) async {

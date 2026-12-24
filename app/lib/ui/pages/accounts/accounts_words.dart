@@ -70,6 +70,7 @@ extension AccountsWords on Translations {
       StoreLocked(:final problem) => onMac ? t.locked.mac(reason: problem) : t.locked.computer(reason: problem),
       NeedsServer() => t.needsServer(forge: forge),
       NeedsToken() => t.needsToken,
+      NeedsScope() => t.needsScope(field: scopeLabel(account.forge), forge: forge),
       CheckingToken() => t.checking,
       TokenRefused(:final reason) => t.refused(
         reason: reason,
@@ -77,6 +78,7 @@ extension AccountsWords on Translations {
       ),
       Connected(:final visible) => t.connected(n: visible),
       TokenChecked(:final check) => check.message,
+      TokenNotInUse(:final reason) => t.notInUse(reason: reason),
       NowServing(:final scope) when account.forge == ForgeId.github => t.serving(scope: scope),
       NowServing(:final scope) => t.servingOn(scope: scope, forge: forge),
       TokenNotSaved(:final failure) => t.tokenNotSaved(reason: failureReason(failure)),
@@ -102,7 +104,7 @@ extension AccountsWords on Translations {
 /// The colour of an account's line; null for one that is neither good nor bad.
 Color? accountStatusColor(KinhinColors colors, AccountStatus status) => switch (status) {
   NotConnected() || TokenStored() || CheckingToken() => null,
-  NeedsServer() || NeedsToken() => colors.warn,
+  NeedsServer() || NeedsToken() || NeedsScope() || TokenNotInUse() => colors.warn,
   Connected() || NowServing() => colors.ok,
   TokenChecked(:final check) => check.ok ? colors.ok : colors.error,
   _ => colors.error,

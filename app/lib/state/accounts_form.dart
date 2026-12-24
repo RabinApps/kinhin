@@ -5,18 +5,21 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../models/accounts.dart';
 import '../rpc/rpc_failure.dart';
+import '../schema/config_file.dart';
 import 'account_status.dart';
 import 'accounts_controller.dart';
 import 'config_controller.dart';
 import 'edit_when_idle.dart';
+import 'setup_edits.dart';
 
 /// What the user does with their accounts: the forges they picked, what they typed for each, and the new account. The
 /// Accounts page and the setup wizard each own one.
 ///
 /// What is saved stays with the [ConfigController] and the [AccountsController]; this follows them.
 final class AccountsForm extends ChangeNotifier {
-  /// Creates the form on the app's settings and tokens.
-  AccountsForm(this._accounts, this._config) {
+  /// Creates the form on the app's settings and tokens. With [isSetup] it is the first step of the wizard: then it makes
+  /// the first `config.yaml` when there is none, and keeps the fleet from starting before the user says so.
+  AccountsForm(this._accounts, this._config, {this.isSetup = false}) {
     _accounts.addListener(_follow);
     _config.addListener(_follow);
     _follow();
@@ -24,6 +27,10 @@ final class AccountsForm extends ChangeNotifier {
 
   final AccountsController _accounts;
   final ConfigController _config;
+
+  /// Whether the setup wizard owns it.
+  final bool isSetup;
+
   final Map<ForgeId, AccountForm> _cards = {};
   final Set<ForgeId> _picked = {};
   List<AccountForm> _others = const [];
@@ -81,7 +88,7 @@ final class AccountsForm extends ChangeNotifier {
     final server = _newForge.hasServer ? _newServer.trim() : '';
     if (_newForge.needsServer && server.isEmpty) return _set(() => _listStatus = AddNeedsServer(_newForge));
     try {
-      await editWhenIdle(_config, (config) {
+      await _edit((config) {
         if (savedAccount(config, name) != null) throw _Taken();
         return saveAccountEdits(config, forge: _newForge, name: name, scope: _newScope.trim(), server: server);
       });
@@ -101,7 +108,7 @@ final class AccountsForm extends ChangeNotifier {
   Future<void> remove(AccountForm account) async {
     try {
       // The token goes last: an account that could not be removed must keep it.
-      await editWhenIdle(_config, (config) => removeAccountEdits(config, account.name));
+      await _edit((config) => removeAccountEdits(config, account.name));
       if (account.credential != null) await _accounts.deleteToken(account.forge, account.name);
       account._token = '';
       if (account.isMain) {
@@ -119,8 +126,14 @@ final class AccountsForm extends ChangeNotifier {
     }
   }
 
+  Config? get _settings => isSetup ? _config.value?.draft : _config.value?.config;
+
+  /// Makes [edits]. True when there was something to change.
+  Future<bool> _edit(List<ConfigEdit> Function(Config config) edits) =>
+      isSetup ? editInSetup(_config, edits) : editWhenIdle(_config, edits);
+
   void _follow() {
-    final config = _config.value?.config;
+    final config = _settings;
     final credentials = _accounts.value;
     if (config != null && credentials != null) {
       final saved = savedAccounts(config);
@@ -210,7 +223,7 @@ final class AccountForm {
   bool get isChecking => _checking;
 
   /// The account as it is in `config.yaml`; null when it is not there.
-  SavedAccount? get saved => savedAccount(_form._config.value?.config, name);
+  SavedAccount? get saved => savedAccount(_form._settings, name);
 
   /// What is known of its token; null when there is none.
   StoredCredential? get credential => switch (_form._accounts.credential(forge, name)) {
@@ -244,6 +257,11 @@ final class AccountForm {
       name: name,
       scope: scope.isEmpty ? null : scope,
       instance: server.isEmpty ? null : server,
+      // What the user allowed for this server in the file, which the form cannot change.
+      allowInsecureHttp: switch (saved) {
+        SavedAccount(allowsInsecureHttp: true, server: final allowed) when allowed == server => true,
+        _ => null,
+      },
       token: token,
     );
   }
@@ -252,28 +270,33 @@ final class AccountForm {
 
   /// Checks the pasted token with the forge, stores it when it works, and saves the scope and server that were typed
   /// before. The field is emptied as soon as the token is stored; one that was not stays, so that the user can correct it
-  /// or try again.
+  /// or try again. This never logs the token, and no status has it.
   Future<void> connect() async {
     if (_checking) return;
     if (forge.needsServer && _server.trim().isEmpty) return _say(const NeedsServer());
     final token = _token.trim();
     if (token.isEmpty) return _say(const NeedsToken());
+    if (!forge.listsRepositories && _scope.trim().isEmpty) return _say(const NeedsScope());
     _checking = true;
     _say(const CheckingToken());
     try {
       final answer = await _form._accounts.probe(_question(token));
       final check = answer.check;
       if (answer.problem case final problem?) return _say(TokenRefused(problem));
-      // A card keeps a token that cannot serve this scope, since the user can choose another one. The other accounts
-      // have a fixed scope.
-      if (!isMain && check != null && !check.ok) return _say(TokenChecked(check));
-      await _form._accounts.saveToken(forge, name, token);
+      final works = answer.repositories != null;
+      // A card keeps a token that cannot serve this scope but others, since the user can choose one of them. The other
+      // accounts have a fixed scope.
+      if ((!isMain || !works) && check != null && !check.ok) return _say(TokenChecked(check));
+      final problem = await _form._accounts.saveToken(forge, name, token);
       _token = '';
       repositories = answer.repositories ?? const [];
       _listed = true;
-      _say(Connected(answer.visible ?? 0));
-      final saved = await _save();
-      if (saved && check != null) _say(TokenChecked(check));
+      _say(works ? Connected(answer.visible ?? repositories.length) : const TokenStored());
+      final changed = await _save();
+      if (changed == null) return;
+      if (check != null) _say(TokenChecked(check));
+      // The wizard says what else is missing, and a change of the file says itself whether it is in use.
+      if (problem != null && !changed && isConnected && !_form.isSetup) _say(TokenNotInUse(problem));
     } on RpcFailure catch (failure) {
       _say(TokenNotSaved(failure));
     } finally {
@@ -286,7 +309,7 @@ final class AccountForm {
     final (scope, server) = _typed;
     if (!hasToken || _checking || scope.isEmpty) return;
     if (saved case final saved? when saved.scope == scope && saved.server == server) return;
-    if (!await _save() || forge != ForgeId.github) return;
+    if (await _save() == null || forge != ForgeId.github) return;
     try {
       // GitHub can say whether the stored token manages the runners of the new scope.
       final ForgeProbeCheck? check = (await _form._accounts.probe(_question())).check;
@@ -296,20 +319,19 @@ final class AccountForm {
     }
   }
 
-  /// False when the file did not take it.
-  Future<bool> _save() async {
+  /// Whether the file changed; null when it did not take the scope and the server.
+  Future<bool?> _save() async {
     final (scope, server) = _typed;
-    if (scope.isEmpty) return true;
+    if (scope.isEmpty) return false;
     try {
-      final changed = await editWhenIdle(
-        _form._config,
+      final changed = await _form._edit(
         (config) => saveAccountEdits(config, forge: forge, name: name, scope: scope, server: server),
       );
       if (changed) _say(NowServing(scope));
-      return true;
+      return changed;
     } on RpcFailure catch (failure) {
       _say(NotSaved(failure));
-      return false;
+      return null;
     }
   }
 
@@ -322,7 +344,12 @@ final class AccountForm {
       _scope = scope;
       _server = server;
     }
-    if (isMain && hasToken && !_checking && !_listed && !(forge.needsServer && _server.trim().isEmpty)) {
+    if (isMain &&
+        hasToken &&
+        !_checking &&
+        !_listed &&
+        forge.listsRepositories &&
+        !(forge.needsServer && _server.trim().isEmpty)) {
       _listed = true;
       unawaited(_list());
     }

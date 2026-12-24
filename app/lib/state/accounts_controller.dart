@@ -20,11 +20,12 @@ final class AccountsController extends LiveController<List<StoredCredential>> {
   StoredCredential? credential(ForgeId forge, String name) =>
       value?.where((credential) => credential.forge == forge && credential.name == name).firstOrNull;
 
-  /// Stores [token] for the account [name] on [forge].
-  Future<void> saveToken(ForgeId forge, String name, String token) async {
+  /// Stores [token] for the account [name] on [forge]. Gives the reason when it is stored and not in use.
+  Future<String?> saveToken(ForgeId forge, String name, String token) async {
     _log?.hide(token);
-    await _client.setCredential(forge, name, token);
+    final problem = await _client.setCredential(forge, name, token);
     await refresh();
+    return problem;
   }
 
   /// Forgets the token of the account [name] on [forge].

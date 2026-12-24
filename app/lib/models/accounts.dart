@@ -18,11 +18,21 @@ extension ForgeFacts on ForgeId {
 
   /// Whether an account must have a server address: a forge to host oneself, or an organisation that is part of it.
   bool get needsServer => this == ForgeId.gitea || this == ForgeId.forgejo || this == ForgeId.azuredevops;
+
+  /// Whether it says what a token can see. For the others kinhin can only check a token together with a scope.
+  bool get listsRepositories => this != ForgeId.azuredevops && this != ForgeId.bitbucket;
 }
 
 /// An account in `config.yaml`.
 final class SavedAccount {
-  const SavedAccount._(this.name, this.forge, this.scope, this.server, this._isStrict);
+  const SavedAccount._(
+    this.name,
+    this.forge,
+    this.scope,
+    this.server,
+    this._isStrict, {
+    required this.allowsInsecureHttp,
+  });
 
   /// Its name.
   final String name;
@@ -35,6 +45,9 @@ final class SavedAccount {
 
   /// Its server's address; empty for the forge's own service.
   final String server;
+
+  /// Whether its token may go to that server without encryption.
+  final bool allowsInsecureHttp;
 
   final bool _isStrict;
 
@@ -55,6 +68,7 @@ List<SavedAccount> savedAccounts(Config config) => [
       '${account.scope?.value ?? ''}',
       '${account.instance?.value ?? ''}',
       account.isolation == 'strict',
+      allowsInsecureHttp: account.allowInsecureHttp?.value == true,
     ),
 ];
 

@@ -8,7 +8,7 @@ import '../../state/config_controller.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/fleet_intents.dart';
 import '../../state/health_controller.dart';
-import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import '../words/intents_text.dart';
 
 /// Carries out the actions of Shortcuts, Siri and Spotlight, for as long as the app runs.
@@ -36,7 +36,7 @@ class _IntentsHostState extends State<IntentsHost> {
       SpokenIntents(
         FleetIntents(
           fleet: context.read<FleetController>(),
-          host: context.read<HostController>(),
+          setup: context.read<SetupController>(),
           config: context.read<ConfigController>(),
           health: context.read<HealthController>(),
         ),

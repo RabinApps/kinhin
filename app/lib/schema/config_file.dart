@@ -11,7 +11,7 @@ final class ConfigFile {
     this.problem,
     this.masked = false,
     this.editable = true,
-  }) : assert(config == null || problem == null, 'a file that loads has no problem');
+  });
 
   /// Where it is on the daemon's machine.
   final String path;
@@ -22,10 +22,11 @@ final class ConfigFile {
   /// Changes with every change of the file. An edit names the one it was made for.
   final String revision;
 
-  /// The settings; null when the file does not load, or when the daemon [lacksSettings].
+  /// The settings; null when the file cannot be read as settings, or when the daemon [lacksSettings]. A file that the
+  /// daemon refuses for its [problem] can have them all the same.
   final Config? config;
 
-  /// Why the file does not load, in the daemon's words.
+  /// Why the daemon does not use the file, in its words.
   final String? problem;
 
   /// Whether the daemon hid something in [text] that gives access, such as the address of a webhook.
@@ -36,6 +37,16 @@ final class ConfigFile {
 
   /// Whether the daemon is too old to say what the settings are, although the file loads.
   bool get lacksSettings => config == null && problem == null;
+
+  /// Whether there is no file yet. An edit makes the first one.
+  bool get isMissing => revision == _none;
+
+  /// The settings to go on from: those of the file, or of an empty one where none [isMissing]. Null when there is a file
+  /// that cannot be read.
+  Config? get draft => config ?? (isMissing && problem != null ? const Config() : null);
+
+  /// The revision of a file that is not there.
+  static const _none = 'none';
 
   /// What the daemon writes in the place of a secret, in [text] and in [config].
   static const mask = '[REDACTED]';

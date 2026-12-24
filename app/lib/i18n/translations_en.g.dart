@@ -1053,6 +1053,10 @@ class Translations$accounts$status$en {
   /// en: 'Paste a token first.'
   String get needsToken => 'Paste a token first.';
 
+  /// en: 'Fill in “{field}” first — kinhin can only check a {forge} token together with it.'
+  String needsScope({required Object field, required Object forge}) =>
+      'Fill in “${field}” first — kinhin can only check a ${forge} token together with it.';
+
   /// en: 'Checking the token…'
   String get checking => 'Checking the token…';
 
@@ -1072,6 +1076,9 @@ class Translations$accounts$status$en {
 
   /// en: 'Now serving {scope} on {forge} ✓'
   String servingOn({required Object scope, required Object forge}) => 'Now serving ${scope} on ${forge} ✓';
+
+  /// en: 'Token stored ✓, but the fleet doesn't use it yet — {reason}'
+  String notInUse({required Object reason}) => 'Token stored ✓, but the fleet doesn\'t use it yet — ${reason}';
 
   /// en: 'Couldn't save the token — {reason}'
   String tokenNotSaved({required Object reason}) => 'Couldn\'t save the token — ${reason}';

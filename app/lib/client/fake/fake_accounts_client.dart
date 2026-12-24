@@ -6,13 +6,14 @@ import 'fake_connection.dart';
 
 /// The Accounts page and the setup wizard, in memory. It knows which accounts have a token, and forgets the token itself.
 final class FakeAccountsClient implements AccountsClient {
-  /// Creates it on [connection]. `onSetupFinished` is called by [finishSetup].
-  FakeAccountsClient(this.connection, {this._onSetupFinished});
+  /// Creates it on [connection].
+  FakeAccountsClient(this.connection);
 
   /// Tells it to fail.
   final FakeConnection connection;
 
-  final void Function()? _onSetupFinished;
+  /// The forges that do not say what a token can see.
+  static const _unlisted = {ForgeId.azuredevops, ForgeId.bitbucket};
 
   /// The accounts that have a token, with their forges.
   final Map<String, ForgeId> stored = {'github': ForgeId.github, 'gitlab': ForgeId.gitlab};
@@ -26,8 +27,14 @@ final class FakeAccountsClient implements AccountsClient {
   /// While set, no token can manage runners, for this reason.
   String? scopeProblem;
 
+  /// While set, a token that is stored is not in use, for this reason.
+  String? notInUse;
+
+  /// Every question to a forge, without the token, for tests.
+  final List<ForgeProbeRequest> asked = [];
+
   /// How many times a forge was asked.
-  int probes = 0;
+  int get probes => asked.length;
 
   /// The tools that are installed.
   final Map<RuntimeId, SetupToolState> tools = {
@@ -64,9 +71,10 @@ final class FakeAccountsClient implements AccountsClient {
   }
 
   @override
-  Future<void> setCredential(ForgeId forge, String name, String token) async {
+  Future<String?> setCredential(ForgeId forge, String name, String token) async {
     connection.check();
     stored[name] = forge;
+    return notInUse;
   }
 
   @override
@@ -78,15 +86,19 @@ final class FakeAccountsClient implements AccountsClient {
   @override
   Future<ForgeProbeReply> probeForge(ForgeProbeRequest request) async {
     connection.check();
-    probes++;
+    asked.add(ForgeProbeRequest.fromJson(request.toJson()..remove('token')));
     if (request.token case final token? when refuses(token)) return const ForgeProbeReply(problem: '401 unauthorized');
     final repositories = [
       for (final name in const ['web', 'api', 'infra', 'docs', 'mobile', 'platform']) 'acme/$name',
       for (var i = 1; i <= 18; i++) 'acme/service-$i',
     ];
+    final lists = !_unlisted.contains(request.forge);
+    if (!lists && request.scope == null) {
+      return ForgeProbeReply(problem: 'kinhin can only check a ${request.forge.raw} token together with a scope');
+    }
     return ForgeProbeReply(
-      repositories: repositories,
-      visible: repositories.length,
+      repositories: lists ? repositories : null,
+      visible: lists ? repositories.length : null,
       check: switch (request.scope) {
         final scope? => ForgeProbeCheck(
           ok: scopeProblem == null,
@@ -115,12 +127,6 @@ final class FakeAccountsClient implements AccountsClient {
       ],
       homebrew: hasHomebrew,
     );
-  }
-
-  @override
-  Future<void> finishSetup() async {
-    connection.check();
-    _onSetupFinished?.call();
   }
 
   /// Shows the effect of a finished [job]: the tool or the image is there.

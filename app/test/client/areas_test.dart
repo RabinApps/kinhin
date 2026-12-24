@@ -21,7 +21,8 @@ void main() {
     ];
     expect(areas, hasLength(9));
     expect(client.isolation.sandbox(), throwsA(isA<DaemonTooOld>()));
-    expect(client.accounts.setupStatus(), throwsA(isA<DaemonTooOld>()));
+    expect(client.tasks.list(), throwsA(isA<DaemonTooOld>()));
+    expect(client.jobs.canStart(JobKind.installTool), isFalse);
     expect('${const DaemonTooOld()} ${const ConfigChanged()}', 'DaemonTooOld ConfigChanged');
   });
 

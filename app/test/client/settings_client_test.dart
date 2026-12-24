@@ -13,10 +13,12 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 final class _Channel implements RpcChannel {
   Object? answer;
   RpcMethod? called;
+  Object? payload;
 
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async {
     called = method;
+    this.payload = payload;
     return answer;
   }
 }
@@ -31,11 +33,18 @@ void main() {
     expect(channel.called, RpcMethod.telemetryStatus);
     channel.answer = {'enabled': 'yes'};
     expect(client.telemetry(), throwsA(isA<UnreadableAnswer>()));
+    await client.storeAlertToken('slack', 'secret');
+    expect(
+      [channel.called, channel.payload],
+      [
+        RpcMethod.credentialSet,
+        {'webhook': 'slack', 'token': 'secret'},
+      ],
+    );
     client.cancelDaemonWork();
     expect(await client.canResetSandboxUsers(), isFalse);
     for (final call in [
       () => client.testAlert('a'),
-      () => client.storeAlertToken('a', 'b'),
       () => client.resetPlan(ResetScope.all),
       client.installation,
       client.installCommandLineTool,

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
@@ -43,6 +44,9 @@ final class _SlowClient implements KinhinClient {
 
   @override
   HostClient get host => const NotInDaemon();
+
+  @override
+  AccountsClient get accounts => const NotInDaemon();
 
   @override
   ConfigClient get config => const NotInDaemon();
@@ -296,6 +300,9 @@ final class _SilentClient implements KinhinClient {
   HostClient get host => const NotInDaemon();
 
   @override
+  AccountsClient get accounts => const NotInDaemon();
+
+  @override
   ConfigClient get config => const NotInDaemon();
 
   @override
@@ -318,6 +325,9 @@ final class _SilentClient implements KinhinClient {
 final class _FixedClient implements KinhinClient {
   @override
   HostClient get host => const NotInDaemon();
+
+  @override
+  AccountsClient get accounts => const NotInDaemon();
 
   @override
   ConfigClient get config => const NotInDaemon();

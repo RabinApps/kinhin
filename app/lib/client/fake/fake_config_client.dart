@@ -17,11 +17,19 @@ final class FakeConfigClient implements ConfigClient {
   /// Tells it to fail.
   final FakeConnection connection;
 
+  static const _path = '/Users/me/.kinhin/config.yaml';
+
   Map<String, Object?> _settings = demoConfig();
   int _revision = 1;
 
   /// While set, the file does not load, for this reason.
   String? problem;
+
+  /// Whether the settings can be read although the file has a [problem]. An edit is saved then, and the problem stays.
+  bool isReadable = false;
+
+  /// Whether there is no file yet. The first edit makes it.
+  bool isMissing = false;
 
   /// Whether it is a daemon that gives the text of the file and not the settings, and cannot change it.
   bool textOnly = false;
@@ -58,11 +66,14 @@ final class FakeConfigClient implements ConfigClient {
   @override
   Future<ConfigFile> read() async {
     connection.check();
+    if (isMissing) {
+      return const ConfigFile(path: _path, text: '', revision: 'none', problem: 'there is no config file yet');
+    }
     return ConfigFile(
-      path: '/Users/me/.kinhin/config.yaml',
+      path: _path,
       text: const JsonEncoder.withIndent('  ').convert(_settings),
       revision: '$_revision',
-      config: problem == null && !textOnly ? Config.fromJson(_settings) : null,
+      config: (problem == null || isReadable) && !textOnly ? Config.fromJson(_settings) : null,
       problem: problem,
       masked: masked,
       editable: !textOnly,
@@ -73,7 +84,7 @@ final class FakeConfigClient implements ConfigClient {
   Future<SavedConfig> edit(String revision, List<ConfigEdit> edits) async {
     _checkCall(revision);
     this.edits.addAll(edits);
-    final settings = jsonDecode(jsonEncode(_settings)) as Map<String, Object?>;
+    final settings = jsonDecode(jsonEncode(isMissing ? demoSetupConfig() : _settings)) as Map<String, Object?>;
     applyEdits(settings, edits);
     return _save(settings);
   }
@@ -86,7 +97,7 @@ final class FakeConfigClient implements ConfigClient {
       accounts: const [],
       error: problem,
       labels: const [],
-      path: '/Users/me/.kinhin/config.yaml',
+      path: _path,
       runtimeRoutes: 0,
       valid: problem == null,
     );
@@ -103,7 +114,7 @@ final class FakeConfigClient implements ConfigClient {
   void _checkCall(String revision) {
     connection.check();
     if (textOnly) throw const DaemonTooOld();
-    if (revision != '$_revision') throw const ConfigChanged();
+    if (revision != (isMissing ? 'none' : '$_revision')) throw const ConfigChanged();
   }
 
   String? _problemOf(String text) {
@@ -118,12 +129,13 @@ final class FakeConfigClient implements ConfigClient {
 
   Future<SavedConfig> _save(Map<String, Object?> settings) async {
     if (_problemOf(jsonEncode(settings)) case final problem?) throw DaemonRefused(problem);
-    final isChanged = problem != null || jsonEncode(settings) != jsonEncode(_settings);
+    final isChanged = isMissing || problem != null || jsonEncode(settings) != jsonEncode(_settings);
     if (isChanged) {
       this.settings = settings;
       _refused = reloadProblem;
     }
-    problem = null;
+    isMissing = false;
+    if (!isReadable) problem = null;
     return SavedConfig(await read(), isChanged: isChanged, reloadProblem: isChanged ? reloadProblem : null);
   }
 }
