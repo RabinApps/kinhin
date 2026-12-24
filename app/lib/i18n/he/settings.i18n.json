@@ -1,8 +1,12 @@
 {
   "notSaved": "לא נשמר — {reason}",
   "notApplied": "שינוי התצורה לא הוחל",
+  "unreadableConfig": "יש בעיה ב-config.yaml — {reason}. תקנו אותו תחת סביבות ← עריכת YAML.",
+  "stillSaving": "שינוי אחר עדיין נשמר — נסו שוב בעוד רגע.",
   "language": {
-    "title": "שפה"
+    "title": "שפה",
+    "system": "כמו במערכת",
+    "notKept": "זה בתוקף עד שתצאו מ-kinhin, אבל לא ניתן היה לשמור: {reason}"
   },
   "launch": {
     "title": "הפעלה",
@@ -32,14 +36,18 @@
   "updates": {
     "title": "עדכונים",
     "version": "kinhin {current}",
+    "unversioned": "גרסת פיתוח",
     "lastChecked": "kinhin {current} — נבדק לאחרונה {when}",
     "checking": "kinhin {current} — בודק…",
     "upToDate": "kinhin {current} מעודכן",
     "upToDateSince": "kinhin {current} מעודכן — נבדק לאחרונה {when}",
     "available": "קיים עדכון — kinhin {version} (יש לכם {current}).",
     "failed": "בדיקת העדכונים נכשלה: {reason}",
+    "elsewhere": "העותק הזה לא מתעדכן מעצמו. עדכנו אותו באותה דרך שבה התקנתם אותו.",
     "check": "בדיקת עדכונים…",
-    "install": "התקנת עדכון…"
+    "install": "התקנת עדכון…",
+    "badge": "קיים עדכון",
+    "badgeHint": "קיים עדכון — kinhin {version}"
   },
   "commandLine": {
     "title": "כלי שורת פקודה",
@@ -56,15 +64,19 @@
     "needsMove": "יש להעביר קודם את kinhin לתיקיית היישומים.",
     "install": "התקנת כלי שורת הפקודה",
     "useThisCopy": "להשתמש בעותק הזה",
-    "pathHint": "אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH."
+    "pathHint": "אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.",
+    "failed": "לא ניתן ליצור את הקישור"
   },
   "files": {
     "title": "קבצים",
+    "subtitle": "כל מה שכאן נשמר ב-config.yaml — פתחו אותו להגדרות שאין להן פקד.",
+    "logs": "יומנים",
     "openConfig": "פתיחת קובץ תצורה",
     "openLogs": "פתיחת תיקיית היומנים"
   },
   "telemetry": {
     "title": "טלמטריה",
+    "subtitle": "שליחת מדדים ו-traces לאספן שלכם",
     "send": "שליחת טלמטריה",
     "on": "הטלמטריה פועלת ומייצאת: {signals}.",
     "notRunning": "הטלמטריה מופעלת ב-config.yaml אך אינה פועלת. ייתכן ש-OTEL_SDK_DISABLED מוגדר, או שהמייצאים לא הצליחו להתחיל; ראו ביומנים.",
@@ -72,24 +84,60 @@
     "off": "הטלמטריה כבויה.",
     "unreachable": "לא ניתן לקרוא את מצב הטלמטריה של ה-daemon: {reason}",
     "exportedBy": "מיוצא על ידי ה-daemon.",
+    "prometheusUrl": "כתובת ה-URL של Prometheus",
     "prometheusAddress": "כתובת Prometheus",
     "noProblems": "לא דווחו בעיות ייצוא.",
     "recentProblem": "בעיית ייצוא {when} ({count} עד כה): {message}",
     "lastProblem": "בעיית הייצוא האחרונה {when} ({count} עד כה): {message}",
+    "ago": "לפני {time}",
     "turnedOn": "הטלמטריה הופעלה ב-config.yaml.",
     "turnedOff": "הטלמטריה כובתה ב-config.yaml.",
     "addressSaved": "כתובת Prometheus נשמרה ב-config.yaml.",
     "addressRemoved": "נקודת הקצה של Prometheus הוסרה מ-config.yaml.",
     "hint": "כתובת האספן, האותות ושאר ההגדרות נקבעים ב-config.yaml. את פרטי ההתחברות לאספן יש לשים במשתנה הסביבה OTEL_EXPORTER_OTLP_HEADERS, לעולם לא בקובץ."
   },
+  "alerts": {
+    "title": "התראות",
+    "subtitle": "Webhooks לכשלים ולאירועי תיקון עצמי",
+    "send": "שליחת התראות",
+    "allEvents": "כל האירועים",
+    "test": "בדיקה",
+    "none": "אין עדיין webhooks. הוסיפו אחד כדי להתחיל לקבל התראות.",
+    "add": "הוספת webhook…",
+    "turnedOn": "ההתראות הופעלו ב-config.yaml.",
+    "turnedOff": "ההתראות כובו ב-config.yaml.",
+    "removed": "ה-webhook {name} הוסר.",
+    "saved": "ה-webhook {name} נשמר.",
+    "tested": "התראת בדיקה נשלחה אל {name}.",
+    "testFailed": "הבדיקה אל {name} נכשלה — {reason}",
+    "hintMac": "כתובות ה-webhooks נשמרות ב-config.yaml ומוצגות כאן ללא הנתיב שלהן. הטוקנים נשמרים ב-Keychain, לעולם לא בקובץ.",
+    "hint": "כתובות ה-webhooks נשמרות ב-config.yaml ומוצגות כאן ללא הנתיב שלהן. הטוקנים נשמרים במאגר פרטי ההתחברות של המערכת, לעולם לא בקובץ."
+  },
   "webhook": {
+    "addTitle": "הוספת webhook",
+    "editTitle": "עריכת webhook",
     "name": "שם",
-    "defaultSeverity": "ברירת מחדל"
+    "format": "תבנית",
+    "url": "URL",
+    "urlHint": "https://hooks.example.com/…",
+    "urlKept": "השאירו ריק כדי לשמור על ה-URL השמור",
+    "token": "טוקן",
+    "tokenHintMac": "טוקן bearer אופציונלי, נשמר ב-Keychain",
+    "tokenHint": "טוקן bearer אופציונלי, נשמר מחוץ ל-config.yaml",
+    "minSeverity": "חומרה מינימלית",
+    "defaultSeverity": "ברירת מחדל",
+    "events": "אירועים",
+    "allEvents": "כל סוגי האירועים",
+    "noEvents": "בחרו לפחות סוג אירוע אחד, או את כולם.",
+    "tokenNotStored": "ה-webhook נשמר, אבל לא ניתן היה לשמור את הטוקן — {reason}"
   },
   "daemon": {
     "title": "מצב daemon",
     "subtitleMac": "הצי רץ ב-LaunchAgent ברקע שממשיך לפעול אחרי היציאה מ-kinhin.",
+    "subtitle": "הצי רץ בשירות ברקע שממשיך לפעול אחרי היציאה מ-kinhin.",
     "installed": "מותקן",
+    "yes": "כן",
+    "no": "לא",
     "running": "פועל",
     "serving": "משרת את הצי",
     "notServing": "לא משרת",
@@ -99,6 +147,9 @@
     "restarting": "מפעיל מחדש את הדמון…",
     "installing": "מתקין את ה-daemon…",
     "uninstalling": "מסיר את ה-daemon…",
+    "restartFailed": "לא ניתן להפעיל מחדש את ה-daemon",
+    "installFailed": "לא ניתן להתקין את ה-daemon",
+    "uninstallFailed": "לא ניתן להסיר את התקנת ה-daemon",
     "uninstallHint": "הסרת ההתקנה עוצרת את הצי. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
     "confirmTitle": "להסיר את ה-daemon?",
     "confirmMessage": "הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
@@ -109,39 +160,74 @@
     "useThisCopy": "להשתמש בעותק של היישום"
   },
   "sandbox": {
+    "title": "ארגז חול",
     "users": "משתמשי ארגז החול",
     "ready": "מותקן",
     "notInstalled": "לא מותקן",
     "needsAttention": "דורש טיפול",
+    "notChecked": "לא נבדק",
+    "unknown": "הגרסה הזו לא יכולה לבדוק את משתמשי ארגז החול, ולכן ייתכן שהם עדיין ב-Mac הזה.",
     "missing": "משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות.",
     "broken": "משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו.",
     "installWith": "התקן את משתמשי ארגז החול והכלים שלהם בטרמינל (פקודה אחת):",
     "repairWith": "תקן אותם בטרמינל (פקודה אחת):",
-    "copyCommand": "העתקת הפקודה"
+    "copyCommand": "העתקת הפקודה",
+    "uninstall": "הסרת ארגז החול",
+    "uninstallHint": "מסיר את משתמשי ארגז החול של kinhin‏ (_kinhinsb*) ואת ספריות הבית שלהם. מבקש את סיסמת מנהל המערכת שלכם.",
+    "uninstallFailed": "לא ניתן להסיר את ארגז החול",
+    "confirmTitle": "להסיר את משתמשי ארגז החול?",
+    "confirmMessage": "פעולה זו מסירה את משתמשי ארגז החול של kinhin‏ (_kinhinsb*), את ספריות הבית שלהם ואת כלל ה-sudoers שלהם. משימות strict בארגז חול זקוקות להם, ולא יפעלו עד שמריצים שוב את `kinhin sandbox setup`. אי אפשר לבטל פעולה זו.",
+    "confirm": "להסיר אותם"
   },
   "reset": {
     "title": "איפוס",
     "action": "איפוס kinhin…",
+    "detail": "מחיקת פרטי ההתחברות, ה-daemon או הכול. שלושה אישורים.",
     "preparing": "מכין את האיפוס…",
+    "failed": "לא ניתן לאפס את kinhin",
     "scopeTitle": "איפוס kinhin",
     "scopeMessage": "בחרו מה למחוק. במסך הבא יופיע בדיוק מה יימחק — אי אפשר לבטל פעולה זו.",
     "next": "המשך",
     "planTitle": "לאפס את kinhin — {scope}?",
+    "planMessage": "כל זה יימחק. אי אפשר לבטל פעולה זו.",
     "wordTitle": "הקלידו reset לאישור",
     "wordMessage": "kinhin ימחק לצמיתות את כל מה שמופיע למעלה. אין ביטול ושום דבר לא נשמר.",
     "wordHint": "הקלידו {word}",
     "erase": "מחיקה",
+    "sandboxToo": {
+      "title": "להסיר גם את משתמשי ארגז החול?",
+      "message": "ההיקף ״הכול״ מסיר גם את משתמשי ארגז החול של kinhin‏ (_kinhinsb*) ואת ספריות הבית שלהם. אי אפשר לבטל פעולה זו.",
+      "confirm": "להסיר אותם"
+    },
     "scopes": {
-      "sandbox": "משתמשי ארגז החול"
+      "config": "תצורה ופרטי התחברות",
+      "daemon": "Daemon",
+      "sandbox": "משתמשי ארגז החול",
+      "all": "הכול"
+    },
+    "summaries": {
+      "config": "מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. ה-VM, האימג'ים, מטמון ה-toolchains וה-daemon נשמרים.",
+      "daemon": "עצירת הצי והסרת ה-daemon שברקע. כל השאר נשמר; `kinhin daemon install` מתקין אותו מחדש.",
+      "sandbox": "הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת /private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.",
+      "allMac": "איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon, כל ה-VM והאימג'ים, מטמון ה-toolchains ומשתמשי ארגז החול של kinhin.",
+      "all": "איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon ומטמון ה-toolchains."
     }
   },
   "feedback": {
-    "title": "משוב"
+    "title": "משוב",
+    "report": "דיווח על בעיה",
+    "hint": "פותח GitHub issue בדפדפן שלכם.",
+    "withSupport": "משוב ותמיכה"
   },
   "support": {
     "title": "תמיכה ב-kinhin",
+    "subtitle": "kinhin חינמי ונבנה על ידי מפתח אחד.",
     "open": "תמיכה ב-kinhin…",
+    "hint": "פותח את אותו חלון כמו הכוכב שבסרגל הצד.",
     "message": "kinhin חינמי ונבנה על ידי מפתח אחד. תרומות ונותני חסות מחזיקים אותו בחיים.",
+    "gitHub": "חסות חודשית או חד-פעמית, עם דרגות",
+    "payPal": "תרומה חד-פעמית",
+    "coffee": "חד-פעמי או ‎$1 לחודש",
     "wantLogo": "רוצים את הלוגו שלכם כאן?",
     "becomeSponsor": "להיות נותן חסות"
   }

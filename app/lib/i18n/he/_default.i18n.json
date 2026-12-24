@@ -6,12 +6,16 @@
     "accounts": "חשבונות",
     "toolchains": "Toolchains",
     "isolation": "בידוד",
+    "diagnostics": "אבחון",
     "settings": "הגדרות"
   },
   "shell": {
+    "openNavigation": "פתיחת הניווט",
     "showSidebar": "הצגת סרגל הצד",
     "hideSidebar": "הסתרת סרגל הצד",
     "sidebarNeedsRoom": "הרחיבו את החלון כדי להציג את סרגל הצד",
+    "updateDaemon": "הדף הזה דורש daemon חדש יותר. עדכנו את ה-daemon כדי להשתמש בו.",
+    "connecting": "מתחבר…",
     "notResponding": "הצי לא מגיב — {reason}"
   },
   "common": {
@@ -26,7 +30,9 @@
     "copied": "הועתק",
     "copyNamed": "העתקת {name}",
     "deleteNamed": "מחיקת {name}",
+    "about": "{action}: {name}",
     "working": "בעבודה",
+    "openFailed": "לא ניתן לפתוח",
     "add": "הוספה",
     "remove": "הסרה",
     "edit": "עריכה",
@@ -34,25 +40,59 @@
     "refresh": "רענון",
     "apply": "החלה",
     "revert": "שחזור",
+    "less": "{name}: פחות",
+    "more": "{name}: יותר",
     "showValue": "הצגת הערך",
     "hideValue": "הסתרת הערך"
   },
+  "time": {
+    "seconds": "{n} שנ׳",
+    "minutes": "{n} דק׳",
+    "hours": "{h} שע׳ {m} דק׳",
+    "days": "{d} ימ׳ {h} שע׳"
+  },
   "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (קונטיינר Apple)",
     "docker": "Docker",
     "host": "Host"
   },
   "phases": {
+    "cloning": "משוכפל",
+    "booting": "מאותחל",
+    "registering": "נרשם",
+    "warm": "חם",
+    "ready": "מוכן",
+    "busy": "תפוס",
+    "deleting": "נמחק",
     "failed": "נכשל"
   },
+  "failures": {
+    "notRunning": "ה-daemon לא פועל",
+    "pathTooLong": "הנתיב של ה-socket שלו ארוך מדי: {path}",
+    "timedOut": "אין תשובה תוך {seconds} שנ׳",
+    "refused": "{message}",
+    "unreadable": "לא ניתן היה לקרוא את התשובה שלו ({detail})",
+    "tooOld": "ה-daemon ישן יותר מהאפליקציה הזו — עדכנו אותו",
+    "configChanged": "config.yaml השתנה בינתיים. הוא נקרא מחדש; בדקו אותו ונסו שוב",
+    "cliMissing": "בגרסה זו של kinhin אין כלי שורת פקודה",
+    "cliTooOld": "כלי שורת הפקודה באפליקציה הזו עדיין לא יכול לעשות זאת",
+    "stopped": "הפעולה בוטלה"
+  },
   "daemonStart": {
+    "start": "הפעלת daemon",
     "stillStarting": "ה-daemon ברקע עדיין מתחיל. פתחו את kinhin שוב בעוד דקה.",
     "failed": "kinhin לא הצליח להפעיל את ה-daemon ברקע: {reason}",
     "noAnswer": "הוא לא מגיב",
     "needsMove": "kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש."
   },
   "jobs": {
+    "running": "בעבודה…",
     "succeeded": "בוצע.",
+    "failed": "הפעולה נכשלה: {reason}",
     "byHand": "\nאפשר גם להריץ זאת בטרמינל: {command}",
-    "cancelled": "בוטל."
+    "cancelled": "בוטל.",
+    "lost": "אין עדכון כרגע: {reason}",
+    "cancelFailed": "לא ניתן לעצור"
   }
 }

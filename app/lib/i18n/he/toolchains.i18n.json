@@ -1,5 +1,11 @@
 {
+  "subtitle": "מה מותקן בכל אימג' runner.",
+  "configProblem": "יש בעיה ב-config.yaml — {reason}. תקנו אותו תחת סביבות ← עריכת YAML.",
   "guide": {
+    "title": "איך toolchains עובדים",
+    "subtitle": "שום דבר לא נבחר באפליקציה הזו — מאגרי הקוד מתארים מה הם צריכים.",
+    "collapse": "כיווץ",
+    "expand": "הרחבה",
     "intro": "כל מאגר צריך toolchains משלו, ושום דבר לא נבחר באפליקציה הזו. הגדירו אותם ב-.kinhin/config.yml של המאגר (או ב-.kinhin.yml הישן; מופעל על ידי ערך projects: עם repo_file: true ב-config.yaml), או רשמו אותם ישירות תחת projects[].toolchains ב-config.yaml.",
     "neither": "מאגרים ללא אף אחד מהם מקבלים את אימג' הבסיס הפשוט, בלי toolchains אפויים. המשימות שלהם עדיין יכולות להריץ `kinhin-toolchain install` בכל משימה.",
     "docs": "קראו את התיעוד: toolchains לכל פרויקט",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "ב-config.yaml: כיבוד קובץ המאגר",
-      "note": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה."
+      "note": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה.",
+      "noteMachine": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן במחשב הזה."
     },
     "direct": {
       "title": "ב-config.yaml: toolchains שהוגדרו ישירות",
@@ -18,7 +25,19 @@
   },
   "repos": {
     "title": "מאגרים",
+    "derived": {
+      "one": "מאגר קוד {n} משתמש באימג'ים נגזרים",
+      "two": "{n} מאגרי קוד משתמשים באימג'ים נגזרים",
+      "many": "{n} מאגרי קוד משתמשים באימג'ים נגזרים",
+      "other": "{n} מאגרי קוד משתמשים באימג'ים נגזרים"
+    },
+    "unreadable": "לא ניתן היה לקרוא את config.yaml; ראו את ההודעה למעלה.",
+    "others": "מאגרי קוד אחרים",
+    "tools": "כלים {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
     "baseImage": "אימג' בסיס: {name}",
+    "derivedImage": "אימג' נגזר: {name}",
     "source": {
       "repoFile": ".kinhin/config.yml מכובד",
       "project": "toolchains של פרויקטים",
@@ -34,16 +53,84 @@
     }
   },
   "images": {
+    "size": "{n} GB",
     "lastUsed": "שימוש אחרון {when}",
+    "justNow": "ממש עכשיו",
+    "minutesAgo": {
+      "one": "לפני דקה {n}",
+      "two": "לפני {n} דקות",
+      "many": "לפני {n} דקות",
+      "other": "לפני {n} דקות"
+    },
+    "hoursAgo": {
+      "one": "לפני שעה {n}",
+      "two": "לפני {n} שעות",
+      "many": "לפני {n} שעות",
+      "other": "לפני {n} שעות"
+    },
+    "daysAgo": {
+      "one": "לפני יום {n}",
+      "two": "לפני {n} ימים",
+      "many": "לפני {n} ימים",
+      "other": "לפני {n} ימים"
+    },
     "repoFileTitle": "אימג'ים מקבצי .kinhin/config.yml",
     "repoFileSubtitle": "אימג'ים נגזרים שאף רשימת toolchains קבועה לא מסבירה. הגרסאות שלהם הגיעו מקבצי המאגר בזמן המשימה."
   },
   "inspect": {
-    "image": "אימג'"
+    "title": "סריקת מאגרי קוד",
+    "subtitle": "מה כל מאגר קוד צריך, והאם התצורה שלו כבר מצהירה על כך.",
+    "start": "סריקת מאגרי קוד",
+    "again": "סריקה חוזרת",
+    "failed": "לא ניתן לסרוק את מאגרי הקוד",
+    "never": "עדיין לא נסרקו.",
+    "running": "קורא את מאגרי הקוד ש-config.yaml בוחר…",
+    "filter": "סינון מאגרי קוד",
+    "noneSelected": "config.yaml לא בוחר אף מאגר קוד.",
+    "noneMatch": "אין מאגר קוד שתואם לסינון.",
+    "repos": {
+      "one": "מאגר קוד {n}",
+      "two": "{n} מאגרי קוד",
+      "many": "{n} מאגרי קוד",
+      "other": "{n} מאגרי קוד"
+    },
+    "owners": {
+      "one": "בעלים {n}",
+      "two": "{n} בעלים",
+      "many": "{n} בעלים",
+      "other": "{n} בעלים"
+    },
+    "withRepoFile": "{n} עם .kinhin/config.yml",
+    "withRecommendations": "{n} עם המלצות",
+    "coveredCount": "{n} מכוסים",
+    "missingCount": "{n} חסרים",
+    "notInspectedCount": "{n} לא נסרקו",
+    "covered": "מכוסה",
+    "missing": "חסר",
+    "noRecommendations": "אין המלצות",
+    "notInspected": "לא נסרק",
+    "nothingFound": "לא נמצאו קובצי toolchain · אימג' בסיס בלבד",
+    "allDeclared": "מומלץ: {names} · הכול מוצהר",
+    "someMissing": "מומלץ: {names} · חסר {missing}",
+    "dependencies": "תלויות",
+    "dependenciesNote": "מה הקבצים של מאגר הקוד צריכים, עם הקובץ שממנו הגיע כל פריט.",
+    "noDependencies": "לא נמצאו קובצי תלויות במאגר הקוד הזה.",
+    "recommended": "מומלץ",
+    "recommendedNote": "ה-toolchains ש-kinhin היה מצהיר עליהם עבור מאגר הקוד הזה.",
+    "nothingToRecommend": "אין מה להמליץ: הקבצים של מאגר הקוד לא מציינים toolchain ש-kinhin יכול להתקין.",
+    "declared": "מוצהר",
+    "declaredInRepo": "ה-toolchains ש-.kinhin/config.yml של מאגר הקוד נותן לו.",
+    "declaredInConfig": "ה-toolchains ש-config.yaml נותן למאגר הקוד הזה.",
+    "noneDeclared": "לא הוצהר דבר.",
+    "addMissing": "חסר: {names}. הוסיפו אותם לערך projects: של מאגר הקוד הזה.",
+    "image": "אימג'",
+    "imageNote": "האימג' הנגזר שהמשימות של מאגר הקוד הזה משתמשות בו.",
+    "noImage": "אין עדיין אימג' נגזר. המשימה הראשונה של מאגר הקוד הזה בונה אחד."
   },
   "base": {
     "title": "אימג'י בסיס",
     "subtitle": "האימג' שממנו כל משימה מתחילה. אימג'ים לכל מאגר עם toolchains משוכפלים ממנו.",
+    "none": "עדיין לא הוגדרה סביבה. הגדירו אחת תחת סביבות.",
     "defaultImage": "ברירת מחדל",
     "macos": "אימג' macOS‏ (tart)",
     "appleContainer": "אימג' Linux‏ (Apple container)",
@@ -52,11 +139,20 @@
     "confirmTitle": "לבנות מחדש את {image}?",
     "confirmMessage": "פעולה זו מחליפה את אימג' הבסיס באימג' חדש שיש בו רק סוכני runner. זה יכול לקחת 10–30 דקות ומוריד הרבה. אימג'ים לכל מאגר עם toolchains נאפים בנפרד, כשמשימה צריכה אותם.",
     "confirm": "בניית האימג' מחדש",
+    "failed": "לא ניתן להתחיל את הבנייה מחדש",
     "running": "בונה מחדש את {image}… זה יכול לקחת זמן.",
     "succeeded": "{image} נבנה מחדש ✓",
     "cancelled": "בוטל — האימג' הקודם לא שונה"
   },
   "catalog": {
+    "title": "קטלוג",
+    "subtitle": "מה אפשר לבקש. העתיקו שורה אל .kinhin/config.yml של מאגר קוד.",
+    "group": "קבוצה",
+    "languages": "שפות",
+    "javascript": "JavaScript",
+    "build": "כלי בנייה",
+    "cloud": "ענן",
+    "stacks": "Stacks",
     "examples": "דוגמאות",
     "stacksNote": "מתכונים מצורפים: כמה כלים שמותקנים יחד.",
     "examplesNote": "העתיקו אל .kinhin/config.yml במאגר (או אל config.yaml).",

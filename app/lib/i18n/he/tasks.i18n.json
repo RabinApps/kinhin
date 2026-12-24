@@ -1,10 +1,12 @@
 {
   "subtitle": "משימות Cron ומשימות חד-פעמיות, כל אחת רצה בנפרד.",
   "newTask": "משימה חדשה…",
+  "runCommand": "הרצת פקודה…",
   "stopped": "ה-daemon של kinhin אינו פועל, ולכן אף משימה מתוזמנת לא תתחיל. כשהדמון חוזר, ריצות שהוחמצו פועלות לפי הגדרת החמצה של כל משימה.",
   "openDaemonSettings": "פתיחת הגדרות הדמון",
   "readOnly": "המשימות לקריאה בלבד עד שהדמון חוזר.",
   "openConfig": "פתיחת config.yaml",
+  "needsNewer": "משימות רצות על ה-daemon הזה, אבל כדי להוסיף, לשנות ולבדוק אותן באפליקציה נדרש daemon חדש יותר. עד אז, כתבו משימות ב-config.yaml.",
   "empty": {
     "title": "אין עדיין משימות",
     "text": "תזמנו סקריפט או פקודה. כל הרצה מקבלת VM חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים."
@@ -13,8 +15,77 @@
   "missedRun": "{name} החמיצה ריצה מתוזמנת בזמן ש-kinhin לא היה פועל.",
   "seeRun": "הצגת ריצה",
   "gallery": {
+    "button": "גלריה…",
+    "back": "‹ משימות",
+    "title": "גלריית המשימות",
+    "subtitle": "משימות מוכנות. התאימו אחת, ואז הוסיפו אותה להגדרה שלכם. אפשר להוסיף את אותה משימה שוב בשם חדש.",
+    "customize": "התאמה אישית…",
+    "from": "מהגלריה · {name}",
+    "dependencyAudit": {
+      "name": "ביקורת תלויות לילית",
+      "purpose": "משכפלת את מאגר הקוד, מריצה npm audit ושומרת את audit.json כארטיפקט. ההרצה נכשלת כשנמצאת התראת אבטחה ברמה שנבחרה או מעליה, וזה יוצר התראה."
+    },
+    "staleBranches": {
+      "name": "ענפים נטושים",
+      "purpose": "מפרטת את הענפים של מאגר קוד ללא commit במספר הימים הנתון, בקובץ stale-branches.txt. רק מדווחת, ולא מוחקת דבר."
+    },
+    "outdatedDependencies": {
+      "name": "תלויות מיושנות",
+      "purpose": "מתקינה את תלויות ה-npm של מאגר קוד ושומרת את מה שמיושן ב-outdated.json. לעולם לא נכשלת בגלל חבילות מיושנות, רק כשהבדיקה עצמה נכשלת."
+    },
+    "endpointUptime": {
+      "name": "זמינות נקודת קצה",
+      "purpose": "שולחת בקשה לכתובת URL כל 15 דקות ונכשלת, מה שיוצר התראה, כשהסטטוס אינו הצפוי או כשהבקשה חורגת ממגבלת הזמן."
+    },
+    "certificateExpiry": {
+      "name": "תפוגת תעודה",
+      "purpose": "מזהירה לפני שתעודת ה-TLS של מארח פגה."
+    },
+    "apiReport": {
+      "name": "דוח API",
+      "purpose": "מביאה דוח מ-API עם טוקן שנשמר ב-Keychain.",
+      "purposeOther": "מביאה דוח מ-API עם טוקן שה-daemon שומר."
+    },
+    "repositoryMirror": {
+      "name": "שיקוף מאגר קוד",
+      "purpose": "שומרת git bundle שבועי של מאגר קוד, שמועתק החוצה כארטיפקט."
+    },
+    "aiReview": {
+      "name": "סקירת AI",
+      "purpose": "בונה את התוכנית ai-review ממאגר קוד, מבקשת ממודל Ollama מקומי הכרעה על ה-commit האחרון של מאגר קוד אחר (decision.json), וכותבת סקירה מילולית (review.md). להרצה ידנית."
+    },
     "fields": {
-      "host": "Host"
+      "repository": "מאגר קוד (HTTPS)",
+      "level": "להיכשל החל מרמה",
+      "staleDays": "נטוש אחרי (ימים)",
+      "url": "URL (HTTPS)",
+      "status": "סטטוס צפוי",
+      "host": "Host",
+      "warnDays": "להזהיר בתוך (ימים)",
+      "reportUrl": "URL של הדוח (HTTPS)",
+      "tokenItem": "פריט Keychain לטוקן",
+      "tokenItemOther": "שם הסוד של הטוקן",
+      "program": "מאגר הקוד של התוכנית (HTTPS)",
+      "programRef": "ענף או תג של התוכנית",
+      "ollama": "כתובת Ollama ‏(loopback)",
+      "decisionModel": "מודל להכרעה",
+      "reviewModel": "מודל לסקירה"
+    },
+    "levels": {
+      "moderate": "בינונית",
+      "high": "גבוהה",
+      "critical": "קריטית"
+    },
+    "problems": {
+      "repository": "הזינו URL של מאגר קוד שמתחיל ב-https://, לדוגמה https://github.com/acme/web.git.",
+      "url": "הזינו URL שמתחיל ב-https:// ללא רווחים או תחביר shell.",
+      "days": "הזינו מספר שלם של ימים, 1 עד {max}.",
+      "status": "הזינו קוד סטטוס HTTP, לדוגמה 200.",
+      "host": "הזינו שם מארח, לדוגמה example.com.",
+      "item": "השתמשו רק באותיות, ספרות, . _ + : ו-‎-.",
+      "ref": "הזינו שם ללא רווחים שאינו מתחיל במקף.",
+      "ollama": "הזינו 127.0.0.1 או localhost עם פורט, כמו 127.0.0.1:11434.",
+      "model": "השתמשו רק באותיות, ספרות, . _ + : ו-‎-."
     }
   },
   "tiles": {
@@ -43,16 +114,27 @@
     "task": "משימה",
     "isolation": "בידוד",
     "nextRun": "הריצה הבאה",
+    "lastRun": "הרצה אחרונה",
     "on": "מופעל",
+    "disabled": "מושבתת",
+    "line": "{place} · הבאה {next} · אחרונה {last}",
     "schedule": "תזמון {name}",
     "unisolated": "{name} אינה מבודדת: היא רצה כהמשתמש שלך ללא ארגז חול.",
-    "cannotRunMac": "לא ניתן להריץ את {name}: ב-Mac,‏ isolation strict אינו מאפשר Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed, או את isolation ל-shared, בקובץ config.yaml."
+    "cannotRunMac": "לא ניתן להריץ את {name}: ב-Mac,‏ isolation strict אינו מאפשר Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed, או את isolation ל-shared, בקובץ config.yaml.",
+    "cannotRun": "{name} לא יכולה לרוץ במחשב הזה עם הבידוד והסביבה שלה. שנו אותם ב-config.yaml."
   },
+  "select": "בחרו משימה",
   "back": "‹ כל המשימות",
   "runNow": "הרצה עכשיו",
   "runNamed": "הרצת {name} עכשיו",
   "edit": "עריכה…",
+  "cancelRun": "ביטול ההרצה",
   "nextRunAt": "{schedule} · הריצה הבאה {time}",
+  "running": {
+    "since": "רצה · התחילה {time}",
+    "retries": "נוצלו {used} מתוך {all} ניסיונות חוזרים",
+    "note": "הפלט מציג את 500 השורות האחרונות. היומן המלא נשמר בסיום ההרצה."
+  },
   "places": {
     "vm": "VM",
     "docker": "Docker",
@@ -93,7 +175,46 @@
   },
   "schedule": {
     "byHand": "הרצה ידנית",
-    "every": "כל {time}"
+    "every": "כל {time}",
+    "inZone": "{schedule} · {zone}",
+    "hourly": "כל שעה",
+    "daily": "כל יום בשעה {time}",
+    "weekdays": "בימים שני עד שישי בשעה {time}",
+    "monthly": "בראשון לחודש בשעה {time}",
+    "days": {
+      "sunday": "בימי ראשון בשעה {time}",
+      "monday": "בימי שני בשעה {time}",
+      "tuesday": "בימי שלישי בשעה {time}",
+      "wednesday": "בימי רביעי בשעה {time}",
+      "thursday": "בימי חמישי בשעה {time}",
+      "friday": "בימי שישי בשעה {time}",
+      "saturday": "בימי שבת בשעה {time}"
+    }
+  },
+  "time": {
+    "now": "עכשיו",
+    "inMinutes": "בעוד {n} דק׳",
+    "inHours": "בעוד {n} שע׳",
+    "inDays": {
+      "one": "בעוד יום {n}",
+      "two": "בעוד {n} ימים",
+      "many": "בעוד {n} ימים",
+      "other": "בעוד {n} ימים"
+    },
+    "today": "היום {time}",
+    "yesterday": "אתמול {time}",
+    "dayAt": "{day} {time}",
+    "seconds": "{s} שנ׳",
+    "minutes": "{m} דק׳",
+    "minutesSeconds": "{m} דק׳ {s} שנ׳",
+    "hours": "{h} שע׳",
+    "hoursMinutes": "{h} שע׳ {m} דק׳"
+  },
+  "bytes": {
+    "b": "{n} B",
+    "kb": "{n} KB",
+    "mb": "{n} MB",
+    "gb": "{n} GB"
   },
   "overlap": {
     "skip": "דילוג על הריצה החדשה",
@@ -111,7 +232,10 @@
     "running": "בודק על ה-runner…",
     "checked": "נבדק {time}",
     "never": "טרם נבדק. בדיקה מפעילה פעם אחת את ה-VM, הקונטיינר או ארגז החול של המשימה ומריצה את הפקודה כפי שנכתבה.",
+    "needsNewer": "בדיקת משימה דורשת daemon חדש יותר.",
+    "failed": "הבדיקה לא עבדה: {reason}",
     "found": "נמצא",
+    "foundVersion": "נמצא · {version}",
     "missing": "חסר",
     "unknown": "לא ידוע",
     "summary": {
@@ -136,16 +260,26 @@
       "cancelled": "ההרצה בוטלה",
       "skipped": "ההרצה דולגה",
       "running": "ההרצה עדיין נמשכת",
-      "missed": "ההרצה הוחמצה"
+      "missed": "ההרצה הוחמצה",
+      "both": "{tools} · {run}"
     }
   },
   "history": {
     "title": "היסטוריית ריצות",
     "subtitle": "50 הריצות האחרונות, עם היומנים והארטיפקטים שלהן.",
-    "none": "אין עדיין ריצות."
+    "none": "אין עדיין ריצות.",
+    "started": "התחלה",
+    "trigger": "גורם מפעיל",
+    "duration": "משך",
+    "exit": "יציאה",
+    "result": "תוצאה",
+    "line": "{trigger} · {duration} · {exit}",
+    "exitCode": "קוד יציאה {code}",
+    "timeout": "פסק זמן"
   },
   "log": {
     "title": "יומן",
+    "live": "חי",
     "finished": "הסתיים",
     "none": "אין פלט.",
     "newest": "הפלט מציג את 500 השורות החדשות ביותר."
@@ -156,6 +290,7 @@
   },
   "settings": {
     "title": "הגדרות",
+    "subtitle": "השינויים חלים מההרצה הבאה.",
     "schedule": "תזמון",
     "command": "פקודה",
     "isolation": "בידוד",
@@ -166,8 +301,12 @@
     "noNetwork": "אין רשת",
     "artifacts": "שמירת ארטיפקטים",
     "environment": "סביבה",
+    "secret": "סוד {name}",
+    "alsoEnv": "גם כמשתנה סביבה",
     "stored": "שמור",
-    "missing": "חסר"
+    "missing": "חסר",
+    "secretState": "{env} · {state}",
+    "masked": "משהו כאן נראה כמו פרטי התחברות, ולכן ה-daemon מסתיר אותו."
   },
   "isolationDetail": {
     "vm": "VM חדש של Tart לכל הרצה, שנמחק לאחריה",
@@ -176,23 +315,38 @@
     "sandboxUser": "פרופיל: {profile} · רצה בשם משתמש נפרד של ארגז החול",
     "sandboxYou": "פרופיל: {profile} · רצה בשמך, ולכן יכולה לקרוא את התהליכים האחרים שלך"
   },
+  "failures": {
+    "run": "לא ניתן להריץ את {name}",
+    "cancel": "לא ניתן לבטל את ההרצה",
+    "enabled": "לא ניתן לשנות את {name}",
+    "command": "לא ניתן להריץ את הפקודה"
+  },
   "form": {
     "newTitle": "משימה חדשה",
+    "editTitle": "עריכת {name}",
     "add": "הוספת משימה",
     "source": {
       "title": "מהמקור",
       "choose": "בחירת קובץ או תיקייה…",
+      "file": "בחירת קובץ…",
+      "folder": "בחירת תיקייה…",
+      "needsNewer": "קריאת קובץ או תיקייה דורשת daemon חדש יותר. מלאו את המשימה בעצמכם.",
       "help": "kinhin קורא את מניפסטי התיקייה, או את שורת ה-shebang והפקודות של הסקריפט, וממלא את המשימה. VM של runner אינו רואה תיקייה של ה-Mac הזה, ולכן סקריפט מועתק אל המשימה.",
+      "helpOther": "kinhin קורא את מניפסטי התיקייה, או את שורת ה-shebang והפקודות של הסקריפט, וממלא את המשימה. runner אינו רואה תיקייה של המחשב הזה, ולכן סקריפט מועתק אל המשימה.",
       "reading": "קורא את המקור…",
       "language": "שפה",
       "detected": "זוהה",
       "called": "הסקריפט קורא ל-{command}",
+      "origin": "{spec} · {source}",
       "noTools": "לא זוהה כלי; הפקודה שלמטה היא נקודת פתיחה."
     },
     "task": "משימה",
+    "masked": "מה שנראה כמו פרטי התחברות מוסתר כאן בתור [REDACTED]. מה שתשאירו כפי שהוא ישמור על ערכו.",
+    "cannotRunHere": "אפשר לשמור אותה, אבל לא להריץ אותה במחשב הזה: {reason}",
     "name": "שם",
     "command": "פקודה או סקריפט",
     "schedule": "תזמון",
+    "everyInterval": "כל…",
     "cronExpression": "ביטוי Cron",
     "byHand": "ידנית",
     "timeZone": "אזור זמן",
@@ -203,11 +357,13 @@
     "overlapQueue": "תור",
     "overlapAllow": "לאפשר חפיפה",
     "missedMac": "אם ה-Mac היה במצב שינה באותו זמן",
+    "missed": "אם המחשב הזה היה במצב שינה באותו זמן",
     "timeout": "פסק זמן (דק׳)",
     "retries": "ניסיונות חוזרים",
     "isolation": "בידוד",
     "modeNone": "ללא",
     "noneWarning": "„ללא” רץ כמשתמש שלך עם גישה מלאה. בחרו VM או ארגז חול, אלא אם המשימה צריכה את צרור המפתחות או הקבצים שלכם.",
+    "noneWarningOther": "״ללא״ רץ כמשתמש שלכם עם גישה מלאה. בחרו בידוד אחר, אלא אם המשימה צריכה את הקבצים שלכם.",
     "consent": "אני מבין שמשימה זו אינה מבודדת",
     "runtime": "סביבת הרצה",
     "tart": "VM של Tart",
@@ -224,23 +380,39 @@
     "inspectHelp": "ארגז החול מפענח HTTPS אל המארחים האלה ודוחה בקשה שמיועדת לאתר אחר. תוכניות שמקבעות אישורים מפסיקות לעבוד.",
     "inspectNeedsHost": "בדיקת HTTPS צריכה מארח רשת.",
     "sandboxUserHelp": "רצה בשם משתמש נפרד של ארגז החול, לא בשמך, ולכן אינה יכולה לקרוא את התהליכים שלך. אין iOS Simulator ואין חתימה עם צרור המפתחות של ההתחברות, ואין רשת אלא אם config.yaml מפרט מארחים. כדי להריץ אותה בשמך, הגדר `isolation: shared` ב-config.yaml.",
+    "sandboxYouHelp": "רצה בארגז החול בשמכם, ולכן יכולה לקרוא את התהליכים האחרים שלכם. אין לה רשת אלא אם מפרטים כאן מארחים.",
     "environment": "סביבה",
     "environmentHelp": "משתנים רגילים. הערכים נשמרים כטקסט ב-config.yaml.",
     "value": "ערך",
     "addVariable": "הוספת משתנה",
     "removeVariable": "הסרת משתנה",
     "secrets": "סודות",
+    "secretsHelp": "הערכים נשמרים ב-Keychain, לעולם לא בקובץ.",
+    "secretsHelpOther": "ה-daemon שומר את הערכים בקובץ סודות משלו, לעולם לא ב-config.yaml.",
     "item": "פריט Keychain",
+    "itemOther": "שם הסוד",
+    "pasteValue": "הדבקת ערך",
     "addSecret": "הוספת סוד",
     "removeSecret": "הסרת סוד",
+    "secretEnv": "להגדיר גם כמשתנה סביבה",
     "secretEnvDocker": "משימת Docker מקבלת את הסודות שלה כקבצים בלבד. כדי להשתמש ב-Env, בחרו VM או ארגז חול.",
+    "secretEnvNone": "Env דורש בידוד VM או ארגז חול (isolation strict). תחת ״ללא״, עבודה אחרת של המשתמש שלכם יכולה לקרוא את משתני הסביבה.",
+    "secretEnvOther": "רק isolation strict יכול להגדיר סודות גם כמשתני סביבה. אחרת, עבודה אחרת של המשתמש שלכם עלולה לקרוא אותם.",
     "checkSubtitle": "מריץ את המשימה פעם אחת על ה-runner שלה, עם בדיקה לכל כלי שהיא צריכה.",
     "checkNever": "טרם נבדק. בדיקה היא ריצה אמיתית, ולכן עשויה להיות לה השפעה לוואי.",
     "problems": {
-      "envWithoutName": "כל משתנה סביבה צריך שם."
+      "noName": "הזינו שם.",
+      "noCommand": "הזינו פקודה או סקריפט.",
+      "noInterval": "הזינו מספר ויחידה, כמו 30m או 6h.",
+      "envWithoutName": "כל משתנה סביבה צריך שם.",
+      "secretWithoutName": "לכל סוד צריך להיות שם.",
+      "noConsent": "אשרו שהמשימה הזו אינה מבודדת.",
+      "changed": "המשימה הזו השתנתה ב-config.yaml בזמן שהטופס היה פתוח. שמרו שוב כדי להחליף אותה במה שכאן, או בטלו כדי להשאיר אותה."
     }
   },
   "command": {
+    "title": "הרצת פקודה",
+    "subtitle": "רצה פעם אחת, בארגז חול חדש. שום דבר לא מתוזמן.",
     "command": "פקודה",
     "isolation": "בידוד",
     "timeout": "פסק זמן",

@@ -17,8 +17,18 @@
     },
     "updatingQueue": "kinhin, מעדכן את התור"
   },
+  "needsSetup": "נדרשת הגדרה — פתחו את הלשונית Setup",
+  "status": {
+    "counters": "{state} — תור {queue} · רצוי {desired} · תקרה {cap}",
+    "autoResume": "חידוש אוטומטי: משחרר כשהתור ריק",
+    "queueAge": "גיל התור: {n} שנ׳",
+    "queueAgeStale": "גיל התור: {n} שנ׳ (לא עדכני — בדיקה של ה-forge נכשלה או שהמנוע עצור)",
+    "slowed": "בודק כל {seconds} שנ׳ ({reason})",
+    "apiBudget": "מכסת ה-API של ה-forge עומדת להיגמר; הבדיקות מואטות עד שתתאפס בשעה {time}"
+  },
   "instances": "VM",
   "noInstances": "  (אין VM)",
+  "deleteHint": "(לחצו על VM כדי למחוק אותו — עם אישור תחילה)",
   "taskRunning": "  פועל: {name} · {place}",
   "taskNext": "  הבא: {name} · {when}",
   "taskFailed": "  כשל אחרון: {name} · {time}",

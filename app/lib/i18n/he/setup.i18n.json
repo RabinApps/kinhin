@@ -1,11 +1,21 @@
 {
   "header": "שלב {n} מתוך {total} — {title}",
+  "badge": "שלב {n} מתוך {total}",
   "steps": {
     "connect": "חיבור הקוד שלכם",
     "machine": {
-      "mac": "הכנת ה-Mac הזה"
+      "mac": "הכנת ה-Mac הזה",
+      "computer": "הכנת המחשב הזה"
     },
     "review": "סקירה והפעלה"
+  },
+  "subtitles": {
+    "connect": {
+      "mac": "בחרו כל forge ש-kinhin צריך לשרת והדביקו טוקן. הוא נשאר ב-Keychain שלכם.",
+      "computer": "בחרו כל forge ש-kinhin צריך לשרת והדביקו טוקן. הוא נשאר במאגר פרטי ההתחברות של המחשב הזה."
+    },
+    "machine": "התקינו את מה שצריך כדי להריץ משימות. אפשר להוסיף עוד מאוחר יותר תחת סביבות.",
+    "review": "בדקו את הסיכום ואז הפעילו. אפשר לשנות כל דבר מאוחר יותר תחת חשבונות וסביבות."
   },
   "buttons": {
     "skip": "דילוג לעת עתה",
@@ -17,7 +27,9 @@
   "blockers": {
     "connect": "חברו את {forges} ובחרו מאגר קוד, פרויקט או קבוצה (שלב 1).",
     "runtime": "הגדירו משהו להרצת משימות (שלב 2): סביבת Linux (Docker או Apple container), או tart למשימות macOS.",
-    "label": "עדיין אי אפשר להמשיך: {reasons}"
+    "runtimeDocker": "הגדירו משהו להרצת משימות (שלב 2): Docker.",
+    "label": "עדיין אי אפשר להמשיך: {reasons}",
+    "none": "מוכן להפעלה."
   },
   "mac": {
     "title": "משימות macOS (אופציונלי)",
@@ -41,9 +53,11 @@
   "linux": {
     "title": "משימות Linux (אופציונלי)",
     "subtitle": {
-      "mac": "הפעילו אחת כדי להריץ workflows של Linux. בלי tart, זה כל מה שצריך."
+      "mac": "הפעילו אחת כדי להריץ workflows של Linux. בלי tart, זה כל מה שצריך.",
+      "computer": "הפעילו כדי להריץ workflows של Linux."
     },
     "setUp": "הגדרת משימות Linux…",
+    "none": "אין סביבת Linux פעילה.",
     "appleContainer": "Apple container",
     "docker": "Docker",
     "tart": "Tart (VM של Linux)",
@@ -51,9 +65,11 @@
     "macosLabel": "תוויות הצי שלכם כוללות “macos”, ולכן משימות macOS היו נשלחות ל-VM הזה של Linux. ב-config.yaml, הסירו את “macos” מ-labels (הוסיפו “linux” אם המשימות מבקשות זאת).",
     "tartImage": "אימג' הבסיס נשמר. בנו מחדש את האימג' כדי שייכנס לתוקף.",
     "switchedOn": {
-      "mac": "tart לא מותקן, ולכן {runtime} מופעל למשימות Linux. אפשר לשנות זאת למטה בכל עת."
+      "mac": "tart לא מותקן, ולכן {runtime} מופעל למשימות Linux. אפשר לשנות זאת למטה בכל עת.",
+      "computer": "{runtime} מותקן, ולכן הוא מופעל למשימות Linux. אפשר לשנות זאת בכל עת."
     },
     "chooseTitle": "בחירת סביבת Linux",
+    "chooseHint": "בחרו איך ה-Mac הזה מריץ משימות Linux. אפשר לשנות זאת מאוחר יותר תחת סביבות.",
     "summaries": {
       "appleContainer": "בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.",
       "docker": "הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.",
@@ -72,7 +88,9 @@
   "tools": {
     "installed": "מותקן ✓",
     "missing": "לא מותקן",
+    "missingBecause": "לא מותקן — {reason}",
     "stopped": "מותקן, אך השירות שלו לא פועל",
+    "stoppedBecause": "מותקן, אבל לא עובד — {reason}",
     "unsupported": "לא נתמך — {reason}",
     "install": "התקנה…",
     "startService": "הפעלת השירות"
@@ -84,12 +102,15 @@
     "copy": "העתקת הפקודה",
     "copied": "הועתק",
     "download": "הורדת {tool}",
+    "failed": "לא ניתן להתחיל את ההתקנה",
     "brewTitle": "Homebrew לא מותקן",
     "brewHint": "kinhin מתקין את {tool} באמצעות Homebrew. התקינו קודם את Homebrew, או הורידו את {tool} בעצמכם.",
     "getBrew": "קבלת Homebrew"
   },
+  "buildFailed": "לא ניתן להתחיל את הבנייה",
   "notSaved": "לא נשמר — {reason}",
   "review": {
+    "title": "סקירה",
     "serving": "משרת:",
     "servingNothing": "משרת:  — עדיין לא נבחר",
     "account": "•  {target} — {forge}, חשבון {name}",
@@ -97,30 +118,43 @@
     "image": "אימג':  עדיין בהכנה (כ-{gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.",
     "capacity": "קיבולת:  {shares}",
     "needed": "עדיין נדרש:",
+    "item": "•  {what}",
     "autostart": "הפעל את הצי אוטומטית בהתחברות",
     "labels": {
+      "serving": "משרת",
+      "runsOn": "רץ על",
       "image": "אימג'",
-      "capacity": "קיבולת"
-    }
+      "capacity": "קיבולת",
+      "needed": "עדיין נדרש"
+    },
+    "nothingChosen": "עדיין לא נבחר",
+    "imageShort": "עדיין בהכנה (כ-{gb} GB)",
+    "accountShort": "{target} — {forge}, חשבון {name}"
   },
   "runsOn": {
     "mac": "משימות macOS‏ (tart)",
     "both": "משימות macOS‏ (tart) ומשימות Linux‏ ({linux})",
     "linux": "משימות Linux בלבד ({linux}) — משימות macOS דורשות tart, שאינו מוגדר",
+    "linuxHost": "משימות Linux ({linux})",
     "nothing": "עדיין כלום"
   },
   "tune": {
     "title": "כוונון (אופציונלי)",
+    "subtitle": "חלקו את הקיבולת וראו איך toolchains עובדים.",
     "single": {
-      "mac": "רק סביבה אחת מופעלת, ולכן אין מה לחלק. הפעילו נוספת בשלב הקודם (Docker, Apple container או tart) כדי לחלק את קיבולת ה-Mac הזה."
+      "mac": "רק סביבה אחת מופעלת, ולכן אין מה לחלק. הפעילו נוספת בשלב הקודם (Docker, Apple container או tart) כדי לחלק את קיבולת ה-Mac הזה.",
+      "computer": "רק סביבה אחת מופעלת, ולכן אין מה לחלק."
     },
+    "shares": "החלקים מסתכמים תמיד ב-100%. {runtime} מקבל את מה שהאחרים משאירים: {percent}%.",
+    "share": "{runtime}, חלק ב-%",
     "toolchains": "Toolchains",
     "intro": "כל מאגר צריך toolchains משלו, ושום דבר לא נבחר באפליקציה הזו. הגדירו אותם ב-.kinhin/config.yml של המאגר (או ב-.kinhin.yml הישן; מופעל על ידי ערך projects: עם repo_file: true ב-config.yaml), או רשמו אותם ישירות תחת projects[].toolchains ב-config.yaml.",
     "repoTitle": "במאגר: .kinhin/config.yml",
     "repoNote": "בצעו commit לזה בתור .kinhin/config.yml במאגר, ואז הפעילו אותו ב-config.yaml עם הקטע השני.",
     "honorTitle": "ב-config.yaml: כיבוד קובץ המאגר",
     "honorNote": {
-      "mac": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה."
+      "mac": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה.",
+      "computer": "כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן במחשב הזה."
     },
     "directTitle": "ב-config.yaml: toolchains שהוגדרו ישירות",
     "directNote": "לא נדרש קובץ במאגר. הגרסאות האלה חלות על כל מאגר תואם.",
