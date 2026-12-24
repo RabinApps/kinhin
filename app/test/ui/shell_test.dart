@@ -160,6 +160,20 @@ void main() {
     expect(find.byType(Navigation), findsNothing);
   });
 
+  testWidgets('Tab goes through the navigation, and then through the page', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    final inNavigation = <bool>[];
+    for (var press = 0; press < 16; press++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      inNavigation.add(focused.findAncestorWidgetOfExactType<Navigation>() != null);
+    }
+    final first = inNavigation.indexOf(false);
+    expect(first, greaterThanOrEqualTo(8), reason: 'every section comes before the page');
+    expect(inNavigation.skip(first), everyElement(isFalse));
+  });
+
   testWidgets('polls slowly while the window is hidden', (tester) async {
     final client = FakeKinhinClient(DemoFleet.idle);
     await openApp(tester, client);

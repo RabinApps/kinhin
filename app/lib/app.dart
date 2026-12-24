@@ -46,6 +46,7 @@ import 'state/split_controller.dart';
 import 'state/tasks_controller.dart';
 import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
+import 'ui/components/focus_marks.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/system/alerts_host.dart';
@@ -210,6 +211,7 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (_, child) => FocusMarks(child: child!),
           home: LanguageFollower(child: _withServices(services, const LoginItemHost(child: AppShell()))),
         ),
       ),

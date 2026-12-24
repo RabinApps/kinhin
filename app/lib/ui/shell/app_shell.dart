@@ -113,14 +113,17 @@ class _ShellState extends State<_Shell> {
               if (widthClass.isNarrow)
                 const _NarrowHeader()
               else
-                SizedBox(
-                  width: widthClass.hasSidebar && !folded ? 208 : 56,
-                  child: Navigation(
-                    iconsOnly: !widthClass.hasSidebar || folded,
-                    toggle: SidebarToggle(folded: folded, hasRoom: widthClass.hasSidebar),
+                // Tab goes through the navigation first and then through the page, and not line by line through both.
+                FocusTraversalGroup(
+                  child: SizedBox(
+                    width: widthClass.hasSidebar && !folded ? 208 : 56,
+                    child: Navigation(
+                      iconsOnly: !widthClass.hasSidebar || folded,
+                      toggle: SidebarToggle(folded: folded, hasRoom: widthClass.hasSidebar),
+                    ),
                   ),
                 ),
-              Expanded(child: _Page(widthClass)),
+              Expanded(child: FocusTraversalGroup(child: _Page(widthClass))),
             ],
           ),
         ),

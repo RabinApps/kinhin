@@ -24,11 +24,13 @@ import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/code_box.dart';
 import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/components/focus_marks.dart';
 import 'package:kinhin_app/ui/components/job_panel.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
 import 'package:kinhin_app/ui/components/link_text.dart';
 import 'package:kinhin_app/ui/components/live.dart';
 import 'package:kinhin_app/ui/components/page_layout.dart';
+import 'package:kinhin_app/ui/theme/colors.dart';
 import 'package:kinhin_app/ui/theme/width_class.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -631,6 +633,77 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('A choice'), findsNothing);
+  });
+
+  testWidgets('a button keeps the place of the keyboard while it is disabled', (tester) async {
+    late StateSetter update;
+    var busy = false;
+    final pressed = <String>[];
+    await showWidget(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return Column(
+            children: [
+              AppButton('Cancel', onPressed: () => pressed.add('cancel')),
+              AppButton('Save', onPressed: busy ? null : () => pressed.add('save')),
+            ],
+          );
+        },
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save']);
+    update(() => busy = true);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save']);
+    update(() => busy = false);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save', 'save']);
+  });
+
+  testWidgets('a button that has the keyboard has a ring', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [for (final kind in ButtonKind.values) AppButton(kind.name, kind: kind, onPressed: () {})],
+      ),
+    );
+    const colors = KinhinColors.light;
+    for (final kind in ButtonKind.values) {
+      BorderSide side() =>
+          (tester
+                      .widget<Material>(
+                        find.descendant(of: find.widgetWithText(AppButton, kind.name), matching: find.byType(Material)),
+                      )
+                      .shape!
+                  as OutlinedBorder)
+              .side;
+      expect(side().width, lessThan(2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(side(), BorderSide(color: kind == ButtonKind.primary ? colors.text : colors.accentText, width: 2));
+    }
+  });
+
+  testWidgets('the mark of the keyboard shows only while the keyboard is used', (tester) async {
+    await showWidget(tester, FocusMarks(child: AppButton('Save', onPressed: () {})));
+    FocusHighlightMode mode() => FocusManager.instance.highlightMode;
+    await tester.tap(find.text('Save'));
+    expect(mode(), FocusHighlightMode.touch);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    expect(mode(), FocusHighlightMode.touch, reason: 'typing is not walking');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    expect(mode(), FocusHighlightMode.traditional);
+    await tester.tap(find.text('Save'));
+    expect(mode(), FocusHighlightMode.touch);
+    await tester.pumpWidget(const SizedBox());
+    expect(FocusManager.instance.highlightStrategy, FocusHighlightStrategy.automatic);
   });
 
   testWidgets('a row needs more room to keep its buttons beside larger text', (tester) async {
