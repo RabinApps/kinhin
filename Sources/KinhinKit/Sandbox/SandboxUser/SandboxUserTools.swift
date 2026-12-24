@@ -20,6 +20,13 @@ struct SandboxUserTools: Sendable {
     var item: @Sendable (String) -> SandboxFileItem?
     var resolve: @Sendable (String) -> String
     var unreachable = Self.unreachableFolders
+    /// The names in a folder, empty for one that cannot be listed.
+    var entries: @Sendable (String) -> [String] = {
+        // What cannot be listed cannot be imported either.
+        (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? []
+    }
+    /// Files and folders looked at in the package of `srt`, which has about a thousand.
+    var packageLimit = 20_000
 
     static let live = SandboxUserTools(
         item: { path in
@@ -53,14 +60,55 @@ struct SandboxUserTools: Sendable {
                 if item.mode & (isLast ? 0o004 : 0o001) == 0 {
                     return "\(walked) is not open to other users"
                 }
-                let sticky = item.kind == .directory && item.mode & 0o1000 != 0
-                let poolWrites = accounts.contains {
-                    item.owner == $0.uid || (item.group == $0.gid && item.mode & 0o020 != 0)
-                }
-                if poolWrites || (item.mode & 0o002 != 0 && !sticky) {
-                    return "\(walked) can be written by the sandbox users"
+                if Self.isWritable(item, accounts) { return "\(walked) can be written by the sandbox users" }
+            }
+        }
+        return nil
+    }
+
+    private static func isWritable(_ item: SandboxFileItem, _ accounts: [SandboxUserAccount]) -> Bool {
+        let sticky = item.kind == .directory && item.mode & 0o1000 != 0
+        let poolWrites = accounts.contains {
+            item.owner == $0.uid || (item.group == $0.gid && item.mode & 0o020 != 0)
+        }
+        return poolWrites || (item.mode & 0o002 != 0 && !sticky)
+    }
+
+    /// As `problem(with:)`, for a script that imports files of its package: those are code a run starts too, outside
+    /// its sandbox. Looks at everything in the package, and at where a link out of it leads.
+    func problem(withPackageOf script: String, accounts: [SandboxUserAccount]) -> String? {
+        if let why = problem(with: script, accounts: accounts) { return why }
+        guard let package = package(containing: resolve(script)) else { return nil }
+        var pending = [package]
+        var seen = 0
+        while let folder = pending.popLast() {
+            for name in entries(folder) {
+                seen += 1
+                guard seen <= packageLimit else { return "\(package) holds too many files to check" }
+                let path = "\(folder)/\(name)"
+                // A link that leads nowhere is nothing to import.
+                guard let item = item(path) else { continue }
+                if Self.isWritable(item, accounts) { return "\(path) can be written by the sandbox users" }
+                let target = resolve(path)
+                if target != path {
+                    // A link within the package leads to something looked at anyway.
+                    if !target.hasPrefix("\(package)/"), let why = problem(with: target, accounts: accounts) {
+                        return why
+                    }
+                } else if item.kind == .directory {
+                    pending.append(path)
                 }
             }
+        }
+        return nil
+    }
+
+    /// The nearest folder above `script` with a `package.json`.
+    private func package(containing script: String) -> String? {
+        var folder = URL(fileURLWithPath: script).deletingLastPathComponent()
+        while folder.path != "/" {
+            if item(folder.appendingPathComponent("package.json").path) != nil { return folder.path }
+            folder.deleteLastPathComponent()
         }
         return nil
     }
@@ -78,7 +126,10 @@ struct SandboxUserTools: Sendable {
                     + "/opt/homebrew, not under your home): \(error.localizedDescription)")
         }
         for path in [tools.node, tools.ripgrep, tools.srt] {
-            if let why = problem(with: path, accounts: accounts) {
+            let why =
+                path == tools.srt
+                ? problem(withPackageOf: path, accounts: accounts) : problem(with: path, accounts: accounts)
+            if let why {
                 throw SandboxError.separateUser(
                     "\(why). The sandbox users need Node, ripgrep and srt installed system-wide")
             }

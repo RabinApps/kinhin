@@ -9,7 +9,7 @@ final class LinuxToolchainsTests: XCTestCase {
     // MARK: - Linux (apple/container) support
 
     private func linuxSelection(_ yaml: String) throws -> ManagedToolchainSelection {
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         return ToolchainCatalog.selection(
             from: try XCTUnwrap(cfg.projects[0].toolchains), platform: .linux,
             mountPath: ToolchainCacheMount.linuxGuestPath)

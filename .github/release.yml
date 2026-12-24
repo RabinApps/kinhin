@@ -1,0 +1,6 @@
+# GitHub's generated "What's changed" list (scripts/release-notes.sh): leave out bot PRs.
+changelog:
+  exclude:
+    authors:
+      - dependabot
+      - dependabot[bot]

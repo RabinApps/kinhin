@@ -61,6 +61,20 @@ final class ProjectImageStoreTests: XCTestCase {
         XCTAssertEqual(store.pruneCandidates(maxImages: 0, maxAgeDays: 5, protected: [], now: now), ["stale"])
     }
 
+    /// Nothing asks for an image with an outdated key, so it goes first, unless a VM still runs from it.
+    func testPruneRemovesImagesWithAnOutdatedKey() {
+        let store = ProjectImageStore(directory: dir)
+        let now = Date(timeIntervalSince1970: 1000)
+        for name in ["p292606be", "p3a9f12c4", "p3a9f12c45b7d0e68"] { store.upsert(record(name, used: now)) }
+        XCTAssertEqual(
+            store.pruneCandidates(maxImages: 8, maxAgeDays: 30, protected: ["p3a9f12c4"], now: now), ["p292606be"])
+        // Also past the age limit: named once.
+        let later = now.addingTimeInterval(40 * 86_400)
+        XCTAssertEqual(
+            store.pruneCandidates(maxImages: 1, maxAgeDays: 30, protected: [], now: later).sorted(),
+            ["p292606be", "p3a9f12c4", "p3a9f12c45b7d0e68"])
+    }
+
     // MARK: - Corrupt file
 
     private func corruptCopies() throws -> [URL] {

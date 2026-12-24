@@ -29,6 +29,8 @@ public struct SandboxUserLayout: Sendable, Equatable {
 
     var manifest: String { "\(root)/manifest.json" }
     var locks: String { "\(root)/locks" }
+    /// The homes of the ephemeral users (`EphemeralUser`), one folder each, made and removed by root.
+    var runs: String { "\(root)/runs" }
     var binaries: String { "\(root)/bin" }
     /// A root-owned copy of the `kinhin` that installed, which a run uses to give up `launchd` (`SandboxDetach`).
     var helper: String { "\(binaries)/kinhin" }

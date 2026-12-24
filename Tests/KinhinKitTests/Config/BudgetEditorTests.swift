@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Budget editing math: slider drags redistribute proportionally so the
 /// shares always total 1, zero is spelled by key omission (ConfigLoader
@@ -409,10 +410,10 @@ final class BudgetEditorTests: XCTestCase {
         // Simulate the pane: slider sets container share, editor writes it.
         let budget = BudgetEditor.setShare(of: .appleContainer, to: 0.4, current: ["tart": 1.0], defaultRuntime: .tart)
         let rc = KinhinConfig.RuntimeConfig(defaultRuntime: .tart, budget: budget, routes: [])
-        try RuntimesConfigEditor.apply(rc, to: url)
+        try RuntimesConfigEditor.apply(rc, to: url, host: .macOS())
 
         // Reload: the shares must come back exactly.
-        let parsed = try RuntimesConfigEditor.parsed(from: try String(contentsOf: url, encoding: .utf8))
+        let parsed = try RuntimesConfigEditor.parsed(from: try String(contentsOf: url, encoding: .utf8), host: .macOS())
         XCTAssertEqual(parsed?.budget["appleContainer"] ?? 0, 0.4, accuracy: 0.0001)
         XCTAssertEqual(parsed?.budget["tart"] ?? 0, 0.6, accuracy: 0.0001)
 

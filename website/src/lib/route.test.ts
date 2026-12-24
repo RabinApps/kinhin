@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { isSafePath, isSnapshotPath, markdownRewrite, markdownUrl, removedSnapshotRedirect } from './route.ts'
+import { isPlatformPath, isSafePath, isSnapshotPath, markdownRewrite, markdownUrl, removedSnapshotRedirect } from './route.ts'
 
 const versions = ['v0.0.1-beta-7', 'v0.0.1-beta-6']
 
@@ -58,4 +59,23 @@ test('listed versions and ordinary paths are left alone', () => {
   assert.equal(removedSnapshotRedirect('/v0.0.1-beta-7/guide/x', versions), null)
   assert.equal(removedSnapshotRedirect('/v0.0.1-beta-6', versions), null)
   for (const p of ['/', '/guide/quick-start', '/videos/launch.mp4', '/vercel.svg', '/v1/guide']) assert.equal(removedSnapshotRedirect(p, versions), null, p)
+})
+
+test('every spelling of a Cloudflare platform path is refused', () => {
+  for (const path of ['/cdn-cgi', '/cdn-cgi/', '/cdn-cgi/image/w=1/http://127.0.0.1/x.png', '/cdn-cgi\\image/w=1/x', '/x/../cdn-cgi/image/x', '/x/%2e%2e/cdn-cgi/_next_cache/b/x.cache', '/CDN-CGI/image/x']) {
+    assert.equal(isPlatformPath(new URL(path, 'https://kinhin.dev').pathname), true, path)
+  }
+  for (const path of ['/', '/guide/cdn-cgi', '/cdn-cgi-notes', '/v0.0.1-beta-7/guide']) assert.equal(isPlatformPath(path), false, path)
+})
+
+test('the assets layer leaves platform paths to the Worker in every environment', () => {
+  const lists = [...readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8').matchAll(/"run_worker_first": (\[[^\]]*\])/g)].map((m) => JSON.parse(m[1]))
+  assert.equal(lists.length, 3)
+  for (const list of lists) assert.ok(list.includes('/cdn-cgi/*'), JSON.stringify(list))
+})
+
+test('community pages: the index, threads, categories and the new-thread form have no markdown copy', async () => {
+  const { isCommunityPage } = await import('./route.ts')
+  for (const p of ['/community', '/community/', '/community/300', '/community/q-a', '/community/show-and-tell', '/community/new']) assert.equal(isCommunityPage(p), true, p)
+  for (const p of ['/communityx', '/community/3/x', '/community/Q-A', '/guide/community', '/community/a.b']) assert.equal(isCommunityPage(p), false, p)
 })

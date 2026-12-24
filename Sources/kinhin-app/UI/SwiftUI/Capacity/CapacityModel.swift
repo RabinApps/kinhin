@@ -40,6 +40,8 @@ final class CapacityModel: ConfigFormModel {
     private var pendingImages: [String: Int] = [:]
     /// Every `min_idle` rule the staged values would break, recomputed on each edit. Empty with nothing staged.
     private(set) var minIdleIssues: [MinIdleIssue] = []
+    /// What "Jobs per VM" above 1 does under `strict`, staged edits included. Nil where `strict` has no say in it.
+    private(set) var strictSharing: StrictSharing?
     /// The outcome of the last load or Apply; cleared by the next edit.
     private var result = StatusLine(text: "")
 
@@ -77,6 +79,7 @@ final class CapacityModel: ConfigFormModel {
             baseline = loaded
             draft = loaded
             clearPending()
+            recomputeIssues()
         } catch {
             result = StatusLine(
                 text:
@@ -189,15 +192,19 @@ final class CapacityModel: ConfigFormModel {
 
     // MARK: - Validation
 
-    /// The config the staged values would produce, checked by the engine's own `min_idle` rules. A config that does
+    /// The config the staged values would produce, checked by the engine's own `min_idle` and `strict` rules. A config that does
     /// not load today has nothing to compare against, so it reports nothing here (the page says it is unreadable).
     private func recomputeIssues() {
         minIdleIssues = []
-        guard hasPendingChanges, let draft else { return }
+        strictSharing = nil
+        guard let draft else { return }
         // try?: a config that does not load has no floors to check; the page already says it is unreadable.
         guard let text = try? ConfigStore.text(at: configURL) else { return }
         // try?: same reason as above.
         guard var config = try? ConfigLoader.parse(text) else { return }
+        config.runnersPerVM = draft.runnersPerVM
+        strictSharing = config.strictSharing
+        guard hasPendingChanges else { return }
         config.maxRunners = draft.maxRunners
         config.minRunners = draft.minRunners
         config.warmPool = draft.warmPool

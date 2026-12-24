@@ -61,7 +61,7 @@ final class DockerRuntimeTests: XCTestCase {
         let shell = FakeShell()
         let runtime = DockerRuntime(
             shell: shell, image: "ghcr.io/acme/ci", cpus: 3, memoryGB: 6,
-            binPath: bin
+            platform: .arm64, binPath: bin
         )
         try await runtime.provision(id: "kinhin-abc", route: makeRoute())
         XCTAssertEqual(shell.calls.count, 2)  // ps (idempotency check) + run

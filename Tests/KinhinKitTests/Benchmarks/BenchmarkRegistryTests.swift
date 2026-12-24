@@ -75,6 +75,44 @@ final class BenchmarkRegistryTests: XCTestCase {
         XCTAssertTrue(harness.tart.vms.isEmpty)
     }
 
+    /// A cancelled probe reports tart as not installed; the run must still end as cancelled.
+    func testCancellingDuringTheHostProbeEndsAsCancelled() async throws {
+        let (probing, probe) = AsyncStream.makeStream(of: Void.self)
+        var environment = harness.makeEnvironment()
+        environment.health = { _, _ in
+            probe.yield()
+            try? await Task.sleep(for: .seconds(60))
+            return .missing(tool: "tart", fix: "brew install tart")
+        }
+        let registry = BenchmarkRegistry()
+        let id = try registry.start(
+            options: BenchmarkOptions(suites: [.boot], runtimes: [.tart]), environment: environment)
+        for await _ in probing { break }
+        registry.cancel(runID: id)
+        await registry.wait(runID: id)
+
+        let status = try XCTUnwrap(registry.status(runID: id))
+        XCTAssertEqual(status.state, .cancelled)
+        XCTAssertEqual(status.error, "cancelled")
+        XCTAssertTrue(harness.tart.cloneCalls.isEmpty)
+    }
+
+    /// The same for a later step that reports its own failure instead of the cancel.
+    func testAFailureCausedByACancelEndsAsCancelled() async throws {
+        let fleet = FailingOnCancelFleet()
+        let registry = BenchmarkRegistry()
+        let id = try registry.start(
+            options: BenchmarkOptions(suites: [.boot], runtimes: [.tart]),
+            environment: harness.makeEnvironment(fleet: fleet))
+        for await _ in fleet.pausing { break }
+        registry.cancel(runID: id)
+        await registry.wait(runID: id)
+
+        let status = try XCTUnwrap(registry.status(runID: id))
+        XCTAssertEqual(status.state, .cancelled)
+        XCTAssertEqual(status.error, "cancelled")
+    }
+
     func testInvalidOptionsAreRejectedBeforeAnythingStarts() {
         XCTAssertThrowsError(
             try BenchmarkRegistry().start(
@@ -98,5 +136,28 @@ final class BenchmarkRegistryTests: XCTestCase {
         decoder.dateDecodingStrategy = .iso8601
         XCTAssertEqual(try decoder.decode(BenchmarkRunStatus.self, from: encoder.encode(status)), status)
         XCTAssertEqual(status.progress.line, "boot › tart › clone")
+    }
+}
+
+/// A fleet whose pause, once cancelled, fails with an error of its own.
+private final class FailingOnCancelFleet: BenchmarkFleetControlling {
+    struct PauseFailed: Error {}
+
+    let pausing: AsyncStream<Void>
+    private let signal: AsyncStream<Void>.Continuation
+
+    init() {
+        (pausing, signal) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    func impact() async throws -> BenchmarkFleetImpact {
+        BenchmarkFleetImpact(active: 0, busy: 0, running: true, paused: false)
+    }
+
+    func setPaused(_ paused: Bool) async throws {
+        guard paused else { return }
+        signal.yield()
+        try? await Task.sleep(for: .seconds(60))
+        throw PauseFailed()
     }
 }

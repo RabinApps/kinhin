@@ -4,7 +4,7 @@ import Synchronization
 /// One derived per-project image kinhin built.
 public struct ProjectImageRecord: Codable, Sendable, Equatable, Identifiable {
     public var id: String { name }
-    /// The tart image name, e.g. `tahoe-base-p3a9f12c4`.
+    /// The tart image name, e.g. `tahoe-base-p3a9f12c45b7d0e68`.
     public let name: String
     public let key: String
     /// The global image it was cloned from.
@@ -17,6 +17,18 @@ public struct ProjectImageRecord: Codable, Sendable, Equatable, Identifiable {
     public let toolchains: StoredToolchains
     /// The project cache share the image's runners mount (scoped by `key`).
     public let shareCache: Bool
+    /// The repository the image and its cache belong to; nil when it shares no cache, and in records written while
+    /// projects with equal toolchains still shared one cache directory.
+    public var cacheOwner: CacheRepository? = nil
+
+    /// The cache directory a runner of this image gets under `access`, nil = no cache. Bakes fill the one named by
+    /// `key`. Jobs that write the cache itself (`isolation: none`) get one of their own, so nothing they leave there
+    /// reaches a bake, or the private copies after the project moves to `shared`. A record without a repository gets
+    /// none: other projects' jobs could write its directory.
+    func cacheScope(for access: CacheAccess) -> String? {
+        guard shareCache, cacheOwner != nil else { return nil }
+        return access == .writable ? key + "-jobs" : key
+    }
 
     /// Codable form of `KinhinConfig.ToolchainsConfig`.
     public struct StoredToolchains: Codable, Sendable, Equatable {
@@ -109,15 +121,15 @@ public final class ProjectImageStore: Sendable {
         persist()
     }
 
-    /// Images to delete: everything unused for `maxAgeDays` (0 = no age
-    /// limit), then least-recently-used beyond `maxImages`. `protected`
+    /// Images to delete: those named by an outdated key, everything unused for
+    /// `maxAgeDays` (0 = no age limit), then least-recently-used beyond `maxImages`. `protected`
     /// names (images a live VM was cloned from) are never selected.
     func pruneCandidates(maxImages: Int, maxAgeDays: Int, protected: Set<String>, now: Date = Date()) -> [String] {
         let eligible = all.filter { !protected.contains($0.name) }.sorted { $0.lastUsedAt < $1.lastUsedAt }
-        var doomed: [String] = []
+        var doomed = eligible.filter { ToolchainImageKey.isOutdated($0.key) }.map(\.name)
         if maxAgeDays > 0 {
             let cutoff = now.addingTimeInterval(-Double(maxAgeDays) * 86_400)
-            doomed += eligible.filter { $0.lastUsedAt < cutoff }.map(\.name)
+            doomed += eligible.filter { $0.lastUsedAt < cutoff && !doomed.contains($0.name) }.map(\.name)
         }
         let remaining = all.count - doomed.count
         if maxImages > 0, remaining > maxImages {

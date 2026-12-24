@@ -5,18 +5,25 @@
 // <cli>/node_modules/@open-pencil/core/assets/ and add `"Geist|Regular": "/Geist-Regular.ttf"` style entries (Regular, Medium,
 // Bold; GeistMono likewise) to BUNDLED_FONTS in <cli>/node_modules/@open-pencil/core/dist/text/fonts.js.
 //   node design/src/site/build.mjs [page ...]      (no args = every page)
+//   node design/src/site/build.mjs "Open Graph"    the social image, also copied to website/public/og.png
 // Each page script defines frame builders; PAGES below says which to call, with which theme.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { icons, marks } from "./marks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-site.fig");
 const OUT = join(design, "exports/site");
-const lib = readFileSync(join(here, "lib.js"), "utf8");
+// Frames the site serves as they are: their export is also copied here.
+const PUBLISH = { "Open Graph / dark": join(design, "../website/public/og.png") };
+// The logos the site shows in "Sponsored by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
+const logo = (file) => readFileSync(join(design, "../website/public/sponsors", file)).toString("base64");
+const SPONSORS = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
+const lib = `const SPONSORS = ${JSON.stringify(SPONSORS)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo", "buildkite", "azuredevops", "bitbucket"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
 
 // [file, call expression, theme, frame name, width]
 const PAGES = [
@@ -42,6 +49,44 @@ const PAGES = [
   ["more.js", 'notFoundMobile("dark")', "dark", "404 / Mobile / dark", 390],
   ["more.js", 'versionMobile("dark")', "dark", "Version banner / Mobile / dark", 390],
   ["tasks.js", 'mobile("dark")', "dark", "Tasks / Mobile / dark", 390],
+  ["gallery.js", 'galleryDesktop("dark")', "dark", "Task gallery / Desktop / dark", 1440],
+  ["gallery.js", 'galleryDesktop("light")', "light", "Task gallery / Desktop / light", 1440],
+  ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
+  ["calculator.js", 'desktop("dark")', "dark", "Calculator / Desktop / dark", 1440],
+  ["calculator.js", 'desktop("light")', "light", "Calculator / Desktop / light", 1440],
+  ["calculator.js", 'desktopCustomise("dark")', "dark", "Calculator / Customise / Desktop / dark", 1440],
+  ["calculator.js", 'tablet("dark")', "dark", "Calculator / Tablet / dark", 768],
+  ["calculator.js", 'mobile("dark")', "dark", "Calculator / Mobile / dark", 390],
+  ["og.js", 'og("dark")', "dark", "Open Graph / dark", 1200],
+
+  ["community.js", 'communityDesktop("dark")', "dark", "Community / Desktop / dark", 1440],
+  ["community.js", 'communityTablet("dark")', "dark", "Community / Tablet / dark", 768],
+  ["community.js", 'communityMobile("dark")', "dark", "Community / Mobile / dark", 390],
+  ["community.js", 'communityDesktop("light")', "light", "Community / Desktop / light", 1440],
+  ["community.js", 'postEndDesktop("dark")', "dark", "Blog comments / Desktop / dark", 1440],
+  ["community.js", 'postEndTablet("dark")', "dark", "Blog comments / Tablet / dark", 768],
+  ["community.js", 'postEndMobile("dark")', "dark", "Blog comments / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("dark")', "dark", "Discussion / Desktop / dark", 1440],
+  ["community.js", 'discussionTablet("dark")', "dark", "Discussion / Tablet / dark", 768],
+  ["community.js", 'discussionMobile("dark")', "dark", "Discussion / Mobile / dark", 390],
+  ["community.js", 'discussionDesktop("light")', "light", "Discussion / Desktop / light", 1440],
+  ["community.js", 'contactDesktop("dark")', "dark", "Contact / Desktop / dark", 1440],
+  ["community.js", 'contactTablet("dark")', "dark", "Contact / Tablet / dark", 768],
+  ["community.js", 'contactMobile("dark")', "dark", "Contact / Mobile / dark", 390],
+  ["community.js", 'contactDesktop("light")', "light", "Contact / Desktop / light", 1440],
+  ["community.js", 'contactStates("dark")', "dark", "Contact / States / dark", 2880],
+  ["legal.js", 'privacyDesktop("dark")', "dark", "Privacy / Desktop / dark", 1440],
+  ["legal.js", 'privacyMobile("dark")', "dark", "Privacy / Mobile / dark", 390],
+  ["legal.js", 'privacyDesktop("light")', "light", "Privacy / Desktop / light", 1440],
+  ["legal.js", 'termsDesktop("dark")', "dark", "Terms / Desktop / dark", 1440],
+  ["community.js", 'categoryDesktop("dark")', "dark", "Category / Desktop / dark", 1440],
+  ["community.js", 'categoryMobile("dark")', "dark", "Category / Mobile / dark", 390],
+  ["community.js", 'categoryDesktop("light")', "light", "Category / Desktop / light", 1440],
+  ["community.js", 'newThreadDesktop("dark", "signed out")', "dark", "New thread / Desktop / signed out / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "form")', "dark", "New thread / Desktop / form / dark", 1440],
+  ["community.js", 'newThreadDesktop("dark", "posted")', "dark", "New thread / Desktop / posted / dark", 1440],
+  ["community.js", 'newThreadMobile("dark", "form")', "dark", "New thread / Mobile / form / dark", 390],
+  ["community.js", 'newThreadDesktop("light", "form")', "light", "New thread / Desktop / form / light", 1440],
 ];
 
 const filter = process.argv.slice(2);
@@ -72,4 +117,5 @@ for (const [, , , name] of PAGES) {
   if (!id) continue;
   const file = join(OUT, name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png");
   sh(["export", FIG, "-f", "png", "-s", "1", "--node", id, "-o", file]); console.log("exported", file);
+  if (PUBLISH[name]) { copyFileSync(file, PUBLISH[name]); console.log("copied to", PUBLISH[name]); }
 }

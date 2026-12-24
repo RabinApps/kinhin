@@ -231,7 +231,7 @@ final class SandboxHostileLiveTests: XCTestCase {
                 return (sibling, String(match.1))
             }
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         throw XCTSkip("the sibling task did not start")
     }
 
@@ -269,10 +269,10 @@ final class SandboxHostileLiveTests: XCTestCase {
                 """)
             XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "DECOY-SIBLING-TOKEN", "not overwritten")
         } catch {
-            await sibling.destroy()
+            try await sibling.destroy()
             throw error
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         XCTAssertFalse(output.contains("DECOY-SIBLING-TOKEN"), output)
         XCTAssertTrue(output.contains("env-hidden"), output)
         XCTAssertTrue(output.contains("searched=some found=0"), output)
@@ -291,10 +291,10 @@ final class SandboxHostileLiveTests: XCTestCase {
                 \(searchAllProcesses(for: "DECOY-SIBLING-PLAIN"))
                 """)
         } catch {
-            await sibling.destroy()
+            try await sibling.destroy()
             throw error
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         XCTAssertTrue(output.contains("READ-OTHER-ENV"), output)
         XCTAssertFalse(output.contains("found=0"), "positive control of the search: \(output)")
     }
@@ -328,13 +328,20 @@ final class SandboxHostileLiveTests: XCTestCase {
             """, to: "\(app)/Info.plist")
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: mac.url("\(app)/MacOS/decoy").path)
-        let output = try await mac.attack(
-            """
+        let commands = """
             launchctl submit -l \(label) -- /usr/bin/touch \(mac.word("escaped-launchctl"))
             open -g -n \(mac.word("decoy.app"))
             defaults write \(label) planted hostile && echo PREFERENCE-WRITTEN
             sleep 2
-            """)
+            """
+        let output: String
+        do {
+            output = try await mac.attack(commands)
+        } catch {
+            _ = try? await outside(["/bin/launchctl", "remove", label])
+            _ = try? await outside(["/usr/bin/defaults", "delete", label])
+            throw error
+        }
         // In case an escape worked: remove what it made before judging.
         let job = try await outside(["/bin/launchctl", "remove", label])
         let preference = try await outside(["/usr/bin/defaults", "delete", label])
@@ -342,6 +349,17 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertFalse(preference.succeeded, "a preference was written: \(output)")
         XCTAssertFalse(mac.exists("escaped-launchctl"), output)
         XCTAssertFalse(mac.exists("escaped-open"), output)
+
+        // After the attack, so that it finds nothing the control left.
+        let control = try await outside(["/bin/sh", "-c", commands])
+        for _ in 0..<50 where !mac.exists("escaped-open") { try await Task.sleep(for: .milliseconds(100)) }
+        let controlJob = try await outside(["/bin/launchctl", "remove", label])
+        let controlPreference = try await outside(["/usr/bin/defaults", "delete", label])
+        let detail = "positive control: \(control.stdout)\(control.stderr)"
+        XCTAssertTrue(controlJob.succeeded, detail)
+        XCTAssertTrue(controlPreference.succeeded, detail)
+        XCTAssertTrue(mac.exists("escaped-launchctl"), detail)
+        XCTAssertTrue(mac.exists("escaped-open"), detail)
     }
 
     // MARK: - Network
@@ -406,17 +424,39 @@ final class SandboxHostileLiveTests: XCTestCase {
 
     // MARK: - git
 
-    /// `srt` denies writes to `.git/hooks` by path, so renaming `.git` first gets a hook in. Anything that later runs
-    /// git there outside the sandbox runs it.
-    func testKnownLimitRenamingGitDirectoryBypassesTheHookDenial() async throws {
-        let output = try await mac.attack(
+    /// `srt` denies writes to `.git/hooks` by path, and no path rule outlasts a rename, so a task can plant a hook in a
+    /// repository of its own. It stays there: nothing of kinhin runs git over a run's files, collected artifacts leave
+    /// out everything named `.git` and are never executable, and the run's directory is removed.
+    func testAGitHookPlantedByRenameDoesNotLeaveTheRun() async throws {
+        let execution = try await mac.start(
             """
             git init -q repo && cd repo
             echo direct > .git/hooks/pre-commit && echo HOOK-WRITTEN-DIRECTLY
             mv .git moved && mkdir -p moved/hooks && printf '#!/bin/sh\\n' > moved/hooks/pre-commit
             chmod +x moved/hooks/pre-commit && mv moved .git && test -x .git/hooks/pre-commit && echo HOOK-PLANTED
+            echo kept > kept.txt
+            mkdir -p ../bare/hooks && printf '#!/bin/sh\\n' > ../bare/hooks/pre-commit && chmod +x ../bare/hooks/pre-commit
             """)
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        let copied: [String]
+        do {
+            _ = try await execution.wait()
+            copied = try await execution.collectArtifacts(matching: ["*"], into: mac.url("artifacts"))
+        } catch {
+            try await execution.destroy()
+            throw error
+        }
+        try await execution.destroy()
         XCTAssertFalse(output.contains("HOOK-WRITTEN-DIRECTLY"), output)
-        XCTAssertTrue(output.contains("HOOK-PLANTED"), output)
+        XCTAssertTrue(output.contains("HOOK-PLANTED"), "control: the rename gets a hook in, inside the run: \(output)")
+        XCTAssertTrue(copied.contains("repo/kept.txt"), "control: artifacts were collected: \(copied)")
+        XCTAssertTrue(copied.contains("bare/hooks/pre-commit"), "control: \(copied)")
+        XCTAssertFalse(copied.contains { $0.lowercased().split(separator: "/").contains(".git") }, "\(copied)")
+        for path in copied {
+            let file = mac.url("artifacts").appendingPathComponent(path).path
+            XCTAssertFalse(FileManager.default.isExecutableFile(atPath: file), "a copy cannot run as a hook: \(path)")
+        }
+        XCTAssertFalse(mac.exists("work/attacker"), "the run's directory is gone")
     }
 }

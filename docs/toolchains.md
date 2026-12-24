@@ -24,11 +24,14 @@ downloading the toolchain in every job. The [shared cache](#the-shared-download-
 managed toolchains) are installed. Every runner then starts with whatever the script installed. A failure aborts the
 prepare and leaves the previous image intact.
 
-- **Tart VM:** the top-level `provision_script` runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
+- **Tart VM:** `tart.macos.provision_script` runs in every macOS image and `tart.linux.provision_script` in every
+  Linux one, as the `admin` user; the bake picks one by the OS it finds in the VM. An `images:` entry's own
+  `provision_script` replaces it for that image.
 - **Docker and Apple container:** `docker.provision_script` and `container.provision_script` run as `root` in a
   Debian/Ubuntu image, so write them for `apt-get` (and `mise`), not `brew`. The container key applies to every pool's
-  image unless a `container.pools:` entry sets its own `provision_script`. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
+  image unless a `container.pools:` entry sets its own `provision_script`. The `tart:` keys are never used for these.
 - `--provision-script FILE` overrides the key for the runtime being prepared.
+- The top-level `provision_script` of earlier versions is refused: `kinhin config migrate` moves it under `tart:`.
 
 ```bash
 #!/bin/bash
@@ -46,7 +49,9 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 
 ```yaml
 # config.yaml
-provision_script: "~/kinhin/provision.sh"
+tart:
+  macos:
+    provision_script: "~/kinhin/provision.sh"
 ```
 
 ## Toolchains in images
@@ -204,6 +209,18 @@ kinhin toolchains detect --write --force  # overwrite an existing file
 kinhin toolchains detect --json           # machine-readable result only
 ```
 
+### Inspecting your repos
+
+`kinhin toolchains inspect` goes the other way: it reads every repo your `projects:` entries select, through the forge, and compares what each repo's files need with the toolchains it already declares. It lists the repos each account can see, keeps the ones a pattern selects (exact `owner/name` and `owner/*`), and reads each one's file tree and the few files the detector needs. Nothing is cloned or changed.
+
+```bash
+kinhin toolchains inspect                          # the summary and one line per repo
+kinhin toolchains inspect --project acme/api       # one repo: its dependencies, recommendations and missing tools
+kinhin toolchains inspect --ref main --json        # read each repo at a branch or tag, as JSON
+```
+
+A repo that cannot be read (no token for its account, a forge without a tree API, a tree too large to list in full) is shown as **not inspected** with the reason, never dropped. The Toolchains page shows the same results.
+
 **stdout carries the `.kinhin/config.yml` block**, so it pipes cleanly. The evidence table and anything kinhin couldn't map go
 to **stderr**. For a Node repo with a pnpm lockfile and TypeScript:
 
@@ -262,6 +279,9 @@ such as `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`, and leaves `swift` out of
 A plain Swift package (macOS-only or no Apple-platform targets, built with `swift build`) gets the `swift` toolchain
 instead and no recommendation. Its version comes from `.swift-version`, else the `// swift-tools-version:` line in
 `Package.swift`, else a workflow's `swift-version`, else `latest`.
+
+An Xcode project can also be compiled in a Linux container, without Xcode, by a pool you bake yourself: see
+[Build iOS apps in a Linux container](ios-on-linux-builds.md) (experimental).
 
 **Limits.** It scans a local directory only (no remote repos), reads GitHub Actions workflows only (no GitLab or Gitea
 CI files), and doesn't edit `projects:` entries in `config.yaml`. The result is a starting point: review it, and remember
@@ -354,7 +374,7 @@ kinhin image prepare --container --pool linux-large-android
 
 ### Derived images
 
-- **Naming.** Derived images are named `<base image>-p<8 hex>`. Two repos that resolve to the same set share one image.
+- **Naming.** Derived images are named `<base image>-p<16 hex>`. Two repos that resolve to the same set share one image, unless they share the download cache: then each repository on each server has its own. Images named with 8 hex digits are from beta 9 or older; kinhin no longer uses them and deletes them in its daily sweep, once no VM runs from them.
   Rebuilding the base image changes the digest, so derived images are rebaked.
 - **Baking.** `kinhin image prepare --project owner/name [--ref X]` bakes one ahead of time. Otherwise the first job
   that needs a set starts the bake, and that job (and any queued behind it) runs on the base image until it's ready.
@@ -403,8 +423,9 @@ work for that runner.
 
 With `runners_per_vm` above 1 (Tart VMs and Linux containers), jobs run as `kinhin-rN` and have no sudo by default. To let
 them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
-`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
-`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`
+`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Baked Linux container images include
+`sudo`, `unzip`, `zsh`, `rsync` and `libatomic1`; Tart Linux VM images include `sudo`, `unzip` and `libatomic1`.
+Rebuild an older image with `kinhin image prepare`
 (add `--image NAME` or `--all` for a named Tart image;
 `--container`, `--container --pool NAME` or `--docker` for a container image).
 
@@ -420,7 +441,7 @@ A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# kinhin's bake already installs git, jq, sudo, unzip, libatomic1 and CA certificates.
+# kinhin's container bake already installs git, jq, sudo, unzip, zsh, rsync, libatomic1 and CA certificates.
 apt-get install -y --no-install-recommends curl xz-utils
 # mise, in the system path, so non-root jobs can use it without writing anything
 curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
@@ -444,20 +465,6 @@ container:
 Whether `mise` tools baked this way are visible to a non-root runner user was not verified on this host (the bake
 itself was not run here). Check it with a `kinhin image prepare` and a job that runs `node --version` as the runner
 user before relying on it.
-
-### What we tried on a host (Apple container, `ubuntu:24.04`)
-
-Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the table above:
-
-- As root: `apt-get update` works, and `sudo` and `unzip` are absent from the base image.
-- As uid 1001 with no sudo: `E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permission denied)`.
-  This is the failure in the runner-image regression, and it comes from `apt-get` being run by the job.
-- `kinhin toolchains helper --linux` run as uid 1001 in `kinhin-ci-linux`: `kinhin-toolchain install jq` fails with
-  `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
-- The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
-  Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
-- `kinhin-ci-linux`, baked by an older build, had `curl`, `git` and `xz`, but not `unzip`. Current bakes install
-  `unzip`.
 
 The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
 its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
@@ -517,7 +524,9 @@ Without it, the tools go into the default `image:`. Pools that share an image ge
 
 If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
 VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
-Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated. A VM
+that several runners share is reached over SSH instead, and only if kinhin verified its host key at boot; otherwise it
+is reported as not updated and gets the tools when it is replaced from the updated image.
 
 ## The shared download cache
 
@@ -531,15 +540,17 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+The cache is mounted into that project's bakes and runners, in a subdirectory of its own for each repository (with a
+pattern like `acme/*`, each matching one), and each repository gets its own image too. Those images count towards `max_project_images`. Runners get it only
 under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
 are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
 > **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
-> Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
-> and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
-> leave `share_cache` off on a fleet that runs outside contributors' PRs.
+> Flutter SDKs, Playwright browsers, Gradle init scripts). A hostile job could plant a binary there that a later job runs.
+> Jobs under `none` write a directory that bakes and `shared` runners never read, and per-repository subdirectories keep
+> repos from poisoning each other. But a forge may hand a runner started for one repository to a job of another in the
+> same account, and that job then uses the first one's cache. Leave `share_cache` off on a fleet that runs outside contributors' PRs.
 
 ### Expiry and pruning
 

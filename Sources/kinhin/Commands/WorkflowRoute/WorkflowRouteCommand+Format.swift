@@ -111,7 +111,7 @@ extension WorkflowRouteCommand {
             lines.append("route: replaced \(existing) → \(runtime)")
         }
         lines.append("")
-        lines.append("edited \(file.lastPathComponent); run `git diff \(file.path)` to review")
+        lines.append("edited \(file.lastPathComponent); run `git diff -- \(ShellWord.quoted(file.path))` to review")
         return lines.joined(separator: "\n")
     }
 

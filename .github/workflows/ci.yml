@@ -20,7 +20,7 @@ jobs:
     # Decides how much work a pull request needs (scripts/ci-changes.sh). Swift: none for docs/website/skills/video/design
     # only, one test target for CLI-only or app-only changes, everything otherwise. Pushes, the nightly run and manual
     # dispatches always run everything. Plain bash and git on Linux or macOS; fork PRs run it on Blacksmith, never on the fleet.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
@@ -257,7 +257,7 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   linux:
-    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs on a large Linux
+    # Builds and tests the engine and CLI on Linux (headless; the app is macOS only). Runs on a large Linux
     # runner of kinhin's own fleet, directly on it (its containers have no Docker for `container:`), so Swift is
     # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
     # runner.
@@ -286,10 +286,11 @@ jobs:
 
       - name: Run tests
         timeout-minutes: 40
-        # Most tests describe a Mac fleet (with fake runtimes); see HostPlatform.
-        env:
-          KINHIN_HOST_PLATFORM: macos
         run: scripts/linux-test.sh
+
+      - name: Run the Linux host suites
+        timeout-minutes: 10
+        run: scripts/linux-test.sh --linux-host
 
   linux-x86:
     # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
@@ -340,7 +341,7 @@ jobs:
     # macOS. Fork PRs run them on Blacksmith instead (see `runs-on`), with read-only
     # contents permission and no secrets. Keep this step list in sync with
     # scripts/check.sh.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -379,13 +380,16 @@ jobs:
       - name: Script tests (e2e spec selection)
         run: bash scripts/e2e-select-test.sh
 
+      - name: Script tests (CI artifact clean-up)
+        run: bash scripts/ci-delete-artifacts-test.sh
+
   gate:
     # The one job to mark required in branch protection. The jobs above can be skipped (no Swift changes, fork vs.
     # self-hosted), and a skipped job reports success, so this fails only when something failed or was cancelled,
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
     needs: [changes, test, fork, docs, linux, npm]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     steps:
       - name: Require every job that ran to pass
         env:

@@ -21,6 +21,19 @@ final class TokenFileTests: XCTestCase {
         return try XCTUnwrap(attributes[.posixPermissions] as? NSNumber).intValue
     }
 
+    func testTheSaveMessageSaysWhetherTheFileIsEncrypted() throws {
+        var file = TokenFile.forService("test", directory: directory)
+        file.environment = [:]
+        try file.set("value-1", account: "task:a")
+        XCTAssertTrue(KeychainTokenStore.savedPlace(in: file).contains("not encrypted"))
+        XCTAssertTrue(try String(contentsOf: file.url, encoding: .utf8).contains("value-1"))
+        file.environment = [TokenFile.keyEnvironmentName: "s3cret"]
+        try file.set("value-2", account: "task:b")
+        XCTAssertEqual(KeychainTokenStore.savedPlace(in: file), "the token file (encrypted)")
+        let stored = try String(contentsOf: file.url, encoding: .utf8)
+        XCTAssertFalse(stored.contains("value-1") || stored.contains("value-2"), "the older secret is encrypted too")
+    }
+
     func testStoresReplacesAndRemovesTokensInAnOwnerOnlyFile() throws {
         let file = TokenFile.forService("test", directory: directory)
         XCTAssertEqual(try file.entries(), [:])
@@ -54,7 +67,8 @@ final class TokenFileTests: XCTestCase {
         XCTAssertEqual(try file.entries(), ["github-pat": "one"])
         try file.set("two", account: "gitea-pat")
         let text = try String(contentsOf: file.url, encoding: .utf8)
-        XCTAssertFalse(text.contains("one") || text.contains("two"), text)
+        // Quoted: random base64 can spell a short word, but holds no quotation mark.
+        XCTAssertFalse(text.contains("\"one\"") || text.contains("\"two\"") || text.contains("github-pat"), text)
         XCTAssertTrue(text.contains("AES-256-GCM"))
         XCTAssertEqual(try file.entries(), ["github-pat": "one", "gitea-pat": "two"])
         XCTAssertEqual(try permissions(file.url), 0o600)

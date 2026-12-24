@@ -32,7 +32,7 @@ export function pageTitle(p: PageMeta): string {
   return p.title
 }
 
-export const ogImage = { url: '/og.png', width: 1200, height: 630, alt: 'kinhin: Your Mac is your CI' }
+export const ogImage = { url: '/og.png', width: 1200, height: 630, alt: 'kinhin: Your machine is your CI. Beside it, one machine runs each job in its own clean room: a macOS VM, a Linux container and Docker.' }
 
 const section = (route: string): { name: string; path: string } | undefined =>
   route.startsWith('guide/') ? { name: 'Guide', path: '/guide/quick-start' } : route.startsWith('cli/') ? { name: 'CLI', path: '/cli/commands' } : route.startsWith('blog/') ? { name: 'Blog', path: '/blog' } : undefined
@@ -79,7 +79,7 @@ export function homeLd(): object[] {
       description: siteDescription,
       url: siteURL,
       applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'macOS 15 or later (Apple Silicon)',
+      operatingSystem: 'macOS 15 or later (Apple Silicon), Linux (arm64, x86_64)',
       license: 'https://www.apache.org/licenses/LICENSE-2.0',
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

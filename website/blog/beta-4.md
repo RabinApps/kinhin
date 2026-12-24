@@ -1,4 +1,5 @@
 ---
+release: v0.0.1-beta-4
 title: "Beta 4: telemetry you opt into, macOS 27 images, and fixes from your installs"
 description: The fourth public beta of kinhin, the mindful CI for your Mac. What is new in beta 4, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false
@@ -7,7 +8,7 @@ aside: false
 
 # Beta 4: telemetry you opt into, macOS 27 images, and fixes from your installs
 
-_Friday, October 30, 2026 · Alex Rabin_
+<!-- byline -->
 
 <figure>
   <video controls playsinline preload="metadata" :poster="'/beta-4-poster.png'" style="width: 100%; border-radius: 8px">

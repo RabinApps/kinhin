@@ -7,6 +7,8 @@
         working-directory: __DIR__
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Ruby for fastlane (Homebrew)
         # fastlane needs Ruby 3.2+; the macOS system Ruby is 2.6. Homebrew's Ruby is newer and ships bundler. Pools whose
         # Actions allowlist permits ruby/setup-ruby can use that action with ruby-version 3.3 instead.
@@ -23,6 +25,7 @@ __PREBUILD__
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          umask 077
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - run: bundle install

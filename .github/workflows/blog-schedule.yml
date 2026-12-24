@@ -1,0 +1,37 @@
+name: Blog schedule
+
+# A blog post with a future `date:` is left out of the site until that day (website/scripts/content/blog.ts). The site
+# is built ahead of time, so something has to rebuild it then: this checks main each morning and, when a post has come
+# due, runs the Docs workflow to deploy production. A post tied to a `release:` needs no schedule, since a finished
+# Release workflow already deploys the site.
+on:
+  schedule:
+    - cron: "0 13 * * *" # 6:00 or 7:00 in America/Denver, the blog's time zone
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # to start docs.yml
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # production is built from main only
+          sparse-checkout: website/blog
+
+      # Yesterday counts too, so one dropped or late schedule does not leave a post unpublished.
+      - name: Deploy the site if a post came due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: America/Denver
+        run: |
+          days="$(date +%F)|$(date -d yesterday +%F)"
+          if due=$(grep -lE "^date: \"($days)\"" website/blog/*.md); then
+            echo "due: $due"
+            gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f target=production
+          else
+            echo "no post came due"
+          fi

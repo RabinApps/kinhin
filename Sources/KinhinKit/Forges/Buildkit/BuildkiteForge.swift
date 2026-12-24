@@ -255,7 +255,7 @@ struct BuildkiteForge: Forge {
         }
     }
 
-    private func jobs() async throws -> [BuildkiteJob] {
+    func jobs() async throws -> [BuildkiteJob] {
         try await BuildkiteClient.scriptJobs(of: buildList.elements { try await client.activeBuilds() })
     }
 

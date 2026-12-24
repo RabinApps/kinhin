@@ -10,7 +10,8 @@ struct GitLabDescriptor: ForgeDescriptor {
     func isValidScope(_ scope: String) -> Bool { GitLabCredentials.isValidScope(scope) }
 
     /// GitLab paths nest; only a project path (group/project) names one project,
-    /// and it is indistinguishable from a subgroup, so require two or more segments.
+    /// and it is indistinguishable from a subgroup, so require two or more segments. The engine refuses host runners
+    /// once the server says the path is a group (`GitLabForge.coversManyRepositories`).
     func isSingleRepositoryScope(_ scope: String) -> Bool { scope.split(separator: "/").count >= 2 }
 
     func parseAccount(_ entry: ConfigLoader.AccountEntry) throws -> AccountConfig {
@@ -97,6 +98,20 @@ struct GitLabDescriptor: ForgeDescriptor {
                         token: token, scope: "", instance: account.instance,
                         allowInsecureHTTP: account.allowInsecureHTTP ?? false)
                 ).listRepositories()
+            },
+            paths: { repository, ref in
+                try await GitLabClient(
+                    credentials: GitLabCredentials(
+                        token: token, scope: "", instance: account.instance,
+                        allowInsecureHTTP: account.allowInsecureHTTP ?? false)
+                ).repositoryPaths(repository: repository, ref: ref)
+            },
+            file: { repository, ref, path in
+                try await GitLabClient(
+                    credentials: GitLabCredentials(
+                        token: token, scope: "", instance: account.instance,
+                        allowInsecureHTTP: account.allowInsecureHTTP ?? false)
+                ).repositoryFile(repository: repository, ref: ref, path: path)
             })
     }
 }

@@ -1,0 +1,14 @@
+{
+  "baseUrl": "http://localhost:4173",
+  "viewport": { "width": 1920, "height": 1080 },
+  "scale": 1.2,
+  "colorScheme": "dark",
+  "steps": [
+    { "do": "goto", "url": "/" },
+    { "do": "move", "x": 1500, "y": 157 },
+    { "do": "scroll", "y": 70, "ms": 400 },
+    { "do": "wait", "ms": 5000 },
+    { "do": "click", "selector": "#tab-platform-linux" },
+    { "do": "wait", "ms": 6000 }
+  ]
+}

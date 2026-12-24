@@ -149,7 +149,8 @@ extension ImagePreparer {
     /// The runner agents (token-gated), the toolchain helper and the guest's
     /// base tweaks, as one script.
     func agentProvisionStep(
-        _ session: ScratchVMSession, selection: AgentSelection, versions: RunnerVersionResolver.Versions
+        _ session: ScratchVMSession, selection: AgentSelection, versions: RunnerVersionResolver.Versions,
+        timeout: TimeInterval
     ) throws -> ProvisionStep {
         let guestOS = session.guestOS
         var scripts: [String] = [guestOS.prepareScript()]
@@ -175,7 +176,7 @@ extension ImagePreparer {
                 sudo: guestOS == .linux ? true : nil)
         )
         return ProvisionStep(
-            script: scripts.joined(separator: "\n\n"), timeout: 900, failurePrefix: nil, outputLabel: nil,
+            script: scripts.joined(separator: "\n\n"), timeout: timeout, failurePrefix: nil, outputLabel: nil,
             doneMessage: "agent provisioning done")
     }
 
@@ -221,12 +222,13 @@ extension ImagePreparer {
         let result = try await ssh.exec(
             vm: session.vm, user: session.user, ip: session.ip, script: step.script, timeout: step.timeout)
         guard result.succeeded else {
-            throw ImagePreparer.provisioningFailure(prefix: step.failurePrefix, excerpt: result.failureExcerpt)
+            throw ImagePreparer.provisioningFailure(
+                prefix: step.failurePrefix, excerpt: result.bakeFailure(limit: step.timeout))
         }
         if let label = step.outputLabel {
             // Audit trail: the tail of the script's stdout (version prints
             // etc.) lands in the log, recording what went into this image.
-            let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+            let tail = LogRedactor.tail(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
             if !tail.isEmpty { Log.info("image", label + tail) }
         }
         Log.info("image", step.doneMessage)

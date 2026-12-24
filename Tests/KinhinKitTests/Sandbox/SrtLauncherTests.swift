@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class SrtLauncherTests: XCTestCase {
     private func text(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
@@ -24,10 +25,33 @@ final class SrtLauncherTests: XCTestCase {
         let flag = try XCTUnwrap(launch.argv.firstIndex(of: "--settings"))
         XCTAssertEqual(launch.argv[flag + 1], fixture.directory.settingsFile.path)
         XCTAssertEqual(launch.argv[flag - 1], fixture.srt)
+        XCTAssertEqual(
+            Array(launch.argv[(flag - 3)..<(flag - 1)]), ["/opt/node/bin/node", fixture.directory.launcher.path],
+            "srt starts through kinhin's launcher")
         let command = try XCTUnwrap(launch.argv.last)
         XCTAssertTrue(command.hasPrefix("export TMPDIR='\(fixture.directory.temporary.path)'; cd "), command)
         XCTAssertTrue(try text(fixture.directory.script).contains(#"export API_KEY='s3cret'\''quoted'"#))
         let mode = try FileManager.default.attributesOfItem(atPath: fixture.directory.script.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o600)
+    }
+
+    /// `srt` has no setting for shared memory, so the launcher adds the rule to the profile `srt` hands `sandbox-exec`,
+    /// and runs nothing when it cannot.
+    func testTheLauncherAddsKinhinsSeatbeltRulesOrRunsNothing() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        for profile in SandboxProfile.allCases {
+            XCTAssertEqual(SrtLauncher.seatbeltRules(for: profile), ["(deny ipc-posix-shm*)"], "\(profile)")
+        }
+        _ = try await fixture.launcher().prepare(
+            script: "true", environment: ["API_KEY": "s3cret"], profile: .generic, directory: fixture.directory)
+        let launcher = try text(fixture.directory.launcher)
+        XCTAssertTrue(launcher.contains(#"const rules = "(deny ipc-posix-shm*)""#), launcher)
+        XCTAssertTrue(launcher.contains(#"wrapped.indexOf(start + "'(version 1)")"#), launcher)
+        XCTAssertTrue(launcher.contains("process.exit(\(SrtLauncher.seatbeltRefusal))"), launcher)
+        XCTAssertTrue(launcher.contains(#"exec /usr/bin/sandbox-exec -p "$profile\n$rules" "$@""#), launcher)
+        XCTAssertFalse(launcher.contains("s3cret"))
+        let mode = try FileManager.default.attributesOfItem(atPath: fixture.directory.launcher.path)[.posixPermissions]
         XCTAssertEqual(mode as? Int, 0o600)
     }
 
@@ -65,6 +89,30 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertLessThan(ours.lowerBound, theirs.lowerBound)
     }
 
+    /// `srt` refuses a settings file with a key it does not expect to be null, so the three are absent unless asked for.
+    func testTLSInspectionIsWrittenOnlyWhenTheTaskAsksForIt() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        _ = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory,
+            allowedDomains: ["example.com"])
+        let plain = try text(fixture.directory.settingsFile)
+        for key in ["tlsTerminate", "requireHostMatch", "refuseOpaqueTunnels"] {
+            XCTAssertFalse(plain.contains(key), plain)
+        }
+        fixture.directory.remove()
+        let launch = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory,
+            allowedDomains: ["example.com"], inspectTLS: true)
+        XCTAssertTrue(launch.policy.inspectsTLS)
+        let inspected = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: fixture.directory.settingsFile)) as? [String: Any])
+        let network = try XCTUnwrap(inspected["network"] as? [String: Any])
+        XCTAssertEqual(network["requireHostMatch"] as? Bool, true)
+        XCTAssertEqual(network["refuseOpaqueTunnels"] as? Bool, true)
+        XCTAssertEqual((network["tlsTerminate"] as? [String: Any])?.count, 0)
+    }
+
     func testSettingsMatchThePolicy() async throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }
@@ -77,15 +125,91 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertEqual(written.network.allowedDomains, ["registry.npmjs.org", "example.com"])
     }
 
+    private func plan(_ profile: SandboxProfile, helper: String?, detachedHost: Bool = false) throws -> SrtLauncher.Plan
+    {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launcher = SrtLauncher(
+            requirements: fixture.requirements(),
+            host: SandboxHost(
+                home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "", supportDirectory: "/Users/me/support",
+                detached: detachedHost),
+            callerEnvironment: [:], detachHelper: helper,
+            identity: .init(user: "me", fullName: #"Me "Q" O\Brien"#, host: "mac.local"))
+        return try launcher.plan(
+            script: "true", environment: ["USER": "task-says"], profile: profile, directory: fixture.directory,
+            tools: .init(node: "/opt/node", ripgrep: "/opt/rg", srt: "/opt/srt"), allowedDomains: [],
+            isolatedFrom: [], hasSecrets: false, allowRead: [])
+    }
+
+    func testAGenericOrNodeRunStartsThroughTheDetachHelper() throws {
+        for profile in [SandboxProfile.generic, .node] {
+            let plan = try plan(profile, helper: "/opt/kinhin/bin/kinhin")
+            XCTAssertEqual(
+                Array(plan.argv.prefix(9)),
+                [
+                    "/opt/kinhin/bin/kinhin", "sandbox", "detach", "/bin/sh", "-c", SrtLauncher.launchdGuard, "sh",
+                    "/usr/bin/env", "-i",
+                ], "\(profile)")
+            XCTAssertTrue(SrtLauncher.launchdGuard.hasSuffix(#"exit 98; fi; exec "$@""#))
+            XCTAssertTrue(try XCTUnwrap(plan.argv.last).hasPrefix("export TMPDIR="))
+            let script = String(decoding: plan.script, as: UTF8.self)
+            XCTAssertTrue(script.contains("export LOGNAME='me'\n"), script)
+            // The task's own variable comes later, so it wins.
+            let ours = try XCTUnwrap(script.range(of: "export USER='me'\n"))
+            let theirs = try XCTUnwrap(script.range(of: "export USER='task-says'\n"))
+            XCTAssertLessThan(ours.lowerBound, theirs.lowerBound)
+            XCTAssertEqual(
+                plan.gitConfig.map { String(decoding: $0, as: UTF8.self) },
+                "[user]\n\tname = \"Me \\\"Q\\\" O\\\\Brien\"\n\temail = \"me@mac.local\"\n")
+        }
+    }
+
+    func testAnXcodeRunASandboxUsersRunAndARunWithoutAHelperStayAsTheyWere() throws {
+        let attached = [
+            try plan(.xcode, helper: "/opt/kinhin/bin/kinhin"),
+            try plan(.generic, helper: "/opt/kinhin/bin/kinhin", detachedHost: true),
+            try plan(.generic, helper: nil),
+        ]
+        for plan in attached {
+            XCTAssertEqual(Array(plan.argv.prefix(2)), ["/usr/bin/env", "-i"])
+            XCTAssertTrue(try XCTUnwrap(plan.argv.last).hasPrefix("export TMPDIR="))
+            XCTAssertNil(plan.gitConfig)
+            XCTAssertFalse(String(decoding: plan.script, as: UTF8.self).contains("LOGNAME"))
+        }
+    }
+
+    func testADetachedRunFindsItsGitIdentityInItsOwnHome() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launcher = SrtLauncher(
+            requirements: fixture.requirements(),
+            host: SandboxHost(home: "/Users/me", darwinTemp: "", darwinCache: "", supportDirectory: "/Users/me/s"),
+            callerEnvironment: [:], detachHelper: "/opt/kinhin/bin/kinhin",
+            identity: .init(user: "me", fullName: " - ", host: "mac.local"))
+        _ = try await launcher.prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory)
+        let config = try text(fixture.directory.home.appendingPathComponent(".gitconfig"))
+        XCTAssertEqual(config, "[user]\n\tname = \"me\"\n\temail = \"me@mac.local\"\n")
+    }
+
+    func testOnlyKinhinsOwnProgramsAreDetachHelpers() {
+        XCTAssertEqual(SandboxDetach.helper(executable: "/opt/homebrew/bin/kinhin"), "/opt/homebrew/bin/kinhin")
+        XCTAssertEqual(
+            SandboxDetach.helper(executable: "/Applications/kinhin.app/Contents/MacOS/kinhin"),
+            "/Applications/kinhin.app/Contents/MacOS/kinhin")
+        XCTAssertEqual(SandboxDetach.helper(executable: "/x/.build/debug/kinhin-app"), "/x/.build/debug/kinhin-app")
+        XCTAssertNil(SandboxDetach.helper(executable: "/Applications/Xcode.app/Contents/Developer/usr/bin/xctest"))
+        XCTAssertNil(SandboxDetach.helper(executable: "kinhin"))
+    }
+
     func testOnlyARunWithoutLaunchdGetsWhatItNeedsToBuild() throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }
         func plan(detached: Bool) throws -> SrtLauncher.Plan {
             let launcher = SrtLauncher(
                 requirements: fixture.requirements(),
-                host: SandboxHost(
-                    home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "", supportDirectory: "/Users/me/support",
-                    detached: detached),
+                host: .mac(darwinCache: "", detached: detached),
                 callerEnvironment: [:])
             return try launcher.plan(
                 script: "true", environment: [:], profile: .xcode, directory: fixture.directory,

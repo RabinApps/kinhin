@@ -20,7 +20,9 @@ final class IsolationPolicyTests: XCTestCase {
     func testStrictHostsAsManyRunnersAsItIsToldAndStaysStrictOtherwise() {
         let policy = IsolationPolicy.make(.strict, explicit: true, strictRunnersPerVM: 3)
         XCTAssertEqual(policy.maxRunnersPerVM, 3)
-        XCTAssertEqual(policy.effectiveRunnersPerVM(1), 3, "runners_per_vm plays no part under strict")
+        XCTAssertEqual(policy.effectiveRunnersPerVM(3), 3)
+        XCTAssertEqual(policy.effectiveRunnersPerVM(1), 1, "what it was made with is a cap, not a count")
+        XCTAssertEqual(policy.effectiveRunnersPerVM(5), 3)
         XCTAssertTrue(policy.sharesStrictGuest)
         XCTAssertTrue(policy.requiresSoftnet)
         XCTAssertFalse(policy.runnerUserSudo)

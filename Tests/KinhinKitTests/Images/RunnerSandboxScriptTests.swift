@@ -106,13 +106,13 @@ final class RunnerSandboxScriptTests: XCTestCase {
     // MARK: - Wiring
 
     func testTheSettingReachesRoutesExceptStrictOnes() throws {
-        let config = try ConfigLoader.parse("runner_sandbox: true\nrunner_user_sudo: true")
+        let config = try ConfigLoader.parse("runner_sandbox: true\nrunner_user_sudo: true", host: .macOS())
         let shared = RepoRoute.from(config: config)
         XCTAssertTrue(shared.runnerSandbox)
         XCTAssertFalse(shared.runnerUserSudo, "a sandboxed runner has no sudo")
         XCTAssertFalse(
             RepoRoute.from(config: config, isolation: .make(.strict, explicit: true)).runnerSandbox)
-        XCTAssertFalse(RepoRoute.from(config: try ConfigLoader.parse("labels: [a]")).runnerSandbox)
+        XCTAssertFalse(RepoRoute.from(config: try ConfigLoader.parse("labels: [a]", host: .macOS())).runnerSandbox)
     }
 
     func testBuildkiteUsesTheSandboxedScriptOnLinuxGuests() async throws {

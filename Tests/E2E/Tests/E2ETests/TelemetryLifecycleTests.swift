@@ -26,6 +26,13 @@ extension Infra {
             (try? await Http.request("GET", "http://127.0.0.1:\(port)/metrics", timeout: 5))?.text ?? ""
         }
 
+        /// The finished jobs of every result together: each result is a series of its own.
+        private static func completed(_ body: String) -> Double {
+            ["success", "failure", "cancellation", "timeout", "skip", "unknown"].reduce(0) { total, result in
+                total + (sample(body, "kinhin_jobs_completed", labels: ["cicd_pipeline_result=\"\(result)\""]) ?? 0)
+            }
+        }
+
         /// The value of the first sample of `name` whose line also contains every fragment in `labels`.
         private static func sample(_ body: String, _ name: String, labels: [String] = []) -> Double? {
             for line in body.split(separator: "\n") where line.hasPrefix(name) {
@@ -53,7 +60,7 @@ extension Infra {
                 // Metrics: the job was picked up and finished, and each kinhin-controlled phase was timed.
                 let body = try await eventually("job metrics on /metrics", timeout: 300, interval: 3) {
                     let text = await Self.scrape(port)
-                    let done = Self.sample(text, "kinhin_jobs_completed") ?? 0
+                    let done = Self.completed(text)
                     let teardown = Self.sample(text, "kinhin_runner_teardown_duration_count")
                     return done >= 1 && teardown != nil ? text : nil
                 }
@@ -65,9 +72,8 @@ extension Infra {
                 }
                 #expect((Self.sample(body, "kinhin_runner_teardown_duration_count") ?? 0) >= 1)
                 #expect(body.contains("cicd_pipeline_run_duration"), "the job's run time is a histogram")
-                // The verdict is the forge's: every forge but Bitbucket says success; a forge that cannot say reads `unknown`, never a guess.
-                let verdict = cell.forge != .bitbucket ? "success" : "unknown"
-                #expect(body.contains("cicd_pipeline_result=\"\(verdict)\""), "\(body.prefix(2000))")
+                // The verdict is the forge's, or on Bitbucket its runner's.
+                #expect(body.contains("cicd_pipeline_result=\"success\""), "\(body.prefix(2000))")
 
                 // Cardinality: instance names, runner names and job identifiers never become labels.
                 let prefix = Instances.ownPrefix
@@ -78,7 +84,9 @@ extension Infra {
                 // Traces: one job trace with kinhin's measured phases; ids live on the spans.
                 let traces = try await eventually("the job trace", timeout: 120, interval: 2) {
                     let posts = await collector.requests(to: "/v1/traces")
-                    return posts.contains { $0.has("kinhin.job") && $0.has("teardown") } ? posts : nil
+                    // The root span can end one export after its children.
+                    return posts.contains { $0.has("kinhin.job") } && posts.contains { $0.has("teardown") }
+                        ? posts : nil
                 }
                 let names = Set(traces.flatMap(\.strings))
                 for span in ["kinhin.job", "provision", "boot_ready", "registration", "run", "teardown"] {
@@ -128,15 +136,13 @@ extension Infra {
                 }
                 let body = try await eventually("the job to be counted", timeout: 300, interval: 3) {
                     let text = await Self.scrape(port)
-                    return (Self.sample(text, "kinhin_jobs_completed") ?? 0) >= 1 ? text : nil
+                    return (Self.completed(text)) >= 1 ? text : nil
                 }
                 #expect((Self.sample(body, "kinhin_jobs_picked_up") ?? 0) >= 1)
                 // `result` says the job ended, not that it passed: kinhin cannot see the workflow's verdict.
                 #expect(
                     !body.contains("cicd_pipeline_result=\"success\""), "kinhin must not claim a failed job succeeded")
-                if cell.forge != .bitbucket {
-                    #expect(body.contains("cicd_pipeline_result=\"failure\""), "the forge's verdict is the result")
-                }
+                #expect(body.contains("cicd_pipeline_result=\"failure\""), "the job's verdict is the result")
                 // A workflow that fails is the user's failure, not a kinhin error.
                 #expect(
                     Self.sample(body, "cicd_system_errors") == nil,
@@ -145,7 +151,7 @@ extension Infra {
                 // The fleet recovers, and the next job is counted too.
                 _ = try await lane.runJob(name: "after-failure")
                 try await eventually("the second job to be counted", timeout: 300, interval: 3) {
-                    (Self.sample(await Self.scrape(port), "kinhin_jobs_completed") ?? 0) >= 2 ? true : nil as Bool?
+                    Self.completed(await Self.scrape(port)) >= 2 ? true : nil as Bool?
                 }
             }
         }

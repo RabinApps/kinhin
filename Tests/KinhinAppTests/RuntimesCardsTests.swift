@@ -44,6 +44,7 @@ final class RuntimesCardsTests: XCTestCase {
         try (yaml ?? config).write(to: configURL, atomically: true, encoding: .utf8)
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.reload()
         for _ in 0..<100 where !model.hasLoadedForTesting || model.isProbingHealth {
             try await Task.sleep(nanoseconds: 50_000_000)
@@ -118,6 +119,7 @@ final class RuntimesCardsTests: XCTestCase {
     func testConfigMissingIsNotConfigUnreadable() async throws {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         XCTAssertTrue(model.configMissing)
         try "labels: [unterminated\n".write(to: configURL, atomically: true, encoding: .utf8)
         XCTAssertFalse(model.configMissing)

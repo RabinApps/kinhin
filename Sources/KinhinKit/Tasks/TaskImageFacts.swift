@@ -25,6 +25,12 @@ public struct TaskImageFacts: Sendable, Equatable {
             })
     }
 
+    /// The Docker image a task runs on. The image is nil without a `docker:` section, which leaves the task the default.
+    public static func docker(config: KinhinConfig) -> TaskImageFacts {
+        TaskImageFacts(
+            runtime: .docker, image: config.docker?.image, bakedTools: bakedTools(in: config.docker?.toolchains))
+    }
+
     /// The tart and container images a task can run on. nil container = the config has no Apple-container pool.
     public static func from(config: KinhinConfig) -> (container: TaskImageFacts?, tart: TaskImageFacts) {
         let tart = TaskImageFacts(

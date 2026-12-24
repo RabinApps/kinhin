@@ -120,7 +120,9 @@ extension SetupStatusComputer {
                     title: "Docker",
                     ok: false,
                     detail: blocked
-                        ?? "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)",
+                        ?? (facts.os == .macOS
+                            ? "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)"
+                            : "jobs on this Linux host run in Docker, which is not installed"),
                     action: blocked == nil ? "install_docker" : nil
                 ))
         case .broken(let why):

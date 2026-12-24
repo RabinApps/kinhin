@@ -145,14 +145,12 @@ extension RunnerBootstrap {
     }
 
     /// Starts one isolated JIT runner as its user. The encoded config is written to `<agentdir>/.kinhin-jitconfig`
-    /// (`secretFileScript`), then `run.sh` starts as that user. The `sh -c` reads the file into
-    /// `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before the job starts and the
-    /// config is in no argv.
+    /// (`secretFileScript`), then `run.sh` starts as that user through `jitConfigFileRunBody`, which reads the file
+    /// into `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before the job starts
+    /// and the config is in no argv.
     private static func isolatedJitStartScript(_ runner: IsolatedJitRunner) -> String {
-        let configFile = guestPathWord(runner.directory + "/.kinhin-jitconfig")
-        let inner =
-            "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
-            + "exec ./run.sh > run.log 2>&1 </dev/null"
+        let configFile = guestPathWord(runner.directory + "/" + jitConfigFileName)
+        let inner = jitConfigFileRunBody
         let pidSetup =
             runner.pidFile.map {
                 "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"
@@ -179,8 +177,8 @@ extension RunnerBootstrap {
     /// under `/opt/gitea-runner` and is handed to its user, with `config.yaml` (kinhin's content) and `joblogs`
     /// written first by that user, so the daemon's log directory is the one kinhin streams and no root write lands
     /// in a directory the runner user controls. Every runner registers before any daemon
-    /// starts, as the GitHub body does: a started daemon already runs job code, and `register` takes its token
-    /// through `--token` here, which `ps` shows while it runs.
+    /// starts, as the GitHub body does: a started daemon already runs job code. `register` takes its token through
+    /// `--token-file` (the runner user's own `<run-N>/.kinhin-token`), so no argv carries it.
     static func isolatedGiteaRegistrationBody(
         instance: String,
         token: String,
@@ -218,8 +216,9 @@ extension RunnerBootstrap {
             let ephemeralFlag = ephemeral ? "--ephemeral " : ""
             // An ephemeral register keeps its log, which says whether the server honoured the flag.
             let output = ephemeral ? "2>&1" : ">/dev/null"
+            // `--token-file` (gitea/runner, in the pinned version) reads the token itself, so the argv holds the path.
             let register =
-                "\"$1\" register --no-interactive \(ephemeralFlag)--instance \"$2\" --token \"$(cat \"$3\")\" "
+                "\"$1\" register --no-interactive \(ephemeralFlag)--instance \"$2\" --token-file \"$3\" "
                 + "--labels \"$4\" --name \"$5\" \(output); rc=$?; rm -f \"$3\"; exit $rc"
             let registerCommand = giteaRegisterCommand(
                 """

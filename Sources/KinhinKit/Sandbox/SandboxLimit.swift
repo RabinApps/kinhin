@@ -9,11 +9,14 @@ import Foundation
 public enum SandboxLimit: String, Codable, Sendable, CaseIterable {
     case simulator
     case codeSigning
+    /// The `xcode` profile on a Linux host.
+    case xcode
 
     public var summary: String {
         switch self {
         case .simulator: return "the iOS Simulator"
         case .codeSigning: return "code signing with the login Keychain"
+        case .xcode: return "Xcode"
         }
     }
 
@@ -29,6 +32,7 @@ public enum SandboxLimit: String, Codable, Sendable, CaseIterable {
                 #"\bCODE_SIGN_IDENTITY=["']?[A-Za-z]"#, #"\b-exportArchive\b|\s-exportArchive\b"#,
                 #"\bnotarytool\b"#,
             ]
+        case .xcode: return []  // known from the profile, not from the command
         }
     }
 

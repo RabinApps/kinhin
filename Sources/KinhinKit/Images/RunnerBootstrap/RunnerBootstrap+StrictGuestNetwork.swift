@@ -1,48 +1,18 @@
 import Foundation
 
-// MARK: - Per-user network rules for several `strict` runners in one Tart guest
-
-/// Runner users of one `strict` guest share one network stack, so job A can connect to job B's `localhost` or VM-IP
-/// services (a dev server, a database, a debug port). What can and cannot be done about that, by guest OS:
-///
-/// **macOS (pf), done here.** pf's `user` keyword matches the owner of the *local socket on the side being
-/// evaluated*: the sender's socket for `out`, the receiver's (the listener, found by the destination tuple) for `in`.
-/// A loopback connection (and a connection to the guest's own VM address, which the kernel also delivers over `lo0`)
-/// is evaluated twice, once `out` and once `in` on `lo0`. No single rule can say "sender's user differs from the
-/// receiver's". Two rules and a tag can: the `out` pass tags the packet with its sender's runner (the tag lives on the
-/// packet, which crosses `lo0` as one mbuf), and the `in` pass drops a packet that carries runner X's tag when the
-/// receiving socket belongs to a different runner. A user's own loopback traffic, traffic to or from non-runner users
-/// (`admin`/root: the guest agent, `sshd`), and everything on `en0` (the internet, DNS, DHCP, SSH) never matches.
-/// The tag rules use `no state` so the `in` pass is evaluated by rule, not waved through by the state the `out` pass
-/// would have made.
-///
-/// That is a belief about pf's behaviour on `lo0`, not something checked live, so the script **verifies it in the
-/// guest** after loading the rules: a listener per runner user, then connections as each user to its own listener (must
-/// work) and to the sibling's (must fail), on `127.0.0.1` and on the VM's address. If the rules do not load, or the
-/// probe shows a sibling still reachable, or a user lost its own loopback, the script exits non-zero.
-///
-/// Fail closed, not warn: `strict_runners_per_vm` is only sold as a boundary, the caller already deletes the instance
-/// when `lockGuestAdminScript` fails, and a warning nobody reads leaves jobs believing in a boundary that is not there.
-/// The cost is that if pf does not behave as described, shared strict macOS VMs cannot start until the rules change;
-/// that is visible and the honest outcome.
-///
-/// What this cannot do (and does not claim): stop a runner from binding a port a sibling wants (pf sees no `bind`;
-/// the sibling's connect to it is then refused rather than answered, so a squatted port is a denial of service, not an
-/// impersonation), limit CPU, memory, disk or the rate of outbound traffic to the internet, or separate the two users'
-/// traffic to remote hosts.
-///
-/// **Linux (nftables / iptables owner), not achievable, so nothing is installed.** `meta skuid` / `-m owner` need
-/// `skb->sk`, which exists for the *sender* of a locally generated packet. On the receive side the socket is only known
-/// for established TCP flows (never for the first SYN to a listener, and loopback orphans the skb), and `socket` matches
-/// transparent/mark/wildcard/cgroup, not uid. So "connect to a port another user listens on" cannot be recognised, and
-/// "drop every runner's loopback" would break each job's own `localhost`. The honest subset needs a network namespace
-/// per runner (or per-user cgroups with delegated `socket cgroupv2` matches), which changes how runners are launched.
-/// On Linux the script prints a warning and succeeds; `docs/isolation.md` says the network stack stays shared.
 extension RunnerBootstrap {
-    /// What a `strict` guest with several runners needs before the forge script runs: the runner users exist already
-    /// (the forge script's own creation then finds them), they are kept out of the `docker` group (`strict` gives no
-    /// Docker access, and a Docker socket is root), and the per-user network rules are loaded and probed. A failure
-    /// ends the script, so the instance is not used.
+    static let runnerNetworkAnchor = "com.apple/kinhin-runners"
+    static let runnerNetworkProxyV4 = "127.0.0.254"
+    static let runnerNetworkProxyV6 = "fd6b:696e:6869:6e00::1"
+    static let runnerNetworkProxyPort = 45999
+    static let runnerNetworkGatekeeperLabel = "dev.kinhin.netgate"
+    static let runnerNetworkGatekeeperPath = "/usr/local/libexec/kinhin-netgate.pl"
+    static let runnerNetworkGatekeeperPlistPath = "/Library/LaunchDaemons/dev.kinhin.netgate.plist"
+    static let runnerNetworkGatekeeperReadyPath = "/var/run/kinhin-netgate.ready"
+    static var runnerNetworkGatekeeperSource: String {
+        String(decoding: PackageResources.Netgate_pl, as: UTF8.self)
+    }
+
     static func strictSharedGuestPrefix(runnerCount: Int) -> String {
         let users = (1...max(1, runnerCount)).map { createRunnerUserScript(RunnerUser(index: $0)) }
         return
@@ -52,16 +22,9 @@ extension RunnerBootstrap {
             + "\n"
     }
 
-    /// Anchor under `com.apple/`, which the stock `/etc/pf.conf` evaluates (`anchor "com.apple/*"`).
-    static let runnerNetworkAnchor = "com.apple/kinhin-runners"
-
-    /// Installs and verifies the per-user loopback rules for runner users `kinhin-r1...kinhin-rN`. Runs as the SSH user
-    /// (it has `sudo`), after every runner user exists (pf resolves the users' ids when it loads) and before any runner
-    /// starts: the probe starts and stops short-lived listeners as two of the users. `runnerCount` of 1 or less needs
-    /// no rules and does nothing.
     static func runnerUserNetworkRulesScript(runnerCount: Int) -> String {
         guard runnerCount > 1 else {
-            return ": # strict_runners_per_vm: one runner user, no sibling on the network stack"
+            return ": # runners_per_vm: one runner user, no sibling on the network stack"
         }
         let indices = Array(1...runnerCount)
         let uidLines = indices.map { index in
@@ -71,18 +34,56 @@ extension RunnerBootstrap {
                 [ -n "$kinhin_uid_\(index)" ] || kinhin_net_fail "user \(name) does not exist"
                 """
         }.joined(separator: "\n")
-        let ruleLines = indices.map { index -> String in
-            let others = indices.filter { $0 != index }.map { "$kinhin_uid_\($0)" }.joined(separator: " ")
+        let proxyRules = """
+            no rdr on lo0 inet proto { tcp udp } from \(runnerNetworkProxyV4) to any
+            no rdr on lo0 inet proto { tcp udp } from any to \(runnerNetworkProxyV4)
+            no rdr on lo0 inet6 proto { tcp udp } from \(runnerNetworkProxyV6) to any
+            no rdr on lo0 inet6 proto { tcp udp } from any to \(runnerNetworkProxyV6)
+            rdr on lo0 inet proto { tcp udp } from any to any -> \(runnerNetworkProxyV4) port \(runnerNetworkProxyPort)
+            rdr on lo0 inet6 proto { tcp udp } from any to any -> \(runnerNetworkProxyV6) port \(runnerNetworkProxyPort)
+            pass out quick on lo0 proto { tcp udp } from \(runnerNetworkProxyV4) to any user root
+            pass out quick on lo0 proto { tcp udp } from \(runnerNetworkProxyV6) to any user root
+            pass out quick on lo0 proto udp from \(runnerNetworkProxyV4) to \(runnerNetworkProxyV4)
+            pass out quick on lo0 proto udp from \(runnerNetworkProxyV6) to \(runnerNetworkProxyV6)
+            block drop out quick on lo0 proto { tcp udp } from \(runnerNetworkProxyV4) to any
+            block drop out quick on lo0 proto { tcp udp } from \(runnerNetworkProxyV6) to any
+            pass in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV4) user root
+            pass in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV6) user root
+            block drop in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV4)
+            block drop in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV6)
+            pass quick on lo0 proto { tcp udp } from any to any
+            """
+        let listenLines = indices.map { index -> String in
+            let name = RunnerUser(index: index).name
+            let port = 49400 + index
             return """
-                pass out quick on lo0 proto { tcp udp } from any to any user $kinhin_uid_\(index) tag KINHIN_R\(index) no state
-                block drop in quick on lo0 proto { tcp udp } from any to any tagged KINHIN_R\(index) user { \(others) }
+                kinhin_listen \(name) 0.0.0.0 \(port)
+                kinhin_listen \(name) ::1 \(port)
                 """
         }.joined(separator: "\n")
-        let anchor = runnerNetworkAnchor
+        let probeLines = indices.flatMap { index -> [String] in
+            let name = RunnerUser(index: index).name
+            var lines = [
+                "kinhin_connect \(name) \"$kinhin_host\" \(49400 + index) || kinhin_net_fail \"runner \(index) lost its own loopback service on $kinhin_host\""
+            ]
+            for other in indices where other != index {
+                lines.append(
+                    "if kinhin_connect \(name) \"$kinhin_host\" \(49400 + other); then kinhin_net_fail \"runner \(index) still reaches runner \(other) on $kinhin_host\"; fi"
+                )
+            }
+            return lines
+        }.joined(separator: "\n")
         return #"""
-            # strict_runners_per_vm: a runner user may not connect to a socket another runner user owns.
+            # runners_per_vm: a runner user may not connect to a socket another runner user owns.
+            kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-\#(runnerNetworkGatekeeperReadyPath)}"
+            kinhin_pf_loaded=0
             kinhin_net_fail() {
               sudo -n pkill -f 'kinhin-probe-[l]istener' >/dev/null 2>&1 || true
+              if [ "$kinhin_pf_loaded" = 1 ]; then
+                sudo -n pfctl -a \#(runnerNetworkAnchor) -F all >/dev/null 2>&1 || true
+              fi
+              sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
+              sudo -n rm -f "$kinhin_gatekeeper_ready" >/dev/null 2>&1 || true
               echo "kinhin: runner network rules: $1; refusing to share this guest between runners" >&2
               exit 1
             }
@@ -91,35 +92,83 @@ extension RunnerBootstrap {
             else
               PATH="$PATH:/sbin:/usr/sbin"
             \#(uidLines)
+              sudo -n mkdir -p /usr/local/libexec
+              sudo -n tee \#(runnerNetworkGatekeeperPath) >/dev/null <<'KINHIN_NETGATE'
+            \#(runnerNetworkGatekeeperSource)
+            KINHIN_NETGATE
+              sudo -n chmod 755 \#(runnerNetworkGatekeeperPath)
+              sudo -n mkdir -p /Library/LaunchDaemons
+              sudo -n tee \#(runnerNetworkGatekeeperPlistPath) >/dev/null <<'KINHIN_PLIST'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+              <key>Label</key>
+              <string>\#(runnerNetworkGatekeeperLabel)</string>
+              <key>ProgramArguments</key>
+              <array>
+                <string>/usr/bin/perl</string>
+                <string>\#(runnerNetworkGatekeeperPath)</string>
+            \#(indices.map { index in "                <string>\(600 + index)</string>" }.joined(separator: "\n"))
+              </array>
+              <key>RunAtLoad</key>
+              <true/>
+            </dict>
+            </plist>
+            KINHIN_PLIST
+              sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
+              # Removing the ready file after bootout ensures a file left by an old daemon cannot look like the new one.
+              sudo -n rm -f "$kinhin_gatekeeper_ready"
+              kinhin_ensure_alias() {
+                kinhin_alias_addr="$1"; shift
+                sudo -n ifconfig lo0 "$@" >/dev/null 2>&1 && return 0
+                # An alias already configured makes SIOCAIFADDR fail with "File exists"; accept that case only.
+                ifconfig lo0 2>/dev/null | awk -v a="$kinhin_alias_addr" '{ for (i = 1; i <= NF; i++) if ($i == a) found = 1 } END { exit !found }' && return 0
+                kinhin_net_fail "could not add the proxy alias $kinhin_alias_addr to lo0"
+              }
+              kinhin_ensure_alias \#(runnerNetworkProxyV4) alias \#(runnerNetworkProxyV4)
+              kinhin_ensure_alias \#(runnerNetworkProxyV6) inet6 alias \#(runnerNetworkProxyV6)
+              kinhin_booted=0
+              for kinhin_try in $(seq 1 10); do
+                if sudo -n launchctl bootstrap system \#(runnerNetworkGatekeeperPlistPath) >/dev/null 2>&1; then kinhin_booted=1; break; fi
+                # A launchctl bootout that has not finished unloading the old daemon makes bootstrap fail; retry.
+                sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
+                sleep 0.1
+              done
+              [ "$kinhin_booted" = 1 ] || kinhin_net_fail "could not start the network gatekeeper"
+              kinhin_ready=0
+              for kinhin_i in $(seq 1 50); do
+                if [ -f "$kinhin_gatekeeper_ready" ]; then kinhin_ready=1; break; fi
+                sleep 0.1
+              done
+              [ "$kinhin_ready" = 1 ] || kinhin_net_fail "network gatekeeper did not start"
+
               kinhin_rules="$(cat <<KINHIN_PF
-            \#(ruleLines)
+            \#(proxyRules)
             KINHIN_PF
             )"
               sudo -n pfctl -f /etc/pf.conf >/dev/null 2>&1 || kinhin_net_fail "could not load /etc/pf.conf"
               sudo -n pfctl -E >/dev/null 2>&1 || kinhin_net_fail "could not enable pf"
-              printf '%s\n' "$kinhin_rules" | sudo -n pfctl -a \#(anchor) -f - >/dev/null 2>&1 || kinhin_net_fail "pf refused the rules"
-              kinhin_loaded="$(sudo -n pfctl -a \#(anchor) -sr 2>/dev/null)"
-            \#(indices.map { "  printf '%s\\n' \"$kinhin_loaded\" | grep -q 'tagged KINHIN_R\($0)' || kinhin_net_fail \"rules for runner \($0) are not loaded\"" }.joined(separator: "\n"))
+              printf '%s\n' "$kinhin_rules" | sudo -n pfctl -a \#(runnerNetworkAnchor) -f - >/dev/null 2>&1 || kinhin_net_fail "pf refused the rules"
+              kinhin_pf_loaded=1
+              kinhin_loaded="$(sudo -n pfctl -a \#(runnerNetworkAnchor) -sr 2>/dev/null)"
+              printf '%s\n' "$kinhin_loaded" | grep -q 'pass quick on lo0' || kinhin_net_fail "proxy rules are not loaded"
 
               # Verify the behaviour pf is believed to have: own loopback works, a sibling's does not.
-              kinhin_marker="kinhin-probe-"; kinhin_marker="${kinhin_marker}listener"
+              kinhin_marker="kinhin-probe-listener"
               kinhin_listen() {
-                sudo -n -u "$1" perl -MIO::Socket::INET -e 'alarm 40; my $s = IO::Socket::INET->new(Listen => 8, LocalAddr => "0.0.0.0", LocalPort => $ARGV[0], ReuseAddr => 1) or exit 2; while (my $c = $s->accept) { print $c "kinhin\n"; close $c }' "$2" "$kinhin_marker" >/dev/null 2>&1 &
+                sudo -n -u "$1" perl -MIO::Socket::IP -e 'alarm 40; my $s = IO::Socket::IP->new(Listen => 8, LocalAddr => $ARGV[0], LocalPort => $ARGV[1], ReuseAddr => 1) or exit 2; while (my $c = $s->accept) { print $c "kinhin\n"; close $c }' "$2" "$3" "$kinhin_marker" >/dev/null 2>&1 &
               }
               kinhin_connect() {
-                sudo -n -u "$1" perl -MIO::Socket::INET -e 'alarm 6; my $s = IO::Socket::INET->new(PeerAddr => $ARGV[0], PeerPort => $ARGV[1], Timeout => 2) or exit 1; my $l = <$s>; exit(defined $l && $l =~ /kinhin/ ? 0 : 1)' "$2" "$3" >/dev/null 2>&1
+                sudo -n -u "$1" perl -MIO::Socket::IP -e 'alarm 6; my $s = IO::Socket::IP->new(PeerAddr => $ARGV[0], PeerPort => $ARGV[1], Timeout => 2) or exit 1; my $l = <$s>; exit(defined $l && $l =~ /kinhin/ ? 0 : 1)' "$2" "$3" >/dev/null 2>&1
               }
-              kinhin_listen kinhin-r1 49401
-              kinhin_listen kinhin-r2 49402
+            \#(listenLines)
               sleep 1
-              kinhin_hosts="127.0.0.1"
+              kinhin_hosts="127.0.0.1 ::1"
               kinhin_ip="$(ipconfig getifaddr en0 2>/dev/null)"
-              if [ -n "$kinhin_ip" ]; then kinhin_hosts="127.0.0.1 $kinhin_ip"; else echo "kinhin: warning: no en0 address; the VM address was not probed" >&2; fi
+              if [ -n "$kinhin_ip" ]; then kinhin_hosts="$kinhin_hosts $kinhin_ip"; else echo "kinhin: warning: no en0 address; the VM address was not probed" >&2; fi
               for kinhin_host in $kinhin_hosts; do
-                kinhin_connect kinhin-r1 "$kinhin_host" 49401 || kinhin_net_fail "runner 1 lost its own loopback service on $kinhin_host"
-                kinhin_connect kinhin-r2 "$kinhin_host" 49402 || kinhin_net_fail "runner 2 lost its own loopback service on $kinhin_host"
-                if kinhin_connect kinhin-r1 "$kinhin_host" 49402; then kinhin_net_fail "runner 1 still reaches runner 2 on $kinhin_host"; fi
-                if kinhin_connect kinhin-r2 "$kinhin_host" 49401; then kinhin_net_fail "runner 2 still reaches runner 1 on $kinhin_host"; fi
+            \#(probeLines)
               done
               sudo -n pkill -f 'kinhin-probe-[l]istener' >/dev/null 2>&1 || true
             fi

@@ -57,6 +57,8 @@ def dotc(c,s=8): return f'<Frame w={{{s}}} h={{{s}}} rounded={{{s//2}}} bg="{c}"
 def card(title,sub="",body="",right="",collapsed=False):
     h=hrow(vcol(T(title,13,600),T(sub,11,400,TX2) if sub else "",gap=2,fill=False),sp(),right,justify="between") if title else ""
     return f'<Frame flex="col" w="fill" p={{16}} gap={{12}} rounded={{10}} bg="{SURF}" stroke="{BOR}">{h}{body}</Frame>'
+# The trailing control that opens a popover: `info.circle` in the app.
+def info_button(): return f'<Frame name="Info button" flex="row" w={{24}} h={{24}} items="center" justify="center" rounded={{12}}><Frame name="info.circle" flex="row" w={{16}} h={{16}} items="center" justify="center" rounded={{8}} stroke="{ACC}">{T("i",12,600,ACC)}</Frame></Frame>'
 def banner(k,text,action=""):
     c=FILL[k]
     return f'<Frame flex="row" w="fill" px={{12}} py={{8}} gap={{10}} items="center" rounded={{8}} bg="{c}1F" stroke="{c}">{T("⚠",13,700,c)}{T(text,13,500,TX,fill=True)}{action}</Frame>'

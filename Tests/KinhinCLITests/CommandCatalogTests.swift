@@ -23,11 +23,11 @@ final class CommandCatalogTests: XCTestCase {
                 check(spec.subcommands, spec.name)
             }
         }
-        check(CommandCatalog.all, "the top level")
+        check(CommandCatalog.all(), "the top level")
     }
 
     func testFlagSpellingsAreUniqueWithinACommandAndLookLikeFlags() {
-        walk(CommandCatalog.all) { spec, path in
+        walk(CommandCatalog.all()) { spec, path in
             var seen: Set<String> = []
             for flag in spec.flags {
                 for name in flag.names {
@@ -45,7 +45,7 @@ final class CommandCatalogTests: XCTestCase {
     }
 
     func testEveryCommandHasASummaryAndDefaultsPointAtRealSubcommands() {
-        walk(CommandCatalog.all) { spec, path in
+        walk(CommandCatalog.all()) { spec, path in
             XCTAssertFalse(spec.summary.isEmpty, "\(path) has no summary")
             XCTAssertLessThanOrEqual(spec.summary.count, 64, "\(path): keep the summary to one overview line")
             if let name = spec.defaultSubcommand {
@@ -98,7 +98,7 @@ final class CommandCatalogTests: XCTestCase {
 
     func testEveryFlagLiteralInACommandBodyIsDeclaredInTheCatalog() throws {
         var declared: Set<String> = ["--help", "-h", "--"]
-        walk(CommandCatalog.all) { spec, _ in
+        walk(CommandCatalog.all()) { spec, _ in
             declared.formUnion(spec.flags.flatMap(\.names))
             declared.formUnion(spec.aliases.filter { $0.hasPrefix("--") })
         }

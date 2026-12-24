@@ -34,7 +34,14 @@ struct WebhookSink: AlertSink {
             })
     }
 
-    /// The body and content headers of `event` for `format`. ntfy takes the message as the plain-text body.
+    /// Slack's control characters escaped, so `<!channel>` or `<url|text>` in a message stays text.
+    private static func slackEscaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    /// The body and content headers of `event` for `format`. ntfy takes the message as the plain-text body. A message
+    /// can quote a forge's answer, so it must not notify a channel or make a link in Slack or Discord.
     static func request(for event: AlertEvent, format: Format) throws -> (Data, [String: String]) {
         let json = ["Content-Type": "application/json"]
         switch format {
@@ -43,8 +50,10 @@ struct WebhookSink: AlertSink {
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.sortedKeys]
             return (try encoder.encode(event), json)
-        case .slack: return (try JSONSerialization.data(withJSONObject: ["text": event.summary]), json)
-        case .discord: return (try JSONSerialization.data(withJSONObject: ["content": event.summary]), json)
+        case .slack: return (try JSONSerialization.data(withJSONObject: ["text": slackEscaped(event.summary)]), json)
+        case .discord:
+            let body: [String: Any] = ["content": event.summary, "allowed_mentions": ["parse": [String]()]]
+            return (try JSONSerialization.data(withJSONObject: body), json)
         case .ntfy:
             return (Data(event.summary.utf8), ["Content-Type": "text/plain; charset=utf-8", "Title": "kinhin"])
         }

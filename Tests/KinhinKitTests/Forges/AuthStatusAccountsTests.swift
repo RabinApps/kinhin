@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class AuthStatusAccountsTests: XCTestCase {
     private let config = try! ConfigLoader.parse(
@@ -9,7 +10,7 @@ final class AuthStatusAccountsTests: XCTestCase {
         accounts:
           - {name: work, forge: github, scope: bigco}
 
-        """)
+        """, host: .macOS())
 
     func testReportListsAccountsAndKeepsLegacyForges() {
         let report = AuthStatusReporter.report(
@@ -28,7 +29,7 @@ final class AuthStatusAccountsTests: XCTestCase {
 
     func testAccountsOnlyConfigIsGoodWithJustAccountTokens() throws {
         let cfg = try ConfigLoader.parse(
-            "labels: [a]\naccounts:\n  - {name: work, forge: github, scope: bigco}\n")
+            "labels: [a]\naccounts:\n  - {name: work, forge: github, scope: bigco}\n", host: .macOS())
         let report = AuthStatusReporter.report(config: cfg, load: { _ in nil }, loadAccount: { _, _ in "t" })
         XCTAssertTrue(report.allGood)
     }

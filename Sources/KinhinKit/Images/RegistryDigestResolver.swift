@@ -24,6 +24,8 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
     /// The registry API root for the reference's host. ghcr.io serves both
     /// the API and the token endpoint on the same host.
     let session: URLSession
+    /// The ceiling on one answer (tests lower it).
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     public init(session: URLSession? = nil) {
         if let session {
@@ -179,7 +181,7 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(Self.manifestAccept, forHTTPHeaderField: "Accept")
         request.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
-        let (_, response) = try await session.data(for: request)
+        let (_, response) = try await session.boundedData(for: request, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse else {
             throw ImageError.malformedVersionFeed(
                 feed: "\(host)/\(repository):\(tag)", reason: "registry answer was not HTTP")
@@ -206,7 +208,7 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
         var request = URLRequest(url: url)
         if let accept { request.setValue(accept, forHTTPHeaderField: "Accept") }
         request.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.boundedData(for: request, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }

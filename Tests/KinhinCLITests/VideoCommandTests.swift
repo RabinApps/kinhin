@@ -23,6 +23,14 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(VideoCommand.operand(in: ["--fast", "social/vertical", "--format", "9:16"]), "social/vertical")
     }
 
+    /// With one video in the repository its file name is used unasked, so the repository chose it.
+    func testTheReadyLineQuotesAHostileVideoName() {
+        XCTAssertEqual(VideoCommand.readyLine(project: "launch"), "Ready to build: `kinhin video build launch`.")
+        XCTAssertEqual(
+            VideoCommand.readyLine(project: "a;$(x)"), "Ready to build: `kinhin video build 'a;$(x)'`.")
+        XCTAssertEqual(VideoCommand.readyLine(project: nil), "Every video is ready to build.")
+    }
+
     func testInitThenListRoundTrips() throws {
         try VideoCommand.initialize(["launch", "--dir", repo.path])
         try VideoCommand.initialize(["teaser", "--dir", repo.path])

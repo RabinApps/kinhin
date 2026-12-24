@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class SizingConfigEditorTests: XCTestCase {
     private var dir: URL!
@@ -33,11 +34,11 @@ final class SizingConfigEditorTests: XCTestCase {
     func testEachRuntimeIsSizedInPlace() throws {
         try write("vm:\n  cpu: 4 # cores\ncontainer:\n  image: ci # keep\ndocker:\n  image: ci\n")
 
-        try SizingConfigEditor.apply(.init(cpus: 6, memoryGB: 12), runtime: .tart, to: file)
-        try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file)
-        try SizingConfigEditor.apply(.init(memoryGB: 6), runtime: .docker, to: file)
+        try SizingConfigEditor.apply(.init(cpus: 6, memoryGB: 12), runtime: .tart, to: file, host: .macOS())
+        try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file, host: .macOS())
+        try SizingConfigEditor.apply(.init(memoryGB: 6), runtime: .docker, to: file, host: .macOS())
 
-        let config = try ConfigLoader.load(from: file)
+        let config = try ConfigLoader.load(from: file, host: .macOS())
         XCTAssertEqual([config.vm.cpuCount, config.vm.memoryGB], [6, 12])
         XCTAssertEqual(config.container?.cpus, 3)
         XCTAssertEqual(config.docker?.memoryGB, 6)
@@ -48,10 +49,10 @@ final class SizingConfigEditorTests: XCTestCase {
     func testSectionsIndentedDeeperThanTwoSpacesAreEditedInPlace() throws {
         try write("vm:\n    cpu: 4\ncontainer:\n    image: ci\n    cpus: 2\n")
 
-        try SizingConfigEditor.apply(.init(cpus: 6, memoryGB: 12), runtime: .tart, to: file)
-        try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file)
+        try SizingConfigEditor.apply(.init(cpus: 6, memoryGB: 12), runtime: .tart, to: file, host: .macOS())
+        try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file, host: .macOS())
 
-        let config = try ConfigLoader.load(from: file)
+        let config = try ConfigLoader.load(from: file, host: .macOS())
         XCTAssertEqual([config.vm.cpuCount, config.vm.memoryGB, config.container?.cpus], [6, 12, 3])
     }
 
@@ -88,9 +89,10 @@ final class SizingConfigEditorTests: XCTestCase {
     func testNamedPoolIsSizedAlone() throws {
         try write("container:\n  image: ci\n  pools:\n    big: { labels: [big] }\n    small: { labels: [small] }\n")
 
-        try SizingConfigEditor.apply(.init(cpus: 8, memoryGB: 16), runtime: .appleContainer, pool: "big", to: file)
+        try SizingConfigEditor.apply(
+            .init(cpus: 8, memoryGB: 16), runtime: .appleContainer, pool: "big", to: file, host: .macOS())
 
-        let pools = try XCTUnwrap(ConfigLoader.load(from: file).container?.pools)
+        let pools = try XCTUnwrap(ConfigLoader.load(from: file, host: .macOS()).container?.pools)
         XCTAssertEqual(pools.first { $0.name == "big" }?.memoryGB, 16)
         XCTAssertEqual(pools.first { $0.name == "small" }?.memoryGB, 8)
     }
@@ -99,7 +101,9 @@ final class SizingConfigEditorTests: XCTestCase {
         try write("container:\n  image: ci\n  pools:\n    big: { labels: [big] }\n")
         let before = try text
 
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file)) {
+        XCTAssertThrowsError(
+            try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file, host: .macOS())
+        ) {
             XCTAssertTrue($0.localizedDescription.contains("big"))
         }
         XCTAssertEqual(try text, before)
@@ -109,11 +113,13 @@ final class SizingConfigEditorTests: XCTestCase {
         try write("docker:\n  image: ci\n")
         let before = try text
 
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(), runtime: .docker, to: file))
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 0), runtime: .docker, to: file))
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 2), runtime: .appleContainer, to: file))
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 2), runtime: .docker, pool: "x", to: file))
-        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 2), runtime: .host, to: file))
+        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(), runtime: .docker, to: file, host: .macOS()))
+        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 0), runtime: .docker, to: file, host: .macOS()))
+        XCTAssertThrowsError(
+            try SizingConfigEditor.apply(.init(cpus: 2), runtime: .appleContainer, to: file, host: .macOS()))
+        XCTAssertThrowsError(
+            try SizingConfigEditor.apply(.init(cpus: 2), runtime: .docker, pool: "x", to: file, host: .macOS()))
+        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 2), runtime: .host, to: file, host: .macOS()))
 
         XCTAssertEqual(try text, before)
     }
@@ -122,7 +128,7 @@ final class SizingConfigEditorTests: XCTestCase {
         try write("vm:\n  cpu: 4\n  memory_gb: 8\n")
         var record = VMRecord(id: "kinhin-1-a", phase: .cloning)
         record.runtimeID = .tart
-        record.stampShape(from: try ConfigLoader.load(from: file))
+        record.stampShape(from: try ConfigLoader.load(from: file, host: .macOS()))
 
         XCTAssertEqual([record.cpus, record.memoryGB], [4, 8])
         XCTAssertFalse(ScalePlan.isResized(record, shape: .init(cpu: 4, memoryGB: 8)))

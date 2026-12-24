@@ -40,7 +40,7 @@ public enum SetupAction {
         switch action {
         case "fix_clt": return "Reinstall Command Line Tools"
         case "install_tart": return "Install via Homebrew"
-        case "rollback_tart": return "Roll Back to Cirrus Build"
+        case "rollback_tart": return "Reinstall from OpenAI Tap"
         case "reinstall_tart": return "Reinstall via Homebrew"
         case "create_config": return "Create Config"
         case "edit_config": return "Edit Config"

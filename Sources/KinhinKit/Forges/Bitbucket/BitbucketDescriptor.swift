@@ -61,6 +61,7 @@ struct BitbucketDescriptor: ForgeDescriptor {
         return try await BitbucketForge.make(
             credentials: BitbucketCredentials(token: build.token, scope: account.scope),
             labels: account.labels ?? [],
+            poolLabels: build.poolLabels,
             account: account.name
         )
     }
@@ -106,7 +107,15 @@ extension RunnerAgentSpec {
                 // The macOS runner (package + bundled JDK) each host runner uses.
                 RunnerBootstrap.bitbucketRunnerInstallScript(
                     version: versions.bitbucket, jdkVersion: versions.bitbucketJDK,
-                    jdkPlatform: arm64 ? "aarch64_mac" : "x64_mac"
+                    jdkPlatform: RunnerBootstrap.temurinPlatform(host: .macOS, arm64: arm64)
+                )
+                .replacingOccurrences(of: "$HOME", with: agentDir.path)
+            },
+            linuxInstallScript: { versions, arm64, agentDir in
+                // The same package with a Linux JDK, which a strict runner on a Linux host runs outside its steps.
+                RunnerBootstrap.bitbucketRunnerInstallScript(
+                    version: versions.bitbucket, jdkVersion: versions.bitbucketJDK,
+                    jdkPlatform: RunnerBootstrap.temurinPlatform(host: .linux, arm64: arm64), host: .linux
                 )
                 .replacingOccurrences(of: "$HOME", with: agentDir.path)
             }))

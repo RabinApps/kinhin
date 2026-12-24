@@ -75,7 +75,7 @@ struct TokenKeySeal: Sendable {
         guard flock(descriptor, LOCK_EX) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         if let existing = try unseal() { return existing }
         guard let major = version() else { throw Failure(message: "systemd-creds is not available.") }
-        let key = Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64EncodedString().utf8)
+        let key = Self.randomKey()
         let result = try run(
             ["encrypt", "--name=\(Self.credentialName)"] + scope(major) + ["-", fileURL.path], input: key)
         guard result.status == 0 else {
@@ -85,6 +85,11 @@ struct TokenKeySeal: Sendable {
         }
         try Paths.restrictToOwner(fileURL)
         return key
+    }
+
+    /// A random 256-bit key as base64 text.
+    static func randomKey() -> Data {
+        Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64EncodedString().utf8)
     }
 
     /// The key text, or nil when no sealed key exists. A sealed key that cannot be opened throws: it is never treated
@@ -138,8 +143,15 @@ struct TokenKeySeal: Sendable {
         }
         watchdog.start()
         defer { finished.withLock { $0 = true } }
-        if let input { stdin.fileHandleForWriting.write(input) }
-        try stdin.fileHandleForWriting.close()
+        // A helper that exits before reading its input leaves the pipe broken. That is a failed tool, not a crash:
+        // SIGPIPE is ignored, so the write fails with EPIPE, and the result takes the same path as a non-zero exit.
+        _ = signal(SIGPIPE, SIG_IGN)
+        var inputDelivered = true
+        if let input {
+            do { try stdin.fileHandleForWriting.write(contentsOf: input) } catch { inputDelivered = false }
+        }
+        // Closing a pipe whose reader is gone can fail too; the process is still waited for below.
+        try? stdin.fileHandleForWriting.close()
         // Both streams are tiny (a key, a message), so reading them one after the other cannot fill a pipe.
         let output = stdout.fileHandleForReading.readDataToEndOfFile()
         let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
@@ -147,6 +159,7 @@ struct TokenKeySeal: Sendable {
         try stderr.fileHandleForReading.close()
         process.waitUntilExit()
         let text = String(decoding: errorData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return Output(status: process.terminationStatus, output: output, errorText: text)
+        let status = !inputDelivered && process.terminationStatus == 0 ? 1 : process.terminationStatus
+        return Output(status: status, output: output, errorText: text)
     }
 }

@@ -78,6 +78,8 @@ public struct RunnerVersionResolver: Sendable {
     /// no network. Only the default (production) resolver shares one; a
     /// resolver built with its own session (tests) never caches.
     let cache: Cache?
+    /// The ceiling on one feed's answer (tests lower it).
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     public init(session: URLSession? = nil) {
         if let session {
@@ -238,7 +240,7 @@ public struct RunnerVersionResolver: Sendable {
         var req = URLRequest(url: url)
         req.setValue("Kinhin/1.0", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await session.boundedData(for: req, maxBytes: maxResponseBytes)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }

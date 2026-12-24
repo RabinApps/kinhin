@@ -258,7 +258,7 @@ final class LocalWorkflowRunnerTests: XCTestCase {
     func testEveryRunNotesThatStepsAreNotIsolated() async throws {
         let report = try await run("jobs:\n  a:\n    steps:\n      - run: echo hi\n")
         XCTAssertEqual(report.notices.first, LocalWorkflowRunner.isolationNotice)
-        XCTAssertTrue(LocalWorkflowRunner.isolationNotice.contains("directly on this Mac"))
+        XCTAssertTrue(LocalWorkflowRunner.isolationNotice.contains("directly on this \(HostPlatform.noun)"))
     }
 
     func testSelectedJobDoesNotRunItsNeeds() async throws {

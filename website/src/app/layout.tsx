@@ -12,7 +12,7 @@ import '../../.generated/shiki.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
-  title: { default: 'kinhin: Your Mac is your CI', template: '%s · kinhin' },
+  title: { default: 'kinhin: Your machine is your CI', template: '%s · kinhin' },
   description: siteDescription,
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' }], apple: '/apple-touch-icon.png' },
   alternates: { types: { 'application/atom+xml': '/blog/feed.xml' } },

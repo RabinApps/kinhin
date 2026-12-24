@@ -1,5 +1,5 @@
 import { desktopOnly, expect, hydrated, openSearch, test } from './support/fixtures'
-import { mermaidRoute } from './support/site'
+import { diagramRoute } from './support/site'
 
 /**
  * Loading behaviour: what a page downloads up front, and what is deferred until it is needed. Budgets are on uncompressed
@@ -32,19 +32,18 @@ test.describe('code splitting', () => {
     })
   }
 
-  test('Mermaid is fetched only when a diagram nears the viewport', async ({ page }) => {
-    test.skip(!mermaidRoute, 'no page with a diagram')
-    await page.setViewportSize({ width: 1440, height: 700 })
-    await page.goto('/' + mermaidRoute)
-    await page.waitForLoadState('networkidle')
-    // The diagrams are spread down a long page: the last one is still just its source text, and no heavy chunk was needed for it.
-    const total_ = await page.locator('figure.mermaid').count()
-    expect(total_).toBeGreaterThan(1)
-    expect(await page.locator('figure.mermaid-source').count(), 'a diagram far below the fold is not rendered yet').toBeGreaterThan(0)
-    // Scroll to the last diagram: it renders, and the page no longer has any source-only figure.
-    await page.evaluate(() => [...document.querySelectorAll('figure.mermaid')].at(-1)?.scrollIntoView({ block: 'center' }))
-    await expect(page.locator('figure.mermaid-source')).toHaveCount(0, { timeout: 20_000 })
-    await expect(page.locator('figure.mermaid svg')).toHaveCount(total_, { timeout: 20_000 })
+  test('a page of diagrams downloads no more JavaScript than any other docs page, until one is expanded', async ({ page }) => {
+    test.skip(!diagramRoute, 'no page with a diagram')
+    const s = await scriptBytes(page, async () => {
+      await page.goto('/' + diagramRoute)
+      await page.waitForLoadState('networkidle')
+    })
+    expect(total(s), 'uncompressed JS loaded up front').toBeLessThan(800_000)
+    const viewer = await scriptBytes(page, async () => {
+      await page.locator('.dg-expand').first().click()
+      await expect(page.locator('.dg-view')).toBeVisible()
+    })
+    expect(total(viewer), 'the viewer chunk').toBeLessThan(40_000)
   })
 
   test('the search palette is a separate chunk and works when opened straight away', async ({ page }) => {
@@ -66,12 +65,12 @@ test.describe('code splitting', () => {
     await ctx.close()
   })
 
-  test('without JavaScript a diagram shows its source and the tabs keep the terminal panel', async ({ browser }) => {
+  test('without JavaScript diagrams are drawn and the tabs keep the terminal panel', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     const page = await ctx.newPage()
-    if (mermaidRoute) {
-      await page.goto('/' + mermaidRoute)
-      await expect(page.locator('figure.mermaid-source pre').first()).toBeAttached()
+    if (diagramRoute) {
+      await page.goto('/' + diagramRoute)
+      await expect(page.locator('figure.diagram .dg-drawing:visible svg').first()).toBeVisible()
     }
     await page.goto('/guide/quick-start')
     await expect(page.locator('[data-which=human]')).toBeVisible()

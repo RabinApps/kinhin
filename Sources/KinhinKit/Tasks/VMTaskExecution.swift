@@ -44,6 +44,28 @@ struct VMTaskExecution: TaskExecution {
         return VMTaskExecution(output: output.stream, process: process, guest: guest, address: address, slots: slots)
     }
 
+    /// Lets the rest of a task's script use what `kinhin-toolchain install` installed. The helper is a separate program:
+    /// it hands new PATH entries and cache variables over in the two files a CI job reads between steps. A task has one
+    /// step, so this function reads them at once. Not defined in an image without the helper, so a check of the tools
+    /// still finds it missing. Bash 3.2-compatible.
+    static let toolchainFunction = #"""
+        if command -v kinhin-toolchain >/dev/null 2>&1; then
+        kinhin-toolchain() {
+          local kinhin_dir kinhin_line kinhin_status=0
+          kinhin_dir=$(mktemp -d) || return 1
+          GITHUB_PATH="$kinhin_dir/path" GITHUB_ENV="$kinhin_dir/env" command kinhin-toolchain "$@" || kinhin_status=$?
+          if [ -f "$kinhin_dir/path" ]; then
+            while IFS= read -r kinhin_line; do export PATH="$kinhin_line:$PATH"; done < "$kinhin_dir/path"
+          fi
+          if [ -f "$kinhin_dir/env" ]; then
+            while IFS= read -r kinhin_line; do export "${kinhin_line?}"; done < "$kinhin_dir/env"
+          fi
+          rm -rf "$kinhin_dir"
+          return "$kinhin_status"
+        }
+        fi
+        """#
+
     /// The program the guest shell reads on stdin. The braces make it read all of it first, so a command in `run`
     /// that reads stdin gets nothing instead of the rest of the script.
     static func script(for request: TaskExecutionRequest) -> String {
@@ -51,7 +73,7 @@ struct VMTaskExecution: TaskExecution {
         variables["KINHIN_TASK"] = request.task.name
         variables["KINHIN_TASK_RUN_ID"] = request.runID
         variables["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
-        var lines = ["exec 2>&1", "{", RunnerBootstrap.guestLoginPathPrelude]
+        var lines = ["exec 2>&1", "{", RunnerBootstrap.guestLoginPathPrelude, toolchainFunction]
         for (name, value) in variables.sorted(by: { $0.key < $1.key }) {
             lines.append("export \(name)=\(HostTaskExecutor.singleQuoted(value))")
         }
@@ -164,9 +186,11 @@ struct VMTaskExecution: TaskExecution {
     }
 
     /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed, and nothing
-    /// named `.git` is entered).
+    /// named `.git` is entered). Nothing after the marker when the run put a link in place of `directory`: it would name
+    /// files of wherever the link leads.
     static func listScript(marker: String, directory: String = TaskGuest.workDirectory) -> String {
         """
+        if [ -L \(directory) ]; then printf '%s' '\(marker)'; exit 0; fi
         cd \(directory) || exit 1
         printf '%s' '\(marker)'
         find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
@@ -176,7 +200,7 @@ struct VMTaskExecution: TaskExecution {
     static func fetchScript(
         _ paths: [String], marker: String, directory: String = TaskGuest.workDirectory
     ) -> String {
-        var lines = ["cd \(directory) || exit 1"]
+        var lines = ["[ ! -L \(directory) ] && cd \(directory) || exit 1"]
         for path in paths {
             lines.append("printf '%s' '\(marker)'")
             lines.append("base64 < \(HostTaskExecutor.singleQuoted("./" + path)) || exit 1")

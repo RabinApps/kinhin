@@ -15,6 +15,12 @@ extension BuildkiteForge: ForgeWithJobAcquisition {
         }
     }
 
+    func correlation(ofJob jobID: String) async throws -> JobCorrelation? {
+        if let job = try await jobs().first(where: { $0.id == jobID }) { return job.correlation }
+        buildList.invalidate()  // The shared list can be older than the job.
+        return try await jobs().first { $0.id == jobID }?.correlation
+    }
+
     /// The runners whose job has ended: a short job can start and finish between two reads of the agent list.
     func runnersReportedFinished(_ names: [String]) async -> Set<String> {
         await jobClaims.finishedRunners(names)

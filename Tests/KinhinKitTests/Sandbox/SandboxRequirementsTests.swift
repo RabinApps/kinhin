@@ -25,6 +25,7 @@ final class SandboxRequirementsTests: XCTestCase {
         for (tool, name) in [("node", "node"), ("rg", "ripgrep"), ("srt", "srt"), ("sandbox-exec", "sandbox-exec")] {
             let message = await problem(fixture.requirements(missing: [tool]))
             XCTAssertTrue(message.contains("\(name):"), message)
+            // The error speaks of the machine it is shown on.
             XCTAssertTrue(message.contains(SandboxRequirements.installCommand), message)
         }
     }

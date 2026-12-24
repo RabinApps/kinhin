@@ -36,18 +36,37 @@ extension TartController {
     /// Prints the page size, then `vm_stat`, for `parseGuestMemoryUsedMB`.
     static let guestMemoryScript = "sysctl -n hw.pagesize; vm_stat"
 
+    /// Seconds a guest gets to answer.
+    static let guestMemoryTimeout: TimeInterval = 5
+    /// Far more than `vm_stat` prints; the guest is not trusted to stop there.
+    private static let guestMemoryOutputLimit = 64 * 1024
+
     public func guestMemoryUsedMB(of name: String) async -> Int? {
+        await Self.guestMemoryUsedMB {
+            try await exec(["exec", name, "bash", "-c", Self.guestMemoryScript], timeout: Self.guestMemoryTimeout)
+        }
+    }
+
+    /// The same figure for a guest whose agent kinhin stopped (`VMRecord.sharesGuest`), over verified SSH only.
+    static func guestMemoryUsedMB(of name: String, ip: String, ssh: SSHExecuting) async -> Int? {
+        await guestMemoryUsedMB {
+            try await ssh.execPinned(
+                vm: name, user: "admin", ip: ip, script: guestMemoryScript, shell: .plain, timeout: guestMemoryTimeout)
+        }
+    }
+
+    private static func guestMemoryUsedMB(reading read: () async throws -> ShellResult) async -> Int? {
         // Usage display only: a guest that cannot answer shows no memory figure.
-        guard let res = try? await exec(["exec", name, "bash", "-c", Self.guestMemoryScript], timeout: 5),
-            res.succeeded
-        else { return nil }
-        return Self.parseGuestMemoryUsedMB(res.stdout)
+        let res = try? await Shell.$outputLimit.withValue(guestMemoryOutputLimit) { try await read() }
+        guard let res, res.succeeded else { return nil }
+        return parseGuestMemoryUsedMB(res.stdout)
     }
 
     // MARK: - Parsing
 
     /// Page size line + `vm_stat` output → MB in use: active + wired +
-    /// compressor pages (what Activity Monitor counts as used, less cache).
+    /// compressor pages (what Activity Monitor counts as used, less cache). Nil for numbers no Mac has: the guest
+    /// wrote them, and an overflow would stop the daemon.
     static func parseGuestMemoryUsedMB(_ text: String) -> Int? {
         let rows = text.split(whereSeparator: \.isNewline)
         guard let first = rows.first, let pageSize = Int(first.trimmingCharacters(in: .whitespaces)), pageSize > 0
@@ -59,10 +78,13 @@ extension TartController {
             guard let colon = row.firstIndex(of: ":"), wanted.contains(String(row[..<colon])) else { continue }
             let digits = row[row.index(after: colon)...].filter(\.isNumber)
             guard let count = Int(digits) else { continue }
-            pages += count
+            let sum = pages.addingReportingOverflow(count)
+            guard !sum.overflow else { return nil }
+            pages = sum.partialValue
             found = true
         }
-        return found ? pages * pageSize / 1_048_576 : nil
+        let bytes = pages.multipliedReportingOverflow(by: pageSize)
+        return found && !bytes.overflow ? bytes.partialValue / 1_048_576 : nil
     }
 
     /// One `ps -axo pid=,rss=,time=,command=` line (`rss` in KiB).

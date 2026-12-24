@@ -181,13 +181,14 @@ extension AuthAccountsCommandTests {
         env.notifyDaemonAccount = { recorder.recordNotifyAccount($0, $1) }
         env.configURL = url!
         env.jsonConfig = .some(frozen)
+        env.host = .macOS()
         return env
     }
 
     /// The on-disk config, frozen at first use so closures can capture it.
     var frozenConfig: KinhinConfig {
         if let frozen { return frozen }
-        let parsed = (try? ConfigLoader.load(from: configURL)) ?? KinhinConfig.default
+        let parsed = (try? ConfigLoader.load(from: configURL, host: .macOS())) ?? KinhinConfig.default
         frozen = parsed
         return parsed
     }

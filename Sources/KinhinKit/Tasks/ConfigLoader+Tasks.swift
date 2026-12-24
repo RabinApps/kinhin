@@ -37,6 +37,7 @@ extension PartialConfig {
         var network: [String]?
         var artifacts: [String]?
         var allowRead: [String]?
+        var inspectTLS: Bool?
         var notify: Bool?
 
         init() {}
@@ -45,6 +46,7 @@ extension PartialConfig {
             case name, run, schedule, runtime, image, isolation, profile, timeout, retries, concurrency, missed
             case env, secrets, network, artifacts, notify
             case allowRead = "allow_read"
+            case inspectTLS = "inspect_tls"
         }
     }
 
@@ -125,6 +127,7 @@ extension ConfigLoader {
         task.allowRead = try (partial.allowRead ?? []).map {
             try validateTaskReadPath($0, key: "\(key).allow_read")
         }
+        task.inspectTLS = partial.inspectTLS ?? false
         task.notify = partial.notify ?? true
         try checkTaskCombination(task, key: key)
         return task
@@ -137,7 +140,8 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): profile applies to the sandbox; remove it with isolation none")
             }
             if task.runtime != nil || task.image != nil {
-                throw ConfigError.invalid("\(key): isolation none runs on this Mac; remove runtime and image")
+                throw ConfigError.invalid(
+                    "\(key): isolation none runs on this \(HostPlatform.noun); remove runtime and image")
             }
             if !task.network.isEmpty {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
@@ -150,6 +154,12 @@ extension ConfigLoader {
         }
         if !task.allowRead.isEmpty, !task.runsSandboxed {
             throw ConfigError.invalid("\(key): allow_read applies to the sandbox; remove it")
+        }
+        if task.inspectTLS, !task.runsSandboxed {
+            throw ConfigError.invalid("\(key): inspect_tls applies to the sandbox; remove it")
+        }
+        if task.inspectTLS, task.network.isEmpty, task.profile != .node {
+            throw ConfigError.invalid("\(key): inspect_tls needs network hosts to inspect; add network or remove it")
         }
         if task.image != nil, task.runtime == nil || task.runtime == .sandboxed {
             throw ConfigError.invalid("\(key).image needs runtime tart, container or docker")
