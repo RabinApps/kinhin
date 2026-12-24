@@ -2,9 +2,9 @@
 // and run with `openpencil eval` (Figma plugin API). Absolute positioning; text reports its height. Inter only, solid fills only.
 const THEMES = {
   light: { bg: "#F4F5F8", surf: "#FFFFFF", surf2: "#EEF0F4", line: "#0F172A", la: 0.1, tx: "#0F172A", mut: "#475569", dim: "#556070",
-           acc: "#2455E6", onAcc: "#FFFFFF", accT: "#1D4ED8", ok: "#166534", warn: "#8A4506", err: "#A61B1B", dim2: "#0F172A", scrim: 0.35 },
+           acc: "#2455E6", onAcc: "#FFFFFF", accT: "#1D4ED8", ok: "#166534", warn: "#8A4506", err: "#A61B1B", dim2: "#0F172A", teal: "#0E7490", scrim: 0.35 },
   dark:  { bg: "#0D0F14", surf: "#161922", surf2: "#1E222D", line: "#FFFFFF", la: 0.1, tx: "#E8EBF2", mut: "#A3ACBD", dim: "#8E98AB",
-           acc: "#3B66EE", onAcc: "#FFFFFF", accT: "#8BA9FF", ok: "#4ADE80", warn: "#FBBF24", err: "#F87171", dim2: "#FFFFFF", scrim: 0.6 },
+           acc: "#3B66EE", onAcc: "#FFFFFF", accT: "#8BA9FF", ok: "#4ADE80", warn: "#FBBF24", err: "#F87171", dim2: "#FFFFFF", teal: "#22D3EE", scrim: 0.6 },
 };
 let K = THEMES.light;
 const setTheme = (n) => { K = THEMES[n]; };
@@ -87,6 +87,8 @@ function icon(parent, name, x, y, color) {
   else if (name === "gauge") { L("M3 14 C3 8 6 4 10 4 C14 4 17 8 17 14 M10 14 L13.5 8"); }
   else if (name === "flow") { R(2, 3, 5, 5, 1); R(13, 12, 5, 5, 1); L("M7 5.5 L14 5.5 L14 12"); }
   else if (name === "cpu") { R(4, 4, 12, 12, 3); R(8, 8, 4, 4, 1); L("M8 1 L8 4 M12 1 L12 4 M8 16 L8 19 M12 16 L12 19 M1 8 L4 8 M1 12 L4 12 M16 8 L19 8 M16 12 L19 12"); }
+  else if (name === "clock") { oval(g, 2, 2, 16, 16, { stroke: c, sw: 1.6 }); L("M10 5.5 L10 10 L13 12"); }
+  else if (name === "info") { oval(g, 2, 2, 16, 16, { stroke: c, sw: 1.6 }); L("M10 9 L10 14"); oval(g, 9, 5.6, 2, 2, { fill: c }); }
   else if (name === "apple") { R(4, 3, 12, 14, 6); }
   return g;
 }
@@ -104,7 +106,27 @@ function osBadge(p, os, x, y) { // text label with a colour-coded dot: no vendor
   const w = tw(os, 12) + 28, f = frame(p, "OS/" + os, x, y, w, 22, { r: 6, fill: P(K.line, 0.06) });
   oval(f, 8, 8, 6, 6, { fill: P(col) }); text(f, os, 20, 4, { size: 12, weight: 500, color: K.tx }); return f;
 }
+// The runtime of a Fleet card or row, from its label ("macOS (Tart)", "Linux (Apple container)", "Docker"): a tinted tile with its icon.
+// Always beside the runtime's name, so neither the drawing nor the colour carries the meaning alone.
+const runtimeOf = (s) => (/macOS/.test(s) ? "macos" : /Linux/.test(s) ? "linux" : /Docker/.test(s) ? "docker" : null);
+const runtimeColor = (rt) => ({ macos: K.accT, linux: K.warn, docker: K.teal })[rt];
+// Our own solid drawings, not vendor logos: a laptop (macOS), a penguin (Linux), stacked shipping containers (Docker). Drawn on a 24px grid.
+function runtimeGlyph(p, rt, x, y, size) {
+  const z = size / 24, c = P(runtimeColor(rt)), cut = P(K.surf), g = frame(p, "icon/" + rt, x, y, size, size, { clip: false });
+  const R = (a, b, w, h, r, f = c) => rect(g, a * z, b * z, w * z, h * z, { fill: f, r: r * z, name: "s" });
+  const O = (a, b, w, h, f = c) => oval(g, a * z, b * z, w * z, h * z, { fill: f, name: "s" });
+  const S = (d, f = c) => { const v = vec(g, d.replace(/\d+(\.\d+)?/g, (n) => String(+(n * z).toFixed(2))), 0, 0, {}); v.vectorPaths = [{ windingRule: "NONZERO", data: v.vectorPaths[0].data }]; v.strokes = []; v.fills = [f]; };
+  if (rt === "macos") { R(4, 4, 16, 12.5, 2.5); R(6, 6, 12, 8.5, 1, cut); R(10, 6, 4, 1.6, 0.8); R(1.5, 17.5, 21, 2.6, 1.3); }
+  else if (rt === "linux") { S("M12 1.5 C8.6 1.5 7.4 4 7.4 6.8 C7.4 10 3.6 12.4 3.6 17 C3.6 20 6.6 21.5 12 21.5 C17.4 21.5 20.4 20 20.4 17 C20.4 12.4 16.6 10 16.6 6.8 C16.6 4 15.4 1.5 12 1.5 Z"); O(7.4, 10.6, 9.2, 10.2, cut); O(9, 4.6, 2.4, 2.8, cut); O(12.6, 4.6, 2.4, 2.8, cut); S("M10.2 8 L13.8 8 L12 10.2 Z", cut); R(4.6, 20.4, 6, 2.6, 1.3); R(13.4, 20.4, 6, 2.6, 1.3); }
+  else if (rt === "docker") { for (const [a, b] of [[7, 3], [1.5, 12.5], [12.5, 12.5]]) { R(a, b, 10, 8.5, 1.4); for (const i of [2.3, 6.1]) R(a + i, b + 2, 1.6, 4.5, 0.6, cut); } }
+  return g;
+}
+function runtimeTile(p, rt, x, y, size = 36) {
+  const f = frame(p, "Runtime/" + rt, x, y, size, size, { r: size > 30 ? 9 : 7, fill: P(runtimeColor(rt), 0.13) }), n = size > 30 ? 24 : 18;
+  runtimeGlyph(f, rt, (size - n) / 2, (size - n) / 2, n); return f;
+}
 function button(p, s, x, y, o = {}) {
+  s = tr(s);
   const h = o.h || 32, w = o.w || tw(s, 13) + 28 + (o.icon ? 22 : 0);
   const f = frame(p, "Button", x, y, w, h, { r: 8, fill: o.primary ? P(K.acc) : o.danger ? P(K.err, 0.12) : P(K.line, 0.06), stroke: o.primary ? undefined : LINE() });
   const col = o.primary ? K.onAcc : o.danger ? K.err : K.tx;
@@ -129,6 +151,7 @@ function segmented(p, items, active, x, y, o = {}) {
 function card(p, name, x, y, w, h) { return frame(p, name, x, y, w, h, { r: 12, fill: P(K.surf), stroke: LINE() }); }
 function bar(p, x, y, w, pct, kind = "acc", h = 6) { rect(p, x, y, w, h, { fill: P(K.line, 0.1), r: h / 2, name: "track" }); const c = { acc: K.acc, ok: K.ok, warn: K.warn, err: K.err }[kind]; rect(p, x, y, Math.max(h, w * pct), h, { fill: P(c), r: h / 2, name: "fill" }); }
 function banner(p, kind, msg, x, y, w, action) {
+  action = tr(action);
   const col = { warn: K.warn, err: K.err, ok: K.ok, acc: K.accT }[kind];
   const f = frame(p, "Banner/" + kind, x, y, w, 44, { r: 10, fill: P(col, 0.12), stroke: P(col, 0.35) });
   icon(f, kind === "ok" ? "check" : "alert", 12, 12, col); const t = text(f, msg, 40, 13, { size: 13, color: K.tx, w: w - 40 - (action ? tw(action) + 60 : 16) });
@@ -156,6 +179,31 @@ const cellBadge = (s, k) => (p, x, y) => badge(p, s, x, y, k);
 const cellOS = (s) => (p, x, y) => osBadge(p, s, x, y);
 const cellStatus = (s, k) => (p, x, y) => { statusDot(p, x, y + 7, k); text(p, s, x + 14, y + 3, { size: 13, color: K.tx }); };
 const cellBar = (pct, k) => (p, x, y, w) => bar(p, x, y + 8, Math.min(w, 120), pct, k);
+
+// ---- Queue ETA (PR 284's card, same copy) -----------------------------------------------------------------------
+// state: [subtitle, headline, hint, confidence badge, share of the needed samples]
+const ETA = {
+  ready: ["From 24 finished jobs · last 30 days", "≈ 2m 36s to clear 3 queued jobs", "Mean 1m 18s · median 1m 12s · 8 job slots", ["Medium confidence", "neutral"]],
+  idle: ["From 24 finished jobs · last 30 days", "Queue is empty — nothing to clear", "Mean 1m 18s · median 1m 12s · 8 job slots", ["Medium confidence", "neutral"]],
+  building: ["Building samples", "12 of 20 finished jobs recorded", "The estimate appears once 20 finished jobs are recorded.", null, 0.6],
+  empty: ["Store empty", null, "No finished jobs recorded yet. Timings appear as jobs finish."],
+  off: ["Off", null, "Set eta.enabled: true in config.yaml to record finished-job timings."],
+};
+function etaBody(k, x, y, w, state, head = ETA[state][1]) { // the card below its title; returns the y after it
+  const [, , hint, conf, share] = ETA[state]; const put = (s, o) => { const t = text(k, tr(s), x, y, { ...o, w }); y += Math.ceil(t.height); };
+  if (head) { put(head, { size: 15, weight: 600 }); y += 4; } if (share) { bar(k, x, y + 4, Math.min(w, 280), share); y += 16; }
+  put(hint, { size: 12, color: K.mut }); if (conf) { badge(k, conf[0], x, y + 8, conf[1]); y += 30; } return y;
+}
+function etaTile(p, x, y) { const f = frame(p, "ETA tile", x, y, 36, 36, { r: 9, fill: P(K.line, 0.07) }); icon(f, "clock", 8, 8, K.mut); return f; }
+function infoBtn(p, x, y) { const f = frame(p, "Icon button/How Queue ETA works", x, y, 28, 28, { r: 8 }); icon(f, "info", 4, 4, K.mut); return f; }
+const ETA_HELP = ["Kinhin records how long finished jobs and their steps take.",
+  "Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.",
+  "Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.",
+  "Step estimates match finished steps by name, preferring the job's runtime.", "Failed, cancelled, timed-out and skipped jobs do not count as samples.", "Confidence reflects sample spread, recency and runtime coverage."];
+function etaHelp(p, x, y, w) { // the info button's popover
+  const f = frame(p, "Popover/How Queue ETA works", x, y, w, 900, { r: 12, fill: P(K.surf), stroke: P(K.line, 0.18) }); let by = 14;
+  text(f, "How Queue ETA works", 14, by, { size: 13, weight: 600 }); by += 22; for (const s of ETA_HELP) { const t = text(f, s, 14, by, { size: 12, color: K.mut, w: w - 28 }); by += Math.ceil(t.height) + 6; } f.resize(w, by + 8); return f;
+}
 
 // ---- window chrome and shell (one design, OS-adaptive title bar) -----------------------------------------------
 function chrome(win, os, w, title) {
@@ -198,6 +246,8 @@ const DE = { "Tasks": "Aufgaben", "Fleet": "Flotte", "Runtimes": "Laufzeiten", "
   "Cron jobs and one-off tasks, each run isolated.": "Cron-Jobs und einmalige Aufgaben, jeweils isoliert ausgeführt.", "New Task…": "Neue Aufgabe…", "Run a Command…": "Befehl ausführen…", "All tasks": "Alle Aufgaben", "NEXT RUN": "NÄCHSTER LAUF", "LAST 24 HOURS": "LETZTE 24 STUNDEN", "RUNNING NOW": "LÄUFT GERADE",
   "TASK": "AUFGABE", "ISOLATION": "ISOLIERUNG", "LAST RUN": "ZULETZT", "ON": "AN", "Run now": "Starten", "succeeded": "erfolgreich", "failed": "fehlerhaft", "never run": "nie gelaufen", "Sandbox user": "Sandbox", "in 12 min": "in 12 Min.", "in 2 days": "in 2 Tagen", "Refresh": "Aktualisieren",
   "nightly-backup": "nächtliche-sicherung", "weekly-release-notes": "wöchentliche-hinweise", "Every day at 02:00 · Europe/Berlin": "Jeden Tag um 02:00 Uhr · Europe/Berlin", "Mondays at 09:00 · America/New_York": "Montags um 09:00 Uhr · America/New_York",
-  "Pause": "Pausieren", "Stop": "Stoppen", "Running": "Läuft", "Dismiss": "Ausblenden", "Disk is almost full — new VMs are held until space frees up.": "Der Datenträger ist fast voll — neue VMs werden gehalten, bis Speicher frei wird.", "Current jobs": "Aktuelle Jobs", "Queued work": "Wartende Jobs", "View job": "Job ansehen", "Delete": "Löschen", "Run next": "Als Nächstes" };
+  "Pause": "Pausieren", "Stop": "Stoppen", "Running": "Läuft", "Dismiss": "Ausblenden", "Disk is almost full — new VMs are held until space frees up.": "Der Datenträger ist fast voll — neue VMs werden gehalten, bis Speicher frei wird.", "Current jobs": "Aktuelle Jobs", "Queued work": "Wartende Jobs", "View job": "Job ansehen", "Delete": "Löschen", "Run next": "Als Nächstes",
+  "Queue ETA": "Warteschlange · ETA", "From 24 finished jobs · last 30 days": "Aus 24 abgeschlossenen Jobs · letzte 30 Tage", "Mean 1m 18s · median 1m 12s · 8 job slots": "Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots", "Medium confidence": "Mittlere Zuverlässigkeit",
+  "≈ 2m 36s to clear 3 queued jobs": "≈ 2m 36s zum Leeren von 3 wartenden Jobs", "≈ 2m 36s to clear 4 queued jobs": "≈ 2m 36s zum Leeren von 4 wartenden Jobs", "≈ 48s left": "noch ≈ 48s", "≈ 26s left": "noch ≈ 26s", "≈ 31s left": "noch ≈ 31s" };
 function de(win) { const walk = (n) => { if (n.type === "TEXT") { const t = DE[n.characters]; if (t) { n.characters = t; const p = n.parent;
       if (p && (p.name === "Button" || p.name === "Badge")) { const w0 = n.width; n.textAutoResize = "WIDTH_AND_HEIGHT"; const nw = Math.ceil(n.width) + (p.name === "Badge" ? 16 : 28); const oldW = p.width; n.resize(nw, n.height); n.x = 0; n.textAlignHorizontal = "CENTER"; const right = p.x + oldW, oldX = p.x, d = nw - oldW; p.resize(nw, p.height); if (p.parent && right > p.parent.width - 30) { p.x = right - nw; if (p.name === "Button") p.parent.children.forEach((c) => { if (c !== p && c.name === "Button" && c.y === p.y && c.x < oldX) c.x -= d; }); } } } } if (n.children) n.children.forEach(walk); }; walk(win); return win; }
