@@ -23,7 +23,7 @@ RPC for daemon-backed commands; in-process crate calls for offline commands (con
 
 ## Work breakdown
 1. Scaffold clap with the full command tree and `--help` generated to match goldens. Exit: help diff empty. Test: golden help diff.
-2. Daemon-backed commands (status, start, stop, pause, resume, drain, queue). Exit: JSON output equal. Test: contract plus golden JSON.
+2. Daemon-backed commands (status, start, stop, pause, resume, drain, queue, eta). Exit: JSON output equal. Test: contract plus golden JSON.
 3. Config, auth and setup commands. Exit: identical output and exit codes. Test: ported CLI tests.
 4. Task, image, runtimes, toolchains, jobs, pipeline commands. Exit: golden equal. Test: golden plus ported tests.
 5. Heal, bench, telemetry, update, video, mobile, workflow, sandbox, reset, cleanup, issue, alerts. Exit: golden equal. Test: same.

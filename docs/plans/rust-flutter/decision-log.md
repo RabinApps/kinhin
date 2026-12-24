@@ -24,3 +24,4 @@
 | 2026-12-24 | The first slice that runs a real job is Docker with Gitea on Linux | Tart with GitHub on macOS, where every test run needs a Mac | [rust-core.md](rust-core.md#7-build-order) |
 | 2026-12-24 | The core is Rust: Alex asked for the Rust work to start, so step 02.9 needs no spike and 02 starts before 01 is closed | Go; waiting for G0 | [02](02-workspace-harness.md) |
 | 2026-12-24 | No unsafe code in any crate, with no exceptions so far | Unsafe allowed in per-OS modules | [rust-core.md](rust-core.md#no-unsafe-code) |
+| 2026-12-24 | The Rust core includes the queue ETA of the open pull requests 283 and 284 (Alex asked for it) | Waiting until they merge | [rust-core.md](rust-core.md#queue-eta) |
