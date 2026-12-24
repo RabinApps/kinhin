@@ -19,7 +19,9 @@ import '../support/app_driver.dart';
 
 /// A daemon that has the fleet's own methods and none of the newer ones.
 final class _OldDaemon implements RpcChannel {
-  final FakeKinhinClient _fleet = FakeKinhinClient(DemoFleet.idle);
+  _OldDaemon([DemoFleet demo = DemoFleet.idle]) : _fleet = FakeKinhinClient(demo);
+
+  final FakeKinhinClient _fleet;
 
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration? deadline}) async => switch (method) {
@@ -136,7 +138,7 @@ void main() {
   });
 
   testWidgets('a VM that cannot be deleted says that the fleet stays paused', (tester) async {
-    await openApp(tester, RpcKinhinClient(_OldDaemon()), services: SystemServices(intents: intents));
+    await openApp(tester, RpcKinhinClient(_OldDaemon(DemoFleet.running)), services: SystemServices(intents: intents));
     final id = (await intents.actions.instances()).keys.first;
     await expectLater(
       intents.actions.deleteInstance(id, pauseFirst: true),
