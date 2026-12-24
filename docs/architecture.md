@@ -282,12 +282,15 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 | `healing_approve` | Carry out a healing fix that waits for approval. |
 | `healing_dismiss` | Close a pending or surfaced healing event. |
 | `telemetry_status` | What the daemon's telemetry pipeline is doing (never any credentials). |
+| `eta_status` | The shared ETA store status (enabled, built, queue-clear estimate). |
+| `eta_clear` | Clear the ETA store's history (mutating). |
+| `eta_rebuild` | Rebuild the ETA store's history from finished-job timings (mutating). |
 <!-- docs-sync:end rpc-methods -->
 
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 7108 test methods (6960 XCTest + 148 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 7145 test methods (6997 XCTest + 148 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):

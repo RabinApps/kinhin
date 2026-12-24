@@ -108,6 +108,13 @@ let package = Package(
 #if os(Linux)
 package.targets += [.systemLibrary(name: "CZlib", path: "Sources/CZlib")]
 package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CZlib")
+// macOS has a SQLite3 module; Linux builds need libsqlite3-dev. Its archive is linked in by name, so the released
+// binary does not need libsqlite3 on the user's machine.
+package.targets += [.systemLibrary(name: "CSQLite", path: "Sources/CSQLite")]
+package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CSQLite")
+package.targets.first { $0.name == "KinhinKit" }?.linkerSettings = [
+    .linkedLibrary(":libsqlite3.a"), .linkedLibrary("m"),
+]
 #endif
 
 // The menu bar app, its tests and Sparkle exist only on macOS; Linux builds the engine and CLI.

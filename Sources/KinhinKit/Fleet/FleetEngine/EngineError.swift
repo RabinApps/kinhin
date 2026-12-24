@@ -42,11 +42,15 @@ public enum EngineError: LocalizedError, Sendable {
     case healingStopped
     /// A queued job id that is not in the queue (it may have started since the list was read).
     case unknownQueuedJob(String)
+    /// The fleet serving layer does not support the ETA feature (no store, no daemon).
+    case unsupportedETA(String)
 
     public var errorDescription: String? {
         switch self {
         case .unknownQueuedJob(let id):
             return "no queued job '\(id)': it may have already started (run `kinhin queue` for the current list)"
+        case .unsupportedETA(let name):
+            return "\(name) does not support ETA yet"
         case .forgeNotFound(let forge): return "no queue implementation for \(forge.displayName)"
         case .queueOperationUnavailable:
             return "the logged forge does not support requeue or skip"

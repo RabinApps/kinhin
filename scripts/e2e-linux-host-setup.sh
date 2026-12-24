@@ -183,6 +183,7 @@ build() {
             cd /checkout
             cp -R Package.swift Package.resolved Sources Tests Plugins firewall scripts /src/
             cd /src
+            scripts/ci-install-swift.sh  # libsqlite3-dev
             swift build --scratch-path /build -c "$1" --product kinhin --static-swift-stdlib
             install -m 755 "$(swift build --scratch-path /build -c "$1" --show-bin-path)/kinhin" /out/kinhin
             rm -rf /src

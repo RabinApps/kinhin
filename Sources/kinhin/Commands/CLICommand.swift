@@ -35,6 +35,7 @@ enum CLICommand: Equatable, Hashable {
     case reset
     case requeue
     case skip
+    case eta
     case heal
     case telemetry
     case alerts

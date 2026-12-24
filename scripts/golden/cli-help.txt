@@ -67,6 +67,9 @@ RUNNING:
     jobs                                    Running and queued jobs, and where each came from
     requeue <forge>                         Re-queue the fleet's queued jobs on a forge
     skip <forge>                            Mark the fleet's queued jobs as skipped on a forge
+    eta status                              Show the ETA store status and queue-clear estimate
+    eta clear                               Clear the ETA store's history
+    eta rebuild                             Rebuild the ETA store's history
     heal                                    What the healing agent fixed, and what waits on you
     heal approve ID                         Carry out a fix that waits for approval
     heal dismiss ID                         Close a pending or surfaced entry

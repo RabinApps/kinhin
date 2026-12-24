@@ -275,7 +275,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Swift (fleet runners have none)
+      - name: Install Swift and SQLite (fleet runners have neither)
         run: bash scripts/ci-install-swift.sh
 
       - name: Install curl, openssl and ssh-keygen (the guest script, installer and key tests run them)
@@ -305,6 +305,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Install SQLite (the Swift image lacks its headers)
+        run: bash scripts/ci-install-swift.sh
 
       - name: Build the CLI
         run: swift build --product kinhin

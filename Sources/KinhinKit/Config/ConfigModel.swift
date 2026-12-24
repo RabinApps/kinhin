@@ -143,6 +143,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var placement: PlacementConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
     public var toolchains: ToolchainsConfig? = nil
+    /// Shared ETA datastore and estimator settings (`eta:`).
+    public var eta: EtaConfig = .default
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()

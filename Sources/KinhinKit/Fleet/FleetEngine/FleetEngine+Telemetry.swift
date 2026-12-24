@@ -130,8 +130,7 @@ extension FleetEngine {
     /// A runner took a job (or, for a short job that finished between polls, is known to have).
     /// Counts the pickup once per instance and opens the run span.
     func noteJobPickedUp(id: String, observed: Bool = true, trace given: JobTrace? = nil) {
-        guard telemetry.isEnabled, let trace = given ?? jobTrace(for: id), trace.markRunStarted(observed: observed)
-        else {
+        guard tracksJobs, let trace = given ?? jobTrace(for: id), trace.markRunStarted(observed: observed) else {
             return
         }
         telemetry.add(.jobsPickedUp, 1, metricAttributes(of: id))
@@ -194,13 +193,15 @@ extension FleetEngine {
     /// `trace` is the instance's trace as the delete began: the lifecycle may end and drop it while the verdict is read.
     /// `outcome` is what the guest said about the job; the forge is then not asked.
     func noteJobFinished(id: String, trace given: JobTrace? = nil, outcome known: JobOutcome? = nil) async {
-        guard telemetry.isEnabled, let trace = given ?? jobTrace(for: id) else { return }
+        guard tracksJobs, let trace = given ?? jobTrace(for: id) else { return }
         noteJobPickedUp(id: id, observed: false, trace: trace)
         trace.attachAssignedIfUnseen()
         let outcome: JobOutcome?
         if let known { outcome = known } else { outcome = await fetchJobOutcome(id: id, trace: trace) }
         let result = outcome?.result?.rawValue ?? "unknown"
         let observed = trace.markRunFinished(at: outcome?.completedAt)
+        recordFinishedJobTiming(id: id, trace: trace, outcome: outcome, observedSeconds: observed)
+        guard telemetry.isEnabled else { return }
         var seconds = observed
         if let start = outcome?.startedAt, let end = outcome?.completedAt, end >= start {
             seconds = end.timeIntervalSince(start)
@@ -218,7 +219,7 @@ extension FleetEngine {
     /// short job can finish between two running-jobs reads. In the background, so it never delays the runner.
     @discardableResult
     func noteJobAssigned(id: String, jobID: String, forge: any ForgeWithJobAcquisition) -> Task<Void, Never>? {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return nil }
+        guard tracksJobs, let trace = jobTrace(for: id) else { return nil }
         return Task {
             do {
                 if let correlation = try await forge.correlation(ofJob: jobID) { trace.assign(correlation) }
@@ -231,9 +232,10 @@ extension FleetEngine {
     /// The forge's view of the job running on `id` (identifiers and provider timestamps), attached to
     /// the instance's trace; queue wait is recorded only when the forge gave both queue and start times.
     func noteJobCorrelation(vm id: String, _ correlation: JobCorrelation) {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return }
+        guard tracksJobs, let trace = jobTrace(for: id) else { return }
         noteJobPickedUp(id: id)
         if let wait = trace.attach(correlation) {
+            guard telemetry.isEnabled else { return }
             let attributes = metricAttributes(of: id).merging(jobDimensions(correlation)) { $1 }
             telemetry.record(.queueWait, seconds: wait, attributes)
         }
