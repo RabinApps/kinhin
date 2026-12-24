@@ -1,9 +1,11 @@
 //! Hears that the process is asked to end.
 
 use std::io;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 /// The requests to end this process: SIGTERM and SIGINT, or Ctrl-C on Windows. From [`listen`](Self::listen) on they no
-/// longer kill it.
+/// longer kill it. As a future it is ready when the next one comes.
 #[derive(Debug)]
 pub struct EndRequests(platform::Signals);
 
@@ -15,16 +17,20 @@ impl EndRequests {
     pub fn listen() -> io::Result<Self> {
         platform::listen().map(Self)
     }
+}
 
-    /// Waits for the next request.
-    pub async fn next(&mut self) {
-        self.0.next().await;
+impl Future for EndRequests {
+    type Output = ();
+
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<()> {
+        self.0.poll(context)
     }
 }
 
 #[cfg(unix)]
 mod platform {
     use std::io;
+    use std::task::{Context, Poll};
 
     use tokio::signal::unix::{Signal, SignalKind, signal};
 
@@ -46,10 +52,14 @@ mod platform {
     }
 
     impl Signals {
-        pub(super) async fn next(&mut self) {
-            tokio::select! {
-                _ = self.terminate.recv() => {}
-                _ = self.interrupt.recv() => {}
+        pub(super) fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
+            let signals = [&mut self.terminate, &mut self.interrupt];
+            // Each has to be asked, so that each wakes the task.
+            let is_asked = signals.map(|signal| signal.poll_recv(context).is_ready());
+            if is_asked.contains(&true) {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
             }
         }
     }
@@ -59,13 +69,14 @@ mod platform {
         use rustix::process::{Signal as Number, getpid, kill_process};
 
         use super::*;
+        use crate::EndRequests;
 
         #[tokio::test]
         async fn each_signal_ends_the_wait_and_not_the_process() {
-            let mut signals = listen().unwrap();
+            let mut signals = EndRequests::listen().unwrap();
             for number in [Number::TERM, Number::INT] {
                 kill_process(getpid(), number).unwrap();
-                signals.next().await;
+                (&mut signals).await;
             }
         }
 
@@ -81,6 +92,7 @@ mod platform {
 #[cfg(windows)]
 mod platform {
     use std::io;
+    use std::task::{Context, Poll};
 
     use tokio::signal::windows::{CtrlC, ctrl_c};
 
@@ -92,8 +104,8 @@ mod platform {
     }
 
     impl Signals {
-        pub(super) async fn next(&mut self) {
-            self.0.recv().await;
+        pub(super) fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
+            self.0.poll_recv(context).map(drop)
         }
     }
 
@@ -101,13 +113,13 @@ mod platform {
     mod tests {
         use std::time::Duration;
 
-        use super::*;
+        use crate::EndRequests;
 
         /// Nothing can press Ctrl-C for this process alone, so this only shows that it waits.
         #[tokio::test(start_paused = true)]
         async fn it_waits_for_ctrl_c() {
-            let mut signals = listen().unwrap();
-            let waited = tokio::time::timeout(Duration::from_secs(1), signals.next()).await;
+            let signals = EndRequests::listen().unwrap();
+            let waited = tokio::time::timeout(Duration::from_secs(1), signals).await;
             assert!(waited.is_err());
         }
     }

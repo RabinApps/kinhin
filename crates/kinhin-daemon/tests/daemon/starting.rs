@@ -190,8 +190,7 @@ async fn what_is_wrong_with_the_folders_is_in_the_log() {
     daemon.end().await.unwrap();
 }
 
-/// The support folder from before kinhin had its name. Not on Windows, where there was no such version.
-#[cfg(unix)]
+/// The support folder from before kinhin had its name. Windows had no such version, so this is Linux's layout everywhere.
 #[tokio::test]
 async fn the_folder_of_an_old_version_is_moved() {
     use kinhin_core::paths::{Paths, Platform, Surroundings};
@@ -205,7 +204,7 @@ async fn the_folder_of_an_old_version_is_moved() {
             home: world.folder.path().join("home"),
             ..Surroundings::default()
         };
-        let paths = Paths::new(Platform::CURRENT, &surroundings);
+        let paths = Paths::new(Platform::Linux, &surroundings);
         let legacy = paths.legacy_support().unwrap();
         fs::create_dir_all(legacy.parent().unwrap()).unwrap();
         fs::rename(world.paths().support(), legacy).unwrap();

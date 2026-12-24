@@ -92,7 +92,7 @@ impl Process {
 }
 
 fn listen() -> io::Result<EndRequest> {
-    EndRequests::listen().map(|mut requests| -> EndRequest { Box::pin(async move { requests.next().await }) })
+    EndRequests::listen().map(|requests| -> EndRequest { Box::pin(requests) })
 }
 
 /// A [`Process`] without its output.
