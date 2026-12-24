@@ -241,6 +241,31 @@ scripts/rust-check.sh --package kinhin-core    # lints and tests one crate
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 
+## Flutter app
+
+The Flutter app is in `app/`. How it is put together, and how to add a page, is in
+[docs/plans/rust-flutter/flutter-architecture.md](docs/plans/rust-flutter/flutter-architecture.md).
+
+You need the [Flutter](https://docs.flutter.dev/install) version that `app/pubspec.yaml` names, and on Linux `clang`,
+`cmake`, `ninja-build`, `pkg-config` and `libgtk-3-dev`.
+
+```bash
+cd app && KINHIN_DEMO=running flutter run -d linux   # a fleet in memory; or -d macos, -d windows
+scripts/app-check.sh                                 # everything CI checks; scripts/check.sh --flutter does the same
+scripts/app-check.sh --fast                          # skips the tests and the coverage gate; iterate with this
+scripts/app-check.sh --build                         # also builds the app for this system, as CI does
+```
+
+- `KINHIN_DEMO` takes `running`, `idle`, `paused`, `stopped` or `unreachable`, in a debug build only. Without it the app
+  looks for the daemon on this machine.
+- `scripts/check.sh` also runs this gate when `flutter` is installed. CI runs it on Linux, macOS and Windows
+  (`.github/workflows/app.yml`).
+- **Coverage is 100% of the lines in `app/lib`.** Only generated code may be left out, with a reason, in
+  `app/coverage-exclusions.json`.
+- After changing a string in `app/lib/i18n/`, run `dart run tool/import_translations.dart` and `dart run slang` in `app/`,
+  and commit what they write.
+- UI changes start in `design/kinhin-flutter.fig`; see [design/src/flutter/README.md](design/src/flutter/README.md).
+
 ## Layout
 
 - One primary type per file, named after the file. Small, tightly related types (an error enum, a DTO) may share it. Extensions that add a concern go in `Type+Concern.swift`.

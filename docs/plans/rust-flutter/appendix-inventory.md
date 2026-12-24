@@ -33,7 +33,7 @@
 | `Sources/kinhin/` (swift-argument-parser, `Commands/`, MCP, Spec) | 10.2k | Replace; surface kept | `kinhin-cli` | [08](08-cli.md) |
 | `Sources/kinhin-app/AppState/`, `UI/`, `AppDelegate/`, `Demo/` | ~25k | Replace | Flutter app | [10](10-flutter-app.md) |
 | `Sources/kinhin-app/Intents/` | small | Helper or Drop (decide in [09](09-macos-helper.md)) | helper | [09](09-macos-helper.md) |
-| `Sources/kinhin-app/Resources/Localizable.xcstrings`, `ForgeIcons` | n/a | Convert to ARB; icons reused | Flutter assets | [10](10-flutter-app.md) |
+| `Sources/kinhin-app/Resources/Localizable.xcstrings`, `ForgeIcons` | n/a | Convert to slang files; icons reused | Flutter assets | [10](10-flutter-app.md) |
 | `Sources/CZlib/` | n/a | Drop (Rust uses a gzip crate) | none | [03](03-core-config-state.md) |
 | `Package.swift`, `Package.resolved`, `Plugins/` | n/a | Replace with `Cargo.toml` and `pubspec.yaml`; a smaller `Package.swift` remains for the helper | root | [12](12-cutover-removal.md) |
 

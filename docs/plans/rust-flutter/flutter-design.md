@@ -241,15 +241,8 @@ preferences (section, sidebar, window size, launch mode) are the app's own file,
 
 ## 7. App structure
 
-| Layer | Holds | Tested by |
-|---|---|---|
-| `app/lib/rpc/` | Generated types, framing, socket, deadlines | Contract suite, unit tests |
-| `app/lib/client/` | `KinhinClient` interface, the RPC version and a fake with scripted states (replaces `Demo/`) | Unit tests |
-| `app/lib/models/` | One model per page, ported from the Swift `*Model` classes | Ported `KinhinAppTests` |
-| `app/lib/ui/` | Tokens, components, shell, pages | Goldens, layout tests |
-| Native runners | Minimum size, title bar, tray if needed | `integration_test` |
+Layers, state (provider), text (slang), packages and the rules for adding a page are in [flutter-architecture.md](flutter-architecture.md). What the design asks of the tests:
 
-- **State:** `ChangeNotifier` from Flutter itself, no state library. The Swift models are observable classes, so each model and its tests port one to one.
 - **Layout tests:** every page, sheet and dialog at 350 × 500, and on both sides of every breakpoint (649/650, 859/860, 1239/1240, 1727/1728) and 2560 wide, in English, German and right-to-left, light and dark, and at 200% text. A layout
   overflow fails the test.
 - **Goldens** compare with the exports: 350, 650, 1000, 1440 and 1920 wide.

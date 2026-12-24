@@ -25,3 +25,6 @@
 | 2026-12-24 | The core is Rust: Alex asked for the Rust work to start, so step 02.9 needs no spike and 02 starts before 01 is closed | Go; waiting for G0 | [02](02-workspace-harness.md) |
 | 2026-12-24 | No unsafe code in any crate, with no exceptions so far | Unsafe allowed in per-OS modules | [rust-core.md](rust-core.md#no-unsafe-code) |
 | 2026-12-24 | The Rust core includes the queue ETA of the open pull requests 283 and 284 (Alex asked for it) | Waiting until they merge | [rust-core.md](rust-core.md#queue-eta) |
+| 2026-12-24 | State in the Flutter app: `ChangeNotifier` with provider | `ChangeNotifier` alone, as planned before; Riverpod or Bloc | [Flutter architecture](flutter-architecture.md#3-state-provider) |
+| 2026-12-24 | Text in the Flutter app: slang, filled from the SwiftUI app's string catalog | ARB files with `gen_l10n`, as planned before | [Flutter architecture](flutter-architecture.md#4-text-slang) |
+| 2026-12-24 | The Flutter app is started with Fleet, on a fleet in memory, before step 1 (tray) is done | The tray prototype first | [10](10-flutter-app.md) |
