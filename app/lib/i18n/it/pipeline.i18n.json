@@ -1,15 +1,32 @@
 {
   "title": "Pipeline",
+  "heading": "{forge} · {title}",
+  "jobHeading": "{job} — {repo}",
+  "stepsHeading": "{job} — passaggi",
+  "minutes": "{m} min {s} s",
+  "timeLeft": "ancora ≈ {time}",
   "states": {
+    "pending": "In coda",
     "running": "In esecuzione",
+    "succeeded": "Riuscito",
+    "failed": "Non riuscito",
+    "skipped": "Saltato",
     "cancelled": "Annullato"
   },
+  "waiting": "in attesa",
+  "runningFor": "In esecuzione da {time}",
+  "finishedNow": "terminato proprio ora",
+  "finishedAgo": "terminato {time} fa",
   "thisVm": "questa VM",
+  "runner": "Runner {name}",
   "loading": "Caricamento…",
   "none": "Nessun job è in esecuzione su questa VM.",
   "ended": "Questo job è terminato; viene mostrato l'ultimo stato noto.",
   "jobsOnly": "{forge} riporta i job, non i singoli passaggi.",
+  "noSteps": "{forge} non espone i passaggi di questo job.",
+  "stepsNote": "I passaggi vengono caricati dalla forge. Usa «Apri nel browser» per il log completo.",
   "wholeJob": "Output dell'intero job",
+  "live": "in diretta",
   "loadingOutput": "Caricamento output…",
   "notStarted": "Non ancora avviato.",
   "noJobOutput": "{forge} non ha ancora output per questo job.",
@@ -17,5 +34,7 @@
   "noOutput": "Ancora nessun output.",
   "truncated": "Viene mostrato solo l'output più recente.",
   "allJobs": "Tutti i job",
-  "openInBrowser": "Apri nel browser"
+  "steps": "Passaggi",
+  "openInBrowser": "Apri nel browser",
+  "openFailed": "Impossibile aprire il browser"
 }

@@ -1,5 +1,11 @@
 {
+  "subtitle": "Cosa è installato in ogni immagine runner.",
+  "configProblem": "config.yaml ha un problema — {reason}. Correggilo in Runtime → Modifica YAML.",
   "guide": {
+    "title": "Come funzionano i toolchain",
+    "subtitle": "In questa app non si sceglie nulla — i repo descrivono ciò di cui hanno bisogno.",
+    "collapse": "Comprimi",
+    "expand": "Espandi",
     "intro": "Ogni repo ha bisogno dei propri toolchain e in questa app non si sceglie nulla. Dichiararli nel .kinhin/config.yml del repo (o nel più vecchio .kinhin.yml; abilitato da una voce projects: con repo_file: true in config.yaml), oppure elencarli direttamente in projects[].toolchains in config.yaml.",
     "neither": "I repo senza nessuno dei due ricevono la semplice immagine di base, senza toolchain integrati. I loro job possono comunque eseguire `kinhin-toolchain install` per ogni job.",
     "docs": "Leggere la documentazione: toolchain per progetto",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "In config.yaml: rispetta il file del repo",
-      "note": "Disattivato per impostazione predefinita: un file del repo sceglie cosa viene installato su questo Mac."
+      "note": "Disattivato per impostazione predefinita: un file del repo sceglie cosa viene installato su questo Mac.",
+      "noteMachine": "Disattivato per impostazione predefinita: un file del repo sceglie cosa viene installato su questo computer."
     },
     "direct": {
       "title": "In config.yaml: toolchain elencati direttamente",
@@ -18,7 +25,18 @@
   },
   "repos": {
     "title": "Repo",
+    "derived": {
+      "one": "{n} repo usa immagini derivate",
+      "many": "{n} repo usano immagini derivate",
+      "other": "{n} repo usano immagini derivate"
+    },
+    "unreadable": "Impossibile leggere config.yaml; vedi il messaggio sopra.",
+    "others": "Altri repo",
+    "tools": "Strumenti {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stack {names}",
     "baseImage": "Immagine di base: {name}",
+    "derivedImage": "Immagine derivata: {name}",
     "source": {
       "repoFile": ".kinhin/config.yml rispettato",
       "project": "Toolchain dei progetti",
@@ -34,16 +52,79 @@
     }
   },
   "images": {
+    "size": "{n} GB",
     "lastUsed": "ultimo uso {when}",
+    "justNow": "proprio ora",
+    "minutesAgo": {
+      "one": "{n} minuto fa",
+      "many": "{n} minuti fa",
+      "other": "{n} minuti fa"
+    },
+    "hoursAgo": {
+      "one": "{n} ora fa",
+      "many": "{n} ore fa",
+      "other": "{n} ore fa"
+    },
+    "daysAgo": {
+      "one": "{n} giorno fa",
+      "many": "{n} giorni fa",
+      "other": "{n} giorni fa"
+    },
     "repoFileTitle": "Immagini da file .kinhin/config.yml",
     "repoFileSubtitle": "Immagini derivate non coperte da alcun elenco fisso di toolchain. Le versioni provengono da file del repo al momento del job."
   },
   "inspect": {
-    "image": "Immagine"
+    "title": "Ispeziona repo",
+    "subtitle": "Cosa serve a ogni repo e se la sua configurazione lo dichiara già.",
+    "start": "Ispeziona repo",
+    "again": "Ispeziona di nuovo",
+    "failed": "Impossibile ispezionare i repo",
+    "never": "Non ancora ispezionati.",
+    "running": "Lettura dei repo selezionati da config.yaml…",
+    "filter": "Filtra repo",
+    "noneSelected": "Nessun repo selezionato da config.yaml.",
+    "noneMatch": "Nessun repo corrisponde al filtro.",
+    "repos": {
+      "one": "{n} repo",
+      "many": "{n} repo",
+      "other": "{n} repo"
+    },
+    "owners": {
+      "one": "{n} proprietario",
+      "many": "{n} proprietari",
+      "other": "{n} proprietari"
+    },
+    "withRepoFile": "{n} con .kinhin/config.yml",
+    "withRecommendations": "{n} con consigli",
+    "coveredCount": "{n} coperti",
+    "missingCount": "{n} incompleti",
+    "notInspectedCount": "{n} non ispezionati",
+    "covered": "Coperto",
+    "missing": "Incompleto",
+    "noRecommendations": "Nessun consiglio",
+    "notInspected": "Non ispezionato",
+    "nothingFound": "Nessun file di toolchain trovato · solo immagine di base",
+    "allDeclared": "Consigliato: {names} · tutto dichiarato",
+    "someMissing": "Consigliato: {names} · manca {missing}",
+    "dependencies": "Dipendenze",
+    "dependenciesNote": "Cosa richiedono i file del repo, con il file da cui proviene ogni voce.",
+    "noDependencies": "Nessun file di dipendenze trovato in questo repo.",
+    "recommended": "Consigliato",
+    "recommendedNote": "I toolchain che kinhin dichiarerebbe per questo repo.",
+    "nothingToRecommend": "Niente da consigliare: i file del repo non nominano alcun toolchain che kinhin possa installare.",
+    "declared": "Dichiarato",
+    "declaredInRepo": "I toolchain che gli assegna il .kinhin/config.yml del repo.",
+    "declaredInConfig": "I toolchain che config.yaml assegna a questo repo.",
+    "noneDeclared": "Nessuno dichiarato.",
+    "addMissing": "Manca: {names}. Aggiungi quanto manca alla voce projects: di questo repo.",
+    "image": "Immagine",
+    "imageNote": "L’immagine derivata usata dai job di questo repo.",
+    "noImage": "Ancora nessuna immagine derivata. Il primo job di questo repo ne crea una."
   },
   "base": {
     "title": "Immagini di base",
     "subtitle": "L'immagine da cui parte ogni job. Le immagini per repo con toolchain sono clonate da essa.",
+    "none": "Nessun runtime è ancora configurato. Configurane uno in Runtime.",
     "defaultImage": "predefinito",
     "macos": "Immagine macOS (tart)",
     "appleContainer": "Immagine Linux (container Apple)",
@@ -52,11 +133,20 @@
     "confirmTitle": "Ricostruire {image}?",
     "confirmMessage": "Questo sostituisce l'immagine di base con una nuova che contiene solo gli agenti runner. Può richiedere 10–30 minuti e scarica molti dati. Le immagini per repo con toolchain vengono create separatamente, quando un job ne ha bisogno.",
     "confirm": "Ricostruisci immagine",
+    "failed": "Impossibile avviare la ricostruzione",
     "running": "Ricostruzione di {image}… può richiedere tempo.",
     "succeeded": "Ricostruzione completata: {image} ✓",
     "cancelled": "Annullato: l'immagine precedente è intatta"
   },
   "catalog": {
+    "title": "Catalogo",
+    "subtitle": "Cosa puoi richiedere. Copia una riga nel .kinhin/config.yml di un repo.",
+    "group": "Gruppo",
+    "languages": "Linguaggi",
+    "javascript": "JavaScript",
+    "build": "Strumenti di build",
+    "cloud": "Cloud",
+    "stacks": "Stack",
     "examples": "Esempi",
     "stacksNote": "Ricette incluse: più strumenti installati insieme.",
     "examplesNote": "Copiare in .kinhin/config.yml in un repo (o in config.yaml).",

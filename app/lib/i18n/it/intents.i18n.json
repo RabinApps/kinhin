@@ -4,6 +4,7 @@
     "paused": "La flotta è in pausa.",
     "running": "La flotta è in esecuzione.",
     "autoResume": "La ripresa automatica è attiva: rilascerà la flotta quando la coda sarà vuota.",
+    "autoResumeCadence": "La ripresa automatica è attiva: ricontrolla la coda ogni {seconds} s e riprende quando è vuota.",
     "active": "{active} di {capacity} VM attive.",
     "queued": {
       "many": "{n} job in coda.",
@@ -38,7 +39,8 @@
     "deleted": "VM {id} eliminata.",
     "deletedAutoResume": "VM {id} eliminata. La flotta è in pausa; la ripresa automatica la rilascerà quando la coda sarà vuota.",
     "deletedPaused": "VM {id} eliminata. La flotta è in pausa, quindi non verrà ricreata finché non viene ripresa.",
-    "deleting": "Eliminazione di {id} in corso: controllare lo stato della flotta tra poco."
+    "deleting": "Eliminazione di {id} in corso: controllare lo stato della flotta tra poco.",
+    "stillPaused": "La flotta è ancora in pausa; riprendila quando vuoi che vengano eseguiti nuovi job."
   },
   "diagnosis": {
     "cloning": "La VM {id} è ancora in clonazione.",
@@ -49,6 +51,7 @@
     "busy": "La VM {id} sta eseguendo un job.",
     "deleting": "La VM {id} è in eliminazione.",
     "failed": "VM {id} non riuscita.",
+    "unknownPhase": "VM {id}: {phase}.",
     "job": "Sta lavorando al job {job}.",
     "lastJob": "Il suo ultimo job era {job}.",
     "lastError": "Ultimo errore: {error}."
@@ -61,7 +64,14 @@
   },
   "doctor": {
     "ready": "Tutto a posto.",
+    "readyInPart": "Tutto ciò che è stato controllato è a posto. Apri Diagnostica per vedere cosa questo daemon non controlla.",
     "notReady": "kinhin non è del tutto pronto. Aprire Diagnostica per i dettagli.",
+    "problem": "{title}: {detail}",
     "problems": "{title}: {detail} (e altri {more})"
+  },
+  "failed": {
+    "notSetUp": "kinhin non è ancora configurato. Apri kinhin per completare la configurazione.",
+    "busy": "La flotta si sta già avviando o arrestando. Riprova tra poco.",
+    "tooOld": "Questa azione richiede un daemon più recente. Aggiorna il daemon per usarla."
   }
 }

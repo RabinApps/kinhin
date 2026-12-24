@@ -1,6 +1,9 @@
 {
   "workflow": {
+    "title": "Prova un workflow",
+    "subtitle": "Esegui un file workflow in locale prima del push",
     "choose": "Scegli file workflow…",
+    "name": "Workflow",
     "job": "Job",
     "jobLabel": "Job del workflow",
     "allJobs": "Tutti i job",
@@ -8,11 +11,14 @@
     "run": "Esegui workflow",
     "runAgain": "Esegui di nuovo",
     "done": "Fine",
+    "pending": "in attesa",
     "running": "in esecuzione",
     "partial": "parziale — {n} saltati perché non supportati",
     "failedJobs": "{n} non riusciti"
   },
   "video": {
+    "title": "Crea un video",
+    "subtitle": "Video di lancio creati in un container",
     "chooseRepository": "Scegli repository…",
     "changeRepository": "Cambia repository…",
     "repositoryHint": "Scegliere il repository la cui cartella .kinhin/videos/ contiene i video.",
@@ -20,15 +26,27 @@
     "none": "Ancora nessun video qui. Crearne uno qui sotto.",
     "newName": "Nome del nuovo video (predefinito: launch)",
     "create": "Nuovo video",
+    "createFailed": "Impossibile creare il video",
+    "openFailed": "Impossibile leggere i video",
+    "buildFailed": "Impossibile avviare la build",
     "fast": "Anteprima rapida",
     "build": "Crea",
-    "show": {
-      "mac": "Mostra nel Finder"
+    "showWhenDone": {
+      "mac": "Mostra nel Finder al termine",
+      "other": "Apri la cartella al termine"
     },
+    "show": {
+      "mac": "Mostra nel Finder",
+      "other": "Apri cartella"
+    },
+    "showFailed": "Impossibile aprire la cartella",
     "imageNote": "Le build vengono eseguite in un container (container Apple o Docker); la prima build scarica l'immagine video.",
+    "make": "Crea video",
+    "music": "Musica",
     "searchHint": "Cerca musica gratuita (CC0 e pubblico dominio)",
     "search": "Cerca",
     "addToVideo": "Aggiungi al video",
+    "builtIn": "inclusa",
     "added": "Aggiunto “{title}” a {video}.",
     "saved": "Salvato “{title}”. Aggiungere questo alla configurazione del video:\n{lines}",
     "license": "Le licenze sono quelle dichiarate dalla fonte. L'uso di un brano è responsabilità dell'utente."
