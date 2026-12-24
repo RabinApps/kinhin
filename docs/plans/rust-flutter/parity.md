@@ -64,12 +64,4 @@ None of these needs the daemon to change.
 
 **In the window**
 
-- Return does not press the default button, and errors and commands cannot be selected.
-- Setup step 2 has no choice of the image and of the Docker architecture.
-- No visible button for the sidebar, and its shortcut does nothing in a narrow window.
-- Narrow task rows have no "Run now", and a check does not say when it ran.
-- Screen readers hear "Stop" without the name of what stops.
-- Fleet rows lack the runner, the place in the queue, the forge and the kind of isolation.
-- A refused token must be pasted again, and a label with a space becomes two.
-- The values of a task's environment are shown.
-- Smaller: the format of a webhook, "(workflow)" on routes, the terminal command after a failed install, the interval in the auto-resume note, find in the log.
+None known. What the app does differently on purpose is in [flutter-design.md](flutter-design.md#deliberate-differences).
