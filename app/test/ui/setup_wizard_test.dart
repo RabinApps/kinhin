@@ -553,8 +553,11 @@ void main() {
         ..host.setupProblem = SetupProblem.configMissing;
       await _open(tester, client);
       expect(find.textContaining('has a problem'), findsNothing);
+      bool canOpen() => tester.widget<AppButton>(buttonNamed('Open config.yaml')).onPressed != null;
+      expect(canOpen(), isFalse);
       await _skip(tester, 1);
       expect(_isOn(tester, 'Docker'), isTrue);
+      expect(canOpen(), isTrue);
       expect((client.config.isMissing, (await client.config.read()).config!.autostart?.value), (false, false));
     });
 

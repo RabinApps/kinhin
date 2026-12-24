@@ -274,7 +274,12 @@ class _Foot extends StatelessWidget {
         ? Note(t.setup.blockers.none, color: colors.ok)
         : null;
     final skip = isLast ? null : AppButton(t.setup.buttons.skip, onPressed: () => go(1));
-    final openConfig = AppButton(t.setup.buttons.openConfig, onPressed: () => openConfigFile(context));
+    // There is no file until the first account or runtime is saved.
+    final hasConfig = !context.select((ConfigController config) => config.value?.isMissing ?? true);
+    final openConfig = AppButton(
+      t.setup.buttons.openConfig,
+      onPressed: hasConfig ? () => openConfigFile(context) : null,
+    );
     final back = step == SetupStep.connect ? null : AppButton(t.common.back, onPressed: () => go(-1));
     final next = AppButton(
       isLast ? t.setup.buttons.start : t.setup.buttons.next,
