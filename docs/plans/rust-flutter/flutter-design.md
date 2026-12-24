@@ -218,7 +218,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | All | `ping`; Rust: `host_info` with `setupProblem` | Nothing |
 | Setup wizard | Rust: `setup_status`; it finishes with `config_edit` and `start` | Nothing |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job`; Rust: `eta_status`, `eta_clear`, `eta_rebuild`, `estimatedDurationSeconds` on pipeline jobs and steps | Nothing |
-| Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled` | `task_save`, with the values of its secrets, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
+| Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview` | `task_analyze`, `task_check`, `task_check_report` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
 | Isolation | The settings, from `config_get` and `config_edit` | `isolation_status`, `allow_own_user_sandbox` ([fields](parity.md#methods-the-app-needs)) |
@@ -233,7 +233,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
 - **Tasks:** `config_edit` has no keys for them, only the whole text, and `credential_set` stores no secret of a task. So a form in the app needs `task_save`. Until `ping` names it, the page
-  leads to the YAML editor instead of New Task and the gallery; without `task_check` a check is not offered.
+  leads to the YAML editor instead of New Task and the gallery; without `task_check` and `task_analyze` the form says that a check and a source need a newer daemon.
 - **Setup:** `config_get` also gives the settings of a file that is refused, and `config_edit` makes the first file and saves a setup step by step
   ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)). Without `job_*` the wizard and Runtimes say what to run in a terminal.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and

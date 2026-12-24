@@ -45,6 +45,8 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Mobile, Video, Workflow | X7 |
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
+- **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
+  wait for `task_analyze` and `task_check` (X2). Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Isolation and sandboxes

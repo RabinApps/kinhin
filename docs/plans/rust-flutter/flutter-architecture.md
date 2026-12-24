@@ -274,6 +274,7 @@ session, on macOS or on Windows, or with the Swift CLI.
    job runs, and replace the forge's address.
    With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
    with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`).
+   With `--task-save`, on a daemon with `quietFleet` and `maskedTask` of `test/support/task_examples.dart` and without `KINHIN_TOKEN_STORE`, it adds and changes tasks (`task_save.json`).
    With `--tasks`, on a daemon with the tasks of `test/support/task_examples.dart` and with `telemetry:` on, it runs them (`tasks.json`); that one needs Docker with `debian:12-slim`. Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live` and `tasks`:
    the recordings are of a machine whose Docker is stopped. `live` is older than `setup_status`.
 
@@ -318,7 +319,13 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   - `IsolationOverview` finds the accounts that strict cannot serve from the file; `accountsRefusedByFleet` reads them from the alert `isolation`. `private_server_test.dart` runs the daemon's own table of addresses.
   - `safety_words_test.dart` compares warnings and consents with the Swift app's texts. A new one belongs in its list.
 - **Tasks:** the list, an open task with its log, run, cancel and the switch use the real daemon, and so do the tray and the notifications. `schema/tasks.dart` only adds to the generated types.
-  - `TasksController.canSave` and `canCheck` come from the capabilities in `ping`. Without them the page leads to the YAML editor. No method is tried to find out.
+  - `TasksController.canSave`, `canAnalyze` and `canCheck` come from the capabilities in `ping`, and no method is tried to find out. Without `task_save` the page leads to the YAML editor.
+    The Rust daemon saves tasks. It has no `task_analyze` and `task_check`, so in the form these two are off and say why. There is no method to delete a task.
+  - The form asks `task_preview` when the user rests, and drops an answer that a newer question overtook. While the name or the command is missing it asks with something in their place, to have the next runs.
+  - What the daemon hid (`masked`) is shown hidden and sent back as it was shown. The daemon then keeps the real value, and refuses a mask anywhere else. `masked` is always false in what the app sends.
+  - The values of secrets go only into `secretValues`. The form forgets them when they are saved or when it closes; after a refusal they stay for the next try.
+  - A change is compared with the task in the file first (`task_detail`). When someone changed that in the meantime, the form says so and saves only the second time. What the form does not show then comes
+    from the file.
   - A config that does not load makes `task_list` fail. The page then shows the reason and no list, never an empty one.
   - Where a task runs is the daemon's `place`. For `unavailable` there is no button to run it, and `placeProblem` says why.
   - `TaskAlerts` tells once of a run that failed, took too long or was missed, when the task is on and has `notify`. Runs from before the app started are not told.
@@ -340,7 +347,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `telemetry_status`, `task_*` on the machine itself and in Docker, every level of isolation, a host route with consent, and what it refuses), also with
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, every level of isolation, a host route with consent, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
