@@ -298,6 +298,7 @@ void main() {
         ..setLog('flaky', 'f', []);
       await open(tester, task: 'flaky');
       expect(find.textContaining('1 of 3 retries used'), findsOneWidget);
+      expect(find.text('No output yet.'), findsOneWidget, reason: 'it may still wait for a slot');
     });
 
     testWidgets('stops a run, or says why it did not', (tester) async {
