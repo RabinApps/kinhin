@@ -190,6 +190,15 @@ final _engineLacks = startsWith(
   'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo',
 );
 
+/// Whether this machine has a Docker with [image].
+bool _hasImage(String image) {
+  try {
+    return Process.runSync('docker', ['image', 'inspect', image]).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 /// The address of a forge without any work, so that a fleet starts.
 Future<String> _idleForge() async {
   final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -892,7 +901,7 @@ runtimes:
   });
 
   test('tasks: on the machine itself, in Docker, and one that it refuses', () async {
-    final docker = Process.runSync('docker', ['image', 'inspect', 'debian:12-slim']).exitCode == 0;
+    final docker = _hasImage('debian:12-slim');
     final it = await _World.start(
       '$quietFleet$taskExamples  - {name: due, run: "date", isolation: none, schedule: {every: 1m}}\n',
     );
