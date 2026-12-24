@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../rpc/rpc_failure.dart';
 import '../../state/host_controller.dart';
+import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../components/line_icon.dart';
 import '../pages/accounts/accounts_page.dart';
@@ -81,8 +83,10 @@ class _ShellState extends State<_Shell> {
   @override
   Widget build(BuildContext context) {
     final widthClass = WidthClass.of(MediaQuery.sizeOf(context).width);
-    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up.
-    if (context.select((HostController host) => host.value?.setupComplete == false)) {
+    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up, and one that has no
+    // methods for the wizard must not lock the user in it.
+    final needsSetup = context.select((HostController host) => host.value?.setupComplete == false);
+    if (needsSetup && !context.select((SetupController setup) => setup.failure is DaemonTooOld)) {
       return SetupWizard(widthClass: widthClass);
     }
     final folded = context.select((ShellModel shell) => shell.sidebarFolded);

@@ -13,6 +13,7 @@ import 'pipelines_client.dart';
 import 'rpc_ask.dart';
 import 'rpc_config_client.dart';
 import 'rpc_diagnostics_client.dart';
+import 'rpc_host_client.dart';
 import 'rpc_pipelines_client.dart';
 import 'rpc_settings_client.dart';
 import 'runtimes_client.dart';
@@ -28,7 +29,7 @@ final class RpcKinhinClient implements KinhinClient {
   final RpcChannel _channel;
 
   @override
-  HostClient get host => const NotInDaemon();
+  HostClient get host => RpcHostClient(_channel);
 
   @override
   ConfigClient get config => RpcConfigClient(_channel);
