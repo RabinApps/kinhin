@@ -170,6 +170,8 @@ final class SetupForm extends ChangeNotifier {
       ],
     );
     await _setup.finish();
+    // While setup went on, the file was not one to run a fleet with yet.
+    _config.fleetBeganAgain();
   }
 
   void _follow() {

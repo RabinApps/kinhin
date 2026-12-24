@@ -13,6 +13,7 @@ import '../../../state/host_controller.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/basics.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../components/run_action.dart';
@@ -54,7 +55,10 @@ class _Page extends StatelessWidget {
     final config = context.watch<ConfigController>();
     final host = context.watch<HostController>();
     final runtimes = context.watch<RuntimesController>();
-    final banners = connectionBanners(context, [config, host, runtimes], widthClass: widthClass);
+    final banners = [
+      ...connectionBanners(context, [config, host, runtimes], widthClass: widthClass),
+      ...notAppliedBanner(context, widthClass: widthClass),
+    ];
     if (config.value?.problem case final problem?) {
       return PageLayout(
         widthClass: widthClass,

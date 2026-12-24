@@ -115,7 +115,7 @@ TrayMenu trayMenu(
           // Without a fleet no earlier config is in use, and the reason may be another one than the config.
           if (hasNoFleet(status))
             ?status!.lastError
-          else if (config.value?.problem case final reason?)
+          else if (config.notInUse case final reason?)
             t.fleet.notes.configProblem(reason: reason),
         ],
         now: now,

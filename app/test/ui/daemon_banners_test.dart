@@ -3,12 +3,16 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/settings.dart';
+import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/daemon_controller.dart';
+import 'package:kinhin_app/state/settings_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
@@ -154,4 +158,46 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  group('a saved change that the fleet does not take', () {
+    final banner = find.descendant(of: find.byType(AppBanner), matching: find.textContaining('no token'));
+    const pages = [Section.fleet, Section.accounts, Section.runtimes, Section.isolation, Section.settings];
+
+    Future<FakeKinhinClient> save(WidgetTester tester) async {
+      final client = FakeKinhinClient(DemoFleet.running)..config.reloadProblem = 'no token';
+      await openApp(tester, client, size: const Size(1000, 1400));
+      final config = tester.element(find.byType(AppShell)).read<ConfigController>();
+      await config.edit(const [
+        SetValues({'max_runners': 5}),
+      ]);
+      await tester.pumpAndSettle();
+      return client;
+    }
+
+    testWidgets('is said on each page with settings, until one is taken', (tester) async {
+      final client = await save(tester);
+      for (final page in pages) {
+        await goTo(tester, page);
+        expect(banner, findsOneWidget, reason: page.name);
+      }
+      client.config.reloadProblem = null;
+      await tester.element(find.byType(AppShell)).read<ConfigController>().edit(const [
+        SetValues({'max_runners': 6}),
+      ]);
+      await tester.pumpAndSettle();
+      for (final page in pages) {
+        await goTo(tester, page);
+        expect(banner, findsNothing, reason: page.name);
+      }
+    });
+
+    testWidgets('is over when the daemon was started again', (tester) async {
+      await save(tester);
+      await goTo(tester, Section.settings);
+      expect(banner, findsOneWidget);
+      await tester.element(find.byType(AppShell)).read<SettingsController>().restartDaemon();
+      await tester.pumpAndSettle();
+      expect(banner, findsNothing);
+    });
+  });
 }

@@ -7,6 +7,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/accounts_controller.dart';
 import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../theme/width_class.dart';
@@ -70,6 +71,7 @@ class _Page extends StatelessWidget {
       subtitle: context.onMac ? t.subtitle.mac : t.subtitle.computer,
       banners: [
         ...connectionBanners(context, [config, accounts], widthClass: widthClass),
+        ...notAppliedBanner(context, widthClass: widthClass),
         ...configProblemBanner(context, widthClass: widthClass),
         if (loads) greyed(ForgePicker(form, enabled: enabled)),
       ],

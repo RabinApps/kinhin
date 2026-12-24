@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../models/fleet_overview.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../schema/settings.dart';
+import '../../state/config_controller.dart';
 import '../../state/daemon_controller.dart';
 import '../../state/daemon_problem.dart';
+import '../../state/fleet_controller.dart';
 import '../../state/settings_controller.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
@@ -109,6 +112,21 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
         widthClass: widthClass,
         color: color,
         action: daemonUpdateButton(context),
+      ),
+  ];
+}
+
+/// Says that a change of `config.yaml` was saved and is not in use, and why, until one is. Nothing without a fleet: then
+/// no earlier config is in use, and the fleet's last error says what is wrong.
+List<Widget> notAppliedBanner(BuildContext context, {required WidthClass widthClass}) {
+  final problem = context.select((ConfigController config) => config.reloadProblem);
+  final withoutFleet = context.select((FleetController fleet) => hasNoFleet(fleet.value));
+  return [
+    if (problem != null && !withoutFleet)
+      AppBanner(
+        context.t.fleet.notes.configProblem(reason: problem),
+        widthClass: widthClass,
+        color: context.colors.error,
       ),
   ];
 }

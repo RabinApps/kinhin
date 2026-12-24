@@ -12,6 +12,7 @@ import '../../../state/isolation_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
@@ -60,6 +61,7 @@ class _IsolationPageState extends State<IsolationPage> {
         subtitle: onMac ? t.isolation.subtitle : t.isolation.subtitleMachine,
         banners: [
           ...connectionBanners(context, [controller, configFile, host], widthClass: widthClass),
+          ...notAppliedBanner(context, widthClass: widthClass),
           if (file?.problem case final problem?)
             AppBanner(
               problem,
