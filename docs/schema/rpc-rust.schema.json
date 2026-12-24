@@ -227,7 +227,7 @@
         "scope"
       ]
     },
-    "Credential": {
+    "StoredCredential": {
       "type": "object",
       "properties": {
         "forge": {
@@ -306,7 +306,7 @@
         "credentials": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Credential"
+            "$ref": "#/$defs/StoredCredential"
           }
         },
         "place": {
@@ -901,7 +901,7 @@
         "windows"
       ]
     },
-    "InstallOption": {
+    "InstallChoice": {
       "type": "object",
       "properties": {
         "command": {
@@ -1030,7 +1030,7 @@
         "vm"
       ]
     },
-    "RuntimeTool": {
+    "RuntimeToolStatus": {
       "type": "object",
       "properties": {
         "appPath": {
@@ -1054,7 +1054,7 @@
         "installOptions": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/InstallOption"
+            "$ref": "#/$defs/InstallChoice"
           }
         },
         "labels": {
@@ -1101,7 +1101,7 @@
         "tools": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/RuntimeTool"
+            "$ref": "#/$defs/RuntimeToolStatus"
           }
         }
       },
@@ -1130,7 +1130,7 @@
         "tools": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/SetupTool"
+            "$ref": "#/$defs/SetupToolStatus"
           }
         }
       },
@@ -1139,7 +1139,7 @@
         "tools"
       ]
     },
-    "SetupTool": {
+    "SetupToolStatus": {
       "type": "object",
       "properties": {
         "image": {
@@ -1148,7 +1148,7 @@
         "options": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/InstallOption"
+            "$ref": "#/$defs/InstallChoice"
           }
         },
         "problem": {

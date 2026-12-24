@@ -32,6 +32,14 @@ final class FakeConfigClient implements ConfigClient {
   /// While set, the fleet does not take a new file that is saved, for this reason.
   String? reloadProblem;
 
+  String? _refused;
+
+  /// Why the fleet does not run with the file as it is, which its status warns about; null when it does.
+  String? get notInUse => problem ?? _refused;
+
+  /// The fleet starts again, with the file as it is.
+  void onFleetStarted() => _refused = null;
+
   /// Every edit that was sent, for tests.
   final List<ConfigEdit> edits = [];
 
@@ -111,7 +119,10 @@ final class FakeConfigClient implements ConfigClient {
   Future<SavedConfig> _save(Map<String, Object?> settings) async {
     if (_problemOf(jsonEncode(settings)) case final problem?) throw DaemonRefused(problem);
     final isChanged = problem != null || jsonEncode(settings) != jsonEncode(_settings);
-    if (isChanged) this.settings = settings;
+    if (isChanged) {
+      this.settings = settings;
+      _refused = reloadProblem;
+    }
     problem = null;
     return SavedConfig(await read(), isChanged: isChanged, reloadProblem: isChanged ? reloadProblem : null);
   }

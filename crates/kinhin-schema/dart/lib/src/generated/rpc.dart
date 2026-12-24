@@ -1218,55 +1218,6 @@ final class ConfigValidationAccount {
   };
 }
 
-/// `Credential`.
-final class Credential {
-  /// Creates the value from its fields.
-  const Credential({
-    this.forge,
-    this.name,
-    this.problem,
-    required this.state,
-    this.webhook,
-  });
-
-  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
-  /// or has the wrong type.
-  factory Credential.fromJson(Object? json) {
-    final object = readObject(json);
-    return Credential(
-      forge: readOptional(object, 'forge', ForgeId.fromJson),
-      name: readOptional(object, 'name', readString),
-      problem: readOptional(object, 'problem', readString),
-      state: readField(object, 'state', CredentialState.fromJson),
-      webhook: readOptional(object, 'webhook', readString),
-    );
-  }
-
-  /// `forge`.
-  final ForgeId? forge;
-
-  /// `name`.
-  final String? name;
-
-  /// `problem`.
-  final String? problem;
-
-  /// `state`.
-  final CredentialState state;
-
-  /// `webhook`.
-  final String? webhook;
-
-  /// The JSON form, for `jsonEncode`. A null field is left out.
-  Map<String, Object?> toJson() => {
-    'forge': ?forge,
-    'name': ?name,
-    'problem': ?problem,
-    'state': state,
-    'webhook': ?webhook,
-  };
-}
-
 /// `CredentialDeleteRequest`.
 final class CredentialDeleteRequest {
   /// Creates the value from its fields.
@@ -1406,13 +1357,13 @@ final class CredentialStatusReply {
   factory CredentialStatusReply.fromJson(Object? json) {
     final object = readObject(json);
     return CredentialStatusReply(
-      credentials: readField(object, 'credentials', listOf(Credential.fromJson)),
+      credentials: readField(object, 'credentials', listOf(StoredCredential.fromJson)),
       place: readField(object, 'place', readString),
     );
   }
 
   /// `credentials`.
-  final List<Credential> credentials;
+  final List<StoredCredential> credentials;
 
   /// `place`.
   final String place;
@@ -3298,10 +3249,10 @@ final class HostUsage {
   };
 }
 
-/// `InstallOption`.
-final class InstallOption {
+/// `InstallChoice`.
+final class InstallChoice {
   /// Creates the value from its fields.
-  const InstallOption({
+  const InstallChoice({
     this.command,
     required this.detail,
     required this.id,
@@ -3314,9 +3265,9 @@ final class InstallOption {
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
   /// or has the wrong type.
-  factory InstallOption.fromJson(Object? json) {
+  factory InstallChoice.fromJson(Object? json) {
     final object = readObject(json);
-    return InstallOption(
+    return InstallChoice(
       command: readOptional(object, 'command', readString),
       detail: readField(object, 'detail', readString),
       id: readField(object, 'id', readString),
@@ -4424,10 +4375,31 @@ extension type const RuntimeId(String raw) {
   bool get isKnown => known.contains(this);
 }
 
-/// `RuntimeTool`.
-final class RuntimeTool {
+/// `RuntimeToolHealth`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RuntimeToolHealth(String raw) {
+  /// Reads the JSON form.
+  factory RuntimeToolHealth.fromJson(Object? json) => RuntimeToolHealth(readString(json));
+
+  /// `ready`.
+  static const ready = RuntimeToolHealth('ready');
+  /// `missing`.
+  static const missing = RuntimeToolHealth('missing');
+  /// `broken`.
+  static const broken = RuntimeToolHealth('broken');
+
+  /// Every value this version knows.
+  static const List<RuntimeToolHealth> known = [ready, missing, broken];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `RuntimeToolStatus`.
+final class RuntimeToolStatus {
   /// Creates the value from its fields.
-  const RuntimeTool({
+  const RuntimeToolStatus({
     this.appPath,
     this.blocked,
     this.builtImages,
@@ -4443,15 +4415,15 @@ final class RuntimeTool {
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
   /// or has the wrong type.
-  factory RuntimeTool.fromJson(Object? json) {
+  factory RuntimeToolStatus.fromJson(Object? json) {
     final object = readObject(json);
-    return RuntimeTool(
+    return RuntimeToolStatus(
       appPath: readOptional(object, 'appPath', readString),
       blocked: readOptional(object, 'blocked', readString),
       builtImages: readOptional(object, 'builtImages', listOf(readString)),
       health: readField(object, 'health', RuntimeToolHealth.fromJson),
       image: readField(object, 'image', RunnerImage.fromJson),
-      installOptions: readField(object, 'installOptions', listOf(InstallOption.fromJson)),
+      installOptions: readField(object, 'installOptions', listOf(InstallChoice.fromJson)),
       labels: readField(object, 'labels', listOf(readString)),
       path: readOptional(object, 'path', readString),
       problem: readOptional(object, 'problem', readString),
@@ -4476,7 +4448,7 @@ final class RuntimeTool {
   final RunnerImage image;
 
   /// `installOptions`.
-  final List<InstallOption> installOptions;
+  final List<InstallChoice> installOptions;
 
   /// `labels`.
   final List<String> labels;
@@ -4509,27 +4481,6 @@ final class RuntimeTool {
   };
 }
 
-/// `RuntimeToolHealth`.
-///
-/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
-extension type const RuntimeToolHealth(String raw) {
-  /// Reads the JSON form.
-  factory RuntimeToolHealth.fromJson(Object? json) => RuntimeToolHealth(readString(json));
-
-  /// `ready`.
-  static const ready = RuntimeToolHealth('ready');
-  /// `missing`.
-  static const missing = RuntimeToolHealth('missing');
-  /// `broken`.
-  static const broken = RuntimeToolHealth('broken');
-
-  /// Every value this version knows.
-  static const List<RuntimeToolHealth> known = [ready, missing, broken];
-
-  /// Whether this version knows the value.
-  bool get isKnown => known.contains(this);
-}
-
 /// `RuntimesStatusReply`.
 final class RuntimesStatusReply {
   /// Creates the value from its fields.
@@ -4544,7 +4495,7 @@ final class RuntimesStatusReply {
     final object = readObject(json);
     return RuntimesStatusReply(
       homebrew: readField(object, 'homebrew', readBool),
-      tools: readField(object, 'tools', listOf(RuntimeTool.fromJson)),
+      tools: readField(object, 'tools', listOf(RuntimeToolStatus.fromJson)),
     );
   }
 
@@ -4552,7 +4503,7 @@ final class RuntimesStatusReply {
   final bool homebrew;
 
   /// `tools`.
-  final List<RuntimeTool> tools;
+  final List<RuntimeToolStatus> tools;
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
@@ -4602,7 +4553,7 @@ final class SetupStatusReply {
     final object = readObject(json);
     return SetupStatusReply(
       homebrew: readField(object, 'homebrew', readBool),
-      tools: readField(object, 'tools', listOf(SetupTool.fromJson)),
+      tools: readField(object, 'tools', listOf(SetupToolStatus.fromJson)),
     );
   }
 
@@ -4610,61 +4561,12 @@ final class SetupStatusReply {
   final bool homebrew;
 
   /// `tools`.
-  final List<SetupTool> tools;
+  final List<SetupToolStatus> tools;
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'homebrew': homebrew,
     'tools': tools,
-  };
-}
-
-/// `SetupTool`.
-final class SetupTool {
-  /// Creates the value from its fields.
-  const SetupTool({
-    required this.image,
-    required this.options,
-    this.problem,
-    required this.runtime,
-    required this.state,
-  });
-
-  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
-  /// or has the wrong type.
-  factory SetupTool.fromJson(Object? json) {
-    final object = readObject(json);
-    return SetupTool(
-      image: readField(object, 'image', RunnerImage.fromJson),
-      options: readField(object, 'options', listOf(InstallOption.fromJson)),
-      problem: readOptional(object, 'problem', readString),
-      runtime: readField(object, 'runtime', RuntimeId.fromJson),
-      state: readField(object, 'state', SetupToolState.fromJson),
-    );
-  }
-
-  /// `image`.
-  final RunnerImage image;
-
-  /// `options`.
-  final List<InstallOption> options;
-
-  /// `problem`.
-  final String? problem;
-
-  /// `runtime`.
-  final RuntimeId runtime;
-
-  /// `state`.
-  final SetupToolState state;
-
-  /// The JSON form, for `jsonEncode`. A null field is left out.
-  Map<String, Object?> toJson() => {
-    'image': image,
-    'options': options,
-    'problem': ?problem,
-    'runtime': runtime,
-    'state': state,
   };
 }
 
@@ -4691,6 +4593,55 @@ extension type const SetupToolState(String raw) {
   bool get isKnown => known.contains(this);
 }
 
+/// `SetupToolStatus`.
+final class SetupToolStatus {
+  /// Creates the value from its fields.
+  const SetupToolStatus({
+    required this.image,
+    required this.options,
+    this.problem,
+    required this.runtime,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory SetupToolStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return SetupToolStatus(
+      image: readField(object, 'image', RunnerImage.fromJson),
+      options: readField(object, 'options', listOf(InstallChoice.fromJson)),
+      problem: readOptional(object, 'problem', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      state: readField(object, 'state', SetupToolState.fromJson),
+    );
+  }
+
+  /// `image`.
+  final RunnerImage image;
+
+  /// `options`.
+  final List<InstallChoice> options;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `state`.
+  final SetupToolState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'image': image,
+    'options': options,
+    'problem': ?problem,
+    'runtime': runtime,
+    'state': state,
+  };
+}
+
 /// `StatusRequest`.
 final class StatusRequest {
   /// Creates the value from its fields.
@@ -4713,6 +4664,55 @@ final class StatusRequest {
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'includeUsage': includeUsage,
+  };
+}
+
+/// `StoredCredential`.
+final class StoredCredential {
+  /// Creates the value from its fields.
+  const StoredCredential({
+    this.forge,
+    this.name,
+    this.problem,
+    required this.state,
+    this.webhook,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory StoredCredential.fromJson(Object? json) {
+    final object = readObject(json);
+    return StoredCredential(
+      forge: readOptional(object, 'forge', ForgeId.fromJson),
+      name: readOptional(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      state: readField(object, 'state', CredentialState.fromJson),
+      webhook: readOptional(object, 'webhook', readString),
+    );
+  }
+
+  /// `forge`.
+  final ForgeId? forge;
+
+  /// `name`.
+  final String? name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `state`.
+  final CredentialState state;
+
+  /// `webhook`.
+  final String? webhook;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'forge': ?forge,
+    'name': ?name,
+    'problem': ?problem,
+    'state': state,
+    'webhook': ?webhook,
   };
 }
 

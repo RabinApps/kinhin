@@ -6,10 +6,11 @@ import 'live_controller.dart';
 /// The checks of the machine, for the Health and Isolation panes. They take seconds, so nothing polls them: the page asks
 /// with [check] when it opens and when the user wants to.
 final class HealthController extends LiveController<DoctorReport> {
-  /// Creates the controller. [_now] is the clock.
-  HealthController(this._client, {this._now = DateTime.now});
+  /// Creates the controller. [_withoutDaemon] checks the machine when the daemon cannot, and [_now] is the clock.
+  HealthController(this._client, {this._withoutDaemon, this._now = DateTime.now});
 
   final DiagnosticsClient _client;
+  final Future<DoctorReport> Function()? _withoutDaemon;
   final DateTime Function() _now;
   DateTime? _checkedAt;
   bool _isChecking = false;
@@ -29,7 +30,25 @@ final class HealthController extends LiveController<DoctorReport> {
   CredentialRepair? get repair => _repair;
 
   @override
-  Future<DoctorReport> fetch() => _client.doctor();
+  Future<DoctorReport> fetch() async {
+    try {
+      return await _client.doctor();
+    } on RpcFailure catch (failure) {
+      final check = switch (failure) {
+        DaemonNotRunning() || DaemonTimedOut() || DaemonTooOld() => _withoutDaemon,
+        _ => null,
+      };
+      if (check == null) rethrow;
+      try {
+        return await check();
+      } on DaemonRefused {
+        rethrow;
+      } on RpcFailure {
+        // It could not look either. What is wrong with the daemon says more.
+        throw failure;
+      }
+    }
+  }
 
   @override
   void onAnswer(DoctorReport value) => _checkedAt = _now();

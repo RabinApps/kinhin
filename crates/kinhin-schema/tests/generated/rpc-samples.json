@@ -4809,38 +4809,6 @@
       "scope": "text / \"quoted\" 🦀"
     }
   },
-  "Credential": {
-    "filled": {
-      "forge": "github",
-      "name": "text / \"quoted\" 🦀",
-      "problem": "text / \"quoted\" 🦀",
-      "state": "present",
-      "webhook": "text / \"quoted\" 🦀"
-    },
-    "future": {
-      "forge": "value-from-the-future",
-      "keyFromTheFuture": {
-        "nested": [
-          1,
-          null
-        ]
-      },
-      "name": "text / \"quoted\" 🦀",
-      "problem": "text / \"quoted\" 🦀",
-      "state": "value-from-the-future",
-      "webhook": "text / \"quoted\" 🦀"
-    },
-    "futureRead": {
-      "forge": "value-from-the-future",
-      "name": "text / \"quoted\" 🦀",
-      "problem": "text / \"quoted\" 🦀",
-      "state": "value-from-the-future",
-      "webhook": "text / \"quoted\" 🦀"
-    },
-    "minimal": {
-      "state": "present"
-    }
-  },
   "CredentialDeleteRequest": {
     "filled": {
       "forge": "github",
@@ -7287,7 +7255,7 @@
       "memoryUsedGB": 1.5
     }
   },
-  "InstallOption": {
+  "InstallChoice": {
     "filled": {
       "command": "text / \"quoted\" 🦀",
       "detail": "text / \"quoted\" 🦀",
@@ -8102,7 +8070,13 @@
     "futureRead": "value-from-the-future",
     "minimal": "tart"
   },
-  "RuntimeTool": {
+  "RuntimeToolHealth": {
+    "filled": "ready",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "ready"
+  },
+  "RuntimeToolStatus": {
     "filled": {
       "appPath": "text / \"quoted\" 🦀",
       "blocked": "text / \"quoted\" 🦀",
@@ -8227,12 +8201,6 @@
       "labels": [],
       "runtime": "tart"
     }
-  },
-  "RuntimeToolHealth": {
-    "filled": "ready",
-    "future": "value-from-the-future",
-    "futureRead": "value-from-the-future",
-    "minimal": "ready"
   },
   "RuntimesStatusReply": {
     "filled": {
@@ -8492,7 +8460,13 @@
       "tools": []
     }
   },
-  "SetupTool": {
+  "SetupToolState": {
+    "filled": "missing",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "missing"
+  },
+  "SetupToolStatus": {
     "filled": {
       "image": {
         "name": "text / \"quoted\" 🦀",
@@ -8587,12 +8561,6 @@
       "state": "missing"
     }
   },
-  "SetupToolState": {
-    "filled": "missing",
-    "future": "value-from-the-future",
-    "futureRead": "value-from-the-future",
-    "minimal": "missing"
-  },
   "StatusRequest": {
     "filled": {
       "includeUsage": true
@@ -8611,6 +8579,38 @@
     },
     "minimal": {
       "includeUsage": true
+    }
+  },
+  "StoredCredential": {
+    "filled": {
+      "forge": "github",
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "present",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "forge": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "state": "present"
     }
   },
   "TelemetryStatus": {

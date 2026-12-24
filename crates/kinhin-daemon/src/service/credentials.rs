@@ -3,7 +3,7 @@
 use kinhin_core::credentials::{self, CredentialError, CredentialStore};
 use kinhin_domain::{AccountName, ForgeId, Redactor, Secret};
 use kinhin_schema::SecretText;
-use kinhin_schema::rpc::{self, Credential, CredentialSetReply, CredentialState, CredentialStatusReply};
+use kinhin_schema::rpc::{self, CredentialSetReply, CredentialState, CredentialStatusReply, StoredCredential};
 
 use super::{Fleet, Launch, Service};
 use crate::doctor::TokenState;
@@ -135,7 +135,7 @@ impl Workshop {
                 ),
                 TokenOwner::Webhook(name) => (None, None, Some(name)),
             };
-            Credential {
+            StoredCredential {
                 forge,
                 name,
                 problem,

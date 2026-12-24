@@ -616,6 +616,19 @@ void main() {
       expect(preferencesOf(tester).sidebarFolded, isTrue);
     });
 
+    testWidgets('has the sandbox users only when they can be removed', (tester) async {
+      await open(tester);
+      final choice = find.widgetWithText(ChoiceBox, 'Sandbox users');
+      await _tap(tester, _button('Reset kinhin…'));
+      expect(choice, findsOneWidget);
+      await _tap(tester, _onTop('Cancel'));
+      client.settings.knowsSandboxUsers = false;
+      await _tap(tester, _button('Reset kinhin…'));
+      expect(find.byType(ChoiceBox), findsNWidgets(3));
+      expect(choice, findsNothing);
+      expect(find.textContaining('the daemon and the toolchain cache.'), findsOneWidget);
+    });
+
     testWidgets('needs a plan', (tester) async {
       await open(tester);
       await _tap(tester, _button('Reset kinhin…'));

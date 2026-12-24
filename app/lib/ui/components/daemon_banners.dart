@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
-import '../../models/fleet_overview.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../schema/settings.dart';
 import '../../state/config_controller.dart';
@@ -10,6 +9,7 @@ import '../../state/daemon_controller.dart';
 import '../../state/daemon_problem.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/settings_controller.dart';
+import '../pages/fleet/fleet_text.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import '../words/common_words.dart';
@@ -116,17 +116,13 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
   ];
 }
 
-/// Says that a change of `config.yaml` was saved and is not in use, and why, until one is. Nothing without a fleet: then
-/// no earlier config is in use, and the fleet's last error says what is wrong.
+/// Says that the fleet does not use `config.yaml` as it is, and why. Nothing when the file does not load: each page says
+/// that in words of its own.
 List<Widget> notAppliedBanner(BuildContext context, {required WidthClass widthClass}) {
-  final problem = context.select((ConfigController config) => config.reloadProblem);
-  final withoutFleet = context.select((FleetController fleet) => hasNoFleet(fleet.value));
-  return [
-    if (problem != null && !withoutFleet)
-      AppBanner(
-        context.t.fleet.notes.configProblem(reason: problem),
-        widthClass: widthClass,
-        color: context.colors.error,
-      ),
-  ];
+  final (loads, reason) = context.select(
+    (ConfigController config) => (config.value?.problem == null, config.reloadProblem),
+  );
+  final status = context.select((FleetController fleet) => fleet.value);
+  final warning = loads ? context.t.configWarning(status, reason: reason) : null;
+  return [if (warning != null) AppBanner(warning, widthClass: widthClass, color: context.colors.error)];
 }

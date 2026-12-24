@@ -1,19 +1,10 @@
-import '../desktop/bundled_cli.dart';
-import '../rpc/rpc_failure.dart';
 import '../schema/settings.dart';
 import 'cli_runner.dart';
 
 /// Asks the CLI what a reset of [scope] would remove. Without `--yes` it prints its plan and then asks; it has no input,
 /// so it changes nothing.
 Future<ResetPlan> planReset(CliRunner cli, ResetScope scope) async {
-  final CliResult result;
-  try {
-    result = await cli.run(['reset', '--scope', scope.name], timeLimit: const Duration(minutes: 2));
-  } on CliTooOld {
-    // The Rust CLI has no reset yet. That of the daemon is what `daemon uninstall` does, in the words of the Swift one.
-    if (scope != ResetScope.daemon) rethrow;
-    return const ResetPlan(removes: ['stop the fleet (the running daemon)', 'remove the daemon']);
-  }
+  final result = await cli.run(['reset', '--scope', scope.name], timeLimit: const Duration(minutes: 2));
   return resetPlanIn(result.output);
 }
 

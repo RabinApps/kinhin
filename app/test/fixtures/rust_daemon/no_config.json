@@ -31,6 +31,9 @@
         "config_get",
         "config_validate",
         "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
         "host_info"
       ],
       "pong": true,
@@ -70,6 +73,7 @@
         "host"
       ],
       "setupComplete": false,
+      "setupProblem": "config_missing",
       "system": "linux"
     }
   },
@@ -106,7 +110,7 @@
           },
           {
             "configured": false,
-            "detail": "stored in the token file — add a gitea account to config.yaml to use it",
+            "detail": "stored in the environment — add a gitea account to config.yaml to use it",
             "id": "gitea",
             "stored": true
           },
@@ -120,7 +124,7 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 49 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 48 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -145,24 +149,22 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 49,
+        "freeDiskGB": 48,
         "logicalCores": 4,
         "memoryGB": 15
       },
       "notChecked": [
-        "alerts",
-        "container",
         "hostRuntime",
         "imagePrune",
         "imageTotalGB",
         "install",
         "sandbox",
-        "sandboxUser",
         "security",
         "storage",
         "toolchainCache"
       ],
-      "ready": false
+      "ready": false,
+      "setupProblem": "config_missing"
     }
   },
   "telemetry_status": {
@@ -173,5 +175,8 @@
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "eta_status": {
+    "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one"
   }
 }

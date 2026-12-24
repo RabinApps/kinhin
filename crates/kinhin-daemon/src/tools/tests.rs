@@ -49,7 +49,7 @@ fn healthy() -> Survey {
 }
 
 /// The only tool of the wizard, and that of the page about the runtimes.
-fn answers(survey: &Survey) -> (SetupTool, RuntimeTool) {
+fn answers(survey: &Survey) -> (SetupToolStatus, RuntimeToolStatus) {
     let (mut setup, mut runtimes) = (survey.setup().tools, survey.runtimes().tools);
     assert_eq!((setup.len(), runtimes.len()), (1, 1));
     (setup.remove(0), runtimes.remove(0))

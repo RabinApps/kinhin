@@ -37,7 +37,8 @@ class _ResetCardState extends State<ResetCard> {
   Future<void> _start() async {
     setState(() => _asking = true);
     // The page is built anew when the window crosses a breakpoint; its navigator stays.
-    await _reset(Navigator.of(context).context, context.read<SettingsController>());
+    final onMac = context.read<HostController>().value?.system == HostSystem.macos;
+    await _reset(Navigator.of(context).context, context.read<SettingsController>(), onMac: onMac);
     if (mounted) setState(() => _asking = false);
   }
 
@@ -69,9 +70,12 @@ class _ResetCardState extends State<ResetCard> {
 }
 
 /// Asks what to erase, shows what that is, has the user type a word, and only then starts.
-Future<void> _reset(BuildContext context, SettingsController settings) async {
+Future<void> _reset(BuildContext context, SettingsController settings, {required bool onMac}) async {
   final t = context.t.settings.reset;
-  final scope = await showAppDialog<ResetScope>(context, (context) => const _ScopeDialog());
+  // Only a Mac has these users, and not every CLI can remove them.
+  final sandbox = onMac && await settings.canResetSandboxUsers();
+  if (!context.mounted) return;
+  final scope = await showAppDialog<ResetScope>(context, (context) => _ScopeDialog(sandbox: sandbox));
   if (scope == null || !context.mounted) return;
   ResetPlan? plan;
   await runAction(context, () async => plan = await settings.resetPlan(scope), failureTitle: t.failed);
@@ -92,7 +96,10 @@ String _nameOf(Translations t, ResetScope scope) => switch (scope) {
 
 /// The first question: what to erase. Nothing is chosen for the user.
 class _ScopeDialog extends StatefulWidget {
-  const _ScopeDialog();
+  const _ScopeDialog({required this.sandbox});
+
+  /// Whether the sandbox users can go too.
+  final bool sandbox;
 
   @override
   State<_ScopeDialog> createState() => _ScopeDialogState();
@@ -105,7 +112,6 @@ class _ScopeDialogState extends State<_ScopeDialog> {
   Widget build(BuildContext context) {
     final t = context.t.settings.reset;
     final text = Theme.of(context).textTheme;
-    final onMac = context.select((HostController host) => host.value?.system == HostSystem.macos);
     return AppDialog(
       title: t.scopeTitle,
       message: t.scopeMessage,
@@ -119,7 +125,7 @@ class _ScopeDialogState extends State<_ScopeDialog> {
       ],
       children: [
         for (final scope in ResetScope.values)
-          if (onMac || scope != ResetScope.sandbox)
+          if (widget.sandbox || scope != ResetScope.sandbox)
             ChoiceBox(
               single: true,
               selected: scope == _scope,
@@ -133,7 +139,7 @@ class _ScopeDialogState extends State<_ScopeDialog> {
                     ResetScope.config => t.summaries.config,
                     ResetScope.daemon => t.summaries.daemon,
                     ResetScope.sandbox => t.summaries.sandbox,
-                    ResetScope.all => onMac ? t.summaries.allMac : t.summaries.all,
+                    ResetScope.all => widget.sandbox ? t.summaries.allMac : t.summaries.all,
                   }, style: text.bodySmall),
                 ],
               ),

@@ -739,25 +739,6 @@ pub struct ConfigValidationAccount {
     pub scope: String,
 }
 
-/// `Credential`.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct Credential {
-    /// `forge`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub forge: Option<ForgeId>,
-    /// `name`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// `problem`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
-    /// `state`.
-    pub state: CredentialState,
-    /// `webhook`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub webhook: Option<String>,
-}
-
 /// `CredentialDeleteRequest`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CredentialDeleteRequest {
@@ -847,7 +828,7 @@ impl From<CredentialState> for String {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct CredentialStatusReply {
     /// `credentials`.
-    pub credentials: Vec<Credential>,
+    pub credentials: Vec<StoredCredential>,
     /// `place`.
     pub place: String,
 }
@@ -1926,9 +1907,9 @@ pub struct HostUsage {
     pub memory_used_gb: f64,
 }
 
-/// `InstallOption`.
+/// `InstallChoice`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct InstallOption {
+pub struct InstallChoice {
     /// `command`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
@@ -2852,40 +2833,6 @@ impl From<RuntimeId> for String {
     }
 }
 
-/// `RuntimeTool`.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct RuntimeTool {
-    /// `appPath`.
-    #[serde(rename = "appPath", skip_serializing_if = "Option::is_none")]
-    pub app_path: Option<String>,
-    /// `blocked`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blocked: Option<String>,
-    /// `builtImages`.
-    #[serde(rename = "builtImages", skip_serializing_if = "Option::is_none")]
-    pub built_images: Option<Vec<String>>,
-    /// `health`.
-    pub health: RuntimeToolHealth,
-    /// `image`.
-    pub image: RunnerImage,
-    /// `installOptions`.
-    #[serde(rename = "installOptions")]
-    pub install_options: Vec<InstallOption>,
-    /// `labels`.
-    pub labels: Vec<String>,
-    /// `path`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// `problem`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
-    /// `runtime`.
-    pub runtime: RuntimeId,
-    /// `source`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
-}
-
 /// `RuntimeToolHealth`.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(from = "String", into = "String")]
@@ -2933,13 +2880,47 @@ impl From<RuntimeToolHealth> for String {
     }
 }
 
+/// `RuntimeToolStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RuntimeToolStatus {
+    /// `appPath`.
+    #[serde(rename = "appPath", skip_serializing_if = "Option::is_none")]
+    pub app_path: Option<String>,
+    /// `blocked`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+    /// `builtImages`.
+    #[serde(rename = "builtImages", skip_serializing_if = "Option::is_none")]
+    pub built_images: Option<Vec<String>>,
+    /// `health`.
+    pub health: RuntimeToolHealth,
+    /// `image`.
+    pub image: RunnerImage,
+    /// `installOptions`.
+    #[serde(rename = "installOptions")]
+    pub install_options: Vec<InstallChoice>,
+    /// `labels`.
+    pub labels: Vec<String>,
+    /// `path`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `source`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
 /// `RuntimesStatusReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct RuntimesStatusReply {
     /// `homebrew`.
     pub homebrew: bool,
     /// `tools`.
-    pub tools: Vec<RuntimeTool>,
+    pub tools: Vec<RuntimeToolStatus>,
 }
 
 /// `SetupProblem`.
@@ -3014,23 +2995,7 @@ pub struct SetupStatusReply {
     /// `homebrew`.
     pub homebrew: bool,
     /// `tools`.
-    pub tools: Vec<SetupTool>,
-}
-
-/// `SetupTool`.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct SetupTool {
-    /// `image`.
-    pub image: RunnerImage,
-    /// `options`.
-    pub options: Vec<InstallOption>,
-    /// `problem`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
-    /// `runtime`.
-    pub runtime: RuntimeId,
-    /// `state`.
-    pub state: SetupToolState,
+    pub tools: Vec<SetupToolStatus>,
 }
 
 /// `SetupToolState`.
@@ -3084,12 +3049,47 @@ impl From<SetupToolState> for String {
     }
 }
 
+/// `SetupToolStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct SetupToolStatus {
+    /// `image`.
+    pub image: RunnerImage,
+    /// `options`.
+    pub options: Vec<InstallChoice>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `state`.
+    pub state: SetupToolState,
+}
+
 /// `StatusRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StatusRequest {
     /// `includeUsage`.
     #[serde(rename = "includeUsage")]
     pub include_usage: bool,
+}
+
+/// `StoredCredential`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct StoredCredential {
+    /// `forge`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forge: Option<ForgeId>,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `state`.
+    pub state: CredentialState,
+    /// `webhook`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<String>,
 }
 
 /// `TelemetryStatus`.

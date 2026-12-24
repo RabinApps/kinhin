@@ -152,6 +152,10 @@ final class FakeKinhinClient implements KinhinClient {
       records: List.of(_records),
       lastError: lastError,
       healing: diagnostics.healingSnapshot,
+      alerts: switch (config.notInUse) {
+        final reason? => [FleetStatusAlert(source: 'config', message: 'config.yaml is not in use: $reason')],
+        null => null,
+      },
       updatedAt: ReferenceDate.fromDateTime(_now()),
     );
   }
@@ -167,6 +171,7 @@ final class FakeKinhinClient implements KinhinClient {
   @override
   Future<void> start() async {
     connection.check();
+    config.onFleetStarted();
     _running = true;
   }
 

@@ -23,6 +23,7 @@ const _methods = [
   RpcMethod.telemetryStatus,
   RpcMethod.healingStatus,
   RpcMethod.benchStatus,
+  RpcMethod.etaStatus,
 ];
 
 Future<void> main(List<String> arguments) async {
@@ -31,7 +32,7 @@ Future<void> main(List<String> arguments) async {
       ? await _edits(socket)
       : flags.contains('--healing')
       ? await _healing(socket)
-      : {for (final method in _methods) method.raw: await _ask(socket, method)};
+      : {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
     host['chip'] = 'Example CPU';
@@ -39,6 +40,16 @@ Future<void> main(List<String> arguments) async {
   if (answers['status'] case {'payload': final Map<String, Object?> status}) status['updatedAt'] = 788000000.5;
   final text = const JsonEncoder.withIndent('  ').convert(answers);
   await File(fixture).writeAsString('${text.replaceAll(File(socket).parent.path, '/home/me/.local/share/kinhin')}\n');
+}
+
+/// The pipeline of the first instance with a job, if there is one.
+Future<Map<String, Object?>> _pipeline(String socket) async {
+  final status = FleetStatus.fromJson((await _ask(socket, RpcMethod.status))['payload']);
+  final busy = status.records.where((record) => record.phase == VmPhase.busy).firstOrNull;
+  if (busy == null) return const {};
+  return {
+    RpcMethod.pipelineDetail.raw: await _ask(socket, RpcMethod.pipelineDetail, payload: {'id': busy.id}),
+  };
 }
 
 /// The answers to `config_edit`, by what came of the change.

@@ -7,6 +7,8 @@ import '../desktop/daemon_service.dart';
 import '../desktop/posix.dart' as posix;
 import '../desktop/process_cli.dart';
 import '../rpc/rpc_channel.dart';
+import '../schema/doctor_report.dart';
+import 'cli_doctor.dart';
 import 'cli_runner.dart';
 import 'command_line_link.dart';
 import 'jobs_client.dart';
@@ -19,7 +21,13 @@ import 'settings_client.dart';
 /// never run the CLI.
 final class LocalDaemon {
   /// Creates it from its parts.
-  const LocalDaemon({required this.settings, required this.jobs, required this.installs, required this.config});
+  const LocalDaemon({
+    required this.settings,
+    required this.jobs,
+    required this.doctor,
+    required this.installs,
+    required this.config,
+  });
 
   /// Creates it for this user. The rest is asked from [daemon], which answers on [channel]. The app is the program at
   /// [executable], a debug build or not ([isDebug]), of [version].
@@ -50,7 +58,9 @@ final class LocalDaemon {
     );
     return LocalDaemon(
       settings: settings,
-      jobs: LocalJobsClient(daemon.jobs, runner, uninstallDaemon: settings.uninstallDaemon),
+      jobs: LocalJobsClient(daemon.jobs, runner),
+      // With a runner of its own, so that cancelling what is done to the daemon does not stop this instead.
+      doctor: () => runDoctor(CliRunner(cli)),
       installs: !isDebug,
       config: File(p.join(supportDirectory, 'config.yaml')),
     );
@@ -64,6 +74,9 @@ final class LocalDaemon {
 
   /// The long work, of which the app does some itself.
   final JobsClient jobs;
+
+  /// Checks the machine without the daemon.
+  final Future<DoctorReport> Function() doctor;
 
   /// Whether the app may install and restart the daemon by itself. A debug build may not: starting it must not replace the
   /// daemon of an installed kinhin.

@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 /// How far the queue's estimate is, which decides what its card says.
 enum EtaState {
   /// `eta.enabled` is off in `config.yaml`: nothing is recorded.
@@ -11,18 +13,6 @@ enum EtaState {
 
   /// There is an estimate.
   ready,
-}
-
-/// How far to trust an estimate.
-enum EtaConfidence {
-  /// The times differ a lot, or are old.
-  low,
-
-  /// In between.
-  medium,
-
-  /// The times are alike and recent.
-  high,
 }
 
 /// The answer to `eta_status`: when the queue will be clear, from how long finished jobs took. The numbers are those of
@@ -43,6 +33,37 @@ final class QueueEta {
     this.queued = const {},
     this.running = const {},
   });
+
+  /// Arranges the daemon's [status].
+  factory QueueEta.of(EtaStatus status) {
+    final queue = status.queueClear;
+    return QueueEta(
+      enabled: status.enabled,
+      samples: status.samples ?? 0,
+      minSamples: status.minSamples ?? 0,
+      lookbackDays: status.lookbackDays ?? 0,
+      queueDepth: queue?.queueDepth ?? 0,
+      jobSlots: queue?.effectiveJobCapacity ?? 0,
+      mean: _seconds(queue?.typicalDurationSeconds ?? 0),
+      median: _seconds(queue?.medianDurationSeconds ?? 0),
+      clear: switch (queue?.estimatedClearSeconds) {
+        final seconds? => _seconds(seconds),
+        null => null,
+      },
+      confidence: queue?.confidence,
+      queued: {
+        for (final job in queue?.jobEstimates ?? const <QueueJobEta>[])
+          if (job case QueueJobEta(:final id?, :final estimatedFinishSeconds?)) id: _seconds(estimatedFinishSeconds),
+      },
+      running: {
+        for (final job in status.runningJobEstimates ?? const <RunningJobEta>[])
+          if (job.estimatedRemainingSeconds case final seconds?)
+            (instance: job.vm, runner: job.runner): _seconds(seconds),
+      },
+    );
+  }
+
+  static Duration _seconds(double seconds) => Duration(milliseconds: (seconds * 1000).round());
 
   /// `eta.enabled`.
   final bool enabled;
@@ -71,7 +92,7 @@ final class QueueEta {
   /// Until the last waiting job ends; null when none waits, or one has nowhere to run.
   final Duration? clear;
 
-  /// How far to trust it; null when the daemon gives a word that this version does not know.
+  /// How far to trust it; null when there is no estimate.
   final EtaConfidence? confidence;
 
   /// Until each waiting job ends, by the job's id. A job with nowhere to run is missing.

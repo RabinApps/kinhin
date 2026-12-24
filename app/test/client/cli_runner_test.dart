@@ -98,11 +98,5 @@ void main() {
       expect(plan.notes, ['VMs are kept', 'sudo is asked']);
       expect(plan.problems, ['tart is missing']);
     });
-
-    test('of the daemon needs no command for it', () async {
-      cli.answer = (_) => const CliResult(exitCode: 2, errors: "kinhin: unrecognized subcommand 'reset'");
-      expect((await planReset(runner, ResetScope.daemon)).removes.last, 'remove the daemon');
-      await expectLater(planReset(runner, ResetScope.all), throwsA(isA<CliTooOld>()));
-    });
   });
 }

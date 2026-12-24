@@ -112,11 +112,7 @@ TrayMenu trayMenu(
         problems: [
           if (daemonProblem != null) t.daemonProblem(daemonProblem),
           if (mismatch != null) t.daemonMismatch(mismatch),
-          // Without a fleet no earlier config is in use, and the reason may be another one than the config.
-          if (hasNoFleet(status))
-            ?status!.lastError
-          else if (config.notInUse case final reason?)
-            t.fleet.notes.configProblem(reason: reason),
+          if (hasNoFleet(status)) ?status!.lastError else ?t.configWarning(status, reason: config.notInUse),
         ],
         now: now,
       ))

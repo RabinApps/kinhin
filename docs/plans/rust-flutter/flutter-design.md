@@ -199,9 +199,9 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 
 | Page | Has | Needs |
 |---|---|---|
-| All | `ping`; Rust: `host_info` | A code for why setup is not complete |
+| All | `ping`; Rust: `host_info` with `setupProblem` | Nothing |
 | Setup wizard | Rust: `setup_status` | `setup_finish` |
-| Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
+| Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job`; Rust: `eta_status`, `eta_clear`, `eta_rebuild`, `estimatedDurationSeconds` on pipeline jobs and steps | Nothing |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
@@ -209,10 +209,10 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
-| Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
-| Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
+| Settings | `telemetry_status` | `alerts_test` |
+| Installs, image builds, workflow test, videos, checks | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor` and `healing_*`. Their types are in
+- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*` and `eta_status`. Their types are in
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
 - **Done in the Rust daemon, not yet used by the app:** `setup_status`, `runtimes_status`, `credential_*` and `forge_probe`. `config_get` also gives the settings of a file that is refused,
@@ -225,8 +225,8 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
 - **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `runtimes_status` and
   `setup_status` offer the same ways to install a tool, so an install job can take the `runtime` and the `method` of one.
-- **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, and a reset of the daemon or of everything. The daemon cannot
-  finish a job that removes it, so the app runs the CLI for these.
+- **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, every reset, and the health check while no daemon runs. The daemon cannot
+  finish a job that removes it, so the app runs the CLI for these. It asks the CLI for the plan of a reset of the sandbox users before it offers that: the Rust one refuses.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.
 
 **They land in the Rust daemon only** (decided 2026-12-24). Until then Fleet and part of Diagnostics run against the Swift daemon and the other pages against the fake, so the

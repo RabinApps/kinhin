@@ -7,6 +7,7 @@ import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/fleet/eta_card.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_app/ui/theme/width_class.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
@@ -59,7 +60,7 @@ void main() {
   });
 
   testWidgets('has a badge for each confidence, and none for an unknown one', (tester) async {
-    for (final (confidence, badge) in const [
+    for (final (confidence, badge) in [
       (EtaConfidence.low, 'Low confidence'),
       (EtaConfidence.medium, 'Medium confidence'),
       (EtaConfidence.high, 'High confidence'),
@@ -68,8 +69,11 @@ void main() {
       await showWidget(tester, EtaCard(eta, widthClass: WidthClass.regular));
       expect(find.text(badge), findsOneWidget);
     }
-    await showWidget(tester, const EtaCard(QueueEta(enabled: true, samples: 9), widthClass: WidthClass.regular));
-    expect(find.byType(AppBadge), findsNothing);
+    for (final unknown in const [null, EtaConfidence('certain')]) {
+      final eta = QueueEta(enabled: true, samples: 9, confidence: unknown);
+      await showWidget(tester, EtaCard(eta, widthClass: WidthClass.regular));
+      expect(find.byType(AppBadge), findsNothing);
+    }
   });
 
   test('a queue with a job that has nowhere to run has no end', () {

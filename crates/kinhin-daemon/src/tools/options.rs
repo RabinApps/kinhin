@@ -1,7 +1,7 @@
 //! The ways to install Docker. `RuntimeInstaller.options` and `HostRequirements`.
 
 use kinhin_domain::{HostFacts, HostOs};
-use kinhin_schema::rpc::InstallOption;
+use kinhin_schema::rpc::InstallChoice;
 
 /// Docker Desktop supports the current macOS and the two before it, so this moves yearly. Below it, it may still work.
 const DESKTOP_MACOS: u32 = 15;
@@ -10,12 +10,12 @@ const DESKTOP_MEMORY_GB: u32 = 4;
 const DESKTOP_URL: &str = "https://www.docker.com/products/docker-desktop/";
 
 /// The ways that work on `host`, the best one first.
-pub(super) fn docker(host: &HostFacts) -> Vec<InstallOption> {
+pub(super) fn docker(host: &HostFacts) -> Vec<InstallChoice> {
     let has_memory = host.memory_gb >= DESKTOP_MEMORY_GB;
     match host.os {
         HostOs::MacOs => {
             let others = [
-                InstallOption {
+                InstallChoice {
                     command: Some("brew install --cask orbstack".to_owned()),
                     ..option(
                         "docker-orbstack",
@@ -24,7 +24,7 @@ pub(super) fn docker(host: &HostFacts) -> Vec<InstallOption> {
                         "https://orbstack.dev/download",
                     )
                 },
-                InstallOption {
+                InstallChoice {
                     command: Some("brew install colima docker && colima start".to_owned()),
                     ..option(
                         "docker-colima",
@@ -38,13 +38,13 @@ pub(super) fn docker(host: &HostFacts) -> Vec<InstallOption> {
             let options = desktop.into_iter().chain(others);
             // All of them come from Homebrew.
             options
-                .map(|option| InstallOption {
+                .map(|option| InstallChoice {
                     needs_homebrew: true,
                     ..option
                 })
                 .collect()
         }
-        HostOs::Linux => vec![InstallOption {
+        HostOs::Linux => vec![InstallChoice {
             needs_terminal: true,
             ..option(
                 "docker-engine",
@@ -71,7 +71,7 @@ pub(super) fn docker(host: &HostFacts) -> Vec<InstallOption> {
 const LICENSE: &str = "Free for companies with fewer than 250 employees and less than $10 million in yearly revenue; \
                        larger ones and government bodies need a paid subscription.";
 
-fn desktop_for_mac(host: &HostFacts) -> InstallOption {
+fn desktop_for_mac(host: &HostFacts) -> InstallChoice {
     let version = host.os_version;
     let warning = (version.major < DESKTOP_MACOS).then(|| {
         format!(
@@ -82,15 +82,15 @@ fn desktop_for_mac(host: &HostFacts) -> InstallOption {
         "The standard choice (large download). Open Docker once after installing to finish its setup. {LICENSE}{}",
         warning.unwrap_or_default()
     );
-    InstallOption {
+    InstallChoice {
         command: Some("brew install --cask docker-desktop".to_owned()),
         ..option("docker-desktop", "Docker Desktop", &detail, DESKTOP_URL)
     }
 }
 
 /// One that the user installs by hand. Its `method` is what `kinhin setup repair docker --method` calls it.
-fn option(id: &str, title: &str, detail: &str, url: &str) -> InstallOption {
-    InstallOption {
+fn option(id: &str, title: &str, detail: &str, url: &str) -> InstallChoice {
+    InstallChoice {
         command: None,
         detail: detail.to_owned(),
         id: id.to_owned(),

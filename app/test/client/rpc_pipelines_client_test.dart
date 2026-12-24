@@ -5,17 +5,21 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_pipelines_client.dart';
 import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/queue_eta.dart';
 import 'package:kinhin_app/schema/video.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 final class _RecordingChannel implements RpcChannel {
   Object? answer;
+
+  /// Takes the place of [answer].
+  Map<String, Object?> answers = {};
   final List<(String, Object?)> calls = [];
 
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async {
     calls.add((method.raw, payload));
-    return answer;
+    return answers[method.raw] ?? answer;
   }
 }
 
@@ -60,10 +64,67 @@ void main() {
     ]);
   });
 
+  group('the ETA', () {
+    Map<String, Object?> ping(List<String>? capabilities) => {'pong': true, 'capabilities': ?capabilities};
+
+    test('is asked for only when the daemon has it, which it says once', () async {
+      for (final capabilities in [
+        null,
+        ['status'],
+      ]) {
+        channel.answers = {'ping': ping(capabilities)};
+        await expectLater(client.eta(), throwsA(isA<DaemonTooOld>()));
+      }
+      channel.answers = {
+        'ping': ping(['eta_status']),
+        'eta_status': {'enabled': false, 'storeBuilt': false},
+      };
+      expect((await client.eta()).state, EtaState.off);
+      await client.eta();
+      expect([for (final (method, _) in channel.calls) method], ['ping', 'ping', 'ping', 'eta_status', 'eta_status']);
+    });
+
+    test('is the queue, and what each job still needs', () async {
+      channel.answers = {
+        'ping': ping(['eta_status']),
+        'eta_status': {
+          'enabled': true, 'storeBuilt': true, 'samples': 24, 'minSamples': 20, 'lookbackDays': 30, //
+          'queueClear': {
+            'samples': 24, 'queueDepth': 3, 'effectiveJobCapacity': 2, 'estimatedClearSeconds': 90.5, //
+            'typicalDurationSeconds': 60, 'medianDurationSeconds': 45, 'confidence': 'high',
+            'jobEstimates': [
+              {'id': 'a', 'estimatedFinishSeconds': 90.5, 'position': 1},
+              {'id': 'b', 'position': 2},
+              {'estimatedFinishSeconds': 5, 'position': 3},
+            ],
+          },
+          'runningJobEstimates': [
+            {'vm': 'vm-1', 'runner': 'vm-1-1', 'estimatedRemainingSeconds': 12},
+            {'vm': 'vm-1', 'runner': 'vm-1-2'},
+          ],
+        },
+      };
+      final eta = await client.eta();
+      expect((eta.state, eta.samples, eta.minSamples, eta.lookbackDays), (EtaState.ready, 24, 20, 30));
+      expect((eta.queueDepth, eta.jobSlots, eta.confidence), (3, 2, EtaConfidence.high));
+      expect((eta.mean.inSeconds, eta.median.inSeconds, eta.clear!.inMilliseconds), (60, 45, 90500));
+      expect(eta.queued, {'a': const Duration(milliseconds: 90500)});
+      expect(eta.running, {(instance: 'vm-1', runner: 'vm-1-1'): const Duration(seconds: 12)});
+    });
+
+    test('an answer it cannot read is a failure', () async {
+      channel.answers = {
+        'ping': ping(['eta_status']),
+        'eta_status': {'enabled': 'yes'},
+      };
+      await expectLater(client.eta(), throwsA(isA<UnreadableAnswer>()));
+    });
+  });
+
   test('the rest needs a newer daemon', () {
     const track = MusicTrack(id: 'a', title: 'A', source: 'b', license: 'CC0');
     for (final call in [
-      client.eta(), client.workflow('ci.yml'), client.workflowReport('ci.yml'), client.videos('/web'), //
+      client.workflow('ci.yml'), client.workflowReport('ci.yml'), client.videos('/web'), //
       client.createVideo('/web', 'launch'), client.searchMusic('lofi'), client.addMusic('/web', 'launch', track),
     ]) {
       expect(call, throwsA(isA<DaemonTooOld>()));

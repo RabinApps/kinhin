@@ -51,6 +51,9 @@ final class FakeSettingsClient implements SettingsClient {
   /// The accounts that have a token. The tokens themselves are not kept.
   final Set<String> tokenAccounts = {};
 
+  /// Whether the CLI can remove the sandbox users.
+  bool knowsSandboxUsers = true;
+
   /// What a reset's plan could not look at.
   List<String> planProblems = const [];
 
@@ -150,6 +153,9 @@ final class FakeSettingsClient implements SettingsClient {
   }
 
   @override
+  Future<bool> canResetSandboxUsers() async => _onMac && knowsSandboxUsers;
+
+  @override
   Future<Installation> installation() async {
     _checkCli();
     return Installation(
@@ -178,6 +184,7 @@ final class FakeSettingsClient implements SettingsClient {
     daemonInstalled = true;
     daemonBinaryMissing = false;
     mismatch = null;
+    _config.onFleetStarted();
     if (!endsAtOnce) connection.failure = null;
   }
 

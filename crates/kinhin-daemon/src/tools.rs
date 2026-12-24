@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use kinhin_config::Docker;
 use kinhin_domain::{HostFacts, RuntimeHealth};
 use kinhin_schema::rpc::{
-    RunnerImage, RunnerImageState, RuntimeId, RuntimeTool, RuntimeToolHealth, RuntimesStatusReply, SetupStatusReply,
-    SetupTool, SetupToolState,
+    RunnerImage, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimeToolStatus, RuntimesStatusReply,
+    SetupStatusReply, SetupToolState, SetupToolStatus,
 };
 
 use crate::doctor::{availability, image_problem};
@@ -55,7 +55,7 @@ impl Survey {
             (Some(RuntimeHealth::Missing { .. }) | None, Some(why)) => (SetupToolState::Unsupported, Some(why)),
             (Some(RuntimeHealth::Missing { .. }) | None, None) => (SetupToolState::Missing, None),
         };
-        let tool = SetupTool {
+        let tool = SetupToolStatus {
             image: self.image(),
             options: options::docker(&self.host),
             problem,
@@ -82,7 +82,7 @@ impl Survey {
         };
         let shown = |path: &Path| path.display().to_string();
         let path = self.programs.docker.as_deref();
-        let tool = RuntimeTool {
+        let tool = RuntimeToolStatus {
             app_path: self.programs.docker_app.as_deref().map(shown),
             blocked: self.blocked(),
             built_images,

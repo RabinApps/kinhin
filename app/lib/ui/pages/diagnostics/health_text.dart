@@ -32,6 +32,9 @@ extension HealthText on Translations {
     final skipped = skippedParts(report, onMac: onMac);
     return [
       _host(host, onMac: onMac),
+      // Why there is no fleet, in the daemon's words.
+      for (final check in report.reply.checks)
+        if (check.id == 'daemon' && !check.ok) CheckView(check.title, [check.detail], ok: false),
       if (report.commandLineTools case final tools?)
         CheckView(t.clt, [
           [tools.state, ?tools.version].join(' · '),

@@ -57,6 +57,7 @@ void main() {
       final it = await local.settings.installation();
       expect((it.cli, it.daemonInstalled, it.commandLine != null), (AppCli.ready, false, hasLink), reason: system);
       expect(local.installs, isTrue);
+      await expectLater(local.doctor(), throwsA(isA<UnreadableAnswer>()), reason: 'it only knows its version');
       expect(local.config.path, '${root.path}/support/config.yaml');
     }
     expect(asked, ['/sbin/mount'], reason: 'only macOS runs apps from disk images');
@@ -75,6 +76,7 @@ void main() {
     final local = make('linux', 'none/kinhin_app', isDebug: true);
     expect(local.installs, isFalse);
     expect((await local.settings.installation()).cli, AppCli.missing);
+    await expectLater(local.doctor(), throwsA(isA<CliMissing>()));
     await expectLater(
       local.jobs.start(const JobRequest(JobKind.reset, arguments: {'scope': 'all'})),
       throwsA(isA<CliMissing>()),

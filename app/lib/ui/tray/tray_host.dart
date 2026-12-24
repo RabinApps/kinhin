@@ -8,6 +8,7 @@ import '../../desktop/desktop.dart';
 import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
+import '../../models/fleet_overview.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../state/app_preferences.dart';
 import '../../state/config_controller.dart';
@@ -88,7 +89,10 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
     _fleet.menuOpen = isOpen;
     if (!isOpen) return;
     unawaited(_tasks.refresh());
-    if (!_needsSetup) unawaited(_config.refresh());
+    if (_needsSetup) return;
+    // They tell together that the fleet does not use its file.
+    unawaited(_fleet.refresh());
+    unawaited(_config.refresh());
   }
 
   void _update() {
@@ -175,7 +179,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   void start() {
     // The window says what is missing: the rest of setup, or what becomes of the daemon.
     if (_needsSetup) return open();
-    if (_fleet.failure != null) _openAt((shell) => shell.select(Section.fleet));
+    if (_fleet.failure != null || hasNoFleet(_fleet.value)) _openAt((shell) => shell.select(Section.fleet));
     unawaited(_run(_daemon.startFleet, _words.fleet.actionFailed.start));
   }
 

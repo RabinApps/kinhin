@@ -323,6 +323,14 @@ Duration? _since(ReferenceDate? date, DateTime now) {
 
 String? _nonEmpty(String? text) => text == null || text.isEmpty ? null : text;
 
+/// Why the fleet goes on with an older `config.yaml` than the one that is there, in the daemon's words; null when it does
+/// not.
+String? configAlert(FleetStatus? status) =>
+    status?.alerts?.where((alert) => alert.source == 'config').firstOrNull?.message;
+
+/// The last error of the fleet. A problem with the file is none: the daemon repeats it there, and [configAlert] has it.
+String? fleetError(FleetStatus? status) => status?.lastError == configAlert(status) ? null : status?.lastError;
+
 /// Whether the daemon runs without a fleet, because it could not load the settings or the tokens. Then the last error
 /// says why.
 bool hasNoFleet(FleetStatus? status) =>

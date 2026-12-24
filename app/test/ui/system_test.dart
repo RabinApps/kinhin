@@ -7,6 +7,7 @@ import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../support/app_driver.dart';
 
@@ -68,6 +69,15 @@ void main() {
       expect(notices(), [('kinhin needs attention', 'disk pressure: 25 GB free')]);
       notifier.notices.single.onOpened();
       expect((window.opened, shellOf(tester).section), (1, Section.fleet));
+    });
+
+    testWidgets('a fleet without any token leads to Accounts', (tester) async {
+      final client = await open(tester);
+      client.host.setupProblem = SetupProblem.noToken;
+      client.lastError = 'no account has a token in the token file';
+      await tester.pump(const Duration(minutes: 1));
+      notifier.notices.single.onOpened();
+      expect(shellOf(tester).section, Section.accounts);
     });
 
     testWidgets('a fleet that stops answering is told once, and leads to Fleet', (tester) async {

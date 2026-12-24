@@ -32,7 +32,7 @@ async fn set(client: &Client, asked: &CredentialSetRequest) -> Option<String> {
 /// Every stored or missing token as `owner: state`.
 async fn states(client: &Client) -> Vec<String> {
     let reply: CredentialStatusReply = ask(client, RpcMethod::CredentialStatus).await;
-    let line = |one: rpc::Credential| {
+    let line = |one: rpc::StoredCredential| {
         let forge = one.forge.map(|forge| forge.as_str().to_owned());
         let owner = [forge, one.name, one.webhook];
         let owner: Vec<_> = owner.into_iter().flatten().collect();

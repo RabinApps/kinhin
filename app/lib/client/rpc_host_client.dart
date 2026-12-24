@@ -1,7 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
-import '../rpc/rpc_failure.dart';
 import '../schema/host_info.dart';
 import 'host_client.dart';
 import 'rpc_ask.dart';
@@ -24,23 +23,14 @@ final class RpcHostClient implements HostClient {
       memoryGb: info.memoryGb,
       name: info.name,
       runtimes: info.runtimes.where((runtime) => runtime.isKnown).toList(),
-      setupComplete: info.setupComplete || await _wasSetUp(),
+      setupComplete: info.setupComplete || !_needsWizard.contains(info.setupProblem),
+      setupProblem: info.setupProblem,
       system: info.system,
     );
   }
 
-  /// Whether someone set kinhin up on a machine that has no fleet. The daemon says that setup is not complete for as long
-  /// as it has no fleet, so also when a mistake in the config or a lost token is the reason. As in the Swift app, only a
-  /// config that is missing or names no account needs the wizard; the pages say what is wrong with any other.
-  Future<bool> _wasSetUp() async {
-    final ConfigValidation config;
-    try {
-      config = await _channel.ask(RpcMethod.configValidate, ConfigValidation.fromJson);
-    } on DaemonTooOld {
-      return false;
-    }
-    // The daemon has no code for these two (`crates/kinhin-daemon/src/workshop`).
-    final problem = config.error ?? '';
-    return !problem.startsWith('config not found at ') && !problem.contains(' has no accounts yet');
-  }
+  /// Why nobody finished the setup. The daemon says that setup is not complete for as long as it has no engine, so also
+  /// when a mistake in the config or a lost token is the reason. As in the Swift app, only a config that is missing or
+  /// names no account needs the wizard; the pages say what is wrong with any other.
+  static const _needsWizard = {SetupProblem.configMissing, SetupProblem.noAccounts};
 }

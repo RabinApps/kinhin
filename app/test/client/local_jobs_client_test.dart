@@ -11,12 +11,10 @@ void main() {
   late FakeKinhinClient daemon;
   late FakeCli cli;
   late LocalJobsClient jobs;
-  late int uninstalled;
   setUp(() {
     daemon = FakeKinhinClient(DemoFleet.running);
     cli = FakeCli();
-    uninstalled = 0;
-    jobs = LocalJobsClient(daemon.jobs, CliRunner(cli), uninstallDaemon: () async => uninstalled++);
+    jobs = LocalJobsClient(daemon.jobs, CliRunner(cli));
   });
 
   Future<String> reset(String scope) => jobs.start(JobRequest(JobKind.reset, arguments: {'scope': scope}));
@@ -26,8 +24,8 @@ void main() {
     return jobs.status(id, fromLine: 0);
   }
 
-  test('the daemon does everything that leaves it there', () async {
-    final id = await reset('config');
+  test('the daemon does everything but a reset', () async {
+    final id = await jobs.start(const JobRequest(JobKind.installTool));
     expect((await jobs.status(id, fromLine: 0)).state, JobState.running);
     await jobs.cancel(id);
     expect((await jobs.status(id, fromLine: 0)).state, JobState.cancelled);
@@ -35,7 +33,7 @@ void main() {
     expect(cli.runs, isEmpty);
   });
 
-  test('the CLI resets what ends the daemon, and its output is read once', () async {
+  test('the CLI resets every scope, and its output is read once', () async {
     cli.answer = (_) => const CliResult(output: 'daemon removed\n2 VMs deleted\n');
     final id = await reset('all');
     expect(cli.runs, ['reset --scope all --yes']);
@@ -44,6 +42,8 @@ void main() {
     expect(status.lines, ['daemon removed', '2 VMs deleted']);
     expect((await jobs.status(id, fromLine: 1)).lines, ['2 VMs deleted']);
     expect(daemon.jobs.requests, isEmpty);
+    await reset('config');
+    expect(cli.runs.last, 'reset --scope config --yes');
   });
 
   test('what was left behind is told, and any other failure is one', () async {
@@ -59,13 +59,6 @@ void main() {
     expect((await end(await reset('all'))).error, 'the disk is read-only');
     cli.answer = (_) => throw const CliTimedOut();
     expect((await end(await reset('all'))).error, 'it took too long');
-  });
-
-  test('a CLI without a reset can still remove the daemon', () async {
-    cli.answer = (_) => const CliResult(exitCode: 2, errors: "kinhin: unrecognized subcommand 'reset'");
-    expect(((await end(await reset('daemon'))).state, uninstalled), (JobState.succeeded, 1));
-    final all = await end(await reset('all'));
-    expect((all.state, all.error), (JobState.failed, 'the command line tool in this app cannot do that yet'));
   });
 
   test('can be stopped, and needs the CLI', () async {

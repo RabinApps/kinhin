@@ -7487,9 +7487,8 @@ class Translations$settings$reset$summaries$en {
   String get allMac =>
       'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users.';
 
-  /// en: 'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache.'
-  String get all =>
-      'A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache.';
+  /// en: 'A factory reset: config, tokens, logs, state, the daemon and the toolchain cache.'
+  String get all => 'A factory reset: config, tokens, logs, state, the daemon and the toolchain cache.';
 }
 
 // Path: setup.steps.machine
