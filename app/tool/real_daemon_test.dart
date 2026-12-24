@@ -25,6 +25,7 @@ import 'package:kinhin_app/models/runtimes/container_pool_draft.dart';
 import 'package:kinhin_app/models/runtimes/runtime_edits.dart';
 import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
+import 'package:kinhin_app/models/telemetry_overview.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/schema/background_job.dart';
@@ -44,9 +45,13 @@ import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/setup_edits.dart';
 import 'package:kinhin_app/state/split_controller.dart';
+import 'package:kinhin_app/state/tasks_controller.dart';
+import 'package:kinhin_app/state/telemetry_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_app/ui/pages/isolation/account_level.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../test/support/task_examples.dart';
 
 const _secret = 'https://hooks.example.com/services/T1/hush';
 
@@ -181,7 +186,9 @@ CliRunner _cli(Directory folder) {
 }
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
-final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or, for Gitea and Forgejo');
+final _engineLacks = startsWith(
+  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo',
+);
 
 /// The address of a forge without any work, so that a fleet starts.
 Future<String> _idleForge() async {
@@ -882,5 +889,169 @@ runtimes:
     await healing.approve(event!.id);
     await waitFor(HealingEventOutcome.failed);
     await expectLater(healing.dismiss(event!.id), throwsA(isA<DaemonRefused>()));
+  });
+
+  test('tasks: on the machine itself, in Docker, and one that it refuses', () async {
+    final docker = Process.runSync('docker', ['image', 'inspect', 'debian:12-slim']).exitCode == 0;
+    final it = await _World.start(
+      '$quietFleet$taskExamples  - {name: due, run: "date", isolation: none, schedule: {every: 1m}}\n',
+    );
+    final tasks = TasksController(it.client.tasks);
+    addTearDown(tasks.dispose);
+    Future<TaskListReplyTask> look(String name) async {
+      await tasks.look();
+      return tasks.value!.tasks.firstWhere((task) => task.task.name == name);
+    }
+
+    Future<TaskRunRecord> ended(String name, {int seconds = 30}) async {
+      for (var tries = 0; tries < seconds * 5; tries++) {
+        if (await look(name) case TaskListReplyTask(running: 0, :final lastRun?)) return lastRun;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      fail('$name did not end');
+    }
+
+    await tasks.refresh();
+    expect(tasks.failure, isNull);
+    expect((tasks.canSave, tasks.canCheck), (false, false));
+    expect(
+      {for (final task in tasks.value!.tasks) task.task.name: task.place},
+      {
+        for (final name in ['works', 'fails', 'counts', 'due']) name: TaskListReplyTaskPlace.unisolated,
+        'boxed': TaskListReplyTaskPlace.docker,
+        if (Platform.isLinux) 'walled': TaskListReplyTaskPlace.unavailable else 'walled': anything,
+      },
+    );
+
+    await tasks.run('works');
+    expect((await ended('works')).status, TaskRunRecordStatus.succeeded);
+    await tasks.run('fails');
+    final failed = await ended('fails');
+    expect((failed.status, failed.reason!.code), (TaskRunRecordStatus.failed, 3));
+    expect((await it.client.tasks.log(failed.id)).lines, ['oh no']);
+
+    // An open task shows its log while that grows.
+    final open = tasks.open('counts');
+    addTearDown(open.dispose);
+    await tasks.run('counts');
+    await open.showNewest();
+    Future<int> lines() async {
+      await open.look();
+      return open.value!.log.lines.length;
+    }
+
+    while (await lines() < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final before = await lines();
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(await lines(), greaterThan(before));
+    await expectLater(
+      tasks.run('counts'),
+      throwsA(isA<DaemonRefused>().having((no) => no.message, 'message', contains('already running'))),
+    );
+    final id = open.value!.detail.runs.first.id;
+    await tasks.cancel(id);
+    expect((await ended('counts')).status, TaskRunRecordStatus.cancelled);
+    await expectLater(tasks.cancel(id), throwsA(isA<DaemonRefused>()));
+    await expectLater(tasks.run('none'), throwsA(isA<DaemonRefused>()));
+
+    // What the daemon cannot keep apart it does not run, whoever asks.
+    if (Platform.isLinux) {
+      await tasks.run('walled');
+      final walled = await ended('walled');
+      expect((walled.status, walled.exitCode), (TaskRunRecordStatus.failed, null));
+      expect(walled.reason!.message, contains('so the task was not run'));
+      expect((await it.client.tasks.log(walled.id)).lines.join(), isNot(contains('never')));
+    }
+
+    if (docker) {
+      await tasks.run('boxed');
+      final boxed = await ended('boxed', seconds: 90);
+      expect(boxed.status, TaskRunRecordStatus.succeeded, reason: '${boxed.reason?.message}');
+      expect((await it.client.tasks.log(boxed.id)).lines, contains('/.dockerenv'));
+    } else {
+      markTestSkipped('no Docker with debian:12-slim, so the task in a container was not run');
+    }
+
+    // Switched off it has no next run, and the file stays as it is.
+    final text = it.text;
+    await tasks.setEnabled('works', enabled: false);
+    expect(
+      await look('works'),
+      isA<TaskListReplyTask>().having((task) => (task.enabled, task.nextRun), 'off', (false, null)),
+    );
+    await tasks.setEnabled('works', enabled: true);
+    expect((await look('works')).nextRun, isNotNull);
+    expect(it.text, text);
+
+    // The schedule starts one by itself.
+    for (var tries = 0; (await look('due')).lastRun == null && tries < 90; tries++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    final due = await ended('due');
+    expect((due.trigger, due.status), (TaskRunRecordTrigger.schedule, TaskRunRecordStatus.succeeded));
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('tasks: a config that does not load says why, and never that there are none', () async {
+    for (final (wrong, reason) in const [
+      ('{name: a}', 'tasks[0].run is required'),
+      ('{name: a, run: b, isolation: none, inspect_tls: true}', 'inspect_tls'),
+      ('{name: a, run: b, isolation: open}', 'isolation'),
+    ]) {
+      final it = await _World.start('${quietFleet}tasks:\n  - $wrong\n');
+      await expectLater(
+        it.client.tasks.list(),
+        throwsA(isA<DaemonRefused>().having((no) => no.message, 'message', contains(reason))),
+        reason: wrong,
+      );
+      expect(it.config.value!.problem, contains(reason));
+    }
+  });
+
+  test('telemetry that nobody receives', () async {
+    final it = await _World.start(
+      '${quietFleet}telemetry:\n  enabled: true\n  endpoint: "http://127.0.0.1:9"\n  export_interval_seconds: 1\n'
+      '  prometheus_listen: "127.0.0.1:19466"\n',
+    );
+    TelemetryOverview? overview;
+    for (var tries = 0; overview?.problem == null && tries < 50; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      overview = TelemetryOverview(await it.client.settings.telemetry(), configured: true, now: DateTime.now());
+    }
+    expect(overview!.state, TelemetryState.on);
+    expect(overview.destinations['metrics'], 'http://127.0.0.1:9/v1/metrics');
+    expect(overview.prometheusUrl, 'http://127.0.0.1:19466/metrics');
+    expect((overview.problem!.isRecent, overview.problem!.count > 0), (true, true));
+    await it.config.edit(const [
+      SetValues({'telemetry.enabled': false}),
+    ]);
+    await Future<void>.delayed(TelemetryController.settlingTime);
+    final off = TelemetryOverview(await it.client.settings.telemetry(), configured: false, now: DateTime.now());
+    expect(off.state, TelemetryState.off);
+  });
+
+  test('the machine itself runs jobs only by a route with consent, which is read back', () async {
+    final it = await _World.start(_start);
+    final host = it.host.value!;
+    expect(host.runtimes, contains(RuntimeId.host));
+    expect(it.settings.routes, isEmpty, reason: 'off until a route turns it on');
+    expect(routeProblem('acme/ios', runtime: RuntimeId.host, consent: false, existing: const []), RouteProblem.consent);
+    await it.config.edit([addRouteEdit('acme/ios', RuntimeId.host)]);
+    expect(it.text, contains('    - pattern: "acme/ios"\n      runtime: host\n      consent: true\n'));
+    await it.config.refresh();
+    expect(it.settings.routes.single.runtime, RuntimeId.host);
+    expect(it.config.value!.config!.runtimes!.routes!.single.consent!.value, isTrue);
+    expect(it.config.reloadProblem, isNull);
+    expect(IsolationOverview(it.config.value!.config!, hasTart: false).hostRoutes, ['acme/ios']);
+    // It is never where the other jobs go, not even when the file is asked for it.
+    expect(
+      await it.refusal(
+        () => it.config.edit(const [
+          SetValues({'runtimes.default': 'host'}),
+        ]),
+      ),
+      contains("runtimes.default cannot be 'host'"),
+    );
   });
 }

@@ -14,9 +14,6 @@ import '../support/app_driver.dart';
 import '../support/form_driver.dart';
 import '../support/recorded_daemon.dart';
 
-/// A Rust daemon with tasks. It is that of `ready`, which had none yet, with the answers of one that has.
-RecordedDaemon _daemon() => RecordedDaemon('ready')..answers.addAll(RecordedDaemon('tasks').answers);
-
 const _needsNewer =
     'Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.';
 
@@ -54,7 +51,7 @@ void main() {
 
   group('on the Rust daemon', () {
     late RecordedDaemon daemon;
-    setUp(() => daemon = _daemon());
+    setUp(() => daemon = RecordedDaemon.withTasks());
 
     Future<void> open(WidgetTester tester, {String? task, Size size = const Size(1000, 1600)}) async {
       await openApp(tester, RpcKinhinClient(daemon), size: size);

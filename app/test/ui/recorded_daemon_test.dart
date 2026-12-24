@@ -55,6 +55,7 @@ void main() {
     for (final name in recordings)
       if (!setups.contains(name)) (name, RecordedDaemon.new),
     for (final name in setups) (name, _withoutSetup),
+    ('tasks', (_) => RecordedDaemon.withTasks()),
   ]) {
     testWidgets('$name: every page opens, at the smallest size too', (tester) async {
       await openApp(tester, RpcKinhinClient(daemon(name)), size: const Size(1000, 1200));
@@ -134,6 +135,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(AppSheet), matching: find.text('≈ 32s left')), findsOneWidget);
   });
+
+  testWidgets('telemetry shows where it goes, and what failed last', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon.withTasks()), size: const Size(1000, 3000));
+    await goTo(tester, Section.settings);
+    expect(find.text('Telemetry is on, exporting logs, metrics, traces.'), findsOneWidget);
+    expect(find.text('http://127.0.0.1:9/v1/traces'), findsOneWidget);
+    expect(find.text('http://127.0.0.1:19465/metrics'), findsOneWidget);
+    expect(find.textContaining('metrics not sent to http://127.0.0.1:9/v1/metrics'), findsOneWidget);
+  });
+
+  testWidgets('telemetry of a daemon without it says so, and not that it is off', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon('ready')), size: const Size(1000, 3000));
+    await goTo(tester, Section.settings);
+    expect(find.textContaining("Couldn't read the daemon's telemetry status"), findsOneWidget);
+    expect(find.text('Telemetry is off.'), findsNothing);
+  });
+
+  testLayout(
+    'Settings with real telemetry',
+    () => RpcKinhinClient(RecordedDaemon.withTasks()),
+    open: (tester) => goTo(tester, Section.settings),
+  );
+
+  testLayout(
+    'Tasks of the Rust daemon',
+    () => RpcKinhinClient(RecordedDaemon.withTasks()),
+    open: (tester) => goTo(tester, Section.tasks),
+  );
 
   testWidgets('a daemon without the new methods keeps what it has', (tester) async {
     final swift = RecordedDaemon('ready');
