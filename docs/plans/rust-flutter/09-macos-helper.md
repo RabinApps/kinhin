@@ -1,7 +1,7 @@
 # 09 macOS helper
 
 > **Phase:** P2 · **Status:** Not started · **Blocked by:** 02 · **Blocks:** 05, 12 · **Gate:** feeds G2
-> **Primary sources:** `Sources/KinhinKit/Core/TokenStore*.swift`, `TokenKeySeal.swift`, `Sources/KinhinKit/Sandbox/` (2.2k), `Sources/CKinhinSandbox/`, `Fleet/Daemon/Daemon+LaunchAgent.swift`, `Sources/kinhin-app/Intents/`
+> **Primary sources:** `Sources/KinhinKit/Core/TokenStore*.swift`, `TokenKeySeal.swift`, `Sources/KinhinKit/Sandbox/` (4.2k), `Sources/CKinhinSandbox/`, `Fleet/Daemon/Daemon+LaunchAgent.swift`, `Sources/kinhin-app/Intents/`
 > **Destination:** `kinhin-macos-helper` (Swift, small `Package.swift` target), bundled in the app
 
 ## Goal
@@ -13,7 +13,8 @@ Keep, as a minimal Swift process, exactly the Apple-only calls Rust cannot or sh
 | Swift | Fate |
 |---|---|
 | Keychain access (`TokenStore`, repair, timed SecItem) | Kept in the helper |
-| `Sandbox/` (`sandbox_check`, `csops`, sandbox user, reaper) and `CKinhinSandbox` | Kept in the helper |
+| `Sandbox/`: `sandbox_check`, `csops`, sandbox user, macOS reaper, and `CKinhinSandbox` | Kept in the helper |
+| `Sandbox/`: policy, read rules, `SrtLauncher`, and the bubblewrap side that Linux uses | Moves to Rust ([rust-core.md](rust-core.md#2-crates)) |
 | LaunchAgent and SMAppService registration | Kept in the helper |
 | App Intents (`Intents/`) | Decision: keep as a tiny Swift target that calls the RPC, or drop; default keep |
 | Everything else in these files | Moves to Rust |

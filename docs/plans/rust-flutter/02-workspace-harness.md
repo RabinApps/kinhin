@@ -20,10 +20,10 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 `kinhin-schema` is the single source for config and RPC types, emitting Rust (serde) and Dart. It is validated against the JSON Schema from [01](01-contracts.md).
 
 ## Work breakdown
-1. Create the workspace and empty crates from the README table. Exit: `cargo build` on macOS, Linux and Windows CI. Test: CI matrix.
+1. Create the workspace and empty crates from [rust-core.md](rust-core.md#2-crates), with the check on allowed crate dependencies. Exit: `cargo build` on macOS, Linux and Windows CI; an edge outside the table fails. Test: CI matrix.
 2. Add `kinhin-schema` and codegen for Rust and Dart. Exit: generated types compile; a config fixture round-trips. Test: schema round-trip test.
 3. Add the contract runner as a crate that targets a daemon by socket path. Exit: passes against the Swift daemon. Test: the suite from 01 step 4.
-4. Add the trace recorder to the Swift engine (opt-in `KINHIN_TRACE_DIR`), recording inputs (forge demand, runtime states, config) and decisions per reconcile tick. Exit: a live fleet writes replayable traces. Test: replay on the Swift side reproduces decisions.
+4. Add the trace recorder to the Swift engine (opt-in `KINHIN_TRACE_DIR`), recording the input and output of each decision listed in [rust-core.md](rust-core.md#5-traces-and-shadow-mode). Exit: a live fleet writes replayable traces. Test: replay on the Swift side reproduces decisions.
 5. Add `kinhin-testkit` fakes mirroring `Tests/KinhinTestSupport/`. Exit: fakes cover the `Runtime` and forge transports. Test: unit tests.
 6. Wire `scripts/check.sh --rust` and `--flutter`; add `cargo clippy -D warnings`, `cargo fmt --check`, `flutter analyze`. Exit: CI green. Test: CI.
 7. Add the coverage gate from [test-strategy.md](test-strategy.md#coverage-100): `cargo llvm-cov` and the Dart lcov check at 100%, with the reviewed exclusion list. Exit: a PR with an untested line fails on each OS. Test: a script test with a covered and an uncovered fixture.

@@ -73,17 +73,23 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md).
    container, host exec  launchd/systemd/SCM    Keychain, sandbox probes, service registration
 ```
 
+Which crate takes what from Swift, and which may depend on which, is in [rust-core.md](rust-core.md#2-crates).
+
 | Crate or package | Responsibility |
 |---|---|
-| `kinhin-core` | paths, state files, locks, logging, redaction, SSH, self-update |
-| `kinhin-config` | config.yaml model, loader, migrator, validation, JSON Schema |
-| `kinhin-forges` | forge adapters and caches |
-| `kinhin-runtimes`, `kinhin-images` | `Runtime` trait and providers; image preparation and runner bootstrap |
-| `kinhin-fleet` | scale planning, reconcile, lifecycle, healing, placement |
-| `kinhin-daemon` | RPC server, service lifecycle, adoption |
-| `kinhin-features` | tasks, doctor, telemetry, alerting, cache, benchmarks, workflow, mobile, video |
-| `kinhin-cli` | command tree over the RPC and in-process helpers |
 | `kinhin-schema` | single source for config and RPC types; generates Rust and Dart |
+| `kinhin-domain` | shared types and the `Runtime` and `Forge` traits; no I/O |
+| `kinhin-plan` | pure decisions: scaling, routing, placement, backoff |
+| `kinhin-core` | paths, state files, locks, logging, redaction, SSH, self-update |
+| `kinhin-config` | config.yaml loader, migrator, editors, validation |
+| `kinhin-bootstrap` | text of the runner and toolchain scripts |
+| `kinhin-forges` | forge adapters and caches |
+| `kinhin-runtimes`, `kinhin-images` | runtime providers; image preparation |
+| `kinhin-outside` | runners that stay outside the guest, and step environments |
+| `kinhin-fleet` | reconcile, lifecycle, healing, adoption |
+| `kinhin-features` | tasks, sandbox, doctor, telemetry, alerting, cache, benchmarks, workflow, mobile, video |
+| `kinhin-daemon` | RPC server, service lifecycle |
+| `kinhin-cli` | command tree; the one binary, which also hosts the daemon |
 | `app/` (Flutter) | UI, RPC client only, no in-process engine |
 | `kinhin-macos-helper` | Swift; credential, sandbox and service registration calls |
 
@@ -172,7 +178,7 @@ shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
 6. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),

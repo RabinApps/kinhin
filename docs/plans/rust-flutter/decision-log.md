@@ -16,3 +16,6 @@
 | open | App Intents kept as a Swift target or dropped | n/a | [09](09-macos-helper.md) |
 | 2026-12-23 | Windows hosts run jobs in Docker and in host mode; Windows VMs come later, so G7 no longer accepts "at least one provider" | Hyper-V or WSL2 provider in G7 | [14](14-windows-host.md), [README](README.md#7-gates) |
 | 2026-12-23 | 100% coverage of new Rust and Dart code from the first PR, and e2e for happy and unhappy paths on every host and runtime | A lower threshold; a gate added at cutover; covering the Swift code that is being replaced | [test strategy](test-strategy.md), [02](02-workspace-harness.md) |
+| 2026-12-24 | Shared types and the `Runtime` and `Forge` traits live in one crate without I/O, and pure decisions in another | One crate per Swift folder, which cannot compile because the folders use each other | [rust-core.md](rust-core.md#2-crates) |
+| 2026-12-24 | The Linux side of the task sandbox and the outside runner are ported to Rust | Keeping all of `Sandbox/` in the macOS helper | [05](05-runtimes-images.md), [09](09-macos-helper.md) |
+| open | First slice that runs a real job: Docker with Gitea on Linux (default) or Tart with GitHub on macOS | n/a | [rust-core.md](rust-core.md#7-build-order) |
