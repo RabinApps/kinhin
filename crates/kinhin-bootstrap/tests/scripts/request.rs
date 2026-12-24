@@ -1,0 +1,160 @@
+//! Registration requests to build scripts from.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use kinhin_bootstrap::{BootstrapError, registration_script};
+use kinhin_domain::{
+    Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner,
+    InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, RegistrationGuest, RegistrationRequest, RepoRoute,
+    Secret,
+};
+
+/// What a script is built from. The defaults are one runner of a Gitea server under `isolation: shared`.
+#[derive(Clone)]
+pub struct Case {
+    pub forge: ForgeId,
+    pub url: String,
+    pub token: String,
+    /// The forge's own labels.
+    pub labels: Vec<String>,
+    /// The pool's labels.
+    pub pool_labels: Option<Vec<String>>,
+    pub runners: usize,
+    pub isolation: IsolationMode,
+    pub sudo: bool,
+    pub sandbox: bool,
+}
+
+impl Default for Case {
+    fn default() -> Self {
+        Self {
+            forge: ForgeId::Gitea,
+            url: "https://gitea.example.com".to_owned(),
+            token: "REGTOKEN".to_owned(),
+            labels: strings(&["kinhin-linux", "ubuntu:docker://node:20"]),
+            pool_labels: None,
+            runners: 1,
+            isolation: IsolationMode::Shared,
+            sudo: false,
+            sandbox: false,
+        }
+    }
+}
+
+impl Case {
+    pub fn forgejo() -> Self {
+        Self {
+            forge: ForgeId::Forgejo,
+            url: "https://forgejo.example.com:3000/".to_owned(),
+            labels: strings(&["kinhin"]),
+            ..Self::default()
+        }
+    }
+
+    /// Values that do harm when a shell acts on them, or when they are searched for names to fill in.
+    pub fn hostile() -> Self {
+        Self {
+            url: "https://gitea.example.com/it's $(touch pwned)".to_owned(),
+            token: "tok'en$(id)`id`\"\\".to_owned(),
+            labels: strings(&["x y", "a'b;{{token}}", "é🙂\nline2", "$HOME:host"]),
+            ..Self::default()
+        }
+    }
+
+    pub fn build(&self, guest: RegistrationGuest) -> Result<Secret<String>, BootstrapError> {
+        let forge = StubForge {
+            credentials: ForgeCredentials {
+                forge: self.forge,
+                token: Secret::new("api token".to_owned()),
+                scope: "acme/api".to_owned(),
+                instance: None,
+            },
+            url: self.url.clone(),
+            labels: self.labels.clone(),
+        };
+        let route = RepoRoute {
+            isolation: IsolationPolicy::new(self.isolation, true, JobOrigin::Trusted),
+            runner_user_sudo: self.sudo,
+            runner_sandbox: self.sandbox,
+            ..RepoRoute::new("acme/api", "img", true, Duration::from_secs(30))
+        };
+        let request = RegistrationRequest {
+            forge: &forge,
+            token: &Secret::new(self.token.clone()),
+            runner_tokens: &BTreeMap::new(),
+            instance: &InstanceNaming::default().instance_id("kinhin-1").unwrap(),
+            runner_count: self.runners,
+            route: &route,
+            labels: self.pool_labels.as_deref(),
+        };
+        registration_script(&request, guest)
+    }
+
+    pub fn script(&self) -> String {
+        let script = self.build(RegistrationGuest::LinuxContainer).unwrap();
+        script.expose().clone()
+    }
+}
+
+pub fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+struct StubForge {
+    credentials: ForgeCredentials,
+    url: String,
+    labels: Vec<String>,
+}
+
+#[async_trait]
+impl Forge for StubForge {
+    fn id(&self) -> ForgeId {
+        self.credentials.forge
+    }
+
+    fn name(&self) -> String {
+        self.credentials.forge.as_str().to_owned()
+    }
+
+    fn credentials(&self) -> &ForgeCredentials {
+        &self.credentials
+    }
+
+    fn labels(&self) -> Vec<String> {
+        self.labels.clone()
+    }
+
+    fn registration(&self) -> ForgeRegistration {
+        ForgeRegistration::SharedLongLived
+    }
+
+    fn exit_semantics(&self) -> ForgeExitSemantics {
+        ForgeExitSemantics::IdleGrace
+    }
+
+    fn registration_url(&self) -> String {
+        self.url.clone()
+    }
+
+    async fn mint_registration_token(&self) -> Result<Secret<String>, ForgeError> {
+        Err(ForgeError::Cancelled)
+    }
+
+    async fn runners(&self) -> Result<Vec<ForgeRunner>, ForgeError> {
+        Err(ForgeError::Cancelled)
+    }
+
+    async fn delete_runner(&self, _id: &str) -> Result<(), ForgeError> {
+        Err(ForgeError::Cancelled)
+    }
+
+    async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
+        Err(ForgeError::Cancelled)
+    }
+
+    async fn running_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
+        Err(ForgeError::Cancelled)
+    }
+}

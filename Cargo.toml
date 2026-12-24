@@ -29,17 +29,24 @@ kinhin-testkit = { path = "crates/kinhin-testkit" }
 async-trait = "0.1"
 base64 = "0.23"
 getrandom = { version = "0.4", features = ["std"] }
+httpdate = "1"
+if-addrs = "0.16"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+percent-encoding = "2"
 proptest = "1"
 regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "system-proxy"] }
 rustix = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde-saphyr = "3.1"
+sha2 = "0.11"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-util = "0.7"
 unicode-segmentation = "1"
+wiremock = "0.6"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

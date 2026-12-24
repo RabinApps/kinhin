@@ -2,6 +2,16 @@
 
 [graph]
 all-features = true
+# The systems kinhin ships for. Without this list, licenses of crates that only build elsewhere (Android, WebAssembly) count.
+targets = [
+    "aarch64-apple-darwin",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+]
 
 [licenses]
 # kinhin is Apache-2.0, so a dependency needs a license that allows shipping it inside an Apache-2.0 binary without more

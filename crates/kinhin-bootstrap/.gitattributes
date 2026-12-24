@@ -1,0 +1,3 @@
+# These files are the text that guests run and what the tests compare it with, byte for byte: a CRLF would break both.
+/src/scripts/** text eol=lf
+/tests/golden/** text eol=lf
