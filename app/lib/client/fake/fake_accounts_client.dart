@@ -30,6 +30,9 @@ final class FakeAccountsClient implements AccountsClient {
   /// While set, a token that is stored is not in use, for this reason.
   String? notInUse;
 
+  /// While set, `strict` starts no runner for any account, for this reason.
+  String? strictRefusal;
+
   /// Every question to a forge, without the token, for tests.
   final List<ForgeProbeRequest> asked = [];
 
@@ -96,7 +99,9 @@ final class FakeAccountsClient implements AccountsClient {
   Future<ForgeProbeReply> probeForge(ForgeProbeRequest request) async {
     connection.check();
     asked.add(ForgeProbeRequest.fromJson(request.toJson()..remove('token')));
-    if (request.token case final token? when refuses(token)) return const ForgeProbeReply(problem: '401 unauthorized');
+    if (request.token case final token? when refuses(token)) {
+      return ForgeProbeReply(problem: '401 unauthorized', strictRefusal: strictRefusal);
+    }
     final repositories = [
       for (final name in const ['web', 'api', 'infra', 'docs', 'mobile', 'platform']) 'acme/$name',
       for (var i = 1; i <= 18; i++) 'acme/service-$i',
@@ -106,6 +111,7 @@ final class FakeAccountsClient implements AccountsClient {
       return ForgeProbeReply(problem: 'kinhin can only check a ${request.forge.raw} token together with a scope');
     }
     return ForgeProbeReply(
+      strictRefusal: strictRefusal,
       repositories: lists ? repositories : null,
       visible: lists ? repositories.length : null,
       check: switch (request.scope) {

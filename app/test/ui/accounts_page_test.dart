@@ -391,6 +391,48 @@ void main() {
       expect((await client.config.read()).config!.accounts!.first.isolation, isNull);
     });
 
+    // The daemon knows more than the file: this address looks like any other.
+    FakeKinhinClient told({bool saved = true, String? mode}) {
+      final client = FakeKinhinClient(DemoFleet.running)
+        ..accounts.strictRefusal =
+            'isolation: strict refuses this: a runner here could never register. Set isolation: shared to use it';
+      client.accounts.stored
+        ..clear()
+        ..['gitea'] = ForgeId.gitea;
+      client.config.settings = {
+        'isolation': ?mode,
+        'accounts': [
+          if (saved) {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/web', 'instance': 'https://git.example.com'},
+        ],
+      };
+      return client;
+    }
+
+    testWidgets('has the reason of the daemon, and shared is offered and not chosen', (tester) async {
+      final client = told();
+      await _open(tester, client, size: const Size(1000, 3000));
+      expect(_in('Gitea', find.textContaining('so its jobs wait. ${client.accounts.strictRefusal}')), findsOneWidget);
+      expect((await client.config.read()).config!.accounts!.single.isolation, isNull);
+      await press(tester, _in('Gitea', find.text('Fleet (strict)')));
+      await press(tester, find.widgetWithText(MenuItemButton, 'shared'));
+      expect((await client.config.read()).config!.accounts!.single.isolation, 'shared');
+      expect(note, findsNothing);
+    });
+
+    testWidgets('has the reason before the account is saved, unless the fleet is not strict', (tester) async {
+      for (final mode in [null, 'shared']) {
+        final client = told(saved: false, mode: mode);
+        await _open(tester, client, size: const Size(1000, 3000));
+        await tester.enterText(_in('Gitea', find.byType(TextField)).first, 'https://git.example.com');
+        await tester.enterText(_in('Gitea', find.byType(TextField)).at(1), 'bad');
+        await press(tester, _in('Gitea', find.text('Replace')));
+        expect(_in('Gitea', note), mode == null ? findsOneWidget : findsNothing, reason: '$mode');
+        expect(find.text('Isolation level'), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testLayout('Accounts that the daemon says strict refuses', told, open: (tester) => goTo(tester, Section.accounts));
     testLayout('Accounts that strict cannot serve', refused, open: (tester) => goTo(tester, Section.accounts));
   });
 

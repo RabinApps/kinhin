@@ -124,6 +124,24 @@ void main() {
     expect(it.saved('github')!.$1, 'acme/web');
   });
 
+  test('keeps why strict refuses the server that was asked about, and of no other', () async {
+    final it = await _Setup.open();
+    it.client.accounts.strictRefusal = 'out of reach';
+    final card = it.card(ForgeId.gitea)
+      ..server = 'https://git.example.com'
+      ..token = 'bad';
+    expect(it.form.strictRefusals, isEmpty);
+    await card.connect();
+    expect(card.status, isA<TokenRefused>());
+    expect(it.form.strictRefusals, {'gitea': 'out of reach'});
+    card.server = 'https://other.example.com';
+    expect(it.form.strictRefusals, isEmpty);
+    it.client.accounts.strictRefusal = null;
+    card.server = 'https://git.example.com';
+    await card.connect();
+    expect(card.strictRefusal, isNull);
+  });
+
   test('a failed check leaves the scope saved', () async {
     final it = await _Setup.open();
     final card = it.card(ForgeId.github)..scope = 'acme/web';

@@ -261,6 +261,7 @@ void main() {
       });
       expect(overview.refusedAccounts(const {}), isEmpty);
       expect(overview.refusedAccounts(const {'acct', 'gone'}).single.name, 'acct');
+      expect([overview.needsStrict('acct'), overview.needsStrict('gone')], [isTrue, isTrue]);
     });
   });
 

@@ -601,12 +601,12 @@ void main() {
   });
 
   group('an account that strict cannot serve', () {
-    FakeKinhinClient refused() {
+    FakeKinhinClient refused({String server = 'http://127.0.0.1:3000'}) {
       final client = _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
         ..accounts.stored['gitea'] = ForgeId.gitea;
       client.config.settings = {
         'accounts': [
-          {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/web', 'instance': 'http://127.0.0.1:3000'},
+          {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/web', 'instance': server},
         ],
         'docker': {'enabled': true},
       };
@@ -628,6 +628,23 @@ void main() {
       expect(find.text('Ready to start.'), findsOneWidget);
       final config = (await client.config.read()).config!;
       expect((config.accounts!.single.isolation, config.autostart?.value), ('shared', false));
+    });
+
+    testWidgets('is said with the reason of the daemon', (tester) async {
+      final client = refused(server: 'https://git.example.com')
+        ..accounts.strictRefusal =
+            'isolation: strict refuses this: a runner here could never register. Set isolation: shared to use it';
+      await _open(tester, client);
+      final note = find.textContaining(client.accounts.strictRefusal!);
+      expect(note, findsOneWidget);
+      await _skip(tester, 2);
+      expect(note, findsOneWidget);
+      expect(find.text('Ready to start.'), findsNothing);
+      expect((await client.config.read()).config!.accounts!.single.isolation, isNull, reason: 'the user chooses');
+      await press(tester, find.text('Fleet (strict)'));
+      await press(tester, find.widgetWithText(MenuItemButton, 'shared'));
+      expect(note, findsNothing);
+      expect(find.text('Ready to start.'), findsOneWidget);
     });
 
     testLayout(
