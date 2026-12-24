@@ -1,11 +1,196 @@
-import '../runtimes_client.dart';
-import 'fake_connection.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
-/// The Runtimes page, in memory.
+import '../../rpc/rpc_failure.dart';
+import '../../schema/background_job.dart';
+import '../../schema/runtimes_status.dart';
+import '../runtimes_client.dart';
+import 'fake_config_client.dart';
+import 'fake_connection.dart';
+import 'fake_jobs_client.dart';
+
+/// The tools of the runtimes, in memory. An install or an image build that succeeds in [FakeJobsClient] shows here.
 final class FakeRuntimesClient implements RuntimesClient {
-  /// Creates it on [connection].
-  FakeRuntimesClient(this.connection);
+  /// Creates the machine of the design's frames, on [connection]. The labels come from [config].
+  FakeRuntimesClient(this.connection, {required this.config, required FakeJobsClient jobs}) {
+    jobs.onSucceeded.add(_finish);
+  }
 
   /// Tells it to fail.
   final FakeConnection connection;
+
+  /// The settings of the same daemon.
+  final FakeConfigClient config;
+
+  /// Whether Homebrew is installed.
+  bool homebrew = true;
+
+  /// The tools that are installed.
+  final Set<RuntimeId> installed = {RuntimeId.tart, RuntimeId.appleContainer, RuntimeId.docker};
+
+  /// Why this machine cannot run a tool.
+  final Map<RuntimeId, String> blocked = {};
+
+  /// Whether the service of Apple container runs.
+  bool containerServiceRunning = true;
+
+  /// Whether Docker Desktop runs.
+  bool dockerRunning = false;
+
+  /// The path of `tart` in the settings, when nothing is there.
+  String? missingTartPath;
+
+  /// The images that are built, by runtime. A runtime without an entry cannot list them.
+  final Map<RuntimeId, Set<String>> builtImages = {
+    RuntimeId.tart: {'tahoe-base', 'xcode'},
+    RuntimeId.appleContainer: {'kinhin-big:latest'},
+    RuntimeId.docker: {'kinhin-ci-linux'},
+  };
+
+  @override
+  Future<RuntimesStatus> runtimesStatus() async {
+    connection.check();
+    final settings = (await config.read()).config;
+    final fleet = [for (final label in settings?.labels ?? const <Scalar?>[]) '${label?.value}'];
+    final linux = [for (final label in fleet) label == 'macos' ? 'linux' : label];
+    return RuntimesStatus(
+      homebrew: homebrew,
+      tools: {
+        RuntimeId.tart: _tool(
+          RuntimeId.tart,
+          path: '/opt/homebrew/bin/tart',
+          labels: fleet,
+          missingPath: missingTartPath,
+          options: _tartOptions,
+        ),
+        RuntimeId.appleContainer: _tool(
+          RuntimeId.appleContainer,
+          path: '/opt/homebrew/bin/container',
+          labels: [
+            ...linux,
+            for (final label in settings?.container?.labels ?? const <Scalar?>[])
+              if (!linux.contains('${label?.value}')) '${label?.value}',
+          ],
+          service: containerServiceRunning,
+          problem: containerServiceRunning ? null : "The container service isn't running.",
+          options: _containerOptions,
+        ),
+        RuntimeId.docker: _tool(
+          RuntimeId.docker,
+          path: '/usr/local/bin/docker',
+          labels: [...linux, 'kinhin-docker'],
+          problem: dockerRunning ? null : "Docker Desktop isn't running.",
+          appPath: '/Applications/Docker.app',
+          options: _dockerOptions,
+        ),
+      },
+    );
+  }
+
+  RuntimeTool _tool(
+    RuntimeId runtime, {
+    required String path,
+    required List<String> labels,
+    required List<InstallOption> options,
+    bool? service,
+    String? problem,
+    String? appPath,
+    String? missingPath,
+  }) {
+    final here = installed.contains(runtime);
+    return RuntimeTool(
+      health: !here
+          ? RuntimeHealth.missing
+          : problem == null
+          ? RuntimeHealth.ready
+          : RuntimeHealth.broken,
+      path: here ? path : null,
+      source: here ? 'Homebrew' : null,
+      missingPath: here ? null : missingPath,
+      blocked: blocked[runtime],
+      problem: here ? problem : null,
+      serviceRunning: here ? service : null,
+      labels: labels,
+      builtImages: here ? builtImages[runtime] : null,
+      appPath: here ? appPath : null,
+      installOptions: options,
+    );
+  }
+
+  @override
+  Future<void> startContainerService() async {
+    connection.check();
+    containerServiceRunning = true;
+  }
+
+  @override
+  Future<PinnedImage> pinImage(String reference) async {
+    connection.check();
+    if (!reference.startsWith('ghcr.io/')) throw DaemonRefused("the registry does not know '$reference'");
+    final digest = 'ab12' * 16;
+    return PinnedImage(
+      reference: '${reference.split('@').first.replaceFirst(RegExp(r':[^/:]*$'), '')}@sha256:$digest',
+      message: 'Pinned $reference to sha256:ab12ab12….',
+    );
+  }
+
+  void _finish(JobRequest request) {
+    switch (request) {
+      case JobRequest(kind: JobKind.installTool, arguments: {'runtime': final String runtime}):
+        installed.add(RuntimeId(runtime));
+        if (runtime == RuntimeId.docker.raw) dockerRunning = true;
+      case JobRequest(
+        kind: JobKind.buildImage,
+        arguments: {'runtime': final String runtime, 'image': final String image},
+      ):
+        builtImages.putIfAbsent(RuntimeId(runtime), () => {}).add(image);
+      default:
+      // Another area's job.
+    }
+  }
+
+  static final _tartOptions = [
+    InstallOption(
+      id: 'tart-brew',
+      title: 'tart',
+      detail: 'Runs macOS jobs in virtual machines. Installs tart and Softnet, which strict isolation needs.',
+      command: 'brew install cirruslabs/cli/tart',
+      manualUrl: Uri.parse('https://tart.run/'),
+    ),
+  ];
+
+  static final _containerOptions = [
+    InstallOption(
+      id: 'container-brew',
+      title: 'Apple container via Homebrew',
+      detail: 'Linux containers as lightweight VMs. Installs the container CLI, then starts its system service.',
+      command: 'brew install container && container system start --enable-kernel-install',
+      manualUrl: Uri.parse('https://github.com/apple/container/releases'),
+    ),
+  ];
+
+  static final _dockerOptions = [
+    InstallOption(
+      id: 'docker-desktop',
+      title: 'Docker Desktop',
+      detail: 'The standard choice (large download). Open Docker once after installing to finish its setup.',
+      command: 'brew install --cask docker-desktop',
+      manualUrl: Uri.parse('https://www.docker.com/products/docker-desktop/'),
+    ),
+    InstallOption(
+      id: 'docker-orbstack',
+      title: 'OrbStack',
+      detail: 'A faster, lighter Docker for Mac. Open OrbStack once after installing.',
+      command: 'brew install --cask orbstack',
+      manualUrl: Uri.parse('https://orbstack.dev/download'),
+    ),
+    InstallOption(
+      id: 'docker-engine',
+      title: 'Docker Engine',
+      detail: "Runs Linux jobs in containers. Follow Docker's instructions, then add your user to the docker group.",
+      command: 'kinhin setup repair docker',
+      needsHomebrew: false,
+      needsTerminal: true,
+      manualUrl: Uri.parse('https://docs.docker.com/engine/install/'),
+    ),
+  ];
 }
