@@ -29,6 +29,18 @@
       "notRemoved": "No se pudo quitar kinhin de tus ítems de inicio de sesión: {reason}"
     }
   },
+  "updates": {
+    "title": "Actualizaciones",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — última comprobación: {when}",
+    "checking": "kinhin {current} — comprobando…",
+    "upToDate": "kinhin {current} está actualizado",
+    "upToDateSince": "kinhin {current} está actualizado — última comprobación: {when}",
+    "available": "Actualización disponible: kinhin {version} (tienes {current}).",
+    "failed": "Error al buscar actualizaciones: {reason}",
+    "check": "Buscar actualizaciones…",
+    "install": "Instalar actualización…"
+  },
   "commandLine": {
     "title": "Herramienta de línea de comandos",
     "subtitle": "Usa `kinhin` en Terminal.",

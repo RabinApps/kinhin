@@ -26,7 +26,9 @@
   "stop": "フリートを停止",
   "pause": "フリートを一時停止",
   "resume": "フリートを再開",
+  "update": "アップデートがあります — kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (最新です)",
   "logs": "ログを開く",
   "support": "kinhin を支援…",
   "quit": "終了"

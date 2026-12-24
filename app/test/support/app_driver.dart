@@ -5,6 +5,7 @@ import 'package:kinhin_app/desktop/desktop.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
+import 'package:kinhin_app/models/app_version.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
@@ -23,6 +24,7 @@ Future<void> openApp(
   Desktop? desktop,
   PreferencesStore? preferences,
   SystemServices services = const SystemServices(),
+  AppVersion version = const AppVersion(''),
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -34,7 +36,13 @@ Future<void> openApp(
   await tester.runAsync(() => LocaleSettings.setLocale(locale));
   addTearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
   await tester.pumpWidget(
-    KinhinApp(client: client, desktop: desktop ?? FakeDesktop(), preferences: preferences, services: services),
+    KinhinApp(
+      client: client,
+      desktop: desktop ?? FakeDesktop(),
+      preferences: preferences,
+      services: services,
+      version: version,
+    ),
   );
   // Without its state the app has no timers, which a test may not leave behind.
   addTearDown(() => tester.pumpWidget(const SizedBox()));

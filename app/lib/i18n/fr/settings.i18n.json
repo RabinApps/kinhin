@@ -29,6 +29,18 @@
       "notRemoved": "kinhin n’a pas pu être retiré de vos éléments d’ouverture : {reason}"
     }
   },
+  "updates": {
+    "title": "Mises à jour",
+    "version": "kinhin {current}",
+    "lastChecked": "kinhin {current} — dernière vérification : {when}",
+    "checking": "kinhin {current} — vérification…",
+    "upToDate": "kinhin {current} est à jour",
+    "upToDateSince": "kinhin {current} est à jour — dernière vérification : {when}",
+    "available": "Mise à jour disponible — kinhin {version} (vous avez {current}).",
+    "failed": "Échec de la recherche de mise à jour : {reason}",
+    "check": "Rechercher des mises à jour…",
+    "install": "Installer la mise à jour…"
+  },
   "commandLine": {
     "title": "Outil en ligne de commande",
     "subtitle": "Utilisez `kinhin` dans Terminal.",

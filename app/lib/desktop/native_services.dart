@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'channel_app_menu.dart';
+import 'channel_updater.dart';
 import 'keep_awake.dart';
 import 'native_login_item.dart';
 import 'native_notifier.dart';
@@ -18,6 +19,7 @@ SystemServices nativeServices() => SystemServices(
   notifier: NativeNotifier(),
   keepAwake: _keepAwake(),
   loginItem: nativeLoginItem(),
+  updater: Platform.isMacOS ? const ChannelUpdater() : null,
 );
 
 KeepAwake _keepAwake() {

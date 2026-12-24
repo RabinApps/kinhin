@@ -637,6 +637,7 @@ class Translations$settings$en {
 
   late final Translations$settings$language$en language = Translations$settings$language$en.internal(_root);
   late final Translations$settings$launch$en launch = Translations$settings$launch$en.internal(_root);
+  late final Translations$settings$updates$en updates = Translations$settings$updates$en.internal(_root);
   late final Translations$settings$commandLine$en commandLine = Translations$settings$commandLine$en.internal(_root);
   late final Translations$settings$files$en files = Translations$settings$files$en.internal(_root);
   late final Translations$settings$telemetry$en telemetry = Translations$settings$telemetry$en.internal(_root);
@@ -892,8 +893,14 @@ class Translations$tray$en {
   /// en: 'Resume Fleet'
   String get resume => 'Resume Fleet';
 
-  /// en: 'kinhin {version}'
-  String version({required Object version}) => 'kinhin ${version}';
+  /// en: 'Update available — kinhin {version}…'
+  String update({required Object version}) => 'Update available — kinhin ${version}…';
+
+  /// en: ' kinhin {version}'
+  String version({required Object version}) => '  kinhin ${version}';
+
+  /// en: ' kinhin {version} (up to date)'
+  String upToDate({required Object version}) => '  kinhin ${version} (up to date)';
 
   /// en: 'Open Logs'
   String get logs => 'Open Logs';
@@ -3867,6 +3874,59 @@ class Translations$settings$launch$en {
 
   late final Translations$settings$launch$loginFailed$en loginFailed =
       Translations$settings$launch$loginFailed$en.internal(_root);
+}
+
+// Path: settings.updates
+class Translations$settings$updates$en {
+  Translations$settings$updates$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Updates'
+  String get title => 'Updates';
+
+  /// en: 'kinhin {current}'
+  String version({required Object current}) => 'kinhin ${current}';
+
+  /// en: 'development build'
+  String get unversioned => 'development build';
+
+  /// en: 'kinhin {current} — last checked {when}'
+  String lastChecked({required Object current, required Object when}) => 'kinhin ${current} — last checked ${when}';
+
+  /// en: 'kinhin {current} — checking…'
+  String checking({required Object current}) => 'kinhin ${current} — checking…';
+
+  /// en: 'kinhin {current} is up to date'
+  String upToDate({required Object current}) => 'kinhin ${current} is up to date';
+
+  /// en: 'kinhin {current} is up to date — last checked {when}'
+  String upToDateSince({required Object current, required Object when}) =>
+      'kinhin ${current} is up to date — last checked ${when}';
+
+  /// en: 'Update available — kinhin {version} (you have {current}).'
+  String available({required Object version, required Object current}) =>
+      'Update available — kinhin ${version} (you have ${current}).';
+
+  /// en: 'Update check failed: {reason}'
+  String failed({required Object reason}) => 'Update check failed: ${reason}';
+
+  /// en: 'This copy does not update itself. Update it the way you installed it.'
+  String get elsewhere => 'This copy does not update itself. Update it the way you installed it.';
+
+  /// en: 'Check for Updates…'
+  String get check => 'Check for Updates…';
+
+  /// en: 'Install Update…'
+  String get install => 'Install Update…';
+
+  /// en: 'Update available'
+  String get badge => 'Update available';
+
+  /// en: 'Update available — kinhin {version}'
+  String badgeHint({required Object version}) => 'Update available — kinhin ${version}';
 }
 
 // Path: settings.commandLine

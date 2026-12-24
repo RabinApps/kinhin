@@ -31,5 +31,14 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- Sparkle: checks this feed once a day, and trusts only releases signed with this key. -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>$(KINHIN_APPCAST_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(KINHIN_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

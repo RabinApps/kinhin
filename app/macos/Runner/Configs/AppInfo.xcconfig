@@ -12,3 +12,10 @@ PRODUCT_BUNDLE_IDENTIFIER = com.RabinApps.kinhinApp
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.RabinApps. All rights reserved.
+
+// Where the app looks for updates. "$()" is empty: it keeps "//" from starting a comment.
+KINHIN_APPCAST_URL = https:/$()/kinhin.dev/appcast.xml
+
+// The public key that updates are signed with. Only a release build sets it: without it the app does not look for updates.
+KINHIN_SPARKLE_PUBLIC_KEY =
+

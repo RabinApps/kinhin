@@ -18,8 +18,9 @@ import 'language.dart';
 import 'launch_card.dart';
 import 'reset_card.dart';
 import 'telemetry_card.dart';
+import 'updates_card.dart';
 
-/// The app and the daemon themselves: login, files, telemetry, alerts, the daemon, reset and support.
+/// The app and the daemon themselves: login, updates, files, telemetry, alerts, the daemon, reset and support.
 ///
 /// What a card needs and nobody could tell yet leaves the card out; a banner says why.
 class SettingsPage extends StatelessWidget {
@@ -43,6 +44,7 @@ class SettingsPage extends StatelessWidget {
     final app = [
       LanguageCard(widthClass: widthClass),
       LaunchCard(widthClass: widthClass),
+      UpdatesCard(widthClass: widthClass),
       if (installation != null) CommandLineCard(installation.commandLine, widthClass: widthClass),
       if (file != null || installation != null)
         FilesCard(widthClass: widthClass, config: file?.path, logs: installation?.logsFolder),

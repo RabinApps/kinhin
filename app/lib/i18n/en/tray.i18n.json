@@ -30,7 +30,9 @@
   "stop": "Stop Fleet",
   "pause": "Pause Fleet",
   "resume": "Resume Fleet",
-  "version": "kinhin {version}",
+  "update": "Update available — kinhin {version}…",
+  "version": "  kinhin {version}",
+  "upToDate": "  kinhin {version} (up to date)",
   "logs": "Open Logs",
   "support": "Support kinhin…",
   "quit": "Quit"

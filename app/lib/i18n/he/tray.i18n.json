@@ -32,7 +32,9 @@
   "stop": "עצירת הצי",
   "pause": "השהיית הצי",
   "resume": "חידוש הצי",
+  "update": "קיים עדכון — kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (מעודכן)",
   "logs": "פתיחת יומנים",
   "support": "תמיכה ב-kinhin…",
   "quit": "יציאה"

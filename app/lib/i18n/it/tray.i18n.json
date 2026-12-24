@@ -30,7 +30,9 @@
   "stop": "Arresta flotta",
   "pause": "Pausa flotta",
   "resume": "Riprendi flotta",
+  "update": "Aggiornamento disponibile — kinhin {version}…",
   "version": "kinhin {version}",
+  "upToDate": "  kinhin {version} (aggiornato)",
   "logs": "Apri log",
   "support": "Sostieni kinhin…",
   "quit": "Esci"

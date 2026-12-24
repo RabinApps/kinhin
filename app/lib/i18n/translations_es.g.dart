@@ -461,6 +461,8 @@ class _Translations$settings$es extends Translations$settings$en {
   @override
   late final _Translations$settings$launch$es launch = _Translations$settings$launch$es._(_root);
   @override
+  late final _Translations$settings$updates$es updates = _Translations$settings$updates$es._(_root);
+  @override
   late final _Translations$settings$commandLine$es commandLine = _Translations$settings$commandLine$es._(_root);
   @override
   late final _Translations$settings$files$es files = _Translations$settings$files$es._(_root);
@@ -685,7 +687,11 @@ class _Translations$tray$es extends Translations$tray$en {
   @override
   String get resume => 'Reanudar flota';
   @override
+  String update({required Object version}) => 'Actualización disponible: kinhin ${version}…';
+  @override
   String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String upToDate({required Object version}) => '  kinhin ${version} (actualizado)';
   @override
   String get logs => 'Abrir registros';
   @override
@@ -2345,6 +2351,38 @@ class _Translations$settings$launch$es extends Translations$settings$launch$en {
   late final _Translations$settings$launch$loginFailed$es loginFailed = _Translations$settings$launch$loginFailed$es._(
     _root,
   );
+}
+
+// Path: settings.updates
+class _Translations$settings$updates$es extends Translations$settings$updates$en {
+  _Translations$settings$updates$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Actualizaciones';
+  @override
+  String version({required Object current}) => 'kinhin ${current}';
+  @override
+  String lastChecked({required Object current, required Object when}) =>
+      'kinhin ${current} — última comprobación: ${when}';
+  @override
+  String checking({required Object current}) => 'kinhin ${current} — comprobando…';
+  @override
+  String upToDate({required Object current}) => 'kinhin ${current} está actualizado';
+  @override
+  String upToDateSince({required Object current, required Object when}) =>
+      'kinhin ${current} está actualizado — última comprobación: ${when}';
+  @override
+  String available({required Object version, required Object current}) =>
+      'Actualización disponible: kinhin ${version} (tienes ${current}).';
+  @override
+  String failed({required Object reason}) => 'Error al buscar actualizaciones: ${reason}';
+  @override
+  String get check => 'Buscar actualizaciones…';
+  @override
+  String get install => 'Instalar actualización…';
 }
 
 // Path: settings.commandLine

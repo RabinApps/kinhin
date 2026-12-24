@@ -16,6 +16,7 @@ import '../../state/tasks_controller.dart';
 import '../components/run_action.dart';
 import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
+import '../system/update_controller.dart';
 import 'tray_menu.dart';
 
 /// Keeps the menu bar or tray in step with the fleet, for as long as the app runs and the user wants an item there.
@@ -46,7 +47,8 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   late final HostController _host = context.read<HostController>();
   late final TasksController _tasks = context.read<TasksController>();
   late final AppPreferences _preferences = context.read<AppPreferences>();
-  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks, _preferences]);
+  late final UpdateController _updates = context.read<UpdateController>();
+  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks, _preferences, _updates]);
   late final Timer _taskTimer;
   late Translations _words;
   TrayMenu? _shown;
@@ -80,6 +82,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
       tasks: _tasks.value,
       needsSetup: _needsSetup,
       version: context.read<AppVersion>(),
+      updates: _updates,
       actions: this,
       now: DateTime.now(),
     );
@@ -114,6 +117,9 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
 
   @override
   void openLogs() => _openAt((shell) => shell.showDiagnostics(DiagnosticsPane.logs));
+
+  @override
+  void update() => unawaited(_updates.check());
 
   @override
   void openSupport() {
