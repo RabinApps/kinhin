@@ -1,5 +1,11 @@
 {
+  "subtitle": "Was in jedem Runner-Image installiert ist.",
+  "configProblem": "config.yaml hat ein Problem – {reason}. Behebe es unter Runtimes → YAML bearbeiten.",
   "guide": {
+    "title": "So funktionieren Toolchains",
+    "subtitle": "In dieser App wird nichts ausgewählt – Repos beschreiben, was sie brauchen.",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen",
     "intro": "Jedes Repo braucht seine eigenen Toolchains, und in dieser App wird nichts ausgewählt. Deklariere sie in der .kinhin/config.yml des Repos (oder der älteren .kinhin.yml; aktiviert durch einen projects:-Eintrag mit repo_file: true in config.yaml) oder liste sie direkt unter projects[].toolchains in config.yaml auf.",
     "neither": "Repos mit keinem von beiden erhalten das einfache Basis-Image ohne gebackene Toolchains. Ihre Jobs können weiterhin pro Job `kinhin-toolchain install` ausführen.",
     "docs": "Doku lesen: Toolchains pro Projekt",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "In config.yaml: Repo-Datei berücksichtigen",
-      "note": "Standardmäßig aus: Eine Repo-Datei bestimmt, was auf diesem Mac installiert wird."
+      "note": "Standardmäßig aus: Eine Repo-Datei bestimmt, was auf diesem Mac installiert wird.",
+      "noteMachine": "Standardmäßig aus: Eine Repo-Datei bestimmt, was auf diesem Rechner installiert wird."
     },
     "direct": {
       "title": "In config.yaml: Toolchains direkt aufgelistet",
@@ -18,7 +25,17 @@
   },
   "repos": {
     "title": "Repos",
+    "derived": {
+      "one": "{n} Repo verwendet abgeleitete Images",
+      "other": "{n} Repos verwenden abgeleitete Images"
+    },
+    "unreadable": "config.yaml konnte nicht gelesen werden; siehe die Meldung oben.",
+    "others": "Andere Repos",
+    "tools": "Tools {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
     "baseImage": "Basis-Image: {name}",
+    "derivedImage": "Abgeleitetes Image: {name}",
     "source": {
       "repoFile": ".kinhin/config.yml berücksichtigt",
       "project": "Projekt-Toolchains",
@@ -34,16 +51,74 @@
     }
   },
   "images": {
+    "size": "{n} GB",
     "lastUsed": "zuletzt verwendet {when}",
+    "justNow": "gerade eben",
+    "minutesAgo": {
+      "one": "vor {n} Minute",
+      "other": "vor {n} Minuten"
+    },
+    "hoursAgo": {
+      "one": "vor {n} Stunde",
+      "other": "vor {n} Stunden"
+    },
+    "daysAgo": {
+      "one": "vor {n} Tag",
+      "other": "vor {n} Tagen"
+    },
     "repoFileTitle": "Images aus .kinhin/config.yml-Dateien",
     "repoFileSubtitle": "Abgeleitete Images, die keine feste Toolchain-Liste abdeckt. Ihre Versionen stammen aus Repo-Dateien zur Jobzeit."
   },
   "inspect": {
-    "image": "Image"
+    "title": "Repos untersuchen",
+    "subtitle": "Was jedes Repo braucht und ob seine Konfiguration es schon deklariert.",
+    "start": "Repos untersuchen",
+    "again": "Erneut untersuchen",
+    "failed": "Repos konnten nicht untersucht werden",
+    "never": "Noch nicht untersucht.",
+    "running": "Die in config.yaml ausgewählten Repos werden gelesen…",
+    "filter": "Repos filtern",
+    "noneSelected": "config.yaml wählt keine Repos aus.",
+    "noneMatch": "Kein Repo passt zum Filter.",
+    "repos": {
+      "one": "{n} Repo",
+      "other": "{n} Repos"
+    },
+    "owners": {
+      "one": "{n} Eigentümer",
+      "other": "{n} Eigentümer"
+    },
+    "withRepoFile": "{n} mit .kinhin/config.yml",
+    "withRecommendations": "{n} mit Empfehlungen",
+    "coveredCount": "{n} abgedeckt",
+    "missingCount": "{n} unvollständig",
+    "notInspectedCount": "{n} nicht untersucht",
+    "covered": "Abgedeckt",
+    "missing": "Unvollständig",
+    "noRecommendations": "Keine Empfehlungen",
+    "notInspected": "Nicht untersucht",
+    "nothingFound": "Keine Toolchain-Dateien gefunden · nur Basis-Image",
+    "allDeclared": "Empfohlen: {names} · alles deklariert",
+    "someMissing": "Empfohlen: {names} · es fehlt {missing}",
+    "dependencies": "Abhängigkeiten",
+    "dependenciesNote": "Was die Dateien des Repos brauchen, mit der Datei, aus der es jeweils stammt.",
+    "noDependencies": "In diesem Repo wurden keine Dateien mit Abhängigkeiten gefunden.",
+    "recommended": "Empfohlen",
+    "recommendedNote": "Die Toolchains, die kinhin für dieses Repo deklarieren würde.",
+    "nothingToRecommend": "Nichts zu empfehlen: Die Dateien des Repos nennen keine Toolchain, die kinhin installieren kann.",
+    "declared": "Deklariert",
+    "declaredInRepo": "Die Toolchains, die .kinhin/config.yml des Repos ihm gibt.",
+    "declaredInConfig": "Die Toolchains, die config.yaml diesem Repo gibt.",
+    "noneDeclared": "Keine deklariert.",
+    "addMissing": "Es fehlt: {names}. Füge das dem projects:-Eintrag für dieses Repo hinzu.",
+    "image": "Image",
+    "imageNote": "Das abgeleitete Image, das die Jobs dieses Repos verwenden.",
+    "noImage": "Noch kein abgeleitetes Image. Der erste Job für dieses Repo baut eines."
   },
   "base": {
     "title": "Basis-Images",
     "subtitle": "Das Image, von dem jeder Job ausgeht. Images pro Repo mit Toolchains werden davon geklont.",
+    "none": "Noch keine Runtime ist eingerichtet. Richte eine unter „Runtimes“ ein.",
     "defaultImage": "Standard",
     "macos": "macOS-Image (tart)",
     "appleContainer": "Linux-Image (Apple-Container)",
@@ -52,11 +127,20 @@
     "confirmTitle": "{image} neu bauen?",
     "confirmMessage": "Dadurch wird das Basis-Image durch ein frisches ersetzt, das nur die Runner-Agents enthält. Das kann 10–30 Minuten dauern und lädt viel herunter. Images pro Repo mit Toolchains werden separat gebacken, wenn ein Job sie braucht.",
     "confirm": "Image neu bauen",
+    "failed": "Neubau konnte nicht gestartet werden",
     "running": "{image} wird neu gebaut… Das kann eine Weile dauern.",
     "succeeded": "{image} neu gebaut ✓",
     "cancelled": "Abgebrochen – das vorherige Image bleibt unverändert"
   },
   "catalog": {
+    "title": "Katalog",
+    "subtitle": "Was du anfordern kannst. Kopiere eine Zeile in .kinhin/config.yml eines Repos.",
+    "group": "Gruppe",
+    "languages": "Sprachen",
+    "javascript": "JavaScript",
+    "build": "Build-Tools",
+    "cloud": "Cloud",
+    "stacks": "Stacks",
     "examples": "Beispiele",
     "stacksNote": "Gebündelte Rezepte: mehrere Tools, gemeinsam installiert.",
     "examplesNote": "In .kinhin/config.yml in einem Repository (oder in config.yaml) kopieren.",

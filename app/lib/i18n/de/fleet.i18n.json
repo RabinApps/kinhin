@@ -1,7 +1,10 @@
 {
   "state": {
     "checking": "Wird geprüft…",
+    "unreachable": "Antwortet nicht",
+    "stopped": "Gestoppt",
     "running": "Läuft",
+    "paused": "Pausiert",
     "starting": "Wird gestartet…",
     "stopping": "Wird gestoppt…"
   },
@@ -24,6 +27,8 @@
     "starting": "Flotte wird gestartet",
     "stop": "Flotte stoppen",
     "stopping": "Flotte wird gestoppt",
+    "pause": "Flotte pausieren",
+    "resume": "Flotte fortsetzen",
     "runNext": "{name} als Nächstes ausführen",
     "clearNext": "„Als Nächstes“ für {name} aufheben",
     "pipeline": "Pipeline von {id} anzeigen",
@@ -38,21 +43,37 @@
     "pause": "Flotte konnte nicht pausiert werden",
     "resume": "Flotte konnte nicht fortgesetzt werden",
     "deleteInstance": "{id} konnte nicht gelöscht werden",
+    "pinJob": "{name} konnte nicht vorgemerkt werden",
+    "unpinJob": "„Als Nächstes“ für {name} konnte nicht aufgehoben werden",
     "requeue": "Wartende Jobs konnten nicht erneut eingereiht werden",
     "skip": "Wartende Jobs konnten nicht übersprungen werden"
   },
   "notes": {
     "checking": "Flotte wird geprüft…",
+    "stopped": "Die Flotte ist gestoppt. Starte sie, damit sie wartende Jobs aufnimmt.",
     "autoResume": "Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.",
+    "autoResumeEvery": "Auto-Resume ist an – die Engine prüft die Warteschlange alle {seconds} s und setzt fort, sobald sie leer ist.",
+    "starting": "Flotte wird gestartet… (Bedienelemente deaktiviert)",
+    "stopping": "Flotte wird gestoppt… (Bedienelemente deaktiviert)",
     "startDaemon": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal.",
-    "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration."
+    "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.",
+    "updateDaemon": "Führe `kinhin daemon install` im Terminal aus, um die Version dieser App zu verwenden."
   },
   "deleteInstance": {
     "title": "{id} löschen?",
     "message": "Dadurch wird die VM gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen."
   },
   "summary": {
-    "host": "Host"
+    "counters": "Warteschlange {queue} · Soll {desired} · Limit {cap}",
+    "jobSlots": "{n} Job-Slots",
+    "queueAge": "Alter der Warteschlange {age}",
+    "checkingEvery": "prüft alle {seconds} s",
+    "slowed": "prüft alle {seconds} s ({reason})",
+    "budgetLow": "API-Budget knapp",
+    "rateLimit": "Das API-Budget des Forge wird knapp; bis es um {time} zurückgesetzt wird, wird seltener abgefragt.",
+    "host": "Host",
+    "queued": "wartend: {repos}",
+    "running": "laufend: {repos}"
   },
   "lane": {
     "idle": "inaktiv",
@@ -65,15 +86,25 @@
       "other": "{n} Instanzen · Limit {cap}"
     },
     "pool": "Pool {name}",
+    "jobs": "{n} Jobs: {names}",
+    "cpu": "CPU {percent} %",
+    "memory": "RAM {used} GB",
+    "memoryOf": "RAM {used}/{limit} GB",
+    "unisolated": "{summary} · unisoliert",
     "isolation": {
       "vm": "VM",
       "container": "Container",
       "none": "Unisoliert"
+    },
+    "hostWarning": {
+      "mac": "Diese laufen unisoliert auf diesem Mac. Einzelheiten stehen unter „Isolation“.",
+      "other": "Diese laufen unisoliert auf diesem Rechner. Einzelheiten stehen unter „Isolation“."
     }
   },
   "jobs": {
     "title": "Aktuelle Jobs",
-    "none": "Keine laufenden Jobs."
+    "none": "Keine laufenden Jobs.",
+    "unnamed": "Führt einen Job aus"
   },
   "queue": {
     "title": "Wartende Arbeit",
@@ -81,12 +112,51 @@
     "total": "Älteste zuerst · {total} wartend",
     "totalPinned": "Älteste zuerst · {pinned} vorgemerkt · {total} wartend",
     "next": "Als Nächstes",
+    "waiting": "wartet {time}",
+    "more": "{n} weitere",
     "noForges": "Keine Forges verbunden – die Warteschlange bleibt immer leer.",
     "pinnedNote": "Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
-    "dragNote": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+    "dragNote": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
+    "move": "{name} verschieben"
   },
   "daemonBadge": "Hintergrund-Daemon",
   "eta": {
-    "off": "Aus"
+    "title": "Wartezeit der Warteschlange",
+    "samples": {
+      "one": "Aus {n} beendeten Job",
+      "other": "Aus {n} beendeten Jobs"
+    },
+    "lookback": {
+      "one": "letzter {n} Tag",
+      "other": "letzte {n} Tage"
+    },
+    "building": "Stichproben werden gesammelt",
+    "empty": "Noch keine Daten",
+    "off": "Aus",
+    "clear": {
+      "one": "≈ {time}, bis {n} wartender Job erledigt ist",
+      "other": "≈ {time}, bis {n} wartende Jobs erledigt sind"
+    },
+    "nothingToClear": "Die Warteschlange ist leer – nichts zu erledigen",
+    "blocked": "Keine Schätzung – ein wartender Job kann nirgends laufen",
+    "typical": "Mittel {mean} · Median {median}",
+    "recorded": "{n} von {needed} beendeten Jobs aufgezeichnet",
+    "buildingHint": "Die Schätzung erscheint, sobald {needed} beendete Jobs aufgezeichnet sind.",
+    "emptyHint": "Noch keine beendeten Jobs aufgezeichnet. Zeiten erscheinen, sobald Jobs enden.",
+    "offHint": "Setze eta.enabled: true in config.yaml, um die Zeiten beendeter Jobs aufzuzeichnen.",
+    "confidence": {
+      "low": "Geringe Verlässlichkeit",
+      "medium": "Mittlere Verlässlichkeit",
+      "high": "Hohe Verlässlichkeit"
+    },
+    "help": {
+      "title": "So wird die Wartezeit geschätzt",
+      "recording": "kinhin zeichnet auf, wie lange beendete Jobs und ihre Schritte dauern.",
+      "mean": "Die Wartezeit nutzt den Mittelwert erfolgreicher Stichproben im betrachteten Zeitraum, bei genügend Stichproben nach Runtime gruppiert, und zieht die Zeit ab, die laufende Jobs schon verbraucht haben.",
+      "slots": "Jeder wartende Job wird dem nächsten freien Job-Slot seiner Runtime zugeordnet. Jeder laufende Job und Schritt zeigt die verbleibende Zeit gemessen an seiner üblichen Dauer.",
+      "steps": "Schätzungen für Schritte vergleichen beendete Schritte nach Namen und bevorzugen die Runtime des Jobs.",
+      "excluded": "Fehlgeschlagene, abgebrochene, übersprungene Jobs und solche mit überschrittenem Zeitlimit zählen nicht als Stichproben.",
+      "confidence": "Die Verlässlichkeit hängt von Streuung, Aktualität und Runtime-Abdeckung der Stichproben ab."
+    }
   }
 }

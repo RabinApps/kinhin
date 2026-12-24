@@ -1,10 +1,12 @@
 {
   "subtitle": "Cron-Jobs und einmalige Aufgaben, jede läuft für sich.",
   "newTask": "Neue Aufgabe…",
+  "runCommand": "Befehl ausführen…",
   "stopped": "Der kinhin-Daemon läuft nicht, daher startet keine geplante Aufgabe. Verpasste Läufe folgen beim Zurückkehren der Einstellung „Verpasst“ jeder Aufgabe.",
   "openDaemonSettings": "Daemon-Einstellungen öffnen",
   "readOnly": "Aufgaben sind schreibgeschützt, bis der Daemon wieder läuft.",
   "openConfig": "config.yaml öffnen",
+  "needsNewer": "Aufgaben laufen auf diesem Daemon, aber um sie in der App hinzuzufügen, zu ändern und zu prüfen, ist ein neuerer nötig. Schreibe Aufgaben bis dahin in config.yaml.",
   "empty": {
     "title": "Noch keine Aufgaben",
     "text": "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst."
@@ -13,8 +15,77 @@
   "missedRun": "{name} hat einen geplanten Lauf verpasst, während kinhin nicht lief.",
   "seeRun": "Lauf ansehen",
   "gallery": {
+    "button": "Galerie…",
+    "back": "‹ Aufgaben",
+    "title": "Aufgabengalerie",
+    "subtitle": "Fertige Aufgaben. Passe eine an und füge sie dann deiner Einrichtung hinzu. Dieselbe kannst du unter neuem Namen noch einmal hinzufügen.",
+    "customize": "Anpassen…",
+    "from": "Aus der Galerie · {name}",
+    "dependencyAudit": {
+      "name": "Nächtliche Prüfung der Abhängigkeiten",
+      "purpose": "Klont das Repository, führt npm audit aus und speichert audit.json als Artefakt. Der Lauf schlägt fehl, wenn ein Sicherheitshinweis ab der gewählten Stufe gefunden wird; das löst eine Warnmeldung aus."
+    },
+    "staleBranches": {
+      "name": "Verwaiste Branches",
+      "purpose": "Listet die Branches eines Repositorys ohne Commit in der angegebenen Zahl von Tagen als stale-branches.txt auf. Berichtet nur und löscht nichts."
+    },
+    "outdatedDependencies": {
+      "name": "Veraltete Abhängigkeiten",
+      "purpose": "Installiert die npm-Abhängigkeiten eines Repositorys und speichert, was veraltet ist, als outdated.json. Schlägt nie wegen veralteter Pakete fehl, nur wenn die Prüfung selbst scheitert."
+    },
+    "endpointUptime": {
+      "name": "Erreichbarkeit eines Endpunkts",
+      "purpose": "Ruft alle 15 Minuten eine URL ab und schlägt fehl, wenn der Status nicht der erwartete ist oder die Anfrage das Zeitlimit überschreitet; das löst eine Warnmeldung aus."
+    },
+    "certificateExpiry": {
+      "name": "Ablauf eines Zertifikats",
+      "purpose": "Warnt, bevor das TLS-Zertifikat eines Hosts abläuft."
+    },
+    "apiReport": {
+      "name": "API-Bericht",
+      "purpose": "Ruft einen Bericht von einer API ab, mit einem Token aus dem Schlüsselbund.",
+      "purposeOther": "Ruft einen Bericht von einer API ab, mit einem Token, das der Daemon verwahrt."
+    },
+    "repositoryMirror": {
+      "name": "Repository-Spiegel",
+      "purpose": "Bewahrt wöchentlich ein Git-Bundle eines Repositorys auf, als Artefakt herauskopiert."
+    },
+    "aiReview": {
+      "name": "KI-Review",
+      "purpose": "Baut das Programm ai-review aus einem Repository, fragt ein lokales Ollama-Modell nach einem Urteil über den neuesten Commit eines anderen Repositorys (decision.json) und schreibt ein ausformuliertes Review (review.md). Von Hand auszuführen."
+    },
     "fields": {
-      "host": "Host"
+      "repository": "Repository (HTTPS)",
+      "level": "Fehlschlagen ab",
+      "staleDays": "Verwaist nach (Tagen)",
+      "url": "URL (HTTPS)",
+      "status": "Erwarteter Status",
+      "host": "Host",
+      "warnDays": "Warnen innerhalb von (Tagen)",
+      "reportUrl": "URL des Berichts (HTTPS)",
+      "tokenItem": "Schlüsselbundobjekt für das Token",
+      "tokenItemOther": "Secret-Name des Tokens",
+      "program": "Repository des Programms (HTTPS)",
+      "programRef": "Branch oder Tag des Programms",
+      "ollama": "Ollama-Adresse (Loopback)",
+      "decisionModel": "Entscheidungsmodell",
+      "reviewModel": "Review-Modell"
+    },
+    "levels": {
+      "moderate": "Mittel",
+      "high": "Hoch",
+      "critical": "Kritisch"
+    },
+    "problems": {
+      "repository": "Gib eine Repository-URL mit https:// ein, zum Beispiel https://github.com/acme/web.git.",
+      "url": "Gib eine URL mit https:// ohne Leerzeichen und Shell-Syntax ein.",
+      "days": "Gib eine ganze Zahl von Tagen ein, 1 bis {max}.",
+      "status": "Gib einen HTTP-Statuscode ein, zum Beispiel 200.",
+      "host": "Gib einen Hostnamen ein, zum Beispiel example.com.",
+      "item": "Verwende nur Buchstaben, Ziffern, . _ + : und -.",
+      "ref": "Gib einen Namen ohne Leerzeichen ein, der nicht mit einem Bindestrich beginnt.",
+      "ollama": "Gib 127.0.0.1 oder localhost mit einem Port ein, etwa 127.0.0.1:11434.",
+      "model": "Verwende nur Buchstaben, Ziffern, . _ + : und -."
     }
   },
   "tiles": {
@@ -39,16 +110,27 @@
     "task": "Aufgabe",
     "isolation": "Isolation",
     "nextRun": "Nächster Lauf",
+    "lastRun": "Letzter Lauf",
     "on": "An",
+    "disabled": "Deaktiviert",
+    "line": "{place} · nächster {next} · letzter {last}",
     "schedule": "Zeitplan für {name}",
     "unisolated": "{name} ist unisoliert: Läuft als dein Benutzer ohne Sandbox.",
-    "cannotRunMac": "{name} kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared."
+    "cannotRunMac": "{name} kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared.",
+    "cannotRun": "{name} kann mit dieser Isolation und Runtime auf diesem Rechner nicht laufen. Ändere sie in config.yaml."
   },
+  "select": "Wähle eine Aufgabe",
   "back": "‹ Alle Aufgaben",
   "runNow": "Jetzt ausführen",
   "runNamed": "{name} jetzt ausführen",
   "edit": "Bearbeiten …",
+  "cancelRun": "Lauf abbrechen",
   "nextRunAt": "{schedule} · nächster Lauf {time}",
+  "running": {
+    "since": "Läuft · gestartet {time}",
+    "retries": "{used} von {all} Wiederholungen verbraucht",
+    "note": "Die Ausgabe zeigt die neuesten 500 Zeilen. Das vollständige Protokoll wird gespeichert, wenn der Lauf endet."
+  },
   "places": {
     "vm": "VM",
     "docker": "Docker",
@@ -87,7 +169,44 @@
   },
   "schedule": {
     "byHand": "Von Hand ausführen",
-    "every": "Alle {time}"
+    "every": "Alle {time}",
+    "inZone": "{schedule} · {zone}",
+    "hourly": "Jede Stunde",
+    "daily": "Täglich um {time}",
+    "weekdays": "Werktags um {time}",
+    "monthly": "Am Monatsersten um {time}",
+    "days": {
+      "sunday": "Sonntags um {time}",
+      "monday": "Montags um {time}",
+      "tuesday": "Dienstags um {time}",
+      "wednesday": "Mittwochs um {time}",
+      "thursday": "Donnerstags um {time}",
+      "friday": "Freitags um {time}",
+      "saturday": "Samstags um {time}"
+    }
+  },
+  "time": {
+    "now": "jetzt",
+    "inMinutes": "in {n} min",
+    "inHours": "in {n} h",
+    "inDays": {
+      "one": "in {n} Tag",
+      "other": "in {n} Tagen"
+    },
+    "today": "Heute {time}",
+    "yesterday": "Gestern {time}",
+    "dayAt": "{day} {time}",
+    "seconds": "{s} s",
+    "minutes": "{m} min",
+    "minutesSeconds": "{m} min {s} s",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} min"
+  },
+  "bytes": {
+    "b": "{n} B",
+    "kb": "{n} KB",
+    "mb": "{n} MB",
+    "gb": "{n} GB"
   },
   "overlap": {
     "skip": "Neuen Lauf überspringen",
@@ -105,7 +224,10 @@
     "running": "Prüfung auf dem Runner …",
     "checked": "Geprüft {time}",
     "never": "Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
+    "needsNewer": "Um eine Aufgabe zu prüfen, ist ein neuerer Daemon nötig.",
+    "failed": "Die Prüfung hat nicht funktioniert: {reason}",
     "found": "gefunden",
+    "foundVersion": "gefunden · {version}",
     "missing": "fehlt",
     "unknown": "unbekannt",
     "summary": {
@@ -126,16 +248,26 @@
       "cancelled": "Der Lauf wurde abgebrochen",
       "skipped": "Der Lauf wurde übersprungen",
       "running": "Der Lauf läuft noch",
-      "missed": "Der Lauf wurde verpasst"
+      "missed": "Der Lauf wurde verpasst",
+      "both": "{tools} · {run}"
     }
   },
   "history": {
     "title": "Laufverlauf",
     "subtitle": "Die letzten 50 Läufe mit ihren Protokollen und Artefakten.",
-    "none": "Noch keine Läufe."
+    "none": "Noch keine Läufe.",
+    "started": "Gestartet",
+    "trigger": "Auslöser",
+    "duration": "Dauer",
+    "exit": "Exit",
+    "result": "Ergebnis",
+    "line": "{trigger} · {duration} · {exit}",
+    "exitCode": "Exit {code}",
+    "timeout": "Zeitlimit"
   },
   "log": {
     "title": "Protokoll",
+    "live": "live",
     "finished": "beendet",
     "none": "Keine Ausgabe.",
     "newest": "Die Ausgabe zeigt die neuesten 500 Zeilen."
@@ -146,6 +278,7 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "subtitle": "Änderungen gelten ab dem nächsten Lauf.",
     "schedule": "Zeitplan",
     "command": "Befehl",
     "isolation": "Isolation",
@@ -156,8 +289,12 @@
     "noNetwork": "Kein Netzwerk",
     "artifacts": "Artefakte behalten",
     "environment": "Umgebung",
+    "secret": "Secret {name}",
+    "alsoEnv": "Auch als Umgebungsvariable",
     "stored": "gespeichert",
-    "missing": "fehlt"
+    "missing": "fehlt",
+    "secretState": "{env} · {state}",
+    "masked": "Etwas hier sah nach Zugangsdaten aus, daher blendet der Daemon es aus."
   },
   "isolationDetail": {
     "vm": "Pro Lauf eine neue Tart-VM, danach gelöscht",
@@ -166,23 +303,38 @@
     "sandboxUser": "Profil: {profile} · läuft als eigener Sandbox-Benutzer",
     "sandboxYou": "Profil: {profile} · läuft als du und kann deine anderen Prozesse lesen"
   },
+  "failures": {
+    "run": "{name} konnte nicht ausgeführt werden",
+    "cancel": "Lauf konnte nicht abgebrochen werden",
+    "enabled": "{name} konnte nicht geändert werden",
+    "command": "Befehl konnte nicht ausgeführt werden"
+  },
   "form": {
     "newTitle": "Neue Aufgabe",
+    "editTitle": "{name} bearbeiten",
     "add": "Aufgabe hinzufügen",
     "source": {
       "title": "Aus der Quelle",
       "choose": "Datei oder Ordner wählen…",
+      "file": "Datei wählen…",
+      "folder": "Ordner wählen…",
+      "needsNewer": "Um eine Datei oder einen Ordner zu lesen, ist ein neuerer Daemon nötig. Fülle die Aufgabe selbst aus.",
       "help": "kinhin liest die Manifeste des Ordners oder Shebang und Befehle des Skripts und füllt die Aufgabe aus. Eine Runner-VM sieht keinen Ordner dieses Macs, daher wird ein Skript in die Aufgabe kopiert.",
+      "helpOther": "kinhin liest die Manifeste des Ordners oder Shebang und Befehle des Skripts und füllt die Aufgabe aus. Ein Runner sieht keinen Ordner dieses Rechners, daher wird ein Skript in die Aufgabe kopiert.",
       "reading": "Quelle wird gelesen…",
       "language": "Sprache",
       "detected": "erkannt",
       "called": "Das Skript ruft {command} auf",
+      "origin": "{spec} · {source}",
       "noTools": "Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt."
     },
     "task": "Aufgabe",
+    "masked": "Was nach Zugangsdaten aussieht, ist hier als [REDACTED] verborgen. Was du unverändert lässt, behält seinen Wert.",
+    "cannotRunHere": "Sie kann gespeichert, aber auf diesem Rechner nicht ausgeführt werden: {reason}",
     "name": "Name",
     "command": "Befehl oder Skript",
     "schedule": "Zeitplan",
+    "everyInterval": "Alle…",
     "cronExpression": "Cron-Ausdruck",
     "byHand": "Von Hand",
     "timeZone": "Zeitzone",
@@ -193,11 +345,13 @@
     "overlapQueue": "Warteschlange",
     "overlapAllow": "Überlappung zulassen",
     "missedMac": "Wenn der Mac zu dieser Zeit im Ruhezustand war",
+    "missed": "Wenn dieser Rechner zu dieser Zeit im Ruhezustand war",
     "timeout": "Zeitlimit (Min.)",
     "retries": "Wiederholungen",
     "isolation": "Isolation",
     "modeNone": "Keine",
     "noneWarning": "„Keine“ läuft als dein Benutzer mit vollem Zugriff. Wähle VM oder Sandbox, außer die Aufgabe braucht deinen Schlüsselbund oder deine Dateien.",
+    "noneWarningOther": "„Keine“ läuft als dein Benutzer mit vollem Zugriff. Wähle eine andere Isolation, außer die Aufgabe braucht deine eigenen Dateien.",
     "consent": "Mir ist klar, dass diese Aufgabe nicht isoliert ist",
     "runtime": "Runtime",
     "tart": "Tart-VM",
@@ -214,23 +368,39 @@
     "inspectHelp": "Die Sandbox entschlüsselt HTTPS zu diesen Hosts und lehnt Anfragen ab, die für eine andere Website bestimmt sind. Programme, die Zertifikate fest vorgeben, funktionieren dann nicht mehr.",
     "inspectNeedsHost": "HTTPS prüfen braucht einen Netzwerk-Host.",
     "sandboxUserHelp": "Läuft als eigener Sandbox-Benutzer, nicht als du, und kann deine Prozesse nicht lesen. Kein iOS-Simulator, keine Signatur mit dem Anmeldeschlüsselbund und kein Netzwerk ohne Hosts in config.yaml. Um sie als du auszuführen, setze `isolation: shared` in config.yaml.",
+    "sandboxYouHelp": "Läuft in der Sandbox als du und kann daher deine anderen Prozesse lesen. Sie hat kein Netzwerk, außer hier sind Hosts aufgeführt.",
     "environment": "Umgebung",
     "environmentHelp": "Einfache Variablen. Werte werden als Text in config.yaml gespeichert.",
     "value": "Wert",
     "addVariable": "Variable hinzufügen",
     "removeVariable": "Variable entfernen",
     "secrets": "Geheimnisse",
+    "secretsHelp": "Werte kommen in den Schlüsselbund, nie in eine Datei.",
+    "secretsHelpOther": "Der Daemon bewahrt die Werte in seiner eigenen Secret-Datei auf, nie in config.yaml.",
     "item": "Schlüsselbund-Eintrag",
+    "itemOther": "Secret-Name",
+    "pasteValue": "Wert einfügen",
     "addSecret": "Geheimnis hinzufügen",
     "removeSecret": "Geheimnis entfernen",
+    "secretEnv": "Auch als Umgebungsvariable setzen",
     "secretEnvDocker": "Eine Docker-Aufgabe erhält Geheimnisse nur als Dateien. Wähle für Env VM oder Sandbox.",
+    "secretEnvNone": "Env braucht als Isolation VM oder Sandbox (isolation strict). Bei „Keine“ kann ein anderer Job deines Benutzers die Umgebung lesen.",
+    "secretEnvOther": "Nur isolation strict kann Secrets auch als Umgebungsvariablen setzen. Sonst könnte ein anderer Job deines Benutzers sie lesen.",
     "checkSubtitle": "Führt die Aufgabe einmal auf ihrem Runner aus, mit einer Prüfung für jedes benötigte Tool.",
     "checkNever": "Noch nicht geprüft. Eine Prüfung ist ein echter Lauf und kann daher Nebenwirkungen haben.",
     "problems": {
-      "envWithoutName": "Jede Umgebungsvariable braucht einen Namen."
+      "noName": "Gib einen Namen ein.",
+      "noCommand": "Gib einen Befehl oder ein Skript ein.",
+      "noInterval": "Gib eine Zahl und eine Einheit ein, etwa 30m oder 6h.",
+      "envWithoutName": "Jede Umgebungsvariable braucht einen Namen.",
+      "secretWithoutName": "Jedes Secret braucht einen Namen.",
+      "noConsent": "Bestätige, dass diese Aufgabe nicht isoliert ist.",
+      "changed": "Diese Aufgabe hat sich in config.yaml geändert, während das Formular offen war. Sichere erneut, um sie durch das hier Eingegebene zu ersetzen, oder brich ab, um sie zu behalten."
     }
   },
   "command": {
+    "title": "Befehl ausführen",
+    "subtitle": "Läuft einmal, in einer neuen Sandbox. Es wird nichts geplant.",
     "command": "Befehl",
     "isolation": "Isolation",
     "timeout": "Zeitlimit",
