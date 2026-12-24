@@ -143,7 +143,7 @@ pub struct Workshop {
     pub credentials: credentials::Settings,
     /// Docker and the forges.
     pub outside: Arc<dyn Outside>,
-    /// This boot ([`kinhin_fleet::boot_id`]).
+    /// This boot ([`host::boot_id`]).
     pub boot_id: Option<String>,
     /// How long the engine waits for what.
     pub timings: Timings,

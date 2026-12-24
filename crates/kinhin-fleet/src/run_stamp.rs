@@ -10,9 +10,6 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::private_file::write_private_file;
 
-/// Where Linux tells its boot id.
-const LINUX_BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
-
 /// Tells a daemon that starts after a crash that the fleet was running, so that it takes the fleet back even with
 /// `autostart: false` and no instance is left alone.
 ///
@@ -28,7 +25,7 @@ pub struct RunStamp {
 
 impl RunStamp {
     /// The file `fleet-running` in `directory`, which is the support directory, not that of `fleet.json`. Without a
-    /// `boot_id` (see [`boot_id`]) no file counts.
+    /// `boot_id` (see [`kinhin_core::host::boot_id`]) no file counts.
     #[must_use]
     pub fn new(directory: &Path, boot_id: Option<String>, os: Arc<dyn Os>, log: Log) -> Self {
         Self {
@@ -65,17 +62,6 @@ impl RunStamp {
             self.log.warn("engine", &text);
         }
     }
-}
-
-/// The id of this boot, for [`RunStamp::new`]. `None` where the machine has none that can be read without a tool: on
-/// macOS and Windows.
-#[must_use]
-pub fn boot_id() -> Option<String> {
-    read_boot_id(Path::new(LINUX_BOOT_ID))
-}
-
-fn read_boot_id(file: &Path) -> Option<String> {
-    fs::read_to_string(file).ok().map(|id| id.trim().to_owned())
 }
 
 #[cfg(test)]
@@ -138,15 +124,5 @@ mod tests {
         stamp(None).mark();
         assert!(folder.path().join("fleet-running").exists());
         assert!(!stamp(None).ran_this_boot());
-    }
-
-    #[test]
-    fn the_boot_id_is_the_text_of_its_file() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("boot_id");
-        assert_eq!(read_boot_id(&file), None);
-        fs::write(&file, "b1c2\n").unwrap();
-        assert_eq!(read_boot_id(&file).as_deref(), Some("b1c2"));
-        assert_eq!(boot_id().is_some(), cfg!(target_os = "linux"));
     }
 }

@@ -3,6 +3,8 @@
 use std::thread;
 
 use kinhin_domain::OsVersion;
+use winsafe::HKEY;
+use winsafe::co::RRF;
 
 pub(super) fn logical_cores() -> u32 {
     let available = thread::available_parallelism().map_or(1, usize::from);
@@ -27,4 +29,11 @@ pub(super) fn version() -> OsVersion {
 /// The short name that older networks use, at most 15 characters.
 pub(super) fn name() -> String {
     winsafe::GetComputerName().unwrap_or_default()
+}
+
+/// Windows counts its boots here for its own prefetcher.
+pub(super) fn boot_id() -> Option<String> {
+    let key = r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+    let value = HKEY::LOCAL_MACHINE.RegGetValue(Some(key), Some("BootId"), RRF::RT_REG_DWORD);
+    value.ok().map(|number| number.to_string())
 }

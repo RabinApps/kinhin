@@ -81,7 +81,7 @@ pub use server::{Limits, Server, Stopped};
 pub use signals::EndRequests;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
-pub use kinhin_fleet::{Timings, boot_id};
+pub use kinhin_fleet::Timings;
 pub use workshop::{Built, Outside, SetupError, ThisMachine, Workshop};
 
 /// The daemon's socket.

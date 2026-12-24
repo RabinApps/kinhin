@@ -11,11 +11,12 @@ use std::sync::Arc;
 
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::credentials;
+use kinhin_core::host::boot_id;
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, EndRequests, ThisMachine, Timings, Workshop, boot_id, socket_path};
+use kinhin_daemon::{Client, EndRequests, ThisMachine, Timings, Workshop, socket_path};
 use kinhin_domain::{BuildKind, InstanceNaming};
 
 use crate::failure::{Failure, NEEDS_ATTENTION};

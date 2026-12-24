@@ -81,3 +81,11 @@ fn the_memory_is_the_one_the_kernel_reports() {
 
     assert_eq!(host::facts().memory_gb, kilobytes >> 20);
 }
+
+/// `DaemonRestartTests.testTheRunStampOnlyCountsInTheBootThatWroteIt` needs one everywhere.
+#[test]
+fn every_machine_tells_its_boot() {
+    let boot = host::boot_id().unwrap();
+    assert!(!boot.is_empty());
+    assert_eq!(host::boot_id(), Some(boot));
+}

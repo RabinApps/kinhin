@@ -25,3 +25,8 @@ pub(super) fn version() -> OsVersion {
 pub(super) fn name() -> String {
     uname().nodename().to_string_lossy().into_owned()
 }
+
+pub(super) fn boot_id() -> Option<String> {
+    let id = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok();
+    id.map(|id| id.trim().to_owned())
+}

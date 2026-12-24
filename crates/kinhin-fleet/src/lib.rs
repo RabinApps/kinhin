@@ -36,6 +36,6 @@ pub use connect::{GiteaConnector, TokenSource};
 pub use engine::Engine;
 pub use error::{ActionError, ConnectError, EngineError, StartError};
 pub use parts::{ForgeConnector, Parts, Timings};
-pub use run_stamp::{RunStamp, boot_id};
+pub use run_stamp::RunStamp;
 pub use settings::{AccountSettings, Settings, Unsupported};
 pub use status::{Alert, AttachedForge, FleetStatus, QueuedJob};
