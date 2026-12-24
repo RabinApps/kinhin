@@ -18,6 +18,7 @@ final class SetupController extends LiveController<SetupStatusReply> {
   /// Creates the controller on [_client].
   SetupController(this._client, this._host, this._fleet, this._preferences) {
     _host.addListener(_onHost);
+    _fleet.addListener(_onFleet);
     _onHost();
   }
 
@@ -29,6 +30,7 @@ final class SetupController extends LiveController<SetupStatusReply> {
   bool? _isNeeded;
   Future<void>? _deciding;
   String? _daemonVersion;
+  bool _daemonAnswers = false;
   bool _isDisposed = false;
 
   /// Whether the setup has to be finished before there is a fleet; null while no daemon has said it. False for a daemon
@@ -57,6 +59,14 @@ final class SetupController extends LiveController<SetupStatusReply> {
     if (version == null || (_isNeeded != null && version == _daemonVersion) || _deciding != null) return;
     _daemonVersion = version;
     _deciding = _decide().whenComplete(() => _deciding = null);
+  }
+
+  /// Asks about the machine as soon as the fleet says that there is a daemon again. The machine's own poll is slow, and
+  /// until then the pages would show a fleet that cannot start in place of the setup.
+  void _onFleet() {
+    final answers = _fleet.failure == null && _fleet.value != null;
+    if (answers && !_daemonAnswers) unawaited(_host.refresh());
+    _daemonAnswers = answers;
   }
 
   Future<void> _decide() async {
@@ -89,6 +99,7 @@ final class SetupController extends LiveController<SetupStatusReply> {
   void dispose() {
     _isDisposed = true;
     _host.removeListener(_onHost);
+    _fleet.removeListener(_onFleet);
     super.dispose();
   }
 }

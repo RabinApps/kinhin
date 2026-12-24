@@ -14,11 +14,12 @@ void main() {
   late HostController host;
   late AppPreferences preferences;
   late SetupController setup;
+  late FleetController fleet;
 
   void serve(DemoFleet demo, {bool isSettingUp = false, AccountsClient? accounts}) {
     client = FakeKinhinClient(demo);
     host = HostController(client.host);
-    final fleet = FleetController(client);
+    fleet = FleetController(client);
     preferences = AppPreferences(MemoryPreferencesStore());
     if (isSettingUp) preferences.isSettingUp = true;
     setup = SetupController(accounts ?? client.accounts, host, fleet, preferences);
@@ -65,6 +66,18 @@ void main() {
     serve(DemoFleet.idle, isSettingUp: true);
     await look();
     expect(state(), (false, false));
+  });
+
+  test('the first answer of a daemon that starts late decides, without the slow poll of the machine', () async {
+    serve(DemoFleet.unreachable);
+    await fleet.refresh();
+    expect(state(), (null, false));
+    client
+      ..failure = null
+      ..host.setupComplete = false;
+    await fleet.refresh();
+    await pumpEventQueue();
+    expect(state(), (true, true));
   });
 
   test('nothing is decided while the daemon does not answer', () async {
