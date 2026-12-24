@@ -1,3 +1,4 @@
+import 'app_menu.dart';
 import 'app_window.dart';
 import 'keep_awake.dart';
 import 'login_item.dart';
@@ -8,10 +9,13 @@ import 'tray.dart';
 /// without it.
 final class SystemServices {
   /// Creates the services.
-  const SystemServices({this.window, this.tray, this.notifier, this.keepAwake, this.loginItem});
+  const SystemServices({this.window, this.menu, this.tray, this.notifier, this.keepAwake, this.loginItem});
 
   /// The window.
   final AppWindow? window;
+
+  /// The app's menus in the menu bar of macOS.
+  final AppMenu? menu;
 
   /// The menu bar or tray.
   final Tray? tray;

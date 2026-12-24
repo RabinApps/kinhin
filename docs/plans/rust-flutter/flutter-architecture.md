@@ -28,7 +28,7 @@
 | `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
-| `desktop/` | nothing | `Desktop`: opens links and paths, chooses files. `SystemServices`: the window, the tray, notifications, staying awake and the login item. Each has a fake for tests |
+| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake and the login item. Each has a real version and a fake one for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
 | `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
@@ -87,15 +87,14 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `slang`, `slang_flutter` | Typed translations; chosen by Alex |
 | `material_ui` | Buttons, dialogs, drawer, tooltips. Flutter 3.50's template uses it, because `flutter/material.dart` is deprecated |
 | `url_launcher`, `file_selector` | Opening links and folders, and the system's file dialogs. Both are from the Flutter team |
-| `nativeapi` | The item in the menu bar or tray, its menu, and hiding the window instead of closing it, on all three systems; launch at login on Windows. `tray_manager` and `window_manager` are thin layers over it |
+| `nativeapi` | The item in the menu bar or tray, its menu, and the window: placing, hiding and the Dock icon, on all three systems; launch at login on Windows. `tray_manager` and `window_manager` are thin layers over it |
 | `dbus` | Asks a Linux desktop whether it shows tray items at all; where it does not, closing the window quits |
 | `flutter_local_notifications` | Notifications with a click that comes back to the app, on all three systems |
 | `ffi` | Hands texts to the two Windows calls that keep the machine awake. From the Dart team |
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
-Added when their step starts, not before: a window plugin (remembered size, own title bar),
-updates.
+Added when their step starts, not before: an own title bar, updates.
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
@@ -104,11 +103,23 @@ Inter and Roboto Mono are bundled in `assets/fonts/` with their licenses, so tex
 
 ## 6. Native code
 
-Each runner sets the minimum window of 350 × 500 and the default of 1000 × 680 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
+Each runner sets the minimum window of 350 × 500 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
 still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
 
+**Window.** The runner creates it hidden, and starts the engine without waiting for it to be seen. `WindowHost` tells the runner `ready` over the channel `kinhin/window`, puts the window
+where the user left it (`restoredPlace`), and opens it when the first picture is drawn, or leaves it hidden (`window_rules.dart`). If `ready` does not come within 10 seconds, the runner shows
+the window itself, so that a Dart side that failed is seen. Everything goes through `AppWindow`, so call its `open()` and `quit()` and never the system: the place of the window and the Dock
+icon depend on it. Because no widget is built while the window is hidden, `WindowHost` draws once when the language changes; the menus outside get their words that way.
+
+Checked by hand on Linux (X11, 2026-12-24): size, position and maximized state come back, also after hiding; the window has its final frame when it first appears; "Menu bar only" with a tray, without
+one and before setup; and a Dart side that fails. Not tried: Wayland, macOS and Windows. Try on macOS that the window stays hidden until it is placed, that a maximized one comes back,
+the Dock icon in each mode, and a click on it while the window is hidden.
+
+**Menus of macOS.** `appMenus` lists them, and `macos/Runner/AppMenu.swift` builds them from what it gets over the channel `kinhin/menu`. Flutter's `PlatformMenuBar` is not used: it has no
+rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
+
 **Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
-controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate.
+controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate, like `native_window.dart`.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
 (2026-12-24, with a test panel), not yet on macOS and Windows.
 
@@ -153,7 +164,7 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
-| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the files in `desktop/` that do nothing but call the system are left out (`app/coverage-exclusions.json`) |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`) |
 
 ## 8. Adding a page
 
@@ -176,8 +187,8 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Settings:** updates need a plugin. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
-- **macOS only:** no Shortcuts and Siri actions (`Intents/`), and no Settings… and Setup… in the app's menu.
-- **Title bar:** the system's. The window's size is not remembered.
+- **macOS only:** no Shortcuts and Siri actions (`Intents/`).
+- **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.
 - **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places

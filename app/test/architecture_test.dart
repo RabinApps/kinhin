@@ -27,6 +27,7 @@ const _mayUse = <String, Set<String>>{
     'file_selector',
     'flutter/foundation.dart',
     'flutter/services.dart',
+    'flutter/widgets.dart',
     'flutter_local_notifications',
     'nativeapi',
     'path',

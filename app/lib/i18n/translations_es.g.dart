@@ -63,6 +63,8 @@ class TranslationsEs extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$isolation$es isolation = _Translations$isolation$es._(_root);
   @override
+  late final _Translations$menu$es menu = _Translations$menu$es._(_root);
+  @override
   late final _Translations$pipeline$es pipeline = _Translations$pipeline$es._(_root);
   @override
   late final _Translations$runtimesPage$es runtimesPage = _Translations$runtimesPage$es._(_root);
@@ -324,6 +326,23 @@ class _Translations$isolation$es extends Translations$isolation$en {
   late final _Translations$isolation$users$es users = _Translations$isolation$users$es._(_root);
   @override
   late final _Translations$isolation$host$es host = _Translations$isolation$host$es._(_root);
+}
+
+// Path: menu
+class _Translations$menu$es extends Translations$menu$en {
+  _Translations$menu$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$menu$app$es app = _Translations$menu$app$es._(_root);
+  @override
+  late final _Translations$menu$edit$es edit = _Translations$menu$edit$es._(_root);
+  @override
+  late final _Translations$menu$window$es window = _Translations$menu$window$es._(_root);
+  @override
+  late final _Translations$menu$help$es help = _Translations$menu$help$es._(_root);
 }
 
 // Path: pipeline
@@ -1758,6 +1777,74 @@ class _Translations$isolation$host$es extends Translations$isolation$host$en {
   String get unisolated => 'Sin aislamiento';
   @override
   String get blocksSimulator => 'el simulador de iOS';
+}
+
+// Path: menu.app
+class _Translations$menu$app$es extends Translations$menu$app$en {
+  _Translations$menu$app$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get about => 'Acerca de kinhin';
+  @override
+  String get hide => 'Ocultar kinhin';
+  @override
+  String get hideOthers => 'Ocultar otros';
+  @override
+  String get showAll => 'Mostrar todo';
+  @override
+  String get quit => 'Salir de kinhin';
+}
+
+// Path: menu.edit
+class _Translations$menu$edit$es extends Translations$menu$edit$en {
+  _Translations$menu$edit$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Edición';
+  @override
+  String get undo => 'Deshacer';
+  @override
+  String get redo => 'Rehacer';
+  @override
+  String get cut => 'Cortar';
+  @override
+  String get copy => 'Copiar';
+  @override
+  String get paste => 'Pegar';
+  @override
+  String get selectAll => 'Seleccionar todo';
+}
+
+// Path: menu.window
+class _Translations$menu$window$es extends Translations$menu$window$en {
+  _Translations$menu$window$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Ventana';
+  @override
+  String get minimize => 'Minimizar';
+  @override
+  String get close => 'Cerrar';
+}
+
+// Path: menu.help
+class _Translations$menu$help$es extends Translations$menu$help$en {
+  _Translations$menu$help$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Ayuda';
 }
 
 // Path: pipeline.states

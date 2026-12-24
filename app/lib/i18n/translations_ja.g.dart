@@ -63,6 +63,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$isolation$ja isolation = _Translations$isolation$ja._(_root);
   @override
+  late final _Translations$menu$ja menu = _Translations$menu$ja._(_root);
+  @override
   late final _Translations$pipeline$ja pipeline = _Translations$pipeline$ja._(_root);
   @override
   late final _Translations$runtimesPage$ja runtimesPage = _Translations$runtimesPage$ja._(_root);
@@ -324,6 +326,23 @@ class _Translations$isolation$ja extends Translations$isolation$en {
   late final _Translations$isolation$users$ja users = _Translations$isolation$users$ja._(_root);
   @override
   late final _Translations$isolation$host$ja host = _Translations$isolation$host$ja._(_root);
+}
+
+// Path: menu
+class _Translations$menu$ja extends Translations$menu$en {
+  _Translations$menu$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$menu$app$ja app = _Translations$menu$app$ja._(_root);
+  @override
+  late final _Translations$menu$edit$ja edit = _Translations$menu$edit$ja._(_root);
+  @override
+  late final _Translations$menu$window$ja window = _Translations$menu$window$ja._(_root);
+  @override
+  late final _Translations$menu$help$ja help = _Translations$menu$help$ja._(_root);
 }
 
 // Path: pipeline
@@ -1702,6 +1721,74 @@ class _Translations$isolation$host$ja extends Translations$isolation$host$en {
   String get unisolated => '非分離';
   @override
   String get blocksSimulator => 'iOS シミュレータ';
+}
+
+// Path: menu.app
+class _Translations$menu$app$ja extends Translations$menu$app$en {
+  _Translations$menu$app$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get about => 'kinhin について';
+  @override
+  String get hide => 'kinhin を隠す';
+  @override
+  String get hideOthers => 'ほかを隠す';
+  @override
+  String get showAll => 'すべてを表示';
+  @override
+  String get quit => 'kinhin を終了';
+}
+
+// Path: menu.edit
+class _Translations$menu$edit$ja extends Translations$menu$edit$en {
+  _Translations$menu$edit$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '編集';
+  @override
+  String get undo => '取り消す';
+  @override
+  String get redo => 'やり直し';
+  @override
+  String get cut => 'カット';
+  @override
+  String get copy => 'コピー';
+  @override
+  String get paste => 'ペースト';
+  @override
+  String get selectAll => 'すべてを選択';
+}
+
+// Path: menu.window
+class _Translations$menu$window$ja extends Translations$menu$window$en {
+  _Translations$menu$window$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ウインドウ';
+  @override
+  String get minimize => '最小化';
+  @override
+  String get close => '閉じる';
+}
+
+// Path: menu.help
+class _Translations$menu$help$ja extends Translations$menu$help$en {
+  _Translations$menu$help$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ヘルプ';
 }
 
 // Path: pipeline.states

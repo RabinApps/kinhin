@@ -80,6 +80,10 @@ class _Shell extends StatelessWidget {
           SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): context
               .read<ShellModel>()
               .toggleSidebar,
+        // On macOS it belongs to the row in the app's menu.
+        if (!onMac)
+          const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+              context.read<ShellModel>().select(Section.settings),
       },
       child: Focus(
         autofocus: true,

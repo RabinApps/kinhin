@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/window_place.dart';
 import 'preferences_store.dart';
 import 'shell_model.dart';
 
@@ -63,6 +64,10 @@ final class AppPreferences extends ChangeNotifier {
   /// Whether the user folded the sidebar to its icons.
   bool get sidebarFolded => _values['sidebarFolded'] == true;
   set sidebarFolded(bool folded) => _set('sidebarFolded', folded);
+
+  /// Where the window was; null when it never moved.
+  WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
+  set windowPlace(WindowPlace? place) => _set('window', place?.toJson());
 
   /// Forgets everything, as if the app had never run.
   void reset() {

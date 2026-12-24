@@ -1,0 +1,26 @@
+{
+  "app": {
+    "about": "אודות kinhin",
+    "hide": "הסתרת kinhin",
+    "hideOthers": "הסתרת האחרים",
+    "showAll": "הצגת הכול",
+    "quit": "יציאה מ-kinhin"
+  },
+  "edit": {
+    "title": "עריכה",
+    "undo": "ביטול פעולה",
+    "redo": "ביצוע חוזר",
+    "cut": "גזירה",
+    "copy": "העתקה",
+    "paste": "הדבקה",
+    "selectAll": "בחירת הכול"
+  },
+  "window": {
+    "title": "חלון",
+    "minimize": "מזעור",
+    "close": "סגירה"
+  },
+  "help": {
+    "title": "עזרה"
+  }
+}

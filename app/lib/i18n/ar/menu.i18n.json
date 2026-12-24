@@ -1,0 +1,26 @@
+{
+  "app": {
+    "about": "حول kinhin",
+    "hide": "إخفاء kinhin",
+    "hideOthers": "إخفاء الآخرين",
+    "showAll": "إظهار الكل",
+    "quit": "إنهاء kinhin"
+  },
+  "edit": {
+    "title": "تحرير",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "cut": "قص",
+    "copy": "نسخ",
+    "paste": "لصق",
+    "selectAll": "تحديد الكل"
+  },
+  "window": {
+    "title": "نافذة",
+    "minimize": "تصغير",
+    "close": "إغلاق"
+  },
+  "help": {
+    "title": "مساعدة"
+  }
+}
