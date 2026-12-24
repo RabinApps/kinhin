@@ -213,7 +213,7 @@ What a daemon cannot do for itself, the CLI in the app's bundle does: install, r
 
 | Part | Does |
 |---|---|
-| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. `FakeCli` runs nothing |
+| `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. On Windows, which has no such request, `taskkill` ends it with everything it started, and it puts nothing back. `FakeCli` runs nothing |
 | `desktop/daemon_service.dart` | Reads the LaunchAgent or systemd unit, and asks the system whether it runs. It changes nothing |
 | `client/local_daemon.dart` | Puts these together for the real daemon only. A demo or a test has no `LocalDaemon`, so it never runs the CLI |
 | `client/local_settings_client.dart`, `local_jobs_client.dart` | The Settings page and every reset. The rest goes to the daemon |
