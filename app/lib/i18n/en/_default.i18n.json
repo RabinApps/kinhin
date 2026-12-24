@@ -11,6 +11,9 @@
   },
   "shell": {
     "openNavigation": "Open navigation",
+    "showSidebar": "Show sidebar",
+    "hideSidebar": "Hide sidebar",
+    "sidebarNeedsRoom": "Widen the window to show the sidebar",
     "updateDaemon": "This page needs a newer daemon. Update the daemon to use it.",
     "connecting": "Connecting…",
     "notResponding": "Fleet not responding — {reason}"
@@ -74,6 +77,7 @@
     "running": "Working…",
     "succeeded": "Done.",
     "failed": "It failed: {reason}",
+    "byHand": "\nYou can also run this in Terminal: {command}",
     "cancelled": "Cancelled.",
     "lost": "No news from it at the moment: {reason}",
     "cancelFailed": "Couldn't stop it"

@@ -117,6 +117,12 @@ class _Translations$shell$ar extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'إظهار الشريط الجانبي';
+  @override
+  String get hideSidebar => 'إخفاء الشريط الجانبي';
+  @override
+  String get sidebarNeedsRoom => 'وسّع النافذة لإظهار الشريط الجانبي';
+  @override
   String notResponding({required Object reason}) => 'الأسطول لا يستجيب — ${reason}';
 }
 
@@ -200,6 +206,8 @@ class _Translations$jobs$ar extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'تم.';
+  @override
+  String byHand({required Object command}) => '\nيمكنك أيضًا تشغيل هذا في الطرفية: ${command}';
   @override
   String get cancelled => 'أُلغي.';
 }
@@ -2927,6 +2935,12 @@ class _Translations$setup$mac$ar extends Translations$setup$mac$en {
   @override
   String cost({required Object gb, required Object time}) =>
       'يُنزّل تجهيز صورة macOS ويخزّن حوالي ${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
+  @override
+  String get imagesHint =>
+      'صور إضافية مُجهَّزة، مثل صورة على قاعدة Xcode أو قاعدة Linux. لكل منها قاعدتها الخاصة وتُعاد بناؤها بشكل منفصل. الصورة التي يحتوي اسمها على Linux تزيل تلقائيًا وسم `macos` من الأسطول.';
+  @override
+  String get servesLinux =>
+      'يخدم tart مهام Linux — تُختار صورته الأساسية ضمن مهام Linux أدناه. أضف صورة macOS ضمن المزيد من الصور ليبقى لمهام macOS مكان تعمل فيه.';
   @override
   String get costTime => 'من 20 إلى 60 دقيقة';
   @override

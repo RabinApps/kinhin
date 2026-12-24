@@ -117,6 +117,12 @@ class _Translations$shell$ja extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'サイドバーを表示';
+  @override
+  String get hideSidebar => 'サイドバーを隠す';
+  @override
+  String get sidebarNeedsRoom => 'ウインドウを広げるとサイドバーを表示できます';
+  @override
   String notResponding({required Object reason}) => 'フリートが応答しません — ${reason}';
 }
 
@@ -200,6 +206,8 @@ class _Translations$jobs$ja extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => '完了しました。';
+  @override
+  String byHand({required Object command}) => '\nTerminal でも実行できます: ${command}';
   @override
   String get cancelled => 'キャンセルしました。';
 }
@@ -2841,6 +2849,12 @@ class _Translations$setup$mac$ja extends Translations$setup$mac$en {
   @override
   String cost({required Object gb, required Object time}) =>
       'macOS イメージの準備では、約 ${gb} GB をダウンロードして保存し、1 回あたり${time}ほどかかります。実行中でもフリートを開始できます。処理はバックグラウンドで続行され、完了すると macOS ジョブが始まります。Linux ランタイムははるかに小さくなります。';
+  @override
+  String get imagesHint =>
+      'Xcode ベースや Linux ベースなど、追加で準備するイメージです。それぞれ独自のベースを持ち、個別に再構築されます。名前に Linux を含むイメージでは、フリートの `macos` ラベルが自動的に外されます。';
+  @override
+  String get servesLinux =>
+      'tart は Linux ジョブを処理中です — ベースイメージは下の「Linux ジョブ」で選択します。macOS ジョブの実行先を確保するため、「その他のイメージ」に macOS イメージを追加してください。';
   @override
   String get costTime => '20〜60 分';
   @override

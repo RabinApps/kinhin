@@ -113,6 +113,15 @@ class Translations$shell$en {
   /// en: 'Open navigation'
   String get openNavigation => 'Open navigation';
 
+  /// en: 'Show sidebar'
+  String get showSidebar => 'Show sidebar';
+
+  /// en: 'Hide sidebar'
+  String get hideSidebar => 'Hide sidebar';
+
+  /// en: 'Widen the window to show the sidebar'
+  String get sidebarNeedsRoom => 'Widen the window to show the sidebar';
+
   /// en: 'This page needs a newer daemon. Update the daemon to use it.'
   String get updateDaemon => 'This page needs a newer daemon. Update the daemon to use it.';
 
@@ -319,6 +328,9 @@ class Translations$jobs$en {
 
   /// en: 'It failed: {reason}'
   String failed({required Object reason}) => 'It failed: ${reason}';
+
+  /// en: ' You can also run this in Terminal: {command}'
+  String byHand({required Object command}) => '\nYou can also run this in Terminal: ${command}';
 
   /// en: 'Cancelled.'
   String get cancelled => 'Cancelled.';
@@ -4850,6 +4862,14 @@ class Translations$setup$mac$en {
   /// en: 'Preparing the macOS image downloads and stores about {gb} GB and takes roughly {time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.'
   String cost({required Object gb, required Object time}) =>
       'Preparing the macOS image downloads and stores about ${gb} GB and takes roughly ${time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.';
+
+  /// en: 'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet's `macos` label automatically.'
+  String get imagesHint =>
+      'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet\'s `macos` label automatically.';
+
+  /// en: 'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.'
+  String get servesLinux =>
+      'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.';
 
   /// en: '20 to 60 minutes'
   String get costTime => '20 to 60 minutes';

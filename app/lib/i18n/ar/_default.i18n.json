@@ -9,6 +9,9 @@
     "settings": "الإعدادات"
   },
   "shell": {
+    "showSidebar": "إظهار الشريط الجانبي",
+    "hideSidebar": "إخفاء الشريط الجانبي",
+    "sidebarNeedsRoom": "وسّع النافذة لإظهار الشريط الجانبي",
     "notResponding": "الأسطول لا يستجيب — {reason}"
   },
   "common": {
@@ -41,6 +44,7 @@
   },
   "jobs": {
     "succeeded": "تم.",
+    "byHand": "\nيمكنك أيضًا تشغيل هذا في الطرفية: {command}",
     "cancelled": "أُلغي."
   }
 }

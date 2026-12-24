@@ -124,7 +124,35 @@ void main() {
     expect(width(), 56, reason: 'the rail of Compact has nothing to unfold');
     await press();
     expect(width(), 208);
+    await resize(tester, const Size(350, 500));
+    await press();
+    expect(find.byType(Drawer), findsOneWidget, reason: 'in Narrow it opens the drawer');
+    await press();
+    expect(find.byType(Drawer), findsNothing);
+    await resize(tester, const Size(1000, 600));
+    expect(width(), 208);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('a button folds the sidebar, and says why it cannot', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    double width() => tester.getSize(find.byType(Navigation)).width;
+    await tester.tap(find.byTooltip('Hide sidebar'));
+    await tester.pumpAndSettle();
+    expect(width(), 56);
+    // The same button took the place of the ring, and still has the focus.
+    await tester.tap(find.byTooltip('Show sidebar'));
+    await tester.pumpAndSettle();
+    expect(width(), 208);
+    await resize(tester, const Size(700, 600));
+    await tester.tap(find.byTooltip('Widen the window to show the sidebar'));
+    await tester.pumpAndSettle();
+    await resize(tester, const Size(1000, 600));
+    expect(width(), 208);
+    await resize(tester, const Size(350, 500));
+    await tester.tap(find.byTooltip('Open navigation'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SidebarToggle), findsNothing, reason: 'the drawer is closed, not folded');
+  });
 
   testWidgets('the wizard is the whole window until setup is done', (tester) async {
     await openApp(tester, FakeKinhinClient(DemoFleet.setup));

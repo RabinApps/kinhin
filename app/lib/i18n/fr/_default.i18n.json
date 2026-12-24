@@ -9,6 +9,9 @@
     "settings": "Réglages"
   },
   "shell": {
+    "showSidebar": "Afficher la barre latérale",
+    "hideSidebar": "Masquer la barre latérale",
+    "sidebarNeedsRoom": "Élargissez la fenêtre pour afficher la barre latérale",
     "notResponding": "La flotte ne répond pas — {reason}"
   },
   "common": {
@@ -41,6 +44,7 @@
   },
   "jobs": {
     "succeeded": "Terminé.",
+    "byHand": "\nVous pouvez aussi l’exécuter dans le Terminal : {command}",
     "cancelled": "Annulé."
   }
 }

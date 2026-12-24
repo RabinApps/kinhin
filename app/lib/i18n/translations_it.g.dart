@@ -117,6 +117,12 @@ class _Translations$shell$it extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'Mostra barra laterale';
+  @override
+  String get hideSidebar => 'Nascondi barra laterale';
+  @override
+  String get sidebarNeedsRoom => 'Allarga la finestra per mostrare la barra laterale';
+  @override
   String notResponding({required Object reason}) => 'La flotta non risponde — ${reason}';
 }
 
@@ -200,6 +206,8 @@ class _Translations$jobs$it extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'Fatto.';
+  @override
+  String byHand({required Object command}) => '\nÈ possibile eseguirlo anche nel Terminale: ${command}';
   @override
   String get cancelled => 'Annullato.';
 }
@@ -2931,6 +2939,12 @@ class _Translations$setup$mac$it extends Translations$setup$mac$en {
   @override
   String cost({required Object gb, required Object time}) =>
       'La preparazione dell\'immagine macOS scarica e occupa circa ${gb} GB e richiede circa ${time}, una sola volta. La flotta può essere avviata nel frattempo: continua in background e i job macOS iniziano al termine. I runtime Linux sono molto più piccoli.';
+  @override
+  String get imagesHint =>
+      'Immagini extra, ad esempio una su base Xcode o su base Linux. Ognuna ha la propria base e viene ricostruita separatamente. Un\'immagine con nome Linux rimuove automaticamente l\'etichetta `macos` della flotta.';
+  @override
+  String get servesLinux =>
+      'tart sta servendo job Linux — la sua immagine di base si sceglie sotto Job Linux. Aggiungere un\'immagine macOS in Altre immagini così i job macOS hanno ancora dove girare.';
   @override
   String get costTime => 'Da 20 a 60 minuti';
   @override

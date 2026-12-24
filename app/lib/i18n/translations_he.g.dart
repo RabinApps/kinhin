@@ -117,6 +117,12 @@ class _Translations$shell$he extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'הצגת סרגל הצד';
+  @override
+  String get hideSidebar => 'הסתרת סרגל הצד';
+  @override
+  String get sidebarNeedsRoom => 'הרחיבו את החלון כדי להציג את סרגל הצד';
+  @override
   String notResponding({required Object reason}) => 'הצי לא מגיב — ${reason}';
 }
 
@@ -200,6 +206,8 @@ class _Translations$jobs$he extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'בוצע.';
+  @override
+  String byHand({required Object command}) => '\nאפשר גם להריץ זאת בטרמינל: ${command}';
   @override
   String get cancelled => 'בוטל.';
 }
@@ -2907,6 +2915,12 @@ class _Translations$setup$mac$he extends Translations$setup$mac$en {
   @override
   String cost({required Object gb, required Object time}) =>
       'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
+  @override
+  String get imagesHint =>
+      'אימג\'ים מוכנים נוספים, כמו אחד על בסיס Xcode או בסיס Linux. לכל אחד בסיס משלו והוא נבנה מחדש בנפרד. אימג\' בשם Linux מסיר אוטומטית את התווית `macos` של הצי.';
+  @override
+  String get servesLinux =>
+      'tart משרת משימות Linux — אימג\' הבסיס שלו נבחר תחת משימות Linux למטה. הוסיפו אימג\' macOS תחת אימג\'ים נוספים כדי שלמשימות macOS עדיין יהיה מקום לרוץ.';
   @override
   String get costTime => '20 עד 60 דקות';
   @override

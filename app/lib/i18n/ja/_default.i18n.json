@@ -9,6 +9,9 @@
     "settings": "設定"
   },
   "shell": {
+    "showSidebar": "サイドバーを表示",
+    "hideSidebar": "サイドバーを隠す",
+    "sidebarNeedsRoom": "ウインドウを広げるとサイドバーを表示できます",
     "notResponding": "フリートが応答しません — {reason}"
   },
   "common": {
@@ -41,6 +44,7 @@
   },
   "jobs": {
     "succeeded": "完了しました。",
+    "byHand": "\nTerminal でも実行できます: {command}",
     "cancelled": "キャンセルしました。"
   }
 }

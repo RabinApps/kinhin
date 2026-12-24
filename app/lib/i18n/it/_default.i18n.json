@@ -9,6 +9,9 @@
     "settings": "Impostazioni"
   },
   "shell": {
+    "showSidebar": "Mostra barra laterale",
+    "hideSidebar": "Nascondi barra laterale",
+    "sidebarNeedsRoom": "Allarga la finestra per mostrare la barra laterale",
     "notResponding": "La flotta non risponde — {reason}"
   },
   "common": {
@@ -41,6 +44,7 @@
   },
   "jobs": {
     "succeeded": "Fatto.",
+    "byHand": "\nÈ possibile eseguirlo anche nel Terminale: {command}",
     "cancelled": "Annullato."
   }
 }

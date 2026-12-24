@@ -9,6 +9,9 @@
     "settings": "הגדרות"
   },
   "shell": {
+    "showSidebar": "הצגת סרגל הצד",
+    "hideSidebar": "הסתרת סרגל הצד",
+    "sidebarNeedsRoom": "הרחיבו את החלון כדי להציג את סרגל הצד",
     "notResponding": "הצי לא מגיב — {reason}"
   },
   "common": {
@@ -41,6 +44,7 @@
   },
   "jobs": {
     "succeeded": "בוצע.",
+    "byHand": "\nאפשר גם להריץ זאת בטרמינל: {command}",
     "cancelled": "בוטל."
   }
 }
