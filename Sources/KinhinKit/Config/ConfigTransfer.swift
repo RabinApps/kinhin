@@ -141,9 +141,12 @@ public enum ConfigTransfer {
             if let value, !value.isEmpty { found.append("\(key) = \(value)") }
         }
         add("tart_path", config.tartPath)
-        add("provision_script", config.provisionScript)
+        for script in config.tart.provisionScripts { add(script.key, script.path) }
         add("base_image", config.baseImage)
-        for image in config.images { add("images.\(image.name).base_image", image.baseImage) }
+        for image in config.images {
+            add("images.\(image.name).base_image", image.baseImage)
+            add("images.\(image.name).provision_script", image.provisionScript)
+        }
         if let container = config.container {
             add("container.base_image", container.baseImage)
             add("container.provision_script", container.provisionScript)

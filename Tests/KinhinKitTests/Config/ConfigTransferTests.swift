@@ -182,9 +182,13 @@ final class ConfigTransferTests: XCTestCase {
     func testThePlanListsEveryCodeCapableKeyTheConfigSets() throws {
         let plan = try plan(
             yaml + """
-                provision_script: /Users/me/bake.sh
+                tart:
+                  macos: { provision_script: /Users/me/bake.sh }
+                  linux: { provision_script: /Users/me/linux.sh }
                 tart_home: /Volumes/Fast/tart
                 base_image: ghcr.io/acme/base:latest
+                images:
+                  - { name: xcode, labels: [xcode], provision_script: /Users/me/xcode.sh }
                 container:
                   image: ci
                   flags: ["--shm-size", "2g"]
@@ -198,7 +202,8 @@ final class ConfigTransferTests: XCTestCase {
                 """)
         let text = plan.codeCapable.joined(separator: "\n")
         for expected in [
-            "provision_script = /Users/me/bake.sh", "tart_home = /Volumes/Fast/tart",
+            "tart.macos.provision_script = /Users/me/bake.sh", "tart.linux.provision_script = /Users/me/linux.sh",
+            "images.xcode.provision_script = /Users/me/xcode.sh", "tart_home = /Volumes/Fast/tart",
             "base_image = ghcr.io/acme/base:latest", "container.flags = --shm-size 2g",
             "container.provision_script = /Users/me/c.sh", "docker.provision_script = /Users/me/d.sh",
             "tasks = hello",
@@ -257,8 +262,9 @@ final class ConfigTransferTests: XCTestCase {
     }
 
     func testALineBreakInAValueDoesNotStartAnotherLine() throws {
-        let listed = try plan(yaml + #"provision_script: "/x.sh\nbase_image = harmless""# + "\n").codeCapable
-        XCTAssertTrue(listed.contains("provision_script = /x.sh base_image = harmless"), "\(listed)")
+        let listed = try plan(yaml + #"tart: {macos: {provision_script: "/x.sh\nbase_image = harmless"}}"# + "\n")
+            .codeCapable
+        XCTAssertTrue(listed.contains("tart.macos.provision_script = /x.sh base_image = harmless"), "\(listed)")
     }
 
     /// Tokens are found by forge and account name, so the new server would get the old one's token.

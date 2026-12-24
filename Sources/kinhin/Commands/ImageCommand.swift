@@ -143,8 +143,25 @@ enum ImageCommand {
         }
     }
 
+    /// The limit of each bake step: `--timeout`, else the config's `image_bake_timeout` (nil: the defaults).
+    static func bakeTimeout(args: [String], config: KinhinConfig) throws -> TimeInterval? {
+        guard let raw = flag("--timeout", in: args) else { return config.imageBakeTimeout }
+        do {
+            return try ConfigLoader.parseImageBakeTimeout(raw)
+        } catch {
+            throw CLIError(
+                "--timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"\(raw)\"", exit: .usage)
+        }
+    }
+
     static func run(_ args: [String]) async throws {
-        let cfg = loadConfigOrExit()
+        var cfg = loadConfigOrExit()
+        // The flag wins over `image_bake_timeout:`; every bake below reads it from the config.
+        do {
+            cfg.imageBakeTimeout = try Self.bakeTimeout(args: args, config: cfg)
+        } catch {
+            fail(error)
+        }
         if hasFlag("--linux", in: args) {
             // Linux tart VM from scratch (the tart.run quick-start flow):
             // create the bare VM, optionally attach install media for the
@@ -222,6 +239,7 @@ enum ImageCommand {
                 let preparer = ContainerImagePreparer(shell: shell)
                 if bakes.contains(where: { $0.platform.isEmulated }) { warn(LinuxPlatform.containerEmulationNotice) }
                 for var options in bakes {
+                    options.stepTimeout = cfg.imageBakeTimeout
                     options.bakedImages = BakedImageStore()
                     let baked = try await preparer.prepare(options)
                     print("container image ready: \(baked)")
@@ -284,6 +302,7 @@ enum ImageCommand {
                 }
                 options.provisionScriptPath = flag("--provision-script", in: args) ?? cfg.docker?.provisionScript
                 options.toolchains = cfg.docker?.toolchains
+                options.stepTimeout = cfg.imageBakeTimeout
                 options.bakedImages = BakedImageStore()
                 let baked = try await preparer.prepare(options)
                 print("docker image ready: \(baked)")

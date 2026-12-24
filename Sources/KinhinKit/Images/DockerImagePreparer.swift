@@ -37,11 +37,12 @@ public struct DockerImagePreparer {
             displayName: "docker",
             binary: binary,
             removeVerb: "rm",
-            commit: { shell, scratch, target in
-                let commit = try await shell.run([binary, "commit", scratch, target])
+            commit: { shell, scratch, target, timeout in
+                let commit = try await shell.run(
+                    [binary, "commit", scratch, target], cwd: nil, timeout: timeout)
                 guard commit.succeeded else {
                     throw ImageError.containerProvisioningFailed(
-                        "docker commit failed: \(commit.failureExcerpt)")
+                        "docker commit failed: \(commit.bakeFailure(limit: timeout))")
                 }
             }
         )

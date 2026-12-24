@@ -130,6 +130,20 @@ final class ConfigValidationMessagesTests: XCTestCase {
             ).vmBootTimeout, 3600)
     }
 
+    func testImageBakeTimeoutIsAnOptionalDurationWithARange() throws {
+        XCTAssertNil(try ConfigLoader.parse(Self.account, host: .macOS()).imageBakeTimeout)
+        for bad in ["0", "59s", "25h", "-5", "soon", "\"\""] {
+            let why = invalidMessage("\(Self.account)\nimage_bake_timeout: \(bad)\n")
+            XCTAssertTrue(why.contains("image_bake_timeout must be a duration"), why)
+        }
+        for (raw, seconds) in [("60", 60.0), ("45m", 2700), ("1d", 86_400)] {
+            XCTAssertEqual(
+                try ConfigLoader.parse("\(Self.account)\nimage_bake_timeout: \(raw)\n", host: .macOS())
+                    .imageBakeTimeout,
+                seconds)
+        }
+    }
+
     func testTokenTTLIsRangeChecked() throws {
         for bad in [0, 59, 3601, -1] {
             let why = invalidMessage("\(Self.account)\ntoken_ttl: \(bad)\n")
