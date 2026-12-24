@@ -81,7 +81,7 @@ class _HostWarning extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warning = context.t.fleet.lane.hostWarning;
-    final onMac = context.select((HostController host) => (host.value?.system ?? HostSystem.macos) == HostSystem.macos);
+    final onMac = context.select((HostController host) => host.value?.system == HostSystem.macos);
     return Note(onMac ? warning.mac : warning.other, color: context.colors.warn);
   }
 }

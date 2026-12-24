@@ -138,6 +138,76 @@ void main() {
     expect(find.textContaining('directly on this machine with your privileges'), findsOneWidget);
   });
 
+  group('host mode on Linux', () {
+    setUp(() {
+      client.host.system = HostSystem.linux;
+      change((settings) => settings['runtimes'] = <String, Object?>{});
+    });
+
+    final consent = find.widgetWithText(
+      AppCheckbox,
+      "Host only: run this repo's code directly on this machine, unisolated",
+    );
+
+    Future<void> chooseHost(WidgetTester tester) => _choose(
+      tester,
+      find.descendant(of: find.byType(AppSelect<RuntimeId>), matching: find.text('Docker')).last,
+      'Host',
+    );
+
+    testWidgets('is off until a route with consent is added, and the consent is never ticked', (tester) async {
+      await open(tester);
+      expect(_inCard('Host (this machine)', find.text('unisolated')), findsOneWidget);
+      expect(_inCard('Host (this machine)', find.byType(AppSwitch)), findsNothing);
+      await _tap(tester, _button('Add Route…'));
+      expect(consent, findsNothing, reason: 'Docker comes first');
+      await _type(tester, _field('Repository or workflow pattern'), 'acme/ios', enter: false);
+      await chooseHost(tester);
+      expect(tester.widget<AppCheckbox>(consent).value, isFalse);
+      expect(tester.widget<AppButton>(_button('Add')).onPressed, isNull);
+      await _tap(tester, consent);
+      await _tap(tester, _button('Add'));
+      final route = (await config()).runtimes!.routes!.single;
+      expect((route.pattern, route.runtime?.raw, route.consent), ('acme/ios', 'host', true));
+      expect(_inCard('Routes', find.text('Host · unisolated')), findsOneWidget);
+      // The next route starts without it.
+      await _tap(tester, _button('Add Route…'));
+      await chooseHost(tester);
+      expect(tester.widget<AppCheckbox>(consent).value, isFalse);
+    });
+
+    testWidgets('is not offered by a daemon that does not have it', (tester) async {
+      client.host.hasHostMode = false;
+      await open(tester);
+      expect(find.text('Host (this machine)'), findsNothing);
+      await _tap(tester, _button('Add Route…'));
+      await _tap(tester, find.descendant(of: find.byType(AppSelect<RuntimeId>), matching: find.text('Docker')).last);
+      expect(find.text('Host'), findsNothing);
+    });
+
+    testWidgets('is not what is left when no runtime is on', (tester) async {
+      client.host.hasHostMode = false;
+      change((settings) => (settings['docker']! as Map)['enabled'] = false);
+      await open(tester);
+      await _tap(tester, _button('Add Route…'));
+      await _type(tester, _field('Repository or workflow pattern'), 'acme/ios');
+      expect(consent, findsNothing);
+      expect(find.text('No runtime is set up yet. Set one up in Runtimes.'), findsOneWidget);
+      expect(tester.widget<AppButton>(_button('Add')).onPressed, isNull);
+    });
+
+    testWidgets('never takes the jobs without a route', (tester) async {
+      change(
+        (settings) => settings['runtimes'] = {
+          'budget': {'docker': 0.5, 'host': 0.5},
+        },
+      );
+      await open(tester);
+      expect(_inCard('Routes', find.byType(AppSelect<RuntimeId>)), findsNothing);
+      expect(find.text('Unmatched jobs → Docker'), findsOneWidget);
+    });
+  });
+
   group('capacity', () {
     testWidgets('changes wait through a resize, a poll and another page, until Apply', (tester) async {
       await open(tester);

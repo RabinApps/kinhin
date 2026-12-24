@@ -41,12 +41,13 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
     final settings = config == null ? null : RuntimeSettings(config);
     final routes = settings?.routes ?? const <JobRoute>[];
     final runtimes = settings == null || host == null ? const <RuntimeId>[] : routableRuntimes(settings, host.runtimes);
-    final runtime = _runtime ?? runtimes.firstOrNull ?? RuntimeId.host;
+    // Never one that the daemon does not name, so no consent is asked for a host that it would refuse.
+    final runtime = _runtime ?? runtimes.firstOrNull;
     final problem = routeProblem(_pattern, runtime: runtime, consent: _consent, existing: routes);
     final untouched = _pattern.trim().isEmpty && !_consent;
 
     Future<void> add() async {
-      final added = await saveSettings(context, (_) => [addRouteEdit(_pattern, runtime)]);
+      final added = await saveSettings(context, (_) => [addRouteEdit(_pattern, runtime!)]);
       if (added && context.mounted) Navigator.pop(context);
     }
 
@@ -71,7 +72,7 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
           label: words.runtime,
           value: runtime,
           options: {for (final runtime in runtimes) runtime: t.runtimeName(runtime)},
-          onChanged: (runtime) => setState(() => _runtime = runtime),
+          onChanged: runtimes.isEmpty ? null : (runtime) => setState(() => _runtime = runtime),
         ),
         if (runtime == RuntimeId.host)
           AppCheckbox(

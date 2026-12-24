@@ -498,13 +498,19 @@ void main() {
 
     test('what a new route must have', () {
       const some = [JobRoute('a/b', RuntimeId.tart)];
-      RouteProblem? problem(String pattern, {RuntimeId runtime = RuntimeId.tart, bool consent = false}) =>
+      RouteProblem? problem(String pattern, {RuntimeId? runtime = RuntimeId.tart, bool consent = false}) =>
           routeProblem(pattern, runtime: runtime, consent: consent, existing: some);
       expect(problem('  '), RouteProblem.empty);
       expect(problem(' a/b '), RouteProblem.exists);
       expect(problem('a/c', runtime: RuntimeId.host), RouteProblem.consent);
       expect(problem('a/c', runtime: RuntimeId.host, consent: true), isNull);
       expect(problem('a/c'), isNull);
+      expect(problem('a/c', runtime: null), RouteProblem.noRuntime);
+    });
+
+    test('jobs without a route never go to the host', () {
+      const pools = [RuntimeId.docker, RuntimeId.host];
+      expect(defaultableRuntimes(pools), [RuntimeId.docker]);
     });
   });
 
