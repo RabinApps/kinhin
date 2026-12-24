@@ -1,8 +1,13 @@
 import Foundation
-import SQLite3
 import XCTest
 
 @testable import KinhinKit
+
+#if canImport(SQLite3)
+    import SQLite3
+#else
+    import CSQLite
+#endif
 
 /// The ETA timing store: finished-job samples persisted in SQLite, with a
 /// built flag the daemon's `eta_status` reports.
