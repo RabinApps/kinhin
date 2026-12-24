@@ -29,6 +29,9 @@ void main() {
       readers.forEach((method, read) => check(read, daemon, method));
     }
     check(HealingSnapshot.fromJson, RecordedDaemon('ready'), 'healing_status');
+    for (final moment in ['waiting', 'running', 'done']) {
+      check(HealingSnapshot.fromJson, RecordedDaemon('healing'), moment);
+    }
     for (final outcome in ['saved', 'unchanged', 'conflict', 'not_reloaded']) {
       check(ConfigEditReply.fromJson, RecordedDaemon('edits'), outcome);
     }

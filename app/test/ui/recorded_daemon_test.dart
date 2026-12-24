@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/schema/config_file.dart';
+import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
@@ -8,8 +10,10 @@ import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
+import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
 import '../support/recorded_daemon.dart';
@@ -79,9 +83,11 @@ void main() {
     expect(_banner(_tooOld), findsOneWidget);
   });
 
-  testWidgets('settings are shown and saved', (tester) async {
+  testWidgets('settings are shown and saved, also when the fleet does not take them', (tester) async {
     final daemon = RecordedDaemon('webhook');
-    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['saved'];
+    // This config has a fleet, which `webhook` has not.
+    daemon.answers['status'] = RecordedDaemon('ready').answers['status'];
+    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['not_reloaded'];
     await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
     await goTo(tester, Section.runtimes);
     expect(find.text('Fleet capacity'), findsOneWidget);
@@ -99,6 +105,23 @@ void main() {
         ],
       },
     ]);
+    expect(_banner('previous config'), findsOneWidget);
+    expect(_banner('this config asks for more: warm_pool'), findsOneWidget);
+  });
+
+  testWidgets('without a fleet no page speaks of an earlier config', (tester) async {
+    final daemon = RecordedDaemon('webhook');
+    daemon.answers['config_edit'] = RecordedDaemon('edits').answers['not_reloaded'];
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 2400));
+    final config = tester.element(find.byType(AppShell)).read<ConfigController>();
+    await config.edit(const [
+      SetValues({'warm_pool': 1}),
+    ]);
+    expect(config.reloadProblem, contains('warm_pool'));
+    for (final section in Section.values) {
+      await goTo(tester, section);
+      expect(_banner('previous config'), findsNothing, reason: section.name);
+    }
   });
 
   Finder save() => find.widgetWithText(AppButton, 'Save');
@@ -145,6 +168,54 @@ void main() {
     expect(find.byType(AppTextField), findsNothing);
     expect(desktop.opened, ['/home/me/.local/share/kinhin/config.yaml']);
     expect(daemon.calls.map((call) => call.$1), isNot(contains('config_edit')));
+  });
+
+  group('healing', () {
+    final recorded = RecordedDaemon('healing').answers;
+
+    Future<void> open(WidgetTester tester, RecordedDaemon daemon) async {
+      await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 1800));
+      await goTo(tester, Section.diagnostics);
+      shellOf(tester).showDiagnostics(DiagnosticsPane.health);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a fix that waits is approved, and what came of it is shown', (tester) async {
+      final daemon = RecordedDaemon('ready');
+      daemon.answers['healing_status'] = recorded['waiting'];
+      daemon.answers['healing_approve'] = recorded['approved'];
+      await open(tester, daemon);
+      expect(find.textContaining('install host needs approval'), findsOneWidget);
+      daemon.answers['healing_status'] = recorded['running'];
+      await tester.tap(find.widgetWithText(AppButton, 'Approve'));
+      await tester.pumpAndSettle();
+      final id = ((RecordedDaemon('healing').payload('waiting')['events']! as List).single as Map)['id'];
+      final (_, request) = daemon.calls.singleWhere((call) => call.$1 == 'healing_approve');
+      expect(request, {'id': id});
+      expect(find.text('approved: install host'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Approve'), findsNothing);
+      daemon.answers['healing_status'] = recorded['done'];
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('tcp connect error: Connection refused'), findsOneWidget);
+    });
+
+    testWidgets('a fix that no longer waits says so', (tester) async {
+      final daemon = RecordedDaemon('ready');
+      daemon.answers['healing_status'] = recorded['waiting'];
+      daemon.answers['healing_dismiss'] = recorded['closed'];
+      await open(tester, daemon);
+      await tester.tap(find.widgetWithText(AppButton, 'Dismiss'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('is failed, not waiting on you'), findsOneWidget);
+    });
+
+    testWidgets('without a fleet the pane says why, and still shows the checks', (tester) async {
+      await open(tester, RecordedDaemon('no_accounts'));
+      expect(_banner('the daemon has no fleet yet'), findsOneWidget);
+      expect(find.text('Healing'), findsNothing);
+      expect(find.text('Not checked'), findsOneWidget);
+    });
   });
 
   testWidgets('the health page names what was not checked', (tester) async {

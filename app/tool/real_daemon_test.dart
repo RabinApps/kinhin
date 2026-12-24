@@ -1,0 +1,592 @@
+// Every change of config.yaml that the app can make, against a real daemon and a real file.
+//
+//   KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart      from app/, on Linux or macOS
+//
+// Not part of `flutter test`, because it needs the daemon. See "Test against a real daemon" in
+// docs/plans/rust-flutter/flutter-architecture.md.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/models/accounts.dart';
+import 'package:kinhin_app/models/alert_settings.dart';
+import 'package:kinhin_app/models/runtimes/budget.dart';
+import 'package:kinhin_app/models/runtimes/capacity_draft.dart';
+import 'package:kinhin_app/models/runtimes/container_pool_draft.dart';
+import 'package:kinhin_app/models/runtimes/runtime_edits.dart';
+import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
+import 'package:kinhin_app/models/setup_plan.dart';
+import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/rpc/socket_channel.dart';
+import 'package:kinhin_app/schema/accounts.dart';
+import 'package:kinhin_app/schema/config_file.dart';
+import 'package:kinhin_app/state/capacity_controller.dart';
+import 'package:kinhin_app/state/config_controller.dart';
+import 'package:kinhin_app/state/fleet_controller.dart';
+import 'package:kinhin_app/state/fleet_intents.dart';
+import 'package:kinhin_app/state/healing_controller.dart';
+import 'package:kinhin_app/state/health_controller.dart';
+import 'package:kinhin_app/state/host_controller.dart';
+import 'package:kinhin_app/state/split_controller.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+const _secret = 'https://hooks.example.com/services/T1/hush';
+
+const _start = '''
+# ours
+version: 1
+autostart: false # by hand
+
+accounts:
+  # the main one
+  - name: gitea
+    forge: gitea
+    scope: "acme/web" # one repo
+    instance: "http://127.0.0.1:9"
+    allow_insecure_http: true
+
+docker: # Linux jobs
+  image: "kinhin-ci-linux"
+  max_slots: 3 # enough
+''';
+
+const _alerts =
+    '''
+alerts:
+  enabled: true
+  webhooks:
+    - name: ops # loud
+      url: "$_secret"
+      format: slack
+''';
+
+/// A daemon in a folder of its own, and the app's state on it.
+final class _World {
+  _World(this.folder, this._daemon) : client = RpcKinhinClient(SocketChannel('${folder.path}/daemon.sock'));
+
+  static Future<_World> start(String config, {Map<String, String> environment = const {}}) async {
+    final folder = Directory.systemTemp.createTempSync('kh');
+    File('${folder.path}/config.yaml').writeAsStringSync(config);
+    final daemon = await Process.start(
+      Platform.environment['KINHIN_RS']!,
+      ['daemon'],
+      environment: {
+        'KINHIN_SUPPORT_DIR': folder.path,
+        'KINHIN_TOKEN_STORE': 'env',
+        'KINHIN_TOKEN_GITEA': 'x',
+        // Away from the containers of a real fleet.
+        'KINHIN_INSTANCE_PREFIX': 'try-',
+        ...environment,
+      },
+    );
+    daemon.stdout.drain<void>().ignore();
+    final said = StringBuffer();
+    daemon.stderr.transform(utf8.decoder).listen(said.write);
+    final world = _World(folder, daemon);
+    addTearDown(world._end);
+    for (var tries = 0; !File('${folder.path}/daemon.sock').existsSync() && tries < 100; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await world.config.look().onError((error, _) => fail('$error: $said'));
+    await world.host.look();
+    return world;
+  }
+
+  final Directory folder;
+  final Process _daemon;
+  final RpcKinhinClient client;
+  late final fleet = FleetController(client);
+  late final host = HostController(client.host);
+  late final config = ConfigController(client.config, [fleet, host]);
+
+  RuntimeSettings get settings => RuntimeSettings(config.value!.config!);
+
+  String get text => File('${folder.path}/config.yaml').readAsStringSync();
+  set text(String text) => File('${folder.path}/config.yaml').writeAsStringSync(text);
+
+  /// Makes [edits], and checks that nothing else changed: the file is now what [change] makes of it.
+  Future<void> edit(List<ConfigEdit> edits, String Function(String before) change) async {
+    final before = text;
+    await config.edit(edits);
+    expect(text, change(before));
+    expect((config.failure, config.value!.problem), (null, null));
+  }
+
+  Future<String> refusal(Future<void> Function() change) async {
+    final before = text;
+    try {
+      await change();
+    } on DaemonRefused catch (refusal) {
+      expect(text, before);
+      return refusal.message;
+    }
+    fail('it was accepted:\n$text');
+  }
+
+  Future<void> _end() async {
+    config.dispose();
+    host.dispose();
+    fleet.dispose();
+    _daemon.kill();
+    await _daemon.exitCode;
+    folder.deleteSync(recursive: true);
+  }
+}
+
+String Function(String) _replace(String old, String now) => (before) {
+  expect(before, contains(old));
+  return before.replaceFirst(old, now);
+};
+
+String Function(String) _append(String lines) =>
+    (before) => '$before$lines';
+
+/// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
+final _engineLacks = startsWith('reload failed: the Rust engine only runs jobs in Docker or on the machine itself');
+
+void main() {
+  test('settings of every page', () async {
+    final it = await _World.start(_start);
+    await it.edit(const [
+      SetValues({'autostart': true}),
+    ], _replace('autostart: false # by hand', 'autostart: true # by hand'));
+    await it.edit(const [
+      SetValues({'telemetry.enabled': true}),
+    ], _append('telemetry:\n  enabled: true\n'));
+    await it.config.edit(const [
+      SetValues({'telemetry.prometheus_listen': '127.0.0.1:19464'}),
+    ]);
+    expect('${it.config.value!.config!.telemetry!.prometheusListen!.value}', '127.0.0.1:19464');
+    expect(
+      await it.refusal(
+        () => it.config.edit(const [
+          SetValues({'telemetry.prometheus_listen': 'nowhere'}),
+        ]),
+      ),
+      contains('telemetry.prometheus_listen must be a port or host:port'),
+    );
+    await it.config.edit(const [
+      SetValues({'telemetry.prometheus_listen': null, 'telemetry.enabled': false}),
+    ]);
+    await it.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': 'shared'}),
+    ], _replace('    allow_insecure_http: true\n', '    allow_insecure_http: true\n    isolation: shared\n'));
+    await it.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': null}),
+    ], _replace('    isolation: shared\n', ''));
+    final before = it.text;
+    await it.config.edit(const [
+      SetValues({
+        'runners_per_vm': 2,
+        'labels': ['self-hosted', 'big one'],
+        'docker.platform': 'linux/amd64',
+        'docker.base_image': 'debian:12',
+      }),
+    ]);
+    final settings = it.settings;
+    expect(settings.labels, ['self-hosted', 'big one']);
+    expect((settings.runnersPerVm, settings.docker!.emulated, settings.docker!.baseImage), (2, true, 'debian:12'));
+    await it.config.edit(const [
+      SetValues({'runners_per_vm': null, 'labels': null, 'docker.platform': null, 'docker.base_image': null}),
+    ]);
+    expect(it.text, before, reason: 'what was added is gone, and nothing else');
+  });
+
+  test('capacity, the split and Shortcuts', () async {
+    final it = await _World.start(_start);
+    final capacity = CapacityController(it.config, it.host);
+    addTearDown(capacity.dispose);
+    for (final field in CapacityField.values) {
+      // An image and a container section are not in this file, so the changes to them wait for nothing.
+      capacity.set(field, field.usual + 1, image: field.name.startsWith('namedImage') ? 'xcode' : null);
+    }
+    capacity
+      ..set(CapacityField.maxRunners, 20)
+      ..setSwitch(CapacitySwitch.autoResume, on: true)
+      ..setSwitch(CapacitySwitch.ephemeral, on: false);
+    expect((capacity.pendingCount, capacity.canApply), (15, true));
+    await capacity.apply();
+    expect((capacity.failure, capacity.applied, capacity.pendingCount), (null, true, 0));
+    expect(it.config.reloadProblem, _engineLacks);
+    expect(
+      it.text,
+      allOf(contains('max_slots: 9 # enough'), contains('# the main one'), contains('auto_resume: true')),
+    );
+
+    final split = SplitController(it.config, it.host);
+    addTearDown(split.dispose);
+    const pools = [RuntimeId.docker, RuntimeId.host];
+    await it.config.edit([
+      budgetEdit(Budget(const {'host': 0.25}, defaultRuntime: RuntimeId.docker, pools: pools)),
+    ]);
+    split.type(RuntimeId.host, '40');
+    while (it.config.pending != null) {
+      await it.config.nextChange();
+    }
+    expect(split.failure, isNull);
+    expect(it.settings.budget, {'docker': 0.6, 'host': 0.4});
+
+    final health = HealthController(it.client.diagnostics);
+    addTearDown(health.dispose);
+    final intents = FleetIntents(fleet: it.fleet, host: it.host, config: it.config, health: health);
+    expect(await intents.setAutoResume(on: false), isTrue);
+    expect(await intents.setAutoResume(on: false), isFalse);
+    expect(it.text, contains('auto_resume: false'));
+  });
+
+  test('the choices of the wizard', () async {
+    final it = await _World.start('accounts: [] # none yet\n');
+    if (Platform.isLinux) {
+      // Here a file without Docker does not load. So there are no settings, and the wizard has nothing to show.
+      expect(it.config.value!.problem, contains('runs jobs in Docker'));
+      expect(it.config.value!.config, isNull);
+    }
+    await it.config.edit(const [
+      SetValues({'docker.enabled': true}),
+    ]);
+    expect(it.text, startsWith('accounts: [] # none yet\ndocker:\n  image: "kinhin-ci-linux"\n'));
+    it.text = _start;
+    await it.config.refresh();
+    SetupPlan plan() => SetupPlan(
+      host: it.host.value!,
+      config: it.config.value!.config!,
+      status: const SetupStatus(
+        tools: [SetupTool(runtime: RuntimeId.docker, state: ToolState.installed)],
+        image: 'kinhin',
+        imageState: SetupImageState.missing,
+      ),
+      connected: true,
+      buildingImage: false,
+    );
+    await it.config.edit([plan().switchEdit(LinuxChoice.docker, on: true)]);
+    expect((it.settings.docker!.enabled, it.config.reloadProblem), (true, null));
+    expect(it.text, contains('# the main one'));
+    await it.config.edit([
+      plan().switchEdit(LinuxChoice.tart, on: true),
+      plan().shareEdit(RuntimeId.docker, 100),
+      const SetValues({'autostart': true}),
+    ]);
+    expect(it.config.value!.config!.baseImage, SetupPlan.linuxVmImage);
+    expect(it.settings.budget, {'docker': 1.0});
+    await it.config.edit([plan().switchEdit(LinuxChoice.tart, on: false)]);
+    expect(it.config.value!.config!.baseImage, isNull);
+  });
+
+  test('accounts', () async {
+    final it = await _World.start(_start);
+    List<ConfigEdit> save(ForgeId forge, String name, String scope, String server) =>
+        saveAccountEdits(it.config.value!.config!, forge: forge, name: name, scope: scope, server: server);
+    const work = '  - name: "work"\n    forge: github\n    scope: "acme"\n';
+    await it.edit(save(ForgeId.github, 'work', 'acme', ''), _replace('http: true\n', 'http: true\n$work'));
+    await it.edit(
+      save(ForgeId.gitea, 'gitea', 'acme/api', 'https://git.example.com'),
+      (before) => before
+          .replaceFirst('"acme/web" # one', '"acme/api" # one')
+          .replaceFirst('http://127.0.0.1:9', 'https://git.example.com')
+          .replaceFirst('    allow_insecure_http: true\n', ''),
+    );
+    await it.edit(removeAccountEdits(it.config.value!.config!, 'work'), _replace(work, ''));
+  });
+
+  test('images and routes', () async {
+    final it = await _World.start(_start);
+    await it.edit([
+      addImageEdit('xcode', 'ghcr.io/cirruslabs/macos-tahoe-xcode:latest'),
+    ], _append('images:\n  - name: "xcode"\n    base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest"\n'));
+    expect(it.config.reloadProblem, _engineLacks);
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.images, 'xcode', {
+        'labels': ['xcode'],
+        'warm_pool': 1,
+        'min_idle': 1,
+        'base_image': null,
+      }),
+    ]);
+    final image = it.settings.images.single;
+    expect((image.labels.single, image.warmPool, image.minIdle, image.baseImage), ('xcode', 1, 1, null));
+    await it.config.edit(const [RemoveEntry(ConfigList.images, 'xcode')]);
+    expect((it.text, it.config.reloadProblem), (_start, null));
+
+    await it.edit(
+      [addRouteEdit('acme/web', RuntimeId.docker), addRouteEdit('acme/web@Release Build', RuntimeId.host)],
+      _append('''
+runtimes:
+  routes:
+    - pattern: "acme/web"
+      runtime: docker
+    - pattern: "acme/web@Release Build"
+      runtime: host
+      consent: true
+'''),
+    );
+    await it.config.edit(const [
+      RemoveEntry(ConfigList.routes, 'acme/web@Release Build'),
+      RemoveEntry(ConfigList.routes, 'acme/web'),
+    ]);
+    expect(it.settings.routes, isEmpty);
+  });
+
+  test('the switches of the runtimes, and Apple container with its pools', () async {
+    final it = await _World.start(_start);
+    await it.config.edit(switchEdits(RuntimeId.tart, it.settings, on: false));
+    expect(it.settings.tartEnabled, isFalse);
+    expect(
+      await it.refusal(() => it.config.edit(switchEdits(RuntimeId.docker, it.settings, on: false))),
+      contains('every pool is disabled'),
+    );
+    if (Platform.isMacOS) return;
+    expect(
+      await it.refusal(() => it.config.edit(switchEdits(RuntimeId.appleContainer, it.settings, on: true))),
+      contains('is Mac only'),
+    );
+    // The daemon refuses such a file here, but not a list of edits that ends without the section. So this shows that it
+    // takes each of them, and not what it writes.
+    final before = it.text;
+    final draft = ContainerPoolDraft()
+      ..name = 'big'
+      ..labels = 'big'
+      ..cpus = '4'
+      ..memory = '8'
+      ..max = '2'
+      ..minIdle = '0'
+      ..docker = true
+      ..image = 'own'
+      ..baseImage = 'debian:12'
+      ..flags = '--ulimit\nnofile=1024'
+      ..isDefault = true;
+    final pool = RuntimeSettings(
+      Config.fromJson(const {
+        'container': {
+          'pools': {
+            'big': {
+              'cpus': 4,
+              'docker': true,
+              'labels': ['big'],
+            },
+          },
+        },
+      }),
+    ).container!.pools.single;
+    await it.config.edit([
+      ...switchEdits(RuntimeId.appleContainer, it.settings, on: true),
+      const SetValues({
+        'container.base_image': 'debian:12',
+        'container.min_idle': 1,
+        'container.labels': ['linux'],
+      }),
+      ...draft.editsFor(),
+      ...(ContainerPoolDraft()..name = 'small').editsFor(),
+      defaultPoolEdit('small', on: true),
+      defaultPoolEdit('small', on: false),
+      const UpdateEntry(ConfigList.containerPools, 'small', {'enabled': null}),
+      ...(ContainerPoolDraft.of(pool)
+            ..name = 'huge'
+            ..labels = ''
+            ..cpus = ''
+            ..docker = null)
+          .editsFor(original: pool),
+      const RemoveEntry(ConfigList.containerPools, 'small'),
+      const RemoveEntry(ConfigList.containerPools, 'huge'),
+      const SetValues({'container': null}),
+    ]);
+    expect(it.text, before);
+  });
+
+  test('alerts, whose addresses the app never sees or sends', () async {
+    final it = await _World.start(_start);
+    AlertSettings alerts() => AlertSettings(it.config.value!.config!);
+    final (edits, :account) = alerts().save(
+      WebhookDraft()
+        ..name = 'ops'
+        ..url = _secret
+        ..token = 't'
+        ..minSeverity = ConfigAlertsMinSeverity.critical
+        ..allEvents = false,
+    );
+    expect(account, 'ops');
+    await it.config.edit([...edits, AlertSettings.enable(on: true)]);
+    expect(it.text, contains('url: "$_secret"'));
+    final hook = alerts().webhooks.single;
+    expect((hook.endpoint, hook.account, hook.minSeverity.raw), ('https://hooks.example.com', 'ops', 'critical'));
+    expect('${jsonEncode(it.config.value!.config)}${it.config.value!.text}', isNot(contains('hush')));
+
+    final draft = WebhookDraft(hook)
+      ..name = 'loud'
+      ..format = ConfigAlertsWebhookFormat.slack
+      ..minSeverity = null
+      ..allEvents = true;
+    await it.config.edit(alerts().save(draft).$1);
+    final changed = alerts().webhooks.single;
+    expect((changed.name, changed.format.raw, changed.events, changed.ownMinSeverity), ('loud', 'slack', null, null));
+    expect(it.text, contains('url: "$_secret"'));
+    expect(
+      await it.refusal(() => it.config.edit(alerts().save(WebhookDraft()..name = 'bad').$1)),
+      contains('alerts.webhooks[1].url is required'),
+    );
+    expect(
+      await it.refusal(() => it.config.edit([AlertSettings.remove('loud')])),
+      contains('alerts.enabled needs at least one entry'),
+    );
+    await it.config.edit([AlertSettings.enable(on: false)]);
+    await it.config.edit([AlertSettings.remove('loud')]);
+    expect((alerts().enabled, alerts().webhooks.length), (false, 0));
+  });
+
+  test('the single webhook of an older file', () async {
+    final it = await _World.start("${_start}alerts:\n  webhook:\n    url: '$_secret'\n");
+    final alerts = AlertSettings(it.config.value!.config!);
+    await it.config.edit(alerts.save(WebhookDraft(alerts.webhooks.single)..name = 'first').$1);
+    final now = AlertSettings(it.config.value!.config!);
+    expect((now.webhooks.single.name, it.config.value!.config!.alerts!.webhook), ('first', null));
+    expect(it.text, contains(_secret));
+  });
+
+  test('a text goes back with its masks', () async {
+    final it = await _World.start('$_start$_alerts');
+    final config = it.config;
+    final shown = config.value!;
+    expect((shown.masked, shown.editable, shown.text.contains('hush')), (true, true, false));
+    expect(await config.validate(shown.text), isNull);
+    await config.replace(shown.revision, shown.text.replaceFirst('max_slots: 3', 'max_slots: 5'));
+    expect(it.text, '$_start$_alerts'.replaceFirst('max_slots: 3', 'max_slots: 5'));
+    Future<String> refusal(String old, String now) =>
+        it.refusal(() => config.replace(config.value!.revision, config.value!.text.replaceFirst(old, now)));
+    expect(await refusal('name: ops', 'name: other'), contains('there is no hidden value to put back here'));
+    expect(await refusal('max_slots: 5', 'max_slots: many'), contains('docker.max_slots must be Int'));
+    expect(
+      await it.refusal(
+        () => config.edit(const [
+          UpdateEntry(ConfigList.webhooks, 'ops', {'url': 'https://hooks.example.com/[REDACTED]'}),
+        ]),
+      ),
+      contains('stands for a secret that was cut out'),
+    );
+  });
+
+  test('all or nothing, a change by hand, and a broken file', () async {
+    final it = await _World.start('$_start$_alerts');
+    final config = it.config;
+    expect(
+      await it.refusal(
+        () => config.edit(const [
+          SetValues({'max_runners': 9}),
+          RemoveEntry(ConfigList.images, 'none'),
+        ]),
+      ),
+      "no image named 'none' in config.yaml",
+    );
+
+    it.text = '${it.text}max_runners: 7\n';
+    final mine = config.value!;
+    await expectLater(
+      config.edit(const [
+        SetValues({'max_runners': 9}),
+      ]),
+      throwsA(isA<ConfigChanged>()),
+    );
+    await expectLater(config.replace(mine.revision, '${mine.text}max_runners: 9\n'), throwsA(isA<ConfigChanged>()));
+    expect(config.value!.config!.maxRunners, 7);
+    expect(it.text, endsWith('max_runners: 7\n'));
+
+    it.text = it.text.replaceFirst('max_runners: 7', 'max_runners: many');
+    await config.refresh();
+    final broken = config.value!;
+    expect((broken.problem, broken.editable, broken.config), ('config: max_runners must be Int', true, null));
+    await config.replace(broken.revision, broken.text.replaceFirst('many', '4'));
+    expect(it.text, '$_start${_alerts}max_runners: 4\n');
+
+    // Without YAML nobody can say where a secret belongs. The whole text can still be typed.
+    it.text = '$_start$_alerts  : [\n';
+    await config.refresh();
+    final noYaml = config.value!;
+    expect(noYaml.problem, contains('not valid YAML'));
+    expect(noYaml.editable, isTrue);
+    expect(
+      await it.refusal(() => config.replace(noYaml.revision, noYaml.text.replaceFirst('  : [\n', ''))),
+      contains('cannot be put back into this file'),
+    );
+    await config.replace(noYaml.revision, _start);
+    expect((it.text, config.notInUse), (_start, null));
+  });
+
+  test('a file that the fleet does not take is saved, and the next good one ends that', () async {
+    final it = await _World.start(_start);
+    await it.fleet.refresh();
+    await it.config.edit(const [
+      SetValues({'warm_pool': 1}),
+    ]);
+    expect(it.text, endsWith('warm_pool: 1\n'));
+    expect(it.config.reloadProblem, _engineLacks);
+    await it.config.edit(const [
+      SetValues({'warm_pool': 0, 'poll_interval': 45}),
+    ]);
+    expect(it.config.reloadProblem, isNull);
+    await it.fleet.refresh();
+    expect(it.fleet.value!.pollInterval, 45);
+  });
+
+  test('healing answers', () async {
+    final it = await _World.start(_start);
+    final healing = HealingController(it.client.diagnostics);
+    addTearDown(healing.dispose);
+    await healing.look();
+    expect((healing.value!.enabled, healing.value!.events.length), (true, 0));
+    await expectLater(healing.dismiss('none'), throwsA(isA<DaemonRefused>()));
+    await expectLater(healing.approve('none'), throwsA(isA<DaemonRefused>()));
+  });
+
+  test('a fix that waits is dismissed or approved', () async {
+    // A forge without any work, so that the fleet starts.
+    final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => forge.close(force: true));
+    forge.listen((request) async {
+      await request.drain<void>();
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          if (request.uri.path.endsWith('/version')) 'version': '1.24.0',
+          'token': 't',
+          'runners': <Object>[],
+          'jobs': <Object>[],
+          'workflow_runs': <Object>[],
+          'total_count': 0,
+        }),
+      );
+      await request.response.close();
+    });
+    final config = _start.replaceFirst('http://127.0.0.1:9', 'http://127.0.0.1:${forge.port}');
+    final it = await _World.start(
+      // The agent for jobs on the machine itself is missing, and nothing is repaired without asking.
+      '''
+${config}healing:
+  auto: none
+runtimes:
+  routes:
+    - {pattern: "acme/*", runtime: host, consent: true}
+''',
+      // So that the approved download fails at once.
+      environment: {
+        for (final name in const ['HTTPS_PROXY', 'https_proxy']) name: 'http://127.0.0.1:9',
+      },
+    );
+    await it.client.start();
+    final healing = HealingController(it.client.diagnostics);
+    addTearDown(healing.dispose);
+    HealingEvent? event;
+    Future<void> waitFor(HealingEventOutcome outcome) async {
+      for (var tries = 0; event?.outcome != outcome && tries < 100; tries++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await healing.refresh();
+        event = healing.value?.events.firstOrNull;
+      }
+      expect((healing.failure, event?.outcome), (null, outcome));
+    }
+
+    await waitFor(HealingEventOutcome.pending);
+    expect(event!.signal.kind.raw, 'setup_check');
+    await healing.approve(event!.id);
+    await waitFor(HealingEventOutcome.failed);
+    await expectLater(healing.dismiss(event!.id), throwsA(isA<DaemonRefused>()));
+  });
+}

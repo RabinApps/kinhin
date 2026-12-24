@@ -1,0 +1,87 @@
+{
+  "waiting": {
+    "payload": {
+      "automatic": false,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 819804114.3815877,
+          "detail": "install host needs approval: Host runner agent: the runner agent isn't installed (host routes run directly on this machine)",
+          "id": "h-a09d019b",
+          "outcome": "pending",
+          "remediation": {
+            "kind": "repair_runtime",
+            "subject": "host"
+          },
+          "signal": {
+            "detail": "Host runner agent: the runner agent isn't installed (host routes run directly on this machine)",
+            "kind": "setup_check",
+            "setupAction": "install_host_agent",
+            "subject": "host-agent"
+          },
+          "source": "playbook",
+          "updatedAt": 819804114.3815877
+        }
+      ]
+    }
+  },
+  "approved": {},
+  "running": {
+    "payload": {
+      "automatic": false,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 819804114.3815877,
+          "detail": "approved: install host",
+          "id": "h-a09d019b",
+          "outcome": "running",
+          "remediation": {
+            "kind": "repair_runtime",
+            "subject": "host"
+          },
+          "signal": {
+            "detail": "Host runner agent: the runner agent isn't installed (host routes run directly on this machine)",
+            "kind": "setup_check",
+            "setupAction": "install_host_agent",
+            "subject": "host-agent"
+          },
+          "source": "playbook",
+          "updatedAt": 819804122.8761694
+        }
+      ]
+    }
+  },
+  "done": {
+    "payload": {
+      "automatic": false,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 819804114.3815877,
+          "detail": "https://gitea.com/gitea/runner/releases/download/v3.5.0/checksums.txt: error sending request: client error (Connect): tunnel error: failed to create underlying connection: tcp connect error: Connection refused (os error 111)",
+          "id": "h-a09d019b",
+          "outcome": "failed",
+          "remediation": {
+            "kind": "repair_runtime",
+            "subject": "host"
+          },
+          "signal": {
+            "detail": "Host runner agent: the runner agent isn't installed (host routes run directly on this machine)",
+            "kind": "setup_check",
+            "setupAction": "install_host_agent",
+            "subject": "host-agent"
+          },
+          "source": "playbook",
+          "updatedAt": 819804122.8901038
+        }
+      ]
+    }
+  },
+  "closed": {
+    "error": "healing event h-a09d019b is failed, not waiting on you"
+  },
+  "unknown": {
+    "error": "'none' is not a healing event — see `kinhin heal` for the open ones"
+  }
+}
