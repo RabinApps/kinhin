@@ -6,7 +6,7 @@
 #
 # Prints key=value lines (append them to $GITHUB_OUTPUT):
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design,
-#                        npm, packaging, the Rust workspace, workflows other than ci.yml)
+#                        npm, packaging, the Rust workspace, the Flutter app, workflows other than ci.yml)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   linux=true|false     false when swift=false, or when the only Swift changes are the app's (it is not built on Linux)
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
@@ -14,6 +14,8 @@
 #   npm=true|false       true when npm/ or packaging/ changed, or anything unrecognized
 #   rust=true|false      true when the Rust workspace, its config or its scripts changed, or anything unrecognized. Read by
 #                        scripts/check.sh --changed; in CI, .github/workflows/rust.yml has its own path filter
+#   flutter=true|false   the same for the Flutter app: app/, its schema package or its scripts changed. In CI,
+#                        .github/workflows/app.yml has its own path filter
 #   scripts=true|false   true when scripts/ci-changes*.sh or a workflow may have changed (anything unrecognized), which
 #                        drives the script tests
 #
@@ -43,6 +45,7 @@ website=false
 video=false
 npm=false
 rust=false
+flutter=false
 scripts=false
 
 while IFS= read -r path; do
@@ -90,6 +93,12 @@ while IFS= read -r path; do
         crates/* | Cargo.toml | Cargo.lock | rust-toolchain.toml | rustfmt.toml | clippy.toml | deny.toml | \
             scripts/rust-check.sh | scripts/rust/* | .github/workflows/rust.yml)
             rust=true
+            # The app is built on the Dart package that is generated here.
+            if [[ $path == crates/kinhin-schema/dart/* ]]; then flutter=true; fi
+            ;;
+        # The Flutter app, which no Swift target reads. .github/workflows/app.yml tests it; keep its paths in step.
+        app/* | scripts/app-check.sh | .github/workflows/app.yml)
+            flutter=true
             ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
         # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
@@ -130,6 +139,7 @@ while IFS= read -r path; do
             video=true
             npm=true
             rust=true
+            flutter=true
             scripts=true
             ;;
     esac
@@ -158,4 +168,5 @@ echo "website=$website"
 echo "video=$video"
 echo "npm=$npm"
 echo "rust=$rust"
+echo "flutter=$flutter"
 echo "scripts=$scripts"

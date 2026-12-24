@@ -1,0 +1,81 @@
+#!/bin/bash
+# The gate for the Flutter app: everything .github/workflows/app.yml runs, failing fast.
+#
+#   scripts/app-check.sh            every check below
+#   scripts/app-check.sh --fast     skip the tests and the coverage gate (iterate; finish with a full run)
+#   scripts/app-check.sh --build    also build the app for this system, which compiles its native window code
+#
+# Checks: the Flutter version (app/pubspec.yaml), the lock file, dart format, that the generated translations are up to
+# date, dart analyze with every finding as an error, the tests of the generated schema package, the app's tests, and 100%
+# coverage of the lines in app/lib (app/tool/coverage.dart; exclusions in app/coverage-exclusions.json).
+#
+# scripts/check.sh runs this when flutter is installed, and `scripts/check.sh --flutter` runs nothing else.
+# Runs under bash 3.2 (macOS) and Git Bash (Windows).
+set -euo pipefail
+
+cd "$(dirname "$0")/../app"
+
+fast=0
+build=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --fast) fast=1; shift ;;
+        --build) build=1; shift ;;
+        *) echo "usage: $0 [--fast] [--build]" >&2; exit 2 ;;
+    esac
+done
+
+stage() {
+    echo ""
+    echo "==> app: $1"
+}
+
+if ! command -v flutter >/dev/null 2>&1; then
+    echo "app check: flutter is not installed. See https://docs.flutter.dev/install" >&2
+    exit 1
+fi
+
+stage "packages (app/pubspec.lock)"
+# Also fails when this is another Flutter than the one pubspec.yaml names.
+flutter pub get --enforce-lockfile
+
+stage "format"
+sources=()
+while IFS= read -r file; do sources+=("$file"); done < <(find lib test tool -name '*.dart' ! -name '*.g.dart')
+dart format --output=none --set-exit-if-changed "${sources[@]}"
+
+stage "translations (lib/i18n)"
+before="$(cat lib/i18n/*.g.dart | cksum)"
+dart run slang
+if [[ "$(cat lib/i18n/*.g.dart | cksum)" != "$before" ]]; then
+    echo "app check: the generated translations were out of date. They are written now: commit them" >&2
+    exit 1
+fi
+
+stage "analyze"
+dart analyze --fatal-infos
+
+if [[ $fast -eq 1 ]]; then
+    stage "tests and coverage (skipped: --fast)"
+else
+    stage "schema package (crates/kinhin-schema/dart)"
+    (cd ../crates/kinhin-schema/dart && dart pub get && dart analyze --fatal-infos && dart test)
+
+    stage "tests and coverage"
+    dart run tool/coverage.dart prepare
+    flutter test --coverage
+    dart run tool/coverage.dart check
+fi
+
+if [[ $build -eq 1 ]]; then
+    case "$(uname -s)" in
+        Darwin) system=macos ;;
+        Linux) system=linux ;;
+        *) system=windows ;;
+    esac
+    stage "build ($system)"
+    flutter build "$system" --debug
+fi
+
+echo ""
+echo "app check: all gates passed"

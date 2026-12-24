@@ -19,7 +19,8 @@
 #                  bash scripts/ci-changes-test.sh
 #                  bash scripts/e2e-select-test.sh
 #                  bash scripts/ci-delete-artifacts-test.sh
-# and with .github/workflows/rust.yml: scripts/rust-check.sh, the Rust workspace.
+# and with .github/workflows/rust.yml: scripts/rust-check.sh, the Rust workspace,
+# and with .github/workflows/app.yml: scripts/app-check.sh, the Flutter app.
 # The String Catalog checks (scripts/l10n-lint.sh) are L10nCatalogTests, so CI's `swift test` already runs
 # them; here they get their own stage so a --fast run covers them too.
 # The release-only build (KinhinTestSupport is testable-only) stays CI-only:
@@ -32,6 +33,7 @@
 #                               (plus uncommitted changes) so doc/website/skills/video/design-only changes skip the
 #                               Swift gates and CLI/app-only changes narrow the test filter. Combine with --fast/--serial.
 #   scripts/check.sh --rust     run scripts/rust-check.sh and nothing else (needs no Swift). Combine with --fast.
+#   scripts/check.sh --flutter  run scripts/app-check.sh and nothing else (needs no Swift). Combine with --fast.
 #   scripts/check.sh --stdin    read changed paths (one per line) from stdin and gate on those (for testing/CI).
 #   scripts/check.sh --base R   base ref for --changed (default: merge-base with origin/develop, then origin/main).
 #
@@ -67,6 +69,7 @@ trap cleanup EXIT
 run_test=1
 parallel=1
 rust_only=0
+flutter_only=0
 changed=0
 use_stdin=0
 base_ref=""
@@ -75,13 +78,14 @@ while [[ $# -gt 0 ]]; do
         --fast) run_test=0; shift ;;
         --serial) parallel=0; shift ;;
         --rust) rust_only=1; shift ;;
+        --flutter) flutter_only=1; shift ;;
         --changed) changed=1; shift ;;
         --stdin) use_stdin=1; shift ;;
         --base)
-            [[ $# -ge 2 ]] || { echo "usage: $0 [--rust] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2; exit 2; }
+            [[ $# -ge 2 ]] || { echo "usage: $0 [--rust] [--flutter] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2; exit 2; }
             base_ref="$2"; shift 2 ;;
         *)
-            echo "usage: $0 [--rust] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2
+            echo "usage: $0 [--rust] [--flutter] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2
             exit 2
             ;;
     esac
@@ -96,8 +100,13 @@ run_rust_gate() {
     if [[ $run_test -eq 1 ]]; then bash scripts/rust-check.sh; else bash scripts/rust-check.sh --fast; fi
 }
 
-if [[ $rust_only -eq 1 ]]; then
-    run_rust_gate
+run_flutter_gate() {
+    if [[ $run_test -eq 1 ]]; then bash scripts/app-check.sh; else bash scripts/app-check.sh --fast; fi
+}
+
+if [[ $rust_only -eq 1 || $flutter_only -eq 1 ]]; then
+    if [[ $rust_only -eq 1 ]]; then run_rust_gate; fi
+    if [[ $flutter_only -eq 1 ]]; then run_flutter_gate; fi
     exit 0
 fi
 
@@ -115,6 +124,7 @@ swift=1
 filter=""
 website=1
 rust=1
+flutter=1
 if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
     files_tmp="$(mktemp)"
     run_all=0
@@ -156,15 +166,18 @@ if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
         filter=""
         website=1
         rust=1
+        flutter=1
     else
         ci_out="$(bash scripts/ci-changes.sh --stdin < "$files_tmp")"
         swift="$(printf '%s\n' "$ci_out" | sed -n 's/^swift=//p')"
         filter="$(printf '%s\n' "$ci_out" | sed -n 's/^filter=//p')"
         website="$(printf '%s\n' "$ci_out" | sed -n 's/^website=//p')"
         rust="$(printf '%s\n' "$ci_out" | sed -n 's/^rust=//p')"
+        flutter="$(printf '%s\n' "$ci_out" | sed -n 's/^flutter=//p')"
         if [[ $swift == "true" ]]; then swift=1; else swift=0; fi
         if [[ $website == "true" ]]; then website=1; else website=0; fi
         if [[ $rust == "true" ]]; then rust=1; else rust=0; fi
+        if [[ $flutter == "true" ]]; then flutter=1; else flutter=0; fi
     fi
     echo "path-aware: swift=$swift filter=${filter:-<all>}"
 fi
@@ -273,6 +286,15 @@ elif command -v cargo >/dev/null 2>&1; then
     run_rust_gate
 else
     stage "Rust gate (SKIPPED: cargo is not installed. CI runs it)"
+fi
+
+if [[ $flutter -eq 0 ]]; then
+    stage "Flutter gate (skipped: no app changes per ci-changes.sh)"
+elif command -v flutter >/dev/null 2>&1; then
+    stage "Flutter gate (scripts/app-check.sh)"
+    run_flutter_gate
+else
+    stage "Flutter gate (SKIPPED: flutter is not installed. CI runs it)"
 fi
 
 echo ""
