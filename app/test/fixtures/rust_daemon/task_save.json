@@ -1,0 +1,200 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "telemetry_status",
+        "config_edit",
+        "config_get",
+        "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
+        "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
+        "forge_probe",
+        "host_info",
+        "isolation_status",
+        "runtimes_status",
+        "setup_status",
+        "task_cancel",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_preview",
+        "task_run",
+        "task_save",
+        "task_set_enabled"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "task_list": {
+    "payload": {
+      "failed": 0,
+      "localTimeZone": "Etc/UTC",
+      "missed": 0,
+      "succeeded": 0,
+      "tasks": [
+        {
+          "enabled": true,
+          "nextRun": "2026-12-25T01:00:00Z",
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {
+              "PLACE": "https://me:[REDACTED]@example.com/y",
+              "PLAIN": "a"
+            },
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": true,
+            "missed": "skip",
+            "name": "get",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "curl https://me:[REDACTED]@example.com/x",
+            "schedule": {
+              "cron": "0 2 * * *",
+              "timeZone": "Europe/Berlin"
+            },
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        }
+      ],
+      "timeZones": [
+        "Europe/Berlin",
+        "UTC"
+      ]
+    }
+  },
+  "task_detail": {
+    "payload": {
+      "runs": [],
+      "storedSecrets": [],
+      "summary": {
+        "enabled": true,
+        "nextRun": "2026-12-25T01:00:00Z",
+        "place": "unisolated",
+        "running": 0,
+        "task": {
+          "allowRead": [],
+          "artifacts": [],
+          "concurrency": "forbid",
+          "env": {
+            "PLACE": "https://me:[REDACTED]@example.com/y",
+            "PLAIN": "a"
+          },
+          "inspectTLS": false,
+          "isolation": "none",
+          "masked": true,
+          "missed": "skip",
+          "name": "get",
+          "network": [],
+          "notify": true,
+          "profile": "generic",
+          "retries": 0,
+          "run": "curl https://me:[REDACTED]@example.com/x",
+          "schedule": {
+            "cron": "0 2 * * *",
+            "timeZone": "Europe/Berlin"
+          },
+          "secrets": {},
+          "timeoutSeconds": 3600
+        }
+      }
+    }
+  },
+  "task_preview": {
+    "payload": {
+      "nextRuns": [
+        "2026-12-25T01:00:00Z",
+        "2026-12-26T01:00:00Z",
+        "2026-12-27T01:00:00Z"
+      ],
+      "storedSecrets": []
+    }
+  },
+  "task_save": {},
+  "preview_stored": {
+    "payload": {
+      "nextRuns": [
+        "2026-12-25T01:00:00Z",
+        "2026-12-26T01:00:00Z",
+        "2026-12-27T01:00:00Z"
+      ],
+      "storedSecrets": [
+        "report-TOKEN"
+      ]
+    }
+  },
+  "preview_elsewhere": {
+    "payload": {
+      "nextRuns": [
+        "2026-12-25T01:00:00Z",
+        "2026-12-26T01:00:00Z",
+        "2026-12-27T01:00:00Z"
+      ],
+      "placeProblem": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed",
+      "storedSecrets": []
+    }
+  },
+  "preview_taken": {
+    "payload": {
+      "nextRuns": [],
+      "problem": "a task named 'report' already exists",
+      "storedSecrets": [
+        "report-TOKEN"
+      ]
+    }
+  },
+  "save_taken": {
+    "error": "a task named 'report' already exists"
+  },
+  "save_name": {
+    "error": "config: task.name must be letters, digits, '.', '_' or '-' (at most 64 characters, not starting with '.'), got 'a b'"
+  },
+  "save_cron": {
+    "error": "config: task.schedule.cron: '0 2' needs 5 fields (minute hour day-of-month month day-of-week)"
+  },
+  "save_mask": {
+    "error": "[REDACTED] stands for a secret that was cut out, so it cannot be a new value. Type the value itself"
+  },
+  "save_gone": {
+    "error": "no task named 'gone' in config.yaml"
+  }
+}

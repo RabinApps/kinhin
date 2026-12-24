@@ -16,3 +16,13 @@ tasks:
   - {name: boxed, run: "cat /etc/debian_version; ls /.dockerenv", runtime: docker, image: "debian:12-slim", isolation: shared}
   - {name: walled, run: "echo never", isolation: strict, runtime: tart}
 ''';
+
+/// A task with invented credentials, which the daemon hides from the app.
+const maskedTask = r'''
+tasks:
+  - name: get
+    run: curl https://me:hunter2secret@example.com/x
+    isolation: none
+    schedule: {cron: "0 2 * * *", timezone: Europe/Berlin}
+    env: {PLACE: "https://me:hunter3secret@example.com/y", PLAIN: a}
+''';

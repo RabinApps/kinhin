@@ -5,12 +5,14 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --healing
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tokens
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tasks
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-save
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
 // so give it one in a folder of its own. With `--healing` it approves the first fix that waits, so the fleet has to have
 // one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. With `--tokens` it stores and
 // removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. With `--tasks` it runs
-// the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. The name, the chip
+// the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. With `--task-save` it
+// adds and changes tasks, so give it a daemon with `maskedTask` of the same file and without KINHIN_TOKEN_STORE. The name, the chip
 // and the folders of the machine are replaced, and so is the time. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
@@ -44,6 +46,8 @@ Future<void> main(List<String> arguments) async {
       ? await _tokens(socket)
       : flags.contains('--tasks')
       ? await _tasks(socket)
+      : flags.contains('--task-save')
+      ? await _taskSave(socket)
       : {for (final method in _methods) method.raw: await _ask(socket, method), ...await _pipeline(socket)};
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
@@ -172,6 +176,58 @@ Future<Map<String, Object?>> _tasks(String socket) async {
     RpcMethod.taskList.raw: await list(),
     RpcMethod.taskDetail.raw: await ask(RpcMethod.taskDetail, {'name': 'fails'}),
     RpcMethod.taskLog.raw: await ask(RpcMethod.taskLog, {'id': failed.id}),
+  };
+}
+
+/// The answers about saving a task, and why it does not.
+Future<Map<String, Object?>> _taskSave(String socket) async {
+  final list = await _ask(socket, RpcMethod.taskList);
+  (list['payload']! as Map<String, Object?>)['timeZones'] = ['Europe/Berlin', 'UTC'];
+  final masked = TaskListReply.fromJson(list['payload']).tasks.single.task;
+  ConfiguredTask task(Map<String, Object?> change) =>
+      ConfiguredTask.fromJson({...jsonDecode(jsonEncode(masked)) as Map<String, Object?>, 'masked': false, ...change});
+  Future<Map<String, Object?>> preview(ConfiguredTask task, {String? replaces}) => _ask(
+    socket,
+    RpcMethod.taskPreview,
+    payload: TaskPreviewRequest(task: task, replaces: replaces),
+  );
+  Future<Map<String, Object?>> save(ConfiguredTask task, {String? replaces, List<TaskSecretValue>? secretValues}) =>
+      _ask(
+        socket,
+        RpcMethod.taskSave,
+        payload: TaskSaveRequest(task: task, replaces: replaces, secretValues: secretValues),
+      );
+  const plain = {'run': 'make', 'env': <String, String>{}};
+  final report = task({
+    ...plain,
+    'name': 'report',
+    'secrets': {
+      'TOKEN': {'item': 'report-TOKEN', 'env': false},
+    },
+  });
+  return {
+    RpcMethod.ping.raw: await _ask(socket, RpcMethod.ping),
+    RpcMethod.taskList.raw: list,
+    RpcMethod.taskDetail.raw: await _ask(socket, RpcMethod.taskDetail, payload: {'name': masked.name}),
+    RpcMethod.taskPreview.raw: await preview(masked, replaces: masked.name),
+    RpcMethod.taskSave.raw: await save(
+      report,
+      secretValues: const [TaskSecretValue(item: 'report-TOKEN', secret: 'invented')],
+    ),
+    'preview_stored': await preview(report, replaces: 'report'),
+    'preview_elsewhere': await preview(task({...plain, 'name': 'vm', 'isolation': 'strict', 'runtime': 'tart'})),
+    'preview_taken': await preview(report),
+    'save_taken': await save(report),
+    'save_name': await save(task({...plain, 'name': 'a b'})),
+    'save_cron': await save(
+      task({
+        ...plain,
+        'name': 'new',
+        'schedule': {'cron': '0 2'},
+      }),
+    ),
+    'save_mask': await save(task({'name': 'copy'})),
+    'save_gone': await save(report, replaces: 'gone'),
   };
 }
 
