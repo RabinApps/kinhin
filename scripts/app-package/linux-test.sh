@@ -108,7 +108,7 @@ ok "nothing was started, and the user's files are as they were"
 [[ "$(readlink -f /usr/bin/kinhin)" == $APP/kinhin ]] || fail "/usr/bin/kinhin leads to $(readlink -f /usr/bin/kinhin)"
 as_user kinhin --version >$LOG || fail "kinhin --version"
 ok "$(cat $LOG)"
-for program in $APP/kinhin $APP/kinhin_app $APP/lib/*.so; do
+for program in "$APP"/kinhin "$APP"/kinhin_app "$APP"/lib/*.so; do
     case "$program" in
         # The engine provides what the plugins call, and each program loads it first.
         *_plugin.so) ldd "$program" ;;
@@ -133,7 +133,10 @@ for _ in $(seq 30); do
     sleep 1
 done
 daemon="$(pgrep -u tester -x kinhin | tail -1 || true)"
-answers && [[ -n "$daemon" ]] || { cp /tmp/daemon.log $LOG; fail "the daemon did not start"; }
+if ! answers || [[ -z "$daemon" ]]; then
+    cp /tmp/daemon.log $LOG
+    fail "the daemon did not start"
+fi
 ok "the daemon runs"
 
 if has Xvfb; then
@@ -163,7 +166,7 @@ grep -q com.RabinApps.kinhin_app $LOG || fail "the window does not have the name
 # An upgrade that fails leaves the old version.
 head -c 3000000 "$(file /new)" >"/tmp/broken.$kind"
 if quietly upgrade "/tmp/broken.$kind"; then fail "a broken upgrade was installed"; fi
-[[ "$(installed)" == "$old_version" ]] && verify || fail "a broken upgrade changed the installed version"
+{ [[ "$(installed)" == "$old_version" ]] && verify; } || fail "a broken upgrade changed the installed version"
 as_user kinhin --version >/dev/null || fail "the CLI after a broken upgrade"
 ok "a broken upgrade leaves $old_version"
 

@@ -47,8 +47,9 @@ stamp_cargo() {
 
 # In a subshell, so that the two files are put back however it ends.
 build_cli() (
+    # shellcheck disable=SC2153 # the caller sets it
     step "CLI $VERSION (cargo build --release)"
-    cd "$ROOT"
+    cd "$ROOT" || exit 1
     # The stamp below has cargo write the lock file, so whether it was up to date is checked here.
     cargo metadata --locked --format-version 1 >/dev/null
     kept="$(mktemp -d)"
@@ -63,7 +64,7 @@ build_cli() (
 # build_app <linux|macos|windows> <build number>
 build_app() (
     step "app $VERSION (flutter build $1 --release)"
-    cd "$ROOT/app"
+    cd "$ROOT/app" || exit 1
     flutter pub get --enforce-lockfile
     # The name must be numeric on macOS and Windows; the app shows KINHIN_VERSION.
     flutter build "$1" --release --build-name "${VERSION%%-*}" --build-number "$2" \

@@ -6,17 +6,22 @@
 APP_ID=com.RabinApps.kinhin_app
 # AppStream wants the domain in lower case.
 METAINFO=com.rabinapps.kinhin_app.metainfo.xml
+# shellcheck disable=SC2153 # the caller sets it
 FILES="$ROOT/packaging/app/linux"
 
 # fill <template> <file> [name value]…: replaces @NAME@ by its value.
 fill() {
-    local text name value target="$2"
+    local text name value before target="$2"
     text="$(cat "$1")"
     shift 2
     while [[ $# -gt 0 ]]; do
-        name="$1" value="$2"
-        # Quoted, so that no character in the value means anything.
-        text="${text//"@$name@"/"$value"}"
+        name="@$1@" value="$2" before=""
+        # Not ${text//…}, in which some versions of bash give characters of the value a meaning.
+        while [[ "$text" == *"$name"* ]]; do
+            before+="${text%%"$name"*}$value"
+            text="${text#*"$name"}"
+        done
+        text="$before$text"
         shift 2
     done
     ! grep -qE '@[A-Z_]+@' <<<"$text" || die "$target still has a name to fill in"
