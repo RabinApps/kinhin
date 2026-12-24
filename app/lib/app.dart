@@ -141,9 +141,7 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: LanguageFollower(
-            child: _WindowWatcher(child: _withServices(services, const LoginItemHost(child: AppShell()))),
-          ),
+          home: LanguageFollower(child: _withServices(services, const LoginItemHost(child: AppShell()))),
         ),
       ),
     ),
@@ -172,40 +170,4 @@ ShellModel _shellOf(AppPreferences preferences) {
       ..sidebarFolded = shell.sidebarFolded,
   );
   return shell;
-}
-
-/// Tells the fleet's poll whether the window is on screen.
-class _WindowWatcher extends StatefulWidget {
-  const _WindowWatcher({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_WindowWatcher> createState() => _WindowWatcherState();
-}
-
-class _WindowWatcherState extends State<_WindowWatcher> {
-  late final AppLifecycleListener _listener;
-
-  @override
-  void initState() {
-    super.initState();
-    final fleet = context.read<FleetController>();
-    _listener = AppLifecycleListener(
-      onStateChange: (state) => fleet.watched = switch (state) {
-        // Inactive is a window behind another one, which may still be in view.
-        AppLifecycleState.resumed || AppLifecycleState.inactive => true,
-        _ => false,
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _listener.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

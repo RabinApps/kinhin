@@ -121,12 +121,14 @@ the Dock icon in each mode, and a click on it while the window is hidden.
 lock or the socket does not work, the app starts all the same. Checked by hand on Linux (2026-12-24): a second start brings a hidden window back, and after a crash the app starts again.
 
 **Menus of macOS.** `appMenus` lists them, and `macos/Runner/AppMenu.swift` builds them from what it gets over the channel `kinhin/menu`. Flutter's `PlatformMenuBar` is not used: it has no
-rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
+rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. It always has both "Settings…" and "Setup…"; the tray has "Setup…" only until setup is
+done, as in the Swift app. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
 
 **Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
 controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate, like `native_window.dart`.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
-(2026-12-24, with a test panel), not yet on macOS and Windows.
+(2026-12-24, with a test panel), not yet on macOS and Windows. While the menu is open it can change what its rows say, but not which rows there are: a menu with other rows waits until it closes.
+The status lines are those of `FleetStatusFormatter.summary` in the Swift app; `ui/tray/tray_text.dart` has them.
 
 **Notifications.** `state/fleet_alerts.dart` finds what is new in each answer of the fleet, `ui/system/alerts_host.dart` finds the words and where a click goes, and
 `desktop/native_notifier.dart` shows them. They follow the Swift app's `FleetAlerts`. Nothing is told until setup is finished.

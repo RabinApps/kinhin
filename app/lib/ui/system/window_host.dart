@@ -8,6 +8,7 @@ import '../../desktop/app_window.dart';
 import '../../desktop/system_services.dart';
 import '../../i18n/translations.g.dart';
 import '../../state/app_preferences.dart';
+import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import 'tray_access.dart';
 import 'window_memory.dart';
@@ -33,10 +34,12 @@ class WindowHost extends StatefulWidget {
 class _WindowHostState extends State<WindowHost> {
   late final AppPreferences _preferences = context.read<AppPreferences>();
   late final HostController _host;
+  late final FleetController _fleet = context.read<FleetController>();
   late final WindowMemory _memory = WindowMemory(widget.window, _preferences);
   late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<AppLocale> _locales;
   bool _isOpen = false;
+  bool _isInView = true;
   bool _isPutBack = false;
   bool? _isInDock;
 
@@ -48,6 +51,11 @@ class _WindowHostState extends State<WindowHost> {
     _preferences.addListener(_updateDock);
     // The system can end the app, too: at logout, or from the Dock.
     _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        // Inactive is a window behind another one, which may still be in view.
+        _isInView = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+        _tellFleet();
+      },
       onExitRequested: () async {
         _memory.store();
         return AppExitResponse.exit;
@@ -64,6 +72,7 @@ class _WindowHostState extends State<WindowHost> {
     if (opensAtLaunch(_preferences.launchMode, canComeBack: canComeBack)) {
       await widget.window.openWhenDrawn();
     } else {
+      _tellFleet();
       _updateDock();
       _host.addListener(_openForSetup);
       _openForSetup();
@@ -88,6 +97,7 @@ class _WindowHostState extends State<WindowHost> {
     if (_isOpen) return;
     _putBack();
     _isOpen = true;
+    _tellFleet();
     _host.removeListener(_openForSetup);
     _updateDock();
     _memory.opened();
@@ -98,11 +108,15 @@ class _WindowHostState extends State<WindowHost> {
       _memory.store();
       widget.window.hide();
       _isOpen = false;
+      _tellFleet();
       _updateDock();
     } else {
       widget.window.quit();
     }
   }
+
+  /// Its poll is slow while nobody sees the window.
+  void _tellFleet() => _fleet.windowShown = _isOpen && _isInView;
 
   void _updateDock() {
     final isIn = isInDock(_preferences.launchMode, isOpen: _isOpen);

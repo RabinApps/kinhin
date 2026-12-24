@@ -33,7 +33,7 @@ Over a section:
 - **Sheets:** pipeline (jobs, steps, output), workflow test, make a video, support, new task, run a command, add route, container pool, edit config,
   webhook, install tool, choose a Linux runtime, Homebrew missing.
 - **Dialogs:** every confirmation, the reset scope and the typed `reset`.
-- **Outside the window:** the tray menu (five states) and notifications.
+- **Outside the window:** the tray menu (seven states) and notifications.
 
 A card for something this OS cannot do is left out, not disabled: Tart, Apple container and the sandbox users are macOS only, and Windows shows Docker and
 Host. The daemon says what the host supports ([section 6](#6-talking-to-the-rust-core)); the app has no list of its own.

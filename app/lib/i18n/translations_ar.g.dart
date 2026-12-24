@@ -3860,6 +3860,8 @@ class _Translations$tray$label$ar extends Translations$tray$label$en {
     two: 'kinhin، مشغّلان، متوقف مؤقتًا',
     zero: 'kinhin، ${n} مشغّل، متوقف مؤقتًا',
   );
+  @override
+  String get updatingQueue => 'kinhin، يحدّث الطابور';
 }
 
 // Path: accounts.status.stored

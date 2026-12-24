@@ -12,7 +12,8 @@
       "many": "kinhin, {n} runners, en pause",
       "one": "kinhin, {n} runner, en pause",
       "other": "kinhin, {n} runners, en pause"
-    }
+    },
+    "updatingQueue": "kinhin, mise à jour de la file"
   },
   "instances": "VM",
   "noInstances": "  (aucune VM)",

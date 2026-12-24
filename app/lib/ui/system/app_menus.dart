@@ -9,18 +9,15 @@ typedef AppMenuActions = ({
   void Function() quit,
 });
 
-/// The menus of macOS, the same as `installMainMenu` in the Swift app. While setup is unfinished, "Setup…" takes the
-/// place of "Settings…", as in the tray.
-List<AppMenuSection> appMenus(Translations t, {required bool needsSetup, required AppMenuActions actions}) {
+/// The menus of macOS, the same as `installMainMenu` in the Swift app.
+List<AppMenuSection> appMenus(Translations t, AppMenuActions actions) {
   final menu = t.menu;
   return [
     AppMenuSection('kinhin', [
       AppMenuRow.system(menu.app.about, SystemCommand.about),
       const AppMenuLine(),
-      if (needsSetup)
-        AppMenuRow(t.tray.setup, onChosen: actions.openSetup)
-      else
-        AppMenuRow(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),
+      AppMenuRow(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),
+      AppMenuRow(t.tray.setup, onChosen: actions.openSetup),
       const AppMenuLine(),
       AppMenuRow.system(menu.app.hide, SystemCommand.hide, shortcut: 'h'),
       AppMenuRow.system(menu.app.hideOthers, SystemCommand.hideOthers, shortcut: 'h', withOption: true),

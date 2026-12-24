@@ -3,10 +3,12 @@ import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
 import '../../models/fleet_overview.dart';
 import '../../schema/tasks.dart';
+import '../../state/config_controller.dart';
 import '../../state/fleet_controller.dart';
 import '../pages/fleet/fleet_text.dart';
 import '../pages/tasks/task_text.dart';
 import '../system/update_controller.dart';
+import 'tray_text.dart';
 
 /// What the rows of the menu do.
 abstract interface class TrayActions {
@@ -16,10 +18,13 @@ abstract interface class TrayActions {
   /// Opens Settings.
   void openSettings();
 
+  /// Opens the setup wizard.
+  void openSetup();
+
   /// Opens Tasks.
   void openTasks();
 
-  /// Opens the logs.
+  /// Opens the logs, or their folder while the wizard is the whole window.
   void openLogs();
 
   /// Opens the updater, which installs the release that waits.
@@ -28,7 +33,7 @@ abstract interface class TrayActions {
   /// Opens the ways to support kinhin.
   void openSupport();
 
-  /// Starts the fleet.
+  /// Starts the fleet, or leads to what is missing for it.
   void start();
 
   /// Stops the fleet.
@@ -50,10 +55,14 @@ abstract interface class TrayActions {
   void quit();
 }
 
+const _queueActions = {FleetAction.requeue, FleetAction.skip, FleetAction.pinJob, FleetAction.unpinJob};
+
 /// The menu for what the app knows now.
 TrayMenu trayMenu(
   Translations t, {
   required FleetController fleet,
+  required ConfigController config,
+  required String? daemonVersion,
   required TaskList? tasks,
   required bool needsSetup,
   required AppVersion version,
@@ -62,14 +71,12 @@ TrayMenu trayMenu(
   required DateTime now,
 }) {
   final state = fleet.state;
-  final status = fleet.value;
-  final serving = state == FleetState.running || state == FleetState.paused;
-  final overview = serving ? FleetOverview(status!, now: now) : null;
+  // What the daemon said last is old while it does not answer.
+  final status = fleet.failure == null ? fleet.value : null;
+  final overview = status == null ? null : FleetOverview(status, now: now);
   final instances = [for (final lane in overview?.lanes ?? const <RuntimeLane>[]) ...lane.instances];
-  final active = instances
-      .where((it) => !const {InstanceHealth.failed, InstanceHealth.other}.contains(it.health))
-      .length;
-  // Setup comes first; until then there is nothing to start, and the wizard is the whole window.
+  final active = status == null ? 0 : activeCount(status);
+  // Setup comes first: the wizard is the whole window until it is done.
   final canAct = fleet.canAct && !needsSetup;
   TrayAction control(String text, void Function() choose, String key) =>
       TrayAction(text, onChosen: canAct ? choose : null, shortcut: key);
@@ -77,12 +84,13 @@ TrayMenu trayMenu(
   return TrayMenu(
     onOpen: actions.open,
     title: switch (state) {
-      FleetState.starting || FleetState.stopping => '⟳',
+      _ when fleet.pending != null => '⟳',
       FleetState.paused => '⏸',
       FleetState.running when active > 0 => '$active',
       _ => '',
     },
     label: switch (state) {
+      _ when _queueActions.contains(fleet.pending) => t.tray.label.updatingQueue,
       FleetState.starting => t.tray.label.starting,
       FleetState.stopping => t.tray.label.stopping,
       FleetState.running => t.tray.label.running(n: active),
@@ -91,35 +99,40 @@ TrayMenu trayMenu(
     },
     entries: [
       const TrayAction('kinhin'),
-      TrayAction(
-        needsSetup ? t.tray.needsSetup : [t.stateWord(state), if (serving) t.summaryTitle(status!)].join(' — '),
-      ),
-      if (serving) ...[
-        const TraySeparator(),
-        TrayAction(t.tray.instances),
-        if (instances.isEmpty) TrayAction(t.tray.noInstances),
-        for (final instance in instances)
-          TrayAction(_instanceText(t, instance), onChosen: canAct ? () => actions.deleteInstance(instance.id) : null),
-        if (instances.isNotEmpty) TrayAction(t.tray.deleteHint),
-      ],
+      for (final line in t.trayStatus(
+        state: state,
+        status: status,
+        failure: fleet.failure,
+        needsSetup: needsSetup,
+        problems: [
+          if (daemonVersion != null && version.differsFrom(daemonVersion))
+            t.fleet.notes.daemonDiffers(daemon: daemonVersion, app: version.text),
+          if (config.value?.problem case final reason?) t.fleet.notes.configProblem(reason: reason),
+        ],
+        now: now,
+      ))
+        TrayAction(line),
+      const TraySeparator(),
+      TrayAction(t.tray.instances),
+      if (instances.isEmpty) TrayAction(t.tray.noInstances),
+      for (final instance in instances)
+        TrayAction(_instanceText(t, instance), onChosen: canAct ? () => actions.deleteInstance(instance.id) : null),
+      if (instances.isNotEmpty) TrayAction(t.tray.deleteHint),
       if (tasks != null && tasks.tasks.isNotEmpty) ...[
         const TraySeparator(),
         ..._taskRows(t, tasks, scheduled: fleet.failure == null, actions: actions, now: now),
       ],
       const TraySeparator(),
       TrayAction(t.tray.open, onChosen: actions.open),
-      if (needsSetup)
-        TrayAction(t.tray.setup, onChosen: actions.open)
-      else
-        TrayAction(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),
-      if (status != null && !needsSetup) ...[
-        const TraySeparator(),
-        if (!status.running)
-          control(t.tray.start, actions.start, 's')
-        else ...[
-          control(t.tray.stop, actions.stop, 'k'),
-          if (status.paused) control(t.tray.resume, actions.resume, 'r') else control(t.tray.pause, actions.pause, 'p'),
-        ],
+      if (needsSetup) TrayAction(t.tray.setup, onChosen: actions.openSetup),
+      TrayAction(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),
+      const TraySeparator(),
+      if (needsSetup || status == null || !status.running)
+        // Also while the daemon does not answer: then it leads to what is missing.
+        TrayAction(t.tray.start, onChosen: fleet.pending == null ? actions.start : null, shortcut: 's')
+      else ...[
+        control(t.tray.stop, actions.stop, 'k'),
+        if (status.paused) control(t.tray.resume, actions.resume, 'r') else control(t.tray.pause, actions.pause, 'p'),
       ],
       const TraySeparator(),
       if (updates.pendingVersion case final newer?) TrayAction(t.tray.update(version: newer), onChosen: actions.update),
@@ -129,7 +142,7 @@ TrayMenu trayMenu(
               ? t.tray.upToDate(version: version.text)
               : t.tray.version(version: version.text),
         ),
-      if (!needsSetup) TrayAction(t.tray.logs, onChosen: actions.openLogs),
+      TrayAction(t.tray.logs, onChosen: actions.openLogs),
       TrayAction(t.tray.support, onChosen: actions.openSupport),
       const TraySeparator(),
       TrayAction(t.tray.quit, onChosen: actions.quit, shortcut: 'q'),

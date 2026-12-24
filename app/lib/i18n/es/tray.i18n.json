@@ -12,7 +12,8 @@
       "many": "kinhin, {n} runners, en pausa",
       "one": "kinhin, {n} runner, en pausa",
       "other": "kinhin, {n} runners, en pausa"
-    }
+    },
+    "updatingQueue": "kinhin, actualizando la cola"
   },
   "instances": "VMs",
   "noInstances": "  (sin VMs)",

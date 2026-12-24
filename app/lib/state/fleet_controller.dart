@@ -65,6 +65,22 @@ final class FleetController extends LiveController<FleetStatus> {
 
   final KinhinClient _client;
   bool _diskPressureDismissed = false;
+  bool _windowShown = true;
+  bool _menuOpen = false;
+
+  /// Whether the window is on screen. It counts as [watched] then, and also while the [menuOpen].
+  bool get windowShown => _windowShown;
+  set windowShown(bool shown) {
+    _windowShown = shown;
+    watched = _windowShown || _menuOpen;
+  }
+
+  /// Whether the menu in the menu bar or tray is open, which shows the fleet as well.
+  bool get menuOpen => _menuOpen;
+  set menuOpen(bool open) {
+    _menuOpen = open;
+    watched = _windowShown || _menuOpen;
+  }
 
   /// The daemon also samples CPU and memory while someone watches.
   @override

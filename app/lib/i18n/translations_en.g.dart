@@ -859,8 +859,10 @@ class Translations$tray$en {
   // Translations
   late final Translations$tray$label$en label = Translations$tray$label$en.internal(_root);
 
-  /// en: 'Needs setup'
-  String get needsSetup => 'Needs setup';
+  /// en: 'Needs setup — open the Setup tab'
+  String get needsSetup => 'Needs setup — open the Setup tab';
+
+  late final Translations$tray$status$en status = Translations$tray$status$en.internal(_root);
 
   /// en: 'VMs'
   String get instances => 'VMs';
@@ -6574,6 +6576,39 @@ class Translations$tray$label$en {
     one: 'kinhin, ${n} runner, paused',
     other: 'kinhin, ${n} runners, paused',
   );
+
+  /// en: 'kinhin, updating the queue'
+  String get updatingQueue => 'kinhin, updating the queue';
+}
+
+// Path: tray.status
+class Translations$tray$status$en {
+  Translations$tray$status$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: '{state} — queue {queue} · desired {desired} · cap {cap}'
+  String counters({required Object state, required Object queue, required Object desired, required Object cap}) =>
+      '${state} — queue ${queue} · desired ${desired} · cap ${cap}';
+
+  /// en: 'auto-resume: releases when the queue is empty'
+  String get autoResume => 'auto-resume: releases when the queue is empty';
+
+  /// en: 'queue age: {n}s old'
+  String queueAge({required Object n}) => 'queue age: ${n}s old';
+
+  /// en: 'queue age: {n}s old (stale — a forge poll failed or the engine is stopped)'
+  String queueAgeStale({required Object n}) =>
+      'queue age: ${n}s old (stale — a forge poll failed or the engine is stopped)';
+
+  /// en: 'checking every {seconds}s ({reason})'
+  String slowed({required Object seconds, required Object reason}) => 'checking every ${seconds}s (${reason})';
+
+  /// en: 'forge API budget is running low; polling is slowed until it resets at {time}'
+  String apiBudget({required Object time}) =>
+      'forge API budget is running low; polling is slowed until it resets at ${time}';
 }
 
 // Path: accounts.status.stored

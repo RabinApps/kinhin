@@ -10,7 +10,8 @@
     "paused": {
       "one": "kinhin, {n} Runner, pausiert",
       "other": "kinhin, {n} Runner, pausiert"
-    }
+    },
+    "updatingQueue": "kinhin, aktualisiert die Warteschlange"
   },
   "instances": "VMs",
   "noInstances": "  (keine VMs)",

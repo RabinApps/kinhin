@@ -8,7 +8,8 @@
     },
     "paused": {
       "other": "kinhin、ランナー {n} 台、一時停止中"
-    }
+    },
+    "updatingQueue": "kinhin、キューを更新中"
   },
   "instances": "VM",
   "noInstances": "  (VM なし)",

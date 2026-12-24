@@ -14,7 +14,8 @@
       "one": "kinhin, {n} runner, מושהה",
       "other": "kinhin, {n} runners, מושהה",
       "two": "kinhin, {n} runners, מושהה"
-    }
+    },
+    "updatingQueue": "kinhin, מעדכן את התור"
   },
   "instances": "VM",
   "noInstances": "  (אין VM)",

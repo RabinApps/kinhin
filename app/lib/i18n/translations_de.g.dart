@@ -3835,6 +3835,8 @@ class _Translations$tray$label$de extends Translations$tray$label$en {
     one: 'kinhin, ${n} Runner, pausiert',
     other: 'kinhin, ${n} Runner, pausiert',
   );
+  @override
+  String get updatingQueue => 'kinhin, aktualisiert die Warteschlange';
 }
 
 // Path: accounts.status.stored

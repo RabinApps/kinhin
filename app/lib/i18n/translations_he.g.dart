@@ -3830,6 +3830,8 @@ class _Translations$tray$label$he extends Translations$tray$label$en {
     other: 'kinhin, ${n} runners, מושהה',
     two: 'kinhin, ${n} runners, מושהה',
   );
+  @override
+  String get updatingQueue => 'kinhin, מעדכן את התור';
 }
 
 // Path: accounts.status.stored

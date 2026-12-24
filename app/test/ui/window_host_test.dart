@@ -9,6 +9,7 @@ import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/desktop/tray.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
+import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/system/window_memory.dart';
@@ -111,9 +112,21 @@ void main() {
       await open(tester, mode: LaunchMode.menuBarOnly);
       await tester.pump(const Duration(minutes: 1));
       expect((window.isOpen, window.dock), (false, false));
+      final fleet = tester.element(find.byType(AppShell)).read<FleetController>();
+      expect(fleet.watched, isFalse);
       tray.menu.onOpen();
       expect((window.isOpen, window.dock, window.placed), (true, true, 1));
+      expect(fleet.watched, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(fleet.watched, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(fleet.watched, isFalse);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(fleet.watched, isTrue);
       await close(tester);
+      expect(fleet.watched, isFalse);
       expect((window.isOpen, window.dock, window.hasQuit), (false, false, false));
     });
 
@@ -314,6 +327,9 @@ final class _SlowTray implements Tray {
   void show(TrayMenu menu) {}
 
   @override
+  void listen(void Function({required bool isOpen}) onMenu) {}
+
+  @override
   void remove() {}
 
   @override
@@ -327,6 +343,9 @@ final class _BrokenTray implements Tray {
 
   @override
   void show(TrayMenu menu) {}
+
+  @override
+  void listen(void Function({required bool isOpen}) onMenu) {}
 
   @override
   void remove() {}

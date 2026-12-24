@@ -3862,6 +3862,8 @@ class _Translations$tray$label$es extends Translations$tray$label$en {
     one: 'kinhin, ${n} runner, en pausa',
     other: 'kinhin, ${n} runners, en pausa',
   );
+  @override
+  String get updatingQueue => 'kinhin, actualizando la cola';
 }
 
 // Path: accounts.status.stored

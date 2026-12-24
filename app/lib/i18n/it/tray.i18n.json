@@ -12,7 +12,8 @@
       "many": "kinhin, {n} runner, in pausa",
       "one": "kinhin, {n} runner, in pausa",
       "other": "kinhin, {n} runner, in pausa"
-    }
+    },
+    "updatingQueue": "kinhin, aggiornamento della coda"
   },
   "instances": "VM",
   "noInstances": "  (nessuna VM)",

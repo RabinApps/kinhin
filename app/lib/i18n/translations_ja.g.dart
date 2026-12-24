@@ -3729,6 +3729,8 @@ class _Translations$tray$label$ja extends Translations$tray$label$en {
   @override
   String paused({required num n}) =>
       (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: 'kinhin、ランナー ${n} 台、一時停止中');
+  @override
+  String get updatingQueue => 'kinhin、キューを更新中';
 }
 
 // Path: accounts.status.stored

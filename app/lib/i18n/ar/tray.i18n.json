@@ -18,7 +18,8 @@
       "other": "kinhin، {n} مشغّل، متوقف مؤقتًا",
       "two": "kinhin، مشغّلان، متوقف مؤقتًا",
       "zero": "kinhin، {n} مشغّل، متوقف مؤقتًا"
-    }
+    },
+    "updatingQueue": "kinhin، يحدّث الطابور"
   },
   "instances": "VMs",
   "noInstances": "  (لا توجد VMs)",
