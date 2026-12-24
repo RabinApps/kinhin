@@ -40,7 +40,7 @@ The appcast and its signature stay as they are. An installed Swift app accepts t
 | `CFBundleVersion` | What `scripts/bundle-version.sh` makes: `X.Y.Z-beta-N` → `X.Y.Z.N`, a release → `X.Y.Z.9999`. Pass it as `--build-number`; Flutter keeps all four parts. Sparkle compares it, so a plain `1` would hide releases or offer them again | `0.1.0+1` |
 | `SUPublicEDKey` | The same key: Sparkle takes a new key only from an update that keeps the Developer ID | Empty: set `FLUTTER_XCODE_KINHIN_SPARKLE_PUBLIC_KEY`, which Flutter hands to Xcode. A signed release without it must fail, as in `build-app.sh` |
 | Signature | The same Developer ID team, hardened runtime, notarized | Ad hoc |
-| Minimum macOS | Not above what the installed base has. The Swift app needs 15.0; `generate_appcast` copies the bundle's value into the feed | 12.0 |
+| Minimum macOS | Not above what the installed base has. The Swift app needs 15.0; `generate_appcast` copies the bundle's value into the feed | 15.0 |
 | `CFBundleShortVersionString`, `KINHIN_VERSION` | The version of the release, passed as `--build-name` and `--dart-define` | `0.1.0`, none |
 | Architecture | arm64 at least | What Flutter builds |
 

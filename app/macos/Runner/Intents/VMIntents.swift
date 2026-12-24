@@ -5,7 +5,6 @@ import AppIntents
 
 /// One runner VM as the picker of Shortcuts shows it: the id with its phase, so a stalled VM is recognizable before it
 /// is picked.
-@available(macOS 13.0, *)
 struct VMEntity: Hashable, Sendable, AppEntity {
   static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Runner VM")
   static let defaultQuery = VMEntityQuery()
@@ -21,7 +20,6 @@ struct VMEntity: Hashable, Sendable, AppEntity {
 
 /// Serves the picker from the fleet's current VMs, and looks up the one of a saved shortcut. An id that no longer
 /// exists resolves to nothing, and the intent then says so, rather than failing the shortcut.
-@available(macOS 13.0, *)
 struct VMEntityQuery: EntityQuery {
   func entities(for identifiers: [String]) async throws -> [VMEntity] {
     try await suggestedEntities().filter { identifiers.contains($0.id) }
@@ -32,7 +30,6 @@ struct VMEntityQuery: EntityQuery {
   }
 }
 
-@available(macOS 13.0, *)
 struct DeleteVMIntent: AppIntent {
   static let title: LocalizedStringResource = "Delete VM"
   /// Destructive: Siri and imported shortcuts must not run it on a locked session.
@@ -54,7 +51,6 @@ struct DeleteVMIntent: AppIntent {
   }
 }
 
-@available(macOS 13.0, *)
 struct DiagnoseVMIntent: AppIntent {
   static let title: LocalizedStringResource = "Diagnose VM"
   static let description = IntentDescription(

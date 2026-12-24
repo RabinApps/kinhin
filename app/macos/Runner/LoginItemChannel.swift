@@ -6,10 +6,6 @@ enum LoginItemChannel {
   static func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "kinhin/login_item", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      guard #available(macOS 13.0, *) else {
-        result(FlutterError(code: "refused", message: "macOS 13", details: nil))
-        return
-      }
       switch call.method {
       case "state":
         // The names of LoginItemState.
@@ -27,7 +23,6 @@ enum LoginItemChannel {
   }
 
   /// Registers or removes the app. Answers what went wrong, or nil.
-  @available(macOS 13.0, *)
   private static func turn(on: Bool) -> FlutterError? {
     let service = SMAppService.mainApp
     var refusal: Error?

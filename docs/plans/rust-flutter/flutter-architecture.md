@@ -105,7 +105,7 @@ Inter and Roboto Mono are bundled in `assets/fonts/` with their licenses, so tex
 
 ## 6. Native code
 
-Each runner sets the minimum window of 350 × 500 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
+Each runner sets the minimum window of 350 × 500 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off, and the app needs macOS 15, as the SwiftUI app does. The app's name and bundle id are
 still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
 
 **Window.** The runner creates it hidden, and starts the engine without waiting for it to be seen. `WindowHost` tells the runner `ready` over the channel `kinhin/window`, puts the window
@@ -170,7 +170,7 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 | System | How | Check by hand |
 |---|---|---|
 | Linux | `desktop/xdg_login_item.dart` writes `~/.config/autostart/com.RabinApps.kinhin_app.desktop`. Not nativeapi: that misses an entry which the desktop's settings turned off, and gives no reason for a failure | Done 2026-12-24 with a release build: on, off, a refusal, a moved app, a path with spaces |
-| macOS 13 and later | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval. On macOS 12 the switch is disabled | Not yet |
+| macOS | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval | Not yet |
 | Windows | nativeapi writes the Run key of the registry | Not yet |
 
 **Shortcuts and Siri.** The App Intents are in `macos/Runner/Intents/`, in the Runner target, because Xcode extracts what the system knows of them from there. They only ask Dart, over the
@@ -187,8 +187,6 @@ and `ui/system/intents_host.dart` connects the two.
 - **Old daemons** have no `config_edit` and no `doctor`, so auto-resume and diagnostics say that they need a newer one.
 - **Words.** Titles, descriptions and parameters are in `Intents/Localizable.xcstrings`, a part of the Swift app's catalog. The phrases are in English only, as there. They contain the app's name,
   which must be `kinhin` for them to be the same.
-- **Versions.** The actions need macOS 13 and the phrases macOS 14, and the app starts on 12. The Swift app needs 15. With the same minimum here the `@available` marks could go, and nobody who has
-  the Swift app would lose anything.
 - **Names.** Saved shortcuts depend on them; see [11](11-packaging-release.md#interfaces-and-contracts). `test/desktop/mac_intents_test.dart` compares every declaration and translation with the Swift
   app's.
 

@@ -6,6 +6,7 @@ import 'package:kinhin_app/i18n/translations.g.dart';
 /// The parts of the macOS runner that nothing on this system can build or run: their text must fit together.
 void main() {
   final project = File('macos/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+  final script = File('../scripts/build-app.sh').readAsStringSync();
 
   test('every Swift file is compiled into the app', () {
     final files = Directory('macos/Runner').listSync().whereType<File>().where((file) => file.path.endsWith('.swift'));
@@ -21,21 +22,24 @@ void main() {
     final old = File('../Sources/kinhin-app/AppPreferences.swift').readAsStringSync();
     final key = RegExp('launchModeKey = ("[^"]+")').firstMatch(old)![1]!;
     expect(channel, contains('CFPreferencesCopyAppValue($key as CFString'));
-    final id = RegExp('CFBundleIdentifier</key><string>([^<]+)<')
-        .firstMatch(File('../scripts/build-app.sh').readAsStringSync());
-    expect(channel, contains('"${id![1]}"'));
+    expect(channel, contains('"${RegExp(':-(com[^}]+)}"').firstMatch(script)![1]}"'));
+  });
+
+  test('needs the macOS of the SwiftUI app', () {
+    final minimum = RegExp(r'<key>LSMinimumSystemVersion</key>\s*<string>(.*?)</string>').firstMatch(script)![1];
+    final targets = RegExp('MACOSX_DEPLOYMENT_TARGET = (.*?);').allMatches(project).map((match) => match[1]);
+    expect(targets, [minimum, minimum, minimum]);
   });
 
   group('Info.plist', () {
     String? value(String text, String key) =>
         RegExp('<key>$key</key>\\s*(<true/>|<string>[^<]*</string>)').firstMatch(text)?[1];
     final ours = File('macos/Runner/Info.plist').readAsStringSync();
-    final swift = File('../scripts/build-app.sh').readAsStringSync();
 
     test('says the same as in the SwiftUI app', () {
       for (final key in ['CFBundleDisplayName', 'NSLocalNetworkUsageDescription', 'NSHighResolutionCapable']) {
         expect(value(ours, key), isNotNull, reason: key);
-        expect(value(ours, key), value(swift, key), reason: key);
+        expect(value(ours, key), value(script, key), reason: key);
       }
     });
 

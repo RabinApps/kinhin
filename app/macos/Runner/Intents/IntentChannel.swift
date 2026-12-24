@@ -24,7 +24,6 @@ final class IntentChannel {
   }
 
   /// The sentence that Dart answers with.
-  @available(macOS 13.0, *)
   @MainActor
   func ask(_ method: String, _ arguments: [String: Any] = [:]) async throws -> String {
     guard let text = try await call(method, arguments) as? String else { throw IntentFailure.noAnswer }
@@ -32,14 +31,12 @@ final class IntentChannel {
   }
 
   /// The runner VMs of the fleet right now.
-  @available(macOS 13.0, *)
   @MainActor
   func instances() async throws -> [VMEntity] {
     guard let pairs = try await call("instances", [:]) as? [[String]] else { throw IntentFailure.noAnswer }
     return pairs.map { VMEntity(id: $0[0], phase: $0[1]) }
   }
 
-  @available(macOS 13.0, *)
   @MainActor
   private func call(_ method: String, _ arguments: [String: Any]) async throws -> Any? {
     let deadline = Date(timeIntervalSinceNow: Self.startLimit)
@@ -60,7 +57,6 @@ final class IntentChannel {
 }
 
 /// Why an intent did not work, as the system says or shows it. It shows the text of no other kind of error.
-@available(macOS 13.0, *)
 struct IntentFailure: Error, CustomLocalizedStringResourceConvertible {
   static let notStarted = IntentFailure(message: "kinhin did not start in time. Open kinhin and try again.")
   static let noAnswer = IntentFailure(message: "kinhin gave no answer. Open kinhin and try again.")

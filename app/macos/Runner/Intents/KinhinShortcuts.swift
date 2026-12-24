@@ -1,8 +1,6 @@
 import AppIntents
 
-/// The phrases for Siri and Spotlight, which work without any setup. macOS 13 lacks this way to declare them, and has
-/// the actions in Shortcuts only.
-@available(macOS 14.0, *)
+/// The phrases for Siri and Spotlight, which work without any setup.
 struct KinhinShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(

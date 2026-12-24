@@ -13,8 +13,7 @@ import 'xdg_login_item.dart';
 /// (coverage-exclusions.json).
 LoginItem nativeLoginItem() {
   if (Platform.isWindows) return _WindowsLoginItem();
-  // macOS has the list for an app itself since 13.
-  if (Platform.isMacOS) return MacLoginItem(isSupported: kReleaseMode && native.LaunchAtLogin.isSupported());
+  if (Platform.isMacOS) return const MacLoginItem(isSupported: kReleaseMode);
   final item = XdgLoginItem.of(
     Platform.environment,
     executable: Platform.resolvedExecutable,
