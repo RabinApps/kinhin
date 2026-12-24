@@ -75,6 +75,8 @@ function icon(parent, name, x, y, color) {
   else if (name === "x") { L("M5 5 L15 15 M15 5 L5 15"); }
   else if (name === "alert") { L("M10 3 L18 17 L2 17 Z M10 8 L10 12 M10 14.5 L10 14.6"); }
   else if (name === "chev") { L("M7 4 L13 10 L7 16"); }
+  else if (name === "back") { L("M13 4 L7 10 L13 16"); }
+  else if (name === "menu") { L("M3 5 L17 5 M3 10 L17 10 M3 15 L17 15"); }
   else if (name === "down") { L("M4 7 L10 13 L16 7"); }
   else if (name === "star") { L("M10 2 L12.4 7.4 L18 8 L13.8 11.8 L15 17.5 L10 14.6 L5 17.5 L6.2 11.8 L2 8 L7.6 7.4 Z"); }
   else if (name === "refresh") { L("M16 7 C14.5 3.5 9 2 5.5 5 M4 3 L4 7 L8 7 M4 13 C5.5 16.5 11 18 14.5 15 M16 17 L16 13 L12 13"); }
@@ -161,11 +163,11 @@ function chrome(win, os, w, title) {
   if (os === "macOS") { [["#FF5F57", 14], ["#FEBC2E", 34], ["#28C840", 54]].forEach(([c, x]) => oval(bar, x, 13, 12, 12, { fill: P(c), name: "traffic light" })); text(bar, title, 0, 11, { size: 13, weight: 500, color: K.mut, w, align: "CENTER" }); }
   else if (os === "Windows") { text(bar, title, 14, 10, { size: 12, color: K.mut });
     [["M0 0.5 L10 0.5", 0], ["", 1], ["M0 0 L10 10 M10 0 L0 10", 2]].forEach(([d, i]) => { const x = w - 138 + i * 46; if (i === 1) rect(bar, x + 18, 14, 10, 10, { stroke: P(K.mut), sw: 1.2, name: "maximize" }); else vec(bar, d, x + 18, i === 0 ? 19 : 14, { stroke: P(K.mut), sw: 1.2 }); }); }
-  else { text(bar, title, 0, 13, { size: 13, weight: 500, color: K.tx, w, align: "CENTER" }); oval(bar, w - 36, 11, 22, 22, { fill: P(K.line, 0.08), name: "close" }); vec(bar, "M0 0 L8 8 M8 0 L0 8", w - 29, 18, { stroke: P(K.mut), sw: 1.3 }); }
+  else { text(bar, title, 0, 13, { size: 13, weight: 500, color: K.tx, w, align: "CENTER" }); oval(bar, w - 37, 10, 24, 24, { fill: P(K.line, 0.08), name: "close" }); vec(bar, "M0 0 L8 8 M8 0 L0 8", w - 29, 18, { stroke: P(K.mut), sw: 1.3 }); }
   return th;
 }
 function shell(name, w, h, o = {}) {
-  const os = o.os || "macOS", compact = w < 800;
+  const os = o.os || "macOS", compact = w < 860;
   const win = figma.createFrame(); win.name = name; win.resize(w, h); win.fills = [P(K.bg)]; win.clipsContent = true; win.cornerRadius = os === "Windows" ? 8 : 12; win.strokes = [LINE()]; win.strokeWeight = 1;
   figma.currentPage.appendChild(win);
   const th = chrome(win, os, w, "kinhin"), sw = compact ? 56 : (o.sbw || 208);
