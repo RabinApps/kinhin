@@ -2554,6 +2554,9 @@ class _Translations$isolation$accounts$fr extends Translations$isolation$account
   String unreachable({required Object host}) =>
       '${host} se trouve sur cette machine ou sur un réseau privé, qu’un runner strict ne peut pas atteindre ; il ne pourrait donc jamais s’enregistrer.';
   @override
+  String get overridden =>
+      'Un projet ou une route dans config.yaml demande strict : un autre niveau pour ce compte ne changerait rien.';
+  @override
   String get trust => '`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute.';
 }
 
@@ -2678,6 +2681,9 @@ class _Translations$isolation$ownUser$fr extends Translations$isolation$ownUser$
   String get text =>
       'Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable.';
   @override
+  String get waiting =>
+      'En attente d’un administrateur : macOS demande un nom et un mot de passe. Vous pouvez continuer à utiliser kinhin entre-temps.';
+  @override
   String get fixed => 'Ce daemon ne peut pas encore modifier ce réglage.';
   @override
   String get failed => 'Le réglage n’a pas été modifié';
@@ -2724,7 +2730,8 @@ class _Translations$isolation$users$fr extends Translations$isolation$users$en {
   @override
   String get notChecked => 'Non vérifié';
   @override
-  String get removeHint => 'L’app ne les installe pas. Réglages → Bac à sable permet de les retirer.';
+  String get removeHint =>
+      'L’app ne les installe pas et ne les supprime pas. Pour les supprimer avec leurs dossiers personnels, exécutez ceci dans Terminal :';
   @override
   String get installHint => 'L’app ne les installe pas. Exécutez ces commandes vous-même.';
   @override
@@ -3983,19 +3990,10 @@ class _Translations$settings$sandbox$fr extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'Copier la commande';
   @override
-  String get uninstall => 'Désinstaller le bac à sable';
+  String get removal => 'la commande qui supprime les utilisateurs du bac à sable';
   @override
-  String get uninstallHint =>
-      'Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Demande votre mot de passe d’administrateur.';
-  @override
-  String get uninstallFailed => 'Impossible de désinstaller le bac à sable';
-  @override
-  String get confirmTitle => 'Supprimer les utilisateurs du bac à sable ?';
-  @override
-  String get confirmMessage =>
-      'Ceci supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*), leurs dossiers personnels et leur règle sudoers. Les tâches strictes en bac à sable en ont besoin : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`. Cette action est irréversible.';
-  @override
-  String get confirm => 'Les supprimer';
+  String get removeWith =>
+      'Pour supprimer les utilisateurs du bac à sable (_kinhinsb*) et leurs dossiers personnels, exécutez ceci dans Terminal. La commande demande votre mot de passe d’administrateur et elle est irréversible. Les tâches strictes en bac à sable ont besoin de ces utilisateurs : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`.';
 }
 
 // Path: settings.reset
@@ -4039,6 +4037,9 @@ class _Translations$settings$reset$fr extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$fr sandboxToo = _Translations$settings$reset$sandboxToo$fr._(
     _root,
   );
+  @override
+  String get sandboxByHand =>
+      'Seul un administrateur peut supprimer les utilisateurs du bac à sable. S’ils restent, exécutez ceci dans Terminal :';
   @override
   late final _Translations$settings$reset$scopes$fr scopes = _Translations$settings$reset$scopes$fr._(_root);
   @override

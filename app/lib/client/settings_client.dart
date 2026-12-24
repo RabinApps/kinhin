@@ -20,9 +20,6 @@ abstract interface class SettingsClient {
   /// What a reset of [scope] would remove. Changes nothing.
   Future<ResetPlan> resetPlan(ResetScope scope);
 
-  /// Whether the scope [ResetScope.sandbox] can be reset at all.
-  Future<bool> canResetSandboxUsers();
-
   /// kinhin on this machine. Like the calls below, this needs no daemon: the app looks itself, and has the CLI in its
   /// bundle do the work.
   Future<Installation> installation();

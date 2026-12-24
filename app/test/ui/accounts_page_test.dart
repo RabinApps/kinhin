@@ -382,6 +382,38 @@ void main() {
       expect(note, findsOneWidget, reason: 'the other account keeps its level');
     });
 
+    testWidgets('is said with the reason of the daemon, and shared is offered only where it helps', (tester) async {
+      for (final (code, projects, helps) in const [
+        (IsolationRefusalCode.outsideRunner, <Object>[], true),
+        (IsolationRefusalCode.widenedContainer, <Object>[], true),
+        (IsolationRefusalCode('eclipse'), <Object>[], false),
+        (
+          IsolationRefusalCode.widenedContainer,
+          [
+            {'pattern': 'acme/web', 'isolation': 'strict'},
+          ],
+          false,
+        ),
+      ]) {
+        final client = refused()
+          ..isolation.refusedAccounts = const ['github']
+          ..isolation.accountRefusals = [
+            IsolationRefusedAccount(name: 'github', code: code, reason: 'the reason of ${code.raw}'),
+          ];
+        client.config.settings = {
+          'accounts': [
+            {'name': 'github', 'forge': 'github', 'scope': 'acme'},
+          ],
+          'projects': projects,
+        };
+        await _open(tester, client, size: const Size(1000, 3000));
+        expect(_in('GitHub', find.textContaining('the reason of ${code.raw}')), findsOneWidget, reason: code.raw);
+        expect(_in('GitHub', find.text('Fleet (strict)')), helps ? findsOneWidget : findsNothing, reason: code.raw);
+        expect(_in('GitHub', find.text(trust)), helps ? findsOneWidget : findsNothing, reason: code.raw);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('says why the level was not saved', (tester) async {
       final client = refused();
       await _open(tester, client, size: const Size(1000, 3000));

@@ -2551,6 +2551,9 @@ class _Translations$isolation$accounts$es extends Translations$isolation$account
   String unreachable({required Object host}) =>
       '${host} está en este equipo o en una red privada a la que un runner strict no puede acceder, así que nunca podría registrarse.';
   @override
+  String get overridden =>
+      'Un proyecto o una ruta en config.yaml pide strict, así que otro nivel para esta cuenta no cambiaría nada.';
+  @override
   String get trust => '`shared` o `none` significa que confías en todo lo que ejecuta esa cuenta.';
 }
 
@@ -2673,6 +2676,9 @@ class _Translations$isolation$ownUser$es extends Translations$isolation$ownUser$
   String get text =>
       'Desactivado hasta que un administrador lo active, porque una tarea así puede leer las variables de tus otros programas. Cambiarlo pide el nombre y la contraseña de un administrador. Mientras está desactivado estas tareas se rechazan, y `isolation: strict` las ejecuta como usuario del sandbox.';
   @override
+  String get waiting =>
+      'Esperando a un administrador: macOS pide un nombre y una contraseña. Mientras tanto puedes seguir usando kinhin.';
+  @override
   String get fixed => 'Este daemon aún no puede cambiar este ajuste.';
   @override
   String get failed => 'El ajuste no se cambió';
@@ -2719,7 +2725,8 @@ class _Translations$isolation$users$es extends Translations$isolation$users$en {
   @override
   String get notChecked => 'Sin comprobar';
   @override
-  String get removeHint => 'La app no los instala. En Ajustes → Sandbox se pueden quitar.';
+  String get removeHint =>
+      'La app no los instala ni los quita. Para quitarlos junto con sus directorios personales, ejecuta esto en Terminal:';
   @override
   String get installHint => 'La app no los instala. Ejecuta tú estos comandos.';
   @override
@@ -3972,19 +3979,10 @@ class _Translations$settings$sandbox$es extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'Copiar comando';
   @override
-  String get uninstall => 'Desinstalar sandbox';
+  String get removal => 'el comando que quita los usuarios del sandbox';
   @override
-  String get uninstallHint =>
-      'Quita los usuarios del sandbox de kinhin (_kinhinsb*) y sus directorios personales. Pide tu contraseña de administrador.';
-  @override
-  String get uninstallFailed => 'No se pudo desinstalar el sandbox';
-  @override
-  String get confirmTitle => '¿Quitar los usuarios del sandbox?';
-  @override
-  String get confirmMessage =>
-      'Esto quita los usuarios del sandbox de kinhin (_kinhinsb*), sus directorios personales y su regla de sudoers. Las tareas estrictas en sandbox los necesitan: no volverán a funcionar hasta que se ejecute de nuevo `kinhin sandbox setup`. Esta acción no se puede deshacer.';
-  @override
-  String get confirm => 'Quitarlos';
+  String get removeWith =>
+      'Para quitar los usuarios del sandbox (_kinhinsb*) y sus directorios personales, ejecuta esto en Terminal. Pide tu contraseña de administrador y no se puede deshacer. Las tareas estrictas en sandbox necesitan esos usuarios: no volverán a funcionar hasta que se ejecute de nuevo `kinhin sandbox setup`.';
 }
 
 // Path: settings.reset
@@ -4028,6 +4026,9 @@ class _Translations$settings$reset$es extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$es sandboxToo = _Translations$settings$reset$sandboxToo$es._(
     _root,
   );
+  @override
+  String get sandboxByHand =>
+      'Solo un administrador puede quitar los usuarios del sandbox. Si se quedan, ejecuta esto en Terminal:';
   @override
   late final _Translations$settings$reset$scopes$es scopes = _Translations$settings$reset$scopes$es._(_root);
   @override

@@ -172,12 +172,8 @@
     "installWith": "Instala los usuarios del sandbox y sus herramientas en Terminal (un comando):",
     "repairWith": "Repáralos en Terminal (un comando):",
     "copyCommand": "Copiar comando",
-    "uninstall": "Desinstalar sandbox",
-    "uninstallHint": "Quita los usuarios del sandbox de kinhin (_kinhinsb*) y sus directorios personales. Pide tu contraseña de administrador.",
-    "uninstallFailed": "No se pudo desinstalar el sandbox",
-    "confirmTitle": "¿Quitar los usuarios del sandbox?",
-    "confirmMessage": "Esto quita los usuarios del sandbox de kinhin (_kinhinsb*), sus directorios personales y su regla de sudoers. Las tareas estrictas en sandbox los necesitan: no volverán a funcionar hasta que se ejecute de nuevo `kinhin sandbox setup`. Esta acción no se puede deshacer.",
-    "confirm": "Quitarlos"
+    "removal": "el comando que quita los usuarios del sandbox",
+    "removeWith": "Para quitar los usuarios del sandbox (_kinhinsb*) y sus directorios personales, ejecuta esto en Terminal. Pide tu contraseña de administrador y no se puede deshacer. Las tareas estrictas en sandbox necesitan esos usuarios: no volverán a funcionar hasta que se ejecute de nuevo `kinhin sandbox setup`."
   },
   "reset": {
     "title": "Restablecer",
@@ -199,6 +195,7 @@
       "message": "El alcance «Todo» también quita los usuarios del sandbox de kinhin (_kinhinsb*) y sus directorios personales. Esta acción no se puede deshacer.",
       "confirm": "Quitarlos"
     },
+    "sandboxByHand": "Solo un administrador puede quitar los usuarios del sandbox. Si se quedan, ejecuta esto en Terminal:",
     "scopes": {
       "config": "Configuración y credenciales",
       "daemon": "Daemon",

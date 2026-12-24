@@ -15,6 +15,7 @@ import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/job_panel.dart';
 import '../../components/run_action.dart';
+import '../../components/sandbox_removal.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -63,7 +64,7 @@ class _ResetCardState extends State<ResetCard> {
         if (asRow) AppRow(title: t.action, lines: [t.detail], buttons: [button]) else CardButtons(buttons: [button]),
         if (_asking) Note(t.preparing),
         for (final scope in ResetScope.values)
-          // The sandbox users have a card of their own, which shows this job.
+          // No job removes the sandbox users alone.
           if (scope != ResetScope.sandbox) JobPanel(scope),
       ],
     );
@@ -73,16 +74,14 @@ class _ResetCardState extends State<ResetCard> {
 /// Asks what to erase, shows what that is, has the user type a word, and only then starts.
 Future<void> _reset(BuildContext context, SettingsController settings, {required bool onMac}) async {
   final t = context.t.settings.reset;
-  // Only a Mac has these users, and not every CLI can remove them.
-  final sandbox = onMac && await settings.canResetSandboxUsers();
-  if (!context.mounted) return;
-  final scope = await showAppDialog<ResetScope>(context, (context) => _ScopeDialog(sandbox: sandbox));
+  final scope = await showAppDialog<ResetScope>(context, (context) => _ScopeDialog(sandbox: onMac));
   if (scope == null || !context.mounted) return;
+  if (scope == ResetScope.sandbox) return showAppDialog<void>(context, (context) => const _RemovalDialog());
   ResetPlan? plan;
   await runAction(context, () async => plan = await settings.resetPlan(scope), failureTitle: t.failed);
   if (plan == null || !context.mounted) return;
-  // By the plan and not by [sandbox], so that they never go without a question of their own.
-  if (scope == ResetScope.all && plan!.removes.any((line) => line.contains('_kinhinsb'))) {
+  // Where the system asks for no password they go too, and never without a question of their own.
+  if (scope == ResetScope.all && plan!.hasSandboxUsers) {
     final words = t.sandboxToo;
     final sure = await confirmDanger(context, title: words.title, message: words.message, confirm: words.confirm);
     if (!sure || !context.mounted) return;
@@ -105,7 +104,7 @@ String _nameOf(Translations t, ResetScope scope) => switch (scope) {
 class _ScopeDialog extends StatefulWidget {
   const _ScopeDialog({required this.sandbox});
 
-  /// Whether the sandbox users can go too.
+  /// Whether this machine can have sandbox users.
   final bool sandbox;
 
   @override
@@ -181,9 +180,22 @@ class _PlanDialog extends StatelessWidget {
         for (final line in plan.removes) Text('• $line', style: text.bodyMedium),
         for (final note in plan.notes) Text(note, style: text.bodySmall),
         for (final problem in plan.problems) Text(problem, style: text.bodySmall!.copyWith(color: context.colors.warn)),
+        if (plan.hasSandboxUsers) SandboxUsersRemoval(why: t.sandboxByHand),
       ],
     );
   }
+}
+
+/// How the sandbox users alone are removed.
+class _RemovalDialog extends StatelessWidget {
+  const _RemovalDialog();
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+    title: context.t.settings.reset.scopes.sandbox,
+    buttons: [AppButton(context.t.common.close, onPressed: () => Navigator.pop(context))],
+    children: const [SandboxUsersRemoval()],
+  );
 }
 
 /// The last question, which a click alone cannot answer.

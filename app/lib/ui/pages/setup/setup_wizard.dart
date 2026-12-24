@@ -8,6 +8,7 @@ import '../../../state/accounts_controller.dart';
 import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
+import '../../../state/isolation_controller.dart';
 import '../../../state/live_controller.dart';
 import '../../../state/setup_controller.dart';
 import '../../../state/setup_form.dart';
@@ -72,6 +73,8 @@ class _SetupWizardState extends State<SetupWizard> {
       context.read<ConfigController>(),
       context.read<AccountsController>(),
       context.read<SetupController>(),
+      // Why strict refuses an account. Without an answer the wizard goes on as well.
+      context.read<IsolationController>(),
     ],
     child: ListenableBuilder(
       listenable: Listenable.merge([_form, _accounts]),

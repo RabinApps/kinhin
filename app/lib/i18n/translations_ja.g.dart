@@ -2447,6 +2447,8 @@ class _Translations$isolation$accounts$ja extends Translations$isolation$account
   @override
   String unreachable({required Object host}) => '${host} はこのマシン上またはプライベートネットワーク上にあり、strict のランナーからはアクセスできないため、登録できません。';
   @override
+  String get overridden => 'config.yaml のプロジェクトまたはルートが strict を指定しているため、このアカウントのレベルを変えても何も変わりません。';
+  @override
   String get trust => '`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。';
 }
 
@@ -2561,6 +2563,8 @@ class _Translations$isolation$ownUser$ja extends Translations$isolation$ownUser$
   String get text =>
       '管理者がオンにするまではオフです。このようなタスクは、ほかのプログラムの変数を読み取れるためです。変更には管理者の名前とパスワードが必要です。オフの間、これらのタスクは拒否され、`isolation: strict` ではサンドボックスユーザーとして実行されます。';
   @override
+  String get waiting => '管理者を待っています: macOS が名前とパスワードを求めています。その間も kinhin を使い続けられます。';
+  @override
   String get fixed => 'このデーモンはまだこの設定を変更できません。';
   @override
   String get failed => '設定は変更されませんでした';
@@ -2607,7 +2611,7 @@ class _Translations$isolation$users$ja extends Translations$isolation$users$en {
   @override
   String get notChecked => '未確認';
   @override
-  String get removeHint => 'アプリはこれらをインストールしません。設定 → サンドボックスで削除できます。';
+  String get removeHint => 'アプリはこれらをインストールも削除もしません。ホームディレクトリとともに削除するには、ターミナルで次のコマンドを実行します:';
   @override
   String get installHint => 'アプリはこれらをインストールしません。次のコマンドはご自身で実行してください。';
   @override
@@ -3810,18 +3814,10 @@ class _Translations$settings$sandbox$ja extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'コマンドをコピー';
   @override
-  String get uninstall => 'サンドボックスをアンインストール';
+  String get removal => 'サンドボックス用ユーザを削除するコマンド';
   @override
-  String get uninstallHint => 'kinhin のサンドボックス用ユーザ (_kinhinsb*) とそのホームディレクトリを削除します。管理者パスワードの入力が必要です。';
-  @override
-  String get uninstallFailed => 'サンドボックスをアンインストールできませんでした';
-  @override
-  String get confirmTitle => 'サンドボックス用ユーザを削除しますか?';
-  @override
-  String get confirmMessage =>
-      'kinhin のサンドボックス用ユーザ (_kinhinsb*)、そのホームディレクトリ、sudoers ルールを削除します。strict のサンドボックスタスクにはこれらのユーザが必要なため、`kinhin sandbox setup` をもう一度実行するまで動作しません。この操作は取り消せません。';
-  @override
-  String get confirm => '削除する';
+  String get removeWith =>
+      'サンドボックス用ユーザ (_kinhinsb*) とそのホームディレクトリを削除するには、ターミナルで次のコマンドを実行します。管理者パスワードの入力が必要で、取り消せません。strict のサンドボックスタスクにはこれらのユーザが必要なため、`kinhin sandbox setup` をもう一度実行するまで動作しません。';
 }
 
 // Path: settings.reset
@@ -3863,6 +3859,8 @@ class _Translations$settings$reset$ja extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$ja sandboxToo = _Translations$settings$reset$sandboxToo$ja._(
     _root,
   );
+  @override
+  String get sandboxByHand => 'サンドボックス用ユーザを削除できるのは管理者だけです。残っている場合は、ターミナルで次のコマンドを実行してください:';
   @override
   late final _Translations$settings$reset$scopes$ja scopes = _Translations$settings$reset$scopes$ja._(_root);
   @override

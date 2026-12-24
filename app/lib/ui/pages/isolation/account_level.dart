@@ -1,3 +1,4 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -43,6 +44,10 @@ IsolationOverview? _overview(BuildContext context) =>
       final config? => IsolationOverview(config, hasTart: false),
       null => null,
     };
+
+/// Why `strict` refuses the account called [name], by the daemon's last answer.
+IsolationRefusedAccount? _refusalOf(BuildContext context, String name) =>
+    context.select((IsolationController isolation) => isolation.value?.refusalOf(name));
 
 /// The edit that gives the account [name] the level [mode]; null makes it follow the fleet.
 ConfigEdit levelEdit(String name, IsolationMode? mode) =>
@@ -98,17 +103,20 @@ class RefusalNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t.isolation.accounts;
     final host = overview.refusedServers[account.name];
-    final why =
-        reason ??
-        (host == null
-            ? context.select((IsolationController isolation) => isolation.value?.refusalOf(account.name))
-            : t.unreachable(host: host));
-    return Note([t.refused, ?why].join(' '), color: context.colors.warn);
+    final refusal = _refusalOf(context, account.name);
+    // The file tells of the server alone, in the user's language. For another reason the daemon has the words.
+    final isServer = refusal == null || refusal.code == IsolationRefusalCode.privateServer;
+    final why = reason ?? (host != null && isServer ? t.unreachable(host: host) : refusal?.reason);
+    return Note(
+      [t.refused, ?why, if (overview.isHeldStrict(account.name)) t.overridden].join(' '),
+      color: context.colors.warn,
+    );
   }
 }
 
-/// Says of each refused account that its jobs will wait, and lets the user choose another level for it. Nothing while no
-/// account is refused. The Accounts page and the setup wizard show it: there a server is typed that strict cannot serve.
+/// Says of each refused account that its jobs will wait, and lets the user choose another level where that helps.
+/// Nothing while no account is refused. The Accounts page and the setup wizard show it: there a server is typed that
+/// strict cannot serve.
 class RefusedAccounts extends StatelessWidget {
   /// Creates the notice for the account called [only], or for all.
   const RefusedAccounts(this.form, {super.key, this.only, required this.enabled});
@@ -139,27 +147,30 @@ class RefusedAccounts extends StatelessWidget {
           : const SizedBox.shrink();
     }
     if (refused.isEmpty) return const SizedBox.shrink();
+    bool canLoosen(AccountIsolation account) =>
+        overview.canLoosen(account.name, _refusalOf(context, account.name)?.code);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final account in refused) ...[
-          AppRow(
-            title: only == null ? t.accounts.level(name: account.name) : t.levels.title,
-            trailing: LevelPicker(
-              account,
-              fleetMode: overview.fleetMode,
-              onChanged: enabled
-                  ? (mode) => runAction(
-                      context,
-                      () => form.edit([levelEdit(account.name, mode)]),
-                      failureTitle: t.saveFailed,
-                    ).ignore()
-                  : null,
+          if (canLoosen(account))
+            AppRow(
+              title: only == null ? t.accounts.level(name: account.name) : t.levels.title,
+              trailing: LevelPicker(
+                account,
+                fleetMode: overview.fleetMode,
+                onChanged: enabled
+                    ? (mode) => runAction(
+                        context,
+                        () => form.edit([levelEdit(account.name, mode)]),
+                        failureTitle: t.saveFailed,
+                      ).ignore()
+                    : null,
+              ),
             ),
-          ),
           RefusalNote(overview, account, reason: reasons[account.name]),
         ],
-        Note(t.accounts.trust.withoutTicks),
+        if (refused.any(canLoosen)) Note(t.accounts.trust.withoutTicks),
       ],
     );
   }

@@ -2560,6 +2560,9 @@ class _Translations$isolation$accounts$ar extends Translations$isolation$account
   String unreachable({required Object host}) =>
       'يوجد ${host} على هذا الجهاز أو على شبكة خاصة لا يستطيع مشغّل strict الوصول إليها، لذا لن يتمكن من التسجيل أبدًا.';
   @override
+  String get overridden =>
+      'يطلب مشروع أو مسار في config.yaml المستوى strict، لذا لن يغيّر مستوى آخر لهذا الحساب شيئًا.';
+  @override
   String get trust => 'اختيار `shared` أو `none` يعني أنك تثق بكل ما يشغّله هذا الحساب.';
 }
 
@@ -2679,6 +2682,8 @@ class _Translations$isolation$ownUser$ar extends Translations$isolation$ownUser$
   String get text =>
       'متوقف إلى أن يشغّله مسؤول، لأن مهمة كهذه تستطيع قراءة متغيرات برامجك الأخرى. تغييره يطلب اسم مسؤول وكلمة مروره. ما دام متوقفًا تُرفض هذه المهام، و`isolation: strict` يشغّلها كمستخدم معزول.';
   @override
+  String get waiting => 'في انتظار مسؤول: يطلب macOS اسمًا وكلمة مرور. يمكنك متابعة استخدام kinhin في هذه الأثناء.';
+  @override
   String get fixed => 'لا يستطيع هذا الـ daemon تغيير هذا الإعداد بعد.';
   @override
   String get failed => 'لم يتغيّر الإعداد';
@@ -2725,7 +2730,7 @@ class _Translations$isolation$users$ar extends Translations$isolation$users$en {
   @override
   String get notChecked => 'لم يُفحص';
   @override
-  String get removeHint => 'لا يثبّتهم التطبيق. يمكن إزالتهم من الإعدادات ← صندوق الحماية.';
+  String get removeHint => 'لا يثبّتهم التطبيق ولا يزيلهم. لإزالتهم مع مجلداتهم الرئيسية، شغّل هذا الأمر في الطرفية:';
   @override
   String get installHint => 'لا يثبّتهم التطبيق. شغّل هذه الأوامر بنفسك.';
   @override
@@ -3960,19 +3965,10 @@ class _Translations$settings$sandbox$ar extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'نسخ الأمر';
   @override
-  String get uninstall => 'إلغاء تثبيت صندوق الحماية';
+  String get removal => 'الأمر الذي يزيل مستخدمي صندوق الحماية';
   @override
-  String get uninstallHint =>
-      'يزيل مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية. يطلب كلمة مرور المسؤول.';
-  @override
-  String get uninstallFailed => 'تعذّر إلغاء تثبيت صندوق الحماية';
-  @override
-  String get confirmTitle => 'إزالة مستخدمي صندوق الحماية؟';
-  @override
-  String get confirmMessage =>
-      'يزيل هذا مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية وقاعدة sudoers الخاصة بهم. تحتاج إليهم مهام strict المعزولة، ولن تعمل إلى أن يُشغَّل `kinhin sandbox setup` من جديد. لا يمكن التراجع عن هذا.';
-  @override
-  String get confirm => 'إزالتهم';
+  String get removeWith =>
+      'لإزالة مستخدمي صندوق الحماية ‏(_kinhinsb*) ومجلداتهم الرئيسية، شغّل هذا الأمر في الطرفية. يطلب كلمة مرور المسؤول، ولا يمكن التراجع عن ذلك. تحتاج إليهم مهام strict المعزولة، ولن تعمل إلى أن يُشغَّل `kinhin sandbox setup` من جديد.';
 }
 
 // Path: settings.reset
@@ -4014,6 +4010,8 @@ class _Translations$settings$reset$ar extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$ar sandboxToo = _Translations$settings$reset$sandboxToo$ar._(
     _root,
   );
+  @override
+  String get sandboxByHand => 'لا يستطيع إزالة مستخدمي صندوق الحماية إلا مسؤول. إذا بقوا، فشغّل هذا الأمر في الطرفية:';
   @override
   late final _Translations$settings$reset$scopes$ar scopes = _Translations$settings$reset$scopes$ar._(_root);
   @override

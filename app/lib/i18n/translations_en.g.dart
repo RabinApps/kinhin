@@ -3040,6 +3040,10 @@ class Translations$isolation$accounts$en {
   String unreachable({required Object host}) =>
       '${host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.';
 
+  /// en: 'A project or route in config.yaml asks for strict, so another level for this account would change nothing.'
+  String get overridden =>
+      'A project or route in config.yaml asks for strict, so another level for this account would change nothing.';
+
   /// en: '`shared` or `none` means you trust everything that account runs.'
   String get trust => '`shared` or `none` means you trust everything that account runs.';
 }
@@ -3190,6 +3194,10 @@ class Translations$isolation$ownUser$en {
   String get text =>
       'Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.';
 
+  /// en: 'Waiting for an administrator: macOS asks for a name and password. You can keep using kinhin meanwhile.'
+  String get waiting =>
+      'Waiting for an administrator: macOS asks for a name and password. You can keep using kinhin meanwhile.';
+
   /// en: 'This daemon can't change this setting yet.'
   String get fixed => 'This daemon can\'t change this setting yet.';
 
@@ -3254,8 +3262,9 @@ class Translations$isolation$users$en {
   /// en: 'Not checked'
   String get notChecked => 'Not checked';
 
-  /// en: 'The app does not install them. Settings → Sandbox can remove them.'
-  String get removeHint => 'The app does not install them. Settings → Sandbox can remove them.';
+  /// en: 'The app does not install or remove them. To remove them and their home directories, run this in Terminal:'
+  String get removeHint =>
+      'The app does not install or remove them. To remove them and their home directories, run this in Terminal:';
 
   /// en: 'The app does not install them. Run these commands yourself.'
   String get installHint => 'The app does not install them. Run these commands yourself.';
@@ -4894,25 +4903,12 @@ class Translations$settings$sandbox$en {
   /// en: 'Copy command'
   String get copyCommand => 'Copy command';
 
-  /// en: 'Uninstall sandbox'
-  String get uninstall => 'Uninstall sandbox';
+  /// en: 'the command that removes the sandbox users'
+  String get removal => 'the command that removes the sandbox users';
 
-  /// en: 'Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password.'
-  String get uninstallHint =>
-      'Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password.';
-
-  /// en: 'Couldn't uninstall the sandbox'
-  String get uninstallFailed => 'Couldn\'t uninstall the sandbox';
-
-  /// en: 'Remove the sandbox users?'
-  String get confirmTitle => 'Remove the sandbox users?';
-
-  /// en: 'This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone.'
-  String get confirmMessage =>
-      'This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone.';
-
-  /// en: 'Remove them'
-  String get confirm => 'Remove them';
+  /// en: 'To remove the sandbox users (_kinhinsb*) and their home directories, run this in Terminal. It asks for your administrator password and cannot be undone. Strict sandboxed tasks need these users until `kinhin sandbox setup` runs again.'
+  String get removeWith =>
+      'To remove the sandbox users (_kinhinsb*) and their home directories, run this in Terminal. It asks for your administrator password and cannot be undone. Strict sandboxed tasks need these users until `kinhin sandbox setup` runs again.';
 }
 
 // Path: settings.reset
@@ -4970,6 +4966,11 @@ class Translations$settings$reset$en {
   late final Translations$settings$reset$sandboxToo$en sandboxToo = Translations$settings$reset$sandboxToo$en.internal(
     _root,
   );
+
+  /// en: 'Only an administrator can remove the sandbox users. If they are left behind, run this in Terminal:'
+  String get sandboxByHand =>
+      'Only an administrator can remove the sandbox users. If they are left behind, run this in Terminal:';
+
   late final Translations$settings$reset$scopes$en scopes = Translations$settings$reset$scopes$en.internal(_root);
   late final Translations$settings$reset$summaries$en summaries = Translations$settings$reset$summaries$en.internal(
     _root,

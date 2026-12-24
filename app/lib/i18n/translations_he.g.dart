@@ -2532,6 +2532,8 @@ class _Translations$isolation$accounts$he extends Translations$isolation$account
   String unreachable({required Object host}) =>
       '${host} נמצא במחשב הזה או ברשת פרטית, ש-runner במצב strict לא יכול לגשת אליה, ולכן הוא לעולם לא יוכל להירשם.';
   @override
+  String get overridden => 'פרויקט או ניתוב ב-config.yaml מבקשים strict, ולכן רמה אחרת לחשבון הזה לא תשנה דבר.';
+  @override
   String get trust => '`shared` או `none` פירושם שאתם סומכים על כל מה שהחשבון הזה מריץ.';
 }
 
@@ -2651,6 +2653,8 @@ class _Translations$isolation$ownUser$he extends Translations$isolation$ownUser$
   String get text =>
       'כבוי עד שמנהל מערכת מפעיל אותו, כי משימה כזו יכולה לקרוא את המשתנים של התוכניות האחרות שלך. שינוי ההגדרה מבקש שם וסיסמה של מנהל מערכת. כל עוד הוא כבוי המשימות האלה נדחות, ו-`isolation: strict` מריץ אותן כמשתמש ארגז חול.';
   @override
+  String get waiting => 'ממתין למנהל מערכת: macOS מבקש שם וסיסמה. בינתיים אפשר להמשיך להשתמש ב-kinhin.';
+  @override
   String get fixed => 'ה-daemon הזה עדיין לא יכול לשנות את ההגדרה הזו.';
   @override
   String get failed => 'ההגדרה לא שונתה';
@@ -2697,7 +2701,8 @@ class _Translations$isolation$users$he extends Translations$isolation$users$en {
   @override
   String get notChecked => 'לא נבדק';
   @override
-  String get removeHint => 'האפליקציה לא מתקינה אותם. אפשר להסיר אותם תחת הגדרות ← ארגז חול.';
+  String get removeHint =>
+      'האפליקציה לא מתקינה ולא מסירה אותם. כדי להסיר אותם ואת ספריות הבית שלהם, הריצו את זה בטרמינל:';
   @override
   String get installHint => 'האפליקציה לא מתקינה אותם. הריצו את הפקודות האלה בעצמכם.';
   @override
@@ -3927,19 +3932,10 @@ class _Translations$settings$sandbox$he extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'העתקת הפקודה';
   @override
-  String get uninstall => 'הסרת ארגז החול';
+  String get removal => 'את הפקודה שמסירה את משתמשי ארגז החול';
   @override
-  String get uninstallHint =>
-      'מסיר את משתמשי ארגז החול של kinhin‏ (_kinhinsb*) ואת ספריות הבית שלהם. מבקש את סיסמת מנהל המערכת שלכם.';
-  @override
-  String get uninstallFailed => 'לא ניתן להסיר את ארגז החול';
-  @override
-  String get confirmTitle => 'להסיר את משתמשי ארגז החול?';
-  @override
-  String get confirmMessage =>
-      'פעולה זו מסירה את משתמשי ארגז החול של kinhin‏ (_kinhinsb*), את ספריות הבית שלהם ואת כלל ה-sudoers שלהם. משימות strict בארגז חול זקוקות להם, ולא יפעלו עד שמריצים שוב את `kinhin sandbox setup`. אי אפשר לבטל פעולה זו.';
-  @override
-  String get confirm => 'להסיר אותם';
+  String get removeWith =>
+      'כדי להסיר את משתמשי ארגז החול ‏(_kinhinsb*) ואת ספריות הבית שלהם, הריצו את זה בטרמינל. הפקודה מבקשת את סיסמת מנהל המערכת שלכם, ואי אפשר לבטל אותה. משימות strict בארגז חול זקוקות למשתמשים האלה, ולא יפעלו עד שמריצים שוב את `kinhin sandbox setup`.';
 }
 
 // Path: settings.reset
@@ -3981,6 +3977,8 @@ class _Translations$settings$reset$he extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$he sandboxToo = _Translations$settings$reset$sandboxToo$he._(
     _root,
   );
+  @override
+  String get sandboxByHand => 'רק מנהל מערכת יכול להסיר את משתמשי ארגז החול. אם הם נשארים, הריצו את זה בטרמינל:';
   @override
   late final _Translations$settings$reset$scopes$he scopes = _Translations$settings$reset$scopes$he._(_root);
   @override

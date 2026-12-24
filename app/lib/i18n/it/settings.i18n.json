@@ -172,12 +172,8 @@
     "installWith": "Installa gli utenti sandbox e i loro strumenti in Terminale (un comando):",
     "repairWith": "Riparali in Terminale (un comando):",
     "copyCommand": "Copia comando",
-    "uninstall": "Disinstalla sandbox",
-    "uninstallHint": "Rimuove gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio. Chiede la password di amministratore.",
-    "uninstallFailed": "Impossibile disinstallare la sandbox",
-    "confirmTitle": "Rimuovere gli utenti sandbox?",
-    "confirmMessage": "Questo rimuove gli utenti sandbox di kinhin (_kinhinsb*), le loro cartelle Inizio e la loro regola sudoers. Le attività strict in sandbox ne hanno bisogno: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo. Questa azione non può essere annullata.",
-    "confirm": "Rimuovili"
+    "removal": "il comando che rimuove gli utenti sandbox",
+    "removeWith": "Per rimuovere gli utenti sandbox (_kinhinsb*) e le loro cartelle Inizio, esegui questo in Terminale. Chiede la password di amministratore e non può essere annullato. Le attività strict in sandbox hanno bisogno di questi utenti: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo."
   },
   "reset": {
     "title": "Reset",
@@ -199,6 +195,7 @@
       "message": "L’ambito «Tutto» rimuove anche gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio. Questa azione non può essere annullata.",
       "confirm": "Rimuovili"
     },
+    "sandboxByHand": "Solo un amministratore può rimuovere gli utenti sandbox. Se restano, esegui questo in Terminale:",
     "scopes": {
       "config": "Configurazione e credenziali",
       "daemon": "Daemon",

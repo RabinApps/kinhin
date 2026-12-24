@@ -117,7 +117,7 @@ void main() {
     expect(cli.runs, isEmpty);
   });
 
-  test('the CLI tells what a reset removes, and whether it knows the sandbox users', () async {
+  test('the CLI tells what a reset removes', () async {
     cli.answer = (_) => const CliResult(output: _plan);
     for (final scope in ResetScope.values) {
       expect((await client.resetPlan(scope)).removes, [
@@ -126,15 +126,7 @@ void main() {
       ]);
     }
     expect(cli.runs, [for (final scope in ResetScope.values) 'reset --scope ${scope.name}']);
-    expect(await client.canResetSandboxUsers(), isTrue);
-    // The words of the Rust one.
-    cli.answer = (_) => const CliResult(
-      exitCode: 1,
-      errors: 'kinhin: only a Mac has sandbox users, and this version cannot remove them: use `kinhin reset --scope sandbox`',
-    );
-    expect(await client.canResetSandboxUsers(), isFalse);
     cli.path = null;
-    expect(await client.canResetSandboxUsers(), isFalse);
     await expectLater(client.resetPlan(ResetScope.config), throwsA(isA<CliMissing>()));
   });
 

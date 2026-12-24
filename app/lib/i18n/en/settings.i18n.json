@@ -172,12 +172,8 @@
     "installWith": "Install the sandbox users and their tools in Terminal (one command):",
     "repairWith": "Repair them in Terminal (one command):",
     "copyCommand": "Copy command",
-    "uninstall": "Uninstall sandbox",
-    "uninstallHint": "Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password.",
-    "uninstallFailed": "Couldn't uninstall the sandbox",
-    "confirmTitle": "Remove the sandbox users?",
-    "confirmMessage": "This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone.",
-    "confirm": "Remove them"
+    "removal": "the command that removes the sandbox users",
+    "removeWith": "To remove the sandbox users (_kinhinsb*) and their home directories, run this in Terminal. It asks for your administrator password and cannot be undone. Strict sandboxed tasks need these users until `kinhin sandbox setup` runs again."
   },
   "reset": {
     "title": "Reset",
@@ -199,6 +195,7 @@
       "message": "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.",
       "confirm": "Remove them"
     },
+    "sandboxByHand": "Only an administrator can remove the sandbox users. If they are left behind, run this in Terminal:",
     "scopes": {
       "config": "Config & credentials",
       "daemon": "Daemon",

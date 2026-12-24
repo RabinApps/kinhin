@@ -10,7 +10,6 @@ import '../../../schema/settings.dart';
 import '../../../state/daemon_controller.dart';
 import '../../../state/fleet_controller.dart';
 import '../../../state/host_controller.dart';
-import '../../../state/jobs_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
@@ -18,8 +17,8 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
 import '../../components/daemon_banners.dart';
-import '../../components/job_panel.dart';
 import '../../components/run_action.dart';
+import '../../components/sandbox_removal.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -81,7 +80,7 @@ class DaemonCard extends StatelessWidget {
   }
 }
 
-/// The sandbox users of a Mac, and their removal.
+/// The sandbox users of a Mac, and how to install, repair and remove them.
 class SandboxCard extends StatelessWidget {
   /// Creates the card for [users].
   const SandboxCard(this.users, {super.key, required this.widthClass});
@@ -92,26 +91,10 @@ class SandboxCard extends StatelessWidget {
   /// The window's class.
   final WidthClass widthClass;
 
-  Future<void> _uninstall(BuildContext context) async {
-    final t = context.t.settings.sandbox;
-    final settings = context.read<SettingsController>();
-    final window = Navigator.of(context).context;
-    final sure = await confirmDanger(
-      window,
-      title: t.confirmTitle,
-      message: t.confirmMessage.withoutTicks,
-      confirm: t.confirm,
-    );
-    if (!sure || !window.mounted) return;
-    await runAction(window, () => settings.reset(ResetScope.sandbox), failureTitle: t.uninstallFailed);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t.settings.sandbox;
     final colors = context.colors;
-    final settings = context.watch<SettingsController>();
-    context.watch<JobsController>();
     final fix = users.fix;
     return AppCard(
       widthClass: widthClass,
@@ -138,13 +121,7 @@ class SandboxCard extends StatelessWidget {
             ),
           ],
         ],
-        if (users.installed) ...[
-          Note(t.uninstallHint),
-          CardButtons(
-            buttons: [AppButton(t.uninstall, onPressed: settings.resetting ? null : () => _uninstall(context))],
-          ),
-        ],
-        const JobPanel(ResetScope.sandbox),
+        if (users.installed) const SandboxUsersRemoval(),
       ],
     );
   }
@@ -170,6 +147,7 @@ class UnknownSandboxCard extends StatelessWidget {
           trailing: AppBadge(t.notChecked, color: context.colors.warn),
         ),
         Note(t.unknown, color: context.colors.warn),
+        const SandboxUsersRemoval(),
       ],
     );
   }

@@ -172,12 +172,8 @@
     "installWith": "Installez les utilisateurs du bac à sable et leurs outils dans Terminal (une commande) :",
     "repairWith": "Réparez-les dans Terminal (une commande) :",
     "copyCommand": "Copier la commande",
-    "uninstall": "Désinstaller le bac à sable",
-    "uninstallHint": "Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Demande votre mot de passe d’administrateur.",
-    "uninstallFailed": "Impossible de désinstaller le bac à sable",
-    "confirmTitle": "Supprimer les utilisateurs du bac à sable ?",
-    "confirmMessage": "Ceci supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*), leurs dossiers personnels et leur règle sudoers. Les tâches strictes en bac à sable en ont besoin : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`. Cette action est irréversible.",
-    "confirm": "Les supprimer"
+    "removal": "la commande qui supprime les utilisateurs du bac à sable",
+    "removeWith": "Pour supprimer les utilisateurs du bac à sable (_kinhinsb*) et leurs dossiers personnels, exécutez ceci dans Terminal. La commande demande votre mot de passe d’administrateur et elle est irréversible. Les tâches strictes en bac à sable ont besoin de ces utilisateurs : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`."
   },
   "reset": {
     "title": "Réinitialisation",
@@ -199,6 +195,7 @@
       "message": "L’étendue « Tout » supprime aussi les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Cette action est irréversible.",
       "confirm": "Les supprimer"
     },
+    "sandboxByHand": "Seul un administrateur peut supprimer les utilisateurs du bac à sable. S’ils restent, exécutez ceci dans Terminal :",
     "scopes": {
       "config": "Config et identifiants",
       "daemon": "Daemon",

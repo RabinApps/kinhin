@@ -7,6 +7,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/accounts_controller.dart';
 import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
+import '../../../state/isolation_controller.dart';
 import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
@@ -29,7 +30,12 @@ class AccountsPage extends StatelessWidget {
   Widget build(BuildContext context) => WhileShown(
     // The shell moves the page when the window becomes narrow. This keeps what was typed.
     key: const GlobalObjectKey(AccountsPage),
-    controllers: [context.read<ConfigController>(), context.read<AccountsController>()],
+    controllers: [
+      context.read<ConfigController>(),
+      context.read<AccountsController>(),
+      // Why strict refuses an account. The page does not need it otherwise, so it says nothing when there is no answer.
+      context.read<IsolationController>(),
+    ],
     child: ChangeNotifierProvider(
       create: (context) => AccountsForm(context.read(), context.read()),
       child: _Page(widthClass),

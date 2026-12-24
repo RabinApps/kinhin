@@ -172,12 +172,8 @@
     "installWith": "Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):",
     "repairWith": "Repariere sie im Terminal (ein Befehl):",
     "copyCommand": "Befehl kopieren",
-    "uninstall": "Sandbox deinstallieren",
-    "uninstallHint": "Entfernt die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Fragt nach deinem Administratorpasswort.",
-    "uninstallFailed": "Sandbox konnte nicht deinstalliert werden",
-    "confirmTitle": "Sandbox-Benutzer entfernen?",
-    "confirmMessage": "Dadurch werden die Sandbox-Benutzer von kinhin (_kinhinsb*), ihre Benutzerordner und ihre sudoers-Regel entfernt. Strikte Sandbox-Aufgaben brauchen sie; sie laufen erst wieder, wenn `kinhin sandbox setup` erneut ausgeführt wurde. Das kann nicht rückgängig gemacht werden.",
-    "confirm": "Entfernen"
+    "removal": "den Befehl, der die Sandbox-Benutzer entfernt",
+    "removeWith": "Um die Sandbox-Benutzer (_kinhinsb*) und ihre Benutzerordner zu entfernen, führe das im Terminal aus. Es fragt nach deinem Administratorpasswort und kann nicht rückgängig gemacht werden. Strikte Sandbox-Aufgaben brauchen diese Benutzer; sie laufen erst wieder, wenn `kinhin sandbox setup` erneut ausgeführt wurde."
   },
   "reset": {
     "title": "Zurücksetzen",
@@ -199,6 +195,7 @@
       "message": "Der Umfang „Alles“ entfernt auch die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Entfernen"
     },
+    "sandboxByHand": "Nur ein Administrator kann die Sandbox-Benutzer entfernen. Falls sie zurückbleiben, führe das im Terminal aus:",
     "scopes": {
       "config": "Konfiguration & Zugangsdaten",
       "daemon": "Daemon",
