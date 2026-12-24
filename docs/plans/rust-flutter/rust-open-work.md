@@ -1,0 +1,77 @@
+# Open work on the Rust core
+
+> **Status:** in progress since 2026-12-24.
+> Everything the review of missing cases on 2026-12-24 found, cut into packages that one subagent can finish. The
+> [README](README.md) sets the gates, and the sub-plans have the details. This page only says who can work at the same time.
+
+## 1. How a package is done
+
+1. One agent has one package, and no two agents change the same crate at the same time.
+2. The agent ports the Swift tests first, then the code, with [the rules for every crate](rust-core.md#4-rules-for-every-crate).
+3. The agent runs `scripts/rust-check.sh --package NAME`, and lints for Windows and macOS with `scripts/rust/cross-clippy.sh`.
+4. The main thread reads the change, runs the whole gate, commits, pushes and waits for CI on the three systems. An agent
+   does none of these.
+5. A package that touches a job, a container or a file on disk is also tried for real, on its happy and its unhappy path.
+6. A difference from Swift goes into the table of suspected bugs in the sub-plan of that part.
+
+At most three agents work at once: each needs its own share of four cores and of the disk.
+
+## 2. Done
+
+| Case | How it was tried |
+|---|---|
+| A live log could show a secret on its unfinished line | Tests, and the log of a real job |
+| A corrupt `fleet.json` could end a job that runs | A real job outlived `SIGKILL` and a corrupt file |
+| A daemon forgot after a crash on macOS and Windows that its fleet ran | Tests; the real one ran on Linux |
+| `healing` and `image:` were not served, and nothing said so | Tests, and the log of the daemon |
+| A daemon that started on a full disk never started a runner | A real disk without a free byte, then with room again |
+| Gitea hangs or is down while a job runs | A paused and a stopped Gitea; the job and the fleet went on |
+
+## 3. Wave 1: what exists, tried for real
+
+| Package | Work | Exit | Crates |
+|---|---|---|---|
+| W1 Live suite | Turn the manual runs of section 2 into `tests/live.rs`. Add `strict` with a real job, a job that fills its container, and Docker that restarts | One command runs all of it against a throwaway Gitea on Linux | `kinhin-fleet`, `kinhin-cli` |
+| W2 Files shared with Swift | Build the Swift daemon on Linux. Each engine takes over the other's `fleet.json`, token file, ledger, run stamp and a job that runs | Both directions pass, and their files are kept as fixtures | tests only |
+| W3 Tokens and pipe on Windows | A token store that only the user can read, and a named pipe that only the user can open | `kinhin-rs daemon` and `status` talk on Windows in CI | `kinhin-core`, then `kinhin-daemon` |
+| W4 Loose ends | Token errors keep their category, and tokens are read off the async threads. A job that ended is no longer shown on its instance | Tests in both crates | `kinhin-fleet`, `kinhin-daemon` |
+| W5 Long run | Hours of jobs with a daemon that is stopped and continued, and a clock that jumps, as after sleep | No growth of memory, open files or containers | tests only |
+| W6 Forgejo | The live suite on Forgejo 11 and 15 | Same results as Gitea | tests only |
+
+- W4 follows W1, and the pipe of W3 follows W4, because they share crates.
+- W6 needs `codeberg.org`, `code.forgejo.org` and `data.forgejo.org` in the network settings of the cloud environment.
+- Docker on macOS and Windows needs a real machine: GitHub's hosted ones cannot run Linux containers there. W1 has to run on
+  both before [G6 and G7](README.md#7-gates).
+- The macOS Keychain comes with [the helper](09-macos-helper.md), which is Swift. Until then a debug build can take tokens from
+  the environment.
+
+## 4. Wave 2: forges and runtimes
+
+First one agent makes room in the shared parts: the HTTP cache and the long poll in `kinhin-forges`, and more than one
+runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these can go side by side:
+
+| Package | Work | Crates |
+|---|---|---|
+| F1 GitHub | Classic runners, JIT, scale sets, token health | `kinhin-forges` |
+| F2 GitLab, Buildkite | Both adapters | `kinhin-forges`, after F1 |
+| F3 Azure DevOps, Bitbucket | Both adapters. Bitbucket under `strict` needs `kinhin-outside` | `kinhin-forges`, after F2 |
+| R1 Host mode | Needed on Windows. With the registration script of each forge | `kinhin-runtimes`, `kinhin-bootstrap` |
+| R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
+| R3 Images | Preparing, toolchains, baked store, `provision_script`, `image_bake_timeout` | `kinhin-images` |
+
+The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
+
+## 5. Wave 3: features, config and commands
+
+| Package | Work | Crates |
+|---|---|---|
+| E1 Healing | Checks, repairs, approval over RPC; then Ollama | `kinhin-fleet`, `kinhin-features` |
+| E2 Queue ETA | The history file and the RPC fields. The calculation is ported | `kinhin-fleet`, `kinhin-daemon` |
+| E3 Tasks | Cron, executors, secrets, the templates of develop | `kinhin-features` |
+| E4 Telemetry and alerts | Same names as Swift | `kinhin-features` |
+| E5 Doctor, caches, benchmarks | Same reports as Swift | `kinhin-features` |
+| E6 Config | The migrator and the editors | `kinhin-config` |
+| E7 Commands | Every command of `kinhin`, with the same output | `kinhin-cli`, after the feature of each |
+
+E1 and E2 share `kinhin-fleet`, and E3 to E5 share `kinhin-features`, so each group is a line of its own. After this wave the
+engine can run next to Swift in shadow mode, which is what [G2](README.md#7-gates) asks for.
