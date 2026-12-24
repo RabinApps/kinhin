@@ -221,10 +221,11 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 
 | Need | Choice |
 |---|---|
-| Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 |
+| Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 with `aws-lc-rs`, its default. `rustls-graviola` needs no C compiler, but panics on CPUs without AES instructions, such as a Raspberry Pi 4 |
 | Data | `serde`, `serde_json`, `serde-saphyr` 3.1 (decided in [R4](research/R4-yaml.md)) |
 | Types from schema | `typify` 0.11 for Rust; Dart generator chosen in 02 step 2 |
 | Queue ETA history | `rusqlite` 0.44 with bundled SQLite |
+| Local time in the log | `jiff` 1.1 |
 | OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1 and `interprocess` 2.4 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |
