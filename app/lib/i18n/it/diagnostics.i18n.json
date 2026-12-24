@@ -94,6 +94,13 @@
     "notChecked": "non controllato da questo daemon",
     "engine": "Motore della sandbox",
     "engineUnused": "non controllato — nulla nella configurazione usa la sandbox",
+    "usersInstalled": {
+      "one": "{n} installato",
+      "many": "{n} installati",
+      "other": "{n} installati"
+    },
+    "usersBroken": "installati, con problemi",
+    "usersNeeded": "non installati — un’attività ne ha bisogno",
     "sharedGuests": "Guest condivisi",
     "sharedGuestsDetail": "i runner possono leggere le credenziali gli uni degli altri: {names}",
     "unisolated": "Regole e attività non isolate",
@@ -171,6 +178,7 @@
       "one": "{n} riga",
       "other": "{n} righe"
     },
+    "matching": "Righe corrispondenti: {n} di {total}",
     "empty": "Ancora nessuna riga di log.",
     "noMatch": "Nessuna riga corrisponde.",
     "output": "Output del log",
@@ -275,6 +283,7 @@
     "videoTitle": "Crea un video",
     "videoSubtitle": "Video di lancio creati in un container",
     "makeVideo": "Crea un video…",
-    "videoHint": "La prima build scarica l’immagine video."
+    "videoHint": "La prima build scarica l’immagine video.",
+    "notInDaemon": "Questo daemon non può ancora farlo."
   }
 }

@@ -1416,6 +1416,18 @@ class _Translations$diagnostics$posture$he extends Translations$diagnostics$post
   @override
   String get engineUnused => 'לא נבדק — שום דבר בתצורה לא משתמש בארגז החול';
   @override
+  String usersInstalled({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    one: '${n} מותקן',
+    two: '${n} מותקנים',
+    many: '${n} מותקנים',
+    other: '${n} מותקנים',
+  );
+  @override
+  String get usersBroken => 'מותקנים, עם בעיות';
+  @override
+  String get usersNeeded => 'לא מותקנים — משימה זקוקה להם';
+  @override
   String get sharedGuests => 'אורחים משותפים';
   @override
   String sharedGuestsDetail({required Object names}) => 'runners יכולים לקרוא זה את פרטי ההתחברות של זה: ${names}';
@@ -1578,6 +1590,8 @@ class _Translations$diagnostics$logs$he extends Translations$diagnostics$logs$en
     other: '${n} שורות',
     two: '${n} שורות',
   );
+  @override
+  String matching({required Object n, required Object total}) => 'שורות תואמות: ${n} מתוך ${total}';
   @override
   String get empty => 'אין עדיין שורות יומן.';
   @override
@@ -1814,6 +1828,8 @@ class _Translations$diagnostics$tools$he extends Translations$diagnostics$tools$
   String get makeVideo => 'יצירת סרטון…';
   @override
   String get videoHint => 'הבנייה הראשונה מורידה את אימג\' הווידאו.';
+  @override
+  String get notInDaemon => 'ה-daemon הזה עדיין לא יכול לעשות זאת.';
 }
 
 // Path: fleet.state

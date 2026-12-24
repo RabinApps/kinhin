@@ -94,6 +94,12 @@
     "notChecked": "von diesem Daemon nicht geprüft",
     "engine": "Sandbox-Engine",
     "engineUnused": "nicht geprüft – nichts in der Konfiguration verwendet die Sandbox",
+    "usersInstalled": {
+      "one": "{n} installiert",
+      "other": "{n} installiert"
+    },
+    "usersBroken": "installiert, mit Problemen",
+    "usersNeeded": "nicht installiert – eine Aufgabe braucht sie",
     "sharedGuests": "Geteilte Gäste",
     "sharedGuestsDetail": "Runner können die Zugangsdaten der anderen lesen: {names}",
     "unisolated": "Unisolierte Routen und Aufgaben",
@@ -170,6 +176,7 @@
       "one": "{n} Zeile",
       "other": "{n} Zeilen"
     },
+    "matching": "Passende Zeilen: {n} von {total}",
     "empty": "Noch keine Log-Zeilen.",
     "noMatch": "Keine passenden Zeilen.",
     "output": "Log-Ausgabe",
@@ -272,6 +279,7 @@
     "videoTitle": "Video erstellen",
     "videoSubtitle": "Launch-Videos, in einem Container gebaut",
     "makeVideo": "Video erstellen…",
-    "videoHint": "Der erste Build lädt das Video-Image herunter."
+    "videoHint": "Der erste Build lädt das Video-Image herunter.",
+    "notInDaemon": "Dieser Daemon kann das noch nicht."
   }
 }

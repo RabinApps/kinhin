@@ -94,6 +94,11 @@
     "notChecked": "このデーモンでは確認していません",
     "engine": "サンドボックスエンジン",
     "engineUnused": "未確認 — 設定にサンドボックスを使用するものはありません",
+    "usersInstalled": {
+      "other": "{n} 人をインストール済み"
+    },
+    "usersBroken": "インストール済み、問題あり",
+    "usersNeeded": "未インストール — タスクが必要としています",
     "sharedGuests": "共有ゲスト",
     "sharedGuestsDetail": "ランナーは互いの認証情報を読み取れます: {names}",
     "unisolated": "分離されていないルートとタスク",
@@ -169,6 +174,7 @@
     "lines": {
       "other": "{n} 行"
     },
+    "matching": "一致する行: {total} 行中 {n} 行",
     "empty": "ログの行はまだありません。",
     "noMatch": "一致する行がありません。",
     "output": "ログ出力",
@@ -269,6 +275,7 @@
     "videoTitle": "ビデオを作成",
     "videoSubtitle": "コンテナ内でビルドするローンチビデオ",
     "makeVideo": "ビデオを作成…",
-    "videoHint": "初回ビルドではビデオ用イメージをダウンロードします。"
+    "videoHint": "初回ビルドではビデオ用イメージをダウンロードします。",
+    "notInDaemon": "このデーモンはまだこれを実行できません。"
   }
 }

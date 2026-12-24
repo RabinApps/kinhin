@@ -112,40 +112,41 @@ class _ContainersPaneState extends State<ContainersPane> {
       banners: connectionBanners(context, [controller], widthClass: widthClass),
       columns: [
         [
-          AppCard(
-            widthClass: widthClass,
-            title: t.tool,
-            children: [
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (tool != null)
+          // Until the daemon has answered there is nothing to choose, and a banner says why it does not.
+          if (tool != null)
+            AppCard(
+              widthClass: widthClass,
+              title: t.tool,
+              children: [
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       AppSegments(
                         value: tool,
                         options: {for (final tool in tools) tool: _toolName(tool)},
                         onChanged: controller.select,
                       ),
-                    AppButton(context.t.common.refresh, onPressed: controller.refresh),
-                  ],
+                      AppButton(context.t.common.refresh, onPressed: controller.refresh),
+                    ],
+                  ),
                 ),
-              ),
-              if (listing != null && !installed)
-                Note(
-                  daemonOnMac(context)
-                      ? t.notInstalledMac(tool: _toolName(listing.tool))
-                      : t.notInstalledMachine(tool: _toolName(listing.tool)),
-                  color: context.colors.warn,
-                ),
-              if (_deleted case final deleted?)
-                Semantics(liveRegion: true, child: Note(deleted, color: context.colors.ok)),
-            ],
-          ),
+                if (listing != null && !installed)
+                  Note(
+                    daemonOnMac(context)
+                        ? t.notInstalledMac(tool: _toolName(listing.tool))
+                        : t.notInstalledMachine(tool: _toolName(listing.tool)),
+                    color: context.colors.warn,
+                  ),
+                if (_deleted case final deleted?)
+                  Semantics(liveRegion: true, child: Note(deleted, color: context.colors.ok)),
+              ],
+            ),
           if (installed)
             AppCard(
               widthClass: widthClass,

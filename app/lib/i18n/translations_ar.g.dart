@@ -1419,6 +1419,20 @@ class _Translations$diagnostics$posture$ar extends Translations$diagnostics$post
   @override
   String get engineUnused => 'لم يُفحص — لا شيء في الإعداد يستخدم صندوق الحماية';
   @override
+  String usersInstalled({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    zero: 'لا يوجد مستخدم مثبّت',
+    one: 'مستخدم واحد مثبّت',
+    two: 'مستخدمان مثبّتان',
+    few: '${n} مستخدمين مثبّتين',
+    many: '${n} مستخدمًا مثبّتًا',
+    other: '${n} مستخدم مثبّت',
+  );
+  @override
+  String get usersBroken => 'مثبّتون، مع وجود مشاكل';
+  @override
+  String get usersNeeded => 'غير مثبّتين — تحتاج إليهم مهمة';
+  @override
   String get sharedGuests => 'أنظمة ضيفة مشتركة';
   @override
   String sharedGuestsDetail({required Object names}) => 'تستطيع المشغّلات قراءة بيانات اعتماد بعضها: ${names}';
@@ -1584,6 +1598,8 @@ class _Translations$diagnostics$logs$ar extends Translations$diagnostics$logs$en
     two: 'سطران',
     zero: '${n} سطر',
   );
+  @override
+  String matching({required Object n, required Object total}) => 'الأسطر المطابقة: ${n} من ${total}';
   @override
   String get empty => 'لا توجد أسطر في السجل بعد.';
   @override
@@ -1826,6 +1842,8 @@ class _Translations$diagnostics$tools$ar extends Translations$diagnostics$tools$
   String get makeVideo => 'إنشاء فيديو…';
   @override
   String get videoHint => 'ينزّل البناء الأول صورة الفيديو.';
+  @override
+  String get notInDaemon => 'لا يستطيع هذا الـ daemon فعل ذلك بعد.';
 }
 
 // Path: fleet.state

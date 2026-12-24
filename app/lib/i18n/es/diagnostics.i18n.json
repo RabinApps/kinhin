@@ -94,6 +94,13 @@
     "notChecked": "este daemon no lo comprueba",
     "engine": "Motor del sandbox",
     "engineUnused": "sin comprobar: nada en la configuración usa el sandbox",
+    "usersInstalled": {
+      "one": "{n} instalado",
+      "many": "{n} instalados",
+      "other": "{n} instalados"
+    },
+    "usersBroken": "instalados, con problemas",
+    "usersNeeded": "no instalados: una tarea los necesita",
     "sharedGuests": "Invitados compartidos",
     "sharedGuestsDetail": "los runners pueden leer las credenciales de los demás: {names}",
     "unisolated": "Rutas y tareas sin aislamiento",
@@ -171,6 +178,7 @@
       "one": "{n} línea",
       "other": "{n} líneas"
     },
+    "matching": "Líneas que coinciden: {n} de {total}",
     "empty": "Aún no hay líneas de registro.",
     "noMatch": "Ninguna línea coincide.",
     "output": "Salida del registro",
@@ -275,6 +283,7 @@
     "videoTitle": "Crear un video",
     "videoSubtitle": "Videos de lanzamiento creados en un contenedor",
     "makeVideo": "Crear un video…",
-    "videoHint": "La primera compilación descarga la imagen de video."
+    "videoHint": "La primera compilación descarga la imagen de video.",
+    "notInDaemon": "Este daemon aún no puede hacer esto."
   }
 }

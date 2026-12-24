@@ -94,6 +94,13 @@
     "notChecked": "non vérifié par ce daemon",
     "engine": "Moteur du bac à sable",
     "engineUnused": "non vérifié — rien dans la config n’utilise le bac à sable",
+    "usersInstalled": {
+      "one": "{n} installé",
+      "many": "{n} installés",
+      "other": "{n} installés"
+    },
+    "usersBroken": "installés, avec des problèmes",
+    "usersNeeded": "non installés — une tâche en a besoin",
     "sharedGuests": "Invités partagés",
     "sharedGuestsDetail": "les runners peuvent lire les identifiants les uns des autres : {names}",
     "unisolated": "Routes et tâches non isolées",
@@ -171,6 +178,7 @@
       "one": "{n} ligne",
       "other": "{n} lignes"
     },
+    "matching": "Lignes correspondantes : {n} sur {total}",
     "empty": "Aucune ligne de journal.",
     "noMatch": "Aucune ligne ne correspond.",
     "output": "Sortie du journal",
@@ -275,6 +283,7 @@
     "videoTitle": "Créer une vidéo",
     "videoSubtitle": "Des vidéos de lancement construites dans un conteneur",
     "makeVideo": "Créer une vidéo…",
-    "videoHint": "Le premier build télécharge l’image vidéo."
+    "videoHint": "Le premier build télécharge l’image vidéo.",
+    "notInDaemon": "Ce daemon ne peut pas encore faire cela."
   }
 }

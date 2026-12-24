@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../schema/background_job.dart';
+import '../../../state/jobs_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
 import '../../sheets/make_video_sheet.dart';
@@ -18,6 +21,7 @@ class ToolsPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t.diagnostics.tools;
+    final jobs = context.read<JobsController>();
     return frame.cards(
       context,
       columns: [
@@ -27,8 +31,11 @@ class ToolsPane extends StatelessWidget {
             title: t.workflowTitle,
             subtitle: t.workflowSubtitle,
             children: [
-              const SizedBox(height: 10),
-              AppButton(t.chooseWorkflow, onPressed: () => showWorkflowTest(context)),
+              const SizedBox(height: 8),
+              if (jobs.canStart(JobKind.testWorkflow))
+                AppButton(t.chooseWorkflow, onPressed: () => showWorkflowTest(context))
+              else
+                Note(t.notInDaemon),
             ],
           ),
         ],
@@ -39,8 +46,11 @@ class ToolsPane extends StatelessWidget {
             subtitle: t.videoSubtitle,
             children: [
               const SizedBox(height: 10),
-              AppButton(t.makeVideo, onPressed: () => showMakeVideo(context)),
-              Note(t.videoHint),
+              if (jobs.canStart(JobKind.makeVideo)) ...[
+                AppButton(t.makeVideo, onPressed: () => showMakeVideo(context)),
+                Note(t.videoHint),
+              ] else
+                Note(t.notInDaemon),
             ],
           ),
         ],

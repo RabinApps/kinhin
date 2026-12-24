@@ -1423,6 +1423,17 @@ class _Translations$diagnostics$posture$it extends Translations$diagnostics$post
   @override
   String get engineUnused => 'non controllato — nulla nella configurazione usa la sandbox';
   @override
+  String usersInstalled({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(
+    n,
+    one: '${n} installato',
+    many: '${n} installati',
+    other: '${n} installati',
+  );
+  @override
+  String get usersBroken => 'installati, con problemi';
+  @override
+  String get usersNeeded => 'non installati — un’attività ne ha bisogno';
+  @override
   String get sharedGuests => 'Guest condivisi';
   @override
   String sharedGuestsDetail({required Object names}) =>
@@ -1587,6 +1598,8 @@ class _Translations$diagnostics$logs$it extends Translations$diagnostics$logs$en
     one: '${n} riga',
     other: '${n} righe',
   );
+  @override
+  String matching({required Object n, required Object total}) => 'Righe corrispondenti: ${n} di ${total}';
   @override
   String get empty => 'Ancora nessuna riga di log.';
   @override
@@ -1823,6 +1836,8 @@ class _Translations$diagnostics$tools$it extends Translations$diagnostics$tools$
   String get makeVideo => 'Crea un video…';
   @override
   String get videoHint => 'La prima build scarica l’immagine video.';
+  @override
+  String get notInDaemon => 'Questo daemon non può ancora farlo.';
 }
 
 // Path: fleet.state

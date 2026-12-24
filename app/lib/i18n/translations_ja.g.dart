@@ -1403,6 +1403,13 @@ class _Translations$diagnostics$posture$ja extends Translations$diagnostics$post
   @override
   String get engineUnused => '未確認 — 設定にサンドボックスを使用するものはありません';
   @override
+  String usersInstalled({required num n}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 人をインストール済み');
+  @override
+  String get usersBroken => 'インストール済み、問題あり';
+  @override
+  String get usersNeeded => '未インストール — タスクが必要としています';
+  @override
   String get sharedGuests => '共有ゲスト';
   @override
   String sharedGuestsDetail({required Object names}) => 'ランナーは互いの認証情報を読み取れます: ${names}';
@@ -1559,6 +1566,8 @@ class _Translations$diagnostics$logs$ja extends Translations$diagnostics$logs$en
   @override
   String lines({required num n}) =>
       (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 行');
+  @override
+  String matching({required Object total, required Object n}) => '一致する行: ${total} 行中 ${n} 行';
   @override
   String get empty => 'ログの行はまだありません。';
   @override
@@ -1780,6 +1789,8 @@ class _Translations$diagnostics$tools$ja extends Translations$diagnostics$tools$
   String get makeVideo => 'ビデオを作成…';
   @override
   String get videoHint => '初回ビルドではビデオ用イメージをダウンロードします。';
+  @override
+  String get notInDaemon => 'このデーモンはまだこれを実行できません。';
 }
 
 // Path: fleet.state

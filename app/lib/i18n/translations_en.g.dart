@@ -1598,6 +1598,19 @@ class Translations$diagnostics$posture$en {
   /// en: 'not checked — nothing in the config uses the sandbox'
   String get engineUnused => 'not checked — nothing in the config uses the sandbox';
 
+  /// en: '(one) {{n} installed} (other) {{n} installed}'
+  String usersInstalled({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: '${n} installed',
+    other: '${n} installed',
+  );
+
+  /// en: 'installed, with problems'
+  String get usersBroken => 'installed, with problems';
+
+  /// en: 'not installed — a task needs them'
+  String get usersNeeded => 'not installed — a task needs them';
+
   /// en: 'Shared guests'
   String get sharedGuests => 'Shared guests';
 
@@ -1813,6 +1826,9 @@ class Translations$diagnostics$logs$en {
   /// en: '(one) {{n} line} (other) {{n} lines}'
   String lines({required num n}) =>
       (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} line', other: '${n} lines');
+
+  /// en: 'Matching lines: {n} of {total}'
+  String matching({required Object n, required Object total}) => 'Matching lines: ${n} of ${total}';
 
   /// en: 'No log lines yet.'
   String get empty => 'No log lines yet.';
@@ -2134,6 +2150,9 @@ class Translations$diagnostics$tools$en {
 
   /// en: 'Builds download the video image on first run.'
   String get videoHint => 'Builds download the video image on first run.';
+
+  /// en: 'This daemon can't do this yet.'
+  String get notInDaemon => 'This daemon can\'t do this yet.';
 }
 
 // Path: fleet.state

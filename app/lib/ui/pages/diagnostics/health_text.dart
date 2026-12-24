@@ -1,6 +1,7 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/isolation_overview.dart';
 import '../../../schema/doctor_report.dart';
 import '../../words/doctor_words.dart';
 import 'diagnostics_text.dart';
@@ -43,7 +44,7 @@ extension HealthText on Translations {
       _host(host, onMac: onMac),
       // Why there is no fleet, in the daemon's words.
       for (final check in report.reply.checks)
-        if (check.id == 'daemon' && !check.ok) CheckView(check.title, [check.detail], ok: false),
+        if (check.id == 'daemon' && !check.ok) _inItsWords(check),
       if (report.commandLineTools case final tools?)
         CheckView(t.clt, [
           [tools.state, ?tools.version].join(' · '),
@@ -70,6 +71,8 @@ extension HealthText on Translations {
           ok: runtime.ok,
           warning: runtime.note,
         ),
+      // The Rust daemon has nothing else about it, and Swift's has no such rows.
+      for (final check in report.containerChecks) _inItsWords(check),
       if (docker != null)
         CheckView(
           t.docker,
@@ -185,6 +188,10 @@ extension HealthText on Translations {
         skipped(t.engine)
       else
         CheckView(t.engine, [t.engineUnused], ok: true),
+      if (report.reply.sandboxUser case final found?)
+        _sandboxUsers(found)
+      else if (onMac && report.skips(DoctorPart.sandboxUsers))
+        skipped(diagnostics.checks.parts.sandboxUsers),
       if (network != null)
         CheckView(t.sharedGuests, [
           if (network.sharedGuests.isEmpty) none else t.sharedGuestsDetail(names: network.sharedGuests.join(', ')),
@@ -225,6 +232,31 @@ extension HealthText on Translations {
       },
       if (repair.gone.isNotEmpty) t.gone(names: repair.gone.join(', ')),
     ].join(' ');
+  }
+
+  /// The titles and details of `checks` are the daemon's own.
+  CheckView _inItsWords(DoctorReplyCheck check) => CheckView(check.title, [check.detail], ok: check.ok);
+
+  /// The macOS users of strict sandboxed tasks: the `task user` line of `kinhin doctor`.
+  CheckView _sandboxUsers(DoctorReplySandboxUser found) {
+    final t = diagnostics.posture;
+    final IsolationUsers(:users, :installed, :ok, :allProblems, :fix) = found.status;
+    return CheckView(
+      diagnostics.checks.parts.sandboxUsers,
+      [
+        if (ok)
+          t.usersInstalled(n: users.length)
+        else if (installed)
+          t.usersBroken
+        else
+          found.required ? t.usersNeeded : isolation.users.notInstalled,
+        if (!ok) ...allProblems,
+        if (!ok && fix != null) diagnostics.checks.fix(command: fix),
+        // Nobody needs those that are not there.
+      ],
+      ok: ok ? true : (installed || found.required ? false : null),
+      warning: ok && allProblems.isNotEmpty ? allProblems.join('\n') : null,
+    );
   }
 
   CheckView _host(DoctorReplyHost host, {required bool onMac}) {
