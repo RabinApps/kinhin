@@ -5,10 +5,26 @@ abstract interface class LoginItem {
   bool get isSupported;
 
   /// Whether the app is on it.
-  Future<bool> isOn();
+  Future<LoginItemState> state();
 
   /// Puts the app on the list, or takes it off. Throws a [LoginItemFailure].
   Future<void> turn({required bool on});
+}
+
+/// Whether the app opens at login.
+enum LoginItemState {
+  /// It is not on the list, or the user turned it off there.
+  off,
+
+  /// It is on the list, but the user must allow it in the system's settings first (macOS).
+  needsApproval,
+
+  /// It is on the list.
+  on;
+
+  /// [on] or [off].
+  // ignore: avoid_positional_boolean_parameters
+  static LoginItemState from(bool isOn) => isOn ? on : off;
 }
 
 /// Why the list did not change.

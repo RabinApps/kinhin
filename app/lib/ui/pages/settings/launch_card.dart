@@ -17,6 +17,7 @@ import '../../components/fields.dart';
 import '../../components/run_action.dart';
 import '../../system/login_item_host.dart';
 import '../../system/login_switch.dart';
+import '../../system/tray_access.dart';
 import '../../theme/width_class.dart';
 
 /// What the app shows when it opens, and what happens at login. Only the last switch needs the daemon.
@@ -49,7 +50,7 @@ class _LaunchCardState extends State<LaunchCard> {
   }
 
   Future<void> _lookForTray() async {
-    final isReachable = await context.read<SystemServices>().tray?.isReachable() ?? false;
+    final isReachable = await canReachTray(context.read<SystemServices>().tray);
     if (mounted && isReachable != _hasTray) setState(() => _hasTray = isReachable);
   }
 
@@ -72,7 +73,10 @@ class _LaunchCardState extends State<LaunchCard> {
         _ModeChoice(hasTray: _hasTray),
         AppRow(
           title: t.launch.atLogin,
-          lines: [if (!login.isSupported) t.launch.notInstalled],
+          lines: [
+            if (!login.isSupported) t.launch.notInstalled,
+            if (login.needsApproval) t.launch.loginFailed.needsApproval,
+          ],
           muted: !login.isSupported,
           trailing: AppSwitch(
             label: t.launch.atLogin,

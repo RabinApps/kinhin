@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -160,6 +161,33 @@ void main() {
       expect((window.isOpen, window.placed), (false, 0));
     });
 
+    for (final (what, tray) in [
+      ('breaks', _BrokenTray(() async => throw 'Unsupported transport')), // ignore: only_throw_errors
+      ('never answers', _BrokenTray(() => Completer<bool>().future)),
+    ]) {
+      testWidgets('a desktop that $what gets a window, which can be closed', (tester) async {
+        await openApp(
+          tester,
+          FakeKinhinClient(DemoFleet.running),
+          services: SystemServices(window: window, tray: tray),
+          preferences: MemoryPreferencesStore({'launchMode': LaunchMode.menuBarOnly.name}),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        expect(window.isOpen, isTrue);
+        window.close();
+        await tester.pump(const Duration(seconds: 3));
+        expect(window.hasQuit, isTrue);
+      });
+    }
+
+    testWidgets('a reset opens the hidden window for setup', (tester) async {
+      await open(tester, mode: LaunchMode.menuBarOnly);
+      expect(window.isOpen, isFalse);
+      tester.element(find.byType(AppShell)).read<AppPreferences>().reset();
+      await tester.pump();
+      expect(window.isOpen, isTrue);
+    });
+
     testWidgets('the user can be quicker than the start', (tester) async {
       await openApp(
         tester,
@@ -290,4 +318,19 @@ final class _SlowTray implements Tray {
 
   @override
   Future<bool> isReachable() => Future.delayed(const Duration(milliseconds: 500), () => true);
+}
+
+final class _BrokenTray implements Tray {
+  _BrokenTray(this.answer);
+
+  final Future<bool> Function() answer;
+
+  @override
+  void show(TrayMenu menu) {}
+
+  @override
+  void remove() {}
+
+  @override
+  Future<bool> isReachable() => answer();
 }

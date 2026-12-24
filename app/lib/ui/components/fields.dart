@@ -243,6 +243,7 @@ class AppSelect<T> extends StatelessWidget {
             backgroundColor: WidgetStatePropertyAll(colors.surface),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
             maximumSize: const WidgetStatePropertyAll(Size(480, 320)),
+            side: WidgetStatePropertyAll(BorderSide(color: colors.line)),
           ),
           menuChildren: [
             for (final MapEntry(:key, :value) in options.entries)
@@ -250,6 +251,7 @@ class AppSelect<T> extends StatelessWidget {
                 onPressed: () => onChanged!(key),
                 style: MenuItemButton.styleFrom(
                   minimumSize: Size(constraints.maxWidth, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   textStyle: text,
                   foregroundColor: colors.text,
                 ),

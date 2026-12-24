@@ -146,7 +146,7 @@ final class FakeKeepAwake implements KeepAwake {
   String? reason;
 
   @override
-  void hold(String reason) => this.reason = reason;
+  void hold(String reason) => this.reason ??= reason;
 
   @override
   void release() => reason = null;
@@ -167,7 +167,8 @@ final class FakeLoginItem implements LoginItem {
   final bool isSupported;
 
   @override
-  Future<bool> isOn() async => on;
+  Future<LoginItemState> state() async =>
+      on && failure is LoginItemNeedsApproval ? LoginItemState.needsApproval : LoginItemState.from(on);
 
   @override
   Future<void> turn({required bool on}) async {

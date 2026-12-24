@@ -9,6 +9,7 @@ import '../../desktop/system_services.dart';
 import '../../i18n/translations.g.dart';
 import '../../state/app_preferences.dart';
 import '../../state/host_controller.dart';
+import 'tray_access.dart';
 import 'window_memory.dart';
 import 'window_rules.dart';
 
@@ -75,7 +76,7 @@ class _WindowHostState extends State<WindowHost> {
   }
 
   /// Whether the user has a way to open a hidden window.
-  Future<bool> _canComeBack() async => await context.read<SystemServices>().tray?.isReachable() ?? false;
+  Future<bool> _canComeBack() => canReachTray(context.read<SystemServices>().tray);
 
   void _putBack() {
     if (_isPutBack) return;
@@ -110,9 +111,9 @@ class _WindowHostState extends State<WindowHost> {
   }
 
   /// The menus outside the window get their words when the widgets are built, and nothing builds them while the window is
-  /// hidden.
+  /// hidden or minimized.
   void _drawHidden() {
-    if (mounted && !_isOpen) WidgetsBinding.instance.scheduleWarmUpFrame();
+    if (mounted && !(_isOpen && WidgetsBinding.instance.framesEnabled)) WidgetsBinding.instance.scheduleWarmUpFrame();
   }
 
   @override

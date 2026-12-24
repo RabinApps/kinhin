@@ -41,7 +41,9 @@ final class XdgLoginItem implements LoginItem {
   late final _file = File(p.posix.join(folder, fileName));
 
   @override
-  Future<bool> isOn() async {
+  Future<LoginItemState> state() async => LoginItemState.from(_isOn);
+
+  bool get _isOn {
     final lines = _read();
     // Desktops keep the file of a program that the user turned off in their settings, and mark it.
     return lines.isNotEmpty && !lines.contains('Hidden=true') && !lines.contains('X-GNOME-Autostart-enabled=false');
@@ -63,7 +65,7 @@ final class XdgLoginItem implements LoginItem {
   /// Points the file at this program, if it names one that is gone: the app was moved, or updated under another name.
   Future<void> follow() async {
     final named = _read().where((line) => line.startsWith(_tryExec)).firstOrNull?.substring(_tryExec.length);
-    if (named == null || !await isOn() || File(named.replaceAll(r'\\', r'\')).existsSync()) return;
+    if (named == null || !_isOn || File(named.replaceAll(r'\\', r'\')).existsSync()) return;
     await turn(on: true);
   }
 

@@ -35,7 +35,7 @@ class _KeepAwakeHostState extends State<KeepAwakeHost> {
   void _update() => _hold(_fleet.isServing);
 
   void _hold(bool hold) {
-    if (hold == _isHeld) return;
+    if (!hold && !_isHeld) return;
     _isHeld = hold;
     hold ? widget.keepAwake.hold(t.system.servingJobs) : widget.keepAwake.release();
   }

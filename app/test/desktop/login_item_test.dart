@@ -18,10 +18,10 @@ void main() {
 
     test('a file starts the app, and is gone when it is turned off', () async {
       final login = item('/opt/kinhin/kinhin_app');
-      expect(await login.isOn(), isFalse);
+      expect(await login.state(), LoginItemState.off);
       await login.turn(on: false);
       await login.turn(on: true);
-      expect(await login.isOn(), isTrue);
+      expect(await login.state(), LoginItemState.on);
       expect(file().readAsLinesSync(), [
         '[Desktop Entry]',
         'Type=Application',
@@ -30,7 +30,7 @@ void main() {
         'TryExec=/opt/kinhin/kinhin_app',
       ]);
       await login.turn(on: false);
-      expect(await login.isOn(), isFalse);
+      expect(await login.state(), LoginItemState.off);
       expect(file().existsSync(), isFalse);
     });
 
@@ -46,11 +46,11 @@ void main() {
       for (final mark in const ['Hidden=true', 'X-GNOME-Autostart-enabled=false']) {
         await login.turn(on: true);
         file().writeAsStringSync('$mark\n', mode: FileMode.append);
-        expect(await login.isOn(), isFalse, reason: mark);
+        expect(await login.state(), LoginItemState.off, reason: mark);
         await login.follow();
-        expect(await login.isOn(), isFalse, reason: 'only the user turns it on');
+        expect(await login.state(), LoginItemState.off, reason: 'only the user turns it on');
         await login.turn(on: true);
-        expect(await login.isOn(), isTrue);
+        expect(await login.state(), LoginItemState.on);
       }
     });
 
@@ -99,17 +99,19 @@ void main() {
 
     test('the system is asked, and told', () async {
       final calls = <(String, Object?)>[];
-      Object? answer = true;
+      Object? answer = 'on';
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add((call.method, call.arguments));
         return answer;
       });
-      expect(await login.isOn(), isTrue);
+      expect(await login.state(), LoginItemState.on);
+      answer = 'needsApproval';
+      expect(await login.state(), LoginItemState.needsApproval);
       answer = null;
-      expect(await login.isOn(), isFalse);
+      expect(await login.state(), LoginItemState.off);
       await login.turn(on: true);
       await login.turn(on: false);
-      expect(calls, [('isOn', null), ('isOn', null), ('turn', true), ('turn', false)]);
+      expect(calls, [('state', null), ('state', null), ('state', null), ('turn', true), ('turn', false)]);
     });
 
     test('a missing approval is not a refusal', () async {

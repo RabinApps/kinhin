@@ -32,6 +32,14 @@ final class _FakeProcess extends Fake implements Process {
   @override
   Stream<List<int>> get stderr => const Stream.empty();
 
+  final Completer<int> _exit = Completer();
+
+  @override
+  Future<int> get exitCode => _exit.future;
+
+  /// Ends it with [code], as the system or the program itself does.
+  void end(int code) => _exit.complete(code);
+
   @override
   bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
     kills++;
@@ -103,11 +111,50 @@ void main() {
     expect(commands, hasLength(2));
   });
 
-  test('starts real programs unless it is told otherwise', () async {
-    ProcessKeepAwake((_) => ['/no/such/program'])
-      ..hold('a')
-      ..release();
+  test('starts anew after someone killed the program, and not after it refused', () async {
+    final process = _FakeProcess();
+    keepAwake.hold('a');
+    starts.single.complete(process);
     await pumpEventQueue();
+    process.end(-15);
+    await pumpEventQueue();
+    keepAwake.hold('a');
+    expect(commands, hasLength(2));
+    final refused = _FakeProcess();
+    starts.last.complete(refused);
+    await pumpEventQueue();
+    refused.end(1);
+    await pumpEventQueue();
+    keepAwake.hold('a');
+    expect(commands, hasLength(2));
+  });
+
+  test('the end of an old program does not touch the new one', () async {
+    final old = _FakeProcess();
+    keepAwake.hold('a');
+    starts.single.complete(old);
+    await pumpEventQueue();
+    keepAwake
+      ..release()
+      ..hold('b');
+    old.end(-15);
+    await pumpEventQueue();
+    keepAwake.hold('b');
+    expect(commands, hasLength(2));
+  });
+
+  test('starts real programs unless it is told otherwise', () async {
+    final folder = Directory.systemTemp.createTempSync('kinhin-awake');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final made = Directory('${folder.path}/made');
+    final keepAwake = ProcessKeepAwake(
+      (_) => Platform.isWindows ? ['cmd', '/c', 'mkdir', made.path.replaceAll('/', r'\')] : ['mkdir', made.path],
+    )..hold('a');
+    for (var tries = 0; tries < 100 && !made.existsSync(); tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    keepAwake.release();
+    expect(made.existsSync(), isTrue);
   });
 
   test('asks each system only for idle sleep, and until the app ends', () {

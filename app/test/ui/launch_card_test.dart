@@ -39,7 +39,7 @@ final class _SlowLoginItem implements LoginItem {
   bool get isSupported => true;
 
   @override
-  Future<bool> isOn() async => on;
+  Future<LoginItemState> state() async => LoginItemState.from(on);
 
   @override
   Future<void> turn({required bool on}) async {
@@ -208,13 +208,21 @@ void main() {
       await tap(tester, _switchOf(_atLogin));
       expect(find.widgetWithText(AppDialog, 'Launch at login'), findsOneWidget);
       expect(
-        find.text(
-          'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.',
+        find.descendant(
+          of: find.byType(AppDialog),
+          matching: find.text(
+            'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.',
+          ),
         ),
         findsOneWidget,
       );
       await tap(tester, find.widgetWithText(AppButton, 'OK'));
       expect(isOn(tester, _atLogin), isTrue);
+      final hint = _inCard(find.textContaining('kinhin needs your approval'));
+      expect(hint, findsOneWidget, reason: 'the row still says why it does not open');
+      login.failure = null;
+      await comeBack(tester);
+      expect(hint, findsNothing);
     });
 
     for (final wasOn in const [false, true]) {

@@ -115,6 +115,9 @@ Checked by hand on Linux (X11, 2026-12-24): size, position and maximized state c
 one and before setup; and a Dart side that fails. Not tried: Wayland, macOS and Windows. Try on macOS that the window stays hidden until it is placed, that a maximized one comes back,
 the Dock icon in each mode, and a click on it while the window is hidden.
 
+**One copy.** `OnlyCopy` lets the app run once for each support directory. The first copy holds a lock on `app.lock`, and a second one asks it over `app.sock` to open its window, and ends. Where the
+lock or the socket does not work, the app starts all the same. Checked by hand on Linux (2026-12-24): a second start brings a hidden window back, and after a crash the app starts again.
+
 **Menus of macOS.** `appMenus` lists them, and `macos/Runner/AppMenu.swift` builds them from what it gets over the channel `kinhin/menu`. Flutter's `PlatformMenuBar` is not used: it has no
 rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. Elsewhere Ctrl+, opens the settings. Not tried on a Mac yet.
 
@@ -188,6 +191,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **macOS only:** no Shortcuts and Siri actions (`Intents/`).
+- **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.

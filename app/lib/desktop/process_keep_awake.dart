@@ -21,7 +21,14 @@ final class ProcessKeepAwake implements KeepAwake {
     if (_hold != null) return;
     final [program, ...arguments] = _command(reason);
     final hold = _hold = _Hold();
-    unawaited(hold.start(() => _start(program, arguments)));
+    unawaited(
+      hold.start(
+        () => _start(program, arguments),
+        onKilled: () {
+          if (_hold == hold) _hold = null;
+        },
+      ),
+    );
   }
 
   @override
@@ -36,7 +43,8 @@ final class _Hold {
   Process? _process;
   bool _hasEnded = false;
 
-  Future<void> start(Future<Process> Function() start) async {
+  /// Calls [onKilled] when someone else ended the program. One that ended by itself was refused, and would be again.
+  Future<void> start(Future<Process> Function() start, {required void Function() onKilled}) async {
     final Process process;
     try {
       process = await start();
@@ -48,6 +56,12 @@ final class _Hold {
     unawaited(process.stderr.drain<void>());
     process.stdin.done.ignore();
     _process = process;
+    unawaited(
+      process.exitCode.then((code) {
+        // The number of a signal.
+        if (code < 0) onKilled();
+      }),
+    );
     if (_hasEnded) _stop(process);
   }
 

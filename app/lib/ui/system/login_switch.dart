@@ -12,7 +12,7 @@ final class LoginSwitch extends ChangeNotifier {
   }
 
   final LoginItem? _item;
-  bool _isOn = false;
+  LoginItemState _state = LoginItemState.off;
   int _changes = 0;
   Future<LoginItemFailure?> _lastChange = Future.value();
   bool _disposed = false;
@@ -21,20 +21,23 @@ final class LoginSwitch extends ChangeNotifier {
   bool get isSupported => _item?.isSupported ?? false;
 
   /// Whether the app is on the list. During a change, what was asked for.
-  bool get isOn => _isOn;
+  bool get isOn => _state != LoginItemState.off;
+
+  /// Whether the app is on the list, but the user must still allow it in the system's settings.
+  bool get needsApproval => _state == LoginItemState.needsApproval;
 
   /// Reads the list again: the user can also change it in the system's settings.
   Future<void> look() async {
     if (!isSupported) return;
-    final isOn = await _item!.isOn();
+    final state = await _item!.state();
     // A change that began since then reads it when it ends.
-    if (_changes == 0) _show(isOn);
+    if (_changes == 0) _show(state);
   }
 
   /// Puts the app on the list or takes it off, after the changes before it. Answers what went wrong.
   Future<LoginItemFailure?> turn({required bool on}) {
     _changes++;
-    _show(on);
+    _show(LoginItemState.from(on));
     return _lastChange = _lastChange.then((_) => _perform(on: on));
   }
 
@@ -50,9 +53,9 @@ final class LoginSwitch extends ChangeNotifier {
     return failure;
   }
 
-  void _show(bool isOn) {
-    if (_disposed || isOn == _isOn) return;
-    _isOn = isOn;
+  void _show(LoginItemState state) {
+    if (_disposed || state == _state) return;
+    _state = state;
     notifyListeners();
   }
 

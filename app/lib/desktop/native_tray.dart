@@ -112,8 +112,6 @@ final class NativeTray implements Tray {
     final bus = DBusClient.session();
     try {
       return await bus.nameHasOwner('org.kde.StatusNotifierWatcher');
-    } on Exception {
-      return false;
     } finally {
       await bus.close();
     }

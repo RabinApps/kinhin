@@ -25,17 +25,27 @@ class AppSwitch extends StatelessWidget {
       child: SizedBox(
         width: 40,
         height: 24,
-        child: FittedBox(
-          child: Switch(
-            value: value,
-            onChanged: onChanged,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            thumbColor: const WidgetStatePropertyAll(Color(0xFFFFFFFF)),
-            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-            trackColor: WidgetStateProperty.resolveWith((states) {
-              final color = states.contains(WidgetState.selected) ? colors.accent : colors.ink.withValues(alpha: 0.35);
-              return states.contains(WidgetState.disabled) ? color.withValues(alpha: 0.2) : color;
-            }),
+        // The framework's switch is larger, with a margin around it.
+        child: OverflowBox(
+          maxWidth: double.infinity,
+          maxHeight: double.infinity,
+          child: Transform.scale(
+            scale: 0.75,
+            child: Switch(
+              value: value,
+              onChanged: onChanged,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              thumbColor: const WidgetStatePropertyAll(Color(0xFFFFFFFF)),
+              // With an icon the thumb has one size, on and off.
+              thumbIcon: const WidgetStatePropertyAll(Icon(null)),
+              trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+              trackColor: WidgetStateProperty.resolveWith((states) {
+                final color = states.contains(WidgetState.selected)
+                    ? colors.accent
+                    : colors.ink.withValues(alpha: 0.35);
+                return states.contains(WidgetState.disabled) ? color.withValues(alpha: 0.2) : color;
+              }),
+            ),
           ),
         ),
       ),

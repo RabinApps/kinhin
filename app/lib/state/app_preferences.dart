@@ -69,10 +69,14 @@ final class AppPreferences extends ChangeNotifier {
   WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
   set windowPlace(WindowPlace? place) => _set('window', place?.toJson());
 
+  /// Called after a [reset], to undo what the app itself set up in the system.
+  void Function()? onReset;
+
   /// Forgets everything, as if the app had never run.
   void reset() {
     _values.clear();
     _save();
+    onReset?.call();
   }
 
   T? _named<T extends Enum>(List<T> values, String key) => values.asNameMap()[_values[key]];

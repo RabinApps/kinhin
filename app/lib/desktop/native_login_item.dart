@@ -40,7 +40,7 @@ final class _WindowsLoginItem implements LoginItem {
   bool get isSupported => kReleaseMode && _item != null;
 
   @override
-  Future<bool> isOn() async => _item!.isEnabled;
+  Future<LoginItemState> state() async => LoginItemState.from(_item!.isEnabled);
 
   @override
   Future<void> turn({required bool on}) async {

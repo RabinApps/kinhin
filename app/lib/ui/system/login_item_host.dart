@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../desktop/login_item.dart';
+import '../../desktop/system_services.dart';
 import '../../i18n/translations.g.dart';
-import '../../state/settings_controller.dart';
+import '../../state/app_preferences.dart';
 import '../components/app_dialog.dart';
 import 'login_switch.dart';
 
@@ -24,7 +25,8 @@ Future<void> changeLoginItem(BuildContext context, {required bool on}) async {
   );
 }
 
-/// Takes the app off that list when a reset erased the settings: an app that was reset must not open by itself.
+/// Follows a reset that erased the settings: it opens the window for setup, and takes the app off that list, because an
+/// app that was reset must not open by itself.
 class LoginItemHost extends StatefulWidget {
   /// Creates the host.
   const LoginItemHost({super.key, required this.child});
@@ -37,21 +39,24 @@ class LoginItemHost extends StatefulWidget {
 }
 
 class _LoginItemHostState extends State<LoginItemHost> {
-  late final SettingsController _settings = context.read<SettingsController>();
+  late final AppPreferences _preferences = context.read<AppPreferences>();
 
   @override
   void initState() {
     super.initState();
     // Made here, it knows the answer before the page that shows it opens.
     final login = context.read<LoginSwitch>();
-    _settings.onSettingsErased = () {
+    final window = context.read<SystemServices>().window;
+    _preferences.onReset = () {
+      // What comes next, setup or a failure, is in the window, which the user may have closed.
+      window?.open();
       if (login.isSupported) unawaited(changeLoginItem(context, on: false));
     };
   }
 
   @override
   void dispose() {
-    _settings.onSettingsErased = null;
+    _preferences.onReset = null;
     super.dispose();
   }
 

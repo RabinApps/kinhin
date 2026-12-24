@@ -14,7 +14,8 @@ final class MacLoginItem implements LoginItem {
   final bool isSupported;
 
   @override
-  Future<bool> isOn() async => await _channel.invokeMethod<bool>('isOn') ?? false;
+  Future<LoginItemState> state() async =>
+      LoginItemState.values.asNameMap()[await _channel.invokeMethod<String>('state')] ?? LoginItemState.off;
 
   @override
   Future<void> turn({required bool on}) async {

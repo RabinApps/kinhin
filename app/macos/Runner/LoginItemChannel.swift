@@ -1,7 +1,7 @@
 import FlutterMacOS
 import ServiceManagement
 
-/// The app in the user's login items, for `lib/desktop/mac_login_item.dart`: `isOn`, and `turn` with whether it should be.
+/// The app in the user's login items, for `lib/desktop/mac_login_item.dart`: `state`, and `turn` with whether it should be.
 enum LoginItemChannel {
   static func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "kinhin/login_item", binaryMessenger: messenger)
@@ -11,10 +11,13 @@ enum LoginItemChannel {
         return
       }
       switch call.method {
-      case "isOn":
-        // An app that waits for the user's approval is on the list too.
-        let status = SMAppService.mainApp.status
-        result(status == .enabled || status == .requiresApproval)
+      case "state":
+        // The names of LoginItemState.
+        switch SMAppService.mainApp.status {
+        case .enabled: result("on")
+        case .requiresApproval: result("needsApproval")
+        default: result("off")
+        }
       case "turn":
         result(turn(on: call.arguments as? Bool ?? false))
       default:
