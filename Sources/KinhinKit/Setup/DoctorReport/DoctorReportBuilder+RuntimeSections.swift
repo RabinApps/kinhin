@@ -82,7 +82,9 @@ extension DoctorReportBuilder {
             state: verdict.state, ok: verdict.ok, fix: fix, image: wanted, imageFound: imageFound,
             platform: docker.platform.rawValue, imageArchitecture: imageArch,
             note: docker.platform.isEmulated ? LinuxPlatform.emulationNotice : nil,
-            versions: versions
+            versions: versions,
+            runtimeSandbox: docker.runtimeSandbox?.rawValue,
+            sandboxFound: docker.runtimeSandbox.map { $0.isInstalled }
         )
     }
 

@@ -131,6 +131,7 @@ struct IsolationView: View {
                         trailing: { Chip(verbatim: entry.mode.rawValue, tone: tone(entry.mode)) })
                 }
                 runnerSandbox
+                gvisor
                 HintText(
                     "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
                 )
@@ -197,6 +198,42 @@ struct IsolationView: View {
             trailing: {
                 model.runnerSandbox ? Chip("On", tone: .accent) : Chip("Off")
             })
+    }
+
+    /// gVisor for strict container pools. Only detected runtimes can be turned on, so until doctor finds `runsc`
+    /// the switch is off and says why.
+    private var gvisor: some View {
+        let reason: String? =
+            model.gvisorDetected == nil
+            ? String(localized: "Checking for a runsc runtime…", bundle: .l10n, comment: "Isolation page, gVisor row")
+            : model.gvisorDetected == false
+                ? String(
+                    localized:
+                        "Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.",
+                    bundle: .l10n, comment: "Isolation page, gVisor row: why the switch is off")
+                : String(
+                    localized: "runsc was found, but config.yaml has no gVisor setting to turn on yet.",
+                    bundle: .l10n, comment: "Isolation page, gVisor row: why the switch is off")
+        return VStack(alignment: .leading, spacing: Spacing.xs) {
+            InsetRow(
+                content: {
+                    RowLabel(
+                        "gVisor (runsc) for strict containers",
+                        detail:
+                            "Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface."
+                    )
+                },
+                trailing: {
+                    Toggle("gVisor (runsc) for strict containers", isOn: .constant(false))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .disabled(true)
+                        .accessibilityIdentifier("isolation-gvisor")
+                })
+            if let reason {
+                StatusText(verbatim: reason, style: .warn)
+            }
+        }
     }
 
     private func tone(_ mode: IsolationMode) -> Chip.Tone {

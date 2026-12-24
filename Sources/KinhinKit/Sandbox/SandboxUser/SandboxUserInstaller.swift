@@ -82,6 +82,8 @@ public struct SandboxUserInstaller: Sendable {
         steps.append(
             .file(path: layout.manifest, contents: try Self.encoded(manifest), owner: 0, group: 0, mode: 0o644))
         steps.append(.directory(path: layout.locks, owner: 0, group: 0, mode: 0o755))
+        // Where root makes each ephemeral user's home (`EphemeralUserRoot`); only root can change it.
+        steps.append(.directory(path: layout.runs, owner: 0, group: 0, mode: 0o755))
         if try system.groupID(SandboxUserLayout.groupName) != manifest.gid {
             steps.append(.createGroup(name: SandboxUserLayout.groupName, gid: manifest.gid))
         }
@@ -113,7 +115,8 @@ public struct SandboxUserInstaller: Sendable {
         steps.append(
             .sudoers(
                 path: layout.sudoersFile,
-                contents: try SandboxSudoers.rule(owner: owner.name, accounts: accounts)))
+                contents: try SandboxSudoers.rule(owner: owner.name, accounts: accounts)
+                    + SandboxSudoers.ephemeralRule(owner: owner.name, helper: layout.helper)))
         return Plan(steps: steps, notes: [], users: accounts.count, update: update)
     }
 
@@ -316,6 +319,7 @@ public struct SandboxUserInstaller: Sendable {
         if let step = passwdStep(from: passwd, to: kept) { steps.append(step) }
         if system.item(at: layout.binaries) != nil { steps.append(.removeTree(path: layout.binaries)) }
         if system.item(at: layout.locks) != nil { steps.append(.removeTree(path: layout.locks)) }
+        if system.item(at: layout.runs) != nil { steps.append(.removeEmptyDirectory(path: layout.runs)) }
         steps.append(.removeFile(path: layout.manifest))
         steps.append(.removeEmptyDirectory(path: layout.root))
         return Plan(steps: steps, notes: notes)

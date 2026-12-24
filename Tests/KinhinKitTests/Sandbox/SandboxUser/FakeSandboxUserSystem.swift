@@ -45,11 +45,17 @@ final class FakeSandboxUserSystem: SandboxUserSystem, Sendable {
     }
 
     func perform(_ step: SandboxInstallStep) throws {
+        if case .claim(let path) = step, state.withLock({ $0.items[path] != nil }) {
+            throw SandboxError.separateUser("\(path) is already in use")
+        }
         state.withLock { state in
             state.performed.append(step)
             switch step {
             case .directory(let path, let owner, let group, let mode):
                 state.items[path] = SandboxFileItem(kind: .directory, owner: owner, group: group, mode: mode)
+            case .claim(let path):
+                state.items[path] = SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o600)
+                state.contents[path] = Data()
             case .file(let path, let contents, let owner, let group, let mode):
                 state.items[path] = SandboxFileItem(kind: .file, owner: owner, group: group, mode: mode)
                 state.contents[path] = Data(contents.utf8)

@@ -12,7 +12,8 @@ import XCTest
 ///
 /// Not a regression test: it asserts nothing and is skipped unless `KINHIN_CAPTURE_OUT` names a folder. Run it
 /// through `scripts/capture-ui.sh`, which points the app at a throwaway config and keeps tokens out of the Keychain.
-/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages.
+/// `KINHIN_CAPTURE_PAGES` (comma-separated page names, e.g. `runtimes,settings`) renders only those pages. The setup
+/// wizard is `wizard`, the sheets are `sheet-<name>` and the menu is `menu`; without the variable all are rendered.
 ///
 /// Add a screen or a Diagnostics pane to `pages` below when you add one to the app.
 @MainActor
@@ -91,11 +92,16 @@ final class UICaptureTests: MainWindowTestCase {
                     name: "\(page.name)-\(variant.tag)", variant: variant)
             }
         }
-        for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
-            await captureWizard(variant)
+        if onlyPages?.contains("wizard") ?? true {
+            for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
+                await captureWizard(variant)
+            }
         }
-        for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
-            await captureSheets(variant)
+        // Sheets are named `sheet-<name>`: the whole pass is skipped unless one is asked for.
+        if onlyPages?.contains(where: { $0.hasPrefix("sheet-") }) ?? true {
+            for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
+                await captureSheets(variant)
+            }
         }
         captureMenus()
     }
@@ -143,6 +149,13 @@ final class UICaptureTests: MainWindowTestCase {
         isolation.configURL = isolationConfig
         isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         isolation.ownUserProbe = { false }
+        // Fixed as the sandbox users are: the export shows a Mac without runsc, whatever the rendering Mac has.
+        isolation.gvisorProbe = { false }
+        // Doctor's report of per-task users (the export shows it available).
+        isolation.ephemeralUserProbe = { true }
+        // The sandbox engine's tools, fixed to the versions the export shows, so the rows do not depend on what this
+        // Mac has installed.
+        isolation.probe = { Self.sandboxEngineChecks }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }
@@ -182,6 +195,14 @@ final class UICaptureTests: MainWindowTestCase {
             runtime: tart
 
         """
+
+    /// The sandbox engine's checks, as the export shows them. sandbox-exec is needed on macOS and is not in the export.
+    private nonisolated static let sandboxEngineChecks: [SandboxRequirements.Check] = [
+        .init(name: "srt", ok: true, detail: "0.0.83"),
+        .init(name: "node", ok: true, detail: "v22.14.0"),
+        .init(name: "ripgrep", ok: true, detail: "14.1"),
+        .init(name: "sandbox-exec", ok: true, detail: "/usr/bin/sandbox-exec"),
+    ]
 
     /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
     private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
@@ -283,7 +304,7 @@ final class UICaptureTests: MainWindowTestCase {
                 model.select("nightly-backup")
                 await model.checkSelected()
             },
-            Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
+            Page(name: "isolation", height: 2600, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
             Page(name: "runtimes", height: 3300, allVariants: true) { tabs.select(.runtimes) },
             Page(name: "accounts", height: 1500, allVariants: false) { tabs.select(.accounts) },

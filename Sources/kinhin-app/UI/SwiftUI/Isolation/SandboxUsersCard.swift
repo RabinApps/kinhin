@@ -31,12 +31,38 @@ struct SandboxUsersCard: View {
                     content: { RowLabel(verbatim: user.name, detail: "uid \(user.uid)") },
                     trailing: { user.busy ? Chip("Busy", tone: .accent) : Chip("Idle") })
             }
+            perTaskStatus
             HintText("The app does not install them. Settings → Sandbox can remove them.")
         } else {
             SandboxUserNotice(readiness: readiness)
             if readiness.status.fix != nil || !readiness.toolProblems.isEmpty {
                 HintText("The app does not install them. Run these commands yourself.")
             }
+        }
+    }
+
+    /// Read-only: whether doctor says this Mac can make a fresh macOS user for each task. Until doctor has reported
+    /// it, the row is a placeholder and says so, rather than claiming either answer.
+    @ViewBuilder
+    private var perTaskStatus: some View {
+        if let available = model.ephemeralUsersAvailable {
+            InsetRow(
+                content: {
+                    RowLabel(
+                        "Ephemeral per-task users",
+                        detail: available
+                            ? "Doctor: each task gets a fresh macOS user, deleted when it finishes."
+                            : "Doctor: this Mac can’t create per-task users.")
+                },
+                trailing: { available ? Chip("Available", tone: .ok) : Chip("Not available") })
+        } else {
+            InsetRow(
+                content: {
+                    RowLabel(
+                        "Ephemeral per-task users",
+                        detail: "Doctor has not checked this yet. Run kinhin doctor to see it.")
+                },
+                trailing: { Chip("Not checked") })
         }
     }
 
