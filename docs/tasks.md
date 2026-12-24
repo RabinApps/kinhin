@@ -110,6 +110,7 @@ nothing is added until you press **Add Task**.
 | Certificate expiry | Fails when a host's TLS certificate expires within the number of days you set. | sandbox | `0 9 * * *` |
 | API report | Fetches an HTTPS report with a token from the Keychain, saved as `report.json`. | sandbox | `0 6 * * *` |
 | Repository mirror | Makes a `git clone --mirror` and saves it as `repo.bundle`. | sandbox | `0 4 * * 0` |
+| AI review | Builds the `ai-review` Rust program from a repository (`rustc`, no crates), then asks a local Ollama on `127.0.0.1` for a verdict on the latest commit (`decision.json`, from `clef-flash`) and a written review (`review.md`, from `qwen3:8b`). The sandbox may reach only the program's host, the reviewed repository's host and the Ollama address. Runs by hand. | sandbox | by hand |
 
 The inputs are checked before anything is written. A repository must be an `https://` URL with no shell syntax in it.
 The inputs that become environment variables (the stale-branch cutoff, the expected status) never go into the command.

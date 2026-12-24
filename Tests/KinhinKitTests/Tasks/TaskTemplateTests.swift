@@ -7,10 +7,35 @@ final class TaskTemplateTests: XCTestCase {
         try XCTUnwrap(TaskTemplateCatalog.all.first { $0.id == id })
     }
 
-    func testCatalogHasSevenUniqueTemplates() {
-        XCTAssertEqual(TaskTemplateCatalog.all.count, 7)
-        XCTAssertEqual(Set(TaskTemplateCatalog.all.map(\.id)).count, 7)
-        XCTAssertEqual(Set(TaskTemplateCatalog.all.map(\.name)).count, 7)
+    func testCatalogHasEightUniqueTemplates() {
+        XCTAssertEqual(TaskTemplateCatalog.all.count, 8)
+        XCTAssertEqual(Set(TaskTemplateCatalog.all.map(\.id)).count, 8)
+        XCTAssertEqual(Set(TaskTemplateCatalog.all.map(\.name)).count, 8)
+    }
+
+    func testAIReviewRunsTheProgramAgainstLoopbackOllamaOnly() throws {
+        let review = try template("ai-review")
+        XCTAssertNil(review.problem())
+        let draft = review.draft()
+        XCTAssertNil(draft.cron)
+        XCTAssertEqual(draft.network, ["github.com", "static.rust-lang.org", "127.0.0.1:11434"])
+        XCTAssertEqual(draft.artifacts, ["decision.json", "review.md"])
+        XCTAssertTrue(draft.run.contains("rustc --edition 2021 -O kinhin/examples/ai-review/src/main.rs"))
+        XCTAssertTrue(draft.run.contains("--ollama 127.0.0.1:11434"))
+        XCTAssertNotNil(review.problem(["ollama": "203.0.113.5:11434"]))
+        XCTAssertNotNil(review.problem(["ollama": "localhost"]))
+        XCTAssertNotNil(review.problem(["ollama": "127.0.0.1:99999"]))
+        XCTAssertNotNil(review.problem(["decision_model": "clef flash"]))
+        XCTAssertNotNil(review.problem(["program_ref": "--upload-pack=x"]))
+        XCTAssertNil(review.problem(["ollama": "localhost:9000"]))
+    }
+
+    func testAIReviewCustomizedRepositoryAddsItsHost() throws {
+        let review = try template("ai-review")
+        let draft = review.draft(["repository": "https://gitlab.example.org/team/app.git"])
+        XCTAssertEqual(draft.network, ["github.com", "gitlab.example.org", "static.rust-lang.org", "127.0.0.1:11434"])
+        XCTAssertTrue(
+            draft.run.contains("git clone --no-checkout --depth 2 https://gitlab.example.org/team/app.git repo"))
     }
 
     /// Every template, with its defaults, must make a task the config validator accepts.
