@@ -265,7 +265,27 @@ void main() {
     expect(_inCard(HostCard, find.text('deploy')), findsOneWidget);
     expect(find.textContaining('Host routes run unisolated.'), findsOneWidget);
     expect(find.text('• the iOS Simulator'), findsOneWidget);
+    expect(find.textContaining("kinhin's tokens"), findsNothing, reason: 'the Keychain keeps them');
   });
+
+  for (final system in const [HostSystem.linux, HostSystem.windows]) {
+    testWidgets('says on $system that a job on the host reads the tokens and uses Docker', (tester) async {
+      await _open(
+        tester,
+        prepare: (client) {
+          client.host.system = system;
+          client.isolation.becomeLinux();
+        },
+      );
+      expect(
+        _inCard(HostCard, find.text("Such a job can read kinhin's tokens, and use Docker if your user can.")),
+        findsOneWidget,
+      );
+      expect(find.text('• reading ~/.ssh and other credentials of the user'), findsOneWidget);
+      expect(find.text('• using Docker'), findsOneWidget);
+      expect(find.text('• the iOS Simulator'), findsNothing);
+    });
+  }
 
   testWidgets('says that no host runner starts when one has to be strict', (tester) async {
     await _open(tester, settings: const {'isolation': 'strict'});

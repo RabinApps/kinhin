@@ -3288,8 +3288,11 @@ class Translations$isolation$host$en {
   /// en: 'reading ~/.ssh and the login Keychain, so no code signing with an identity stored there'
   String get blocksKeys => 'reading ~/.ssh and the login Keychain, so no code signing with an identity stored there';
 
-  /// en: 'reading ~/.ssh'
-  String get blocksKeysMachine => 'reading ~/.ssh';
+  /// en: 'reading ~/.ssh and other credentials of the user'
+  String get blocksKeysMachine => 'reading ~/.ssh and other credentials of the user';
+
+  /// en: 'using Docker'
+  String get blocksDocker => 'using Docker';
 
   /// en: 'the iOS Simulator'
   String get blocksSimulator => 'the iOS Simulator';
@@ -4106,6 +4109,9 @@ class Translations$runtimesPage$host$en {
 
   /// en: 'No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.'
   String get noSwitch => 'No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.';
+
+  /// en: 'Such a job can read kinhin's tokens, and use Docker if your user can.'
+  String get rights => 'Such a job can read kinhin\'s tokens, and use Docker if your user can.';
 }
 
 // Path: runtimesPage.routes
@@ -4183,8 +4189,9 @@ class Translations$runtimesPage$addRoute$en {
   /// en: 'Host only: run this repo's code directly on my Mac, unisolated'
   String get consentMac => 'Host only: run this repo\'s code directly on my Mac, unisolated';
 
-  /// en: 'Host only: run this repo's code directly on this machine, unisolated'
-  String get consentOther => 'Host only: run this repo\'s code directly on this machine, unisolated';
+  /// en: 'Host only: run this repo's code directly on this machine, unisolated. Such a job can read kinhin's tokens, and use Docker if your user can.'
+  String get consentOther =>
+      'Host only: run this repo\'s code directly on this machine, unisolated. Such a job can read kinhin\'s tokens, and use Docker if your user can.';
 
   late final Translations$runtimesPage$addRoute$problem$en problem =
       Translations$runtimesPage$addRoute$problem$en.internal(_root);

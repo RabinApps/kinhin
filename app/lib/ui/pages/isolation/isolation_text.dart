@@ -41,7 +41,13 @@ extension IsolationText on Translations {
   /// What the coming sandbox would stop a job on the host from doing.
   List<String> hostSandboxBlocks({required bool onMac}) => [
     isolation.host.blocksHooks,
-    if (onMac) ...[isolation.host.blocksKeys, isolation.host.blocksSimulator] else isolation.host.blocksKeysMachine,
+    if (onMac) ...[
+      isolation.host.blocksKeys,
+      isolation.host.blocksSimulator,
+    ] else ...[
+      isolation.host.blocksKeysMachine,
+      isolation.host.blocksDocker,
+    ],
     isolation.host.blocksWrites,
     isolation.host.blocksNetwork,
   ];
