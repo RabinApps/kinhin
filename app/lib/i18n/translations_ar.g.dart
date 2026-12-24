@@ -1269,13 +1269,13 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String get host => 'المضيف';
   @override
   String hostArm({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} نواة · ‎${memory} GB RAM · ‎${disk} GB متاحة · Apple silicon';
+      '${cores} نواة · ‎${memory} GB RAM‏ · ‎${disk} GB متاحة · Apple silicon';
   @override
   String hostIntel({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} نواة · ‎${memory} GB RAM · ‎${disk} GB متاحة · Intel';
+      '${cores} نواة · ‎${memory} GB RAM‏ · ‎${disk} GB متاحة · Intel';
   @override
   String hostOther({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} أنوية · ‎${memory} GB RAM · ‎${disk} GB متاحة';
+      '${cores} أنوية · ‎${memory} GB RAM‏ · ‎${disk} GB متاحة';
   @override
   String get clt => 'Command Line Tools';
   @override
@@ -1313,7 +1313,7 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String get capacity => 'السعة';
   @override
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
-      '‎${vms} VMs · ${slots} خانة مهام — ${limit}';
+      '‎${vms} VMs‏ · ${slots} خانة مهام — ${limit}';
   @override
   String get diskPressure => 'ضغط القرص';
   @override

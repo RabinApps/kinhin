@@ -1268,13 +1268,13 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String get host => 'Host';
   @override
   String hostArm({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים · Apple silicon';
+      '${cores} ליבות · ‎${memory} GB RAM‏ · ‎${disk} GB פנויים · Apple silicon';
   @override
   String hostIntel({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים · Intel';
+      '${cores} ליבות · ‎${memory} GB RAM‏ · ‎${disk} GB פנויים · Intel';
   @override
   String hostOther({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים';
+      '${cores} ליבות · ‎${memory} GB RAM‏ · ‎${disk} GB פנויים';
   @override
   String get clt => 'Command Line Tools';
   @override
@@ -1313,7 +1313,7 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String get capacity => 'קיבולת';
   @override
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
-      '‎${vms} VM · ${slots} משבצות משימה — ${limit}';
+      '‎${vms} VM‏ · ${slots} משבצות משימה — ${limit}';
   @override
   String get diskPressure => 'עומס דיסק';
   @override
