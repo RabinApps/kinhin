@@ -1,18 +1,30 @@
 {
+  "subtitle": "状態、ログ、ベンチマーク、ツールを 1 か所にまとめています。",
+  "sections": "診断のセクション",
+  "ago": "{time}前",
   "panes": {
+    "health": "状態",
+    "logs": "ログ",
     "benchmarks": "ベンチマーク",
     "containers": "コンテナ",
     "tools": "ツール",
     "isolation": "分離"
   },
   "health": {
+    "title": "状態",
+    "posture": "分離の状態",
+    "recheck": "再確認",
     "probingMac": "この Mac を調査中…",
-    "checked": "{time} に確認済み"
+    "probingMachine": "このマシンを調査中…",
+    "checked": "{time} に確認済み",
+    "whenProbed": "診断を開くと調査を実行します",
+    "none": "なし"
   },
   "checks": {
     "host": "ホスト",
     "hostArm": "{cores} コア · RAM {memory} GB · 空き {disk} GB · Apple シリコン",
     "hostIntel": "{cores} コア · RAM {memory} GB · 空き {disk} GB · Intel",
+    "hostOther": "{cores} コア · RAM {memory} GB · 空き {disk} GB",
     "clt": "コマンドラインツール",
     "tart": "Tart (macOS VM)",
     "healthy": "正常",
@@ -24,12 +36,20 @@
     "containerImageMissing": "イメージ {image} はまだビルドされていません (kinhin image prepare --container)",
     "dockerImageMissing": "イメージ {image} はまだビルドされていません (kinhin image prepare --docker)",
     "dockerUnsupportedMac": "この Mac では非対応 — {reason}",
+    "dockerUnsupportedMachine": "このマシンでは非対応 — {reason}",
+    "dockerNotEnabled": "インストール済み — Linux ジョブ用に有効になっていません (ランタイムでオンにできます)",
+    "dockerNotInstalled": "未インストール — 任意。Linux ジョブを実行します (ランタイムからインストールできます)",
     "images": "イメージのディスク使用量",
     "unusedImages": "未使用のイメージ",
     "capacity": "キャパシティ",
     "capacityDetail": "VM {vms} 台 · ジョブスロット {slots} — {limit}",
     "diskPressure": "ディスク逼迫",
+    "diskPressureDetail": "空き {free} GB。新しい {runtime} インスタンスには {disk} GB と予備 {reserve} GB が必要です — フリートは新規起動を保留しています",
     "isolation": "分離とトランスポート",
+    "isolationFine": "分離を弱めるものは見つかりませんでした",
+    "isolationRefused": "ランナーが起動しないアカウント: {names}",
+    "blockedTasks": "実行できないタスク",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "Softnet が必要ですがインストールされていません — {fix}。ランナー VM は起動しません。",
     "softnetOn": "Softnet オン — ランナー VM は互いに、また LAN から分離されます",
     "softnetStrict": "Softnet は strict の VM のみオン — ほかのランナー VM はネットワークを共有します",
@@ -38,17 +58,54 @@
     "cached": "{size} キャッシュ済み",
     "cachedEmpty": "{size} キャッシュ済み — ランナーと共有されていますが空です (image prepare を実行してください)",
     "projectImages": "プロジェクトイメージ",
+    "storage": "ストレージ · {key}",
+    "storageOn": "{path} · {mount} 上 ✓",
+    "storageOk": "{path} ✓",
+    "storageProblem": "{path} — {problem}",
+    "storageUnusable": "{path} — 使用できません",
+    "hubCache": "Docker Hub のキャッシュ",
+    "hubRunningAt": "{address} で実行中 ✓",
+    "hubRunning": "実行中 ✓",
+    "hubProblem": "停止中 — {reason}",
+    "hubIdle": "停止中 — 最初の Docker ランナーとともに開始します",
+    "hubCached": "{folder} に {size} キャッシュ済み",
+    "hubEmpty": "{folder} にキャッシュはありません",
+    "hubTtlOff": "TTL オフ — 期限切れになりません",
+    "hubTtl": "TTL {time}",
+    "hubTtlNext": "config.yaml では {time} です。キャッシュの次回起動時に適用されます",
+    "hubBroken": "異常 — 破損したエントリ: {count} 件。これらのプルは unexpected EOF で失敗します。次の Docker ランナーがエントリを削除し、取得し直せるようにします。",
+    "hubExamples": "例: {names}",
+    "hubIntact": "エントリは正常です ✓",
+    "notChecked": "未確認",
+    "notCheckedDetail": "このデーモンが確認しない項目: {names}",
     "parts": {
-      "sandboxUsers": "サンドボックス用ユーザ"
+      "alerts": "アラート",
+      "hostRuntime": "マシン上で直接実行するジョブ",
+      "install": "インストール",
+      "sandboxUsers": "サンドボックス用ユーザ",
+      "storage": "ストレージ"
     }
   },
   "posture": {
     "softnetMissing": "必要ですが未インストールのため、VM は起動しません",
+    "softnetOn": "オン — ランナー VM は互いにも LAN にもアクセスできません",
     "softnetStrict": "strict の VM のみオン — ほかのランナー VM はネットワークを共有します",
+    "softnetOff": "オフ — ランナー VM は互いにアクセスでき、LAN にもアクセスできます",
+    "notChecked": "このデーモンでは確認していません",
+    "engine": "サンドボックスエンジン",
+    "engineUnused": "未確認 — 設定にサンドボックスを使用するものはありません",
+    "sharedGuests": "共有ゲスト",
+    "sharedGuestsDetail": "ランナーは互いの認証情報を読み取れます: {names}",
+    "unisolated": "分離されていないルートとタスク",
+    "sharedCache": "共有ツールチェーンキャッシュ",
+    "sharedCacheWritable": "isolation: none のジョブが書き込めます",
+    "sharedCacheSafe": "共有キャッシュに直接書き込むジョブはありません",
     "runnerSandbox": "ランナーのサンドボックス",
     "runnerSandboxOn": "オン — strict でない Linux ゲストの各ランナーをサンドボックス化します",
     "off": "オフ",
-    "hostileSuiteDetail": "実行済み — 自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます (docs/isolation.md)"
+    "hostileSuite": "悪意のあるジョブによるテスト",
+    "hostileSuiteDetail": "実行済み — 自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます (docs/isolation.md)",
+    "hostileSuiteNotRun": "Linux ではクラウドコンテナで耐えました。物理マシンではまだ試していません (docs/isolation.md)"
   },
   "healing": {
     "title": "自己修復",
@@ -82,6 +139,7 @@
     "subtitle": "以前のビルドが保存したトークンへの、このビルドのアクセスを復元します。すべての確認ダイアログで「常に許可」をクリックしてください。",
     "restore": "キーチェーンアクセスを復元",
     "restoring": "復元中…",
+    "failed": "キーチェーンへのアクセスを復元できませんでした",
     "environment": "環境変数モード: 修復するキーチェーンアクセスはありません。",
     "empty": "キーチェーン項目が見つかりません。",
     "restored": "{total} 件中 {count} 件へのアクセスを復元しました。新しいプロセスで検証済みです。",
@@ -91,6 +149,15 @@
     "gone": "キーチェーンに存在しなくなった項目: {names}。"
   },
   "logs": {
+    "find": {
+      "field": "ログ内を検索",
+      "count": "{n}/{total}",
+      "none": "一致なし",
+      "previous": "前の一致",
+      "next": "次の一致",
+      "close": "検索バーを閉じる"
+    },
+    "title": "ログ",
     "search": "ログを検索 (メッセージ、コンポーネント、レベル)",
     "searchShort": "ログを検索",
     "level": "ログレベルで絞り込み",
@@ -105,7 +172,9 @@
     "empty": "ログの行はまだありません。",
     "noMatch": "一致する行がありません。",
     "output": "ログ出力",
-    "openFolder": "ログフォルダを開く"
+    "openFolder": "ログフォルダを開く",
+    "openFailed": "ログフォルダを開けませんでした",
+    "notOpened": "{path} を開いたアプリはありません"
   },
   "suites": {
     "boot": "起動",
@@ -122,7 +191,9 @@
     "videoDetail": "イメージの取得、およびコンテナでのクリーンビルドとキャッシュ済みビデオビルド"
   },
   "benchmarks": {
+    "title": "ベンチマークを実行",
     "subtitleMac": "この Mac で、ランタイムの起動、ワークロードの実行、ツールチェーンのインストールの速さを測定します。一時的な VM とコンテナは、終了後に削除されます。",
+    "subtitleMachine": "このマシンで、ランタイムの起動、ワークロードの実行、ツールチェーンのインストールの速さを測定します。一時的な VM とコンテナは、終了後に削除されます。",
     "lastRun": "{chip} で {when} に最終実行",
     "quick": "クイック",
     "thorough": "徹底",
@@ -134,12 +205,21 @@
     },
     "confirmIdle": "ベンチマークは一時的な VM とコンテナを作成し、終了時に削除します。",
     "confirm": "実行",
+    "startFailed": "ベンチマークを開始できませんでした",
+    "cancelFailed": "ベンチマークを停止できませんでした",
+    "readFailed": "そのレポートを読み取れませんでした",
     "finished": "ベンチマークが完了しました。",
     "cancelled": "ベンチマークをキャンセルしました。",
     "running": "実行中",
+    "comparison": "起動の比較",
+    "medianOf": {
+      "other": "{n} 回の実行の中央値"
+    },
+    "median": "フェーズごとの中央値",
     "skipped": "スキップしました — {reason}",
     "failed": "失敗 — {reason}",
     "stepSkipped": "スキップ",
+    "throughput": "{size}/秒",
     "tool": "ツール",
     "install": "インストール",
     "verify": "検証",
@@ -157,6 +237,7 @@
     "none": "コンテナはありません。",
     "noVolumes": "ボリュームはありません。",
     "notInstalledMac": "{tool} がこの Mac にインストールされていません。Docker Desktop、OrbStack、colima、または Apple の container CLI をインストールしてください。",
+    "notInstalledMachine": "{tool} がこのマシンにインストールされていません。",
     "start": "開始",
     "stop": "停止",
     "restart": "再起動",
@@ -178,10 +259,16 @@
     "deleted": "コンテナ「{name}」を削除しました。",
     "deleteVolumeTitle": "ボリューム「{name}」を削除しますか?",
     "deleteVolumeMessage": "ボリュームとその中のすべてのデータは完全に削除されます。この操作は取り消せません。",
-    "deletedVolume": "ボリューム「{name}」を削除しました。"
+    "deletedVolume": "ボリューム「{name}」を削除しました。",
+    "actionFailed": "「{name}」でその操作を実行できませんでした"
   },
   "tools": {
+    "workflowTitle": "ワークフローをテスト",
+    "workflowSubtitle": "プッシュする前にワークフローファイルをローカルで実行します",
     "chooseWorkflow": "ワークフローファイルを選択…",
-    "makeVideo": "ビデオを作成…"
+    "videoTitle": "ビデオを作成",
+    "videoSubtitle": "コンテナ内でビルドするローンチビデオ",
+    "makeVideo": "ビデオを作成…",
+    "videoHint": "初回ビルドではビデオ用イメージをダウンロードします。"
   }
 }

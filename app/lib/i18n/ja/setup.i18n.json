@@ -1,11 +1,21 @@
 {
   "header": "ステップ {n}/{total} — {title}",
+  "badge": "ステップ {n}/{total}",
   "steps": {
     "connect": "コードを接続",
     "machine": {
-      "mac": "この Mac を準備"
+      "mac": "この Mac を準備",
+      "computer": "このマシンを準備"
     },
     "review": "確認して開始"
+  },
+  "subtitles": {
+    "connect": {
+      "mac": "kinhin で処理するフォージをすべて選び、トークンを貼り付けてください。トークンはキーチェーンに保存されます。",
+      "computer": "kinhin で処理するフォージをすべて選び、トークンを貼り付けてください。トークンはこのマシンの認証情報ストアに保存されます。"
+    },
+    "machine": "ジョブの実行に必要なものをインストールします。あとで「ランタイム」で追加できます。",
+    "review": "概要を確認してから開始してください。どの項目もあとで「アカウント」と「ランタイム」で変更できます。"
   },
   "buttons": {
     "skip": "今はスキップ",
@@ -17,7 +27,9 @@
   "blockers": {
     "connect": "{forges} に接続し、リポジトリ、プロジェクト、またはグループを選択してください (ステップ 1)。",
     "runtime": "ジョブを実行する環境をセットアップしてください (ステップ 2): Linux ランタイム (Docker または Apple コンテナ)、または macOS ジョブ用の tart。",
-    "label": "まだ続行できません: {reasons}"
+    "runtimeDocker": "ジョブを実行する環境をセットアップしてください (ステップ 2): Docker。",
+    "label": "まだ続行できません: {reasons}",
+    "none": "開始できます。"
   },
   "mac": {
     "title": "macOS ジョブ (省略可)",
@@ -41,9 +53,11 @@
   "linux": {
     "title": "Linux ジョブ (省略可)",
     "subtitle": {
-      "mac": "Linux ワークフローを実行するには、いずれかをオンにします。tart がなければ、これだけで十分です。"
+      "mac": "Linux ワークフローを実行するには、いずれかをオンにします。tart がなければ、これだけで十分です。",
+      "computer": "Linux ワークフローを実行するにはオンにします。"
     },
     "setUp": "Linux ジョブをセットアップ…",
+    "none": "有効な Linux ランタイムがありません。",
     "appleContainer": "Apple コンテナ",
     "docker": "Docker",
     "tart": "Tart (Linux VM)",
@@ -51,9 +65,11 @@
     "macosLabel": "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。",
     "tartImage": "ベースイメージを保存しました。反映するにはイメージを再構築してください。",
     "switchedOn": {
-      "mac": "tart がインストールされていないため、Linux ジョブには {runtime} が有効になっています。いつでも下で変更できます。"
+      "mac": "tart がインストールされていないため、Linux ジョブには {runtime} が有効になっています。いつでも下で変更できます。",
+      "computer": "{runtime} がインストールされているため、Linux ジョブ用にオンになっています。いつでも変更できます。"
     },
     "chooseTitle": "Linux ランタイムを選択",
+    "chooseHint": "この Mac で Linux ジョブを実行する方法を選択してください。あとで「ランタイム」で変更できます。",
     "summaries": {
       "appleContainer": "VM 並みの分離、デーモン不要、高密度、1 インスタンスあたり 8 GB — Debian/Ubuntu ベースのイメージのみ、amd64 非対応、ベータ版。",
       "docker": "すでに Docker プロバイダが動作している場合は最も高密度。amd64 はエミュレーションで、JIT/Go/Java/.NET に注意点があります。カーネルは共有されます。",
@@ -72,7 +88,9 @@
   "tools": {
     "installed": "インストール済み ✓",
     "missing": "未インストール",
+    "missingBecause": "未インストール — {reason}",
     "stopped": "インストール済みですが、サービスが実行されていません",
+    "stoppedBecause": "インストール済みですが、動作しません — {reason}",
     "unsupported": "非対応 — {reason}",
     "install": "インストール…",
     "startService": "サービスを開始"
@@ -84,12 +102,15 @@
     "copy": "コマンドをコピー",
     "copied": "コピーしました",
     "download": "{tool} をダウンロード",
+    "failed": "インストールを開始できませんでした",
     "brewTitle": "Homebrew がインストールされていません",
     "brewHint": "kinhin は Homebrew で {tool} をインストールします。先に Homebrew をインストールするか、{tool} を自分でダウンロードしてください。",
     "getBrew": "Homebrew を入手"
   },
+  "buildFailed": "ビルドを開始できませんでした",
   "notSaved": "保存しませんでした — {reason}",
   "review": {
+    "title": "確認",
     "serving": "処理中:",
     "servingNothing": "処理中:  — まだ選択されていません",
     "account": "•  {target} — {forge}、アカウント {name}",
@@ -97,30 +118,43 @@
     "image": "イメージ:  準備中です (約 {gb} GB)。バックグラウンドで続行され、完了すると macOS ジョブが開始されます。",
     "capacity": "キャパシティ:  {shares}",
     "needed": "必要なもの:",
+    "item": "•  {what}",
     "autostart": "ログイン時にフリートを自動的に開始",
     "labels": {
+      "serving": "処理対象",
+      "runsOn": "実行先",
       "image": "イメージ",
-      "capacity": "キャパシティ"
-    }
+      "capacity": "キャパシティ",
+      "needed": "まだ必要なもの"
+    },
+    "nothingChosen": "まだ選択されていません",
+    "imageShort": "準備中です (約 {gb} GB)",
+    "accountShort": "{target} — {forge}、アカウント {name}"
   },
   "runsOn": {
     "mac": "macOS ジョブ (tart)",
     "both": "macOS ジョブ (tart) と Linux ジョブ ({linux})",
     "linux": "Linux ジョブのみ ({linux}) — macOS ジョブには、未セットアップの tart が必要です",
+    "linuxHost": "Linux ジョブ ({linux})",
     "nothing": "まだありません"
   },
   "tune": {
     "title": "調整 (省略可)",
+    "subtitle": "キャパシティを分割し、ツールチェーンの仕組みを確認します。",
     "single": {
-      "mac": "有効なランタイムが 1 つだけのため、分割するものがありません。この Mac のキャパシティを分けるには、前のステップで別のランタイム (Docker、Apple コンテナ、tart) を有効にしてください。"
+      "mac": "有効なランタイムが 1 つだけのため、分割するものがありません。この Mac のキャパシティを分けるには、前のステップで別のランタイム (Docker、Apple コンテナ、tart) を有効にしてください。",
+      "computer": "有効なランタイムが 1 つだけなので、分割するものはありません。"
     },
+    "shares": "配分の合計は常に 100% です。{runtime} には残りの {percent}% が割り当てられます。",
+    "share": "{runtime}、配分 (%)",
     "toolchains": "ツールチェーン",
     "intro": "リポジトリごとに独自のツールチェーンが必要ですが、このアプリでは何も選択しません。リポジトリの .kinhin/config.yml (または旧 .kinhin.yml。config.yaml で projects: エントリに repo_file: true を指定すると有効) で宣言するか、config.yaml の projects[].toolchains に直接記載してください。",
     "repoTitle": "リポジトリ内: .kinhin/config.yml",
     "repoNote": "これを .kinhin/config.yml としてリポジトリにコミットし、2 番目のスニペットで config.yaml で有効にします。",
     "honorTitle": "config.yaml で: リポジトリのファイルを使用",
     "honorNote": {
-      "mac": "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。"
+      "mac": "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。",
+      "computer": "デフォルトはオフ: このマシンにインストールする内容はリポジトリのファイルで指定します。"
     },
     "directTitle": "config.yaml で: ツールチェーンを直接記載",
     "directNote": "リポジトリのファイルは不要です。これらのバージョンは、一致するすべてのリポジトリに適用されます。",

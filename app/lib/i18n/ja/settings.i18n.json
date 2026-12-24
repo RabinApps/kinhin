@@ -1,8 +1,12 @@
 {
   "notSaved": "保存しませんでした — {reason}",
   "notApplied": "設定の変更は適用されませんでした",
+  "unreadableConfig": "config.yaml に問題があります — {reason}。ランタイム →「YAML を編集」で修正してください。",
+  "stillSaving": "別の変更を保存中です — しばらくしてからもう一度お試しください。",
   "language": {
-    "title": "言語"
+    "title": "言語",
+    "system": "システムと同じ",
+    "notKept": "kinhin を終了するまで有効ですが、保存できませんでした: {reason}"
   },
   "launch": {
     "title": "起動",
@@ -32,14 +36,18 @@
   "updates": {
     "title": "アップデート",
     "version": "kinhin {current}",
+    "unversioned": "開発ビルド",
     "lastChecked": "kinhin {current} — 最終確認 {when}",
     "checking": "kinhin {current} — 確認中…",
     "upToDate": "kinhin {current} は最新です",
     "upToDateSince": "kinhin {current} は最新です — 最終確認 {when}",
     "available": "アップデートがあります — kinhin {version} (現在のバージョン: {current})。",
     "failed": "アップデートの確認に失敗しました: {reason}",
+    "elsewhere": "このコピーは自動ではアップデートされません。インストールしたときと同じ方法でアップデートしてください。",
     "check": "アップデートを確認…",
-    "install": "アップデートをインストール…"
+    "install": "アップデートをインストール…",
+    "badge": "アップデートがあります",
+    "badgeHint": "アップデートがあります — kinhin {version}"
   },
   "commandLine": {
     "title": "コマンドラインツール",
@@ -56,15 +64,19 @@
     "needsMove": "先に kinhin を「アプリケーション」フォルダに移動してください。",
     "install": "コマンドラインツールをインストール",
     "useThisCopy": "このコピーを使う",
-    "pathHint": "ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。"
+    "pathHint": "ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。",
+    "failed": "リンクを作成できませんでした"
   },
   "files": {
     "title": "ファイル",
+    "subtitle": "ここの内容はすべて config.yaml に保存されます — 操作項目のない設定はファイルを開いて変更してください。",
+    "logs": "ログ",
     "openConfig": "設定ファイルを開く",
     "openLogs": "ログフォルダを開く"
   },
   "telemetry": {
     "title": "テレメトリ",
+    "subtitle": "メトリクスとトレースをご自身のコレクターに送信します",
     "send": "テレメトリを送信",
     "on": "テレメトリはオンで、{signals} をエクスポートしています。",
     "notRunning": "テレメトリは config.yaml でオンになっていますが、動作していません。OTEL_SDK_DISABLED が設定されているか、エクスポーターを開始できなかった可能性があります。ログを確認してください。",
@@ -72,24 +84,60 @@
     "off": "テレメトリはオフです。",
     "unreachable": "daemon のテレメトリ状態を読み取れませんでした: {reason}",
     "exportedBy": "daemon がエクスポートしています。",
+    "prometheusUrl": "Prometheus の URL",
     "prometheusAddress": "Prometheus のアドレス",
     "noProblems": "エクスポートの問題は報告されていません。",
     "recentProblem": "エクスポートの問題 {when}(これまで {count} 件): {message}",
     "lastProblem": "直近のエクスポートの問題 {when}(これまで {count} 件): {message}",
+    "ago": "{time}前",
     "turnedOn": "config.yaml でテレメトリをオンにしました。",
     "turnedOff": "config.yaml でテレメトリをオフにしました。",
     "addressSaved": "Prometheus のアドレスを config.yaml に保存しました。",
     "addressRemoved": "Prometheus エンドポイントを config.yaml から削除しました。",
     "hint": "コレクターのアドレス、シグナルなどは config.yaml で設定します。コレクターの認証情報はファイルではなく、環境変数 OTEL_EXPORTER_OTLP_HEADERS に設定してください。"
   },
+  "alerts": {
+    "title": "アラート",
+    "subtitle": "失敗と自己修復イベントの Webhook",
+    "send": "アラートを送信",
+    "allEvents": "すべてのイベント",
+    "test": "テスト",
+    "none": "Webhook はまだありません。アラートを受け取るには追加してください。",
+    "add": "Webhook を追加…",
+    "turnedOn": "config.yaml でアラートをオンにしました。",
+    "turnedOff": "config.yaml でアラートをオフにしました。",
+    "removed": "Webhook {name} を削除しました。",
+    "saved": "Webhook {name} を保存しました。",
+    "tested": "テストアラートを {name} に送信しました。",
+    "testFailed": "{name} へのテストに失敗しました — {reason}",
+    "hintMac": "Webhook の URL は config.yaml に保存され、ここではパスを除いて表示されます。トークンはファイルではなくキーチェーンに保存されます。",
+    "hint": "Webhook の URL は config.yaml に保存され、ここではパスを除いて表示されます。トークンはファイルではなくシステムの認証情報ストアに保存されます。"
+  },
   "webhook": {
+    "addTitle": "Webhook を追加",
+    "editTitle": "Webhook を編集",
     "name": "名前",
-    "defaultSeverity": "デフォルト"
+    "format": "形式",
+    "url": "URL",
+    "urlHint": "https://hooks.example.com/…",
+    "urlKept": "保存済みの URL を維持するには空欄にします",
+    "token": "トークン",
+    "tokenHintMac": "省略可能な Bearer トークン。キーチェーンに保存されます",
+    "tokenHint": "省略可能な Bearer トークン。config.yaml の外に保存されます",
+    "minSeverity": "最低重大度",
+    "defaultSeverity": "デフォルト",
+    "events": "イベント",
+    "allEvents": "すべてのイベントタイプ",
+    "noEvents": "イベントタイプを 1 つ以上、またはすべて選択してください。",
+    "tokenNotStored": "Webhook は保存しましたが、トークンを保存できませんでした — {reason}"
   },
   "daemon": {
     "title": "デーモンモード",
     "subtitleMac": "フリートはバックグラウンドの LaunchAgent で動作し、kinhin を終了しても動き続けます。",
+    "subtitle": "フリートはバックグラウンドサービスで動作し、kinhin を終了しても動き続けます。",
     "installed": "インストール済み",
+    "yes": "はい",
+    "no": "いいえ",
     "running": "実行中",
     "serving": "フリートを処理中",
     "notServing": "処理していません",
@@ -99,6 +147,9 @@
     "restarting": "デーモンを再起動しています…",
     "installing": "デーモンをインストール中…",
     "uninstalling": "デーモンをアンインストール中…",
+    "restartFailed": "デーモンを再起動できませんでした",
+    "installFailed": "デーモンをインストールできませんでした",
+    "uninstallFailed": "デーモンをアンインストールできませんでした",
     "uninstallHint": "アンインストールするとフリートは停止します。kinhin は次に開いたときにデーモンを再インストールします。",
     "confirmTitle": "デーモンをアンインストールしますか？",
     "confirmMessage": "フリートは停止し、VM は削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。",
@@ -109,39 +160,74 @@
     "useThisCopy": "このアプリのコピーを使う"
   },
   "sandbox": {
+    "title": "サンドボックス",
     "users": "サンドボックス用ユーザ",
     "ready": "インストール済み",
     "notInstalled": "未インストール",
     "needsAttention": "要確認",
+    "notChecked": "未確認",
+    "unknown": "このバージョンではサンドボックス用ユーザを確認できないため、まだこの Mac に残っている可能性があります。",
     "missing": "サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。",
     "broken": "サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。",
     "installWith": "ターミナルでサンドボックスユーザーとそのツールをインストールします (1 つのコマンド):",
     "repairWith": "ターミナルで修復します (1 つのコマンド):",
-    "copyCommand": "コマンドをコピー"
+    "copyCommand": "コマンドをコピー",
+    "uninstall": "サンドボックスをアンインストール",
+    "uninstallHint": "kinhin のサンドボックス用ユーザ (_kinhinsb*) とそのホームディレクトリを削除します。管理者パスワードの入力が必要です。",
+    "uninstallFailed": "サンドボックスをアンインストールできませんでした",
+    "confirmTitle": "サンドボックス用ユーザを削除しますか?",
+    "confirmMessage": "kinhin のサンドボックス用ユーザ (_kinhinsb*)、そのホームディレクトリ、sudoers ルールを削除します。strict のサンドボックスタスクにはこれらのユーザが必要なため、`kinhin sandbox setup` をもう一度実行するまで動作しません。この操作は取り消せません。",
+    "confirm": "削除する"
   },
   "reset": {
     "title": "リセット",
     "action": "kinhin をリセット…",
+    "detail": "認証情報、デーモン、またはすべてを消去します。確認は 3 回あります。",
     "preparing": "リセットを準備中…",
+    "failed": "kinhin をリセットできませんでした",
     "scopeTitle": "kinhin をリセット",
     "scopeMessage": "消去する範囲を選択してください。次の画面で削除される内容を正確に確認できます — この操作は取り消せません。",
     "next": "続ける",
     "planTitle": "kinhin をリセット — {scope}?",
+    "planMessage": "以下が消去されます。この操作は取り消せません。",
     "wordTitle": "確認のため reset と入力",
     "wordMessage": "kinhin は上記のすべてを完全に削除します。元に戻すことはできず、何も残りません。",
     "wordHint": "{word} と入力",
     "erase": "消去",
+    "sandboxToo": {
+      "title": "サンドボックス用ユーザも削除しますか?",
+      "message": "「すべて」を選ぶと、kinhin のサンドボックス用ユーザ (_kinhinsb*) とそのホームディレクトリも削除されます。この操作は取り消せません。",
+      "confirm": "削除する"
+    },
     "scopes": {
-      "sandbox": "サンドボックス用ユーザ"
+      "config": "設定と認証情報",
+      "daemon": "デーモン",
+      "sandbox": "サンドボックス用ユーザ",
+      "all": "すべて"
+    },
+    "summaries": {
+      "config": "設定ファイル、保存されているすべてのトークン、ログ、ローカルの状態を削除します。VM、イメージ、ツールチェーンのキャッシュ、デーモンは残ります。",
+      "daemon": "フリートを停止し、バックグラウンドデーモンを削除します。それ以外はすべて残ります。`kinhin daemon install` で再インストールできます。",
+      "sandbox": "kinhin のサンドボックス用ユーザ (_kinhinsb*) と、/private/var/kinhin-sandbox にあるそのホームディレクトリを削除します。それ以外はすべて残ります。`kinhin sandbox setup` で再作成できます。",
+      "allMac": "初期状態へのリセット: 設定、トークン、ログ、状態、デーモン、すべての VM とイメージ、ツールチェーンのキャッシュ、kinhin のサンドボックス用ユーザを削除します。",
+      "all": "初期状態へのリセット: 設定、トークン、ログ、状態、デーモン、ツールチェーンのキャッシュを削除します。"
     }
   },
   "feedback": {
-    "title": "フィードバック"
+    "title": "フィードバック",
+    "report": "問題を報告",
+    "hint": "ブラウザで GitHub の Issue を開きます。",
+    "withSupport": "フィードバックと支援"
   },
   "support": {
     "title": "kinhin を支援",
+    "subtitle": "kinhin は無料で、1 人の開発者が作っています。",
     "open": "kinhin を支援…",
+    "hint": "サイドバーの星と同じ画面を開きます。",
     "message": "kinhin は無料で、1 人の開発者が作っています。寄付とスポンサーが開発を支えています。",
+    "gitHub": "毎月または 1 回限りのスポンサー、プランあり",
+    "payPal": "1 回限りの寄付",
+    "coffee": "1 回限り、または月 1 ドル",
     "wantLogo": "ロゴを掲載しませんか?",
     "becomeSponsor": "スポンサーになる"
   }

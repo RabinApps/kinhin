@@ -4,7 +4,8 @@
     "paused": "フリートは一時停止中です。",
     "running": "フリートは実行中です。",
     "autoResume": "自動再開はオンです — キューが空になるとフリートを解放します。",
-    "active": "{active} 台中 {capacity} 台の VM がアクティブです。",
+    "autoResumeCadence": "自動再開はオンです — {seconds} 秒ごとにキューを確認し、空になると再開します。",
+    "active": "{capacity} 台中 {active} 台の VM がアクティブです。",
     "queued": {
       "other": "{n} 件のジョブが待機中です。"
     },
@@ -36,7 +37,8 @@
     "deleted": "VM {id} を削除しました。",
     "deletedAutoResume": "VM {id} を削除しました。フリートは一時停止中です。キューが空になると自動再開で解放されます。",
     "deletedPaused": "VM {id} を削除しました。フリートは一時停止中のため、再開するまで再作成されません。",
-    "deleting": "{id} を削除中です — しばらくしてからフリートの状態を確認してください。"
+    "deleting": "{id} を削除中です — しばらくしてからフリートの状態を確認してください。",
+    "stillPaused": "フリートはまだ一時停止中です。新しいジョブを実行するときに再開してください。"
   },
   "diagnosis": {
     "cloning": "VM {id} はまだクローン中です。",
@@ -47,6 +49,7 @@
     "busy": "VM {id} はジョブを実行中です。",
     "deleting": "VM {id} は削除中です。",
     "failed": "VM {id} は失敗しました。",
+    "unknownPhase": "VM {id}: {phase}。",
     "job": "ジョブ {job} を処理中です。",
     "lastJob": "直前のジョブは {job} でした。",
     "lastError": "最後のエラー: {error}。"
@@ -59,7 +62,14 @@
   },
   "doctor": {
     "ready": "問題ありません。",
+    "readyInPart": "確認した項目はすべて問題ありません。このデーモンが確認しない項目は、診断を開いてご覧ください。",
     "notReady": "kinhin の準備が完全には整っていません。詳細は診断で確認してください。",
+    "problem": "{title}: {detail}",
     "problems": "{title}: {detail} (ほか {more} 件)"
+  },
+  "failed": {
+    "notSetUp": "kinhin はまだセットアップされていません。kinhin を開いてセットアップを完了してください。",
+    "busy": "フリートはすでに開始または停止の処理中です。しばらくしてからもう一度お試しください。",
+    "tooOld": "この操作にはより新しいデーモンが必要です。使用するにはデーモンをアップデートしてください。"
   }
 }

@@ -11,8 +11,18 @@
     },
     "updatingQueue": "kinhin、キューを更新中"
   },
+  "needsSetup": "セットアップが必要です — 「セットアップ」タブを開いてください",
+  "status": {
+    "counters": "{state} — キュー {queue} · 希望 {desired} · 上限 {cap}",
+    "autoResume": "自動再開: キューが空になると解放します",
+    "queueAge": "キューの経過時間: {n} 秒",
+    "queueAgeStale": "キューの経過時間: {n} 秒 (古い情報です — フォージの確認に失敗したか、エンジンが停止しています)",
+    "slowed": "{seconds} 秒ごとに確認 ({reason})",
+    "apiBudget": "フォージの API の残り回数が少なくなっています。{time} にリセットされるまで、確認の頻度を下げています"
+  },
   "instances": "VM",
   "noInstances": "  (VM なし)",
+  "deleteHint": "(VM をクリックすると削除できます — 先に確認します)",
   "taskRunning": "  実行中: {name} · {place}",
   "taskNext": "  次回: {name} · {when}",
   "taskFailed": "  前回の失敗: {name} · {time}",
