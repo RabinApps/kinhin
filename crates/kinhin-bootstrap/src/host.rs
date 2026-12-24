@@ -9,7 +9,7 @@ use std::path::Path;
 use kinhin_domain::{ForgeId, HostOs, RegistrationGuest, RegistrationRequest, Secret};
 use serde::{Deserialize, Serialize};
 
-use crate::{BootstrapError, gitea, github, gitlab};
+use crate::{BootstrapError, bitbucket, gitea, github, gitlab};
 
 /// The label that every runner on the machine itself has, so that a workflow can ask for one.
 pub const HOST_MARKER: &str = "kinhin-host";
@@ -26,17 +26,23 @@ pub enum HostAgent {
     GitHub,
     /// GitLab's: a single program, which takes one job and ends.
     GitLab,
+    /// Bitbucket's: a Java program and the JDK it needs, which the runners share.
+    Bitbucket,
 }
 
 impl HostAgent {
-    /// The one for the runners of `forge`; `None` where they do not run on the machine itself yet.
+    /// The one for the runners of `forge`; `None` for Buildkite and Azure DevOps, which have none on the machine itself.
+    ///
+    /// Host mode needs an account of one repository. A cluster and an agent pool always serve many, so the config refuses
+    /// them together with a route to the machine itself. Swift has scripts for both that this rule never lets run.
     #[must_use]
     pub const fn of(forge: ForgeId) -> Option<Self> {
         match forge {
             ForgeId::Gitea | ForgeId::Forgejo => Some(Self::Gitea),
             ForgeId::GitHub => Some(Self::GitHub),
             ForgeId::GitLab => Some(Self::GitLab),
-            ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => None,
+            ForgeId::Bitbucket => Some(Self::Bitbucket),
+            ForgeId::Buildkite | ForgeId::AzureDevOps => None,
         }
     }
 
@@ -47,15 +53,26 @@ impl HostAgent {
             Self::Gitea => "gitea-runner",
             Self::GitHub => "actions-runner",
             Self::GitLab => "gitlab-runner",
+            Self::Bitbucket => "bitbucket-runner",
         }
     }
 
-    /// The folder that each runner gets a copy of, in the one of the agents. `None` when the runners share the program.
+    /// Whether each runner gets a copy of the agent, because it keeps its registration beside its program.
+    #[must_use]
+    pub const fn is_copied(self) -> bool {
+        match self {
+            Self::GitHub => true,
+            Self::Gitea | Self::GitLab | Self::Bitbucket => false,
+        }
+    }
+
+    /// Its own folder in the one of the agents. `None` for one that is a single program.
     #[must_use]
     pub const fn folder(self) -> Option<&'static str> {
         match self {
             Self::Gitea | Self::GitLab => None,
             Self::GitHub => Some("actions-runner"),
+            Self::Bitbucket => Some("bitbucket-runner"),
         }
     }
 
@@ -70,6 +87,10 @@ impl HostAgent {
             (Self::GitHub, HostOs::Linux | HostOs::MacOs) => "bin/Runner.Listener",
             (Self::GitLab, HostOs::Windows) => "gitlab-runner.exe",
             (Self::GitLab, HostOs::Linux | HostOs::MacOs) => "gitlab-runner",
+            // Java. The JDK for macOS is a bundle.
+            (Self::Bitbucket, HostOs::Windows) => "jdk/bin/java.exe",
+            (Self::Bitbucket, HostOs::Linux) => "jdk/bin/java",
+            (Self::Bitbucket, HostOs::MacOs) => "jdk/Contents/Home/bin/java",
         }
     }
 }
@@ -104,6 +125,10 @@ pub struct HostRunner {
     pub refusal: Option<HostRefusal>,
     /// What runs it until it is stopped.
     pub run: HostCommand,
+    /// What it reads from its standard input when it starts, such as a secret. Otherwise that is empty.
+    pub input: Option<String>,
+    /// Nothing has shown yet that it can run, so it has only started when it has not failed after a moment.
+    pub settles: bool,
     /// What removes it from its server once it has ended. `None` when it does that itself.
     pub removal: Option<HostRemoval>,
 }
@@ -147,16 +172,19 @@ pub struct HostFile {
 }
 
 /// What registers and starts the runners of `request` on this machine, which has `os`, in `folder`, which is the
-/// instance's own.
+/// instance's own. The runner agents are in the folder `agents`.
 ///
 /// # Errors
 /// [`BootstrapError::NotPorted`] for a forge whose runners do not run on the machine itself yet,
 /// or not under `isolation: strict`, [`BootstrapError::UnreadablePath`] when the agent's settings cannot name `folder`,
 /// [`BootstrapError::MissingJitConfig`] when a runner of a scale set has none, and
-/// [`BootstrapError::MissingRunnerToken`] when one of GitLab has none.
+/// [`BootstrapError::MissingRunnerToken`] or [`BootstrapError::MissingBitbucketBundle`] when one of GitLab or Bitbucket has
+/// none. Bitbucket also has [`BootstrapError::StrictBitbucket`], and [`BootstrapError::UncheckedBitbucketRunner`] on
+/// Windows.
 pub fn host_registration(
     request: &RegistrationRequest<'_>,
     folder: &Path,
+    agents: &Path,
     os: HostOs,
 ) -> Result<HostRegistration, BootstrapError> {
     let forge = request.forge.credentials().forge;
@@ -164,6 +192,7 @@ pub fn host_registration(
         Some(HostAgent::Gitea) => gitea::host_registration(request, folder, os),
         Some(HostAgent::GitHub) => github::host_registration(request, os),
         Some(HostAgent::GitLab) => gitlab::host_registration(request, folder, os),
+        Some(HostAgent::Bitbucket) => bitbucket::host_registration(request, folder, agents, os),
         None => Err(BootstrapError::NotPorted {
             forge,
             guest: RegistrationGuest::Host,

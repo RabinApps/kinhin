@@ -60,7 +60,10 @@ async fn no_runner_starts_until_the_server_holds_it_to_one_job(mode: Mode) {
         assert!(world.alert("spawn-backoff").is_none());
         world.forge().queue(0);
         world.engine.poll_now();
-        world.forge().finish_job(&world.names()[0], true);
+        // It may have ended already, because there is nothing left to do.
+        if let Some(name) = world.names().first() {
+            world.forge().finish_job(name, true);
+        }
         until_empty(&world).await;
     }
     until_host(&world).await;

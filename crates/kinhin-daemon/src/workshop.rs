@@ -166,6 +166,9 @@ pub trait Outside: Send + Sync {
     /// Runs the commands of tasks. It stops all that a command started.
     fn task_commands(&self) -> Arc<dyn CommandRunner>;
 
+    /// kinhin's own command, which looks after those of a task on Windows.
+    fn task_supervisor(&self) -> PathBuf;
+
     /// The images of the Docker that `docker` describes. The bakes are recorded in `baked`.
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages;
 

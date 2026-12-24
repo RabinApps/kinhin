@@ -22,6 +22,10 @@ impl RunnerVersion {
     /// The same for the Azure Pipelines agent.
     pub const PINNED_AZURE: Self = Self(Cow::Borrowed("5.279.0"));
 
+    /// The only one of Bitbucket's runner: Atlassian has no list of releases that a program could read. Its digest is
+    /// pinned too.
+    pub const PINNED_BITBUCKET: Self = Self(Cow::Borrowed("6.0.8"));
+
     /// Checks a version from a release feed.
     ///
     /// # Errors
@@ -85,6 +89,7 @@ mod tests {
             RunnerVersion::PINNED_GITLAB,
             RunnerVersion::PINNED_BUILDKITE,
             RunnerVersion::PINNED_AZURE,
+            RunnerVersion::PINNED_BITBUCKET,
         ] {
             assert_eq!(RunnerVersion::new(pinned.as_str()), Ok(pinned));
         }

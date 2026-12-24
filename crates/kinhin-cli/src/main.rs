@@ -18,6 +18,14 @@ fn main() -> ExitCode {
         supervise_host_runner(&mut stdin(), &mut stdout());
         return ExitCode::SUCCESS;
     }
+    #[cfg(windows)]
+    if env::args_os()
+        .nth(1)
+        .is_some_and(|argument| argument == kinhin_daemon::TASK_SUPERVISOR_ARGUMENT)
+    {
+        // An exit code of Windows can be larger than an `ExitCode` holds.
+        std::process::exit(kinhin_daemon::supervise_task());
+    }
     run()
 }
 

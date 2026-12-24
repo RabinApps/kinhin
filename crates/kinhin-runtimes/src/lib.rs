@@ -20,9 +20,11 @@ pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
 pub use firewall::firewall_image;
 pub use host::{Host, HostInterface, system_interfaces};
+#[cfg(windows)]
+pub use host_mode::end_all_with_this_process;
 pub use host_mode::{
-    ArchiveError, HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgent, HostAgentInstaller,
-    HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, supervise_host_runner,
+    ArchiveError, HOST_GUEST_JOBS, HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgent,
+    HostAgentInstaller, HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, supervise_host_runner,
 };
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,

@@ -63,6 +63,8 @@ pub(crate) fn host_registration(
                 arguments: arguments.into(),
                 environment: BTreeMap::from(environment),
             },
+            input: None,
+            settles: false,
             removal: Some(HostRemoval {
                 url: format!("{url}/api/v4/runners"),
                 body: serde_json::json!({"token": token}).to_string(),

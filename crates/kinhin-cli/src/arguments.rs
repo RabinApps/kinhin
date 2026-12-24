@@ -15,7 +15,7 @@ use crate::output::Output;
 pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
 pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use sandbox::SandboxCommand;
-pub(crate) use task::{SecretsCommand, TaskCommand};
+pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
 
 /// Run and control kinhin's fleet of CI runners.
 ///
@@ -144,7 +144,7 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: SandboxCommand,
     },
-    /// Store and check the secrets of `tasks:`
+    /// Add, run and look at tasks, and store their secrets
     Task {
         #[command(subcommand)]
         command: TaskCommand,
@@ -330,6 +330,7 @@ impl Command {
             }
             Self::Image { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
+            Self::Task { command } => command.is_json(),
             Self::Auth { command, .. } => command.as_ref().is_some_and(AuthCommand::is_json),
             Self::Daemon { .. }
             | Self::Start
@@ -337,8 +338,7 @@ impl Command {
             | Self::Alerts { .. }
             | Self::Config { .. }
             | Self::Reset { .. }
-            | Self::Setup { .. }
-            | Self::Task { .. } => false,
+            | Self::Setup { .. } => false,
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Which settings this engine cannot do yet.
 
 use kinhin_config::{Account, Config, Docker, Fleet, Guest, Placement, Storage, TartCache, ToolchainCache, Vm};
-use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
+use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
 /// The value of `max_project_images` when the config has none.
 const MAX_PROJECT_IMAGES: i64 = 8;
@@ -9,20 +9,18 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, \
-     and this config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the \
+     machine itself, and this config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
 
-/// The Docker pool of a `config` this engine can serve in full.
-pub(super) fn check(config: &Config) -> Result<&Docker, Unsupported> {
+/// The Docker pool of a `config` this engine can serve in full on a machine with `os`.
+pub(super) fn check(os: HostOs, config: &Config) -> Result<&Docker, Unsupported> {
     let docker = config.docker.as_ref().filter(|docker| docker.enabled);
-    let mut found = forges(config);
+    let mut found = forges(os, config);
     found.extend(sections(config));
     found.extend(limits(&config.fleet, &config.guest));
-    let disk = docker.is_some_and(|docker| docker.disk_gb.is_some());
-    found.extend(in_use([(disk, "docker.disk_gb")]));
     match docker {
         Some(docker) if found.is_empty() => Ok(docker),
         Some(_) => Err(Unsupported(found)),
@@ -41,17 +39,23 @@ fn in_use<const N: usize>(settings: [(bool, &str); N]) -> Vec<String> {
 
 /// What the accounts ask for. A route to the machine itself can take the jobs of every account, by its pattern or by the
 /// label of those runners.
-fn forges(config: &Config) -> Vec<String> {
+fn forges(os: HostOs, config: &Config) -> Vec<String> {
     let (accounts, uses_host) = (&config.accounts, config.uses_host());
     let problem = |account: &Account| match account.forge {
         // Its runner's token is good for more jobs until the runner is removed, and a job on the machine itself can read
         // it. In a container it is revoked before the job.
         ForgeId::GitLab if config.required_isolation(account) == IsolationMode::Strict => uses_host
             .then(|| "forge: gitlab, with a route to runtime: host, without isolation: shared or none".to_owned()),
-        ForgeId::GitHub | ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo => None,
-        forge if uses_host => Some(format!("forge: {}, with a route to runtime: host", forge.as_str())),
-        // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step.
-        // This engine cannot do that yet.
+        // The archive of its runner for Windows cannot be checked.
+        ForgeId::Bitbucket if uses_host && os == HostOs::Windows => {
+            Some("forge: bitbucket, with a route to runtime: host on Windows".to_owned())
+        }
+        // Their accounts always have many repositories, so no config with both gets here.
+        forge @ (ForgeId::Buildkite | ForgeId::AzureDevOps) if uses_host => {
+            Some(format!("forge: {}, with a route to runtime: host", forge.as_str()))
+        }
+        // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step. On
+        // the machine itself a job can read it. This engine cannot do the first yet, and must go on refusing the second.
         ForgeId::Bitbucket if config.required_isolation(account) == IsolationMode::Strict => {
             Some("forge: bitbucket without isolation: shared or none".to_owned())
         }
@@ -103,7 +107,15 @@ fn sections(config: &Config) -> Vec<String> {
         (is_sized, "the size in vm"),
         (has_image_settings, "the settings of the Tart image"),
         (!config.images.is_empty(), "images"),
-        (!config.projects.is_empty(), "projects"),
+        // Images of single projects, and the cache that comes with them, are only for VMs. Docker's runners do follow the
+        // `isolation` of a project, which is all that is left.
+        (
+            config
+                .projects
+                .iter()
+                .any(|project| project.toolchains.is_some() || project.repo_file || project.share_cache),
+            "projects with toolchains, repo_file or share_cache",
+        ),
         (config.max_project_images != MAX_PROJECT_IMAGES, "max_project_images"),
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),

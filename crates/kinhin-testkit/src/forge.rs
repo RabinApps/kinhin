@@ -116,6 +116,17 @@ impl FakeForge {
         Self::new(ForgeId::GitLab, "acme/api", ForgeRegistration::PerRunner, &["kinhin"])
     }
 
+    /// Bitbucket, serving the repository `acme/api`: a token `glrt-<name>` for each runner, and no shared one.
+    #[must_use]
+    pub fn bitbucket() -> Self {
+        Self::new(
+            ForgeId::Bitbucket,
+            "acme/api",
+            ForgeRegistration::PerRunner,
+            &["kinhin"],
+        )
+    }
+
     fn new(forge: ForgeId, scope: &str, registration: ForgeRegistration, labels: &[&str]) -> Self {
         let instance = (forge != ForgeId::GitHub).then(|| format!("https://{}.example.com", forge.as_str()));
         Self {

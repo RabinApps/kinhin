@@ -30,24 +30,35 @@ pub enum ArchiveError {
     Misplaced(String),
 }
 
+/// What an archive is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Format {
+    Zip,
+    /// A `.tar.gz`.
+    Tar,
+    /// The same with everything in one more folder, whose name does not matter.
+    TarInFolder,
+}
+
 /// Unpacks `bytes` into `folder`, which has to exist. Fails when more than `limit` bytes come out of it: a small archive
 /// can hold a file that fills the disk.
-pub(super) fn unpack(os: &dyn Os, bytes: &[u8], is_zip: bool, folder: &Path, limit: u64) -> Result<(), ArchiveError> {
-    if is_zip {
-        unzip(os, bytes, folder, limit)
-    } else {
-        untar(os, bytes, folder, limit)
+pub(super) fn unpack(os: &dyn Os, bytes: &[u8], format: Format, folder: &Path, limit: u64) -> Result<(), ArchiveError> {
+    match format {
+        Format::Zip => unzip(os, bytes, folder, limit),
+        Format::Tar => untar(os, bytes, 0, folder, limit),
+        Format::TarInFolder => untar(os, bytes, 1, folder, limit),
     }
 }
 
-fn untar(os: &dyn Os, bytes: &[u8], folder: &Path, limit: u64) -> Result<(), ArchiveError> {
+/// Leaves out the first `skipped` folders of each name.
+fn untar(os: &dyn Os, bytes: &[u8], skipped: usize, folder: &Path, limit: u64) -> Result<(), ArchiveError> {
     let reader = Limited {
         inner: GzDecoder::new(bytes),
         left: limit,
     };
     let mut archive = tar::Archive::new(reader);
     let entries = archive.entries().map_err(ArchiveError::from);
-    let links = entries.and_then(|entries| write_all(os, entries, folder));
+    let links = entries.and_then(|entries| write_all(os, entries, skipped, folder));
     links.and_then(|links| link(folder, &links))
 }
 
@@ -55,12 +66,17 @@ fn untar(os: &dyn Os, bytes: &[u8], folder: &Path, limit: u64) -> Result<(), Arc
 type Link = (String, String, PathBuf);
 
 /// Writes everything but the links, which it returns.
-fn write_all(os: &dyn Os, entries: tar::Entries<'_, impl Read>, folder: &Path) -> Result<Vec<Link>, ArchiveError> {
+fn write_all(
+    os: &dyn Os,
+    entries: tar::Entries<'_, impl Read>,
+    skipped: usize,
+    folder: &Path,
+) -> Result<Vec<Link>, ArchiveError> {
     let mut links = Vec::new();
     for entry in entries {
         let mut entry = entry?;
         let name = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
-        let path = inside(&name).map(|path| folder.join(path));
+        let path = inside(&name, skipped).map(|path| folder.join(path));
         let path = path.ok_or_else(|| ArchiveError::Misplaced(name.clone()))?;
         match entry.header().entry_type() {
             EntryType::Directory => fs::create_dir_all(path)?,
@@ -84,7 +100,7 @@ fn unzip(os: &dyn Os, bytes: &[u8], folder: &Path, limit: u64) -> Result<(), Arc
     for index in 0..archive.len() {
         let entry = archive.by_index(index)?;
         let name = String::from_utf8_lossy(entry.name_raw()).into_owned();
-        let path = inside(&name).filter(|_| !entry.is_symlink());
+        let path = inside(&name, 0).filter(|_| !entry.is_symlink());
         let path = path.map(|path| folder.join(path));
         let path = path.ok_or(ArchiveError::Misplaced(name))?;
         if entry.is_dir() {
@@ -114,11 +130,13 @@ impl<R: Read> Read for Limited<R> {
     }
 }
 
-/// The path that `name` stands for in the folder of an archive; `None` when it leaves that folder on some system.
-fn inside(name: &str) -> Option<PathBuf> {
+/// The path that `name` stands for in the folder of an archive, without its first `skipped` parts; `None` when it leaves
+/// that folder on some system.
+fn inside(name: &str, skipped: usize) -> Option<PathBuf> {
     let parts = name.split('/').filter(|part| !matches!(*part, "" | "."));
     let is_plain = |part: &str| part != ".." && !part.contains(['\\', ':', '\0']);
-    let path: Option<PathBuf> = parts.map(|part| is_plain(part).then_some(part)).collect();
+    let parts: Option<Vec<_>> = parts.map(|part| is_plain(part).then_some(part)).collect();
+    let path = parts.map(|parts| parts.into_iter().skip(skipped).collect());
     path.filter(|_| !name.starts_with('/'))
 }
 

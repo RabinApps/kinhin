@@ -140,7 +140,11 @@ async fn a_task_that_needs_what_is_not_there_says_so() {
     let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
     let vm = &list.tasks[1];
     assert_eq!(vm.place, TaskListReplyTaskPlace::Unavailable);
-    assert!(vm.place_problem.is_some());
+    let why = vm.place_problem.clone().unwrap();
+    // The whole reason, whatever the system, and the same when someone tries. That is no failed run.
+    assert!(why.contains("Tart VMs"), "{why}");
+    assert_eq!(refusal(&daemon.client, RpcMethod::TaskRun, &named("vm")).await, why);
+    assert_eq!(detail(&daemon.client, "vm").await.runs, []);
     assert_eq!(list.failed, 3);
 
     let unknown = "no task named 'x' (tasks: in the config)";
@@ -164,15 +168,26 @@ async fn a_task_never_runs_without_its_sandbox() {
     world.environment.push(("PATH", empty));
     world.environment.push(("LANG", "C.UTF-8".to_owned()));
     let daemon = world.start().await;
-    run(&daemon.client, "closed").await;
-    let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
-    assert_eq!(run.exit_code, None);
     let is_linux = kinhin_core::host::OS == kinhin_domain::HostOs::Linux;
     let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
     let is_placed = list.tasks[0].place == TaskListReplyTaskPlace::SandboxYou;
-    let why = run.reason.unwrap().message;
-    let names_what_is_missing = why.contains("the sandbox is not available, so nothing was run: ");
-    assert_eq!((is_placed, names_what_is_missing), (is_linux, is_linux), "{why}");
+    assert_eq!(is_placed, is_linux);
+    if is_placed {
+        run(&daemon.client, "closed").await;
+        let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
+        assert_eq!(run.exit_code, None);
+        let why = run.reason.unwrap().message;
+        assert!(
+            why.contains("the sandbox is not available, so nothing was run: "),
+            "{why}"
+        );
+    } else {
+        let why = refusal(&daemon.client, RpcMethod::TaskRun, &named("closed")).await;
+        assert!(
+            why.contains("the sandbox (runtime: sandboxed) is not supported"),
+            "{why}"
+        );
+    }
     let calls = world.outside.task_commands.calls().concat();
     assert!(!calls.iter().any(|argument| argument.contains("srt.json")));
     daemon.end().await.unwrap();

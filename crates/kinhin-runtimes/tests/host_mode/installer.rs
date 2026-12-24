@@ -65,6 +65,8 @@ impl Place {
             github_api: releases.clone(),
             gitlab: releases.clone(),
             gitlab_api: format!("{releases}/api/v4"),
+            bitbucket: releases.clone(),
+            bitbucket_digest: digest(&tarball("bin/runner.jar")),
             releases,
             os,
             arch,
@@ -451,5 +453,74 @@ pub async fn a_runner_of_gitlab_that_was_not_published_is_refused() {
         error.starts_with(&format!("SHA-256 mismatch for {program} ")),
         "{error}"
     );
+    server.reset().await;
+    let list = format!("{}\t{program}\n", digest(PROGRAM));
+    serve(&server, "/v19.4.1/release.sha256", text(list)).await;
+    serve(&server, &format!("/v19.4.1/{program}"), text(PROGRAM)).await;
+    place.bench.files.fail(Call::CreateDir, 1, ErrorKind::StorageFull);
+    assert!(installer.install().await.is_err());
     assert_eq!(place.files(), [""; 0]);
+}
+
+const BITBUCKET: &str = "atlassian-bitbucket-pipelines-runner-6.0.8.tar.gz";
+const JDK: &str = "OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz";
+const JDK_RELEASE: &str = "/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1+1";
+
+/// A server with the runner, and the archive `jdk` that it says is the JDK.
+async fn bitbucket_release(runner: Vec<u8>, jdk: Vec<u8>) -> MockServer {
+    let server = MockServer::start().await;
+    serve(&server, &format!("/{BITBUCKET}"), text(runner)).await;
+    let checksum = format!("{}  {JDK}\n", digest(&jdk));
+    serve(&server, &format!("{JDK_RELEASE}/{JDK}.sha256.txt"), text(checksum)).await;
+    serve(&server, &format!("{JDK_RELEASE}/{JDK}"), text(jdk)).await;
+    server
+}
+
+pub async fn bitbucket_s_runner_comes_with_its_jdk() {
+    let place = Place::new();
+    let server = bitbucket_release(tarball("bin/runner.jar"), tarball("jdk-25.0.4.1+1/bin/java")).await;
+    let agents = vec![HostAgent::Bitbucket];
+    let installer = place.installer_of(agents, server.uri(), HostOs::Linux, HostArch::X86_64);
+    assert_eq!(installer.install().await.unwrap().to_string(), "bitbucket-runner 6.0.8");
+    let folder = place.bench.agents().join("bitbucket-runner");
+    for file in ["bin/runner.jar", "jdk/bin/java"] {
+        assert_eq!(fs::read(folder.join(file)).unwrap(), PROGRAM, "{file}");
+    }
+    assert_eq!(place.files(), ["bitbucket-runner"]);
+    // The JDK in an archive for Linux is one there alone.
+    assert_eq!(installer.is_installed().await.unwrap(), OS == HostOs::Linux);
+}
+
+pub async fn a_part_of_bitbucket_s_runner_that_is_not_the_published_one_is_refused() {
+    let jdk = || tarball("jdk/bin/java");
+    let changed = bitbucket_release(PROGRAM.to_vec(), jdk()).await;
+    let damaged = bitbucket_release(tarball("bin/runner.jar"), PROGRAM.to_vec()).await;
+    let unknown = MockServer::start().await;
+    serve(&unknown, &format!("/{BITBUCKET}"), text(tarball("bin/runner.jar"))).await;
+    serve(&unknown, &format!("{JDK_RELEASE}/{JDK}.sha256.txt"), text("")).await;
+    let silent = MockServer::start().await;
+    serve(&silent, &format!("/{BITBUCKET}"), text(tarball("bin/runner.jar"))).await;
+    let address = format!("{}{JDK_RELEASE}/{JDK}.sha256.txt", silent.uri());
+    for (server, expected) in [
+        (silent, format!("{address}: ")),
+        (changed, format!("SHA-256 mismatch for {BITBUCKET} ")),
+        (damaged, format!("could not unpack {JDK}: ")),
+        (unknown, format!("could not determine the published SHA-256 for {JDK};")),
+    ] {
+        let place = Place::new();
+        let agents = vec![HostAgent::Bitbucket];
+        let installer = place.installer_of(agents, server.uri(), HostOs::Linux, HostArch::X86_64);
+        let error = installer.install().await.unwrap_err().to_string();
+        assert!(error.starts_with(&expected), "{error}");
+        assert_eq!(place.files(), [""; 0]);
+    }
+}
+
+pub async fn windows_has_no_runner_of_bitbucket() {
+    let (place, server) = (Place::new(), MockServer::start().await);
+    let agents = vec![HostAgent::Bitbucket];
+    let installer = place.installer_of(agents, server.uri(), HostOs::Windows, HostArch::X86_64);
+    let error = installer.install().await.unwrap_err().to_string();
+    assert!(error.contains("publishes no checksum"), "{error}");
+    assert_eq!(server.received_requests().await.unwrap().len(), 0);
 }

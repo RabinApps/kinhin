@@ -130,6 +130,10 @@ impl Outside for TestOutside {
         self.task_commands.clone()
     }
 
+    fn task_supervisor(&self) -> PathBuf {
+        PathBuf::from("kinhin")
+    }
+
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
         self.images.lock().unwrap().as_ref().unwrap().images(docker, baked)
     }

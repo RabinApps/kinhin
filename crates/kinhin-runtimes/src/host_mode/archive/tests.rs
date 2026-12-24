@@ -64,7 +64,7 @@ fn place() -> (TempDir, PathBuf) {
 
 fn untarred(items: &[Item<'_>]) -> Result<(), ArchiveError> {
     let (around, folder) = place();
-    let result = unpack(&SystemOs, &tarball(items), false, &folder, LIMIT);
+    let result = unpack(&SystemOs, &tarball(items), Format::Tar, &folder, LIMIT);
     assert_eq!(fs::read_dir(around.path()).unwrap().count(), 2);
     assert_eq!(fs::read(around.path().join("secret")).unwrap(), b"mine");
     result
@@ -91,7 +91,7 @@ fn an_archive_of_files_folders_and_links_is_unpacked_and_copied() {
         ("./bin/run", EntryType::Regular, "program", 0o755),
         ("./lib/npm.js", EntryType::Regular, "text", 0o644),
     ]);
-    unpack(&SystemOs, &archive, false, &folder, LIMIT).unwrap();
+    unpack(&SystemOs, &archive, Format::Tar, &folder, LIMIT).unwrap();
     let copied = around.path().join("copy");
     fs::create_dir(&copied).unwrap();
     copy(&SystemOs, &folder, &copied).unwrap();
@@ -115,7 +115,7 @@ fn nothing_leaves_the_folder() {
     for name in ["../out", "a/../../out", "/out", "C:/out", "a\\..\\..\\out"] {
         assert!(is_misplaced(&untarred(&[file(name, "x")]), name), "{name}");
         let (around, folder) = place();
-        let result = unpack(&SystemOs, &zipped(&[(name, "x")]), true, &folder, LIMIT);
+        let result = unpack(&SystemOs, &zipped(&[(name, "x")]), Format::Zip, &folder, LIMIT);
         assert!(is_misplaced(&result, name), "{name}");
         assert_eq!(fs::read_dir(around.path()).unwrap().count(), 2);
     }
@@ -145,22 +145,22 @@ fn an_archive_that_holds_too_much_is_refused() {
 
     let (_around, folder) = place();
     let archive = zipped(&[("one", &many), ("two", &many)]);
-    let result = unpack(&SystemOs, &archive, true, &folder, LIMIT);
+    let result = unpack(&SystemOs, &archive, Format::Zip, &folder, LIMIT);
     assert!(result.unwrap_err().to_string().contains("holds more than"));
 }
 
 #[test]
 fn a_damaged_archive_is_an_error() {
     let (_around, folder) = place();
-    for is_zip in [false, true] {
-        assert!(unpack(&SystemOs, b"no archive", is_zip, &folder, LIMIT).is_err());
+    for format in [Format::Tar, Format::TarInFolder, Format::Zip] {
+        assert!(unpack(&SystemOs, b"no archive", format, &folder, LIMIT).is_err());
     }
     // One that needs a password, by the flag in both of its headers.
     let mut archive = zipped(&[("one", "x")]);
     let central = archive.windows(4).position(|bytes| bytes == b"PK\x01\x02").unwrap();
     archive[6] |= 1;
     archive[central + 8] |= 1;
-    let result = unpack(&SystemOs, &archive, true, &folder, LIMIT);
+    let result = unpack(&SystemOs, &archive, Format::Zip, &folder, LIMIT);
     assert_eq!(why(result), "Zip");
 }
 
@@ -173,12 +173,12 @@ fn nothing_is_written_twice() {
     let link = ("a", EntryType::Symlink, "b", 0o777);
     let with_link = [file("a", "x"), file("b", "y"), link];
     let (_around, folder) = place();
-    let result = unpack(&SystemOs, &tarball(&with_link), false, &folder, LIMIT);
+    let result = unpack(&SystemOs, &tarball(&with_link), Format::Tar, &folder, LIMIT);
     assert_eq!(why(result), "Io");
 
     let (_around, folder) = place();
     let archive = zipped(&[("b/", ""), ("b/a", "x"), ("a", "x"), ("a/", "")]);
-    let result = unpack(&SystemOs, &archive, true, &folder, LIMIT);
+    let result = unpack(&SystemOs, &archive, Format::Zip, &folder, LIMIT);
     assert_eq!(why(result), "Io");
     assert_eq!(fs::read(folder.join("b/a")).unwrap(), b"x");
 }
@@ -186,6 +186,20 @@ fn nothing_is_written_twice() {
 #[test]
 fn a_folder_that_is_not_there_is_an_error() {
     let (_around, folder) = place();
-    let result = unpack(&SystemOs, &tarball(&[]), false, &folder.join("none"), LIMIT);
+    let result = unpack(&SystemOs, &tarball(&[]), Format::Tar, &folder.join("none"), LIMIT);
     assert_eq!(why(result), "Io");
+}
+
+#[test]
+fn the_folder_around_everything_can_be_left_out() {
+    let (_around, folder) = place();
+    let archive = tarball(&[
+        ("jdk-25/", EntryType::Directory, "", 0o755),
+        ("jdk-25/bin/java", EntryType::Regular, "x", 0o755),
+        ("jdk-25/legal", EntryType::Symlink, "bin/java", 0o777),
+    ]);
+    unpack(&SystemOs, &archive, Format::TarInFolder, &folder, LIMIT).unwrap();
+    for file in ["bin/java", "legal"] {
+        assert_eq!(fs::read(folder.join(file)).unwrap(), b"x", "{file}");
+    }
 }

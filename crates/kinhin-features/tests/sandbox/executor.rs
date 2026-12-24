@@ -92,7 +92,7 @@ async fn nothing_of_the_task_or_of_kinhin_is_an_argument() {
             format!("HOME={folder}/home")
         ]
     );
-    let path = format!("PATH={}:", text(&rig.at("programs")));
+    let path = format!("PATH={}", text(&rig.at("programs")));
     assert!(start[3].starts_with(&path), "{}", start[3]);
     assert_eq!(start[4], "LANG=C.UTF-8");
     assert!(start[5].starts_with(&format!("TMPDIR={}/kinhin-", text(&rig.at("sockets")))));

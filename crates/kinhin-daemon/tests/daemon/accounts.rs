@@ -194,13 +194,20 @@ mod in_a_file {
 
     #[tokio::test]
     async fn the_file_can_be_encrypted_once() {
-        let world = world();
+        let mut world = world();
+        // Where the key goes on a machine that cannot seal it.
+        let home = world.file("home").display().to_string();
+        world.environment.push(("HOME", home));
         let (workshop, _) = world.workshop();
         assert!(workshop.offers_encryption().await);
         // A machine that can seal the key does that.
         let key = workshop.encrypt_tokens().await.unwrap();
         assert!(
-            [TokenKey::Sealed, TokenKey::File(world.file("token-key"))].contains(&key),
+            [
+                TokenKey::Sealed,
+                TokenKey::File(world.file("home/.config/kinhin/token-key"))
+            ]
+            .contains(&key),
             "{key:?}"
         );
         assert!(!workshop.offers_encryption().await);

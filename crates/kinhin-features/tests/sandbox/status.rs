@@ -15,12 +15,14 @@ async fn a_sandbox_that_holds_can_be_used() {
     let mut rig = Rig::running([]);
     rig.sandbox.home = "/home/me".into();
     let status = rig.sandbox.status().await;
-    assert!(status.is_usable() && status.own_user_allowed);
+    assert!(status.is_usable());
+    assert_eq!(status.own_user_allowed, Some(true));
     let last = status.checks.last().unwrap();
     assert_eq!((last.name, last.detail.as_str()), ("self-check", "the sandbox holds"));
     assert_eq!(status.install_command, Some(install_command(HostOs::Linux)));
-    let [generic, node] = &status.profiles[..] else {
-        panic!("{:?}", status.profiles)
+    let profiles = status.profiles.unwrap();
+    let [generic, node] = &profiles[..] else {
+        panic!("{profiles:?}")
     };
     assert_eq!(generic.writable, ["<run>/work", "<run>/home", "<run>/tmp"]);
     assert_eq!(
@@ -70,8 +72,9 @@ async fn a_mac_has_xcode_and_asks_an_administrator() {
     let status = rig.sandbox.status().await;
     assert!(!status.is_usable());
     assert_eq!(status.install_command, Some(install_command(HostOs::MacOs)));
-    let xcode = status.profiles.last().unwrap();
-    assert_eq!((status.profiles.len(), xcode.profile), (3, SandboxProfile::Xcode));
+    let profiles = status.profiles.unwrap();
+    let xcode = profiles.last().unwrap();
+    assert_eq!((profiles.len(), xcode.profile), (3, SandboxProfile::Xcode));
     assert!(xcode.opens_shared_temp);
     assert_eq!(xcode.writable.last().unwrap(), "/var/folders/ab/T");
     let folders = [
@@ -89,7 +92,7 @@ async fn the_home_is_shown_as_a_tilde() {
     let mut rig = Rig::running([]);
     rig.sandbox.home = "/data/me".into();
     let status = rig.sandbox.status().await;
-    assert!(status.profiles[0].unreadable.contains(&"~".to_owned()));
+    assert!(status.profiles.unwrap()[0].unreadable.contains(&"~".to_owned()));
 }
 
 #[tokio::test]
@@ -97,6 +100,6 @@ async fn windows_has_none() {
     let mut rig = Rig::new();
     rig.sandbox.system = HostOs::Windows;
     let status = rig.sandbox.status().await;
-    assert!(!status.is_usable() && !status.own_user_allowed);
-    assert_eq!((status.install_command, status.profiles.len()), (None, 0));
+    assert!(!status.is_usable() && status.own_user_allowed.is_none());
+    assert_eq!((status.install_command, status.profiles), (None, None));
 }

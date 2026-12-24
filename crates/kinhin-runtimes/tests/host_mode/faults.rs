@@ -7,7 +7,10 @@ use std::time::Duration;
 use kinhin_domain::Runtime;
 use kinhin_testkit::os::Call;
 
-use crate::bench::{Bench, Line, all_ended, id, register_with};
+use kinhin_core::os::Os;
+use kinhin_runtimes::Error;
+
+use crate::bench::{Bench, Line, all_ended, id, provider, register_with};
 
 pub async fn a_process_that_does_not_do_its_work_is_an_error() {
     let disk = tempfile::tempdir().unwrap();
@@ -23,10 +26,37 @@ pub async fn a_process_that_does_not_do_its_work_is_an_error() {
         let error = bench.register(bench.runners(&["job"])).await.unwrap_err().to_string();
         assert_eq!(error, format!("host: starting a runner failed: {reason}"), "{program}");
     }
-    bench.settings.supervisor = disk.path().join("no-such-program");
+    // There, and no program.
+    bench.settings.supervisor = disk.path().join("damaged.exe");
+    fs::write(&bench.settings.supervisor, "").unwrap();
+    bench.files.set_mode(&bench.settings.supervisor, 0o700).unwrap();
     let error = bench.register(bench.runners(&["job"])).await.unwrap_err().to_string();
     assert!(error.starts_with("host: starting a runner failed"), "{error}");
     bench.teardown().await;
+}
+
+/// The daemon runs on when an update removes its program.
+pub async fn an_update_can_remove_the_running_program() {
+    let (disk, line) = (tempfile::tempdir().unwrap(), Line::open());
+    let mut bench = Bench::on(disk.path(), line.address());
+    let program = bench.settings.supervisor.clone();
+    let removed = disk.path().join("versions/1/kinhin");
+    bench.settings.supervisor.clone_from(&removed);
+    let error = bench.provision().await.unwrap_err();
+    assert!(matches!(provider(&error), Error::SupervisorMissing(path) if *path == removed));
+    assert!(
+        error.to_string().ends_with("Restart the daemon: kinhin daemon restart"),
+        "{error}"
+    );
+    assert!(!bench.folder().exists());
+
+    bench.settings.updated_supervisor = Some(program);
+    assert!(bench.start(&["alone"]).await.succeeded());
+    let programs = line.expect(&["agent"]);
+    bench.settings.updated_supervisor = None;
+    assert!(bench.register(bench.runners(&["alone"])).await.is_err());
+    bench.teardown().await;
+    assert!(all_ended(programs));
 }
 
 pub async fn a_runner_that_cannot_start_is_an_error() {

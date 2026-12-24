@@ -162,7 +162,7 @@ mod tests {
     /// Whether the command goes on, and what the user read.
     async fn offer(mut prompt: Prompt, is_needed: bool, made: Result<TokenKey, Refusal>) -> (bool, String) {
         let printed = Buffer::default();
-        let mut output = Output::new(Box::new(printed.clone()), Box::new(printed.clone()));
+        let mut output = Output::new(Box::new(printed.clone()), Box::new(printed.clone()), false);
         let goes_on = prompt.offer_encryption(is_needed, ready(made), &mut output).await;
         let printed = printed.0.lock().unwrap().clone();
         (goes_on, String::from_utf8(printed).unwrap())

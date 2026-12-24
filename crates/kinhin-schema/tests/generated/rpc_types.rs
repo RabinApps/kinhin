@@ -124,6 +124,8 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("InstallChoice", round_trip::<rpc::InstallChoice>),
     ("IsolationEngineCheck", round_trip::<rpc::IsolationEngineCheck>),
     ("IsolationProfile", round_trip::<rpc::IsolationProfile>),
+    ("IsolationRefusalCode", round_trip::<rpc::IsolationRefusalCode>),
+    ("IsolationRefusedAccount", round_trip::<rpc::IsolationRefusedAccount>),
     ("IsolationStatusReply", round_trip::<rpc::IsolationStatusReply>),
     ("IsolationUser", round_trip::<rpc::IsolationUser>),
     ("IsolationUsers", round_trip::<rpc::IsolationUsers>),

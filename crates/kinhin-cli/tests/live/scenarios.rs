@@ -271,6 +271,43 @@ async fn a_strict_job_is_alone_and_reaches_nothing_private() {
     host.finish(daemon).await;
 }
 
+/// The rest of the fleet is shared.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn the_jobs_of_a_strict_project_reach_nothing_private() {
+    let public = variable("KINHIN_LIVE_PUBLIC_URL");
+    if public.is_empty() {
+        println!("SKIPPED: a server with a public address on this machine needs root and iptables on Linux");
+        return;
+    }
+    let host = TestHost::new("project", 1).await;
+    host.configure(&public, "shared", 1);
+    let machine = [variable("KINHIN_LIVE_URL").replace("http://", "")];
+    host.repository
+        .commit("shared", &[("shared", &format!("! ({})", reach(&machine)))]);
+    host.repository.commit("strict", &[("strict", &reach(&machine))]);
+    let first = host.daemon().await;
+    host.repository.dispatch("shared");
+    host.until_ended("shared", "success").await;
+    host.until_empty().await;
+    host.finish(first).await;
+    if !host.repository.holds_runners_to_one_job() {
+        return;
+    }
+
+    let project = format!(
+        "projects: [{{pattern: {}, isolation: strict}}]\n",
+        host.repository.scope
+    );
+    host.add_config(&project);
+    let second = host.daemon().await;
+    host.start().await;
+    host.repository.dispatch("strict");
+    host.until_ended("strict", "success").await;
+    host.until_empty().await;
+    host.finish(second).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "scripts/rust/live-test.sh runs it"]
 async fn the_output_of_a_running_job_is_shown_without_secrets() {

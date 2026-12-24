@@ -103,7 +103,16 @@ impl Tasks {
         .await
     }
 
+    /// Runs the task `name` now. One that can run nowhere here is refused, so that whoever asks hears why at once. When the
+    /// schedule starts such a task, nobody waits for an answer, and a failed run says it.
     pub(crate) async fn run(&self, name: &str) -> Result<(), Refusal> {
+        let asked = name.to_owned();
+        let look = self.look(move |tasks| {
+            let placed = placement(&tasks.named(&asked)?, host::OS);
+            let placed = placed.map(|_| Answer::empty());
+            placed.map_err(|why| Refusal::new(why.to_string()))
+        });
+        look.await?;
         self.scheduler
             .run_now(name)
             .await

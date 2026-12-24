@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use kinhin_config::{Config, SandboxProfile, Task, TaskRuntime};
 use kinhin_domain::{HostOs, HostSandboxMode, IsolationMode, RuntimeHealth, RuntimeId};
 use kinhin_features::sandbox::{Check, SandboxLimit, install_command};
-use kinhin_features::tasks::{Placement, RuntimeProblem, SandboxProblem, StartError, TaskProblem, placement};
+use kinhin_features::tasks::{Placement, RuntimeProblem, SandboxProblem, TaskProblem, placement};
 use kinhin_fleet::StrictRefusals;
 use kinhin_schema::rpc::{
     DoctorReplyBlockedTask, DoctorReplyHostRuntime, DoctorReplySandbox, DoctorReplySecurity,
@@ -132,7 +132,7 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
         isolation,
         // The other entries only refuse a part of an account, whose other jobs run.
         ok: accounts.is_empty() && entries.iter().all(|(key, _)| key != "docker"),
-        refused_accounts: accounts.iter().map(|(name, _)| name.clone()).collect(),
+        refused_accounts: accounts.iter().map(|account| account.name.clone()).collect(),
         warnings,
     }
 }
@@ -182,7 +182,7 @@ pub(crate) fn task_problem(
 ) -> Option<String> {
     let place = match placement(task, os) {
         Ok(place) => place,
-        Err(why) => return Some(start_problem(&why)),
+        Err(why) => return Some(why.to_string()),
     };
     let is_xcode = task.profile == SandboxProfile::Xcode && os != HostOs::MacOs;
     let limit = SandboxLimit::required_by(&task.run).or(is_xcode.then_some(SandboxLimit::Xcode));
@@ -212,14 +212,6 @@ pub(crate) fn task_problem(
 
 fn sandbox_problem(problem: SandboxProblem) -> String {
     TaskProblem::Sandbox { problem }.describe()
-}
-
-/// Why a run does not start, in a sentence.
-pub(crate) fn start_problem(why: &StartError) -> String {
-    match why {
-        StartError::Refused(problem) => problem.describe(),
-        StartError::Cancelled | StartError::NotPossible(_) | StartError::Failed(_) => why.to_string(),
-    }
 }
 
 #[cfg(test)]

@@ -48,11 +48,8 @@ fn bubblewrap_without(world: &World, flag: &str) -> PathBuf {
 #[tokio::test]
 #[ignore = "needs scripts/rust/sandbox-test.sh"]
 async fn a_namespace_that_is_shared_is_found() {
-    for (flag, name) in [
-        ("--unshare-ipc", "ipc"),
-        ("--unshare-net", "net"),
-        ("--unshare-pid", "pid"),
-    ] {
+    // Without `--unshare-pid` a run still has its own: the helper of `srt` that sets the filter makes another one.
+    for (flag, name) in [("--unshare-ipc", "ipc"), ("--unshare-net", "net")] {
         let mut world = World::new().await;
         let fake = bubblewrap_without(&world, flag);
         let why = refusal(&mut world, "bwrap", fake).await;

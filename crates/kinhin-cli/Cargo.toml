@@ -20,6 +20,7 @@ kinhin-config.workspace = true
 kinhin-core.workspace = true
 kinhin-daemon.workspace = true
 kinhin-domain.workspace = true
+kinhin-features.workspace = true
 kinhin-schema.workspace = true
 regex.workspace = true
 serde.workspace = true

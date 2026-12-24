@@ -89,6 +89,8 @@ final Map<String, Object? Function(Object?)> rpcTypes = {
   'InstallChoice': InstallChoice.fromJson,
   'IsolationEngineCheck': IsolationEngineCheck.fromJson,
   'IsolationProfile': IsolationProfile.fromJson,
+  'IsolationRefusalCode': IsolationRefusalCode.fromJson,
+  'IsolationRefusedAccount': IsolationRefusedAccount.fromJson,
   'IsolationStatusReply': IsolationStatusReply.fromJson,
   'IsolationUser': IsolationUser.fromJson,
   'IsolationUsers': IsolationUsers.fromJson,

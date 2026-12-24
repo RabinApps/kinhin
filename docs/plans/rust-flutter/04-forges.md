@@ -51,7 +51,7 @@ Only a real GitHub can show: whether it offers a job again whose message was ack
 What the Rust engine does not do yet for GitLab, Buildkite, Azure DevOps and Bitbucket. It refuses such a config and names the setting.
 
 - Bitbucket under `isolation: strict`: its runner has to run outside the container, which is `kinhin-outside`.
-- Buildkite, Azure DevOps and Bitbucket runners on the machine itself. The others have them ([how](05-runtimes-images.md#host-mode-in-rust)). GitLab's (`gitlab-runner run-single`) takes its token from `CI_SERVER_TOKEN`, so nothing is registered. The process that looks after it removes the runner on the server after the job (`DELETE /api/v4/runners`). The runner hands its environment on to the job, so a job can read the token until then. That is why a strict GitLab account is refused on the host; Swift lets it through.
+- Buildkite and Azure DevOps runners on the machine itself. They cannot run there in Swift either: a host route needs accounts of one repository, and theirs are always a cluster or a pool. The rule is a safeguard, so Rust keeps it and has no host code for them. The others run there ([how](05-runtimes-images.md#host-mode-in-rust)), Bitbucket not on Windows. GitLab's (`gitlab-runner run-single`) takes its token from `CI_SERVER_TOKEN`, so nothing is registered. The process that looks after it removes the runner on the server after the job (`DELETE /api/v4/runners`). The runner hands its environment on to the job, so a job can read the token until then. That is why a strict GitLab account is refused on the host; Swift lets it through.
 - Images. `kinhin-bootstrap` has the scripts that install both agents in a Linux image, and nothing runs them yet ([05](05-runtimes-images.md)). Until then `docker.image` has to be one that Swift baked.
 
 Where Rust differs from Swift:
@@ -62,7 +62,7 @@ Where Rust differs from Swift:
 - Bitbucket allows about 1,000 requests an hour. Rust keeps its runner list for 15 seconds and the steps for 15 (repository) or 60 (workspace), and a runner that waits for its replacement asks every 15 seconds.
 - The path of a Bitbucket scope has to be lowercase ASCII letters, digits, `.`, `_` and `-`.
 
-Only a real server can show: that GitLab's runner keeps to the shell that revokes its token under `strict`, that it deletes itself, which scopes a fine-grained GitLab token reports, that a Buildkite agent leaves the list after its job, and that the Stacks API answers as its documentation says. For Azure DevOps: that a job waits in its hold until the agent is disabled, and that the server refuses to delete an agent with a reserved job. For Bitbucket: the wording of the runner's log and how many requests its limit really allows.
+Only a real server can show: that GitLab's runner keeps to the shell that revokes its token under `strict`, that it deletes itself, which scopes a fine-grained GitLab token reports, that a Buildkite agent leaves the list after its job, and that the Stacks API answers as its documentation says. For Azure DevOps: that a job waits in its hold until the agent is disabled, and that the server refuses to delete an agent with a reserved job. For Bitbucket: that its runner works with `linux-shell` or `macos` as its runtime and takes its secret from its standard input (tried only with a stand-in and with Java alone), the wording of the runner's log and how many requests its limit really allows.
 
 ## Suspected bugs in the Swift forges
 
@@ -87,6 +87,9 @@ The Rust code behaves the same until Alex decides, unless the row says otherwise
 | `BuildkiteForge.swift:265` | A pool's `key=value` labels become tags of its agents, but only the account's labels decide which jobs count. A job that asks for `node=22` of a pool gets no agent |
 | `AzureDevOpsClient.swift:165` | A `+` in a query stays as it is, so a pool with one in its name is looked up with a space. Rust encodes it. Not reproduced |
 | `BitbucketForge.swift:72` | The runner list and the steps are read again every 3 seconds, far above Bitbucket's limit of about 1,000 requests an hour. An idle runner that waits for its replacement asks every second (`FleetLifecycle.swift:588`). Rust asks less often |
+| `BitbucketForge.swift`, platform marker | The labels decide it for a runner on the machine itself too. A Mac whose fleet is labelled `linux` makes `linux.shell` runners there, which no step fits. Rust goes by the system of the machine |
+| `RunnerBootstrap+Bitbucket.swift`, `HostRuntime+Bitbucket.swift` | On the host the OAuth secret is an argument of `start.sh`, which every user of the machine can read. Rust gives it to Java on standard input |
+| `HostRuntime+Buildkite.swift`, `HostRuntime+AzureDevOps.swift` | No config reaches them: `ConfigLoader.validateHostScopes` refuses a host route next to such an account |
 | `BitbucketModels.swift:34` | A scope such as `acme/..` is accepted. Rust refuses it |
 | `GitHubClient+History.swift:11` (pull request 284) | The jobs of every finished run are read, also of runs older than the time asked for. Rust skips those |
 | Error bodies | An error page larger than the limit of a request is reported as too large, not by its status. Not reproduced |

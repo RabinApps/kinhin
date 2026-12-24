@@ -51,7 +51,7 @@ impl DockerRuntime {
             let platform = platform.as_str();
             let text = format!("starting Linux container from {image} ({cpus} vCPU, {memory_gb} GB, {platform})");
             self.services.log.info(id.as_str(), &text);
-            let run = run_arguments(&self.settings, id, route);
+            let run = run_arguments(&self.settings, id, route, &[]);
             (run, format!("docker: starting a container from {image}"))
         };
         let result = tool.run(&tool.command(arguments, COMMAND_TIMEOUT), cancel).await?;
@@ -65,7 +65,7 @@ impl DockerRuntime {
 
     /// Loads and checks the firewall of the running container. One that it does not hold in is removed: nothing of a job
     /// may run there.
-    async fn enforce_firewall(
+    pub(super) async fn enforce_firewall(
         &self,
         tool: &Tool,
         id: &InstanceId,
@@ -81,7 +81,7 @@ impl DockerRuntime {
         enforced
     }
 
-    fn require_strict_support(&self) -> Result<(), Error> {
+    pub(super) fn require_strict_support(&self) -> Result<(), Error> {
         if !self.settings.accepts_shared_kernel {
             refuse_shared_kernel(self.host.os)?;
         }
@@ -113,8 +113,13 @@ const fn refuse_shared_kernel(os: HostOs) -> Result<(), Error> {
 }
 
 /// The arguments of `docker run`, in Swift's order. `runner_sandbox` adds none: what it needs would weaken a container on
-/// a shared kernel, so the registration script refuses there instead.
-fn run_arguments(settings: &DockerSettings, id: &InstanceId, route: &RepoRoute) -> Vec<String> {
+/// a shared kernel, so the registration script refuses there instead. `mounts` are those of a step.
+pub(super) fn run_arguments(
+    settings: &DockerSettings,
+    id: &InstanceId,
+    route: &RepoRoute,
+    mounts: &[String],
+) -> Vec<String> {
     let cpus = settings.cpus.to_string();
     let memory = format!("{}M", u64::from(settings.memory_gb) * 1024);
     let mut arguments = vec![
@@ -141,6 +146,7 @@ fn run_arguments(settings: &DockerSettings, id: &InstanceId, route: &RepoRoute) 
     if is_strict {
         arguments.extend(firewall::run_flags());
     }
+    arguments.extend(mounts.iter().flat_map(|mount| ["--mount", mount]));
     // `--rm`: a container that stops (a crash, a kill) removes itself.
     arguments.extend(["--rm", &settings.image, "/bin/bash", "-lc", IDLE_SCRIPT]);
     arguments.into_iter().map(str::to_owned).collect()
@@ -197,7 +203,7 @@ mod tests {
             );
             let mut expected: Vec<_> = start.split(' ').collect();
             expected.push("while true; do sleep 3600; done");
-            assert_eq!(run_arguments(settings, &id, &route), expected);
+            assert_eq!(run_arguments(settings, &id, &route, &[]), expected);
         }
     }
 

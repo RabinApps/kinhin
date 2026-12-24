@@ -86,13 +86,13 @@ The code is in `crates/kinhin-features/src/tasks`, and what it needs of the daem
 what the other left.
 
 The daemon saves and previews tasks (`task_save`, `task_preview`), see [rpc-protocol.md](../../rpc-protocol.md#saving-a-task).
-Missing are the templates, the analyzer of a file or folder, the check of a runner's tools, and all of `kinhin task` but its
-secrets. The analyzer needs a port of `ProjectToolchainDetector` first.
+Missing are the templates, the analyzer of a file or folder and the check of a runner's tools, with `kinhin task analyze` and
+`kinhin task check`. The analyzer needs a port of `ProjectToolchainDetector` first.
 
 **Not ported.** A task that asks for one of these is recorded as failed with the name of what is missing. It never runs with less protection:
 
 - Tart VMs, Apple containers, the sandbox on a Mac and the sandbox user;
-- on Windows, `isolation: none`, and `isolation: strict` with Docker.
+- on Windows, `isolation: strict` with Docker.
 
 **What differs from Swift:**
 

@@ -5,7 +5,7 @@ use std::path::Path;
 use kinhin_core::os::Os;
 use kinhin_domain::RuntimeId;
 
-use super::{OneJob, Refusal};
+use super::{OneJob, Refusal, RefusalCode};
 use crate::one_job::MARKS;
 use crate::settings::Settings;
 
@@ -15,8 +15,19 @@ pub struct StrictRefusals {
     /// The parts of the config that start nothing, such as `docker` or `accounts.work on host`, each with the reason and
     /// what helps.
     pub entries: Vec<(String, String)>,
-    /// The accounts that get no runner at all, each with the reason.
-    pub accounts: Vec<(String, String)>,
+    /// The accounts that get no runner at all.
+    pub accounts: Vec<RefusedAccount>,
+}
+
+/// An account that `isolation: strict` starts no runner for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefusedAccount {
+    /// Its name.
+    pub name: String,
+    /// What makes it so.
+    pub code: RefusalCode,
+    /// The same in words, with what helps.
+    pub reason: String,
 }
 
 /// Whether a fleet with its state in the folder `state` found that the server of `account` cannot hold a runner to one
@@ -48,7 +59,11 @@ impl Settings {
             let key = format!("accounts.{name}");
             let mut own = refusals.entries.iter().filter(|(entry, _)| *entry == key);
             let why = own.next().map(|(_, why)| why).or(shared_vm.as_ref());
-            why.map(|why| (name.to_owned(), why.to_string()))
+            why.map(|why| RefusedAccount {
+                name: name.to_owned(),
+                code: why.code,
+                reason: why.to_string(),
+            })
         });
         StrictRefusals {
             accounts: refused.collect(),
@@ -85,6 +100,11 @@ mod tests {
         found.iter().map(|(name, _)| name.as_str()).collect()
     }
 
+    fn accounts(found: &StrictRefusals) -> Vec<(&str, RefusalCode)> {
+        let accounts = found.accounts.iter();
+        accounts.map(|refused| (refused.name.as_str(), refused.code)).collect()
+    }
+
     #[test]
     fn an_account_is_refused_when_nothing_is_left_for_it() {
         let account =
@@ -95,10 +115,10 @@ mod tests {
 
         let found = known(HostOs::Linux, private, "");
         assert_eq!(
-            (names(&found.entries), names(&found.accounts)),
-            (vec!["accounts.main"], vec!["main"])
+            (names(&found.entries), accounts(&found)),
+            (vec!["accounts.main"], vec![("main", RefusalCode::PrivateServer)])
         );
-        let why = &found.accounts[0].1;
+        let why = &found.accounts[0].reason;
         assert!(
             why.contains("10.0.0.1 is on this machine or a private network"),
             "{why}"
@@ -106,17 +126,17 @@ mod tests {
         // The machine itself reaches it.
         let found = known(HostOs::Linux, private, HOST_ROUTE);
         assert_eq!(
-            (names(&found.entries), names(&found.accounts)),
+            (names(&found.entries), accounts(&found)),
             (vec!["accounts.main on docker"], vec![])
         );
 
         for os in [HostOs::MacOs, HostOs::Windows] {
             let found = known(os, public, "");
             assert_eq!(
-                (names(&found.entries), names(&found.accounts)),
-                (vec!["docker"], vec!["main"])
+                (names(&found.entries), accounts(&found)),
+                (vec!["docker"], vec![("main", RefusalCode::SharedVm)])
             );
-            assert!(found.accounts[0].1.contains("one shared VM"), "{found:?}");
+            assert!(found.accounts[0].reason.contains("one shared VM"), "{found:?}");
             assert_eq!(known(os, public, "isolation: shared"), StrictRefusals::default());
         }
     }
@@ -129,6 +149,9 @@ mod tests {
         assert_eq!(names(&refusals.entries), ["accounts.main on host"]);
         assert_eq!(refusals.accounts, []);
         assert_eq!(settings.host_refusal(), None);
+        // With no strict container to hide the credential in, nothing is left.
+        let refusals = settings_on(HostOs::MacOs, account, HOST_ROUTE).strict_refusals(|_| true);
+        assert_eq!(accounts(&refusals), [("main", RefusalCode::NoOneJobLimit)]);
     }
 
     /// Both ends use the same files.

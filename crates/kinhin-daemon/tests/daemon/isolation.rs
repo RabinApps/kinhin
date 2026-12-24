@@ -96,6 +96,10 @@ async fn an_account_that_strict_refuses_is_named() {
     assert_eq!(security.refused_accounts, ["near"]);
     let status: IsolationStatusReply = ask(&daemon.client, RpcMethod::IsolationStatus).await;
     assert_eq!(status.refused_accounts, ["near"]);
+    let refusals = status.account_refusals.unwrap();
+    assert_eq!(refusals[0].name, "near");
+    // Without Linux it is no matter where the server is: every account shares one virtual machine.
+    assert!(!refusals[0].reason.is_empty());
     daemon.end().await.unwrap();
 }
 
@@ -106,8 +110,11 @@ async fn the_sandbox_is_described_without_a_config() {
     let daemon = world.start().await;
     let status: IsolationStatusReply = ask(&daemon.client, RpcMethod::IsolationStatus).await;
     assert_eq!((status.refused_accounts, status.users), (Vec::new(), None));
-    assert!(status.engine.iter().any(|check| !check.ok));
-    let names: Vec<_> = status.profiles.iter().map(|profile| profile.name.as_str()).collect();
+    assert_eq!(status.account_refusals, None, "nobody knows which accounts there are");
+    assert!(status.engine.unwrap().iter().any(|check| !check.ok));
+    assert_eq!(status.profiles.is_some(), host::OS != HostOs::Windows);
+    let profiles = status.profiles.unwrap_or_default();
+    let names: Vec<_> = profiles.iter().map(|profile| profile.name.as_str()).collect();
     let (profiles, has_gvisor): (&[&str], _) = match host::OS {
         HostOs::MacOs => (&["generic", "node", "xcode"], None),
         HostOs::Linux => (&["generic", "node"], Some(true)),

@@ -102,6 +102,16 @@ fn daemon(address: &str, manner: &str) {
     assert!(Path::new(".runner").exists(), "it did not register");
     println!("ready for jobs");
     match manner {
+        "reads" => {
+            let mut told = String::new();
+            io::stdin().read_to_string(&mut told).unwrap();
+            live(address, &told);
+        }
+        "is-done" => return,
+        "fails" => {
+            println!("no such account\nbye");
+            std::process::exit(4);
+        }
         "job" => start("job", address, "job"),
         "orphans" => {
             for kind in ["job", "job-of-its-own"] {

@@ -101,6 +101,13 @@ impl TaskDraft {
     }
 }
 
+/// The seconds in `90s`, `30m`, `6h`, `1d`, `2w` or `90`, as `timeout:` and `every:` have them. `None` for no such time
+/// and for none at all. `TaskDuration.parse`
+#[must_use]
+pub fn duration_seconds(text: &str) -> Option<i64> {
+    written::Duration(text.to_owned()).seconds()
+}
+
 fn duration(seconds: i64) -> written::Duration {
     written::Duration(duration_text(seconds))
 }

@@ -19,7 +19,9 @@ mod timetable;
 
 pub use docker::{DockerExecutor, DockerPlace, DockerSource, image_reference};
 pub use executor::{Attempt, Execution, Executor, LostError, StartError, TaskSecrets};
-pub use host::HostExecutor;
+#[cfg(windows)]
+pub use host::supervise_task;
+pub use host::{HostExecutor, TASK_SUPERVISOR_ARGUMENT};
 pub(crate) use host::{OWNER, SECRETS_VARIABLE, quoted};
 pub use placement::{PlacedExecutor, Placement, placement};
 pub use reason::{Failure, MissingSecret, RunReason, RuntimeProblem, SandboxProblem, Seconds, SkipReason, TaskProblem};
@@ -27,7 +29,7 @@ pub use record::{PendingRun, RunRecord, RunRequest, RunStatus, RunTrigger, Sched
 pub(crate) use run_folder::{remove as remove_run_folder, volume_of};
 pub use runner::{OnEvent, RunEvent, TaskRunner};
 pub use sandbox::SandboxExecutor;
-pub use schedule::{count_runs, describe_schedule, describe_seconds, next_run};
+pub use schedule::{count_runs, describe_schedule, describe_seconds, local_time, next_run};
 pub use scheduler::{Schedule, Scheduler, TaskSource};
 pub(crate) use store::random_id;
 pub use store::{StoreError, TaskStore};

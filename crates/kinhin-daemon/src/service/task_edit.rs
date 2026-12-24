@@ -12,7 +12,7 @@ use kinhin_schema::rpc::TaskPreviewReply;
 
 use super::Service;
 use super::accounts::saved;
-use crate::doctor::{TokenState, start_problem};
+use crate::doctor::TokenState;
 use crate::tasks::Tasks;
 use crate::workshop::ChangeError;
 use crate::{Answer, ConfigChange, Refusal, TaskChange, Workshop};
@@ -46,6 +46,24 @@ impl Service {
 }
 
 impl Workshop {
+    /// Adds a task to the config file, and returns it as it is there. It needs no daemon: one that runs finds the new file
+    /// by itself. `TasksConfigEditor.add`
+    ///
+    /// # Errors
+    /// When a `tasks:` entry could not say this, the name is taken, or the file is missing or cannot be written.
+    pub async fn add_task(&self, task: TaskDraft) -> Result<Task, Refusal> {
+        let change = TaskChange {
+            task,
+            replaces: None,
+            secret_values: Vec::new(),
+        };
+        let add = move |workshop: &Self| {
+            let planned = workshop.planned(&change).map_err(|error| workshop.told(&error))?;
+            workshop.write_task(&planned).map(|()| planned.task)
+        };
+        self.away(add).await.flatten()
+    }
+
     /// Stores `value` for the secrets of tasks that name `item`, and returns where it is, as messages call the place.
     ///
     /// # Errors
@@ -88,13 +106,7 @@ impl Workshop {
         let before = renamed
             .map(|old| tasks.switch(name, tasks.is_enabled(old)))
             .transpose()?;
-        let edit = || {
-            let edits = ConfigChange::Edits(vec![planned.edit.clone()]);
-            let outcome = self.change_config(&planned.revision, &edits);
-            outcome
-                .map_err(|error| self.told(&error))
-                .and_then(|outcome| saved(&outcome))
-        };
+        let edit = || self.write_task(&planned);
         let done = if secrets.is_empty() {
             edit()
         } else {
@@ -112,6 +124,14 @@ impl Workshop {
         };
         let switched = tasks.switch(name, is_enabled).map(drop);
         done.and(switched)
+    }
+
+    fn write_task(&self, planned: &Planned) -> Result<(), Refusal> {
+        let edits = ConfigChange::Edits(vec![planned.edit.clone()]);
+        let outcome = self.change_config(&planned.revision, &edits);
+        outcome
+            .map_err(|error| self.told(&error))
+            .and_then(|outcome| saved(&outcome))
     }
 
     fn preview_task(&self, tasks: &Tasks, change: &TaskChange) -> TaskPreviewReply {
@@ -141,7 +161,7 @@ impl Workshop {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
-            place_problem: place.map(|why| start_problem(&why)),
+            place_problem: place.map(|why| why.to_string()),
             problem: planned.err().map(|why| why.reason().to_owned()),
             secrets_problem,
             stored_secrets,

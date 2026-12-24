@@ -54,6 +54,8 @@ pub struct Process {
     pub is_interactive: bool,
     /// Standard output.
     pub stdout: Box<dyn Write + Send>,
+    /// Whether that is a terminal, which text could drive.
+    pub shows_in_terminal: bool,
     /// Standard error.
     pub stderr: Box<dyn Write + Send>,
     /// Standard error once more, for the log.
@@ -98,6 +100,7 @@ impl Process {
             stdin: Box::new(BufReader::new(io::stdin())),
             is_interactive: io::stdin().is_terminal(),
             stdout: Box::new(io::stdout()),
+            shows_in_terminal: io::stdout().is_terminal(),
             stderr: Box::new(io::stderr()),
             log: Box::new(io::stderr()),
             clock: Arc::new(SystemClock::new()),
@@ -138,7 +141,7 @@ impl Process {
             agent_source: self.agent_source,
             runner_feeds: self.runner_feeds,
         };
-        (machine, Output::new(self.stdout, self.stderr))
+        (machine, Output::new(self.stdout, self.stderr, self.shows_in_terminal))
     }
 }
 

@@ -48,7 +48,7 @@ fn is_on_a_volume_that_goes_away(os: &dyn Os, platform: Platform, binary: &str) 
 
 /// The folder of a version is gone after the next upgrade, so a service has to name the link that moves with it:
 /// `opt/<formula>` of Homebrew, or `kinhin/current` of the install script. `Daemon.stableBinaryPath`.
-fn stable_path(path: &str) -> String {
+pub(crate) fn stable_path(path: &str) -> String {
     let mut parts: Vec<&str> = path.split('/').collect();
     // …/Cellar/<formula>/<version>/… becomes …/opt/<formula>/…
     if let Some(cellar) = parts.iter().position(|part| *part == "Cellar") {

@@ -151,6 +151,8 @@ pub struct World {
     /// What the user types.
     pub answers: String,
     pub is_interactive: bool,
+    /// Whether the output goes to a terminal.
+    pub shows_in_terminal: bool,
     /// Whether the terminal hides what the user types now. `None` when it cannot.
     pub is_hidden: Option<Arc<AtomicBool>>,
 }
@@ -175,6 +177,7 @@ impl World {
             log: Buffer::default(),
             answers: String::new(),
             is_interactive: false,
+            shows_in_terminal: false,
             is_hidden: Some(Arc::default()),
             folder,
         };
@@ -219,6 +222,7 @@ impl World {
             stdin: Box::new(io::Cursor::new(self.answers.clone())),
             is_interactive: self.is_interactive,
             stdout: Box::new(stdout.clone()),
+            shows_in_terminal: self.shows_in_terminal,
             stderr: Box::new(stderr.clone()),
             log: Box::new(self.log.clone()),
             clock: self.clock.clone(),

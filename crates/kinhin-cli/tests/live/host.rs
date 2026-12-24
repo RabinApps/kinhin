@@ -33,6 +33,8 @@ pub struct TestHost {
     /// What the names of its containers start with.
     prefix: String,
     support: PathBuf,
+    /// kinhin's command.
+    program: PathBuf,
     pub docker: FlakyDocker,
     _folder: TempDir,
     _turn: Turn,
@@ -59,6 +61,7 @@ impl TestHost {
             repository: Repository::create(name),
             prefix: format!("{}{name}-", variable("KINHIN_LIVE_PREFIX")),
             support: folder.path().join("support"),
+            program: env!("CARGO_BIN_EXE_kinhin-rs").into(),
             docker: FlakyDocker::new(folder.path()),
             _folder: folder,
             _turn: turn,
@@ -126,6 +129,16 @@ poll_interval: 10
         fs::write(path, config + lines).unwrap();
     }
 
+    /// Has kinhin run from the folder of its version, as the install script does. Returns the folder of all versions.
+    pub fn install(&mut self) -> PathBuf {
+        let versions = self.support.with_file_name("kinhin").join("versions");
+        let program = versions.join("1/kinhin-rs");
+        fs::create_dir_all(versions.join("1")).unwrap();
+        fs::copy(&self.program, &program).unwrap();
+        self.program = program;
+        versions
+    }
+
     pub fn support(&self) -> &Path {
         &self.support
     }
@@ -156,7 +169,7 @@ poll_interval: 10
     }
 
     fn command(&self, arguments: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
+        let mut command = Command::new(&self.program);
         for (name, _) in std::env::vars_os() {
             let name = name.to_string_lossy();
             if name.starts_with("KINHIN_") || name.to_lowercase().ends_with("_proxy") {

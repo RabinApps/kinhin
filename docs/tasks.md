@@ -448,6 +448,38 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap
   daemon's next sweep or the next task.
 - **`profile: xcode` is refused**, and so is running kinhin as root.
 
+### Tasks on a Windows host
+
+> Only in the new engine, which is not released yet. The released kinhin has no tasks on Windows.
+
+| On Windows | The task runs |
+| ---------- | ------------- |
+| `isolation: none` | directly on the machine as your user, with **no isolation**, in Windows PowerShell |
+| `runtime: docker` with `isolation: shared` | in a Docker container, with the shell of its image |
+| everything else, such as `strict` or `runtime: sandboxed` | does not run; the reason says so |
+
+```yaml
+tasks:
+  - name: clean-builds
+    isolation: none
+    run: |
+      Get-ChildItem C:\builds -Directory | Where-Object LastWriteTime -lt (Get-Date).AddDays(-14) |
+        Remove-Item -Recurse
+    schedule: { cron: "0 4 * * *" }
+```
+
+`run` is for **Windows PowerShell 5.1**, because every Windows has it, in the same version:
+
+- **An error of a PowerShell command ends the run**, which then has failed. A program that exits with another code than 0 does
+  not end it: the run goes on, and ends with the code of the last program. Write
+  `if ($LASTEXITCODE) { exit $LASTEXITCODE }` after a program that has to succeed.
+- **`&&` does not exist in 5.1.** Write one command per line.
+- **A path in quotes needs `&` in front**: `& "C:\Program Files\Tool\tool.exe" --run`.
+- **For another shell, call it**: `pwsh -File C:\scripts\report.ps1` or `cmd /c C:\scripts\report.bat`.
+- **The run gets the variables Windows itself sets**, such as `PATH` and `USERPROFILE`, and those under `env:`. Other
+  variables of kinhin are not passed on.
+- **Everything the run started ends with it**, also what it left in the background.
+
 ### Sandbox or Docker
 
 On a Linux host:

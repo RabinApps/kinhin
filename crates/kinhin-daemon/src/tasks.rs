@@ -119,6 +119,21 @@ pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
     }
 }
 
+impl Workshop {
+    /// The files of the tasks, which the daemon has too.
+    #[must_use]
+    pub fn task_store(&self) -> TaskStore {
+        let (os, clock) = (Arc::clone(&self.os), Arc::clone(&self.clock));
+        TaskStore::new(self.paths.state().join("tasks"), os, clock, self.log.clone())
+    }
+
+    /// Runs tasks as the daemon does, for a command that finds no daemon.
+    #[must_use]
+    pub fn task_runner(&self) -> TaskRunner {
+        runner(self, Arc::new(ConfigFile::new(self.clone())))
+    }
+}
+
 /// The folder with one folder for each run on this machine.
 fn work_folder(workshop: &Workshop) -> PathBuf {
     workshop.paths.state().join("tasks").join("work")
@@ -135,7 +150,6 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
         ..
     } = workshop;
     let state = workshop.paths.state();
-    let folder = state.join("tasks");
     let commands = outside.task_commands();
     let ledger = InstanceLedger::new(state.join("instances"), Arc::clone(os), log.clone());
     let docker = DockerExecutor {
@@ -157,6 +171,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
         system: host::OS,
         work: work_folder(workshop),
         home: workshop.home.clone(),
+        supervisor: outside.task_supervisor(),
         log: log.clone(),
     };
     TaskRunner {
@@ -167,7 +182,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
             docker: Arc::new(docker),
         }),
         secrets: Arc::new(StoredSecrets(workshop.credentials.clone())),
-        store: TaskStore::new(folder, Arc::clone(os), Arc::clone(clock), log.clone()),
+        store: workshop.task_store(),
         os: Arc::clone(os),
         clock: Arc::clone(clock),
         redactor: Arc::clone(redactor),

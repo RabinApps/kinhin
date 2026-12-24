@@ -1,9 +1,11 @@
 //! What is remembered of tasks and their runs, in the files of the Swift engine. `TaskRunRecord.swift`.
 
+use std::time::Duration;
+
 use kinhin_domain::{Iso8601Date, Redactor};
 use serde::{Deserialize, Serialize};
 
-use super::RunReason;
+use super::{RunReason, describe_seconds};
 
 /// How a run ended, or that it goes on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +137,16 @@ fn reason(reason: Option<RunReason>, message: Option<String>) -> Option<RunReaso
 }
 
 impl RunRecord {
+    /// How long it took, such as `90s`: whole seconds, and at least one. `None` while it goes on.
+    #[must_use]
+    pub fn took(&self) -> Option<String> {
+        let ended = self.ended_at?.timestamp();
+        let seconds = ended.seconds_since(self.started_at.timestamp()).round();
+        // A clock that was set back meanwhile gives less than nothing.
+        let seconds = Duration::try_from_secs_f64(seconds).unwrap_or_default().as_secs();
+        Some(describe_seconds(i64::try_from(seconds).unwrap_or(i64::MAX).max(1)))
+    }
+
     /// Masks the reason.
     #[must_use]
     pub fn redacted(mut self, redactor: &dyn Redactor) -> Self {
@@ -246,6 +258,27 @@ mod tests {
         assert_eq!(run.trigger, RunTrigger::CatchUp);
         assert_eq!(run.reason, Some(RunReason::Exited { code: 7 }));
         assert_eq!(serde_json::to_value(&run).unwrap(), written);
+    }
+
+    #[test]
+    fn a_run_took_at_least_a_second_once_it_is_over() {
+        for (ended, expected) in [
+            (None, None),
+            (Some("2026-06-10T03:01:30.6Z"), Some("91s")),
+            (Some("2026-06-10T05:00:00Z"), Some("2h")),
+            (Some("2026-06-10T03:00:00.1Z"), Some("1s")),
+            (Some("2026-06-10T02:00:00Z"), Some("1s")),
+        ] {
+            let mut run = json!({
+                "id": "1", "task": "nightly", "trigger": "manual", "startedAt": "2026-06-10T03:00:00Z",
+                "status": "failed", "attempts": 1,
+            });
+            if let Some(ended) = ended {
+                run["endedAt"] = json!(ended);
+            }
+            let run: RunRecord = serde_json::from_value(run).unwrap();
+            assert_eq!(run.took().as_deref(), expected);
+        }
     }
 
     #[test]

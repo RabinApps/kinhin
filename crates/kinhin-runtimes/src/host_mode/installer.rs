@@ -1,7 +1,8 @@
 //! Downloads the runner agents that host mode runs. Ported from `HostAgentInstaller.swift`, for the agent of Gitea and
-//! Forgejo and those of GitHub and GitLab, on every system.
+//! Forgejo and those of GitHub, GitLab and Bitbucket, on every system that has one.
 //!
-//! Each comes from its publisher's own releases. Its SHA-256 comes from what the same release publishes, as in Swift: that
+//! Each comes from its publisher's own releases. Its SHA-256 comes from what the same release publishes, as in Swift. Atlassian
+//! publishes none, so the one of its runner is pinned. That
 //! catches a download that is damaged or was changed on its way, not a release that was tampered with at its
 //! source. Until the two fit, nothing is where kinhin looks for a program to run.
 
@@ -14,9 +15,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_bootstrap::{
-    BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API, GITHUB_RELEASES, GITLAB_API, GITLAB_RUNNER_RELEASES, HostAgent,
-    RunnerVersion, gitea_runner_asset, gitea_runner_platform, github_runner_asset, github_runner_digest,
-    github_runner_platform, gitlab_runner_asset, published_digest,
+    BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API,
+    GITHUB_RELEASES, GITLAB_API, GITLAB_RUNNER_RELEASES, HostAgent, RunnerVersion, bitbucket_runner_parts,
+    gitea_runner_asset, gitea_runner_platform, github_runner_asset, github_runner_digest, github_runner_platform,
+    gitlab_runner_asset, published_digest,
 };
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
@@ -29,7 +31,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::task::spawn_blocking;
 
-use super::archive::{self, ArchiveError};
+use super::archive::{self, ArchiveError, Format};
 use super::{agent_folder, agent_path, folder};
 
 /// The newest releases.
@@ -63,6 +65,10 @@ pub struct HostAgentSource {
     pub gitlab: String,
     /// The one that says which of those is the newest.
     pub gitlab_api: String,
+    /// The one with that of Bitbucket. Its JDK comes from GitHub.
+    pub bitbucket: String,
+    /// The SHA-256 of Bitbucket's runner, which its publisher does not say.
+    pub bitbucket_digest: String,
     /// The system it has to run on.
     pub os: HostOs,
     /// The processor it has to run on.
@@ -78,6 +84,8 @@ impl Default for HostAgentSource {
             github_api: GITHUB_API.to_owned(),
             gitlab: GITLAB_RUNNER_RELEASES.to_owned(),
             gitlab_api: GITLAB_API.to_owned(),
+            bitbucket: BITBUCKET_RUNNER_DOWNLOADS.to_owned(),
+            bitbucket_digest: BITBUCKET_RUNNER_DIGEST.to_owned(),
             os: OS,
             arch: ARCH,
         }
@@ -154,13 +162,13 @@ impl fmt::Display for Installed {
     }
 }
 
-/// Puts a download that was checked in its place.
-type Place = fn(&dyn Os, &[u8], &HostAgentSource, &Path) -> Result<(), PlaceError>;
-
-/// Why a download that was checked is not in its place.
-enum PlaceError {
-    Disk(kinhin_core::Error),
-    Archive(ArchiveError),
+/// An archive that was checked.
+struct Part {
+    asset: String,
+    bytes: Vec<u8>,
+    format: Format,
+    /// Where it goes in the folder of the agent; empty for that folder itself.
+    folder: &'static str,
 }
 
 /// Installs the runner agents of host mode.
@@ -204,6 +212,7 @@ impl HostAgentInstaller {
                 HostAgent::Gitea => self.install_gitea().await?,
                 HostAgent::GitHub => self.install_github().await?,
                 HostAgent::GitLab => self.install_gitlab().await?,
+                HostAgent::Bitbucket => self.install_bitbucket().await?,
             };
             let place = agent_folder(&self.support, agent);
             let text = format!("installed {} {} in {}", agent.name(), version.as_str(), place.display());
@@ -245,8 +254,8 @@ impl HostAgentInstaller {
         let checksums = self.fetch(format!("{folder}/checksums.txt"), MAX_TEXT).await?;
         let expected = published_digest(&String::from_utf8_lossy(&checksums), &asset);
         let address = format!("{folder}/{asset}");
-        self.download(asset, expected, address, HostAgent::Gitea, place_program)
-            .await?;
+        let program = self.checked(&asset, expected, address).await?;
+        self.place_program(HostAgent::Gitea, program).await?;
         Ok(version)
     }
 
@@ -258,8 +267,8 @@ impl HostAgentInstaller {
         let checksums = self.fetch(format!("{folder}/release.sha256"), MAX_TEXT).await?;
         let expected = published_digest(&String::from_utf8_lossy(&checksums), &asset);
         let address = format!("{folder}/{asset}");
-        self.download(asset, expected, address, HostAgent::GitLab, place_program)
-            .await?;
+        let program = self.checked(&asset, expected, address).await?;
+        self.place_program(HostAgent::GitLab, program).await?;
         Ok(version)
     }
 
@@ -297,41 +306,74 @@ impl HostAgentInstaller {
             self.source.github,
             version.as_str()
         );
-        self.download(asset, expected, address, HostAgent::GitHub, place_archive)
-            .await?;
+        let bytes = self.checked(&asset, expected, address).await?;
+        let format = if self.source.os == HostOs::Windows {
+            Format::Zip
+        } else {
+            Format::Tar
+        };
+        let part = Part {
+            asset,
+            bytes,
+            format,
+            folder: "",
+        };
+        self.place_archives(HostAgent::GitHub, vec![part]).await?;
         Ok(version)
     }
 
-    /// Downloads `asset` from `address` and places it, when it is what the release says.
-    async fn download(
-        &self,
-        asset: String,
-        expected: Option<String>,
-        address: String,
-        agent: HostAgent,
-        place: Place,
-    ) -> Result<(), InstallError> {
-        let expected = expected.ok_or_else(|| InstallError::NoDigest(asset.clone()))?;
+    /// A Java program and the JDK for it, which `java` of the system may not be new enough for.
+    async fn install_bitbucket(&self) -> Result<RunnerVersion, InstallError> {
+        let parts = bitbucket_runner_parts(self.source.os, self.source.arch)?;
+        let address = format!("{}/{}", self.source.bitbucket, parts.runner);
+        let expected = Some(self.source.bitbucket_digest.clone());
+        let runner = self.checked(&parts.runner, expected, address).await?;
+        let address = format!("{}/{}/{}", self.source.github, parts.jdk_release, parts.jdk);
+        let checksum = self.fetch(format!("{address}.sha256.txt"), MAX_TEXT).await?;
+        let expected = published_digest(&String::from_utf8_lossy(&checksum), &parts.jdk);
+        let jdk = self.checked(&parts.jdk, expected, address).await?;
+        let part = |asset, bytes, format, folder| Part {
+            asset,
+            bytes,
+            format,
+            folder,
+        };
+        let parts = vec![
+            part(parts.runner, runner, Format::Tar, ""),
+            part(parts.jdk, jdk, Format::TarInFolder, "jdk"),
+        ];
+        self.place_archives(HostAgent::Bitbucket, parts).await?;
+        Ok(RunnerVersion::PINNED_BITBUCKET)
+    }
+
+    /// Downloads `asset` from `address`. Fails when it is not what the release says, or that says nothing.
+    async fn checked(&self, asset: &str, expected: Option<String>, address: String) -> Result<Vec<u8>, InstallError> {
+        let expected = expected.ok_or_else(|| InstallError::NoDigest(asset.to_owned()))?;
         let bytes = self.fetch(address, MAX_PROGRAM).await?;
-        let (support, source) = (self.support.clone(), self.source.clone());
-        self.blocking(move |os| {
+        let asset = asset.to_owned();
+        self.blocking(move |_| {
             let actual = hex(&Sha256::digest(&bytes));
-            if actual != expected {
-                return Err(InstallError::WrongDigest {
+            if actual == expected {
+                Ok(bytes)
+            } else {
+                Err(InstallError::WrongDigest {
                     asset,
                     expected,
                     actual,
-                });
+                })
             }
-            let goal = agent
-                .folder()
-                .map_or_else(|| agent_path(&support, agent), |_| agent_folder(&support, agent));
-            place(os, &bytes, &source, &goal).map_err(|error| match error {
-                PlaceError::Disk(source) => InstallError::Disk(source),
-                PlaceError::Archive(source) => InstallError::Archive { asset, source },
-            })
         })
         .await
+    }
+
+    async fn place_program(&self, agent: HostAgent, bytes: Vec<u8>) -> Result<(), InstallError> {
+        let program = agent_path(&self.support, agent);
+        self.blocking(move |os| place_program(os, &bytes, &program)).await
+    }
+
+    async fn place_archives(&self, agent: HostAgent, parts: Vec<Part>) -> Result<(), InstallError> {
+        let folder = agent_folder(&self.support, agent);
+        self.blocking(move |os| place_archives(os, parts, &folder)).await
     }
 
     async fn fetch(&self, url: String, limit: usize) -> Result<Vec<u8>, InstallError> {
@@ -390,7 +432,7 @@ async fn read(url: &str, limit: usize) -> Result<Option<Vec<u8>>, reqwest::Error
 }
 
 /// Puts a checked program in its place in one step, so that there is never a part of one, nor one that cannot run.
-fn place_program(os: &dyn Os, bytes: &[u8], _source: &HostAgentSource, program: &Path) -> Result<(), PlaceError> {
+fn place_program(os: &dyn Os, bytes: &[u8], program: &Path) -> Result<(), InstallError> {
     let fresh = program.with_extension("new");
     let ready = |()| {
         // On the disk before it has its name: after a power cut a program that is there counts as whole.
@@ -411,30 +453,38 @@ fn place_program(os: &dyn Os, bytes: &[u8], _source: &HostAgentSource, program: 
         // Often not there. What is left is no program that anything runs.
         let _ = os.remove_file(&fresh);
     }
-    placed.map_err(PlaceError::Disk)
+    placed.map_err(InstallError::Disk)
 }
 
-/// Unpacks a checked archive beside `folder` and gives it that name, so that there is never a part of an agent. What is
-/// there cannot run: an agent that can is not installed again.
-fn place_archive(os: &dyn Os, bytes: &[u8], source: &HostAgentSource, folder: &Path) -> Result<(), PlaceError> {
+/// Unpacks the checked archives of an agent beside `folder` and gives that the name, so that there is never a part of an
+/// agent. What is there cannot run: an agent that can is not installed again.
+fn place_archives(os: &dyn Os, parts: Vec<Part>, folder: &Path) -> Result<(), InstallError> {
     let fresh = folder.with_extension("new");
-    let is_zip = source.os == HostOs::Windows;
     let cleared = folder::remove(os, &fresh).and_then(|()| folder::remove(os, folder));
-    let made = cleared
-        .map_err(kinhin_core::Error::Os)
-        .and_then(|()| create_private_directory(os, &fresh))
-        .map_err(PlaceError::Disk);
-    let placed = made
-        .and_then(|()| archive::unpack(os, bytes, is_zip, &fresh, MAX_UNPACKED).map_err(PlaceError::Archive))
-        .and_then(|()| {
-            let named = os.rename(&fresh, folder);
-            named.map_err(kinhin_core::Error::Os).map_err(PlaceError::Disk)
-        });
+    let cleared = cleared.map_err(kinhin_core::Error::Os).map_err(InstallError::Disk);
+    let mut parts = parts.into_iter();
+    let unpacked = cleared.and_then(|()| parts.try_for_each(|part| unpack(os, part, &fresh)));
+    let placed = unpacked.and_then(|()| {
+        let named = os.rename(&fresh, folder);
+        named.map_err(kinhin_core::Error::Os).map_err(InstallError::Disk)
+    });
     if placed.is_err() {
         // What is left is no program that anything runs, and the next attempt removes it first.
         let _ = fs::remove_dir_all(&fresh);
     }
     placed
+}
+
+fn unpack(os: &dyn Os, part: Part, agent: &Path) -> Result<(), InstallError> {
+    let folder = agent.join(part.folder);
+    let made = create_private_directory(os, &folder).map_err(InstallError::Disk);
+    made.and_then(|()| {
+        let unpacked = archive::unpack(os, &part.bytes, part.format, &folder, MAX_UNPACKED);
+        unpacked.map_err(|source| InstallError::Archive {
+            asset: part.asset,
+            source,
+        })
+    })
 }
 
 /// The version and the notes in the answer of a feed, or why there is no version. All feeds have the same form.

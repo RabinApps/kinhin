@@ -54,7 +54,9 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - `auth` has `set`, `add`, `remove`, `clear`, `list`, `status` and `repair`. A daemon that runs stores the token itself and uses it at once; without one the command writes the store. A token comes from
   a hidden prompt or, with `--token-stdin`, from a pipe, never from an argument. A Ctrl-C at the prompt ends with 130 and shows again what is typed. On Windows the prompt cannot hide the token yet, so it
   asks for `--token-stdin`. No part of a token is shown, and `status --json` has the shape of `auth` in `doctor`.
-- Of `task` there are only `set-secret` and `secrets`. The value comes from a hidden prompt or a pipe; `--from-file` is gone, because `--token-stdin < FILE` does the same. `secrets check` exits with 1 when
+- `task list` takes the last run from the history, so a run without a daemon shows too, and masks `run` in `--json`. `task add` warns when the task cannot run on this machine, `task run` refuses such a task at
+  once with exit code 4, and a number that is none is a usage error (2). Ctrl-C ends the run first, then `task run` exits with 130.
+- The value of `task set-secret` comes from a hidden prompt or a pipe; `--from-file` is gone, because `--token-stdin < FILE` does the same. `secrets check` exits with 1 when
   there is no value.
 - `sandbox status` works on every system and is about the [task sandbox](isolation-parity.md#4-the-task-sandbox-and-sandbox-users). The other `sandbox` commands are about the sandbox users of a Mac and refuse.
 - Of `config` there is only `config init`. Its file ends with a line break, and the one for Windows talks about Windows.

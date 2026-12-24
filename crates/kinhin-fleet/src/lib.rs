@@ -48,7 +48,7 @@ pub use eta::{EtaError, EtaStatus, StoreError};
 pub use hold::DrainHold;
 pub use image_updates::ImageSource;
 pub use parts::{ForgeConnector, Parts, Timings};
-pub use refusals::{StrictRefusals, is_one_job_unenforced};
+pub use refusals::{RefusalCode, RefusedAccount, StrictRefusals, is_one_job_unenforced};
 pub use run_stamp::RunStamp;
 pub use settings::labels::of_docker as docker_labels;
 pub use settings::{AccountSettings, Settings, Unsupported};

@@ -2,6 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use kinhin_bootstrap::HOST_MARKER;
+use kinhin_domain::HostOs;
+
 /// The label every runner has that is not Bitbucket's own, and every step that wants one.
 pub(super) const SELF_HOSTED: &str = "self.hosted";
 /// The platforms. Bitbucket takes one for each runner, and counts `linux`, its Docker runner, as one too.
@@ -25,8 +28,13 @@ fn spelled(label: &str) -> Option<String> {
 }
 
 /// What a runner of the pool with the labels `pool` runs on. Its guest is not there yet when the runner is made, so the
-/// labels decide: what names Linux, or a runtime of containers, is a Linux shell, and the rest is a Mac.
-fn platform(pool: &[String], account: &[String]) -> &'static str {
+/// labels decide: what names Linux, or a runtime of containers, is a Linux shell, and the rest is a Mac. Runners on the
+/// machine itself, which has `os`, run on that. In Swift the labels decide there too, so a Mac that is called `linux` gets
+/// runners that no step can use.
+fn platform(pool: &[String], account: &[String], os: HostOs) -> &'static str {
+    if pool.iter().any(|label| label == HOST_MARKER) {
+        return if os == HostOs::Linux { "linux.shell" } else { "macos" };
+    }
     let is_linux = |label: &String| {
         let label = label.to_lowercase();
         matches!(&*label, "kinhin-container" | "kinhin-docker" | "linux" | "linux.shell")
@@ -38,9 +46,10 @@ fn platform(pool: &[String], account: &[String]) -> &'static str {
     }
 }
 
-/// The labels a runner registers with: the two every step needs, those of the account and those of its pool.
-pub(super) fn of_runner(account: &[String], pool: &[String]) -> Vec<String> {
-    let platform = platform(pool, account);
+/// The labels a runner registers with: the two every step needs, those of the account and those of its pool. `os` is the
+/// one of this machine.
+pub(super) fn of_runner(account: &[String], pool: &[String], os: HostOs) -> Vec<String> {
+    let platform = platform(pool, account, os);
     let mut labels = vec![SELF_HOSTED.to_owned(), platform.to_owned()];
     for label in account.iter().chain(pool).filter_map(|label| spelled(label)) {
         if !PLATFORMS.contains(&&*label) && !labels.contains(&label) {
@@ -126,11 +135,20 @@ mod tests {
                 &["linux.shell", "kinhin.container"],
             ),
         ] {
-            let labels = of_runner(&owned(account), &owned(pool));
+            let labels = of_runner(&owned(account), &owned(pool), HostOs::MacOs);
             assert_eq!(
                 labels.split_first().unwrap(),
                 (&SELF_HOSTED.to_owned(), &*owned(expected))
             );
+        }
+    }
+
+    #[test]
+    fn a_runner_on_the_machine_itself_runs_on_its_system() {
+        let platform = |labels: &[&str], os| platform(&owned(labels), &owned(&["linux"]), os);
+        for (os, on_host) in [(HostOs::Linux, "linux.shell"), (HostOs::MacOs, "macos")] {
+            assert_eq!(platform(&["macos", "kinhin-host"], os), on_host);
+            assert_eq!(platform(&["macos", "kinhin-docker"], os), "linux.shell");
         }
     }
 

@@ -54,9 +54,9 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 | Package | Work | Crates |
 |---|---|---|
 | F1 GitHub, written | Done in Docker and in host mode, with classic runners and with [scale sets](04-forges.md#scale-sets-in-rust), against a mock server. Still to do: a real GitHub | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, and host mode for Buildkite ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Still to do: both on a real server, host mode, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| R1 Host mode, done for Gitea, Forgejo, GitHub and GitLab | Still to do: a real download of the agents by the command, a real job on macOS and Windows, one of GitHub and GitLab on any system, and the other forges ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
+| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
+| F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Bitbucket also in host mode, not on Windows. Still to do: both on a real server, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
+| R1 Host mode, done for Gitea, Forgejo, GitHub, GitLab and Bitbucket | Still to do: a real download of the agents by the command, a real job on macOS and Windows, and one of GitHub, GitLab and Bitbucket on any system ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
 | R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
 | R3 Images, done for Docker | Still to do: toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Tart and Apple container ([what differs](05-runtimes-images.md#docker-images-in-rust)) | `kinhin-images`, after R2 |
 
@@ -68,7 +68,7 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 |---|---|---|
 | E1 Healing, written | Done: checks, repairs, approval over RPC, Ollama. What it cannot do yet is in [07](07-features.md#healing-in-rust). Still to do: a real Ollama, and a real download of the agent | `kinhin-fleet`, `kinhin-features` |
 | E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
-| E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Still to do: `task_save`, `task_preview`, `task_analyze` and `task_check`, the `task` commands with the templates, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
+| E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Also done: `task_save`, `task_preview`, the `task` commands but `analyze` and `check`, and `isolation: none` on Windows. Still to do: `task_analyze`, `task_check`, `task_check_report` and their commands, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
 | E4 Telemetry and alerts | Same names as Swift. Done: the webhooks, `kinhin alerts` and [telemetry](07-features.md#telemetry-in-rust). Still to do: a run against a real collector | `kinhin-features`, `kinhin-cli` |
 | E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked`, and its `--bundle` | `kinhin-features` |
 | E6 Config | The migrator, and the editors of tasks, videos and workflows. Editing `config.yaml` is done | `kinhin-config` |

@@ -3,16 +3,14 @@
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
-use kinhin_bootstrap::shell_quote;
+use kinhin_bootstrap::{
+    BITBUCKET_LOG_HEADER as HEADER, BITBUCKET_STEP_COMPLETED as COMPLETED, BITBUCKET_STEP_FINISHED as FINISHED,
+    BITBUCKET_STEP_LINES, BITBUCKET_STEP_STARTED as STARTED, shell_quote,
+};
 use kinhin_domain::{GuestJobs, JobOutcome, JobResult, Timestamp};
 
 /// Prints how far the guest's clock is from UTC, then the lines about steps in each runner's log, under a [`HEADER`].
 const SCRIPT: &str = include_str!("../scripts/bitbucket-guest-jobs.sh").trim_ascii_end();
-const HEADER: &str = "KINHIN-RUNNER-LOG";
-/// How the lines about steps begin after their time, which is that of the guest.
-const STARTED: &str = "Executing step.";
-const COMPLETED: &str = "Completing step with result ";
-const FINISHED: &str = "Finished executing step.";
 /// The most lines of a log that are looked at, and the most bytes of each. The script does the same.
 const LINES: usize = 60;
 const LINE_BYTES: usize = 200;
@@ -60,7 +58,7 @@ pub(super) fn from_log(log: &[u8], zone: &str) -> GuestJobs {
             .strip_prefix(b"[")
             .and_then(|line| line.splitn(2, |byte| *byte == b']').nth(1));
         let starts = |start: &&str| message.is_some_and(|message| message.starts_with(format!(" {start}").as_bytes()));
-        [STARTED, COMPLETED, FINISHED].iter().any(starts)
+        BITBUCKET_STEP_LINES.iter().any(starts)
     };
     let mut lines: Vec<_> = log
         .split(|byte| *byte == b'\n')

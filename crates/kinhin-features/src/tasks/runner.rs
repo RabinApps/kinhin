@@ -117,6 +117,7 @@ impl TaskRunner {
                 return record;
             }
         };
+        record.attempts = 1;
         let owner = self.own(&record.id).await;
         self.save(&record).await;
         on_event(RunEvent::Started(&record));
@@ -212,7 +213,6 @@ impl TaskRunner {
     ) -> End {
         let most = task.retries.saturating_add(1);
         loop {
-            record.attempts += 1;
             let number = record.attempts;
             if number > 1 {
                 log.append(&format!("\n--- attempt {number} of {most} ---\n"));
@@ -228,6 +228,9 @@ impl TaskRunner {
             {
                 return End::Cancelled;
             }
+            // Whoever looks at the run while it goes on sees which try it is.
+            record.attempts += 1;
+            self.save(record).await;
         }
     }
 

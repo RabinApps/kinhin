@@ -78,7 +78,7 @@ pub use read_rules::ReadRules;
 pub use runtimes::{Route, Runtimes};
 pub use shown::{Document, RestoreError, Restored, Secrets, Shown};
 pub use storage::Storage;
-pub use task_draft::{ScheduleDraft, TaskDraft};
+pub use task_draft::{ScheduleDraft, TaskDraft, duration_seconds};
 pub use tasks::{
     MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,
 };

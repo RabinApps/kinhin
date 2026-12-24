@@ -40,10 +40,11 @@ pub struct SandboxStatus {
     pub checks: Vec<Check>,
     /// The command that installs all of it. `None` where there is no sandbox.
     pub install_command: Option<&'static str>,
-    /// The profiles that a task can choose here.
-    pub profiles: Vec<ProfileReach>,
-    /// Whether a task may run in the sandbox as the user themselves. Only a Mac asks an administrator for that.
-    pub own_user_allowed: bool,
+    /// The profiles that a task can choose here. `None` where there is no sandbox.
+    pub profiles: Option<Vec<ProfileReach>>,
+    /// Whether a task may run in the sandbox as the user themselves. Only a Mac asks an administrator for that. `None`
+    /// where there is no sandbox.
+    pub own_user_allowed: Option<bool>,
 }
 
 impl SandboxStatus {
@@ -78,11 +79,11 @@ impl Sandbox {
         SandboxStatus {
             checks,
             install_command: is_known.then(|| install_command(self.system)),
-            profiles: profiles.iter().map(|profile| reach(*profile, &host)).collect(),
+            profiles: is_known.then(|| profiles.iter().map(|profile| reach(*profile, &host)).collect()),
             own_user_allowed: match self.system {
-                HostOs::MacOs => is_own_user_allowed(&*self.os, Path::new(OWN_USER_FILE)),
-                HostOs::Linux => true,
-                HostOs::Windows => false,
+                HostOs::MacOs => Some(is_own_user_allowed(&*self.os, Path::new(OWN_USER_FILE))),
+                HostOs::Linux => Some(true),
+                HostOs::Windows => None,
             },
         }
     }

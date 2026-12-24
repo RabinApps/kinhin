@@ -1,5 +1,6 @@
 //! `DoctorReportTests` for isolation, the sandbox and the security advice.
 
+use kinhin_fleet::{RefusalCode, RefusedAccount};
 use kinhin_runtimes::DockerVersions;
 use kinhin_schema::rpc::DoctorReply;
 
@@ -143,10 +144,15 @@ fn a_task_that_cannot_run_is_named() {
 #[test]
 fn what_strict_refuses_is_not_ready() {
     let pair = |key: &str| (key.to_owned(), "why".to_owned());
+    let account = |name: &str| RefusedAccount {
+        name: name.to_owned(),
+        code: RefusalCode::NoOneJobLimit,
+        reason: "why".to_owned(),
+    };
     let refused = |entries: &[&str], accounts: &[&str]| IsolationFindings {
         refused: StrictRefusals {
             entries: entries.iter().copied().map(pair).collect(),
-            accounts: accounts.iter().copied().map(pair).collect(),
+            accounts: accounts.iter().copied().map(account).collect(),
         },
         ..IsolationFindings::default()
     };
@@ -240,7 +246,11 @@ fn a_task_runs_where_all_it_needs_is_there() {
             linux("isolation: strict, runtime: tart", None, None),
             "this Linux host has no Tart VMs",
         ),
-        (problem(HostOs::Windows, host, None, None), "on Windows"),
+        (problem(HostOs::Windows, host, None, None), ""),
+        (
+            problem(HostOs::Windows, sandboxed, None, None),
+            "the sandbox (runtime: sandboxed) is not",
+        ),
     ] {
         assert!(found.contains(expected));
         assert_eq!(found.is_empty(), expected.is_empty());

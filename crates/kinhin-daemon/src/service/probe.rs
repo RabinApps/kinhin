@@ -132,7 +132,7 @@ impl Workshop {
         // One that cannot be in a config has another problem, which the check names.
         let (_, settings) = self.alone(&account, IsolationMode::Strict).await.ok()?;
         let refused = settings.strict_refusals(|_| false).accounts;
-        refused.into_iter().next().map(|(_, why)| why)
+        refused.into_iter().next().map(|account| account.reason)
     }
 
     /// A config with nothing but `account`, whose runners are isolated as `isolation` says.
