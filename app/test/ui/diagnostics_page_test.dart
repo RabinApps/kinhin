@@ -1,0 +1,589 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/background_job.dart';
+import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_row.dart';
+import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/components/choices.dart';
+import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_driver.dart';
+
+Finder _button(String label) => find.widgetWithText(AppButton, label);
+
+/// The button in the row that says [text].
+Finder _buttonIn(String text, String label) => find.descendant(
+  of: find.ancestor(of: find.text(text), matching: find.byType(RowBox)),
+  matching: _button(label),
+);
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Opens [pane] of the page.
+Future<void> _show(WidgetTester tester, DiagnosticsPane pane) async {
+  await goTo(tester, Section.diagnostics);
+  shellOf(tester).showDiagnostics(pane);
+  await tester.pumpAndSettle();
+}
+
+/// Expects a dialog that says [title] and [reason], and closes it.
+Future<void> _expectFailure(WidgetTester tester, String title, String reason) async {
+  expect(find.text(title), findsOneWidget);
+  expect(find.textContaining(reason), findsAtLeast(1));
+  await _tap(tester, _button('OK'));
+}
+
+const _busy = DaemonRefused('busy');
+
+void main() {
+  late FakeKinhinClient client;
+  late FakeDesktop desktop;
+  setUp(() {
+    client = FakeKinhinClient(DemoFleet.running);
+    desktop = FakeDesktop();
+  });
+
+  Future<void> open(WidgetTester tester, DiagnosticsPane pane, {Size size = const Size(1000, 1200)}) async {
+    await openApp(tester, client, size: size, desktop: desktop);
+    await _show(tester, pane);
+  }
+
+  testWidgets('the control goes from pane to pane, as segments and as a menu', (tester) async {
+    await open(tester, DiagnosticsPane.health);
+    await _tap(tester, find.widgetWithText(TextButton, 'Isolation'));
+    expect(find.text('Isolation posture'), findsOneWidget);
+    await resize(tester, const Size(350, 900));
+    await _tap(tester, find.byType(AppSelect<DiagnosticsPane>));
+    await _tap(tester, find.widgetWithText(MenuItemButton, 'Tools'));
+    expect(find.text('Test a workflow'), findsOneWidget);
+  });
+
+  group('health', () {
+    testWidgets('checks when it opens, and again on request', (tester) async {
+      await open(tester, DiagnosticsPane.health);
+      expect(find.textContaining('probes run when you open Diagnostics'), findsOneWidget);
+      expect(find.text('10 cores · 32 GB RAM · 210 GB free · Apple silicon'), findsOneWidget);
+      expect(find.textContaining("⚠ tag 'latest' is mutable"), findsOneWidget);
+      client.connection.failOnce = _busy;
+      await tester.tap(_button('Re-check'));
+      await tester.pump(Duration.zero);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('busy'), findsOneWidget);
+      await _tap(tester, _button('Re-check'));
+      expect(find.textContaining('busy'), findsNothing);
+    });
+
+    testWidgets('elsewhere than on a Mac there is no Keychain', (tester) async {
+      client.host.system = HostSystem.linux;
+      await open(tester, DiagnosticsPane.health);
+      expect(find.text('Healing'), findsOneWidget);
+      expect(find.text('Keychain access'), findsNothing);
+    });
+
+    testWidgets('approves and dismisses fixes', (tester) async {
+      await open(tester, DiagnosticsPane.health);
+      expect(find.textContaining("Advisor's reasoning: The images"), findsOneWidget);
+      const fix = 'Free 3.2 GB by removing 2 unused images.';
+      const problem = 'Docker Desktop is not running — start it.';
+      client.connection.failOnce = _busy;
+      await _tap(tester, _buttonIn(fix, 'Approve'));
+      await _expectFailure(tester, "Couldn't approve fix h-3", 'busy');
+      await _tap(tester, _buttonIn(fix, 'Approve'));
+      expect(find.text('Waiting for your approval'), findsNothing);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _buttonIn(problem, 'Dismiss'));
+      await _expectFailure(tester, "Couldn't dismiss h-2", 'busy');
+      await _tap(tester, _buttonIn(problem, 'Dismiss'));
+      expect(find.text('Dismissed'), findsOneWidget);
+      expect(find.text('Fixed'), findsNWidgets(2));
+    });
+
+    testWidgets('names every outcome', (tester) async {
+      final event = client.diagnostics.healingEvents.last;
+      client.diagnostics.healingEvents = [
+        for (final outcome in [...HealingEventOutcome.known, const HealingEventOutcome('postponed')])
+          HealingEvent.fromJson({
+            ...event.toJson(),
+            'signal': event.signal.toJson(),
+            'id': outcome.raw,
+            'outcome': outcome.raw,
+          }),
+      ];
+      await open(tester, DiagnosticsPane.health, size: const Size(1000, 3000));
+      for (final word in [
+        'Needs approval', 'Running', 'Fixed', 'Fix failed', 'Dismissed', 'Went away', 'Expired', 'postponed', //
+      ]) {
+        expect(find.widgetWithText(AppBadge, word), findsOneWidget, reason: word);
+      }
+      expect(find.text('Fixing now'), findsOneWidget);
+    });
+
+    testWidgets('says how healing is set up', (tester) async {
+      client.diagnostics
+        ..healingEvents = []
+        ..healingAutomatic = false
+        ..healingAdvisor = null;
+      await open(tester, DiagnosticsPane.health);
+      expect(find.text('Approval only: every fix waits for you. Rules only — no advisor available.'), findsOneWidget);
+      expect(find.text('Nothing to fix so far.'), findsOneWidget);
+      client.diagnostics.healingEnabled = false;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(find.textContaining('healing.enabled is false'), findsOneWidget);
+      expect(find.text('Nothing to fix so far.'), findsNothing);
+    });
+
+    testWidgets('gives the Keychain access back', (tester) async {
+      await open(tester, DiagnosticsPane.health);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Restore Keychain access'));
+      await _expectFailure(tester, "Couldn't restore Keychain access", 'busy');
+      await _tap(tester, _button('Restore Keychain access'));
+      expect(find.text('Restored access to 3 of 3 item(s). Verified in a new process.'), findsOneWidget);
+    });
+
+    testWidgets('a daemon that does not answer says so once', (tester) async {
+      client.failure = const DaemonNotRunning();
+      await open(tester, DiagnosticsPane.health);
+      expect(find.text('Healing'), findsNothing);
+      expect(_button('Re-check'), findsOneWidget);
+    });
+
+    testWidgets('a daemon without the checks still heals', (tester) async {
+      await open(tester, DiagnosticsPane.health);
+      client.connection.failOnce = const DaemonTooOld();
+      await _tap(tester, _button('Re-check'));
+      expect(find.textContaining('pdate'), findsAtLeast(1));
+      expect(find.text('Healing'), findsOneWidget);
+    });
+  });
+
+  group('logs', () {
+    testWidgets('searches and filters', (tester) async {
+      await open(tester, DiagnosticsPane.logs);
+      expect(find.text('4 lines'), findsOneWidget);
+      await _tap(tester, find.widgetWithText(TextButton, 'Warnings+'));
+      expect(find.text('fleet: runner vm-a1 started'), findsNothing);
+      expect(find.text('forge: forge poll slow (2.4s)'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'image');
+      await tester.pumpAndSettle();
+      expect(find.text('forge: forge poll slow (2.4s)'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'nothing like it');
+      await tester.pumpAndSettle();
+      expect(find.text('No lines match.'), findsOneWidget);
+      expect(tester.widget<AppButton>(_button('Copy')).onPressed, isNull);
+      // The filter stays when the window gets narrow.
+      await resize(tester, const Size(350, 900));
+      expect(find.text('Warnings+'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(find.text('image: image not found: kinhin-linux'), findsOneWidget);
+    });
+
+    testWidgets('fills the height of the window', (tester) async {
+      await open(tester, DiagnosticsPane.logs, size: const Size(1000, 1000));
+      final lines = find.descendant(of: find.byType(SelectionArea), matching: find.byType(ListView));
+      final low = tester.getSize(lines).height;
+      await resize(tester, const Size(1000, 1400));
+      expect(tester.getSize(lines).height, low + 400);
+    });
+
+    testWidgets('follows the newest line until told not to', (tester) async {
+      for (var i = 0; i < 200; i++) {
+        client.diagnostics.addLog('line $i');
+      }
+      await open(tester, DiagnosticsPane.logs);
+      expect(find.text('fleet: line 199'), findsOneWidget);
+      client.diagnostics.addLog('one more');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('fleet: one more'), findsOneWidget);
+      await _tap(tester, find.byType(AppCheckbox));
+      client.diagnostics
+        ..addLog('two')
+        ..addLog('three')
+        ..addLog('and another');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('fleet: and another').hitTestable(), findsNothing);
+      await _tap(tester, find.byType(AppCheckbox));
+      expect(find.text('fleet: and another').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('copies the lines on screen', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        return null;
+      });
+      await open(tester, DiagnosticsPane.logs);
+      await _tap(tester, find.widgetWithText(TextButton, 'Errors'));
+      await _tap(tester, _button('Copy'));
+      expect(copied, endsWith('[error] [image] image not found: kinhin-linux'));
+      expect(copied!.split('\n'), hasLength(1));
+    });
+
+    testWidgets('opens the folder, or says why not', (tester) async {
+      await open(tester, DiagnosticsPane.logs);
+      await _tap(tester, _button('Open logs folder'));
+      expect(desktop.opened.single, endsWith('/Kinhin/logs'));
+      desktop.canOpen = false;
+      await _tap(tester, _button('Open logs folder'));
+      await _expectFailure(tester, "Couldn't open the logs folder", 'No app opened /Users/me');
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Open logs folder'));
+      await _expectFailure(tester, "Couldn't open the logs folder", 'busy');
+    });
+
+    testWidgets('an empty log says so', (tester) async {
+      client.diagnostics.log = [];
+      await open(tester, DiagnosticsPane.logs);
+      expect(find.text('No log lines yet.'), findsOneWidget);
+    });
+  });
+
+  group('benchmarks', () {
+    /// Lets the page look at the run [times] times.
+    Future<void> look(WidgetTester tester, int times) async {
+      for (var i = 0; i < times; i++) {
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+      }
+    }
+
+    testWidgets('asks, measures and shows the results', (tester) async {
+      await open(tester, DiagnosticsPane.benchmarks, size: const Size(1000, 3000));
+      expect(find.textContaining('Last run 2h 0m ago on Apple M2 Max'), findsOneWidget);
+      await _tap(tester, _button('Run…'));
+      expect(find.textContaining('It is paused while the benchmark runs'), findsOneWidget);
+      await _tap(tester, _button('Cancel'));
+      expect(client.diagnostics.benchmarksStarted, isEmpty);
+      await _tap(tester, _button('Run…'));
+      await _tap(tester, _button('Run'));
+      expect(find.text('Running'), findsOneWidget);
+      expect(_button('Run…'), findsNothing);
+      await look(tester, 1);
+      expect(find.textContaining('boot › '), findsOneWidget);
+      await look(tester, 7);
+      expect(find.text('Benchmark finished.'), findsOneWidget);
+      expect(find.text('macOS (Tart) · boot to ready'), findsOneWidget);
+      expect(find.text('41 s'), findsOneWidget);
+      expect(find.text('Host: Skipped — nothing to boot'), findsOneWidget);
+      expect(find.text('Casual — macOS (Tart)'), findsOneWidget);
+      expect(find.text('780 ms – 860 ms · 1.3 GB/s'), findsOneWidget);
+      expect(find.text('Failed — the base image has no Xcode'), findsOneWidget);
+    });
+
+    testWidgets('a thorough run of the toolchains warns, on an idle fleet too', (tester) async {
+      client = FakeKinhinClient(DemoFleet.stopped);
+      await open(tester, DiagnosticsPane.benchmarks);
+      await _tap(tester, find.widgetWithText(AppCheckbox, 'Toolchains'));
+      await _tap(tester, find.widgetWithText(TextButton, 'Thorough'));
+      expect(find.textContaining('takes 15 to 30 minutes or more'), findsOneWidget);
+      await _tap(tester, _button('Run…'));
+      expect(find.textContaining('takes 15 to 30 minutes or more'), findsNWidgets(2));
+      expect(find.textContaining('removes them when it ends'), findsOneWidget);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Run'));
+      await _expectFailure(tester, "Couldn't start the benchmark", 'busy');
+    });
+
+    testWidgets('can be cancelled, and says why it failed', (tester) async {
+      await open(tester, DiagnosticsPane.benchmarks);
+      await _tap(tester, _button('Run…'));
+      await _tap(tester, _button('Run'));
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Cancel'));
+      await _expectFailure(tester, "Couldn't stop the benchmark", 'busy');
+      await _tap(tester, _button('Cancel'));
+      expect(find.text('Benchmark cancelled.'), findsOneWidget);
+      client.diagnostics.benchmarkError = 'no runtime works';
+      await _tap(tester, _button('Run…'));
+      await _tap(tester, _button('Run'));
+      await look(tester, 2);
+      expect(find.text('Failed — no runtime works'), findsOneWidget);
+    });
+
+    testWidgets('shows a report of the past', (tester) async {
+      await open(tester, DiagnosticsPane.benchmarks, size: const Size(1000, 3000));
+      expect(find.text('Casual — macOS (Tart)'), findsOneWidget);
+      final old = find.ancestor(of: find.text('3d 0h ago'), matching: find.byType(AppRow));
+      client.connection.failOnce = _busy;
+      await _tap(tester, old);
+      await _expectFailure(tester, "Couldn't read that report", 'busy');
+      await _tap(tester, old);
+      expect(find.text('Casual — macOS (Tart)'), findsNothing);
+      expect(find.text('Boot comparison'), findsOneWidget);
+    });
+
+    testWidgets('sorts the tools', (tester) async {
+      await open(tester, DiagnosticsPane.benchmarks, size: const Size(1000, 3000));
+      List<String> tools() {
+        final names = ['flutter', 'go@1.23', 'node@22'];
+        return names..sort((a, b) => tester.getTopLeft(find.text(a)).dy.compareTo(tester.getTopLeft(find.text(b)).dy));
+      }
+
+      expect(tools(), ['flutter', 'go@1.23', 'node@22']);
+      await _tap(tester, find.text('Tool ↑'));
+      expect(tools(), ['node@22', 'go@1.23', 'flutter']);
+      await _tap(tester, find.text('Workload'));
+      expect(tools(), ['node@22', 'go@1.23', 'flutter']);
+      final semantics = tester.ensureSemantics();
+      tester.semantics.tap(find.semantics.byLabel('Sort by Install'));
+      await tester.pumpAndSettle();
+      expect(find.text('Install ↑'), findsOneWidget);
+      expect(find.text('flutter: no build for this processor'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a suite and boots that this version does not know keep their names', (tester) async {
+      BenchmarkSuiteResult suite(String name, {int? samples}) => BenchmarkSuiteResult(
+        name: name,
+        runtime: 'docker',
+        platform: 'linux/arm64',
+        status: name == 'gpu' ? BenchmarkOutcome.skipped : BenchmarkOutcome.failed,
+        notes: const [],
+        steps: [if (name == 'boot') const BenchmarkStep(name: 'start', durationMs: 5)],
+      );
+      final demo = client.diagnostics.reports.first.toJson();
+      client.diagnostics.reports = [
+        BenchmarkReport(
+          runId: 'bench-1',
+          startedAt: client.diagnostics.reports.first.startedAt,
+          finishedAt: client.diagnostics.reports.first.finishedAt,
+          intensity: demo['intensity']! as String,
+          kinhinVersion: '1',
+          host: client.diagnostics.reports.first.host,
+          setup: client.diagnostics.reports.first.setup,
+          suites: [suite('boot'), suite('gpu'), suite('large'), suite('video')],
+        ),
+      ];
+      await open(tester, DiagnosticsPane.benchmarks, size: const Size(1000, 3000));
+      for (final title in ['gpu', 'Large', 'Video']) {
+        expect(find.text('$title — Docker · linux/arm64'), findsOneWidget);
+      }
+      expect(find.text('Median per phase'), findsOneWidget);
+    });
+
+    testWidgets('names the machine when it is not a Mac', (tester) async {
+      client.host.system = HostSystem.linux;
+      await open(tester, DiagnosticsPane.benchmarks);
+      expect(find.textContaining('install on this machine'), findsOneWidget);
+    });
+  });
+
+  group('containers', () {
+    testWidgets('stops, starts and restarts; a runner only after a question', (tester) async {
+      await open(tester, DiagnosticsPane.containers);
+      expect(find.text('kinhin-linux · pool big · running'), findsOneWidget);
+      expect(find.text('CPU 80% · RAM 2/4 GB'), findsOneWidget);
+      await _tap(tester, _buttonIn('postgres-dev', 'Stop'));
+      expect(find.text('postgres:16 · stopped'), findsOneWidget);
+      await _tap(tester, _buttonIn('postgres-dev', 'Start'));
+      expect(find.text('postgres:16 · running'), findsOneWidget);
+      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Restart'));
+      expect(find.text('Restart container “kinhin-runner-b1”?'), findsOneWidget);
+      await _tap(tester, _button('Cancel'));
+      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Stop'));
+      expect(find.textContaining('stopping it cancels any job'), findsOneWidget);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Stop').last);
+      await _expectFailure(tester, "Couldn't do that with “kinhin-runner-b1”", 'busy');
+    });
+
+    testWidgets('deletes after a question that fits the container', (tester) async {
+      await open(tester, DiagnosticsPane.containers);
+      Future<void> delete(String name, String says) async {
+        await _tap(tester, _buttonIn(name, 'Delete…'));
+        expect(find.textContaining(says), findsOneWidget);
+      }
+
+      await delete('postgres-dev', 'It is running and will be stopped first. This can’t');
+      await _tap(tester, _button('Cancel'));
+      expect(find.text('postgres-dev'), findsOneWidget);
+      await delete('kinhin-runner-b1', 'stopped first. This looks like a kinhin CI runner');
+      await _tap(tester, _button('Cancel'));
+      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Stop'));
+      await _tap(tester, _button('Stop').last);
+      await delete('kinhin-runner-b1', 'removed. This looks like a kinhin CI runner');
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Delete'));
+      await _expectFailure(tester, "Couldn't do that with “kinhin-runner-b1”", 'busy');
+      await delete('kinhin-runner-b1', 'removed. This looks like a kinhin CI runner');
+      await _tap(tester, _button('Delete'));
+      expect(find.text('Deleted container “kinhin-runner-b1”.'), findsOneWidget);
+      await _tap(tester, _buttonIn('postgres-dev', 'Delete…'));
+      await _tap(tester, _button('Delete'));
+      expect(find.text('No containers.'), findsOneWidget);
+    });
+
+    testWidgets('has the volumes of Docker', (tester) async {
+      await open(tester, DiagnosticsPane.containers);
+      expect(find.text('No volumes.'), findsOneWidget);
+      await _tap(tester, find.widgetWithText(TextButton, 'Docker'));
+      expect(find.text('redis:7 · Exited (0) 2 days ago'), findsOneWidget);
+      await _tap(tester, _buttonIn('redis-test', 'Delete…'));
+      expect(find.text('“redis-test” will be permanently removed. This can’t be undone.'), findsOneWidget);
+      await _tap(tester, _button('Cancel'));
+      await _tap(tester, _buttonIn('pgdata', 'Delete…'));
+      await _tap(tester, _button('Cancel'));
+      expect(find.text('pgdata'), findsOneWidget);
+      await _tap(tester, _buttonIn('pgdata', 'Delete…'));
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Delete'));
+      await _expectFailure(tester, "Couldn't do that with “pgdata”", 'busy');
+      await _tap(tester, _buttonIn('pgdata', 'Delete…'));
+      await _tap(tester, _button('Delete'));
+      expect(find.text('Deleted volume “pgdata”.'), findsOneWidget);
+      expect(find.text('No volumes.'), findsOneWidget);
+    });
+
+    testWidgets('says how to install a tool that is missing', (tester) async {
+      client.diagnostics.containerTools = [];
+      await open(tester, DiagnosticsPane.containers);
+      expect(find.textContaining("Docker isn't installed on this Mac."), findsOneWidget);
+      expect(find.text('Volumes'), findsNothing);
+      client.diagnostics.containerTools = [RuntimeId.docker];
+      await _tap(tester, _button('Refresh'));
+      expect(find.text('redis-test'), findsOneWidget);
+    });
+
+    testWidgets('elsewhere than on a Mac there is only Docker', (tester) async {
+      client.host.system = HostSystem.linux;
+      client.diagnostics.containerTools = [];
+      await open(tester, DiagnosticsPane.containers);
+      expect(find.text("Docker isn't installed on this machine."), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Apple container'), findsNothing);
+    });
+  });
+
+  group('tools', () {
+    /// Starts something that a job does, and lets it end.
+    Future<void> finish(WidgetTester tester, String button) async {
+      await tester.ensureVisible(_button(button));
+      await tester.tap(_button(button));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tests a workflow, all of it or one job', (tester) async {
+      desktop.choice = '/web/build.yml';
+      await open(tester, DiagnosticsPane.tools);
+      await _tap(tester, _button('Choose Workflow File…'));
+      expect(find.text('/web/build.yml'), findsOneWidget);
+      expect(find.text('build, test, lint'), findsOneWidget);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Run Workflow'));
+      await _expectFailure(tester, "Couldn't run the workflow", 'busy');
+      await finish(tester, 'Run Workflow');
+      expect(find.text('Starting…\nDone.'), findsOneWidget);
+      await _tap(tester, find.byType(AppSelect<String>));
+      await _tap(tester, find.widgetWithText(MenuItemButton, 'test'));
+      await finish(tester, 'Run again');
+      expect(client.jobs.requests.map((request) => request.kind), everyElement(JobKind.testWorkflow));
+      expect(client.jobs.requests.last.arguments, {'path': '/web/build.yml', 'job': 'test'});
+      await _tap(tester, find.byType(AppSelect<String>));
+      await _tap(tester, find.widgetWithText(MenuItemButton, 'All jobs'));
+      await finish(tester, 'Run again');
+      expect(client.jobs.requests.last.arguments, {'path': '/web/build.yml'});
+      await _tap(tester, _button('Done'));
+      expect(find.text('/web/build.yml'), findsNothing);
+    });
+
+    testWidgets('a workflow that cannot be read says why', (tester) async {
+      await open(tester, DiagnosticsPane.tools);
+      await _tap(tester, _button('Choose Workflow File…'));
+      expect(_button('Run Workflow'), findsNothing);
+      desktop.choice = '/web/broken.yml';
+      await _tap(tester, _button('Choose Workflow File…').last);
+      expect(find.textContaining('line 3: expected a mapping'), findsOneWidget);
+    });
+
+    testWidgets('makes a video and shows it', (tester) async {
+      await open(tester, DiagnosticsPane.tools);
+      await _tap(tester, _button('Make a Video…'));
+      await _tap(tester, _button('Choose Repository…'));
+      expect(find.textContaining('Pick the repository'), findsOneWidget);
+      desktop.choice = '/web';
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Choose Repository…'));
+      await _expectFailure(tester, "Couldn't read that folder", 'busy');
+      await _tap(tester, _button('Choose Repository…'));
+      expect(find.text('No videos here yet. Create one below.'), findsOneWidget);
+      expect(tester.widget<AppButton>(_button('Build')).onPressed, isNull);
+      await _tap(tester, _button('New Video'));
+      await _tap(tester, _button('New Video'));
+      await _expectFailure(tester, "Couldn't create the video", "'launch' already exists");
+      await tester.enterText(find.byType(TextField).first, 'teaser');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byType(AppSelect<String>));
+      await _tap(tester, find.widgetWithText(MenuItemButton, 'launch'));
+      await _tap(tester, find.byType(AppCheckbox));
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Build'));
+      await _expectFailure(tester, "Couldn't start the build", 'busy');
+      await finish(tester, 'Build');
+      expect(client.jobs.requests.single.arguments, {'repository': '/web', 'video': 'launch', 'fast': false});
+      await _tap(tester, _button('Show in Finder'));
+      expect(desktop.opened, ['/web/.kinhin/videos/out']);
+      desktop.canOpen = false;
+      await _tap(tester, _button('Show in Finder'));
+      await _expectFailure(tester, "Couldn't read that folder", 'No app opened');
+      await _tap(tester, _button('Close'));
+      expect(find.text('/web'), findsNothing);
+    });
+
+    testWidgets('finds music for the video', (tester) async {
+      client.host.system = HostSystem.linux;
+      desktop.choice = '/web';
+      await open(tester, DiagnosticsPane.tools);
+      await _tap(tester, _button('Make a Video…'));
+      await _tap(tester, _button('Choose Repository…'));
+      await tester.enterText(find.byType(TextField).last, 'calm');
+      client.connection.failOnce = _busy;
+      await _tap(tester, _button('Search'));
+      await _expectFailure(tester, "Couldn't search for music", 'busy');
+      await tester.showKeyboard(find.byType(TextField).last);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('kinhin · 1:32 · built in · CC0'), findsOneWidget);
+      expect(find.text('openverse · Public Domain Mark'), findsOneWidget);
+      expect(find.text('freesound did not answer'), findsOneWidget);
+      // There is no video yet to add it to.
+      expect(tester.widget<AppButton>(_buttonIn('Quiet steps', 'Add to video')).onPressed, isNull);
+      await _tap(tester, _button('New Video'));
+      await _tap(tester, _buttonIn('Quiet steps', 'Add to video'));
+      expect(find.text('Added “Quiet steps” to launch.'), findsOneWidget);
+      await _tap(tester, _buttonIn('Morning walk', 'Add to video'));
+      expect(find.textContaining("Add this to the video's config:\nmusic:"), findsOneWidget);
+      client.connection.failOnce = _busy;
+      await _tap(tester, _buttonIn('Quiet steps', 'Add to video'));
+      await _expectFailure(tester, "Couldn't add the music", 'busy');
+      await finish(tester, 'Build');
+      expect(_button('Show the folder'), findsOneWidget);
+    });
+  });
+
+  group('layout', () {
+    for (final pane in DiagnosticsPane.values) {
+      testLayout(
+        'diagnostics ${pane.name}',
+        () => FakeKinhinClient(DemoFleet.running),
+        open: (tester) => _show(tester, pane),
+      );
+    }
+  });
+}

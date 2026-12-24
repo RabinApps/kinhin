@@ -1,0 +1,226 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
+import 'package:kinhin_app/i18n/translations.g.dart';
+import 'package:kinhin_app/schema/doctor_report.dart';
+import 'package:kinhin_app/ui/pages/diagnostics/diagnostics_text.dart';
+import 'package:kinhin_app/ui/pages/diagnostics/health_text.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+const _host = HostCheck(cores: 8, memoryGb: 16, freeDiskGb: 100, arm64: false);
+const _cache = ToolchainCacheCheck(usable: true, bytes: 0);
+
+/// The first row called [title], as `ok|title: details|warning`.
+String _row(List<CheckView> rows, String title) {
+  final row = rows.firstWhere((row) => row.title == title);
+  return [row.ok ? 'ok' : 'bad', row.details.join(' / '), ?row.warning].join(' | ');
+}
+
+void main() {
+  final t = AppLocale.en.buildSync();
+
+  List<CheckView> health(DoctorReport report, {bool onMac = true, String? imageNotice}) =>
+      t.healthChecks(report, onMac: onMac, imageNotice: imageNotice);
+
+  test('formats ages, sizes, times and loads', () {
+    final now = DateTime(2026);
+    expect(t.ago(now.subtract(const Duration(minutes: 2)), now), '2m ago');
+    expect(t.ago(now.add(const Duration(minutes: 2)), now), '0s ago');
+    expect([fileSize(1.24e9), fileSize(245e6), fileSize(1200)], ['1.2 GB', '245 MB', '2 KB']);
+    expect([measuredTime(820), measuredTime(6200), measuredTime(96000)], ['820 ms', '6.2 s', '1.6 min']);
+    expect(t.load(null), '');
+    expect(t.load(const ResourceUsage(cpuPercent: 80, memoryUsedMb: 2048)), 'CPU 80% · RAM 2 GB');
+    expect(t.load(const ResourceUsage(memoryUsedMb: 2048, memoryLimitMb: 4096)), 'RAM 2/4 GB');
+  });
+
+  test('describes the machine', () {
+    const report = DoctorReport(host: _host, toolchainCache: _cache);
+    expect(_row(health(report), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free · Intel');
+    expect(_row(health(report, onMac: false), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free');
+    expect(_row(health(demoReport), 'Host'), endsWith('Apple silicon'));
+  });
+
+  test('a check that does not apply has no row', () {
+    const report = DoctorReport(host: _host, toolchainCache: _cache);
+    expect([for (final row in health(report)) row.title], ['Host', 'Toolchain cache']);
+    expect(health(report, imageNotice: ''), hasLength(2));
+    expect(_row(health(report, imageNotice: 'building acme/web'), 'Project images'), 'ok | building acme/web');
+  });
+
+  test('a broken tool says how to repair it', () {
+    const report = DoctorReport(
+      host: _host,
+      toolchainCache: ToolchainCacheCheck(usable: false, bytes: 1000000, sharedButEmpty: true),
+      commandLineTools: ToolCheck(ok: false, state: 'missing', fix: 'xcode-select --install'),
+      tart: ToolCheck(ok: false, state: 'unsigned', fix: 'reinstall it'),
+      baseImage: BaseImageCheck(ok: false, reference: 'base', warning: 'gone', fix: 'pull it'),
+    );
+    final rows = health(report);
+    expect(_row(rows, 'Command Line Tools'), 'bad | missing / xcode-select --install');
+    expect(_row(rows, 'Tart (macOS VMs)'), 'bad | unsigned / Fix: reinstall it');
+    expect(_row(rows, 'Base image (macOS VMs)'), 'bad | base — pull it | gone');
+    expect(_row(rows, 'Toolchain cache'), 'bad | 1 MB cached — shared with runners but empty (run image prepare)');
+  });
+
+  test('says whether Docker is ready, or could be', () {
+    String docker({RuntimeCheck? runtime, DockerAvailability? availability, bool onMac = true}) => _row(
+      health(
+        DoctorReport(host: _host, toolchainCache: _cache, docker: runtime, dockerAvailability: availability),
+        onMac: onMac,
+      ),
+      'Docker (Linux)',
+    );
+    expect(docker(runtime: const RuntimeCheck(ok: true, image: 'k', imageFound: true)), 'ok | ready — image k');
+    expect(
+      docker(
+        runtime: const RuntimeCheck(ok: false, image: 'k', imageFound: false, fix: 'start Docker'),
+      ),
+      'bad | start Docker / image k not built yet (kinhin image prepare --docker)',
+    );
+    const old = DockerAvailability(installed: false, supported: false, reason: 'macOS 13');
+    expect(docker(availability: old), 'bad | not supported on this Mac — macOS 13');
+    expect(docker(availability: old, onMac: false), 'bad | not supported on this machine — macOS 13');
+    expect(
+      docker(availability: const DockerAvailability(installed: true, supported: true)),
+      'ok | installed — not enabled for Linux jobs (turn it on in Runtimes)',
+    );
+    expect(docker(availability: demoReport.dockerAvailability), startsWith('ok | not installed — optional'));
+  });
+
+  test('tells how the VMs are kept apart, on both panes', () {
+    (String, String) softnet({bool enabled = false, bool required = false, bool installed = true}) {
+      final report = DoctorReport(
+        host: _host,
+        toolchainCache: _cache,
+        security: SecurityCheck(
+          ok: false,
+          softnetEnabled: enabled,
+          softnetRequired: required,
+          softnetInstalled: installed,
+          sharedCacheWritable: true,
+          runnerSandbox: true,
+          warnings: const ['one', 'two'],
+          fix: installed ? null : 'brew install softnet',
+        ),
+      );
+      return (_row(health(report), 'Isolation & transport'), _row(t.isolationChecks(report), 'Softnet'));
+    }
+
+    expect(softnet(enabled: true), (
+      'bad | Softnet on — runner VMs are isolated from each other and the LAN | one\ntwo',
+      'ok | on — runner VMs cannot reach each other or your LAN',
+    ));
+    expect(softnet(required: true), (
+      'bad | Softnet on for strict VMs only — other runner VMs share one network | one\ntwo',
+      'bad | on for strict VMs only — other runner VMs share one network',
+    ));
+    expect(softnet(), (
+      'bad | Softnet off — runner VMs share one network | one\ntwo',
+      'bad | off — runner VMs can reach each other and your LAN',
+    ));
+    expect(softnet(required: true, installed: false), (
+      'bad | Softnet is required but not installed — brew install softnet. Runner VMs will not boot. | one\ntwo',
+      'bad | required but not installed — VMs will not start | brew install softnet',
+    ));
+  });
+
+  test('the isolation pane names who shares a guest and who has no walls', () {
+    final rows = t.isolationChecks(demoReport);
+    expect(_row(rows, 'Sandbox engine'), 'ok | srt: 0.0.83 · Node.js: 22.14 · ripgrep: 14.1');
+    expect(_row(rows, 'Shared guests'), "bad | runners can read each other's credentials: bitbucket");
+    expect(_row(rows, 'Unisolated routes and tasks'), 'bad | legacy-script, route acme/legacy');
+    expect(_row(rows, 'Shared toolchain cache'), 'ok | no job writes the shared cache directly');
+    expect(_row(rows, 'Runner sandbox'), 'ok | off');
+    final open = t.isolationChecks(
+      const DoctorReport(
+        host: _host,
+        toolchainCache: _cache,
+        security: SecurityCheck(
+          ok: true,
+          softnetEnabled: true,
+          softnetRequired: false,
+          softnetInstalled: true,
+          sharedCacheWritable: true,
+          runnerSandbox: true,
+        ),
+      ),
+    );
+    expect(_row(open, 'Sandbox engine'), 'ok | not checked — nothing in the config uses the sandbox');
+    expect(_row(open, 'Shared guests'), 'ok | none');
+    expect(_row(open, 'Unisolated routes and tasks'), 'ok | none');
+    expect(_row(open, 'Shared toolchain cache'), 'bad | writable by jobs with isolation: none');
+    expect(_row(open, 'Runner sandbox'), 'ok | on — each runner of a non-strict Linux guest is sandboxed');
+  });
+
+  test('says where a folder is and what is wrong with it', () {
+    String storage(StorageCheck check) =>
+        _row(health(DoctorReport(host: _host, toolchainCache: _cache, storage: [check])), 'Storage · k');
+    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true)), 'ok | /a ✓');
+    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true, mount: '/V')), 'ok | /a · on /V ✓');
+    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: false)), 'bad | /a — not usable');
+    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: false, problem: 'gone')), 'bad | /a — gone');
+    expect(
+      storage(const StorageCheck(key: 'k', path: '/a', ok: false, problem: 'gone', fix: 'mount it')),
+      'bad | /a — gone / Fix: mount it',
+    );
+  });
+
+  test('describes the Docker Hub cache', () {
+    String cache(RegistryCacheCheck check) =>
+        _row(health(DoctorReport(host: _host, toolchainCache: _cache, registryCache: check)), 'Docker Hub cache');
+    expect(
+      cache(const RegistryCacheCheck(running: false, folder: '/c')),
+      'ok | not running — it starts with the first Docker runner / nothing cached in /c',
+    );
+    expect(
+      cache(const RegistryCacheCheck(running: false, folder: '/c', problem: 'port taken', wantedTtl: '0h')),
+      'ok | not running — port taken / nothing cached in /c / TTL off — nothing expires',
+    );
+    expect(
+      cache(
+        const RegistryCacheCheck(
+          running: true,
+          folder: '/c',
+          bytes: 2000000,
+          ttl: '168h',
+          wantedTtl: '24h',
+          brokenEntries: 0,
+        ),
+      ),
+      "ok | running ✓ / 2 MB cached in /c / TTL 168h / config.yaml says 24h; it applies at the cache's next start"
+      ' / entries intact ✓',
+    );
+    expect(
+      cache(
+        const RegistryCacheCheck(
+          running: true,
+          address: 'a:1',
+          folder: '/c',
+          brokenEntries: 2,
+          brokenExamples: ['x', 'y'],
+        ),
+      ),
+      allOf(startsWith('bad | running at a:1 ✓'), contains('broken entries: 2.'), endsWith('e.g. x, y')),
+    );
+  });
+
+  test('says what came of the Keychain repair', () {
+    expect(t.repairOutcome(const CredentialRepair(environmentMode: true)), startsWith('Environment mode'));
+    expect(t.repairOutcome(const CredentialRepair()), 'No Keychain items found.');
+    expect(
+      t.repairOutcome(const CredentialRepair(total: 3, restored: 3, verified: true, gone: ['old'])),
+      'Restored access to 3 of 3 item(s). Verified in a new process. No longer in the Keychain: old.',
+    );
+    expect(
+      t.repairOutcome(const CredentialRepair(total: 3, restored: 2, verified: true, blocked: ['github'])),
+      startsWith('Restored 2 of 3; still blocked: github.'),
+    );
+    expect(
+      t.repairOutcome(const CredentialRepair(total: 3, restored: 3)),
+      'Prompt read 3 of 3 item(s). Could not verify in a new process.',
+    );
+    expect(
+      t.repairOutcome(const CredentialRepair(total: 3, restored: 2, blocked: ['github'])),
+      startsWith('Prompt read 2 of 3 item(s); prompt failed for: github.'),
+    );
+  });
+}
