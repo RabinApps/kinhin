@@ -29,6 +29,7 @@ The support directory is `~/Library/Application Support/Kinhin` on macOS (the pl
     scaleset-session-<account>-<set>.json
     one-job-unenforced/<account>        marker files
     known-hosts/, ssh-hostkey-unpinned, tart-last-pull, image-update-check
+  outside-runners/<id>/                 runners kept outside the guest (Bitbucket under `isolation: strict`)
   host-runner/, host-instances/, registry-cache/, bench/, telemetry-queue/
 ```
 
@@ -164,6 +165,8 @@ Generic password items, service `com.kinhin.runner` (deliberately not the bundle
 ## 9. Not covered yet
 - `config.yaml` keys, validation and how it is written: the JSON Schema step of sub-plan 01.
 - Sandbox-user state outside the support directory, which stays with the macOS helper.
+- `outside-runners/<id>/`: `spec.json`, `state.json`, the `stopped` marker, the lock and what the helper reads on stdin. The helper outlives the daemon, so
+  another implementation must be able to watch and stop one it did not start.
 - Internal layouts of `host-runner/`, `host-instances/`, `registry-cache/`, `bench/` and `telemetry-queue/`.
 - Music and video caches.
 

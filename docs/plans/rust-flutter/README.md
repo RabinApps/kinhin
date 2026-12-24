@@ -1,6 +1,6 @@
 # Rust core + Flutter UI: master plan
 
-> **Status:** started: [01](01-contracts.md) is in progress; no Rust or Flutter code yet.
+> **Status:** started: [01](01-contracts.md) and [02](02-workspace-harness.md) are in progress.
 > **Scope decision:** move kinhin from a Swift engine, CLI and SwiftUI app to a Rust core and daemon, a Rust CLI, and one Flutter app for macOS,
 > Linux and Windows. A thin Swift helper stays on macOS for Apple-only APIs. Strangler migration: Swift remains the default until cutover.
 > **This README is the only document that sets order and gates.** The numbered sub-plans carry the detail and must follow the template in
@@ -10,7 +10,7 @@
 
 | Decision | Value | Date |
 |---|---|---|
-| Core language | Rust (re-confirmed or swapped for Go at gate G1, see [open questions](#9-risks-and-open-questions)) | 2026-12-18 |
+| Core language | Rust, with no unsafe code ([rules](rust-core.md#4-rules-for-every-crate)) | 2026-12-24 |
 | UI | Flutter, one design system, adaptive shell ([`design/kinhin-flutter.fig`](../../../design/kinhin-flutter.fig)) | 2026-12-18 |
 | Swift after cutover | A thin macOS helper only: Keychain, sandbox checks, service registration | 2026-12-18 |
 | Migration style | Strangler: Rust and Swift share the RPC and on-disk state; no big-bang rewrite | 2026-12-18 |
@@ -73,17 +73,23 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md).
    container, host exec  launchd/systemd/SCM    Keychain, sandbox probes, service registration
 ```
 
+Which crate takes what from Swift, and which may depend on which, is in [rust-core.md](rust-core.md#2-crates).
+
 | Crate or package | Responsibility |
 |---|---|
-| `kinhin-core` | paths, state files, locks, logging, redaction, SSH, self-update |
-| `kinhin-config` | config.yaml model, loader, migrator, validation, JSON Schema |
-| `kinhin-forges` | forge adapters and caches |
-| `kinhin-runtimes`, `kinhin-images` | `Runtime` trait and providers; image preparation and runner bootstrap |
-| `kinhin-fleet` | scale planning, reconcile, lifecycle, healing, placement |
-| `kinhin-daemon` | RPC server, service lifecycle, adoption |
-| `kinhin-features` | tasks, doctor, telemetry, alerting, cache, benchmarks, workflow, mobile, video |
-| `kinhin-cli` | command tree over the RPC and in-process helpers |
 | `kinhin-schema` | single source for config and RPC types; generates Rust and Dart |
+| `kinhin-domain` | shared types and the `Runtime` and `Forge` traits; no I/O |
+| `kinhin-plan` | pure decisions: scaling, routing, placement, backoff |
+| `kinhin-core` | paths, state files, locks, logging, redaction, SSH, self-update |
+| `kinhin-config` | config.yaml loader, migrator, editors, validation |
+| `kinhin-bootstrap` | text of the runner and toolchain scripts |
+| `kinhin-forges` | forge adapters and caches |
+| `kinhin-runtimes`, `kinhin-images` | runtime providers; image preparation |
+| `kinhin-outside` | runners that stay outside the guest, and step environments |
+| `kinhin-fleet` | reconcile, lifecycle, healing, adoption |
+| `kinhin-features` | tasks, sandbox, doctor, telemetry, alerting, cache, benchmarks, workflow, mobile, video |
+| `kinhin-daemon` | RPC server, service lifecycle |
+| `kinhin-cli` | command tree; the one binary, which also hosts the daemon |
 | `app/` (Flutter) | UI, RPC client only, no in-process engine |
 | `kinhin-macos-helper` | Swift; credential, sandbox and service registration calls |
 
@@ -92,7 +98,7 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md).
 | # | Sub-plan | Phase | Blocked by | Blocks | Gate | Status |
 |---|---|---|---|---|---|---|
 | 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress |
-| 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | Not started |
+| 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | In progress |
 | 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | Not started |
 | 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | Not started |
 | 05 | [Runtimes and images](05-runtimes-images.md) | P2 | 03, 09 | 06 | feeds G2 | Not started |
@@ -157,7 +163,7 @@ A gate is passed when its owner doc's Definition of done is fully checked and it
 | Credential storage differs per OS | `CredentialStore` trait with per-OS backends and a shared conformance suite | [03](03-core-config-state.md) |
 | Schedule risk from the size (121k lines) | Critical path is explicit; non-engine features follow cutover order | this README |
 
-Open questions: Rust versus Go for the core (decide at G1, default Rust; the guest firewall is already Go); whether the tray is Flutter or a small native
+Open questions: whether the tray is Flutter or a small native
 shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([09](09-macos-helper.md)).
 
 ## 10. Document rules
@@ -172,7 +178,7 @@ shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
 6. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [Flutter app design](flutter-design.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),

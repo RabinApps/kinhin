@@ -2,7 +2,8 @@
 // Builds design/kinhin-flutter.fig (the shared Flutter UI for macOS, Linux and Windows) and design/exports/flutter/*.png headlessly
 // with the OpenPencil CLI (npm i -g @open-pencil/cli). Only Inter is bundled with the CLI: that is the typeface used throughout.
 //   node design/src/flutter/build.mjs [name-prefix ...]      (no args = every frame)
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -41,6 +42,18 @@ for (const theme of ["light", "dark"]) {
   add("Fleet / Idle", "fleetIdle()", 1000, 480, 16); add("Fleet / Pinned queue", "fleetPinned()", 1000, 520, 16);
   add("Fleet / German", 'de(fleet("macOS", 1000, 1250))', 1000, 1250, 17); add("Tasks / German", 'de(tasks("macOS"))', 1000, 780, 17);
   add("Fleet / RTL", 'rtl(fleet("macOS", 1000, 1250))', 1000, 1250, 18); add("Tasks / RTL", 'rtl(tasks("macOS"))', 1000, 780, 18); add("Settings / RTL", 'rtl(settings("macOS"))', 1000, 2300, 18);
+  // Narrow class: every page at 350, the minimum width. "min window" frames are the whole 350 x 500 minimum window.
+  const n = (name, call, h, row) => add(`Narrow 350 / ${name}`, call, 350, h, row);
+  n("Fleet", "nFleet()", 2100, 19); n("Tasks", "nTasks()", 1300, 19); n("Tasks detail", "nTaskDetail()", 1900, 19); n("Runtimes", "nRuntimes()", 2900, 19); n("Accounts", "nAccounts()", 1900, 19);
+  n("Toolchains", "nToolchains()", 1700, 20); n("Isolation", "nIsolation()", 2100, 20); n("Settings", "nSettings()", 1900, 20);
+  ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation tab"].forEach((t, i) => n(`Diagnostics ${t}`, `nDiagnostics(${i})`, 1300, 21));
+  n("min window Fleet", "nFleet({ h: 500 })", 500, 22); for (const os of ["macOS", "Windows", "Linux"]) n(`min window drawer ${os}`, `nDrawer("${os}")`, 500, 22); n("min window Runtimes", "nRuntimes({ h: 500 })", 500, 22); n("min window sheet", "nNewTask(500)", 500, 22); n("min window dialog", "nDialog()", 500, 22);
+  [1, 2, 3].forEach((s) => n(`min window setup ${s}`, `nWizard(${s})`, 500, 22)); n("New Task sheet", "nNewTask()", 900, 20);
+  n("Fleet German", "nDe(() => nFleet())", 2100, 23); n("Fleet RTL", "nRtl(nFleet())", 2100, 23); n("drawer RTL", 'nRtl(nDrawer())', 500, 23);
+  // Larger classes from the same builders: Compact 650, Wide 1440 (two columns), Extra wide 1920 (three columns).
+  const big = [["Fleet", "nFleet()"], ["Tasks", "nTasks()"], ["Runtimes", "nRuntimes()"], ["Accounts", "nAccounts()"], ["Toolchains", "nToolchains()"], ["Isolation", "nIsolation()"], ["Diagnostics Health", "nDiagnostics(0)"], ["Diagnostics Logs", "nDiagnostics(1)", ", { one: true }"], ["Settings", "nSettings()"]];
+  const call = (w, h, [name, fn, o = ""]) => (name === "Tasks" && w >= 1240 ? `tasksSplit(${w}, ${h})` : `at(${w}, ${h}, () => ${fn}${o})`);
+  for (const b of big) { if (b[0] !== "Fleet") add(`Compact 650 / ${b[0]}`, call(650, 700, b), 650, 2400, 24); add(`Wide 1440 / ${b[0]}`, call(1440, 900, b), 1440, 2000, 25); if (/Fleet|Tasks|Runtimes|Settings/.test(b[0])) add(`Wide 1920 / ${b[0]}`, call(1920, 1080, b), 1920, 1600, 26); }
   for (const os of ["macOS", "Windows", "Linux"]) add(`Shell / ${os}`, `fleet("${os}", 1000, 520, "paused")`, 1000, 520, 8);
   for (const os of ["macOS", "Windows", "Linux"]) [0, 1, 2, 3, 4].forEach((st) => add(`Menu / ${os} / ${["Running", "Needs setup", "Paused", "Tasks", "Update"][st]}`, `menu("${os}", ${st})`, 340, 380, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
 }
@@ -58,19 +71,21 @@ if (!filter.length || !existsSync(FIG)) {
 const rowY = {}; let y = 0; const rows = [...new Set(PAGES.map((p) => p[5]))];
 for (const r of rows) { const h = Math.max(...PAGES.filter((p) => p[5] === r).map((p) => p[4])); rowY[r] = y; y += h + 120; }
 const colX = {}; for (const r of rows) { let x = 0; for (const p of PAGES.filter((q) => q[5] === r)) { colX[p[0]] = x; x += p[3] + 80; } }
-for (const [name, call, theme] of PAGES) {
-  if (!only(name)) continue;
-  const row = PAGES.find((p) => p[0] === name)[5];
-  const code = `${src}\nawait loadFonts();\nfor (const n of [...figma.currentPage.children]) if (n.name === ${JSON.stringify(name)}) n.remove();\nsetTheme(${JSON.stringify(theme)});\nconst __f = ${call}; __f.name = ${JSON.stringify(name)}; __f.x = ${colX[name]}; __f.y = ${rowY[row]}; return __f.name;`;
-  try { sh(["eval", FIG, "-w", "--stdin"], code); console.log("built", name); }
-  catch (e) { console.error("FAILED", name, (e.stderr || e.message).split("\n").filter((l) => !/unifont|fetch|cause|ENOTFOUND|hostname|at async|Could not/.test(l)).join("\n")); process.exitCode = 1; }
-}
+// All frames in one eval: each call loads and saves the whole file. A frame that throws is reported and the rest still build.
+const jobs = PAGES.filter(([name]) => only(name));
+const steps = jobs.map(([name, call, theme, , , row]) => `try { drop(${JSON.stringify(name)}); setTheme(${JSON.stringify(theme)}); const f = ${call}; f.name = ${JSON.stringify(name)}; f.x = ${colX[name]}; f.y = ${rowY[row]}; } catch (e) { failed.push(${JSON.stringify(name)} + ": " + e.message); }`);
+const code = `${src}\nawait loadFonts();\nconst failed = [], drop = (n) => { for (const k of [...figma.currentPage.children]) if (k.name === n) k.remove(); };\n${steps.join("\n")}\nreturn "FAILED=" + JSON.stringify(failed);`;
+const failed = JSON.parse(JSON.parse(JSON.stringify(sh(["eval", FIG, "-w", "--stdin"], code))).match(/FAILED=(\[.*\])/)[1].replace(/\\"/g, '"'));
+console.log(`built ${jobs.length - failed.length} frames`); if (failed.length) { console.error("FAILED", failed.join("\n")); process.exitCode = 1; }
 mkdirSync(OUT, { recursive: true });
 const tree = sh(["tree", FIG]);
-for (const [name] of PAGES) {
-  if (!only(name)) continue;
-  const m = tree.split("\n").find((l) => l.includes(`"${name}"`)); const id = m && m.match(/\((\d+:\d+)\)/)?.[1];
-  if (!id) continue;
-  const file = join(OUT, name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png");
-  sh(["export", FIG, "-f", "png", "-s", "1", "--node", id, "-o", file]); console.log("exported", file);
+const queue = jobs.map(([name]) => name);
+async function exporter() {
+  for (let name; (name = queue.shift()); ) {
+    const m = tree.split("\n").find((l) => l.includes(`"${name}"`)); const id = m && m.match(/\((\d+:\d+)\)/)?.[1];
+    if (!id) continue;
+    const file = join(OUT, name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png");
+    await promisify(execFile)("openpencil", ["export", FIG, "-f", "png", "-s", "1", "--node", id, "-o", file]); console.log("exported", file);
+  }
 }
+await Promise.all([exporter(), exporter(), exporter()]);

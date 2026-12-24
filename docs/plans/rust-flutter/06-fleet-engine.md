@@ -31,13 +31,14 @@ Every RPC method in [01](01-contracts.md) behaves identically. State files are s
 4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md).
 5. **Shadow mode:** Rust computes decisions from the same inputs while Swift acts. Exit: zero diffs over 7 days of traces. Test: diff report in CI nightly.
 6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
-7. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
+7. Setup mode and the added RPC methods the Flutter app needs ([rust-core.md](rust-core.md#what-the-flutter-app-adds)); each method lands with the slice that owns its code. Exit: a daemon with no config serves setup and then starts its fleet without a restart. Test: contract suite cases with no config, a bad config and no token.
+8. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
 
 ## Test migration
 `KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
 
 ## Shadow, cutover and rollback
-Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
+Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Deviation: with no usable config or token the Rust daemon keeps running in setup mode; Swift exits. Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 
 ## Risks
 | Risk | Mitigation |

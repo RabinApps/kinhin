@@ -30,3 +30,6 @@ video/screens/
 
 # trimtest writes its selection cache here (see trimtest.toml)
 .trimtest/
+
+# Rust build output
+/target/

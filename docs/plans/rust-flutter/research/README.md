@@ -10,12 +10,17 @@
 | R3 | Helper transport (stdio versus XPC) and Keychain "Always Allow" behavior with a Rust daemon plus helper | [09](../09-macos-helper.md) | Not started |
 | R4 | Rust YAML crate that preserves comments and order like Yams, against the 40 YAML fixtures in `Tests/`, `examples/`, `templates/` | [03](../03-core-config-state.md) step 5 | **Done:** [port the line edits, no round-trip library](R4-yaml.md) |
 | R5 | Can Swift record deterministic traces for shadow diffs | [02](../02-workspace-harness.md) step 4, [06](../06-fleet-engine.md) | **Partial, see below** |
-| R6 | Remote and Windows RPC security model | [14](../14-windows-host.md), [06](../06-fleet-engine.md) | Not started |
+| R6 | Remote and Windows RPC security model | [14](../14-windows-host.md), [06](../06-fleet-engine.md) | Not started; see the note below |
 | R7 | Linux and Windows provider matrix | [13](../13-linux-host.md), [14](../14-windows-host.md) | Not started |
 | R8 | Packaging and signing logistics and lead times | [11](../11-packaging-release.md) | Not started |
 | R9 | Which forges, runtimes and OS versions users actually run (opt-in telemetry, beta feedback) | porting order in [04](../04-forges.md), [05](../05-runtimes-images.md) | Not started |
 | R10 | Drop Rust and write the daemon in Dart too | [R10](R10-all-dart.md), core language | **Measured on macOS and Linux arm64**; Windows untested |
 | R11 | How fast is the Swift CLI, daemon and Gitea client today | the reference for every later speed or size comparison | **Measured on Linux x86_64 with Gitea 1.26**: [baseline](R11-swift-baseline.md); macOS not measured |
+
+## R6 input: Unix sockets on Windows (from reading, 2026-12-24)
+The [Dart changelog](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md) adds `AF_UNIX` sockets on Windows to `dart:io` in 3.11, without datagram sockets, ancillary data or abstract addresses.
+[R10](R10-all-dart.md) says there are none. **Unverified:** nobody has run it on Windows. If it works, the app needs no named-pipe code. R6 then has to show how the daemon checks
+that the caller is the same user, since the Unix uid check has no direct match there.
 
 ## R5 partial finding (from reading the code, 2026-12-18)
 `Sources/KinhinKit/Fleet` has about 132 direct uses of `Date()`, `ContinuousClock`, `Task.sleep`, random or `UUID()`, and only about 5 injected clock

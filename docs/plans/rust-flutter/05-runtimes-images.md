@@ -1,8 +1,8 @@
 # 05 Runtimes and images
 
 > **Phase:** P2 · **Status:** Not started · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
-> **Primary sources:** `Sources/KinhinKit/Runtimes/` (7.1k, `Runtime.swift:117`), `Sources/KinhinKit/Images/` (12k), `firewall/`, `docs/runtimes.md`
-> **Destination:** `kinhin-runtimes`, `kinhin-images`
+> **Primary sources:** `Sources/KinhinKit/Runtimes/` (13.1k), `Sources/KinhinKit/Images/` (12.9k), `firewall/`, `docs/runtimes.md`
+> **Destination:** `kinhin-runtimes`, `kinhin-images`, `kinhin-bootstrap`, `kinhin-outside`
 
 ## Goal
 Port the `Runtime` abstraction, the four existing providers and image preparation so Rust provisions, watches and tears down instances exactly as Swift does.
@@ -19,6 +19,8 @@ Port the `Runtime` abstraction, the four existing providers and image preparatio
 | `HostRuntime/` (per-forge host agents) | Replace | `::host` |
 | `ContainerManager*`, pools, routing, networks, hardening, `InstanceLedger`, `Capacity+Config` | Replace | `kinhin-runtimes` |
 | `Runtimes/GuestFirewall/` wrapper | Replace; `firewall/` Go binary kept | `kinhin-runtimes` |
+| `Runtimes/OutsideRunner/` (4.4k), `Runtimes/StepEnvironment/` (0.7k): Bitbucket under `isolation: strict` | Replace | `kinhin-outside` |
+| `Images/RunnerBootstrap/` (5.2k), `RunnerAgentSpec` | Replace the code that builds the scripts; the script text stays identical | `kinhin-bootstrap` |
 | `Images/` preparers, baked store, inventory, bootstrap, project detection | Replace logic | `kinhin-images` |
 | Runner bootstrap shell scripts and image specs | Keep as embedded assets | `kinhin-images` |
 
@@ -33,6 +35,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
+8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
 
 ## Test migration
 `KinhinKitTests/Runtimes*`, `Images*`, `Container*`, `Tart*`; fakes from `KinhinTestSupport`.
