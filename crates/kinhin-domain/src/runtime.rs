@@ -22,11 +22,15 @@ raw_enum! {
 }
 
 impl RuntimeId {
-    /// Whether a host can run this pool at all. Linux hosts run Docker only: Tart and Apple `container` need macOS, and
-    /// host-mode runners download macOS agents.
+    /// Whether a host can run this pool at all. Tart and Apple `container` need macOS. Host mode is for macOS and Windows:
+    /// on Linux, Docker takes its place.
     #[must_use]
     pub fn is_available(self, host: &HostFacts) -> bool {
-        self == Self::Docker || host.os == HostOs::MacOs
+        match host.os {
+            HostOs::MacOs => true,
+            HostOs::Linux => self == Self::Docker,
+            HostOs::Windows => matches!(self, Self::Docker | Self::Host),
+        }
     }
 
     /// The runtime for repos with no route when the config names none.
@@ -34,7 +38,7 @@ impl RuntimeId {
     pub const fn platform_default(host: &HostFacts) -> Self {
         match host.os {
             HostOs::MacOs => Self::Tart,
-            HostOs::Linux => Self::Docker,
+            HostOs::Linux | HostOs::Windows => Self::Docker,
         }
     }
 }
@@ -191,9 +195,9 @@ mod tests {
         }
     }
 
-    // LinuxHostDefaultsTests.testOnlyDockerRunsHere, for both hosts.
+    // LinuxHostDefaultsTests.testOnlyDockerRunsHere, for every host.
     #[test]
-    fn a_linux_host_runs_docker_only() {
+    fn each_host_runs_what_it_can() {
         let available = |host: &HostFacts| {
             RuntimeId::ALL
                 .iter()
@@ -203,6 +207,8 @@ mod tests {
         };
         assert_eq!(available(&host(HostOs::Linux)), [RuntimeId::Docker]);
         assert_eq!(available(&host(HostOs::MacOs)), RuntimeId::ALL);
+        assert_eq!(available(&host(HostOs::Windows)), [RuntimeId::Docker, RuntimeId::Host]);
+        assert_eq!(RuntimeId::platform_default(&host(HostOs::Windows)), RuntimeId::Docker);
         assert_eq!(RuntimeId::platform_default(&host(HostOs::Linux)), RuntimeId::Docker);
         assert_eq!(RuntimeId::platform_default(&host(HostOs::MacOs)), RuntimeId::Tart);
     }

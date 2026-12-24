@@ -8,6 +8,7 @@ on:
     branches: [feat/rust-rewrite]
     paths:
       - "Cargo.*"
+      - ".config/nextest.toml"
       - "crates/**"
       - "rust-toolchain.toml"
       - "rustfmt.toml"
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - "Cargo.*"
+      - ".config/nextest.toml"
       - "crates/**"
       - "rust-toolchain.toml"
       - "rustfmt.toml"
@@ -75,8 +77,9 @@ jobs:
           rustup toolchain install
           cargo --version
 
-      - name: Cache the cargo tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the cargo tools
+        id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/bin/cargo-deny*
@@ -88,6 +91,17 @@ jobs:
 
       - name: Install the cargo tools
         run: bash scripts/rust-check.sh --install-tools
+
+      - name: Save the cargo tools
+        # Here, not at the end of the job, so that a failing test does not make the next run compile them again.
+        if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-deny*
+            ~/.cargo/bin/cargo-llvm-cov*
+            ~/.cargo/bin/cargo-nextest*
+          key: ${{ steps.tools.outputs.cache-primary-key }}
 
       - name: Checks, tests and coverage
         timeout-minutes: 30

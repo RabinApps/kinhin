@@ -53,7 +53,7 @@ pub enum FileKind {
     Directory,
     /// A symbolic link. Only [`Os::symlink_metadata`] reports one.
     Symlink,
-    /// A FIFO, a socket or a device.
+    /// A FIFO, a socket or a device. Never reported on Windows, which calls all of them files.
     Other,
 }
 
@@ -72,14 +72,12 @@ pub struct FileInfo {
 
 impl From<Metadata> for FileInfo {
     fn from(metadata: Metadata) -> Self {
-        let kind = if metadata.is_file() {
-            FileKind::Regular
-        } else if metadata.is_dir() {
+        let kind = if metadata.is_dir() {
             FileKind::Directory
         } else if metadata.is_symlink() {
             FileKind::Symlink
         } else {
-            FileKind::Other
+            platform::file_kind(&metadata)
         };
         Self {
             kind,
@@ -140,6 +138,8 @@ pub trait Os: Send + Sync {
     /// Succeeds when this user may execute `path`. On Windows, when it exists.
     fn check_executable(&self, path: &Path) -> io::Result<()>;
     /// Takes the only lock on the file (`flock` on Unix), waiting for other holders. Closing the file releases it.
+    ///
+    /// Take one lock per open file. A second one replaces the first on Unix, and on Windows waits for it for ever.
     fn lock_exclusive(&self, file: &File) -> io::Result<()>;
     /// Like [`Os::lock_exclusive`], but fails with [`io::ErrorKind::WouldBlock`] instead of waiting.
     fn try_lock_exclusive(&self, file: &File) -> io::Result<()>;

@@ -30,6 +30,8 @@ Port every forge adapter and shared HTTP behavior so job demand, tokens and pipe
 6. Port caches and token health. Exit: cache hit and miss counts equal Swift on traces. Test: cache parity tests.
 7. Live smoke against the e2e forge setups (`scripts/e2e-forges-setup.sh`). Exit: demand and registration work end to end. Test: e2e forge scripts with `KINHIN_ENGINE=rust`.
 
+Steps 3 to 5 include each forge's list of finished jobs, which the [queue ETA](rust-core.md#queue-eta) rebuilds its history from.
+
 ## Test migration
 `KinhinKitTests/Forges*`, `GitHubScaleSet*`; fixtures shared between Swift and Rust.
 

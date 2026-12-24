@@ -1,0 +1,15 @@
+//! The scaling decision, as the fleet sees it. Each file ports the Swift tests that its first line names.
+#![cfg(test)]
+
+mod borrow;
+mod container_pools;
+mod density;
+mod fleets;
+mod members;
+mod min_idle;
+mod pins;
+mod properties;
+mod queue;
+mod retiring;
+mod support;
+mod warm_pool;

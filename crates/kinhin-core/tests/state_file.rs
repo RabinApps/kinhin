@@ -8,7 +8,7 @@ use std::string::FromUtf8Error;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kinhin_core::Error;
-use kinhin_core::os::{Os, SystemOs};
+use kinhin_core::os::{FileKind, Os, SystemOs};
 use kinhin_core::state_file::{Corrupt, Load, MAX_BYTES, Unreadable, load, read_bounded, set_aside};
 use kinhin_testkit::os::{Call, FaultyOs};
 use tempfile::tempdir;
@@ -200,6 +200,20 @@ fn an_entry_that_cannot_be_looked_at_reads_as_missing() {
 
     assert!(matches!(load_text(&os, &file, MAX_BYTES), Load::Missing));
     assert_eq!(fs::read_to_string(&file).unwrap(), "content");
+}
+
+#[test]
+fn what_is_not_a_regular_file_is_set_aside() {
+    let root = tempdir().unwrap();
+    let file = root.path().join("fleet.json");
+    fs::write(&file, "content").unwrap();
+    let os = FaultyOs::new();
+    os.report_open_as(FileKind::Other);
+
+    let corrupt = corrupt(load_text(&os, &file, MAX_BYTES));
+
+    assert!(matches!(corrupt.reason, Unreadable::Read(Error::NotARegularFile)));
+    assert!(!file.exists());
 }
 
 #[cfg(unix)]

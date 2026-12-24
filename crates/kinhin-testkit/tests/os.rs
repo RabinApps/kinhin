@@ -62,9 +62,12 @@ fn conforms(os: &dyn Os) {
     assert_eq!(os.try_lock_exclusive(&other).unwrap_err().kind(), ErrorKind::WouldBlock);
     assert_eq!(os.try_lock_shared(&other).unwrap_err().kind(), ErrorKind::WouldBlock);
     drop(file);
+    // One lock per open file: Windows does not turn one kind into the other.
     os.try_lock_shared(&other).unwrap();
-    os.try_lock_exclusive(&other).unwrap();
     drop(other);
+    let last = os.open(&path, SHARED).unwrap();
+    os.try_lock_exclusive(&last).unwrap();
+    drop(last);
 
     // Moving and removing.
     let moved = root.path().join("moved");
@@ -118,6 +121,13 @@ fn on_this_system(os: &dyn Os, root: &Path) {
     os.set_mode(&path, 0o755).unwrap();
     os.set_file_mode(&file, 0o640).unwrap();
     assert_eq!(os.metadata(&path).unwrap().mode, 0);
+
+    // Needs the developer mode or an administrator, as on the CI runners.
+    let link = root.join("link");
+    std::os::windows::fs::symlink_file(&path, &link).unwrap();
+    assert_eq!(os.symlink_metadata(&link).unwrap().kind, FileKind::Symlink);
+    assert_eq!(os.metadata(&link).unwrap().kind, FileKind::Regular);
+
     os.check_executable(&path).unwrap();
     assert_eq!(os.disk_space(root).unwrap_err().kind(), ErrorKind::Unsupported);
 }
@@ -142,6 +152,8 @@ fn each_call_fails_when_planned_and_only_then() {
     let os = FaultyOs::new();
     let file = os.open(&path, SHARED).unwrap();
     let mut buffer = [0; 4];
+    let locks = tempdir().unwrap();
+    let lock_files = ["1", "2", "3"].map(|name| SystemOs.open(&locks.path().join(name), SHARED).unwrap());
 
     macro_rules! fails_once {
         ($($call:ident => $made:expr;)*) => {$(
@@ -165,9 +177,9 @@ fn each_call_fails_when_planned_and_only_then() {
         SymlinkMetadata => os.symlink_metadata(&path);
         FileMetadata => os.file_metadata(&file);
         CheckExecutable => os.check_executable(&path);
-        LockExclusive => os.lock_exclusive(&file);
-        TryLockExclusive => os.try_lock_exclusive(&file);
-        TryLockShared => os.try_lock_shared(&file);
+        LockExclusive => os.lock_exclusive(&lock_files[0]);
+        TryLockExclusive => os.try_lock_exclusive(&lock_files[1]);
+        TryLockShared => os.try_lock_shared(&lock_files[2]);
         Random => os.random(&mut buffer);
         Rename => os.rename(&path, &root.path().join("moved"));
         RemoveFile => os.remove_file(&root.path().join("moved"));

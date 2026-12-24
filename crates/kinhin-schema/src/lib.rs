@@ -11,6 +11,7 @@
 //! are ignored; an unknown enum value is kept as `Unknown` instead of failing.
 #![forbid(unsafe_code)]
 
+mod date;
 mod methods;
 mod scalar;
 mod wire;
@@ -20,7 +21,8 @@ mod generated {
     pub mod rpc;
 }
 
+pub use date::{DateError, EpochMillisDate, Iso8601Date, ReferenceDate, Timestamp};
 pub use generated::{config, rpc};
 pub use methods::{MethodSpec, PayloadSpec, method_spec};
 pub use scalar::{Scalar, Toggle};
-pub use wire::{Base64Json, Iso8601Date, ReferenceDate, SecretText, WireError};
+pub use wire::{Base64Json, SecretText, WireError};

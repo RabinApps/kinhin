@@ -6,7 +6,7 @@ use std::io;
 use std::os::windows::fs::FileExt;
 use std::path::Path;
 
-use super::DiskSpace;
+use super::{DiskSpace, FileKind};
 
 pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
     options
@@ -14,6 +14,11 @@ pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
 
 pub(super) fn with_mode(options: &mut OpenOptions, _mode: u32) -> &mut OpenOptions {
     options
+}
+
+/// What a file that is neither a directory nor a symbolic link is.
+pub(super) fn file_kind(_metadata: &Metadata) -> FileKind {
+    FileKind::Regular
 }
 
 pub(super) fn owner(_metadata: &Metadata) -> u32 {

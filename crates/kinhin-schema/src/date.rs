@@ -5,21 +5,21 @@
 //! encoding is its own type. A field declares the encoding of its file, and the wrong one does not compile:
 //!
 //! ```
-//! use kinhin_domain::{ReferenceDate, Timestamp};
+//! use kinhin_schema::{ReferenceDate, Timestamp};
 //! let now = Timestamp::from_unix_seconds(1_797_000_000.0)?;
 //! let stored: ReferenceDate = now.into();
 //! # assert_eq!(stored.timestamp(), now);
-//! # Ok::<(), kinhin_domain::DateError>(())
+//! # Ok::<(), kinhin_schema::DateError>(())
 //! ```
 //!
 //! ```compile_fail,E0308
-//! use kinhin_domain::{EpochMillisDate, ReferenceDate, Timestamp};
+//! use kinhin_schema::{EpochMillisDate, ReferenceDate, Timestamp};
 //! let now = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
 //! let stored: ReferenceDate = EpochMillisDate::from(now);
 //! ```
 //!
 //! ```compile_fail,E0277
-//! use kinhin_domain::Timestamp;
+//! use kinhin_schema::Timestamp;
 //! fn writes_json<T: serde::Serialize>() {}
 //! writes_json::<Timestamp>();
 //! ```

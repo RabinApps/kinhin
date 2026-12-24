@@ -1,6 +1,6 @@
 # 06 Fleet engine and daemon
 
-> **Phase:** P3 · **Status:** Not started · **Blocked by:** 03, 04, 05 · **Blocks:** 07, 08, 12 · **Gate:** G2
+> **Phase:** P3 · **Status:** Started: the pure decisions · **Blocked by:** 03, 04, 05 · **Blocks:** 07, 08, 12 · **Gate:** G2
 > **Primary sources:** `Sources/KinhinKit/Fleet/` (15.3k: `ScalePlan*`, `FleetReconcile*`, `FleetLifecycle*`, `Autoscaler`, `Placement/`, `Healing/`, `FleetAdoption`, `FleetStore`), `Fleet/RPC/`, `Fleet/Daemon/`
 > **Destination:** `kinhin-fleet`, `kinhin-daemon`
 
@@ -12,7 +12,7 @@ Port the scaling, reconcile and lifecycle engine plus the RPC server and daemon,
 ## Keep / replace
 | Swift | Fate | Destination |
 |---|---|---|
-| `ScalePlan*`, `PollCadence`, `SpawnBackoff`, `SpawnPacer`, `LabelMatch`, `ImageRouting` (pure logic) | Replace first | `kinhin-fleet::plan` |
+| `ScalePlan*`, `PollCadence`, `SpawnBackoff`, `SpawnPacer`, `LabelMatch`, `ImageRouting` (pure logic) | Replace first | `kinhin-plan` |
 | `FleetReconcile*`, `FleetLifecycle*`, `FleetIdleness`, `OneJobEnforcement` | Replace | `::reconcile`, `::lifecycle` |
 | `Autoscaler`, `Placement/`, `UsageSampler` | Replace | `::autoscale`, `::placement` |
 | `FleetStore`, `FleetAdoption`, `VMRecord*`, `VMPhase`, `RunnerDirectory` | Replace; formats unchanged | `::store`, `::adopt` |
@@ -25,7 +25,7 @@ Port the scaling, reconcile and lifecycle engine plus the RPC server and daemon,
 Every RPC method in [01](01-contracts.md) behaves identically. State files are shared with Swift; `FleetAdoption` lets either engine adopt the other's instances. Engine selection: `KINHIN_ENGINE=swift|rust`.
 
 ## Work breakdown
-1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay.
+1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay. Done in `kinhin-plan` with the ported tests, together with poll cadence, start backoff and label matching. Still to do: `SpawnPacer`, trace replay.
 2. Port reconcile and lifecycle against the fake runtime and forge. Exit: scripted scenarios equal Swift. Test: ported reconcile tests.
 3. Port `FleetStore` and adoption. Exit: Swift-started fleet adopted by Rust and the reverse. Test: round-trip test.
 4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md).
@@ -33,12 +33,20 @@ Every RPC method in [01](01-contracts.md) behaves identically. State files are s
 6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
 7. Setup mode and the added RPC methods the Flutter app needs ([rust-core.md](rust-core.md#what-the-flutter-app-adds)); each method lands with the slice that owns its code. Exit: a daemon with no config serves setup and then starts its fleet without a restart. Test: contract suite cases with no config, a bad config and no token.
 8. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
+9. Queue ETA: the history store, recording, rebuild and the three RPC methods ([rust-core.md](rust-core.md#queue-eta)). Its calculation is done in `kinhin-plan`. Exit: Swift and Rust read each other's `eta.sqlite` and answer `eta_status` alike. Test: store fault tests, contract suite, a Gitea end-to-end run.
 
 ## Test migration
 `KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
 
 ## Shadow, cutover and rollback
 Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Deviation: with no usable config or token the Rust daemon keeps running in setup mode; Swift exits. Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
+
+## Suspected bugs in the Swift scaling code
+Found by reading while porting, not reproduced in Swift. The Rust port behaves the same, so that shadow mode shows no diffs. Fix each in both engines, or list it as a deviation.
+- With one account on a classic forge and no Tart `min_idle`, a busy VM counts as serving a queued job for its image. The next VM then clones the base image, which cannot take that job (`ScalePlan+MinIdle.swift`, used by `ScalePlan+Account.swift`).
+- With `runners_per_vm` above 1, jobs are compared with instances, so the wrong account can get the next instance (`ScalePlan+Account.swift`).
+- `min_runners` can pass a runtime's cap, Tart's limit of two VMs included (`ScalePlan.swift`). This may be intended.
+- While borrowing, `topUpOverfills` leaves out the reserved instances (`ScalePlan+Resized.swift`).
 
 ## Risks
 | Risk | Mitigation |

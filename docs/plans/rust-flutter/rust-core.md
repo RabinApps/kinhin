@@ -108,6 +108,33 @@ cover it. Two additions to the daemon follow, both allowed by protocol 1 because
   serves the RPC without an engine instead: fleet methods answer the documented no-engine error, setup methods work, and the engine starts once
   config and token are valid. This is a listed deviation from Swift. `daemon.lock` and the storage checks before any instance starts are unchanged.
 
+### Queue ETA
+
+Pull requests [283](https://github.com/RabinApps/kinhin/pull/283) and [284](https://github.com/RabinApps/kinhin/pull/284) add an estimate of
+when the queue will be clear. Both are open drafts for `develop`, and 284 contains 283. Rust follows 284 at `3373f2c8`; port what changes there before
+they merge. The Rust parts:
+
+| Part | Crate | Lands with | State |
+|---|---|---|---|
+| Typical times per runtime and step, queue and job estimates, confidence | `kinhin-plan`, module `eta` | 06 step 1 | Done |
+| `eta:` settings, their limits and messages | `kinhin-config` | 03 step 4 | Not started |
+| `finishedJobs`, as a `FinishedJobsForge` trait with an accessor on `Forge`. GitHub, GitLab, Gitea 1.25 or newer, Buildkite, Azure DevOps and Bitbucket have it; Forgejo does not | `kinhin-domain`, `kinhin-forges` | 04 steps 3 to 5, Gitea first | Not started |
+| `eta.sqlite`, recording a finished job, merging histories in a rebuild | `kinhin-fleet`, module `eta` | 06 step 9 | Not started |
+| `eta_status`, `eta_clear`, `eta_rebuild`, and `estimatedDurationSeconds` on pipeline jobs and steps | `kinhin-schema`, `kinhin-daemon` | 06 step 9 | Blocked: the pull requests do not add them to `rpc.schema.json` |
+| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | Not started |
+
+- **Same database file.** Both engines read and write `eta.sqlite` with the tables Swift creates, so a switch keeps the history. `daemon.lock` already
+  allows one engine at a time. The file joins [state-format.md](../../state-format.md) and gets a fixture once the pull requests merge.
+- **`rusqlite` with its bundled SQLite.** Our crates stay free of unsafe code; the library wraps C code, as TLS does. Its calls block, so they run on a
+  blocking thread, never while a lock of the engine is held.
+- **The caller fills the gaps.** A record without a runtime is a Tart VM, as elsewhere. An unknown runtime in a sample or a queue entry is `None`.
+- **Recording works with telemetry off**, and ETA off writes nothing.
+- **Differences from Swift, on purpose:** a rebuild is one transaction, because Swift deletes the history first and a crash in between loses it. A step
+  is matched to its job by forge too, because Swift matches run and job id only, which two forges can share. A failed write is logged; Swift drops
+  a step without a run or job id silently.
+- **Tests:** the Swift cases for estimates and confidence are ported by hand. The store gets fault injection (a locked, full, corrupt and read-only
+  database), and the end-to-end slice runs jobs on Gitea until an estimate appears.
+
 ## 4. Rules for every crate
 
 ### No unsafe code
@@ -196,6 +223,7 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 | Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 |
 | Data | `serde`, `serde_json`, `serde-saphyr` 3.1 (decided in [R4](research/R4-yaml.md)) |
 | Types from schema | `typify` 0.11 for Rust; Dart generator chosen in 02 step 2 |
+| Queue ETA history | `rusqlite` 0.44 with bundled SQLite |
 | OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1 and `interprocess` 2.4 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |
