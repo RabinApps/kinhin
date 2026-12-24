@@ -1,15 +1,32 @@
 {
   "title": "Pipeline",
+  "heading": "{forge} · {title}",
+  "jobHeading": "{job} — {repo}",
+  "stepsHeading": "{job} — שלבים",
+  "minutes": "{m} דק׳ {s} שנ׳",
+  "timeLeft": "נותרו ≈ {time}",
   "states": {
+    "pending": "בתור",
     "running": "פועל",
+    "succeeded": "הצליח",
+    "failed": "נכשל",
+    "skipped": "דולג",
     "cancelled": "בוטל"
   },
+  "waiting": "ממתין",
+  "runningFor": "רץ כבר {time}",
+  "finishedNow": "הסתיים זה עתה",
+  "finishedAgo": "הסתיים לפני {time}",
   "thisVm": "ה-VM הזה",
+  "runner": "runner {name}",
   "loading": "טוען…",
   "none": "אין משימה שרצה על ה-VM הזה.",
   "ended": "המשימה הזו הסתיימה; מוצג המצב האחרון הידוע שלה.",
   "jobsOnly": "{forge} מדווח על משימות, לא על שלבים בודדים.",
+  "noSteps": "{forge} לא חושף שלבים עבור המשימה הזו.",
+  "stepsNote": "השלבים נטענים מה-forge. ליומן המלא השתמשו ב״פתיחה בדפדפן״.",
   "wholeJob": "פלט המשימה כולה",
+  "live": "חי",
   "loadingOutput": "טוען פלט…",
   "notStarted": "עדיין לא התחיל.",
   "noJobOutput": "אין פלט מ-{forge} עבור המשימה הזו (עדיין).",
@@ -17,5 +34,7 @@
   "noOutput": "אין עדיין פלט.",
   "truncated": "מוצג רק הפלט האחרון.",
   "allJobs": "כל המשימות",
-  "openInBrowser": "פתיחה בדפדפן"
+  "steps": "שלבים",
+  "openInBrowser": "פתיחה בדפדפן",
+  "openFailed": "לא ניתן לפתוח את הדפדפן"
 }

@@ -380,6 +380,19 @@ void main() {
       expect(find.text('No routes — every job uses the default pool.'), findsOneWidget);
     });
 
+    testWidgets('one that was just added is not called a second one while the sheet goes', (tester) async {
+      await open(tester);
+      await _tap(tester, _button('Add Route…'));
+      await _type(tester, _field('Repository or workflow pattern'), 'acme/new', enter: false);
+      await tester.tap(_button('Add'));
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(find.textContaining('already exists'), findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect((await config()).runtimes!.routes!.last.pattern, 'acme/new');
+    });
+
     testWidgets('Enter adds, and a refusal keeps the sheet', (tester) async {
       await open(tester);
       await _tap(tester, _button('Add Route…'));
@@ -468,6 +481,19 @@ void main() {
       expect((await config()).docker!.platform, 'linux/amd64');
       expect(find.textContaining('runs under emulation'), findsOneWidget);
       await _choose(tester, find.text('amd64 (emulated)'), 'arm64 (native)');
+      expect((await config()).docker!.platform, isNull);
+    });
+
+    testWidgets('Docker on a machine with an Intel processor emulates arm64', (tester) async {
+      desktop.architecture = 'amd64';
+      client.host.system = HostSystem.linux;
+      await open(tester);
+      await _choose(tester, find.text('amd64 (native)'), 'arm64 (emulated)');
+      expect((await config()).docker!.platform, 'linux/arm64');
+      expect(find.textContaining('linux/arm64 runs under emulation (QEMU) on this machine.'), findsOneWidget);
+      expect(find.textContaining('Prefer linux/amd64 unless a job needs arm64.'), findsOneWidget);
+      expect(find.textContaining('Rosetta'), findsNothing);
+      await _choose(tester, find.text('arm64 (emulated)'), 'amd64 (native)');
       expect((await config()).docker!.platform, isNull);
     });
   });
@@ -867,6 +893,7 @@ void main() {
       await _type(tester, _field('config.yaml editor'), '{"max_runners": 4}', enter: false);
       await _tap(tester, _button('Save'));
       expect((await config()).maxRunners, 9);
+      expect(find.textContaining('Save again to replace that change with this text'), findsOneWidget);
       expect(find.text('Edit config.yaml'), findsOneWidget);
       await _tap(tester, _button('Save'));
       expect((await config()).maxRunners, 4);

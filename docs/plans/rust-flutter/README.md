@@ -108,7 +108,7 @@ Which crate takes what from Swift, and which may depend on which, is in [rust-co
 | 08 | [CLI](08-cli.md) | P4 | 06 | 12 | G3 | Not started |
 | 09 | [macOS helper](09-macos-helper.md) | P2 | 02 | 05, 12 | feeds G2 | Not started |
 | 10 | [Flutter app](10-flutter-app.md) | P5 | 02 (starts against the Swift daemon) | 12 | G4 | In progress |
-| 11 | [Packaging and release](11-packaging-release.md) | P6 | 08, 10 | 12, 13, 14 | feeds G5 | Not started |
+| 11 | [Packaging and release](11-packaging-release.md) | P6 | 08, 10 | 12, 13, 14 | feeds G5 | Started |
 | 12 | [Cutover and removal](12-cutover-removal.md) | P6 | 06, 07, 08, 10, 11 | 13, 14 | G5 | Not started |
 | 13 | [Linux host](13-linux-host.md) | P7 | 12 | none | G6 | Not started |
 | 14 | [Windows host](14-windows-host.md) | P8 | 12 | none | G7 | Not started |

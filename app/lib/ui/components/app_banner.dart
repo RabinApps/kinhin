@@ -4,6 +4,7 @@ import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'line_icon.dart';
 import 'selectable.dart';
+import 'words.dart';
 
 /// A message across the page. The text is never shortened, and can be selected.
 class AppBanner extends StatelessWidget {
@@ -24,7 +25,7 @@ class AppBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final words = Selectable(child: Text(message, style: Theme.of(context).textTheme.bodyMedium));
+    final words = Selectable(child: Words(message, style: Theme.of(context).textTheme.bodyMedium));
     return Semantics(
       container: true,
       liveRegion: true,

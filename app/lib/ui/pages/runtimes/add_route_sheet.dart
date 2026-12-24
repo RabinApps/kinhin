@@ -31,6 +31,9 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
   RuntimeId? _runtime;
   bool _consent = false;
 
+  /// From the press until the sheet is gone. The new route is in the settings before that, and is no second one.
+  bool _adding = false;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -43,12 +46,14 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
     final runtimes = settings == null || host == null ? const <RuntimeId>[] : routableRuntimes(settings, host.runtimes);
     // Never one that the daemon does not name, so no consent is asked for a host that it would refuse.
     final runtime = _runtime ?? runtimes.firstOrNull;
-    final problem = routeProblem(_pattern, runtime: runtime, consent: _consent, existing: routes);
+    final problem = _adding ? null : routeProblem(_pattern, runtime: runtime, consent: _consent, existing: routes);
     final untouched = _pattern.trim().isEmpty && !_consent;
 
     Future<void> add() async {
+      setState(() => _adding = true);
       final added = await saveSettings(context, (_) => [addRouteEdit(_pattern, runtime!)]);
-      if (added && context.mounted) Navigator.pop(context);
+      if (!context.mounted) return;
+      added ? Navigator.pop(context) : setState(() => _adding = false);
     }
 
     return AppSheet(
@@ -57,7 +62,7 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
       maxWidth: 460,
       actions: [
         AppButton(t.common.cancel, onPressed: () => Navigator.pop(context)),
-        AppButton(t.common.add, kind: ButtonKind.primary, onPressed: problem == null ? add : null),
+        AppButton(t.common.add, kind: ButtonKind.primary, onPressed: problem == null && !_adding ? add : null),
       ],
       children: [
         AppTextField(
@@ -66,7 +71,7 @@ class _AddRouteSheetState extends State<AddRouteSheet> {
           mono: true,
           value: _pattern,
           onChanged: (text) => setState(() => _pattern = text),
-          onSubmitted: (_) => problem == null ? add().ignore() : null,
+          onSubmitted: (_) => problem == null && !_adding ? add().ignore() : null,
         ),
         AppSelect<RuntimeId>(
           label: words.runtime,

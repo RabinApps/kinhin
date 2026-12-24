@@ -1,18 +1,30 @@
 {
+  "subtitle": "Zustand, Logs, Benchmarks und Tools an einem Ort.",
+  "sections": "Bereiche der Diagnose",
+  "ago": "vor {time}",
   "panes": {
+    "health": "Zustand",
+    "logs": "Logs",
     "benchmarks": "Benchmarks",
     "containers": "Container",
     "tools": "Tools",
     "isolation": "Isolation"
   },
   "health": {
+    "title": "Zustand",
+    "posture": "Stand der Isolation",
+    "recheck": "Erneut prüfen",
     "probingMac": "Dieser Mac wird untersucht…",
-    "checked": "Geprüft {time}"
+    "probingMachine": "Dieser Rechner wird untersucht…",
+    "checked": "Geprüft {time}",
+    "whenProbed": "untersucht wird beim Öffnen der Diagnose",
+    "none": "keine"
   },
   "checks": {
     "host": "Host",
     "hostArm": "{cores} Kerne · {memory} GB RAM · {disk} GB frei · Apple Silicon",
     "hostIntel": "{cores} Kerne · {memory} GB RAM · {disk} GB frei · Intel",
+    "hostOther": "{cores} Kerne · {memory} GB RAM · {disk} GB frei",
     "clt": "Command Line Tools",
     "tart": "Tart (macOS-VMs)",
     "healthy": "gesund",
@@ -24,12 +36,20 @@
     "containerImageMissing": "Image {image} noch nicht gebaut (kinhin image prepare --container)",
     "dockerImageMissing": "Image {image} noch nicht gebaut (kinhin image prepare --docker)",
     "dockerUnsupportedMac": "auf diesem Mac nicht unterstützt – {reason}",
+    "dockerUnsupportedMachine": "auf diesem Rechner nicht unterstützt – {reason}",
+    "dockerNotEnabled": "installiert – nicht für Linux-Jobs aktiviert (unter Runtimes einschalten)",
+    "dockerNotInstalled": "nicht installiert – optional, führt Linux-Jobs aus (unter Runtimes installieren)",
     "images": "Speicherbelegung der Images",
     "unusedImages": "Ungenutzte Images",
     "capacity": "Kapazität",
     "capacityDetail": "{vms} VMs · {slots} Job-Slots — {limit}",
     "diskPressure": "Speicherdruck",
+    "diskPressureDetail": "{free} GB frei, eine neue {runtime}-Instanz braucht {disk} GB + {reserve} GB Reserve – die Flotte hält neue Starts zurück",
     "isolation": "Isolation & Transport",
+    "isolationFine": "Nichts gefunden, was sie schwächt",
+    "isolationRefused": "Es startet kein Runner für: {names}",
+    "blockedTasks": "Aufgaben, die nicht laufen können",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "Softnet ist erforderlich, aber nicht installiert — {fix}. Runner-VMs starten nicht.",
     "softnetOn": "Softnet an – Runner-VMs sind voneinander und vom LAN isoliert",
     "softnetStrict": "Softnet nur für strict-VMs an — andere Runner-VMs teilen sich ein Netzwerk",
@@ -38,17 +58,54 @@
     "cached": "{size} im Cache",
     "cachedEmpty": "{size} im Cache – mit Runnern geteilt, aber leer (image prepare ausführen)",
     "projectImages": "Projekt-Images",
+    "storage": "Speicher · {key}",
+    "storageOn": "{path} · auf {mount} ✓",
+    "storageOk": "{path} ✓",
+    "storageProblem": "{path} – {problem}",
+    "storageUnusable": "{path} – nicht nutzbar",
+    "hubCache": "Docker-Hub-Cache",
+    "hubRunningAt": "läuft unter {address} ✓",
+    "hubRunning": "läuft ✓",
+    "hubProblem": "läuft nicht – {reason}",
+    "hubIdle": "läuft nicht – er startet mit dem ersten Docker-Runner",
+    "hubCached": "{size} im Cache in {folder}",
+    "hubEmpty": "nichts im Cache in {folder}",
+    "hubTtlOff": "TTL aus – nichts läuft ab",
+    "hubTtl": "TTL {time}",
+    "hubTtlNext": "in config.yaml steht {time}; das gilt ab dem nächsten Start des Caches",
+    "hubBroken": "FEHLERHAFT – beschädigte Einträge: {count}. Pulls davon scheitern mit unexpected EOF; der nächste Docker-Runner löscht sie, damit sie neu geladen werden.",
+    "hubExamples": "z. B. {names}",
+    "hubIntact": "Einträge intakt ✓",
+    "notChecked": "Nicht geprüft",
+    "notCheckedDetail": "Dieser Daemon prüft nicht: {names}",
     "parts": {
-      "sandboxUsers": "Sandbox-Benutzer"
+      "alerts": "Warnmeldungen",
+      "hostRuntime": "Jobs direkt auf dem Rechner",
+      "install": "Installation",
+      "sandboxUsers": "Sandbox-Benutzer",
+      "storage": "Speicher"
     }
   },
   "posture": {
     "softnetMissing": "erforderlich, aber nicht installiert — VMs starten nicht",
+    "softnetOn": "an – Runner-VMs erreichen weder einander noch dein LAN",
     "softnetStrict": "nur für strict-VMs an — andere Runner-VMs teilen sich ein Netzwerk",
+    "softnetOff": "aus – Runner-VMs erreichen einander und dein LAN",
+    "notChecked": "von diesem Daemon nicht geprüft",
+    "engine": "Sandbox-Engine",
+    "engineUnused": "nicht geprüft – nichts in der Konfiguration verwendet die Sandbox",
+    "sharedGuests": "Geteilte Gäste",
+    "sharedGuestsDetail": "Runner können die Zugangsdaten der anderen lesen: {names}",
+    "unisolated": "Unisolierte Routen und Aufgaben",
+    "sharedCache": "Geteilter Toolchain-Cache",
+    "sharedCacheWritable": "für Jobs mit isolation: none beschreibbar",
+    "sharedCacheSafe": "kein Job schreibt direkt in den geteilten Cache",
     "runnerSandbox": "Runner-Sandbox",
     "runnerSandboxOn": "an — jeder Runner eines Linux-Gasts ohne strict läuft in einer Sandbox",
     "off": "aus",
-    "hostileSuiteDetail": "ausgeführt — eine Aufgabe, die als du in der Sandbox läuft, kann die Variablen deiner anderen Programme lesen (docs/isolation.md)"
+    "hostileSuite": "Testsuite mit feindlichen Jobs",
+    "hostileSuiteDetail": "ausgeführt — eine Aufgabe, die als du in der Sandbox läuft, kann die Variablen deiner anderen Programme lesen (docs/isolation.md)",
+    "hostileSuiteNotRun": "hat unter Linux in einem Cloud-Container standgehalten, auf einem physischen Rechner noch nicht erprobt (docs/isolation.md)"
   },
   "healing": {
     "title": "Selbstheilung",
@@ -82,6 +139,7 @@
     "subtitle": "Stelle den Zugriff dieses Builds auf Tokens wieder her, die ein früherer Build gespeichert hat. Klicke bei jeder Abfrage auf „Immer erlauben“.",
     "restore": "Schlüsselbundzugriff wiederherstellen",
     "restoring": "Wird wiederhergestellt …",
+    "failed": "Schlüsselbundzugriff konnte nicht wiederhergestellt werden",
     "environment": "Umgebungsmodus: Es gibt keinen Schlüsselbundzugriff zu reparieren.",
     "empty": "Keine Schlüsselbundobjekte gefunden.",
     "restored": "Zugriff auf {count} von {total} Objekten wiederhergestellt. In einem neuen Prozess überprüft.",
@@ -91,6 +149,15 @@
     "gone": "Nicht mehr im Schlüsselbund: {names}."
   },
   "logs": {
+    "find": {
+      "field": "Im Log suchen",
+      "count": "{n} von {total}",
+      "none": "Keine Treffer",
+      "previous": "Vorheriger Treffer",
+      "next": "Nächster Treffer",
+      "close": "Suchleiste schließen"
+    },
+    "title": "Logs",
     "search": "Logs durchsuchen (Meldung, Komponente, Level)",
     "searchShort": "Logs durchsuchen",
     "level": "Nach Log-Level filtern",
@@ -106,7 +173,9 @@
     "empty": "Noch keine Log-Zeilen.",
     "noMatch": "Keine passenden Zeilen.",
     "output": "Log-Ausgabe",
-    "openFolder": "Logs-Ordner öffnen"
+    "openFolder": "Logs-Ordner öffnen",
+    "openFailed": "Logs-Ordner konnte nicht geöffnet werden",
+    "notOpened": "Keine App hat {path} geöffnet"
   },
   "suites": {
     "boot": "Boot",
@@ -123,7 +192,9 @@
     "videoDetail": "Image-Pull sowie saubere und zwischengespeicherte Video-Builds in einem Container"
   },
   "benchmarks": {
+    "title": "Benchmark ausführen",
     "subtitleMac": "Misst, wie schnell Runtimes booten, Workloads laufen und Toolchains installiert werden. Temporäre VMs und Container werden anschließend entfernt.",
+    "subtitleMachine": "Misst, wie schnell auf diesem Rechner Runtimes booten, Workloads laufen und Toolchains installiert werden. Temporäre VMs und Container werden anschließend entfernt.",
     "lastRun": "Letzter Lauf {when} auf {chip}",
     "quick": "Schnell",
     "thorough": "Gründlich",
@@ -136,12 +207,22 @@
     },
     "confirmIdle": "Der Benchmark erstellt temporäre VMs und Container und entfernt sie am Ende wieder.",
     "confirm": "Ausführen",
+    "startFailed": "Benchmark konnte nicht gestartet werden",
+    "cancelFailed": "Benchmark konnte nicht gestoppt werden",
+    "readFailed": "Dieser Bericht konnte nicht gelesen werden",
     "finished": "Benchmark abgeschlossen.",
     "cancelled": "Benchmark abgebrochen.",
     "running": "Läuft",
+    "comparison": "Boot-Vergleich",
+    "medianOf": {
+      "one": "Median aus {n} Lauf",
+      "other": "Median aus {n} Läufen"
+    },
+    "median": "Median pro Phase",
     "skipped": "Übersprungen – {reason}",
     "failed": "Fehlgeschlagen – {reason}",
     "stepSkipped": "übersprungen",
+    "throughput": "{size}/s",
     "tool": "Tool",
     "install": "Installieren",
     "verify": "Prüfen",
@@ -159,6 +240,7 @@
     "none": "Keine Container.",
     "noVolumes": "Keine Volumes.",
     "notInstalledMac": "{tool} ist auf diesem Mac nicht installiert. Installiere Docker Desktop, OrbStack oder colima oder die Container-CLI von Apple.",
+    "notInstalledMachine": "{tool} ist auf diesem Rechner nicht installiert.",
     "start": "Starten",
     "stop": "Stoppen",
     "restart": "Neu starten",
@@ -180,10 +262,16 @@
     "deleted": "Container „{name}“ gelöscht.",
     "deleteVolumeTitle": "Volume „{name}“ löschen?",
     "deleteVolumeMessage": "Das Volume und alle darin gespeicherten Daten werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
-    "deletedVolume": "Volume „{name}“ gelöscht."
+    "deletedVolume": "Volume „{name}“ gelöscht.",
+    "actionFailed": "Das war mit „{name}“ nicht möglich"
   },
   "tools": {
+    "workflowTitle": "Workflow testen",
+    "workflowSubtitle": "Eine Workflow-Datei vor dem Pushen lokal ausführen",
     "chooseWorkflow": "Workflow-Datei wählen…",
-    "makeVideo": "Video erstellen…"
+    "videoTitle": "Video erstellen",
+    "videoSubtitle": "Launch-Videos, in einem Container gebaut",
+    "makeVideo": "Video erstellen…",
+    "videoHint": "Der erste Build lädt das Video-Image herunter."
   }
 }

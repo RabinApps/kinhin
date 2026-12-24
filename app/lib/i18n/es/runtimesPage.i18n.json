@@ -1,27 +1,49 @@
 {
+  "subtitle": "Dónde se ejecutan los trabajos, cuántos y cómo se distribuyen.",
   "configProblem": {
-    "banner": "config.yaml tiene un problema: {reason}. Corrígelo con Editar YAML…"
+    "subtitle": "Problema de configuración",
+    "banner": "config.yaml tiene un problema: {reason}. Corrígelo con Editar YAML…",
+    "readOnly": "La capacidad y el enrutamiento son de solo lectura hasta que se pueda cargar config.yaml."
   },
   "editYaml": "Editar YAML…",
   "updateFailed": "No se pudo actualizar la configuración de enrutamiento",
   "labels": "etiquetas: {labels}",
+  "thisMachine": "Host (este equipo)",
   "thisMac": "Host (este Mac)",
   "appleContainer": "Contenedor de Apple",
   "capacity": {
+    "title": "Capacidad de la flota",
+    "subtitle": "Se aplica a todos los entornos de ejecución. Los cambios quedan pendientes hasta que pulses Aplicar.",
     "maxRunners": "Máximo de VMs a la vez",
     "minRunners": "Menos mantenidos listos",
     "runnersPerVm": "Trabajos por VM",
+    "pollInterval": "Buscar trabajos cada (s)",
     "autoResume": "Reanudar sola cuando la cola esté vacía",
     "ephemeral": "VM nueva para cada trabajo (recomendado)",
+    "eachVm": "Cada VM",
     "cpuCores": "Núcleos de CPU",
     "memory": "Memoria (GB)",
+    "keepFreeMac": "Reservar para tu Mac",
+    "keepFreeOther": "Reservar para este equipo",
+    "cpu": "CPU",
+    "disk": "Disco (GB)",
     "sharesMacOs": "Los trabajos comparten cada VM strict de macOS como usuarios invitados separados sin sudo, sin una barrera de VM entre ellos. Cada VM de Linux y cada contenedor acepta un solo trabajo.",
     "heldByAccounts": "Limitado a 1: {names} no puede compartir una VM strict, así que cada VM y cada contenedor acepta un solo trabajo.",
-    "noMacOsVm": "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo."
+    "noMacOsVm": "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo.",
+    "pollIntervalShort": "Buscar cada (s)"
   },
   "idle": {
+    "keepIdle": "Mantener inactivos",
+    "warmVms": "VMs precalentadas",
+    "warmHint": "Arrancadas pero sin registrar; ≤ máximo de VMs a la vez",
     "vmsKeptReady": "VMs listas",
-    "defaultPoolHint": "Usado por el pool predeterminado"
+    "macOsLimit": "macOS permite {n} VMs por Mac entre todas las imágenes",
+    "defaultPoolHint": "Usado por el pool predeterminado",
+    "withoutRestart": "Se aplica sin reiniciar",
+    "exceedsMost": "Supera el «Máximo a la vez» ({n})",
+    "exceedsFleet": "Supera el «Máximo de VMs a la vez» ({n})",
+    "totalExceedsFleet": "«Mantener inactivos» suma {total}, más que el «Máximo de VMs a la vez» ({n})",
+    "about": "{name}: {problem}"
   },
   "apply": {
     "pending": {
@@ -29,41 +51,97 @@
       "one": "{n} cambio sin aplicar: Aplicar reinicia la flota si es necesario.",
       "other": "{n} cambios sin aplicar: Aplicar reinicia la flota si es necesario."
     },
+    "none": "No hay cambios sin aplicar",
     "applied": "Aplicado ✓",
     "notApplied": "No se aplicó: {reason}"
   },
   "split": {
     "title": "Reparto entre entornos de ejecución",
+    "subtitle": "Las partes siempre suman 100 %. Arrastra o escribe un número; bloquea un pool para conservar su parte.",
+    "single": "Solo hay un entorno de ejecución activado, así que no hay nada que repartir. Activa otro para compartir la capacidad.",
+    "afterApply": "El número de instancias se actualiza al pulsar Aplicar",
+    "lock": "Bloquear",
+    "unlock": "Desbloquear",
     "lockHint": "Bloquear la parte de {name} para que los demás controles deslizantes no la modifiquen",
     "unlockHint": "Desbloquear {name}",
     "lockShare": "Bloquear parte de {name}",
     "unlockShare": "Desbloquear parte de {name}",
     "share": "Parte del presupuesto de {name}",
     "percent": "Porcentaje de presupuesto de {name}",
+    "cap": "límite {n}",
+    "noCap": "n/d",
     "summary": "Distribución de capacidad: {parts}",
     "cappedOne": "Limitado a {limit} — {name} está bloqueado.",
-    "cappedMany": "Limitado a {limit} — {names} están bloqueados."
+    "cappedMany": "Limitado a {limit} — {names} están bloqueados.",
+    "starved": {
+      "one": "{name} tiene un límite de 0 con este reparto: {n} ruta hacia él nunca recibirá un runner",
+      "many": "{name} tiene un límite de 0 con este reparto: {n} rutas hacia él nunca recibirán un runner",
+      "other": "{name} tiene un límite de 0 con este reparto: {n} rutas hacia él nunca recibirán un runner"
+    }
   },
   "card": {
+    "ready": "listo",
+    "missing": "falta {tool}",
+    "needsAttention": "requiere atención",
     "kDefault": "predeterminado",
+    "unisolated": "sin aislamiento",
     "enable": "Activar el pool {name}",
-    "staysOn": "El entorno de ejecución predeterminado, o un entorno que usa una ruta, permanece activado."
+    "staysOn": "El entorno de ejecución predeterminado, o un entorno que usa una ruta, permanece activado.",
+    "installContainerFirst": "Instala el contenedor de Apple para activarlo.",
+    "dockerOptional": "Docker no está instalado: es opcional.",
+    "openDocker": "Abrir Docker",
+    "openDockerFailed": "No se pudo abrir Docker"
   },
   "tool": {
+    "containerService": "Servicio de contenedores",
     "installed": "instalado ✓",
+    "serviceRunning": "servicio en ejecución",
     "serviceStopped": "instalado, pero su servicio no está en ejecución",
     "notInstalled": "no instalado",
     "missingPath": "no instalado: tart_path: {path} no existe",
     "unsupported": "no compatible: {reason}",
     "install": "Instalar…",
-    "startService": "Iniciar servicio"
+    "startService": "Iniciar servicio",
+    "startFailed": "No se pudo iniciar el servicio de contenedores"
+  },
+  "image": {
+    "base": "Imagen base",
+    "needsTart": "antes necesita tart",
+    "ready": "listo ✓",
+    "notPrepared": "aún no preparada",
+    "prepare": "Preparar imagen",
+    "rebuild": "Recompilar imagen…",
+    "build": "Compilar imagen…",
+    "cost": "Preparar la imagen de macOS descarga y almacena unos {gb} GB y tarda aproximadamente {time}, solo una vez. Puedes iniciar la flota mientras tanto: continúa en segundo plano y los trabajos de macOS comienzan al terminar. Los entornos de ejecución de Linux son mucho más pequeños.",
+    "other": "Otro…",
+    "usual": "{title} (predeterminada)",
+    "custom": "Imagen base personalizada",
+    "customHint": "p. ej. debian:12 o ghcr.io/org/image:tag",
+    "pin": "Fijar…",
+    "resolving": "Resolviendo…",
+    "pinHelp": "Consultar al registro qué digest sirve y guardar la referencia fijada, para que cada bake use exactamente los mismos bits",
+    "saved": "Imagen base guardada. Recompila la imagen para que surta efecto.",
+    "savedNamed": "Imagen base guardada. Recompila '{name}' para que surta efecto.",
+    "problem": {
+      "empty": "La imagen base no debe estar vacía.",
+      "leadingDash": "La imagen base no debe empezar por “-”.",
+      "containsSpace": "La imagen base no debe contener espacios.",
+      "badDigest": "La imagen base debe terminar con un digest sha256 de 64 caracteres hexadecimales en minúscula (sha256:<hex>)."
+    },
+    "byHand": "La app aún no puede compilar imágenes en este sistema. Este comando compila la imagen en un terminal.",
+    "missingByHand": "La imagen del runner aún no existe, así que los trabajos no pueden iniciarse. Este comando la compila en un terminal; la app la detecta cuando está lista.",
+    "startFailed": "No se pudo compilar la imagen",
+    "costTime": "De 20 a 60 minutos"
   },
   "rebuild": {
     "tartTitle": "¿Recompilar la imagen del runner?",
     "tartMessage": "Esto reemplaza la imagen existente por una nueva preparada a partir de la imagen base seleccionada y tarda un rato. Las VMs en ejecución siguen funcionando; las nuevas usan la imagen recompilada.",
     "namedTitle": "¿Recompilar la imagen “{name}”?",
     "namedMessage": "Esto reemplaza la imagen existente por una nueva preparada a partir de su imagen base y tarda un rato.",
-    "confirm": "Recompilar"
+    "confirm": "Recompilar",
+    "linuxTitle": "¿Recompilar la imagen de Linux?",
+    "linuxMessage": "Tarda un rato y pausa los trabajos nuevos de Linux.",
+    "linuxConfirm": "Recompilar imagen de Linux"
   },
   "images": {
     "title": "Más imágenes",
@@ -73,15 +151,26 @@
     "rebuild": "Recompilar…",
     "newName": "Nombre de la imagen nueva",
     "add": "Agregar imagen",
+    "exists": "Ya existe una imagen llamada “{name}”.",
     "removed": "Se quitó '{name}' de la configuración. Su VM preparada sigue en el disco (tart delete {name})."
   },
   "tartLinux": {
+    "toggle": "Atender también trabajos de Linux con tart (VM de Linux)",
+    "hint": "Tart Linux atiende los trabajos sin la etiqueta macos.",
+    "base": "Imagen base de Linux",
+    "chosenBelow": "tart está atendiendo trabajos de Linux: su imagen base se elige abajo. Agrega una imagen de macOS en Más imágenes para que los trabajos de macOS tengan dónde ejecutarse.",
     "labelWarning": "Las etiquetas de tu flota incluyen “macos”, por lo que los trabajos de macOS se enviarían a esta VM Linux. En config.yaml, quita “macos” de las etiquetas (agrega “linux” si los trabajos lo piden)."
   },
   "docker": {
     "architecture": "Arquitectura",
     "native": "arm64 (nativo)",
-    "emulated": "amd64 (emulado)"
+    "emulated": "amd64 (emulado)",
+    "nativeAmd64": "amd64 (nativo)",
+    "emulatedArm64": "arm64 (emulado)",
+    "mostAtOnce": "Máximo a la vez",
+    "emulationNotice": "linux/amd64 se ejecuta con emulación en Apple Silicon (Rosetta si está activada en Docker Desktop; si no, QEMU). Cuenta con trabajos más lentos (QEMU puede ser varias veces más lento) y con que parte del software falle con emulación: los JIT, algunas compilaciones de Go/Java/.NET y todo lo que use instrucciones de CPU no compatibles. Usa preferentemente linux/arm64, salvo que un trabajo necesite x86_64. La emulación la proporciona tu proveedor de Docker; kinhin no la configura.",
+    "emulationNoticeOther": "linux/{other} se ejecuta con emulación (QEMU) en esta máquina. Cuenta con trabajos varias veces más lentos y con que parte del software falle con emulación: los JIT, algunas compilaciones de Go/Java/.NET y todo lo que use instrucciones de CPU no compatibles. Usa preferentemente linux/{native}, salvo que un trabajo necesite {other}.",
+    "rebuildAfter": "Recompila la imagen de Docker después de cambiar la arquitectura."
   },
   "pools": {
     "title": "Pools",
@@ -90,6 +179,8 @@
     "edit": "Editar…",
     "editNamed": "Editar el pool de contenedores {name}",
     "removeNamed": "Quitar el pool de contenedores {name}",
+    "built": "compilada",
+    "notBuilt": "sin compilar",
     "off": "Desactivado",
     "kDefault": "Predeterminado",
     "size": "{cpus} vCPU · {memory} GB",
@@ -112,7 +203,11 @@
     "firstPool": "Los pools con nombre reemplazan al pool único de contenedores: las claves de container: se convierten en los valores predeterminados de cada pool, y un trabajo que ningún pool reclama por sus etiquetas va al pool predeterminado — el marcado Predeterminado que esté activado y pueda ejecutar el trabajo (su arquitectura, x64 o arm64, y las etiquetas de herramientas que pide coinciden), o, en caso contrario, al pool activado con menos etiquetas que pueda ejecutarlo.",
     "name": "Nombre",
     "nameHint": "p. ej. big",
+    "labels": "Etiquetas",
     "labelsHint": "p. ej. linux, big",
+    "cpus": "CPU",
+    "most": "Máximo a la vez",
+    "idleFloor": "Mínimo de inactivos",
     "inherits": "hereda {value}",
     "noLimit": "sin límite",
     "docker": "Docker",
@@ -124,43 +219,75 @@
     "defaultHelp": "Un pool es el predeterminado: toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar —la arquitectura del trabajo (x64 o arm64) y las etiquetas de herramientas que pide coinciden— y las instancias cuyo pool se desconoce. Marcar este pool borra la marca de otro. Si el pool marcado está desactivado o no puede ejecutar un trabajo, el pool activado con menos etiquetas que pueda ejecutarlo lo toma; sin marca, ese pool es el predeterminado.",
     "image": "Imagen",
     "baseImage": "Imagen base",
+    "flags": "Opciones de ejecución (una por línea)",
     "help": "Deja un campo vacío para usar el valor de la sección container:. Las opciones de ejecución llevan un argumento por línea. Los runners del pool también llevan la etiqueta kinhin-container-<name>; construye su imagen con kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Escribe un nombre de pool.",
       "badName": "Un nombre de pool lleva minúsculas, dígitos y guiones internos, hasta 32 caracteres (forma parte de una etiqueta de runner).",
+      "takenName": "Ya existe un pool llamado “{name}”.",
       "badCpus": "Las CPU deben ser un número entero, 1 o más.",
-      "badMemory": "La memoria debe ser un número entero de GB, 1 o más."
+      "badMemory": "La memoria debe ser un número entero de GB, 1 o más.",
+      "badMax": "«Máximo a la vez» debe ser un número entero, 1 o más.",
+      "badIdle": "«Mínimo de inactivos» debe ser un número entero, 0 o más.",
+      "idleOverMax": "«Mínimo de inactivos» debe ser como mucho igual a «Máximo a la vez» ({n})."
     }
+  },
+  "host": {
+    "detailMac": "Ejecuta trabajos directamente en tu Mac, sin aislamiento. Solo lo usan las rutas que agregues.",
+    "detailOther": "Ejecuta trabajos directamente en este equipo, sin aislamiento. Solo lo usan las rutas que agregues.",
+    "noSwitch": "No hay interruptor para activarlo: agrega una ruta a un repositorio en el que confíes. Cada ruta de host necesita un consentimiento explícito.",
+    "rights": "Un trabajo así puede leer los tokens de kinhin y usar Docker si tu usuario puede."
   },
   "routes": {
     "title": "Rutas",
+    "subtitle": "Envía un repositorio, o un solo workflow, a un entorno de ejecución.",
     "add": "Agregar ruta…",
     "none": "Sin rutas: cada trabajo usa el pool predeterminado.",
     "removeNamed": "Quitar ruta {pattern}",
+    "workflow": "(workflow)",
+    "defaultRuntime": "Los trabajos sin ruta se ejecutan en",
     "defaultHelp": "El pool predeterminado también conserva la parte que dejan los demás.",
-    "unmatched": "Trabajos sin ruta → {name}"
+    "unmatched": "Trabajos sin ruta → {name}",
+    "fleetLabels": "Etiquetas base de la flota (todos los runners)",
+    "containerLabels": "Etiquetas adicionales de contenedores",
+    "labelsHelp": "Los trabajos deben solicitar un subconjunto de estas mediante runs-on.",
+    "yamlHelp": "Todos los ajustes sin control están en config.yaml."
   },
   "addRoute": {
+    "title": "Agregar ruta",
+    "subtitle": "Envía un repositorio, o un solo workflow, a un entorno de ejecución. Usa owner/repo u owner/repo@Workflow Name.",
+    "pattern": "Patrón de repositorio o workflow",
     "patternHint": "acme/api  o  acme/api@Workflow Name",
     "runtime": "Entorno de ejecución",
     "consentMac": "Solo host: ejecutar el código de este repositorio directamente en mi Mac, sin aislar",
+    "consentOther": "Solo host: ejecutar el código de este repositorio directamente en este equipo, sin aislar. Un trabajo así puede leer los tokens de kinhin y usar Docker si tu usuario puede.",
     "problem": {
       "empty": "Primero indica un repositorio (owner/repo).",
       "exists": "Ya existe una ruta para '{pattern}'.",
-      "consentMac": "Las rutas de host ejecutan el código de este repositorio directamente en tu Mac con tus privilegios. Marca la casilla para confirmar o elige otro entorno de ejecución."
+      "consentMac": "Las rutas de host ejecutan el código de este repositorio directamente en tu Mac con tus privilegios. Marca la casilla para confirmar o elige otro entorno de ejecución.",
+      "consentOther": "Las rutas de host ejecutan el código de este repositorio directamente en este equipo con tus privilegios. Marca la casilla para confirmar o elige otro entorno de ejecución."
     }
   },
   "editConfig": {
     "title": "Editar config.yaml",
     "openFailed": "No se puede abrir config.yaml",
-    "editor": "Editor de config.yaml"
+    "editor": "Editor de config.yaml",
+    "help": "Solo se guarda si se puede cargar. La flota se reinicia si es necesario.",
+    "changed": "No se ha guardado: config.yaml ha cambiado desde que lo abriste. Guarda otra vez para reemplazar ese cambio con este texto, o cancela y ábrelo de nuevo para verlo.",
+    "masked": "{mask} representa un valor oculto. Déjalo como está para conservar ese valor, o escribe uno nuevo."
   },
   "install": {
     "title": "¿Instalar {tool}?",
     "withHomebrew": "kinhin ejecutará esto con Homebrew. Puede tardar varios minutos, y algunos instaladores piden tu contraseña o requieren un primer inicio después.",
+    "byHand": "kinhin aún no puede instalar {tool} desde la app en este sistema. Instálalo tú: la app lo detecta en cuanto está disponible.",
+    "inTerminal": "Esto necesita tu contraseña, así que ejecútalo tú en un terminal.",
+    "prepareImage": "Descargar después la imagen base",
+    "prepareImageCost": "Unos 60 GB; tarda de 20 a 60 minutos.",
     "copyCommand": "Copiar comando",
     "copied": "Copiado",
-    "install": "Instalar"
+    "openGuide": "Abrir guía",
+    "install": "Instalar",
+    "startFailed": "No se pudo iniciar la instalación"
   },
   "homebrew": {
     "title": "Homebrew no está instalado",
@@ -171,6 +298,7 @@
   "linux": {
     "open": "Configurar trabajos de Linux…",
     "title": "Elegir un entorno de ejecución de Linux",
+    "subtitle": "Elige cómo ejecuta este Mac los trabajos de Linux. Puedes cambiarlo más tarde en Entornos de ejecución.",
     "tart": "Tart (VM Linux)",
     "containerSummary": "Aislamiento de nivel VM, sin daemon, alta densidad, 8 GB por instancia: solo imagen basada en Debian/Ubuntu, sin amd64, beta.",
     "dockerSummary": "Máxima densidad si ya hay un proveedor de Docker en ejecución; amd64 mediante emulación con salvedades de JIT/Go/Java/.NET; kernel compartido.",
@@ -178,6 +306,7 @@
     "containerNeeds": "CLI de contenedores de Apple (brew install container)",
     "dockerNeeds": "Docker Desktop, OrbStack o colima",
     "tartNeeds": "tart (también para VMs de macOS)",
+    "startInstall": "Iniciar instalación",
     "useIt": "Usar"
   }
 }

@@ -235,6 +235,13 @@ function hostRoute(w) {
 function runtimesHost(w) {
   return page(w, LINUX, () => narrow("Runtimes", LINUX, (b, y) => nCard(b, y, "Host (this machine)", "Runs jobs directly on this machine, no isolation. Used only by routes you add.", (k, by) => notes(k, by, "No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.", [RIGHTS, "warn"]) - 8, { badge: ["unisolated", "err"] })));
 }
+function dockerOnIntel(w) { // the architecture of the machine is the native one; the other one is emulated
+  return page(w, LINUX, () => narrow("Runtimes", LINUX, (b, y) => nCard(b, y, "Docker", "labels: self-hosted, linux, x64, kinhin-docker", (k, by) => {
+    by = nField(k, by, "Architecture", "arm64 (emulated)", { select: true }); by = nSteps(k, by, [["Most at once", 4], ["Keep idle", 0]]);
+    by = nNote(k, by, "linux/arm64 runs under emulation (QEMU) on this machine. Expect jobs that are several times slower, and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/amd64 unless a job needs arm64.");
+    return nNote(k, by, "Rebuild the Docker image after changing architecture.") - 8;
+  }, { badge: ["ready", "ok"] })));
+}
 function forgeRefusal(w) { // forge_probe's strictRefusal, in the daemon's words
   return page(w, LINUX, () => narrow("Accounts", LINUX, (b, y) => nCard(b, y, "Gitea", null, (k, by) => {
     by = nNote(k, by, "Connected ✓ — 12 repositories visible."); by = nField(k, by, "Server address", "http://10.0.0.8:3000"); by = nField(k, by, "Repository or org", "acme/api", { select: true });

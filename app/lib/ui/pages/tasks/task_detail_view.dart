@@ -339,7 +339,10 @@ class _LogCard extends StatelessWidget {
         if (log.lines.isNotEmpty)
           CodeBox(log.lines.join('\n'), maxHeight: 360, followEnd: true)
         else
-          Note(run.reason == null ? t.none : context.t.runMessage(run)),
+          Note(
+            // A run may wait for a free slot or for its image before it prints anything.
+            live ? context.t.pipeline.noOutput : (run.reason == null ? t.none : context.t.runMessage(run)),
+          ),
         if (log.truncated && !live) Note(t.newest),
       ],
     );

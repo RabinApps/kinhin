@@ -32,13 +32,13 @@ class CodeBox extends StatelessWidget {
       primary: false,
       reverse: followEnd,
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: SingleChildScrollView(
-        primary: false,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        // Code reads from left to right in every language.
-        child: Directionality(
-          textDirection: TextDirection.ltr,
+      // Code reads from left to right in every language, and scrolls that way.
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: SingleChildScrollView(
+          primary: false,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: SelectableText(text, style: monoStyle(context).copyWith(color: context.colors.textMuted)),
         ),
       ),

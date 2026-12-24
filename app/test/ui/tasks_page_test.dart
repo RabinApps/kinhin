@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/schema/settings.dart';
@@ -66,6 +67,22 @@ void main() {
       await _tap(tester, find.text('sync-assets'));
       expect(shellOf(tester).openTask, 'sync-assets');
       expect(find.text('Run history'), findsOneWidget);
+    });
+
+    testWidgets('keeps the state and the button of a row on one line in German', (tester) async {
+      await openApp(tester, client, locale: AppLocale.de);
+      await goTo(tester, Section.tasks);
+      for (final words in const ['fehlgeschlagen', 'Jetzt ausführen']) {
+        expect(tester.getSize(find.text(words).first).height, lessThan(24), reason: words);
+      }
+    });
+
+    testWidgets('puts each number under its name where large text leaves no room beside it', (tester) async {
+      await openApp(tester, client, size: const Size(350, 1200), textScale: 2);
+      await goTo(tester, Section.tasks);
+      final (name, value) = (tester.getRect(find.text('NEXT RUN')), tester.getRect(find.text('in 12 min')));
+      expect(value.top, greaterThanOrEqualTo(name.bottom));
+      expect(value.left, name.left);
     });
 
     testWidgets('is a block per task where a table has no room', (tester) async {
@@ -270,6 +287,14 @@ void main() {
       await _wait(tester, 12);
       expect(find.textContaining('done · exit 0'), findsOneWidget);
       expect(find.text('finished'), findsOneWidget);
+    });
+
+    testWidgets('a run that has printed nothing yet does not look like a silent one', (tester) async {
+      client.tasks.waitsForSlot = true;
+      await open(tester, size: const Size(1000, 1700), task: 'db-vacuum');
+      await _tap(tester, _button('Run now'));
+      expect(find.text('● live'), findsOneWidget);
+      expect(find.text('No output yet.'), findsOneWidget);
     });
 
     testWidgets('counts the retries of a run once the daemon has', (tester) async {

@@ -2,6 +2,8 @@
   "needsAttention": "kinhin يحتاج إلى انتباهك",
   "notResponding": "أسطول kinhin لا يستجيب",
   "fixedProblem": "أصلح kinhin مشكلة",
+  "taskFailed": "فشلت المهمة {name}",
+  "taskMissed": "فوّتت المهمة {name} عملية تشغيل",
   "servingJobs": "kinhin يخدم مهام CI",
   "failure": {
     "title": "واجه kinhin مشكلة",

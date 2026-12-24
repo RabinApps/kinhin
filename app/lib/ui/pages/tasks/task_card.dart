@@ -55,30 +55,6 @@ class ActionCard extends StatelessWidget {
   );
 }
 
-/// The box of a card without a title.
-class PlainCard extends StatelessWidget {
-  /// Creates the box around [child].
-  const PlainCard({super.key, required this.widthClass, required this.child});
-
-  /// The window's class, for the padding.
-  final WidthClass widthClass;
-
-  /// What is in it.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: EdgeInsets.all(widthClass.cardPadding),
-    decoration: BoxDecoration(
-      color: context.colors.surface,
-      border: Border.all(color: context.colors.line),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: child,
-  );
-}
-
 /// Opens the YAML editor, where tasks are written for a daemon that cannot save them for the app.
 class EditTasksButton extends StatelessWidget {
   /// Creates the button.

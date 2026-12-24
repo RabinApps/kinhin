@@ -8,9 +8,9 @@
 
 | Feature | Built | Works with today's Swift daemon | Waits for |
 |---|---|---|---|
-| Updates of the macOS app (Sparkle, same feed and key) | Yes, not tried on a Mac | Yes, no daemon needed | The release build ([11](11-packaging-release.md#updates)) |
-| Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | The release build, which puts the CLI in the bundle ([11](11-packaging-release.md#the-cli-in-the-bundle)) |
-| Updates on Linux and Windows. New: the Swift app has none there | No | No | `kinhin update` in the Rust CLI (X4) and packages ([11](11-packaging-release.md#linux-and-windows)) |
+| Updates of the macOS app (Sparkle, same feed and key) | Yes, not tried on a Mac | Yes, no daemon needed | A signed release build ([11](11-packaging-release.md#updates)); the build for tests exists |
+| Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | A run on a Mac: the packages put the CLI in the bundle ([11](11-packaging-release.md#the-packages-as-they-are-built-now)) |
+| Updates on Linux and Windows. New: the Swift app has none there | No | No | `kinhin update` in the Rust CLI (X4) ([11](11-packaging-release.md#linux-and-windows)). Packages for both exist, not released |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
 | Shortcuts and Siri: turn auto-resume on and off | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
 | Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | The parts that `doctor` of the Rust daemon does not check yet (E5) |
@@ -18,7 +18,7 @@
 ## 2. The app without a daemon
 
 The Swift app installs, starts and repairs the daemon through the CLI in its bundle, and it checks the machine's health itself. The Flutter app does the first part in the
-same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits for a release build that puts the CLI in the bundle ([11](11-packaging-release.md#the-cli-in-the-bundle)).
+same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packages put the CLI in the bundle ([11](11-packaging-release.md#the-packages-as-they-are-built-now)), and none is released yet.
 
 | The app needs | From the CLI | In the app |
 |---|---|---|

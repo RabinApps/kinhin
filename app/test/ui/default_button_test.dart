@@ -72,6 +72,22 @@ void main() {
     expect(pressed, ['save', 'page']);
   }, variant: _systems);
 
+  testWidgets('a sheet opens with the keyboard in its first field, and not in an editor', (tester) async {
+    var typed = '';
+    await openSheet(
+      tester,
+      body: [
+        const SelectionArea(child: Text('read only')),
+        AppTextField(label: 'Script', value: '', lines: 4, onChanged: (_) {}),
+        AppTextField(label: 'Name', value: '', onChanged: (text) => typed = text),
+        AppTextField(label: 'Command', value: '', onChanged: (_) {}),
+      ],
+    );
+    tester.testTextInput.enterText('report');
+    expect(typed, 'report');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  }, variant: _systems);
+
   testWidgets('Enter of the number pad does the same', (tester) async {
     final pressed = await openSheet(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);

@@ -70,12 +70,18 @@ built and tested. A daemon may also answer without all that the pages need: then
 
 - [slang](https://pub.dev/packages/slang) turns `app/lib/i18n/<locale>/<area>.i18n.json` into typed Dart (`t.fleet.…`; `_default` holds the shared words), so a missing string or placeholder does not compile. The generated files are
   checked in, and the gate fails when they are out of date.
-- English is the base. The other languages are those of the SwiftUI app: ar, de, es, fr, he, it, ja. A string without a translation shows in English.
+- English is the base. The other languages are those of the SwiftUI app: ar, de, es, fr, he, it, ja. A string without a translation shows in English, and fails `test/ui/translations_test.dart`. The test also checks
+  the plural forms, the placeholders, the commands, and that no text is English by mistake. A word that a language shares with English goes into the test's list.
 - `dart run tool/import_translations.dart` finds each English string in the SwiftUI app's `Localizable.xcstrings` and copies its translations, with plural forms and
   placeholders. So use the SwiftUI app's exact English wording where it has one. A translation that is already there is kept.
+- **To review:** a machine made the translations that the Swift catalog lacks, and no native speaker has read them. `dart run tool/translations_to_review.dart de` prints them beside the English, and without a
+  language it prints how many are left. Who has checked some adds their keys, or the name of a group, to `app/translations-reviewed.json`. The Swift app's own translations are first drafts too
+  ([CONTRIBUTING.md](../../../CONTRIBUTING.md)).
+- Changing an English text does not change its translations. Change them too, in all seven languages.
+- In Arabic and Hebrew an invisible left-to-right mark (U+200E) stands before a number with a Latin unit (`8 GB`), before a path, and after code that ends in a colon. Without it their parts swap places.
 - Words from the daemon (an error, a job's name) are shown as they are.
 
-Add a string: put it in its area's file in `app/lib/i18n/en/`, then run the import and `dart run slang`.
+Add a string: put it in its area's file in `app/lib/i18n/en/` and run the import. Translate what it did not find, with the words that the language already uses, then run `dart run slang`.
 
 ## 5. Packages
 
@@ -370,7 +376,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.
-- **Translations:** about 750 of the 1,850 strings are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
+- **Translations:** no native speaker has read them (section 4). The times and sizes of the benchmarks (`diagnostics_text.dart`) have English units in every language, so in Arabic a number and its unit swap places
   ("s 6.2").
 - **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.
 - **Version banner:** a release build must pass `--dart-define=KINHIN_VERSION=…`, or the app cannot tell that the daemon is outdated.

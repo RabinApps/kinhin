@@ -1,10 +1,12 @@
 {
   "subtitle": "Jobs Cron et tâches ponctuelles, chacun s’exécute de son côté.",
   "newTask": "Nouvelle tâche…",
+  "runCommand": "Exécuter une commande…",
   "stopped": "Le démon kinhin n’est pas en cours d’exécution, aucune tâche planifiée ne démarrera. Les exécutions manquées suivent le réglage d’exécution manquée de chaque tâche à son retour.",
   "openDaemonSettings": "Ouvrir les réglages du démon",
   "readOnly": "Les tâches sont en lecture seule jusqu’au retour du démon.",
   "openConfig": "Ouvrir config.yaml",
+  "needsNewer": "Les tâches s’exécutent sur ce daemon, mais en ajouter, en modifier ou en vérifier une dans l’app nécessite un daemon plus récent. D’ici là, écrivez les tâches dans config.yaml.",
   "empty": {
     "title": "Aucune tâche pour le moment",
     "text": "Planifiez un script ou une commande. Chaque exécution reçoit une VM neuve ou un bac à sable avec son propre dossier, supprimé ensuite, sauf les artefacts que vous conservez."
@@ -13,8 +15,77 @@
   "missedRun": "{name} a manqué une exécution planifiée pendant que kinhin n’était pas en cours d’exécution.",
   "seeRun": "Voir l’exécution",
   "gallery": {
+    "button": "Galerie…",
+    "back": "‹ Tâches",
+    "title": "Galerie de tâches",
+    "subtitle": "Des tâches toutes prêtes. Personnalisez-en une, puis ajoutez-la à votre configuration. Vous pouvez ajouter la même à nouveau sous un autre nom.",
+    "customize": "Personnaliser…",
+    "from": "De la galerie · {name}",
+    "dependencyAudit": {
+      "name": "Audit nocturne des dépendances",
+      "purpose": "Clone le dépôt, exécute npm audit et enregistre audit.json comme artefact. L’exécution échoue si un avis de sécurité du niveau choisi ou supérieur est trouvé, ce qui déclenche une alerte."
+    },
+    "staleBranches": {
+      "name": "Branches inactives",
+      "purpose": "Liste les branches d’un dépôt sans commit depuis le nombre de jours indiqué, dans stale-branches.txt. Se contente de signaler et ne supprime rien."
+    },
+    "outdatedDependencies": {
+      "name": "Dépendances obsolètes",
+      "purpose": "Installe les dépendances npm d’un dépôt et enregistre celles qui sont obsolètes dans outdated.json. N’échoue jamais pour des paquets obsolètes, seulement si la vérification elle-même échoue."
+    },
+    "endpointUptime": {
+      "name": "Disponibilité d’un endpoint",
+      "purpose": "Interroge une URL toutes les 15 minutes et échoue, ce qui déclenche une alerte, si le statut n’est pas celui attendu ou si la requête expire."
+    },
+    "certificateExpiry": {
+      "name": "Expiration d’un certificat",
+      "purpose": "Avertit avant l’expiration du certificat TLS d’un hôte."
+    },
+    "apiReport": {
+      "name": "Rapport d’API",
+      "purpose": "Récupère un rapport depuis une API avec un jeton conservé dans le trousseau.",
+      "purposeOther": "Récupère un rapport depuis une API avec un jeton conservé par le daemon."
+    },
+    "repositoryMirror": {
+      "name": "Miroir de dépôt",
+      "purpose": "Conserve chaque semaine un git bundle d’un dépôt, copié comme artefact."
+    },
+    "aiReview": {
+      "name": "Revue par IA",
+      "purpose": "Construit le programme ai-review depuis un dépôt, demande à un modèle Ollama local un verdict sur le dernier commit d’un autre dépôt (decision.json) et rédige une revue (review.md). À lancer à la main."
+    },
     "fields": {
-      "host": "Hôte"
+      "repository": "Dépôt (HTTPS)",
+      "level": "Échouer à partir de",
+      "staleDays": "Inactive après (jours)",
+      "url": "URL (HTTPS)",
+      "status": "Statut attendu",
+      "host": "Hôte",
+      "warnDays": "Avertir à moins de (jours)",
+      "reportUrl": "URL du rapport (HTTPS)",
+      "tokenItem": "Élément du trousseau pour le jeton",
+      "tokenItemOther": "Nom du secret du jeton",
+      "program": "Dépôt du programme (HTTPS)",
+      "programRef": "Branche ou tag du programme",
+      "ollama": "Adresse d’Ollama (loopback)",
+      "decisionModel": "Modèle de décision",
+      "reviewModel": "Modèle de revue"
+    },
+    "levels": {
+      "moderate": "Modéré",
+      "high": "Élevé",
+      "critical": "Critique"
+    },
+    "problems": {
+      "repository": "Saisissez une URL de dépôt en https://, par exemple https://github.com/acme/web.git.",
+      "url": "Saisissez une URL en https:// sans espaces ni syntaxe shell.",
+      "days": "Saisissez un nombre entier de jours, de 1 à {max}.",
+      "status": "Saisissez un code de statut HTTP, par exemple 200.",
+      "host": "Saisissez un nom d’hôte, par exemple example.com.",
+      "item": "Utilisez uniquement des lettres, des chiffres, . _ + : et -.",
+      "ref": "Saisissez un nom sans espaces qui ne commence pas par un tiret.",
+      "ollama": "Saisissez 127.0.0.1 ou localhost avec un port, comme 127.0.0.1:11434.",
+      "model": "Utilisez uniquement des lettres, des chiffres, . _ + : et -."
     }
   },
   "tiles": {
@@ -41,16 +112,27 @@
     "task": "Tâche",
     "isolation": "Isolation",
     "nextRun": "Prochaine exécution",
+    "lastRun": "Dernière exécution",
     "on": "Oui",
+    "disabled": "Désactivée",
+    "line": "{place} · prochaine {next} · dernière {last}",
     "schedule": "Planifier {name}",
     "unisolated": "{name} n’est pas isolée : elle s’exécute en tant qu’utilisateur sans bac à sable.",
-    "cannotRunMac": "{name} ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml."
+    "cannotRunMac": "{name} ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml.",
+    "cannotRun": "{name} ne peut pas s’exécuter sur cette machine avec son isolation et son runtime. Modifiez-les dans config.yaml."
   },
+  "select": "Sélectionnez une tâche",
   "back": "‹ Toutes les tâches",
   "runNow": "Exécuter maintenant",
   "runNamed": "Exécuter {name} maintenant",
   "edit": "Modifier…",
+  "cancelRun": "Annuler l’exécution",
   "nextRunAt": "{schedule} · prochaine exécution {time}",
+  "running": {
+    "since": "En cours · démarrée {time}",
+    "retries": "{used} nouvelles tentatives utilisées sur {all}",
+    "note": "La sortie affiche les 500 lignes les plus récentes. Le journal complet est enregistré à la fin de l’exécution."
+  },
   "places": {
     "vm": "VM",
     "docker": "Docker",
@@ -90,7 +172,45 @@
   },
   "schedule": {
     "byHand": "Exécuter à la main",
-    "every": "Toutes les {time}"
+    "every": "Toutes les {time}",
+    "inZone": "{schedule} · {zone}",
+    "hourly": "Toutes les heures",
+    "daily": "Tous les jours à {time}",
+    "weekdays": "Du lundi au vendredi à {time}",
+    "monthly": "Le premier du mois à {time}",
+    "days": {
+      "sunday": "Le dimanche à {time}",
+      "monday": "Le lundi à {time}",
+      "tuesday": "Le mardi à {time}",
+      "wednesday": "Le mercredi à {time}",
+      "thursday": "Le jeudi à {time}",
+      "friday": "Le vendredi à {time}",
+      "saturday": "Le samedi à {time}"
+    }
+  },
+  "time": {
+    "now": "maintenant",
+    "inMinutes": "dans {n} min",
+    "inHours": "dans {n} h",
+    "inDays": {
+      "one": "dans {n} jour",
+      "many": "dans {n} jours",
+      "other": "dans {n} jours"
+    },
+    "today": "Aujourd’hui {time}",
+    "yesterday": "Hier {time}",
+    "dayAt": "{day} {time}",
+    "seconds": "{s} s",
+    "minutes": "{m} min",
+    "minutesSeconds": "{m} min {s} s",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} min"
+  },
+  "bytes": {
+    "b": "{n} B",
+    "kb": "{n} Ko",
+    "mb": "{n} Mo",
+    "gb": "{n} Go"
   },
   "overlap": {
     "skip": "Ignorer la nouvelle exécution",
@@ -108,7 +228,10 @@
     "running": "Vérification sur le runner…",
     "checked": "Vérifié à {time}",
     "never": "Pas encore vérifié. Une vérification démarre une fois la VM, le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.",
+    "needsNewer": "Vérifier une tâche nécessite un daemon plus récent.",
+    "failed": "La vérification n’a pas fonctionné : {reason}",
     "found": "trouvé",
+    "foundVersion": "trouvé · {version}",
     "missing": "manquant",
     "unknown": "inconnu",
     "summary": {
@@ -131,16 +254,26 @@
       "cancelled": "l’exécution a été annulée",
       "skipped": "l’exécution a été ignorée",
       "running": "l’exécution est toujours en cours",
-      "missed": "l’exécution a été manquée"
+      "missed": "l’exécution a été manquée",
+      "both": "{tools} · {run}"
     }
   },
   "history": {
     "title": "Historique des exécutions",
     "subtitle": "Les 50 dernières exécutions, avec leurs journaux et artefacts.",
-    "none": "Aucune exécution pour le moment."
+    "none": "Aucune exécution pour le moment.",
+    "started": "Début",
+    "trigger": "Déclencheur",
+    "duration": "Durée",
+    "exit": "Sortie",
+    "result": "Résultat",
+    "line": "{trigger} · {duration} · {exit}",
+    "exitCode": "code {code}",
+    "timeout": "délai dépassé"
   },
   "log": {
     "title": "Journal",
+    "live": "en direct",
     "finished": "terminé",
     "none": "Aucune sortie.",
     "newest": "La sortie affiche les 500 lignes les plus récentes."
@@ -151,6 +284,7 @@
   },
   "settings": {
     "title": "Réglages",
+    "subtitle": "Les modifications s’appliquent à la prochaine exécution.",
     "schedule": "Planification",
     "command": "Commande",
     "isolation": "Isolation",
@@ -161,8 +295,12 @@
     "noNetwork": "Aucun réseau",
     "artifacts": "Conserver les artefacts",
     "environment": "Environnement",
+    "secret": "Secret {name}",
+    "alsoEnv": "Aussi en variable d’environnement",
     "stored": "enregistré",
-    "missing": "manquant"
+    "missing": "manquant",
+    "secretState": "{env} · {state}",
+    "masked": "Quelque chose ici ressemblait à un identifiant secret, le daemon le masque donc."
   },
   "isolationDetail": {
     "vm": "Une nouvelle VM Tart à chaque exécution, supprimée ensuite",
@@ -171,23 +309,38 @@
     "sandboxUser": "Profil : {profile} · s’exécute sous un utilisateur de bac à sable distinct",
     "sandboxYou": "Profil : {profile} · s’exécute sous votre compte et peut lire vos autres processus"
   },
+  "failures": {
+    "run": "Impossible d’exécuter {name}",
+    "cancel": "Impossible d’annuler l’exécution",
+    "enabled": "Impossible de modifier {name}",
+    "command": "Impossible d’exécuter la commande"
+  },
   "form": {
     "newTitle": "Nouvelle tâche",
+    "editTitle": "Modifier {name}",
     "add": "Ajouter la tâche",
     "source": {
       "title": "Depuis la source",
       "choose": "Choisir un fichier ou un dossier…",
+      "file": "Choisir un fichier…",
+      "folder": "Choisir un dossier…",
+      "needsNewer": "Lire un fichier ou un dossier nécessite un daemon plus récent. Remplissez la tâche vous-même.",
       "help": "kinhin lit les manifestes du dossier, ou le shebang et les commandes du script, puis remplit la tâche. Une VM de runner ne voit aucun dossier de ce Mac, donc un script est copié dans la tâche.",
+      "helpOther": "kinhin lit les manifestes du dossier, ou le shebang et les commandes du script, puis remplit la tâche. Un runner ne voit aucun dossier de cette machine, donc un script est copié dans la tâche.",
       "reading": "Lecture de la source…",
       "language": "Langage",
       "detected": "détecté",
       "called": "le script appelle {command}",
+      "origin": "{spec} · {source}",
       "noTools": "Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ."
     },
     "task": "Tâche",
+    "masked": "Ce qui ressemble à un identifiant secret est masqué ici par [REDACTED]. Ce que vous laissez tel quel garde sa valeur.",
+    "cannotRunHere": "Elle peut être enregistrée, mais pas exécutée sur cette machine : {reason}",
     "name": "Nom",
     "command": "Commande ou script",
     "schedule": "Planification",
+    "everyInterval": "Toutes les…",
     "cronExpression": "Expression Cron",
     "byHand": "À la main",
     "timeZone": "Fuseau horaire",
@@ -198,11 +351,13 @@
     "overlapQueue": "File",
     "overlapAllow": "Autoriser le chevauchement",
     "missedMac": "Si le Mac était en veille à ce moment-là",
+    "missed": "Si cette machine était en veille à ce moment-là",
     "timeout": "Délai d’expiration (min)",
     "retries": "Nouvelles tentatives",
     "isolation": "Isolation",
     "modeNone": "Aucune",
     "noneWarning": "Aucune s’exécute avec votre compte et un accès complet. Choisissez VM ou Bac à sable, sauf si la tâche a besoin de votre trousseau ou de vos fichiers.",
+    "noneWarningOther": "Aucune s’exécute avec votre compte et un accès complet. Choisissez une autre isolation, sauf si la tâche a besoin de vos propres fichiers.",
     "consent": "Je comprends que cette tâche n’est pas isolée",
     "runtime": "Moteur d’exécution",
     "tart": "VM Tart",
@@ -219,23 +374,39 @@
     "inspectHelp": "Le bac à sable déchiffre HTTPS vers ces hôtes et refuse une requête destinée à un autre site. Les programmes qui épinglent des certificats cessent de fonctionner.",
     "inspectNeedsHost": "Inspecter HTTPS nécessite un hôte réseau.",
     "sandboxUserHelp": "S’exécute sous un utilisateur de bac à sable distinct, pas sous le vôtre : elle ne peut pas lire vos processus. Pas de simulateur iOS ni de signature avec le trousseau de session, et pas de réseau sauf les hôtes de config.yaml. Pour l’exécuter sous votre compte, définissez `isolation: shared` dans config.yaml.",
+    "sandboxYouHelp": "S’exécute dans le bac à sable sous votre compte et peut donc lire vos autres processus. Elle n’a pas de réseau, sauf si des hôtes sont indiqués ici.",
     "environment": "Environnement",
     "environmentHelp": "Variables simples. Les valeurs sont stockées sous forme de texte dans config.yaml.",
     "value": "Valeur",
     "addVariable": "Ajouter une variable",
     "removeVariable": "Retirer la variable",
     "secrets": "Secrets",
+    "secretsHelp": "Les valeurs vont dans le trousseau, jamais dans un fichier.",
+    "secretsHelpOther": "Le daemon conserve les valeurs dans son propre fichier de secrets, jamais dans config.yaml.",
     "item": "Élément du trousseau",
+    "itemOther": "Nom du secret",
+    "pasteValue": "Coller la valeur",
     "addSecret": "Ajouter un secret",
     "removeSecret": "Retirer le secret",
+    "secretEnv": "Définir aussi comme variable d’environnement",
     "secretEnvDocker": "Une tâche Docker reçoit ses secrets uniquement sous forme de fichiers. Pour Env, choisissez VM ou Bac à sable.",
+    "secretEnvNone": "Env nécessite l’isolation VM ou Bac à sable (isolation strict). Avec Aucune, un autre job de votre utilisateur peut lire l’environnement.",
+    "secretEnvOther": "Seul isolation strict peut aussi définir les secrets comme variables d’environnement. Sinon, un autre job de votre utilisateur pourrait les lire.",
     "checkSubtitle": "Exécute la tâche une fois sur son runner, avec une sonde pour chaque outil dont elle a besoin.",
     "checkNever": "Pas encore vérifié. Une vérification est une exécution réelle et peut donc avoir des effets secondaires.",
     "problems": {
-      "envWithoutName": "Chaque variable d’environnement doit avoir un nom."
+      "noName": "Saisissez un nom.",
+      "noCommand": "Saisissez une commande ou un script.",
+      "noInterval": "Saisissez un nombre et une unité, comme 30m ou 6h.",
+      "envWithoutName": "Chaque variable d’environnement doit avoir un nom.",
+      "secretWithoutName": "Chaque secret doit avoir un nom.",
+      "noConsent": "Confirmez que cette tâche n’est pas isolée.",
+      "changed": "Cette tâche a changé dans config.yaml pendant que le formulaire était ouvert. Enregistrez de nouveau pour la remplacer par ce qui est ici, ou annulez pour la conserver."
     }
   },
   "command": {
+    "title": "Exécuter une commande",
+    "subtitle": "S’exécute une fois, dans un nouveau bac à sable. Rien n’est planifié.",
     "command": "Commande",
     "isolation": "Isolation",
     "timeout": "Délai d’expiration",

@@ -1,6 +1,9 @@
 {
   "workflow": {
+    "title": "Workflow testen",
+    "subtitle": "Eine Workflow-Datei vor dem Pushen lokal ausführen",
     "choose": "Workflow-Datei wählen…",
+    "name": "Workflow",
     "job": "Job",
     "jobLabel": "Workflow-Job",
     "allJobs": "Alle Jobs",
@@ -8,11 +11,14 @@
     "run": "Workflow ausführen",
     "runAgain": "Erneut ausführen",
     "done": "Fertig",
+    "pending": "ausstehend",
     "running": "läuft",
     "partial": "teilweise – {n} als nicht unterstützt übersprungen",
     "failedJobs": "{n} fehlgeschlagen"
   },
   "video": {
+    "title": "Video erstellen",
+    "subtitle": "Launch-Videos, in einem Container gebaut",
     "chooseRepository": "Repository wählen…",
     "changeRepository": "Repository ändern…",
     "repositoryHint": "Wähle das Repository, dessen Ordner .kinhin/videos/ deine Videos enthält.",
@@ -20,12 +26,27 @@
     "none": "Noch keine Videos hier. Erstelle unten eines.",
     "newName": "Name des neuen Videos (Standard: launch)",
     "create": "Neues Video",
+    "createFailed": "Video konnte nicht erstellt werden",
+    "openFailed": "Videos konnten nicht gelesen werden",
+    "buildFailed": "Build konnte nicht gestartet werden",
     "fast": "Schnellvorschau",
     "build": "Bauen",
+    "showWhenDone": {
+      "mac": "Danach im Finder zeigen",
+      "other": "Danach den Ordner öffnen"
+    },
+    "show": {
+      "mac": "Im Finder zeigen",
+      "other": "Ordner öffnen"
+    },
+    "showFailed": "Ordner konnte nicht geöffnet werden",
     "imageNote": "Builds laufen in einem Container (Apple-Container oder Docker); der erste Build lädt das Video-Image herunter.",
+    "make": "Video erstellen",
+    "music": "Musik",
     "searchHint": "Freie Musik suchen (CC0 und gemeinfrei)",
     "search": "Suchen",
     "addToVideo": "Zum Video hinzufügen",
+    "builtIn": "mitgeliefert",
     "added": "„{title}“ zu {video} hinzugefügt.",
     "saved": "„{title}“ gesichert. Füge dies zur Konfiguration des Videos hinzu:\n{lines}",
     "license": "Lizenzen entsprechen den Angaben der Quelle. Du bist selbst dafür verantwortlich, wie du einen Titel verwendest."

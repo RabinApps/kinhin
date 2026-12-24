@@ -13,8 +13,18 @@
     },
     "updatingQueue": "kinhin, aktualisiert die Warteschlange"
   },
+  "needsSetup": "Einrichtung nötig – öffne den Tab „Setup“",
+  "status": {
+    "counters": "{state} – Warteschlange {queue} · Soll {desired} · Limit {cap}",
+    "autoResume": "Auto-Resume: gibt frei, sobald die Warteschlange leer ist",
+    "queueAge": "Alter der Warteschlange: {n} s",
+    "queueAgeStale": "Alter der Warteschlange: {n} s (veraltet – eine Abfrage des Forge ist fehlgeschlagen oder die Engine ist gestoppt)",
+    "slowed": "prüft alle {seconds} s ({reason})",
+    "apiBudget": "API-Budget des Forge wird knapp; bis es um {time} zurückgesetzt wird, wird seltener abgefragt"
+  },
   "instances": "VMs",
   "noInstances": "  (keine VMs)",
+  "deleteHint": "(Klick auf eine VM löscht sie – mit Rückfrage)",
   "taskRunning": "  Läuft: {name} · {place}",
   "taskNext": "  Nächste: {name} · {when}",
   "taskFailed": "  Zuletzt fehlgeschlagen: {name} · {time}",

@@ -13,6 +13,9 @@ function tokensSheet() {
   button(f, "Primary", 32, 504, { primary: true }); button(f, "Secondary", 130, 504); button(f, "Delete", 244, 504, { danger: true }); button(f, "With icon", 330, 504, { icon: "plus" });
   badge(f, "Neutral", 460, 509); badge(f, "Ready", 530, 509, "ok"); badge(f, "Warning", 590, 509, "warn"); badge(f, "Failed", 664, 509, "err"); badge(f, "Default", 724, 509, "acc"); osBadge(f, "macOS", 800, 509); osBadge(f, "Linux", 872, 509); osBadge(f, "Windows", 940, 509);
   toggle(f, 32, 560, true); toggle(f, 80, 560, false); check(f, 140, 561, true); check(f, 170, 561, false); segmented(f, ["All", "Info", "Warn"], 0, 210, 552, { iw: 64 });
+  // The button that the keyboard is on has a ring.
+  text(f, "Keyboard focus", 440, 564, { size: 12, color: K.mut });
+  [["Primary", { primary: true }, K.tx], ["Secondary", {}, K.accT], ["Delete", { danger: true }, K.accT]].reduce((x, [n, o, ring]) => { const b = button(f, n, x, 556, o); b.strokes = [P(ring)]; b.strokeWeight = 2; return x + b.width + 12; }, 540);
   field(f, "Label", "Value", 32, 600, 240); field(f, "Select", "macOS (Tart)", 292, 600, 240, { select: true }); field(f, "Error", "5", 552, 600, 240, { err: "Exceeds most at once (3)." }); field(f, "Mono", "fastlane ios release", 812, 600, 240, { mono: true });
   banner(f, "warn", "A host is almost out of disk.", 32, 700, 560, "Dismiss"); banner(f, "err", "Fleet not responding.", 612, 700, 560, "Restart"); banner(f, "ok", "Image rebuilt.", 32, 756, 560); banner(f, "acc", "Update 1.4 is available.", 612, 756, 560, "Install");
   bar(f, 32, 828, 300, 0.45, "acc"); bar(f, 360, 828, 300, 0.8, "warn"); bar(f, 690, 828, 300, 0.95, "err");

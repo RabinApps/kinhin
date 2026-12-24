@@ -2,6 +2,8 @@
   "needsAttention": "kinhin の対応が必要です",
   "notResponding": "kinhin フリートが応答しません",
   "fixedProblem": "kinhin が問題を修正しました",
+  "taskFailed": "タスク {name} が失敗しました",
+  "taskMissed": "タスク {name} が実行を逃しました",
   "servingJobs": "kinhin が CI ジョブを処理中です",
   "failure": {
     "title": "kinhin で問題が発生しました",

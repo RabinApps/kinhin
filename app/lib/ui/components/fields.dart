@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,9 @@ class Labelled extends StatelessWidget {
   }
 }
 
+/// How high a control of one line is at the normal text size.
+const _height = 36.0;
+
 /// The box that fields and selects are drawn in.
 BoxDecoration _box(BuildContext context, {required bool error}) => BoxDecoration(
   color: context.colors.surface,
@@ -79,7 +84,7 @@ InputDecoration fieldDecoration(
     hintText: hint,
     hintStyle: style.copyWith(color: colors.textMuted),
     hintMaxLines: 1,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: (_height - style.fontSize! * style.height!) / 2),
     border: rest,
     enabledBorder: rest,
     disabledBorder: rest,
@@ -197,6 +202,8 @@ class _AppTextFieldState extends State<AppTextField> {
           enabled: widget.onChanged != null,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
+          // Enter leaves the keyboard here: without this the field gives it away, and Tab starts at the top of the window.
+          onEditingComplete: _controller.clearComposing,
           obscureText: widget.secret && _hidden,
           autocorrect: false,
           enableSuggestions: !widget.secret && !widget.mono,
@@ -277,7 +284,8 @@ class AppSelect<T> extends StatelessWidget {
           style: MenuStyle(
             backgroundColor: WidgetStatePropertyAll(colors.surface),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            maximumSize: const WidgetStatePropertyAll(Size(480, 320)),
+            // As wide as the field, and wider where a name needs it.
+            maximumSize: WidgetStatePropertyAll(Size(max(480, constraints.maxWidth), 320)),
             side: WidgetStatePropertyAll(BorderSide(color: colors.line)),
           ),
           menuChildren: [
@@ -307,23 +315,26 @@ class AppSelect<T> extends StatelessWidget {
             child: InkWell(
               onTap: enabled ? () => menu.isOpen ? menu.close() : menu.open() : null,
               borderRadius: BorderRadius.circular(8),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 36),
+              child: Ink(
                 padding: const EdgeInsetsDirectional.only(start: 14, end: 9, top: 6, bottom: 6),
                 decoration: _box(context, error: error != null),
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        shown,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.copyWith(color: chosen == null || !enabled ? colors.textMuted : null),
+                child: ConstrainedBox(
+                  // Without the padding and the lines around it.
+                  constraints: const BoxConstraints(minHeight: _height - 14),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          shown,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.copyWith(color: chosen == null || !enabled ? colors.textMuted : null),
+                        ),
                       ),
-                    ),
-                    const LineIconView(LineIcon.down),
-                  ],
+                      const LineIconView(LineIcon.down),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -434,7 +445,7 @@ class FieldGrid extends StatelessWidget {
   /// The controls in reading order.
   final List<Widget> children;
 
-  /// The narrowest a control gets.
+  /// The narrowest a control gets, at the normal text size.
   final double minWidth;
 
   static const _gap = 12.0;
@@ -442,7 +453,9 @@ class FieldGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final perLine = ((constraints.maxWidth + _gap) / (minWidth + _gap)).floor().clamp(1, children.length);
+      // Larger text needs wider controls, or the labels break inside a word.
+      final least = MediaQuery.textScalerOf(context).scale(minWidth);
+      final perLine = ((constraints.maxWidth + _gap) / (least + _gap)).floor().clamp(1, children.length);
       final width = (constraints.maxWidth - _gap * (perLine - 1)) / perLine;
       return Wrap(
         spacing: _gap,

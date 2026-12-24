@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../components/fields.dart';
@@ -90,7 +92,7 @@ class _ComboFieldState extends State<ComboField> {
           style: MenuStyle(
             backgroundColor: WidgetStatePropertyAll(colors.surface),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            maximumSize: const WidgetStatePropertyAll(Size(480, 320)),
+            maximumSize: WidgetStatePropertyAll(Size(max(480, constraints.maxWidth), 320)),
           ),
           menuChildren: [
             for (final option in matches)

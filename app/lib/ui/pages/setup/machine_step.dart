@@ -145,7 +145,7 @@ class MacJobsCard extends StatelessWidget {
               settings: settings,
               status: context.select((RuntimesController runtimes) => runtimes.value),
               enabled: free,
-              hint: t.mac.imagesHint,
+              hint: t.mac.imagesHint.withoutTicks,
               counts: (image) => [SavedWarmPool(image, enabled: free)],
             ),
           ),

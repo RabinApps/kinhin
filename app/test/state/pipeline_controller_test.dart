@@ -42,6 +42,25 @@ void main() {
     expect(pipeline.value!.endedAt, isNull);
   });
 
+  test('a job whose instance is deleted has ended too', () async {
+    const gone = DaemonRefused("'vm-a1' is not a VM managed by kinhin");
+    client.connection.failure = gone;
+    await pipeline.refresh();
+    expect((pipeline.pipeline, pipeline.failure), (null, gone));
+    client.connection.failure = null;
+    await pipeline.refresh();
+    pipeline.openJob('1');
+    await pipeline.openOutput(step: 0);
+    final before = pipeline.output!.log;
+    client.connection.failure = gone;
+    await pipeline.refresh();
+    expect((pipeline.failure, pipeline.value!.endedAt), (null, now));
+    expect((pipeline.output!.log, pipeline.output!.failure), (before, null));
+    client.connection.failure = const DaemonRefused('no');
+    await pipeline.refresh();
+    expect(pipeline.failure, isA<DaemonRefused>());
+  });
+
   test('goes from the jobs to the steps to the output, and back', () async {
     await pipeline.refresh();
     expect((pipeline.job, pipeline.stage, pipeline.step, pipeline.output), (null, null, null, null));

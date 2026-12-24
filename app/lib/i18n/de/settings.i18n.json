@@ -1,8 +1,12 @@
 {
   "notSaved": "Nicht gespeichert – {reason}",
   "notApplied": "Konfigurationsänderung nicht angewendet",
+  "unreadableConfig": "config.yaml hat ein Problem – {reason}. Behebe es unter Runtimes → YAML bearbeiten.",
+  "stillSaving": "Eine andere Änderung wird noch gespeichert – versuche es gleich noch einmal.",
   "language": {
-    "title": "Sprache"
+    "title": "Sprache",
+    "system": "Wie das System",
+    "notKept": "Das gilt, bis du kinhin beendest, konnte aber nicht gespeichert werden: {reason}"
   },
   "launch": {
     "title": "Start",
@@ -32,14 +36,18 @@
   "updates": {
     "title": "Updates",
     "version": "kinhin {current}",
+    "unversioned": "Entwicklungs-Build",
     "lastChecked": "kinhin {current} — zuletzt geprüft {when}",
     "checking": "kinhin {current} — Prüfung läuft…",
     "upToDate": "kinhin {current} ist aktuell",
     "upToDateSince": "kinhin {current} ist aktuell — zuletzt geprüft {when}",
     "available": "Update verfügbar – kinhin {version} (du hast {current}).",
     "failed": "Update-Prüfung fehlgeschlagen: {reason}",
+    "elsewhere": "Diese Kopie aktualisiert sich nicht selbst. Aktualisiere sie so, wie du sie installiert hast.",
     "check": "Nach Updates suchen…",
-    "install": "Update installieren…"
+    "install": "Update installieren…",
+    "badge": "Update verfügbar",
+    "badgeHint": "Update verfügbar – kinhin {version}"
   },
   "commandLine": {
     "title": "Befehlszeilenwerkzeug",
@@ -56,15 +64,19 @@
     "needsMove": "Bewege kinhin zuerst in den Ordner „Programme“.",
     "install": "Befehlszeilenwerkzeug installieren",
     "useThisCopy": "Diese Kopie verwenden",
-    "pathHint": "Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu."
+    "pathHint": "Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu.",
+    "failed": "Verknüpfung konnte nicht erstellt werden"
   },
   "files": {
     "title": "Dateien",
+    "subtitle": "Alles hier wird in config.yaml gespeichert – öffne sie für Einstellungen ohne Bedienelement.",
+    "logs": "Logs",
     "openConfig": "Konfigurationsdatei öffnen",
     "openLogs": "Logs-Ordner öffnen"
   },
   "telemetry": {
     "title": "Telemetrie",
+    "subtitle": "Metriken und Traces an deinen eigenen Collector senden",
     "send": "Telemetrie senden",
     "on": "Die Telemetrie ist an und exportiert {signals}.",
     "notRunning": "Die Telemetrie ist in config.yaml aktiviert, läuft aber nicht. Möglicherweise ist OTEL_SDK_DISABLED gesetzt oder die Exporter konnten nicht starten; siehe die Logs.",
@@ -72,24 +84,60 @@
     "off": "Die Telemetrie ist aus.",
     "unreachable": "Der Telemetriestatus des Daemons konnte nicht gelesen werden: {reason}",
     "exportedBy": "Wird vom Daemon exportiert.",
+    "prometheusUrl": "Prometheus-URL",
     "prometheusAddress": "Prometheus-Adresse",
     "noProblems": "Keine Exportprobleme gemeldet.",
     "recentProblem": "Exportproblem {when} (bisher {count}): {message}",
     "lastProblem": "Letztes Exportproblem {when} (bisher {count}): {message}",
+    "ago": "vor {time}",
     "turnedOn": "Telemetrie in config.yaml eingeschaltet.",
     "turnedOff": "Telemetrie in config.yaml ausgeschaltet.",
     "addressSaved": "Prometheus-Adresse in config.yaml gespeichert.",
     "addressRemoved": "Prometheus-Endpunkt aus config.yaml entfernt.",
     "hint": "Collector-Adresse, Signale und alles Weitere werden in config.yaml festgelegt. Zugangsdaten für den Collector gehören in die Umgebungsvariable OTEL_EXPORTER_OTLP_HEADERS, nie in die Datei."
   },
+  "alerts": {
+    "title": "Warnmeldungen",
+    "subtitle": "Webhooks für Fehler und Ereignisse der Selbstheilung",
+    "send": "Warnmeldungen senden",
+    "allEvents": "alle Ereignisse",
+    "test": "Testen",
+    "none": "Noch keine Webhooks. Füge einen hinzu, um Warnmeldungen zu erhalten.",
+    "add": "Webhook hinzufügen…",
+    "turnedOn": "Warnmeldungen in config.yaml eingeschaltet.",
+    "turnedOff": "Warnmeldungen in config.yaml ausgeschaltet.",
+    "removed": "Webhook {name} entfernt.",
+    "saved": "Webhook {name} gespeichert.",
+    "tested": "Test-Warnmeldung an {name} gesendet.",
+    "testFailed": "Test an {name} fehlgeschlagen – {reason}",
+    "hintMac": "Webhook-URLs stehen in config.yaml und werden hier ohne ihren Pfad angezeigt. Tokens kommen in den Schlüsselbund, nie in die Datei.",
+    "hint": "Webhook-URLs stehen in config.yaml und werden hier ohne ihren Pfad angezeigt. Tokens kommen in den Anmeldedatenspeicher des Systems, nie in die Datei."
+  },
   "webhook": {
+    "addTitle": "Webhook hinzufügen",
+    "editTitle": "Webhook bearbeiten",
     "name": "Name",
-    "defaultSeverity": "Standard"
+    "format": "Format",
+    "url": "URL",
+    "urlHint": "https://hooks.example.com/…",
+    "urlKept": "Leer lassen, um die gespeicherte URL zu behalten",
+    "token": "Token",
+    "tokenHintMac": "Optionales Bearer-Token, im Schlüsselbund gespeichert",
+    "tokenHint": "Optionales Bearer-Token, außerhalb von config.yaml gespeichert",
+    "minSeverity": "Mindestschweregrad",
+    "defaultSeverity": "Standard",
+    "events": "Ereignisse",
+    "allEvents": "Alle Ereignistypen",
+    "noEvents": "Wähle mindestens einen Ereignistyp oder alle.",
+    "tokenNotStored": "Webhook gespeichert, aber das Token konnte nicht gespeichert werden – {reason}"
   },
   "daemon": {
     "title": "Daemon-Modus",
     "subtitleMac": "Die Flotte läuft in einem LaunchAgent im Hintergrund, der nach dem Beenden von kinhin weiterläuft.",
+    "subtitle": "Die Flotte läuft in einem Hintergrunddienst, der nach dem Beenden von kinhin weiterläuft.",
     "installed": "Installiert",
+    "yes": "Ja",
+    "no": "Nein",
     "running": "Läuft",
     "serving": "Bedient die Flotte",
     "notServing": "Wird nicht bedient",
@@ -99,6 +147,9 @@
     "restarting": "Daemon wird neu gestartet …",
     "installing": "Daemon wird installiert…",
     "uninstalling": "Daemon wird deinstalliert…",
+    "restartFailed": "Daemon konnte nicht neu gestartet werden",
+    "installFailed": "Daemon konnte nicht installiert werden",
+    "uninstallFailed": "Daemon konnte nicht deinstalliert werden",
     "uninstallHint": "Die Deinstallation hält die Flotte an. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
     "confirmTitle": "Daemon deinstallieren?",
     "confirmMessage": "Die Flotte wird angehalten, ihre VMs werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
@@ -109,39 +160,74 @@
     "useThisCopy": "Kopie dieser App verwenden"
   },
   "sandbox": {
+    "title": "Sandbox",
     "users": "Sandbox-Benutzer",
     "ready": "Installiert",
     "notInstalled": "Nicht installiert",
     "needsAttention": "Erfordert Aufmerksamkeit",
+    "notChecked": "Nicht geprüft",
+    "unknown": "Diese Version kann die Sandbox-Benutzer nicht prüfen; sie sind also möglicherweise noch auf diesem Mac.",
     "missing": "Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt.",
     "broken": "Die Sandbox-Benutzer sind nicht bereit. Strikte Sandbox-Aufgaben werden möglicherweise abgelehnt.",
     "installWith": "Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):",
     "repairWith": "Repariere sie im Terminal (ein Befehl):",
-    "copyCommand": "Befehl kopieren"
+    "copyCommand": "Befehl kopieren",
+    "uninstall": "Sandbox deinstallieren",
+    "uninstallHint": "Entfernt die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Fragt nach deinem Administratorpasswort.",
+    "uninstallFailed": "Sandbox konnte nicht deinstalliert werden",
+    "confirmTitle": "Sandbox-Benutzer entfernen?",
+    "confirmMessage": "Dadurch werden die Sandbox-Benutzer von kinhin (_kinhinsb*), ihre Benutzerordner und ihre sudoers-Regel entfernt. Strikte Sandbox-Aufgaben brauchen sie; sie laufen erst wieder, wenn `kinhin sandbox setup` erneut ausgeführt wurde. Das kann nicht rückgängig gemacht werden.",
+    "confirm": "Entfernen"
   },
   "reset": {
     "title": "Zurücksetzen",
     "action": "kinhin zurücksetzen…",
+    "detail": "Lösche Zugangsdaten, den Daemon oder alles. Drei Bestätigungen.",
     "preparing": "Zurücksetzen wird vorbereitet…",
+    "failed": "kinhin konnte nicht zurückgesetzt werden",
     "scopeTitle": "kinhin zurücksetzen",
     "scopeMessage": "Wähle, was gelöscht werden soll. Der nächste Bildschirm listet genau auf, was gelöscht wird – das kann nicht rückgängig gemacht werden.",
     "next": "Fortfahren",
     "planTitle": "kinhin zurücksetzen – {scope}?",
+    "planMessage": "Das wird gelöscht. Es kann nicht rückgängig gemacht werden.",
     "wordTitle": "Zur Bestätigung „reset“ eingeben",
     "wordMessage": "kinhin löscht alles oben Aufgeführte dauerhaft. Es gibt kein Rückgängig, und nichts bleibt erhalten.",
     "wordHint": "{word} eingeben",
     "erase": "Löschen",
+    "sandboxToo": {
+      "title": "Auch die Sandbox-Benutzer entfernen?",
+      "message": "Der Umfang „Alles“ entfernt auch die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Entfernen"
+    },
     "scopes": {
-      "sandbox": "Sandbox-Benutzer"
+      "config": "Konfiguration & Zugangsdaten",
+      "daemon": "Daemon",
+      "sandbox": "Sandbox-Benutzer",
+      "all": "Alles"
+    },
+    "summaries": {
+      "config": "Löscht die Konfigurationsdatei, jedes gespeicherte Token, Logs und den lokalen Zustand. VMs, Images, der Toolchain-Cache und der Daemon bleiben erhalten.",
+      "daemon": "Stoppt die Flotte und entfernt den Hintergrund-Daemon. Alles andere bleibt erhalten; `kinhin daemon install` installiert ihn erneut.",
+      "sandbox": "Entfernt die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner unter /private/var/kinhin-sandbox. Alles andere bleibt erhalten; `kinhin sandbox setup` legt sie wieder an.",
+      "allMac": "Setzt alles auf den Auslieferungszustand zurück: Konfiguration, Tokens, Logs, Zustand, den Daemon, alle VMs und Images, den Toolchain-Cache und die Sandbox-Benutzer von kinhin.",
+      "all": "Setzt alles auf den Auslieferungszustand zurück: Konfiguration, Tokens, Logs, Zustand, den Daemon und den Toolchain-Cache."
     }
   },
   "feedback": {
-    "title": "Feedback"
+    "title": "Feedback",
+    "report": "Problem melden",
+    "hint": "Öffnet ein GitHub-Issue in deinem Browser.",
+    "withSupport": "Feedback und Unterstützung"
   },
   "support": {
     "title": "kinhin unterstützen",
+    "subtitle": "kinhin ist kostenlos und wird von einem einzelnen Entwickler gebaut.",
     "open": "kinhin unterstützen…",
+    "hint": "Öffnet dasselbe Fenster wie der Stern in der Seitenleiste.",
     "message": "kinhin ist kostenlos und wird von einem einzelnen Entwickler gebaut. Spenden und Sponsoren halten es am Laufen.",
+    "gitHub": "Monatliches oder einmaliges Sponsoring, mit Stufen",
+    "payPal": "Einmalige Spende",
+    "coffee": "Einmalig oder 1 $/Monat",
     "wantLogo": "Dein Logo hier?",
     "becomeSponsor": "Sponsor werden"
   }

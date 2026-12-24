@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -54,16 +56,28 @@ class _TaskSheetState extends State<_TaskSheet> {
   late final TasksController _tasks = context.read<TasksController>();
   late final TaskFormController _form = _tasks.form(host: widget.host, task: widget.task, template: widget.template);
 
+  static const _scroll = Duration(milliseconds: 150);
+
+  /// The fields that say themselves what they lack, and the first reason under the form.
+  final _fields = GlobalKey();
+  final _reason = GlobalKey();
+
   @override
   void dispose() {
     _form.dispose();
     super.dispose();
   }
 
+  /// Scrolls to what keeps the form from being saved: the Save button is always in view, and the reason may not be.
+  void _showProblem() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final reason = _reason.currentContext ?? _fields.currentContext;
+    if (reason != null) unawaited(Scrollable.ensureVisible(reason, alignment: 0.5, duration: _scroll));
+  });
+
   Future<void> _save() async {
     final name = _form.draft.name.trim();
     final shell = context.read<ShellModel>();
-    if (!await _form.save()) return;
+    if (!await _form.save()) return _showProblem();
     // The list has to know the task before it can be open.
     await _tasks.refresh();
     if (!mounted) return;
@@ -80,6 +94,13 @@ class _TaskSheetState extends State<_TaskSheet> {
       final t = context.t;
       final draft = _form.draft;
       final free = _form.isFree;
+      final reasons = [
+        for (final problem in _form.problems) ?_problemText(t, problem),
+        if (_form.saveFailure case final failure?)
+          failure is ConfigChanged ? t.tasks.form.problems.changed : t.failureReason(failure)
+        else
+          ?_form.refusal,
+      ];
       final (canAnalyze, canCheck) = context.select((TasksController tasks) => (tasks.canAnalyze, tasks.canCheck));
       return AppSheet(
         title: widget.task == null ? t.tasks.form.newTitle : t.tasks.form.editTitle(name: widget.task!.name),
@@ -103,13 +124,14 @@ class _TaskSheetState extends State<_TaskSheet> {
           ..._isolation(context),
           EnvironmentRows(_form),
           SecretRows(_form),
-          for (final problem in _form.problems)
-            if (_problemText(t, problem) case final words?) FormError(words),
-          if (_form.saveFailure case final failure?)
-            FormError(failure is ConfigChanged ? t.tasks.form.problems.changed : t.failureReason(failure))
-          else if (_form.refusal case final refusal?)
-            FormError(refusal)
-          else if (_form.preview?.placeProblem case final problem?)
+          if (reasons.isNotEmpty)
+            Column(
+              key: _reason,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [for (final reason in reasons) FormError(reason)],
+            ),
+          if (_form.preview?.placeProblem case final problem? when _form.saveFailure == null && _form.refusal == null)
             Note(t.tasks.form.cannotRunHere(reason: problem), color: context.colors.warn),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,6 +168,7 @@ class _TaskSheetState extends State<_TaskSheet> {
     final t = context.t.tasks.form;
     final draft = _form.draft;
     return FieldGrid(
+      key: _fields,
       minWidth: 240,
       children: [
         AppTextField(

@@ -261,6 +261,12 @@ void main() {
       });
       expect(overview.refusedAccounts(const {}), isEmpty);
       expect(overview.refusedAccounts(const {'acct', 'gone'}).single.name, 'acct');
+      final loosened = _overview({
+        'accounts': [
+          {..._account(), 'isolation': 'shared'},
+        ],
+      });
+      expect(loosened.refusedAccounts(const {'acct'}), isEmpty, reason: 'the daemon says it a moment longer');
       expect([overview.needsStrict('acct'), overview.needsStrict('gone')], [isTrue, isTrue]);
     });
   });

@@ -24,11 +24,13 @@ import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/code_box.dart';
 import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/components/focus_marks.dart';
 import 'package:kinhin_app/ui/components/job_panel.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
 import 'package:kinhin_app/ui/components/link_text.dart';
 import 'package:kinhin_app/ui/components/live.dart';
 import 'package:kinhin_app/ui/components/page_layout.dart';
+import 'package:kinhin_app/ui/theme/colors.dart';
 import 'package:kinhin_app/ui/theme/width_class.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -117,6 +119,77 @@ void main() {
       const AppSelect<String>(label: 'Forge', value: 'z', options: {}, onChanged: null, error: 'gone'),
     );
     expect((find.text('z').evaluate().length, find.text('gone').evaluate().length), (1, 1));
+  });
+
+  // Flutter packs the controls of a desktop app tighter, unless the theme says otherwise.
+  testWidgets('a field is as high as a select beside it', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          for (final mono in [false, true])
+            for (final secret in [false, true])
+              AppTextField(
+                label: '',
+                semanticLabel: 'Name',
+                value: '',
+                hint: 'x',
+                mono: mono,
+                secret: secret,
+                onChanged: (_) {},
+              ),
+          const AppSelect<String>(label: '', semanticLabel: 'Forge', value: 'a', options: {}, onChanged: null),
+        ],
+      ),
+    );
+    expect(tester.getSize(find.byType(AppSelect<String>)).height, 36);
+    for (final field in find.byType(TextField).evaluate()) {
+      expect(field.size!.height, moreOrLessEquals(36, epsilon: 0.5));
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('the list of a wide select is as wide as the select', (tester) async {
+    await showWidget(
+      tester,
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: AppSelect(label: 'Image', value: 'a', options: const {'a': 'Alpha', 'b': 'Beta'}, onChanged: (_) {}),
+      ),
+    );
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    // What is outside this box is cut off.
+    final box = find.ancestor(of: find.text('Beta'), matching: find.byType(UnconstrainedBox)).first;
+    expect(tester.getSize(find.byType(MenuItemButton).last).width, 660);
+    expect(tester.getSize(box).width, greaterThanOrEqualTo(660));
+  });
+
+  testWidgets('an icon does not make a button higher', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppButton('Add', icon: LineIcon.plus, onPressed: () {}),
+          AppButton('Add', small: true, icon: LineIcon.plus, onPressed: () {}),
+        ],
+      ),
+    );
+    expect([for (final button in find.byType(TextButton).evaluate()) button.size!.height], [32, 28]);
+  });
+
+  testWidgets('a row lights up under the pointer, and not the gap above it', (tester) async {
+    var clicks = 0;
+    await showWidget(tester, AppRow(title: 'nightly', onTap: () => clicks++));
+    final row = tester.getRect(find.byType(AppRow));
+    final light = tester.getRect(find.byType(InkWell));
+    expect((light.top, light.bottom), (row.top + 8, row.bottom));
+    // It is on the box of the row, which would hide it otherwise.
+    expect(
+      tester.widget<Material>(find.ancestor(of: find.byType(InkWell), matching: find.byType(Material)).first).color,
+      isNotNull,
+    );
+    await tester.tap(find.text('nightly'));
+    expect(clicks, 1);
   });
 
   testWidgets('a stepper stays between its ends', (tester) async {
@@ -560,6 +633,200 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('A choice'), findsNothing);
+  });
+
+  testWidgets('a button keeps the place of the keyboard while it is disabled', (tester) async {
+    late StateSetter update;
+    var busy = false;
+    final pressed = <String>[];
+    await showWidget(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return Column(
+            children: [
+              AppButton('Cancel', onPressed: () => pressed.add('cancel')),
+              AppButton('Save', onPressed: busy ? null : () => pressed.add('save')),
+            ],
+          );
+        },
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save']);
+    update(() => busy = true);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save']);
+    update(() => busy = false);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, ['save', 'save']);
+  });
+
+  testWidgets('a button that has the keyboard has a ring', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [for (final kind in ButtonKind.values) AppButton(kind.name, kind: kind, onPressed: () {})],
+      ),
+    );
+    const colors = KinhinColors.light;
+    for (final kind in ButtonKind.values) {
+      BorderSide side() =>
+          (tester
+                      .widget<Material>(
+                        find.descendant(of: find.widgetWithText(AppButton, kind.name), matching: find.byType(Material)),
+                      )
+                      .shape!
+                  as OutlinedBorder)
+              .side;
+      expect(side().width, lessThan(2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(side(), BorderSide(color: kind == ButtonKind.primary ? colors.text : colors.accentText, width: 2));
+    }
+  });
+
+  testWidgets('a segment that has the keyboard has a ring, and a box that has it is lit', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppSegments(value: 1, options: const {1: 'One', 2: 'Two'}, onChanged: (_) {}),
+          ChoiceBox(selected: false, onTap: () {}, child: const Text('Box')),
+        ],
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final segment = tester.widget<Material>(
+      find.descendant(of: find.widgetWithText(TextButton, 'One'), matching: find.byType(Material)),
+    );
+    expect((segment.shape! as OutlinedBorder).side, BorderSide(color: KinhinColors.light.accentText, width: 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final box = tester.element(find.text('Box')).findAncestorWidgetOfExactType<Material>()!;
+    expect(box.color, KinhinColors.light.surface, reason: 'the light is drawn on the box, not behind it');
+  });
+
+  testWidgets('the light of a control is drawn on its card, not behind it', (tester) async {
+    await showWidget(
+      tester,
+      AppCard(
+        title: 'Card',
+        widthClass: WidthClass.regular,
+        children: [
+          AppCheckbox('Tick', value: false, onChanged: (_) {}),
+          AppSelect(label: 'Select', value: 1, options: const {1: 'One'}, onChanged: (_) {}),
+        ],
+      ),
+    );
+    for (final name in const ['Tick', 'One']) {
+      final under = tester.element(find.text(name)).findAncestorWidgetOfExactType<Material>()!;
+      expect(under.color, KinhinColors.light.surface, reason: name);
+    }
+    expect(find.ancestor(of: find.text('One'), matching: find.byType(Ink)), findsOneWidget);
+  });
+
+  testWidgets('Enter leaves the keyboard in the field', (tester) async {
+    final entered = <String>[];
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppTextField(label: 'First', value: 'a', onChanged: (_) {}, onSubmitted: entered.add),
+          AppTextField(label: 'Second', value: 'b', onChanged: (_) {}),
+        ],
+      ),
+    );
+    await tester.tap(find.byType(TextField).first);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(entered, ['a']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('the mark of the keyboard shows only while the keyboard is used', (tester) async {
+    await showWidget(tester, FocusMarks(child: AppButton('Save', onPressed: () {})));
+    FocusHighlightMode mode() => FocusManager.instance.highlightMode;
+    await tester.tap(find.text('Save'));
+    expect(mode(), FocusHighlightMode.touch);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    expect(mode(), FocusHighlightMode.touch, reason: 'typing is not walking');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    expect(mode(), FocusHighlightMode.traditional);
+    await tester.tap(find.text('Save'));
+    expect(mode(), FocusHighlightMode.touch);
+    await tester.pumpWidget(const SizedBox());
+    expect(FocusManager.instance.highlightStrategy, FocusHighlightStrategy.automatic);
+  });
+
+  testWidgets('controls in a grid get more room with larger text', (tester) async {
+    Future<double> width(double textScale) async {
+      await showWidget(
+        tester,
+        size: const Size(400, 600),
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: const FieldGrid(minWidth: 120, children: [Text('a'), Text('b'), Text('c')]),
+        ),
+      );
+      return tester.getSize(find.ancestor(of: find.text('a'), matching: find.byType(SizedBox)).first).width;
+    }
+
+    expect(await width(1), lessThan(130));
+    expect(await width(2), greaterThan(390));
+  });
+
+  testWidgets('a wide badge goes under the name of a row, where large text leaves no room', (tester) async {
+    Future<double> widthOfName(double textScale) async {
+      await showWidget(
+        tester,
+        size: const Size(300, 600),
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: const AppRow(title: 'Fleet-wide isolation:', trailing: AppBadge('nicht gesetzt')),
+        ),
+      );
+      return tester.getSize(find.text('Fleet-wide isolation:')).width / textScale;
+    }
+
+    final width = await widthOfName(1);
+    expect(tester.getTopLeft(find.text('nicht gesetzt')).dx, greaterThan(150));
+    expect(await widthOfName(2), greaterThan(width * 0.6));
+    expect(
+      tester.getTopLeft(find.text('nicht gesetzt')).dy,
+      greaterThan(tester.getTopLeft(find.byType(Text).first).dy),
+    );
+  });
+
+  testWidgets('a path and an English reason keep their direction beside Arabic', (tester) async {
+    await showWidget(
+      tester,
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(
+          children: [
+            AppRow(title: 'docker', lines: ['/usr/bin/docker', 'مثبت /usr/bin 8 GB warning+'], value: 'installed.'),
+            CodeBox('projects:'),
+          ],
+        ),
+      ),
+    );
+    final path = tester.widget<Text>(find.text('/usr/bin/docker'));
+    expect((path.textDirection, path.textAlign), (TextDirection.ltr, TextAlign.right));
+    expect(tester.widget<Text>(find.text('installed.')).textAlign, TextAlign.left);
+    // Within an Arabic sentence only the part itself does.
+    final sentence = tester.widget<Text>(find.text('مثبت \u2066/usr/bin\u2069 \u20668 GB\u2069 \u2066warning+\u2069'));
+    expect(sentence.textDirection, isNull);
+    expect(tester.getTopLeft(find.text('projects:')).dx, lessThan(50), reason: 'code starts at the left');
   });
 
   testWidgets('a row needs more room to keep its buttons beside larger text', (tester) async {

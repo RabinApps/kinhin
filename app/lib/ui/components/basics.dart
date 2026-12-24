@@ -4,6 +4,7 @@ import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import 'line_icon.dart';
 import 'selectable.dart';
+import 'words.dart';
 
 /// How much a button stands out.
 enum ButtonKind {
@@ -18,7 +19,10 @@ enum ButtonKind {
 }
 
 /// The design's button. It is as wide as its label and grows with the text size.
-class AppButton extends StatelessWidget {
+///
+/// While it is disabled it keeps the keyboard's place: a button that saves is disabled until that is done, and the next
+/// Return must not press the button beside it.
+class AppButton extends StatefulWidget {
   /// Creates a button. A null [onPressed] disables it.
   const AppButton(
     this.label, {
@@ -58,33 +62,72 @@ class AppButton extends StatelessWidget {
   final bool busy;
 
   @override
+  State<AppButton> createState() => _AppButtonState();
+}
+
+class _AppButtonState extends State<AppButton> {
+  final _focus = FocusNode();
+
+  /// Has the focus in place of the disabled button.
+  final _place = FocusNode(skipTraversal: true);
+
+  @override
+  void didUpdateWidget(AppButton old) {
+    super.didUpdateWidget(old);
+    final (was, now) = (old.onPressed != null, widget.onPressed != null);
+    final from = now ? _place : _focus;
+    if (was == now || !from.hasPrimaryFocus) return;
+    // After this build, in which a button that is disabled gives its focus away.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (now ? _focus : _place).requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _place.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final AppButton(:kind, :small, :icon, :onPressed) = widget;
     final (fill, text) = switch (kind) {
       ButtonKind.plain => (colors.ink.withValues(alpha: 0.06), colors.text),
       ButtonKind.primary => (colors.accent, colors.onAccent),
       ButtonKind.danger => (colors.error.withValues(alpha: 0.12), colors.error),
     };
-    return TextButton(
+    final (rest, ring) = kind == ButtonKind.primary
+        ? (BorderSide.none, colors.text)
+        : (BorderSide(color: colors.line), colors.accentText);
+    final button = TextButton(
+      focusNode: _focus,
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        backgroundColor: fill,
-        foregroundColor: text,
-        disabledForegroundColor: colors.textMuted,
-        disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
-        textStyle: Theme.of(context).textTheme.labelLarge,
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: small ? 5 : 7),
-        minimumSize: Size(0, small ? 28 : 32),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
-        side: kind == ButtonKind.primary ? BorderSide.none : BorderSide(color: colors.line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
+      style:
+          TextButton.styleFrom(
+            backgroundColor: fill,
+            foregroundColor: text,
+            disabledForegroundColor: colors.textMuted,
+            disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
+            textStyle: Theme.of(context).textTheme.labelLarge,
+            // An icon is higher than the words, and does not make the button higher.
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: (small ? 5 : 7) - (icon == null ? 0 : 1)),
+            minimumSize: Size(0, small ? 28 : 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused) ? BorderSide(color: ring, width: 2) : rest,
+            ),
+          ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          if (busy)
+          if (widget.busy)
             SizedBox.square(
               dimension: 14,
               child: CircularProgressIndicator(
@@ -95,11 +138,12 @@ class AppButton extends StatelessWidget {
             ),
           if (icon case final icon?) LineIconView(icon, color: onPressed == null ? colors.textMuted : text),
           Flexible(
-            child: Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+            child: Text(widget.label, semanticsLabel: widget.semanticLabel, textAlign: TextAlign.center),
           ),
         ],
       ),
     );
+    return Focus(focusNode: _place, includeSemantics: false, child: button);
   }
 }
 
@@ -147,8 +191,8 @@ class StatusDot extends StatelessWidget {
 
 /// The grey box of one instance or job inside a card.
 class RowBox extends StatelessWidget {
-  /// Creates a row around [child]; [highlighted] tints it.
-  const RowBox({super.key, required this.child, this.highlighted = false});
+  /// Creates a row around [child]; [highlighted] tints it, and a click on it does [onTap].
+  const RowBox({super.key, required this.child, this.highlighted = false, this.onTap, this.pointerOnly = false});
 
   /// What is in the row.
   final Widget child;
@@ -156,17 +200,36 @@ class RowBox extends StatelessWidget {
   /// Whether it stands out from the rows around it.
   final bool highlighted;
 
+  /// Does what a click on the row does.
+  final VoidCallback? onTap;
+
+  /// Whether the keyboard and a screen reader pass over [onTap], because something in the row does the same.
+  final bool pointerOnly;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: highlighted ? context.colors.accent.withValues(alpha: 0.1) : context.colors.surfaceMuted,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: SizedBox(width: double.infinity, child: child),
+    );
+    final corners = BorderRadius.circular(8);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: highlighted ? context.colors.accent.withValues(alpha: 0.1) : context.colors.surfaceMuted,
+        borderRadius: corners,
+        child: onTap == null
+            ? content
+            : InkWell(
+                onTap: onTap,
+                canRequestFocus: !pointerOnly,
+                excludeFromSemantics: pointerOnly,
+                borderRadius: corners,
+                child: content,
+              ),
+      ),
+    );
+  }
 }
 
 /// A line of small text under or between the parts of a card, which can be selected. [color] marks a warning or an error.
@@ -184,7 +247,7 @@ class Note extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Selectable(
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+      child: Words(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
     ),
   );
 }

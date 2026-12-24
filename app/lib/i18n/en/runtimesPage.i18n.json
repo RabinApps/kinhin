@@ -163,8 +163,11 @@
     "architecture": "Architecture",
     "native": "arm64 (native)",
     "emulated": "amd64 (emulated)",
+    "nativeAmd64": "amd64 (native)",
+    "emulatedArm64": "arm64 (emulated)",
     "mostAtOnce": "Most at once",
     "emulationNotice": "linux/amd64 runs under emulation on Apple Silicon (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs (QEMU can be several times slower), and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/arm64 unless a job needs x86_64. Emulation is provided by your Docker provider; kinhin does not configure it.",
+    "emulationNoticeOther": "linux/{other} runs under emulation (QEMU) on this machine. Expect jobs that are several times slower, and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/{native} unless a job needs {other}.",
     "rebuildAfter": "Rebuild the Docker image after changing architecture."
   },
   "pools": {
@@ -268,6 +271,7 @@
     "openFailed": "Can't open config.yaml",
     "editor": "config.yaml editor",
     "help": "Saved only if it loads. The fleet restarts if needed.",
+    "changed": "Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.",
     "masked": "{mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one."
   },
   "install": {

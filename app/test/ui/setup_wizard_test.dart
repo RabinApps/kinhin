@@ -450,6 +450,7 @@ void main() {
     expect(buttonNamed('Copied'), findsOneWidget);
     await press(tester, buttonNamed('Read the docs: per-project toolchains'));
     expect(desktop.opened, ['${ToolchainsGuide.docs}']);
+    expect(find.textContaining('still run kinhin-toolchain install per job'), findsOneWidget);
     await press(tester, find.byTooltip('Tune it (optional)'));
     expect(find.byType(ToolchainsGuide), findsNothing);
   });
@@ -553,8 +554,11 @@ void main() {
         ..host.setupProblem = SetupProblem.configMissing;
       await _open(tester, client);
       expect(find.textContaining('has a problem'), findsNothing);
+      bool canOpen() => tester.widget<AppButton>(buttonNamed('Open config.yaml')).onPressed != null;
+      expect(canOpen(), isFalse);
       await _skip(tester, 1);
       expect(_isOn(tester, 'Docker'), isTrue);
+      expect(canOpen(), isTrue);
       expect((client.config.isMissing, (await client.config.read()).config!.autostart?.value), (false, false));
     });
 

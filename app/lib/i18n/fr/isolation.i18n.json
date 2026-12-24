@@ -1,13 +1,22 @@
 {
+  "subtitle": "Comment les jobs et les tâches sont tenus à l’écart de votre Mac et les uns des autres.",
+  "subtitleMachine": "Comment les jobs et les tâches sont tenus à l’écart de cette machine et les uns des autres.",
   "openConfig": "Ouvrir config.yaml",
+  "saveFailed": "Impossible d’enregistrer le réglage",
+  "unchecked": "Le daemon ne peut pas dire si les tâches en bac à sable peuvent s’exécuter ici, donc rien dans cette liste n’est considéré comme prêt.",
   "banner": {
     "ownUserAllowed": "Testé en conditions réelles contre des jobs hostiles. Une tâche en bac à sable exécutée sous votre propre utilisateur peut lire les variables de vos autres programmes, et le profil xcode atteint aussi launchd et votre dossier temporaire.",
-    "ownUserOff": "Testé en conditions réelles contre des jobs hostiles. Les tâches en bac à sable sous votre propre utilisateur sont désactivées : une tâche en bac à sable s’exécute donc sous un utilisateur distinct et ne lit que ce que tout utilisateur de ce Mac peut lire."
+    "ownUserOff": "Testé en conditions réelles contre des jobs hostiles. Les tâches en bac à sable sous votre propre utilisateur sont désactivées : une tâche en bac à sable s’exécute donc sous un utilisateur distinct et ne lit que ce que tout utilisateur de ce Mac peut lire.",
+    "linux": "Sous Linux, le bac à sable a résisté à des tâches hostiles dans un conteneur cloud. Aucune machine Linux physique n’a encore été essayée. Une tâche en bac à sable s’exécute sous votre propre utilisateur et partage le noyau de la machine : ne lui confiez donc que du code de confiance."
   },
   "reach": {
     "title": "Ce qu’une tâche en bac à sable peut encore atteindre",
+    "details": "Détails",
     "ownUser": "Sous votre propre utilisateur (`isolation: shared`)",
     "ownUserText": "Les variables et les arguments de vos autres programmes, ainsi que les fichiers hors de votre dossier personnel, comme /Applications, /opt et /usr/local.",
+    "ownUserTextLinux": "Le reste du système, comme /etc et /opt, là où votre utilisateur peut le lire. Les dossiers personnels, /tmp, /run et les autres disques sont masqués, sauf le dossier propre à la tâche, ses outils et ce que désigne `allow_read:`.",
+    "kernel": "Noyau",
+    "kernelText": "Elle partage le noyau de la machine, comme une tâche Docker : un exploit du noyau permet donc d’en sortir.",
     "xcode": "Avec le profil xcode, sous votre propre utilisateur",
     "xcodeText": "Aussi votre dossier temporaire et launchd : elle peut lire les variables définies dans launchd et démarrer, désactiver ou supprimer des jobs chargés. kinhin rétablit ce qu’il peut.",
     "sandboxUser": "Sous un utilisateur de bac à sable (`isolation: strict`)",
@@ -16,29 +25,45 @@
     "networkText": "Uniquement les hôtes de `network:`. On peut demander à un hôte autorisé d’autres sites qu’il sert, sauf si la tâche définit `inspect_tls: true`.",
     "closed": "Fermé",
     "closedText": "La mémoire partagée est refusée, et un hook git posé par une tâche reste dans son exécution.",
+    "closedTextLinux": "Elle ne voit que ses propres processus, mémoire partagée et réseau, et ne peut pas ouvrir de sockets Unix, y compris celui de Docker.",
     "guide": "Lire le guide sur l’isolation"
   },
   "levels": {
+    "title": "Niveau d’isolation",
+    "subtitle": "Ce qu’un job ou une tâche peut voir et toucher. Se règle dans config.yaml.",
     "vm": {
       "name": "Machine virtuelle",
       "badge": "Par défaut",
       "summary": "Une VM Tart ou un conteneur Apple neuf. Le réglage par défaut, `isolation: strict`.",
       "ownKernel": "Noyau, disque et processus propres",
       "oneRunner": "Un runner par VM par défaut",
+      "softnet": "Les VM Tart démarrent derrière Softnet",
       "lan": "Les conteneurs Apple peuvent atteindre votre réseau local",
       "twoVms": "Seules deux VM macOS s’exécutent à la fois"
     },
     "sandboxed": {
       "name": "Bac à sable",
       "badge": "Tâches",
-      "home": "Ne peut pas lire votre dossier personnel ni les autres volumes"
+      "summary": "Une tâche s’exécute sur ce Mac dans un bac à sable, avec ses propres dossiers personnel et temporaire.",
+      "summaryMachine": "Une tâche s’exécute sur cette machine dans un bac à sable, avec ses propres dossiers personnel et temporaire.",
+      "writes": "L’écriture est limitée aux dossiers indiqués",
+      "home": "Ne peut pas lire votre dossier personnel ni les autres volumes",
+      "network": "Pas de réseau, sauf si des hôtes sont indiqués",
+      "kernel": "Partage le noyau du Mac : ce n’est pas une frontière de VM",
+      "kernelMachine": "Partage le noyau de la machine : ce n’est pas une frontière de VM",
+      "simulator": "Pas de simulateur iOS ni de signature avec le trousseau de session"
     },
     "none": {
       "name": "Aucune",
-      "badge": "Non isolé"
+      "badge": "Non isolé",
+      "summary": "S’exécute avec votre compte et un accès complet.",
+      "xcode": "Xcode, les simulateurs et le trousseau fonctionnent comme pour vous",
+      "files": "Tout ce qui y est exécuté peut lire vos fichiers"
     }
   },
   "jobs": {
+    "title": "Jobs CI",
+    "fleet": "`isolation:` pour toute la flotte",
     "unset": "non défini (strict)",
     "project": "Projet {pattern}",
     "route": "Route {pattern}",
@@ -46,6 +71,12 @@
     "runnerSandboxIdle": "Sans effet : ici tous les runners sont strict.",
     "on": "Oui",
     "off": "Désactivé",
+    "gvisor": "gVisor (runsc) pour les conteneurs strict",
+    "gvisorDetail": "Exécute chaque job de conteneur strict sous gVisor, un noyau en espace utilisateur. Plus lent, avec une surface d’attaque du noyau plus réduite.",
+    "gvisorMissing": "Indisponible : aucun runtime runsc n’a été trouvé sur ce Mac. Installez gVisor pour l’activer.",
+    "gvisorMissingMachine": "Indisponible : aucun runtime runsc n’a été trouvé sur cette machine. Installez gVisor pour l’activer.",
+    "gvisorOff": "runsc a été trouvé. `docker.runtime_sandbox: gvisor` dans config.yaml l’active.",
+    "gvisorNotChecked": "Non vérifié : le daemon n’indique pas s’il existe un runtime runsc. `docker.runtime_sandbox: gvisor` dans config.yaml l’active.",
     "unsetMeans": "Non défini signifie strict : chaque runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela.",
     "olderServers": "Les runners Gitea ou Forgejo sur des serveurs plus anciens peuvent prendre un second job avant leur suppression."
   },
@@ -55,29 +86,52 @@
     "level": "Niveau d’isolation de {name}",
     "followsFleet": "Flotte ({mode})",
     "refused": "Strict ne démarre aucun runner pour ce compte : ses jobs attendent.",
+    "unreachable": "{host} se trouve sur cette machine ou sur un réseau privé, qu’un runner strict ne peut pas atteindre ; il ne pourrait donc jamais s’enregistrer.",
     "trust": "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
   },
   "runners": {
+    "title": "Runners par VM strict",
+    "subtitle": "runners_per_vm dans config.yaml. Désactivé par défaut.",
+    "label": "Runners par VM",
+    "help": "De 1 à 8. À 1, chaque job a une VM pour lui seul. Au-dessus de 1, les runners partagent une VM Tart en tant qu’utilisateurs invités distincts. Il n’y a pas de frontière de VM entre ces jobs.",
+    "held": "Limité à 1",
+    "shared": "Les runners partagent chaque VM. Ces jobs partagent le réseau, le disque, la mémoire et le noyau de l’invité.",
     "strictShared": "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.",
     "heldByAccounts": "Limité à 1 : {names} ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job.",
     "heldWithoutMacVm": "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job."
   },
   "profile": {
+    "title": "Profil du bac à sable",
     "subtitle": "Une tâche en choisit un avec `profile:`, puis ajoute des hôtes avec `network:` et des chemins avec `allow_read:`.",
+    "canWrite": "Peut écrire",
+    "cannotRead": "Ne peut pas lire",
+    "otherRuns": "Dossiers des autres tâches",
     "stillReadable": "Le dossier de l’exécution, ses outils et ce que désigne `allow_read:` restent lisibles.",
-    "sharedTemp": "Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance."
+    "sharedTemp": "Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance.",
+    "hosts": "Hôtes réseau autorisés",
+    "noNetwork": "Pas de réseau.",
+    "noSimulator": "Le simulateur iOS et la signature de code avec le trousseau de session ne sont pas disponibles."
   },
   "cache": {
+    "title": "Cache des toolchains partagé",
     "text": "Uniquement pour les projets qui activent `share_cache`. Les instances strict ne le montent pas ; les instances shared reçoivent une copie privée issue d’une base en lecture seule."
   },
   "engine": {
-    "copyCommand": "Copier la commande"
+    "title": "Moteur du bac à sable",
+    "subtitle": "kinhin utilise sandbox-runtime (srt), un projet open source d’Anthropic en bêta, pour construire le bac à sable.",
+    "missing": "Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas installé.",
+    "notReady": "Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas prêt.",
+    "copyCommand": "Copier la commande",
+    "minimum": "Nécessite {version} ou ultérieur",
+    "seatbelt": "Les bacs à sable utilisent Seatbelt d’Apple, qu’Apple a déclaré obsolète mais fournit toujours."
   },
   "ownUser": {
     "title": "Bac à sable sous votre propre utilisateur",
     "allow": "Autoriser les tâches en bac à sable sous votre utilisateur",
     "keys": "`isolation: shared` avec `runtime: sandboxed`",
-    "text": "Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable."
+    "text": "Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable.",
+    "fixed": "Ce daemon ne peut pas encore modifier ce réglage.",
+    "failed": "Le réglage n’a pas été modifié"
   },
   "users": {
     "title": "Utilisateurs du bac à sable",
@@ -89,8 +143,18 @@
     "uid": "uid {uid}",
     "busy": "Occupé",
     "idle": "Libre",
+    "perTask": "Utilisateurs éphémères par tâche",
+    "perTaskYes": "Doctor : chaque tâche reçoit un nouvel utilisateur macOS, supprimé quand elle se termine.",
+    "perTaskNo": "Doctor : ce Mac ne peut pas créer d’utilisateurs par tâche.",
+    "perTaskUnknown": "Doctor n’a pas encore vérifié ce point. Lancez kinhin doctor pour le voir.",
+    "available": "Disponible",
+    "notAvailable": "Non disponible",
+    "notChecked": "Non vérifié",
+    "removeHint": "L’app ne les installe pas. Réglages → Bac à sable permet de les retirer.",
+    "installHint": "L’app ne les installe pas. Exécutez ces commandes vous-même.",
     "ready": "Les utilisateurs du bac à sable sont installés.",
     "checking": "Vérification des utilisateurs du bac à sable…",
+    "unknown": "Non vérifié : le daemon n’indique pas si les utilisateurs du bac à sable sont installés. Les tâches strictes en bac à sable sont refusées tant qu’ils ne le sont pas.",
     "missingBanner": "Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.",
     "brokenBanner": "Les utilisateurs du bac à sable ne sont pas prêts. Les tâches strictes en bac à sable risquent d’être refusées.",
     "installCommand": "Installez les utilisateurs du bac à sable et leurs outils dans Terminal (une commande) :",
@@ -98,7 +162,21 @@
   },
   "host": {
     "title": "Hôte (ce Mac)",
+    "titleMachine": "Hôte (cette machine)",
+    "subtitle": "Tâches et routes qui s’exécutent directement sur votre Mac.",
+    "subtitleMachine": "Tâches et routes qui s’exécutent directement sur cette machine.",
     "unisolated": "Non isolé",
-    "blocksSimulator": "le simulateur iOS"
+    "refused": "kinhin ne peut pas encore mettre un runner CI en bac à sable, donc aucun runner hôte ne démarre ({route} demande l’isolation).",
+    "refusedRoute": "la route hôte {pattern}",
+    "warning": "Les routes hôte s’exécutent sans isolation. Une prochaine version les mettra en bac à sable, ce qui bloquerait :",
+    "blocksHooks": "l’installation de hooks git et l’écriture de .gitconfig ou des fichiers de démarrage du shell dans le répertoire de travail du job",
+    "blocksKeys": "la lecture de ~/.ssh et du trousseau de session, donc aucune signature de code avec une identité qui y est stockée",
+    "blocksKeysMachine": "la lecture de ~/.ssh et des autres identifiants de l’utilisateur",
+    "blocksDocker": "l’utilisation de Docker",
+    "blocksSimulator": "le simulateur iOS",
+    "blocksWrites": "l’écriture en dehors du répertoire du job",
+    "blocksNetwork": "l’accès réseau aux hôtes qui ne figurent pas sur une liste d’autorisation",
+    "nothing": "Rien n’est configuré pour s’exécuter sans isolation sur ce Mac.",
+    "nothingMachine": "Rien n’est configuré pour s’exécuter sans isolation sur cette machine."
   }
 }

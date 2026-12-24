@@ -280,7 +280,7 @@ final class DockerSettings {
     : enabled = _on(section.enabled) ?? true,
       image = _text(section.image) ?? defaultLinuxImage,
       baseImage = _text(section.baseImage),
-      emulated = section.platform?.contains('amd64') ?? false,
+      architecture = section.platform?.split('/').elementAtOrNull(1),
       shape = Shape(section.cpus ?? 2, section.memoryGb ?? 4),
       maxSlots = section.maxSlots ?? 8,
       minIdle = section.minIdle ?? 0;
@@ -297,8 +297,8 @@ final class DockerSettings {
   /// What [image] is built on; null for the usual one.
   final String? baseImage;
 
-  /// Whether its containers are amd64 ones.
-  final bool emulated;
+  /// The architecture that was chosen for its containers, such as `amd64`; null for that of the machine.
+  final String? architecture;
 
   /// The size of each container.
   final Shape shape;

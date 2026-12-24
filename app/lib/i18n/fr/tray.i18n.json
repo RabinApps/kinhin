@@ -15,8 +15,18 @@
     },
     "updatingQueue": "kinhin, mise à jour de la file"
   },
+  "needsSetup": "Configuration requise — ouvrez l’onglet Configuration",
+  "status": {
+    "counters": "{state} — file {queue} · souhaité {desired} · cap {cap}",
+    "autoResume": "reprise automatique : libère la flotte lorsque la file est vide",
+    "queueAge": "âge de la file : {n} s",
+    "queueAgeStale": "âge de la file : {n} s (périmé — une interrogation de la forge a échoué ou le moteur est arrêté)",
+    "slowed": "vérification toutes les {seconds} s ({reason})",
+    "apiBudget": "le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à {time}"
+  },
   "instances": "VM",
   "noInstances": "  (aucune VM)",
+  "deleteHint": "(cliquez sur une VM pour la supprimer — avec confirmation)",
   "taskRunning": "  En cours : {name} · {place}",
   "taskNext": "  Suivant : {name} · {when}",
   "taskFailed": "  Dernier échec : {name} · {time}",

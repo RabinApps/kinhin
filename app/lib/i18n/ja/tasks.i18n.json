@@ -1,10 +1,12 @@
 {
   "subtitle": "Cron ジョブと 1 回限りのタスクを、それぞれ個別に実行します。",
   "newTask": "新しいタスク…",
+  "runCommand": "コマンドを実行…",
   "stopped": "kinhin デーモンが実行されていないため、スケジュールされたタスクは開始されません。デーモンが戻ると、逃した実行は各タスクの実行を逃した場合の設定に従います。",
   "openDaemonSettings": "デーモン設定を開く",
   "readOnly": "デーモンが戻るまでタスクは読み取り専用です。",
   "openConfig": "config.yaml を開く",
+  "needsNewer": "タスクはこのデーモンで実行できますが、アプリでの追加、変更、チェックにはより新しいデーモンが必要です。それまでは config.yaml にタスクを記述してください。",
   "empty": {
     "title": "タスクはまだありません",
     "text": "スクリプトやコマンドをスケジュールします。実行ごとに新しい VM か専用フォルダを持つサンドボックスが用意され、保持する成果物を除いて終了後に削除されます。"
@@ -13,8 +15,77 @@
   "missedRun": "kinhin が実行されていない間に、{name} がスケジュールされた実行を逃しました。",
   "seeRun": "実行を表示",
   "gallery": {
+    "button": "ギャラリー…",
+    "back": "‹ タスク",
+    "title": "タスクギャラリー",
+    "subtitle": "すぐに使えるタスクです。カスタマイズしてから追加してください。同じタスクも、新しい名前でもう一度追加できます。",
+    "customize": "カスタマイズ…",
+    "from": "ギャラリーから · {name}",
+    "dependencyAudit": {
+      "name": "夜間の依存関係監査",
+      "purpose": "リポジトリをクローンして npm audit を実行し、audit.json をアーティファクトとして保存します。指定したレベル以上の脆弱性情報が見つかると実行は失敗し、アラートが発生します。"
+    },
+    "staleBranches": {
+      "name": "古いブランチ",
+      "purpose": "指定した日数のあいだコミットのないブランチを stale-branches.txt に一覧にします。報告のみで、何も削除しません。"
+    },
+    "outdatedDependencies": {
+      "name": "古い依存関係",
+      "purpose": "リポジトリの npm 依存関係をインストールし、古いものを outdated.json として保存します。古いパッケージがあっても失敗せず、チェック自体が動作しない場合にのみ失敗します。"
+    },
+    "endpointUptime": {
+      "name": "エンドポイントの稼働確認",
+      "purpose": "15 分ごとに URL にリクエストを送り、ステータスが期待と異なる場合やタイムアウトした場合は失敗し、アラートが発生します。"
+    },
+    "certificateExpiry": {
+      "name": "証明書の有効期限",
+      "purpose": "ホストの TLS 証明書の期限が切れる前に警告します。"
+    },
+    "apiReport": {
+      "name": "API レポート",
+      "purpose": "キーチェーンに保存したトークンを使って、API からレポートを取得します。",
+      "purposeOther": "デーモンが保管するトークンを使って、API からレポートを取得します。"
+    },
+    "repositoryMirror": {
+      "name": "リポジトリのミラー",
+      "purpose": "リポジトリの git バンドルを毎週作成し、アーティファクトとしてコピーします。"
+    },
+    "aiReview": {
+      "name": "AI レビュー",
+      "purpose": "リポジトリから ai-review プログラムをビルドし、別のリポジトリの最新コミットについてローカルの Ollama モデルに判定を求め (decision.json)、文章によるレビュー (review.md) を書き出します。手動で実行してください。"
+    },
     "fields": {
-      "host": "ホスト"
+      "repository": "リポジトリ (HTTPS)",
+      "level": "失敗とするレベル",
+      "staleDays": "古いとみなす日数",
+      "url": "URL (HTTPS)",
+      "status": "期待するステータス",
+      "host": "ホスト",
+      "warnDays": "警告を始める残り日数",
+      "reportUrl": "レポートの URL (HTTPS)",
+      "tokenItem": "トークンのキーチェーン項目",
+      "tokenItemOther": "トークンのシークレット名",
+      "program": "プログラムのリポジトリ (HTTPS)",
+      "programRef": "プログラムのブランチまたはタグ",
+      "ollama": "Ollama のアドレス (ループバック)",
+      "decisionModel": "判定用モデル",
+      "reviewModel": "レビュー用モデル"
+    },
+    "levels": {
+      "moderate": "中",
+      "high": "高",
+      "critical": "重大"
+    },
+    "problems": {
+      "repository": "https:// で始まるリポジトリの URL を入力してください (例: https://github.com/acme/web.git)。",
+      "url": "空白やシェル構文を含まない https:// の URL を入力してください。",
+      "days": "日数を 1〜{max} の整数で入力してください。",
+      "status": "HTTP ステータスコードを入力してください (例: 200)。",
+      "host": "ホスト名を入力してください (例: example.com)。",
+      "item": "英字、数字、. _ + : - だけを使用してください。",
+      "ref": "空白を含まず、ハイフンで始まらない名前を入力してください。",
+      "ollama": "127.0.0.1 または localhost とポートを入力してください (例: 127.0.0.1:11434)。",
+      "model": "英字、数字、. _ + : - だけを使用してください。"
     }
   },
   "tiles": {
@@ -37,16 +108,27 @@
     "task": "タスク",
     "isolation": "分離",
     "nextRun": "次回実行",
+    "lastRun": "前回の実行",
     "on": "オン",
+    "disabled": "無効",
+    "line": "{place} · 次回 {next} · 前回 {last}",
     "schedule": "{name} をスケジュール",
     "unisolated": "{name} は分離されていません: サンドボックスなしであなたのユーザーとして実行されます。",
-    "cannotRunMac": "{name} は実行できません。Mac では isolation strict で Docker を使えません。config.yaml で runtime を tart、container、sandboxed のいずれかにするか、isolation を shared にしてください。"
+    "cannotRunMac": "{name} は実行できません。Mac では isolation strict で Docker を使えません。config.yaml で runtime を tart、container、sandboxed のいずれかにするか、isolation を shared にしてください。",
+    "cannotRun": "{name} は、現在の分離とランタイムではこのマシンで実行できません。config.yaml で変更してください。"
   },
+  "select": "タスクを選択",
   "back": "‹ すべてのタスク",
   "runNow": "今すぐ実行",
   "runNamed": "{name} を今すぐ実行",
   "edit": "編集…",
+  "cancelRun": "実行をキャンセル",
   "nextRunAt": "{schedule} · 次回実行 {time}",
+  "running": {
+    "since": "実行中 · {time} に開始",
+    "retries": "再試行 {all} 回中 {used} 回使用",
+    "note": "出力には最新の 500 行が表示されます。完全なログは実行の終了時に保存されます。"
+  },
   "places": {
     "vm": "VM",
     "docker": "Docker",
@@ -79,12 +161,48 @@
     "overlapped": "スキップ: 前の実行がまだ続いています (concurrency: forbid)",
     "queueFull": "スキップ: 待機中の実行キューがいっぱいです",
     "missed": {
-      "other": "kinhin が実行されていない間に {n} 以降の予約実行が {time} 回逃されました"
+      "other": "kinhin が実行されていない間に {time} 以降の予約実行が {n} 回逃されました"
     }
   },
   "schedule": {
     "byHand": "手動で実行",
-    "every": "{time} ごと"
+    "every": "{time} ごと",
+    "inZone": "{schedule} · {zone}",
+    "hourly": "1 時間ごと",
+    "daily": "毎日 {time}",
+    "weekdays": "平日 {time}",
+    "monthly": "毎月 1 日 {time}",
+    "days": {
+      "sunday": "毎週日曜日 {time}",
+      "monday": "毎週月曜日 {time}",
+      "tuesday": "毎週火曜日 {time}",
+      "wednesday": "毎週水曜日 {time}",
+      "thursday": "毎週木曜日 {time}",
+      "friday": "毎週金曜日 {time}",
+      "saturday": "毎週土曜日 {time}"
+    }
+  },
+  "time": {
+    "now": "今",
+    "inMinutes": "{n} 分後",
+    "inHours": "{n} 時間後",
+    "inDays": {
+      "other": "{n} 日後"
+    },
+    "today": "今日 {time}",
+    "yesterday": "昨日 {time}",
+    "dayAt": "{day} {time}",
+    "seconds": "{s} 秒",
+    "minutes": "{m} 分",
+    "minutesSeconds": "{m} 分 {s} 秒",
+    "hours": "{h} 時間",
+    "hoursMinutes": "{h} 時間 {m} 分"
+  },
+  "bytes": {
+    "b": "{n} B",
+    "kb": "{n} KB",
+    "mb": "{n} MB",
+    "gb": "{n} GB"
   },
   "overlap": {
     "skip": "新しい実行をスキップ",
@@ -102,7 +220,10 @@
     "running": "ランナーでチェック中…",
     "checked": "{time} に確認済み",
     "never": "まだチェックしていません。チェックはタスクの VM、コンテナ、またはサンドボックスを 1 回起動し、コマンドを書かれたとおりに実行します。",
+    "needsNewer": "タスクのチェックにはより新しいデーモンが必要です。",
+    "failed": "チェックできませんでした: {reason}",
     "found": "見つかりました",
+    "foundVersion": "見つかりました · {version}",
     "missing": "未保存",
     "unknown": "不明",
     "summary": {
@@ -121,16 +242,26 @@
       "cancelled": "実行はキャンセルされました",
       "skipped": "実行はスキップされました",
       "running": "実行はまだ進行中です",
-      "missed": "実行は逃されました"
+      "missed": "実行は逃されました",
+      "both": "{tools} · {run}"
     }
   },
   "history": {
     "title": "実行履歴",
     "subtitle": "直近 50 回の実行と、そのログおよびアーティファクト。",
-    "none": "実行はまだありません。"
+    "none": "実行はまだありません。",
+    "started": "開始",
+    "trigger": "トリガー",
+    "duration": "所要時間",
+    "exit": "終了",
+    "result": "結果",
+    "line": "{trigger} · {duration} · {exit}",
+    "exitCode": "終了コード {code}",
+    "timeout": "タイムアウト"
   },
   "log": {
     "title": "ログ",
+    "live": "ライブ",
     "finished": "完了",
     "none": "出力はありません。",
     "newest": "出力には最新の 500 行が表示されます。"
@@ -141,6 +272,7 @@
   },
   "settings": {
     "title": "設定",
+    "subtitle": "変更は次回の実行から適用されます。",
     "schedule": "スケジュール",
     "command": "コマンド",
     "isolation": "分離",
@@ -151,33 +283,52 @@
     "noNetwork": "ネットワークなし",
     "artifacts": "アーティファクトを保持",
     "environment": "環境変数",
+    "secret": "シークレット {name}",
+    "alsoEnv": "環境変数にも設定",
     "stored": "保存済み",
-    "missing": "未保存"
+    "missing": "未保存",
+    "secretState": "{env} · {state}",
+    "masked": "認証情報のように見えるものがあるため、デーモンが非表示にしています。"
   },
   "isolationDetail": {
     "vm": "実行ごとに新しい Tart VM を作り、終了後に削除します",
     "container": "実行ごとに新しい Apple コンテナを作り、終了後に削除します",
     "docker": "実行ごとに新しい Docker コンテナを作り、終了後に削除します · カーネルは共有されます",
     "sandboxUser": "プロファイル: {profile} · 専用のサンドボックスユーザとして実行",
-    "sandboxYou": "プロファイル: {profile} · あなたとして実行されるため、他のプロセスを読み取れます"
+    "sandboxYou": "プロファイル: {profile} · あなたとして実行されるため、あなたの他のプロセスを読み取れます"
+  },
+  "failures": {
+    "run": "{name} を実行できませんでした",
+    "cancel": "実行をキャンセルできませんでした",
+    "enabled": "{name} を変更できませんでした",
+    "command": "コマンドを実行できませんでした"
   },
   "form": {
     "newTitle": "新しいタスク",
+    "editTitle": "{name} を編集",
     "add": "タスクを追加",
     "source": {
       "title": "ソースから",
       "choose": "ファイルまたはフォルダを選択…",
+      "file": "ファイルを選択…",
+      "folder": "フォルダを選択…",
+      "needsNewer": "ファイルやフォルダの読み取りにはより新しいデーモンが必要です。タスクの内容をご自身で入力してください。",
       "help": "kinhin はフォルダーのマニフェスト、またはスクリプトの shebang とコマンドを読み取り、タスクを埋めます。ランナーの VM はこの Mac のフォルダーを見えないため、スクリプトはタスクにコピーされます。",
+      "helpOther": "kinhin はフォルダのマニフェスト、またはスクリプトの shebang とコマンドを読み取り、タスクに入力します。ランナーからはこのマシンのフォルダが見えないため、スクリプトはタスクにコピーされます。",
       "reading": "ソースを読み取り中…",
       "language": "言語",
       "detected": "検出済み",
       "called": "スクリプトが {command} を呼び出します",
+      "origin": "{spec} · {source}",
       "noTools": "ツールは検出されませんでした。下のコマンドは出発点です。"
     },
     "task": "タスク",
+    "masked": "認証情報のように見えるものは、ここでは [REDACTED] として隠されています。そのままにした項目の値は維持されます。",
+    "cannotRunHere": "保存はできますが、このマシンでは実行できません: {reason}",
     "name": "名前",
     "command": "コマンドまたはスクリプト",
     "schedule": "スケジュール",
+    "everyInterval": "間隔を指定…",
     "cronExpression": "Cron 式",
     "byHand": "手動",
     "timeZone": "タイムゾーン",
@@ -188,11 +339,13 @@
     "overlapQueue": "キュー",
     "overlapAllow": "重複を許可",
     "missedMac": "その時点で Mac がスリープしていた場合",
+    "missed": "その時点でこのマシンがスリープしていた場合",
     "timeout": "タイムアウト (分)",
     "retries": "再試行",
     "isolation": "分離",
     "modeNone": "なし",
     "noneWarning": "「なし」はあなたのユーザーとしてフルアクセスで実行されます。キーチェーンやファイルが必要な場合を除き、VM かサンドボックスを選んでください。",
+    "noneWarningOther": "「なし」はあなたのユーザーとしてフルアクセスで実行されます。タスクにご自身のファイルが必要な場合を除き、別の分離を選んでください。",
     "consent": "このタスクが分離されていないことを理解しています",
     "runtime": "ランタイム",
     "tart": "Tart VM",
@@ -209,23 +362,39 @@
     "inspectHelp": "サンドボックスはこれらのホストへの HTTPS を復号し、別のサイト宛てのリクエストを拒否します。証明書をピン留めするプログラムは動作しなくなります。",
     "inspectNeedsHost": "HTTPS の検査にはネットワークホストが必要です。",
     "sandboxUserHelp": "あなたではなく専用のサンドボックスユーザとして実行されるため、あなたのプロセスを読み取れません。iOS シミュレータとログインキーチェーンでの署名は使えず、config.yaml にホストを指定しない限りネットワークもありません。自分のユーザで実行するには、config.yaml で `isolation: shared` を指定してください。",
+    "sandboxYouHelp": "サンドボックス内であなたとして実行されるため、あなたの他のプロセスを読み取れます。ここでホストを指定しない限り、ネットワークはありません。",
     "environment": "環境変数",
     "environmentHelp": "通常の変数です。値は config.yaml にテキストとして保存されます。",
     "value": "値",
     "addVariable": "変数を追加",
     "removeVariable": "変数を削除",
     "secrets": "シークレット",
+    "secretsHelp": "値はファイルではなくキーチェーンに保存されます。",
+    "secretsHelpOther": "デーモンは値を config.yaml ではなく、専用のシークレットファイルに保管します。",
     "item": "キーチェーン項目",
+    "itemOther": "シークレット名",
+    "pasteValue": "値を貼り付け",
     "addSecret": "シークレットを追加",
     "removeSecret": "シークレットを削除",
+    "secretEnv": "環境変数としても設定する",
     "secretEnvDocker": "Docker タスクはシークレットをファイルとしてのみ受け取ります。Env を使うには、VM かサンドボックスを選んでください。",
+    "secretEnvNone": "Env には、分離として VM かサンドボックス (isolation strict) が必要です。「なし」では、あなたのユーザーの別のジョブが環境変数を読み取れます。",
+    "secretEnvOther": "シークレットを環境変数としても設定できるのは isolation strict だけです。それ以外では、あなたのユーザーの別のジョブに読み取られる可能性があります。",
     "checkSubtitle": "タスクをランナーで 1 回実行し、必要なツールごとにプローブします。",
     "checkNever": "まだチェックしていません。チェックは実際の実行なので、副作用がある場合があります。",
     "problems": {
-      "envWithoutName": "各環境変数に名前が必要です。"
+      "noName": "名前を入力してください。",
+      "noCommand": "コマンドまたはスクリプトを入力してください。",
+      "noInterval": "数値と単位を入力してください (例: 30m、6h)。",
+      "envWithoutName": "各環境変数に名前が必要です。",
+      "secretWithoutName": "各シークレットに名前が必要です。",
+      "noConsent": "このタスクが分離されていないことを確認してください。",
+      "changed": "フォームを開いている間に、config.yaml でこのタスクが変更されました。もう一度保存するとここの内容で置き換わり、キャンセルすると変更後のタスクが残ります。"
     }
   },
   "command": {
+    "title": "コマンドを実行",
+    "subtitle": "新しいサンドボックス内で 1 回だけ実行します。スケジュールは登録されません。",
     "command": "コマンド",
     "isolation": "分離",
     "timeout": "タイムアウト",

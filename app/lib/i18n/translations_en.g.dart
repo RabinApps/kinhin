@@ -3934,12 +3934,22 @@ class Translations$runtimesPage$docker$en {
   /// en: 'amd64 (emulated)'
   String get emulated => 'amd64 (emulated)';
 
+  /// en: 'amd64 (native)'
+  String get nativeAmd64 => 'amd64 (native)';
+
+  /// en: 'arm64 (emulated)'
+  String get emulatedArm64 => 'arm64 (emulated)';
+
   /// en: 'Most at once'
   String get mostAtOnce => 'Most at once';
 
   /// en: 'linux/amd64 runs under emulation on Apple Silicon (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs (QEMU can be several times slower), and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/arm64 unless a job needs x86_64. Emulation is provided by your Docker provider; kinhin does not configure it.'
   String get emulationNotice =>
       'linux/amd64 runs under emulation on Apple Silicon (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs (QEMU can be several times slower), and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/arm64 unless a job needs x86_64. Emulation is provided by your Docker provider; kinhin does not configure it.';
+
+  /// en: 'linux/{other} runs under emulation (QEMU) on this machine. Expect jobs that are several times slower, and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/{native} unless a job needs {other}.'
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} runs under emulation (QEMU) on this machine. Expect jobs that are several times slower, and some software fails under emulation: JITs, certain Go/Java/.NET builds, and anything using unsupported CPU instructions. Prefer linux/${native} unless a job needs ${other}.';
 
   /// en: 'Rebuild the Docker image after changing architecture.'
   String get rebuildAfter => 'Rebuild the Docker image after changing architecture.';
@@ -4232,6 +4242,10 @@ class Translations$runtimesPage$editConfig$en {
 
   /// en: 'Saved only if it loads. The fleet restarts if needed.'
   String get help => 'Saved only if it loads. The fleet restarts if needed.';
+
+  /// en: 'Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.'
+  String get changed =>
+      'Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.';
 
   /// en: '{mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one.'
   String masked({required Object mask}) =>

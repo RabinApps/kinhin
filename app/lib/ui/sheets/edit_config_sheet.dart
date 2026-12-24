@@ -58,8 +58,8 @@ class _EditConfigSheetState extends State<_EditConfigSheet> {
     } on RpcFailure catch (failure) {
       if (!mounted) return;
       setState(() {
-        _problem = t.failureReason(failure);
         // Someone else saved. The text stays; saving it again is the user's decision to overwrite.
+        _problem = failure is ConfigChanged ? t.runtimesPage.editConfig.changed : t.failureReason(failure);
         if (failure is ConfigChanged) _revision = config.value!.revision;
       });
     }

@@ -21,8 +21,18 @@
     },
     "updatingQueue": "kinhin، يحدّث الطابور"
   },
+  "needsSetup": "يحتاج إلى إعداد — افتح تبويب الإعداد",
+  "status": {
+    "counters": "{state} — الطابور {queue} · المطلوب {desired} · الحد {cap}",
+    "autoResume": "الاستئناف التلقائي: يُستأنف عندما يفرغ الطابور",
+    "queueAge": "عمر الطابور: {n} ث",
+    "queueAgeStale": "عمر الطابور: {n} ث (قديم — فشل فحص للمنصّة أو أن المحرّك متوقف)",
+    "slowed": "يفحص كل {seconds} ث ({reason})",
+    "apiBudget": "حصة API لدى المنصّة على وشك النفاد؛ أُبطئ الفحص إلى أن تتجدد عند {time}"
+  },
   "instances": "VMs",
   "noInstances": "  (لا توجد VMs)",
+  "deleteHint": "(انقر على VM لحذفه — مع طلب التأكيد أولًا)",
   "taskRunning": "  قيد التشغيل: {name} · {place}",
   "taskNext": "  التالي: {name} · {when}",
   "taskFailed": "  آخر فشل: {name} · {time}",

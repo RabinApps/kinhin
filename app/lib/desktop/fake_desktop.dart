@@ -11,6 +11,9 @@ final class FakeDesktop implements Desktop {
   /// The next choice; null for a user who changes their mind.
   String? choice;
 
+  @override
+  String architecture = 'arm64';
+
   Future<bool> _open(String target) async {
     opened.add(target);
     return canOpen;

@@ -1,0 +1,51 @@
+#!/bin/bash
+# Tries the disk image that scripts/app-package.sh made: its signature, its CLI, the refusal to install a daemon from an
+# image, and that the app starts beside whatever kinhin this Mac has. It installs nothing.
+#
+#   scripts/app-package/macos-test.sh <disk image> <version>
+set -euo pipefail
+
+usage="usage: $0 <disk image> <version>"
+DMG="${1:?$usage}"
+VERSION="${2:?$usage}"
+T="$(mktemp -d)"
+MOUNT="$T/mount"
+PID=""
+cleanup() {
+    [[ -z "$PID" ]] || kill -9 "$PID" 2>/dev/null || true
+    [[ ! -d "$MOUNT" ]] || hdiutil detach "$MOUNT" -quiet -force || true
+    rm -rf "$T"
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+ok() { echo "  ok: $*"; }
+
+mkdir "$MOUNT"
+hdiutil attach "$DMG" -mountpoint "$MOUNT" -nobrowse -readonly -quiet
+image="$(find "$MOUNT" -maxdepth 1 -name '*.app')"
+[[ -d "$image" ]] || fail "no app in the image"
+[[ "$(readlink "$MOUNT/Applications")" == /Applications ]] || fail "no link to Applications"
+codesign --verify --deep --strict --verbose=2 "$image" || fail "the signature of the app"
+codesign --verify --strict "$image/Contents/Resources/bin/kinhin" || fail "the signature of the CLI"
+codesign -dv "$image/Contents/Resources/bin/kinhin" 2>&1 | grep -qx 'Identifier=kinhin' || fail "the identifier of the CLI"
+ok "the signatures are good"
+
+export KINHIN_SUPPORT_DIR="$T/support" KINHIN_LAUNCH_AGENTS_DIR="$T/agents"
+if "$image/Contents/Resources/bin/kinhin" daemon install >"$T/log" 2>&1; then fail "a daemon was installed from an image"; fi
+grep -q 'read-only volume' "$T/log" || { cat "$T/log" >&2; fail "it was refused for another reason"; }
+ok "no daemon can be installed from the image"
+
+app="$T/$(basename "$image")"
+ditto "$image" "$app"
+said="$("$app/Contents/Resources/bin/kinhin" --version)"
+[[ "${said##* }" == "$VERSION" ]] || fail "the CLI says '$said', not $VERSION"
+ok "$said"
+
+"$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")" >"$T/log" 2>&1 &
+PID=$!
+for _ in $(seq 15); do
+    sleep 1
+    kill -0 "$PID" 2>/dev/null || { cat "$T/log" >&2; fail "the app ended by itself"; }
+done
+grep -q 'the app starts' "$T/support/logs/kinhin-app.log" || { cat "$T/log" >&2; fail "the app did not get to its start"; }
+ok "the app starts and stays"

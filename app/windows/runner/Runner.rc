@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.RabinApps" "\0"
-            VALUE "FileDescription", "kinhin_app" "\0"
+            VALUE "CompanyName", "Rabin Apps, LLC" "\0"
+            VALUE "FileDescription", "kinhin" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "kinhin_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.RabinApps. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright 2026 Rabin Apps, LLC. Apache License 2.0" "\0"
             VALUE "OriginalFilename", "kinhin_app.exe" "\0"
-            VALUE "ProductName", "kinhin_app" "\0"
+            VALUE "ProductName", "kinhin" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

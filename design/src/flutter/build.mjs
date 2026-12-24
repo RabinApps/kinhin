@@ -73,6 +73,7 @@ for (const theme of ["light", "dark"]) {
   // A daemon on Linux. Rows 36 and 37, after everything else.
   add("Isolation / Linux sandbox missing", "isolationLinux(1000, false)", 1000, 1700, 36); add("Isolation / Linux sandbox ready", "isolationLinux(1000, true)", 1000, 1500, 36); add("Sheet / Sandbox reach on Linux", "reachLinux()", 440, 520, 36); add("Sheet / Add Route host on Linux", "hostRoute(460)", 460, 420, 36); add("Runtimes / Host on Linux", "runtimesHost(1000)", 1000, 420, 36);
   add("Accounts / Refused by the daemon", "forgeRefusal(1000)", 1000, 700, 36); add("Diagnostics / Health on Linux", "doctorLinux(1000, 0)", 1000, 1100, 36); add("Diagnostics / Isolation tab on Linux", "doctorLinux(1000, 1)", 1000, 800, 36);
+  add("Runtimes / Docker on Intel", "dockerOnIntel(1000)", 1000, 420, 36);
   n("Isolation Linux sandbox missing", "isolationLinux(350, false)", 2400, 37); n("Add Route host on Linux", "hostRoute(350)", 520, 37); n("Accounts refused by the daemon", "forgeRefusal(350)", 900, 37); n("Diagnostics Health on Linux", "doctorLinux(350, 0)", 1600, 37); n("Diagnostics Isolation tab on Linux", "doctorLinux(350, 1)", 1200, 37);
 }
 const filter = process.argv.slice(2);

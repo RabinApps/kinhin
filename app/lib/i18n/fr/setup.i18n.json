@@ -1,11 +1,21 @@
 {
   "header": "Étape {n} sur {total} — {title}",
+  "badge": "Étape {n} sur {total}",
   "steps": {
     "connect": "Connectez votre code",
     "machine": {
-      "mac": "Préparer ce Mac"
+      "mac": "Préparer ce Mac",
+      "computer": "Préparer cette machine"
     },
     "review": "Vérifier et démarrer"
+  },
+  "subtitles": {
+    "connect": {
+      "mac": "Choisissez chaque forge que kinhin doit servir et collez un jeton. Il reste dans votre trousseau.",
+      "computer": "Choisissez chaque forge que kinhin doit servir et collez un jeton. Il reste dans le magasin d’identifiants de cette machine."
+    },
+    "machine": "Installez ce qu’il vous faut pour exécuter des jobs. Vous pourrez en ajouter plus tard dans Runtimes.",
+    "review": "Vérifiez le résumé, puis démarrez. Tout peut être modifié plus tard dans Comptes et Runtimes."
   },
   "buttons": {
     "skip": "Plus tard",
@@ -17,7 +27,9 @@
   "blockers": {
     "connect": "Connectez {forges} et choisissez un dépôt, un projet ou un groupe (étape 1).",
     "runtime": "Configurez de quoi exécuter les jobs (étape 2) : un runtime Linux (Docker ou conteneur Apple), ou tart pour les jobs macOS.",
-    "label": "Impossible de continuer pour l’instant : {reasons}"
+    "runtimeDocker": "Configurez de quoi exécuter les jobs (étape 2) : Docker.",
+    "label": "Impossible de continuer pour l’instant : {reasons}",
+    "none": "Prêt à démarrer."
   },
   "mac": {
     "title": "Jobs macOS (facultatif)",
@@ -41,9 +53,11 @@
   "linux": {
     "title": "Jobs Linux (facultatif)",
     "subtitle": {
-      "mac": "Activez-en un pour exécuter des workflows Linux. Sans tart, c’est tout ce qu’il vous faut."
+      "mac": "Activez-en un pour exécuter des workflows Linux. Sans tart, c’est tout ce qu’il vous faut.",
+      "computer": "Activez-le pour exécuter des workflows Linux."
     },
     "setUp": "Configurer les jobs Linux…",
+    "none": "Aucun runtime Linux n’est actif.",
     "appleContainer": "Conteneur Apple",
     "docker": "Docker",
     "tart": "Tart (VM Linux)",
@@ -51,9 +65,11 @@
     "macosLabel": "Les labels de votre flotte incluent « macos », donc les jobs macOS seraient envoyés à cette VM Linux. Dans config.yaml, retirez « macos » des labels (ajoutez « linux » si les jobs le demandent).",
     "tartImage": "Image de base enregistrée. Reconstruisez l’image pour qu’elle soit prise en compte.",
     "switchedOn": {
-      "mac": "tart n’est pas installé, donc {runtime} est activé pour les jobs Linux. Vous pouvez le changer ci-dessous à tout moment."
+      "mac": "tart n’est pas installé, donc {runtime} est activé pour les jobs Linux. Vous pouvez le changer ci-dessous à tout moment.",
+      "computer": "{runtime} est installé, il est donc activé pour les jobs Linux. Vous pouvez changer cela à tout moment."
     },
     "chooseTitle": "Choisir un runtime Linux",
+    "chooseHint": "Choisissez comment ce Mac exécute les jobs Linux. Vous pourrez changer cela plus tard dans Runtimes.",
     "summaries": {
       "appleContainer": "Isolation de niveau VM, sans daemon, haute densité, 8 Go/instance — image Debian/Ubuntu uniquement, pas d’amd64, bêta.",
       "docker": "Densité maximale si un fournisseur Docker tourne déjà ; amd64 par émulation avec réserves pour JIT/Go/Java/.NET ; noyau partagé.",
@@ -72,7 +88,9 @@
   "tools": {
     "installed": "installé ✓",
     "missing": "non installé",
+    "missingBecause": "non installé — {reason}",
     "stopped": "installé, mais son service ne tourne pas",
+    "stoppedBecause": "installé, mais ne fonctionne pas — {reason}",
     "unsupported": "non pris en charge — {reason}",
     "install": "Installer…",
     "startService": "Démarrer le service"
@@ -84,12 +102,15 @@
     "copy": "Copier la commande",
     "copied": "Copié",
     "download": "Télécharger {tool}",
+    "failed": "Impossible de démarrer l’installation",
     "brewTitle": "Homebrew n’est pas installé",
     "brewHint": "kinhin installe {tool} avec Homebrew. Installez d’abord Homebrew, ou téléchargez {tool} vous-même.",
     "getBrew": "Obtenir Homebrew"
   },
+  "buildFailed": "Impossible de démarrer le build",
   "notSaved": "Non enregistré — {reason}",
   "review": {
+    "title": "Vérification",
     "serving": "Sert :",
     "servingNothing": "Sert :  — pas encore choisi",
     "account": "•  {target} — {forge}, compte {name}",
@@ -97,30 +118,43 @@
     "image": "Image :  encore en préparation (environ {gb} Go). Elle continue en arrière-plan ; les jobs macOS démarrent à la fin.",
     "capacity": "Capacité :  {shares}",
     "needed": "Reste à faire :",
+    "item": "•  {what}",
     "autostart": "Démarrer automatiquement la flotte à l’ouverture de session",
     "labels": {
+      "serving": "Sert",
+      "runsOn": "S’exécute sur",
       "image": "Image",
-      "capacity": "Capacité"
-    }
+      "capacity": "Capacité",
+      "needed": "Encore nécessaire"
+    },
+    "nothingChosen": "pas encore choisi",
+    "imageShort": "encore en préparation (environ {gb} Go)",
+    "accountShort": "{target} — {forge}, compte {name}"
   },
   "runsOn": {
     "mac": "Jobs macOS (tart)",
     "both": "Jobs macOS (tart) et jobs Linux ({linux})",
     "linux": "Jobs Linux uniquement ({linux}) — les jobs macOS nécessitent tart, qui n’est pas configuré",
+    "linuxHost": "Jobs Linux ({linux})",
     "nothing": "rien pour l’instant"
   },
   "tune": {
     "title": "Ajuster (facultatif)",
+    "subtitle": "Répartissez votre capacité et découvrez comment fonctionnent les toolchains.",
     "single": {
-      "mac": "Un seul runtime est activé, il n’y a donc rien à répartir. Activez-en un autre à l’étape précédente (Docker, conteneur Apple ou tart) pour répartir la capacité de ce Mac."
+      "mac": "Un seul runtime est activé, il n’y a donc rien à répartir. Activez-en un autre à l’étape précédente (Docker, conteneur Apple ou tart) pour répartir la capacité de ce Mac.",
+      "computer": "Un seul runtime est activé, il n’y a donc rien à répartir."
     },
+    "shares": "Les parts totalisent toujours 100 %. {runtime} reçoit ce que les autres laissent : {percent} %.",
+    "share": "{runtime}, part en %",
     "toolchains": "Toolchains",
     "intro": "Chaque dépôt a besoin de ses propres toolchains, et rien ne se choisit dans cette app. Déclarez-les dans .kinhin/config.yml du dépôt (ou l’ancien .kinhin.yml ; activé par une entrée projects: avec repo_file: true dans config.yaml), ou listez-les directement sous projects[].toolchains dans config.yaml.",
     "repoTitle": "Dans le dépôt : .kinhin/config.yml",
     "repoNote": "Validez ceci comme .kinhin/config.yml dans le dépôt, puis activez-le dans config.yaml avec le second extrait.",
     "honorTitle": "Dans config.yaml : respecter le fichier du dépôt",
     "honorNote": {
-      "mac": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac."
+      "mac": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac.",
+      "computer": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur cette machine."
     },
     "directTitle": "Dans config.yaml : toolchains listées directement",
     "directNote": "Aucun fichier de dépôt nécessaire. Ces versions s’appliquent à tous les dépôts concernés.",

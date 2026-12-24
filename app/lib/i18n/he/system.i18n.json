@@ -2,6 +2,8 @@
   "needsAttention": "kinhin דורש תשומת לב",
   "notResponding": "הצי של kinhin לא מגיב",
   "fixedProblem": "kinhin תיקן בעיה",
+  "taskFailed": "המשימה {name} נכשלה",
+  "taskMissed": "המשימה {name} החמיצה ריצה",
   "servingJobs": "kinhin משרת משימות CI",
   "failure": {
     "title": "kinhin נתקל בבעיה",

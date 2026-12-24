@@ -49,9 +49,13 @@ class TranslationsFr extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$common$fr common = _Translations$common$fr._(_root);
   @override
+  late final _Translations$time$fr time = _Translations$time$fr._(_root);
+  @override
   late final _Translations$runtimes$fr runtimes = _Translations$runtimes$fr._(_root);
   @override
   late final _Translations$phases$fr phases = _Translations$phases$fr._(_root);
+  @override
+  late final _Translations$failures$fr failures = _Translations$failures$fr._(_root);
   @override
   late final _Translations$daemonStart$fr daemonStart = _Translations$daemonStart$fr._(_root);
   @override
@@ -108,6 +112,8 @@ class _Translations$sections$fr extends Translations$sections$en {
   @override
   String get isolation => 'Isolation';
   @override
+  String get diagnostics => 'Diagnostic';
+  @override
   String get settings => 'Réglages';
 }
 
@@ -119,11 +125,17 @@ class _Translations$shell$fr extends Translations$shell$en {
 
   // Translations
   @override
+  String get openNavigation => 'Ouvrir la navigation';
+  @override
   String get showSidebar => 'Afficher la barre latérale';
   @override
   String get hideSidebar => 'Masquer la barre latérale';
   @override
   String get sidebarNeedsRoom => 'Élargissez la fenêtre pour afficher la barre latérale';
+  @override
+  String get updateDaemon => 'Cette page nécessite un daemon plus récent. Mettez le daemon à jour pour l’utiliser.';
+  @override
+  String get connecting => 'Connexion…';
   @override
   String notResponding({required Object reason}) => 'La flotte ne répond pas — ${reason}';
 }
@@ -158,7 +170,11 @@ class _Translations$common$fr extends Translations$common$en {
   @override
   String deleteNamed({required Object name}) => 'Supprimer ${name}';
   @override
+  String about({required Object action, required Object name}) => '${action}: ${name}';
+  @override
   String get working => 'En cours';
+  @override
+  String get openFailed => 'Impossible de l’ouvrir';
   @override
   String get add => 'Ajouter';
   @override
@@ -174,9 +190,30 @@ class _Translations$common$fr extends Translations$common$en {
   @override
   String get revert => 'Rétablir';
   @override
+  String less({required Object name}) => '${name} : moins';
+  @override
+  String more({required Object name}) => '${name} : plus';
+  @override
   String get showValue => 'Afficher la valeur';
   @override
   String get hideValue => 'Masquer la valeur';
+}
+
+// Path: time
+class _Translations$time$fr extends Translations$time$en {
+  _Translations$time$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String seconds({required Object n}) => '${n} s';
+  @override
+  String minutes({required Object n}) => '${n} min';
+  @override
+  String hours({required Object h, required Object m}) => '${h} h ${m} min';
+  @override
+  String days({required Object d, required Object h}) => '${d} j ${h} h';
 }
 
 // Path: runtimes
@@ -186,6 +223,10 @@ class _Translations$runtimes$fr extends Translations$runtimes$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get tart => 'macOS (Tart)';
+  @override
+  String get appleContainer => 'Linux (conteneur Apple)';
   @override
   String get docker => 'Docker';
   @override
@@ -200,7 +241,50 @@ class _Translations$phases$fr extends Translations$phases$en {
 
   // Translations
   @override
+  String get cloning => 'clonage';
+  @override
+  String get booting => 'démarrage';
+  @override
+  String get registering => 'enregistrement';
+  @override
+  String get warm => 'préchauffée';
+  @override
+  String get ready => 'prête';
+  @override
+  String get busy => 'occupée';
+  @override
+  String get deleting => 'suppression';
+  @override
   String get failed => 'échec';
+}
+
+// Path: failures
+class _Translations$failures$fr extends Translations$failures$en {
+  _Translations$failures$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'le daemon n’est pas en cours d’exécution';
+  @override
+  String pathTooLong({required Object path}) => 'le chemin de son socket est trop long : ${path}';
+  @override
+  String timedOut({required Object seconds}) => 'pas de réponse en ${seconds} s';
+  @override
+  String refused({required Object message}) => '${message}';
+  @override
+  String unreadable({required Object detail}) => 'sa réponse n’a pas pu être lue (${detail})';
+  @override
+  String get tooOld => 'le daemon est plus ancien que cette app — mettez-le à jour';
+  @override
+  String get configChanged => 'config.yaml a changé entre-temps. Il a été relu ; vérifiez-le et réessayez';
+  @override
+  String get cliMissing => 'cette version de kinhin ne contient pas d’outil en ligne de commande';
+  @override
+  String get cliTooOld => 'l’outil en ligne de commande de cette app ne sait pas encore faire cela';
+  @override
+  String get stopped => 'l’opération a été annulée';
 }
 
 // Path: daemonStart
@@ -210,6 +294,8 @@ class _Translations$daemonStart$fr extends Translations$daemonStart$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get start => 'Démarrer le daemon';
   @override
   String get stillStarting => 'Le daemon en arrière-plan démarre encore. Rouvrez kinhin dans une minute.';
   @override
@@ -229,11 +315,19 @@ class _Translations$jobs$fr extends Translations$jobs$en {
 
   // Translations
   @override
+  String get running => 'En cours…';
+  @override
   String get succeeded => 'Terminé.';
+  @override
+  String failed({required Object reason}) => 'Échec : ${reason}';
   @override
   String byHand({required Object command}) => '\nVous pouvez aussi l’exécuter dans le Terminal : ${command}';
   @override
   String get cancelled => 'Annulé.';
+  @override
+  String lost({required Object reason}) => 'Aucune nouvelle pour le moment : ${reason}';
+  @override
+  String get cancelFailed => 'Impossible de l’arrêter';
 }
 
 // Path: accounts
@@ -243,6 +337,13 @@ class _Translations$accounts$fr extends Translations$accounts$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  late final _Translations$accounts$subtitle$fr subtitle = _Translations$accounts$subtitle$fr._(_root);
+  @override
+  String configProblem({required Object reason}) =>
+      'config.yaml pose problème — ${reason}. Corrigez-le dans Runtimes → Modifier le YAML.';
+  @override
+  String get openConfig => 'Ouvrir la config';
   @override
   late final _Translations$accounts$picker$fr picker = _Translations$accounts$picker$fr._(_root);
   @override
@@ -270,6 +371,12 @@ class _Translations$diagnostics$fr extends Translations$diagnostics$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get subtitle => 'État de santé, journaux, benchmarks et outils au même endroit.';
+  @override
+  String get sections => 'Sections du diagnostic';
+  @override
+  String ago({required Object time}) => 'il y a ${time}';
   @override
   late final _Translations$diagnostics$panes$fr panes = _Translations$diagnostics$panes$fr._(_root);
   @override
@@ -354,6 +461,8 @@ class _Translations$intents$fr extends Translations$intents$en {
   late final _Translations$intents$autoResume$fr autoResume = _Translations$intents$autoResume$fr._(_root);
   @override
   late final _Translations$intents$doctor$fr doctor = _Translations$intents$doctor$fr._(_root);
+  @override
+  late final _Translations$intents$failed$fr failed = _Translations$intents$failed$fr._(_root);
 }
 
 // Path: isolation
@@ -364,7 +473,17 @@ class _Translations$isolation$fr extends Translations$isolation$en {
 
   // Translations
   @override
+  String get subtitle => 'Comment les jobs et les tâches sont tenus à l’écart de votre Mac et les uns des autres.';
+  @override
+  String get subtitleMachine =>
+      'Comment les jobs et les tâches sont tenus à l’écart de cette machine et les uns des autres.';
+  @override
   String get openConfig => 'Ouvrir config.yaml';
+  @override
+  String get saveFailed => 'Impossible d’enregistrer le réglage';
+  @override
+  String get unchecked =>
+      'Le daemon ne peut pas dire si les tâches en bac à sable peuvent s’exécuter ici, donc rien dans cette liste n’est considéré comme prêt.';
   @override
   late final _Translations$isolation$banner$fr banner = _Translations$isolation$banner$fr._(_root);
   @override
@@ -418,9 +537,29 @@ class _Translations$pipeline$fr extends Translations$pipeline$en {
   @override
   String get title => 'Pipeline';
   @override
+  String heading({required Object forge, required Object title}) => '${forge} · ${title}';
+  @override
+  String jobHeading({required Object job, required Object repo}) => '${job} — ${repo}';
+  @override
+  String stepsHeading({required Object job}) => '${job} — étapes';
+  @override
+  String minutes({required Object m, required Object s}) => '${m} min ${s} s';
+  @override
+  String timeLeft({required Object time}) => 'encore ≈ ${time}';
+  @override
   late final _Translations$pipeline$states$fr states = _Translations$pipeline$states$fr._(_root);
   @override
+  String get waiting => 'en attente';
+  @override
+  String runningFor({required Object time}) => 'En cours depuis ${time}';
+  @override
+  String get finishedNow => 'vient de se terminer';
+  @override
+  String finishedAgo({required Object time}) => 'terminé il y a ${time}';
+  @override
   String get thisVm => 'cette VM';
+  @override
+  String runner({required Object name}) => 'Runner ${name}';
   @override
   String get loading => 'Chargement…';
   @override
@@ -430,7 +569,14 @@ class _Translations$pipeline$fr extends Translations$pipeline$en {
   @override
   String jobsOnly({required Object forge}) => '${forge} signale des jobs, pas des étapes individuelles.';
   @override
+  String noSteps({required Object forge}) => '${forge} n’expose aucune étape pour ce job.';
+  @override
+  String get stepsNote =>
+      'Les étapes sont chargées depuis la forge. Utilisez « Ouvrir dans le navigateur » pour le journal complet.';
+  @override
   String get wholeJob => 'Sortie du job entier';
+  @override
+  String get live => 'en direct';
   @override
   String get loadingOutput => 'Chargement de la sortie…';
   @override
@@ -446,7 +592,11 @@ class _Translations$pipeline$fr extends Translations$pipeline$en {
   @override
   String get allJobs => 'Tous les jobs';
   @override
+  String get steps => 'Étapes';
+  @override
   String get openInBrowser => 'Ouvrir dans le navigateur';
+  @override
+  String get openFailed => 'Impossible d’ouvrir le navigateur';
 }
 
 // Path: runtimesPage
@@ -457,6 +607,8 @@ class _Translations$runtimesPage$fr extends Translations$runtimesPage$en {
 
   // Translations
   @override
+  String get subtitle => 'Où s’exécutent les jobs, combien, et comment ils sont acheminés.';
+  @override
   late final _Translations$runtimesPage$configProblem$fr configProblem = _Translations$runtimesPage$configProblem$fr._(
     _root,
   );
@@ -466,6 +618,8 @@ class _Translations$runtimesPage$fr extends Translations$runtimesPage$en {
   String get updateFailed => 'Impossible de mettre à jour la config de routage';
   @override
   String labels({required Object labels}) => 'labels : ${labels}';
+  @override
+  String get thisMachine => 'Hôte (cette machine)';
   @override
   String get thisMac => 'Hôte (ce Mac)';
   @override
@@ -483,6 +637,8 @@ class _Translations$runtimesPage$fr extends Translations$runtimesPage$en {
   @override
   late final _Translations$runtimesPage$tool$fr tool = _Translations$runtimesPage$tool$fr._(_root);
   @override
+  late final _Translations$runtimesPage$image$fr image = _Translations$runtimesPage$image$fr._(_root);
+  @override
   late final _Translations$runtimesPage$rebuild$fr rebuild = _Translations$runtimesPage$rebuild$fr._(_root);
   @override
   late final _Translations$runtimesPage$images$fr images = _Translations$runtimesPage$images$fr._(_root);
@@ -494,6 +650,8 @@ class _Translations$runtimesPage$fr extends Translations$runtimesPage$en {
   late final _Translations$runtimesPage$pools$fr pools = _Translations$runtimesPage$pools$fr._(_root);
   @override
   late final _Translations$runtimesPage$poolSheet$fr poolSheet = _Translations$runtimesPage$poolSheet$fr._(_root);
+  @override
+  late final _Translations$runtimesPage$host$fr host = _Translations$runtimesPage$host$fr._(_root);
   @override
   late final _Translations$runtimesPage$routes$fr routes = _Translations$runtimesPage$routes$fr._(_root);
   @override
@@ -520,6 +678,11 @@ class _Translations$settings$fr extends Translations$settings$en {
   @override
   String get notApplied => 'Modification de config non appliquée';
   @override
+  String unreadableConfig({required Object reason}) =>
+      'config.yaml pose problème — ${reason}. Corrigez-le dans Runtimes → Modifier le YAML.';
+  @override
+  String get stillSaving => 'Une autre modification est encore en cours d’enregistrement — réessayez dans un instant.';
+  @override
   late final _Translations$settings$language$fr language = _Translations$settings$language$fr._(_root);
   @override
   late final _Translations$settings$launch$fr launch = _Translations$settings$launch$fr._(_root);
@@ -531,6 +694,8 @@ class _Translations$settings$fr extends Translations$settings$en {
   late final _Translations$settings$files$fr files = _Translations$settings$files$fr._(_root);
   @override
   late final _Translations$settings$telemetry$fr telemetry = _Translations$settings$telemetry$fr._(_root);
+  @override
+  late final _Translations$settings$alerts$fr alerts = _Translations$settings$alerts$fr._(_root);
   @override
   late final _Translations$settings$webhook$fr webhook = _Translations$settings$webhook$fr._(_root);
   @override
@@ -556,7 +721,11 @@ class _Translations$setup$fr extends Translations$setup$en {
   String header({required Object n, required Object total, required Object title}) =>
       'Étape ${n} sur ${total} — ${title}';
   @override
+  String badge({required Object n, required Object total}) => 'Étape ${n} sur ${total}';
+  @override
   late final _Translations$setup$steps$fr steps = _Translations$setup$steps$fr._(_root);
+  @override
+  late final _Translations$setup$subtitles$fr subtitles = _Translations$setup$subtitles$fr._(_root);
   @override
   late final _Translations$setup$buttons$fr buttons = _Translations$setup$buttons$fr._(_root);
   @override
@@ -571,6 +740,8 @@ class _Translations$setup$fr extends Translations$setup$en {
   late final _Translations$setup$tools$fr tools = _Translations$setup$tools$fr._(_root);
   @override
   late final _Translations$setup$install$fr install = _Translations$setup$install$fr._(_root);
+  @override
+  String get buildFailed => 'Impossible de démarrer le build';
   @override
   String notSaved({required Object reason}) => 'Non enregistré — ${reason}';
   @override
@@ -595,6 +766,10 @@ class _Translations$system$fr extends Translations$system$en {
   @override
   String get fixedProblem => 'kinhin a corrigé un problème';
   @override
+  String taskFailed({required Object name}) => 'La tâche ${name} a échoué';
+  @override
+  String taskMissed({required Object name}) => 'La tâche ${name} a manqué une exécution';
+  @override
   String get servingJobs => 'kinhin traite des jobs CI';
   @override
   late final _Translations$system$failure$fr failure = _Translations$system$failure$fr._(_root);
@@ -612,6 +787,8 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   @override
   String get newTask => 'Nouvelle tâche…';
   @override
+  String get runCommand => 'Exécuter une commande…';
+  @override
   String get stopped =>
       'Le démon kinhin n’est pas en cours d’exécution, aucune tâche planifiée ne démarrera. Les exécutions manquées suivent le réglage d’exécution manquée de chaque tâche à son retour.';
   @override
@@ -620,6 +797,9 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   String get readOnly => 'Les tâches sont en lecture seule jusqu’au retour du démon.';
   @override
   String get openConfig => 'Ouvrir config.yaml';
+  @override
+  String get needsNewer =>
+      'Les tâches s’exécutent sur ce daemon, mais en ajouter, en modifier ou en vérifier une dans l’app nécessite un daemon plus récent. D’ici là, écrivez les tâches dans config.yaml.';
   @override
   late final _Translations$tasks$empty$fr empty = _Translations$tasks$empty$fr._(_root);
   @override
@@ -637,6 +817,8 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   @override
   late final _Translations$tasks$list$fr list = _Translations$tasks$list$fr._(_root);
   @override
+  String get select => 'Sélectionnez une tâche';
+  @override
   String get back => '‹ Toutes les tâches';
   @override
   String get runNow => 'Exécuter maintenant';
@@ -645,7 +827,11 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   @override
   String get edit => 'Modifier…';
   @override
+  String get cancelRun => 'Annuler l’exécution';
+  @override
   String nextRunAt({required Object schedule, required Object time}) => '${schedule} · prochaine exécution ${time}';
+  @override
+  late final _Translations$tasks$running$fr running = _Translations$tasks$running$fr._(_root);
   @override
   late final _Translations$tasks$places$fr places = _Translations$tasks$places$fr._(_root);
   @override
@@ -656,6 +842,10 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   late final _Translations$tasks$reasons$fr reasons = _Translations$tasks$reasons$fr._(_root);
   @override
   late final _Translations$tasks$schedule$fr schedule = _Translations$tasks$schedule$fr._(_root);
+  @override
+  late final _Translations$tasks$time$fr time = _Translations$tasks$time$fr._(_root);
+  @override
+  late final _Translations$tasks$bytes$fr bytes = _Translations$tasks$bytes$fr._(_root);
   @override
   late final _Translations$tasks$overlap$fr overlap = _Translations$tasks$overlap$fr._(_root);
   @override
@@ -673,6 +863,8 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   @override
   late final _Translations$tasks$isolationDetail$fr isolationDetail = _Translations$tasks$isolationDetail$fr._(_root);
   @override
+  late final _Translations$tasks$failures$fr failures = _Translations$tasks$failures$fr._(_root);
+  @override
   late final _Translations$tasks$form$fr form = _Translations$tasks$form$fr._(_root);
   @override
   late final _Translations$tasks$command$fr command = _Translations$tasks$command$fr._(_root);
@@ -685,6 +877,11 @@ class _Translations$toolchains$fr extends Translations$toolchains$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get subtitle => 'Ce que chaque image de runner a d’installé.';
+  @override
+  String configProblem({required Object reason}) =>
+      'config.yaml pose problème — ${reason}. Corrigez-le dans Runtimes → Modifier le YAML.';
   @override
   late final _Translations$toolchains$guide$fr guide = _Translations$toolchains$guide$fr._(_root);
   @override
@@ -722,9 +919,15 @@ class _Translations$tray$fr extends Translations$tray$en {
   @override
   late final _Translations$tray$label$fr label = _Translations$tray$label$fr._(_root);
   @override
+  String get needsSetup => 'Configuration requise — ouvrez l’onglet Configuration';
+  @override
+  late final _Translations$tray$status$fr status = _Translations$tray$status$fr._(_root);
+  @override
   String get instances => 'VM';
   @override
   String get noInstances => '  (aucune VM)';
+  @override
+  String get deleteHint => '(cliquez sur une VM pour la supprimer — avec confirmation)';
   @override
   String taskRunning({required Object name, required Object place}) => '  En cours : ${name} · ${place}';
   @override
@@ -767,6 +970,20 @@ class _Translations$tray$fr extends Translations$tray$en {
   String get quit => 'Quitter';
 }
 
+// Path: accounts.subtitle
+class _Translations$accounts$subtitle$fr extends Translations$accounts$subtitle$en {
+  _Translations$accounts$subtitle$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Où kinhin prend ses jobs. Les jetons sont conservés dans votre trousseau, jamais dans un fichier.';
+  @override
+  String get computer =>
+      'Où kinhin prend ses jobs. Les jetons sont conservés dans le magasin d’identifiants de cette machine, jamais dans config.yaml.';
+}
+
 // Path: accounts.picker
 class _Translations$accounts$picker$fr extends Translations$accounts$picker$en {
   _Translations$accounts$picker$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -802,6 +1019,9 @@ class _Translations$accounts$status$fr extends Translations$accounts$status$en {
   @override
   String get needsToken => 'Collez d’abord un jeton.';
   @override
+  String needsScope({required Object field}) =>
+      'Remplissez d’abord « ${field} » — kinhin ne peut vérifier ce jeton qu’avec cette information.';
+  @override
   String get checking => 'Vérification du jeton…';
   @override
   String refused({required Object reason, required Object needs}) =>
@@ -818,6 +1038,8 @@ class _Translations$accounts$status$fr extends Translations$accounts$status$en {
   @override
   String servingOn({required Object scope, required Object forge}) => 'Sert maintenant ${scope} sur ${forge} ✓';
   @override
+  String notInUse({required Object reason}) => 'Jeton enregistré ✓, mais la flotte ne l’utilise pas encore — ${reason}';
+  @override
   String tokenNotSaved({required Object reason}) => 'Impossible d’enregistrer le jeton — ${reason}';
   @override
   String notSaved({required Object reason}) => 'Non enregistré — ${reason}';
@@ -833,7 +1055,11 @@ class _Translations$accounts$card$fr extends Translations$accounts$card$en {
 
   // Translations
   @override
+  String get server => 'Adresse du serveur';
+  @override
   String serverOf({required Object forge}) => 'Adresse du serveur ${forge}';
+  @override
+  String get token => 'Jeton d’accès';
   @override
   String tokenOf({required Object name}) => 'Jeton d’accès ${name}';
   @override
@@ -844,6 +1070,8 @@ class _Translations$accounts$card$fr extends Translations$accounts$card$en {
   String get replace => 'Remplacer';
   @override
   String get connectFirst => 'Connectez-vous d’abord pour choisir un dépôt';
+  @override
+  String get showRepositories => 'Afficher les dépôts que le jeton peut voir';
   @override
   String scopeOf({required Object forge}) => 'Dépôt ou organisation ${forge} à servir';
   @override
@@ -902,6 +1130,8 @@ class _Translations$accounts$serverHint$fr extends Translations$accounts$serverH
   @override
   String get gitlab => 'https://gitlab.com (facultatif)';
   @override
+  String get gitea => 'https://gitea.example.com';
+  @override
   String get azuredevops => 'https://dev.azure.com/your-org';
 }
 
@@ -933,7 +1163,11 @@ class _Translations$accounts$more$fr extends Translations$accounts$more$en {
   String get subtitle =>
       'Servez des comptes supplémentaires (une autre organisation, un second serveur, un groupe GitLab) avec leurs propres jetons.';
   @override
+  String get hidden => 'Le formulaire d’ajout est masqué tant que config.yaml ne se charge pas.';
+  @override
   String get add => 'Ajouter un compte';
+  @override
+  String get forge => 'Forge';
   @override
   String get name => 'Nom';
   @override
@@ -948,6 +1182,8 @@ class _Translations$accounts$more$fr extends Translations$accounts$more$en {
   String notAdded({required Object reason}) => 'Non ajouté — ${reason}';
   @override
   String needsServer({required Object forge}) => 'Non ajouté — saisissez l’adresse du serveur ${forge}.';
+  @override
+  String nameTaken({required Object name}) => 'un compte nommé « ${name} » existe déjà';
 }
 
 // Path: accounts.needs
@@ -959,6 +1195,26 @@ class _Translations$accounts$needs$fr extends Translations$accounts$needs$en {
   // Translations
   @override
   String get title => 'Autorisations du jeton requises';
+  @override
+  String get create => 'Créer un jeton…';
+  @override
+  String createFor({required Object kind}) => 'Créer un jeton : ${kind}';
+  @override
+  late final _Translations$accounts$needs$kinds$fr kinds = _Translations$accounts$needs$kinds$fr._(_root);
+  @override
+  late final _Translations$accounts$needs$github$fr github = _Translations$accounts$needs$github$fr._(_root);
+  @override
+  late final _Translations$accounts$needs$gitea$fr gitea = _Translations$accounts$needs$gitea$fr._(_root);
+  @override
+  late final _Translations$accounts$needs$gitlab$fr gitlab = _Translations$accounts$needs$gitlab$fr._(_root);
+  @override
+  late final _Translations$accounts$needs$buildkite$fr buildkite = _Translations$accounts$needs$buildkite$fr._(_root);
+  @override
+  late final _Translations$accounts$needs$azuredevops$fr azuredevops = _Translations$accounts$needs$azuredevops$fr._(
+    _root,
+  );
+  @override
+  late final _Translations$accounts$needs$bitbucket$fr bitbucket = _Translations$accounts$needs$bitbucket$fr._(_root);
 }
 
 // Path: diagnostics.panes
@@ -968,6 +1224,10 @@ class _Translations$diagnostics$panes$fr extends Translations$diagnostics$panes$
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get health => 'Santé';
+  @override
+  String get logs => 'Journaux';
   @override
   String get benchmarks => 'Benchmarks';
   @override
@@ -986,9 +1246,21 @@ class _Translations$diagnostics$health$fr extends Translations$diagnostics$healt
 
   // Translations
   @override
+  String get title => 'Santé';
+  @override
+  String get posture => 'État de l’isolation';
+  @override
+  String get recheck => 'Revérifier';
+  @override
   String get probingMac => 'Analyse de ce Mac…';
   @override
+  String get probingMachine => 'Analyse de cette machine…';
+  @override
   String checked({required Object time}) => 'Vérifié à ${time}';
+  @override
+  String get whenProbed => 'l’analyse se fait à l’ouverture du diagnostic';
+  @override
+  String get none => 'aucune';
 }
 
 // Path: diagnostics.checks
@@ -1006,6 +1278,9 @@ class _Translations$diagnostics$checks$fr extends Translations$diagnostics$check
   @override
   String hostIntel({required Object cores, required Object memory, required Object disk}) =>
       '${cores} cœurs · ${memory} Go de RAM · ${disk} Go libres · Intel';
+  @override
+  String hostOther({required Object cores, required Object memory, required Object disk}) =>
+      '${cores} cœurs · ${memory} Go de RAM · ${disk} Go libres';
   @override
   String get clt => 'Outils en ligne de commande';
   @override
@@ -1031,6 +1306,12 @@ class _Translations$diagnostics$checks$fr extends Translations$diagnostics$check
   @override
   String dockerUnsupportedMac({required Object reason}) => 'non pris en charge sur ce Mac — ${reason}';
   @override
+  String dockerUnsupportedMachine({required Object reason}) => 'non pris en charge sur cette machine — ${reason}';
+  @override
+  String get dockerNotEnabled => 'installé — pas activé pour les jobs Linux (activez-le dans Runtimes)';
+  @override
+  String get dockerNotInstalled => 'non installé — facultatif, exécute des jobs Linux (installez-le depuis Runtimes)';
+  @override
   String get images => 'Espace disque des images';
   @override
   String get unusedImages => 'Images inutilisées';
@@ -1042,7 +1323,23 @@ class _Translations$diagnostics$checks$fr extends Translations$diagnostics$check
   @override
   String get diskPressure => 'Pression sur le disque';
   @override
+  String diskPressureDetail({
+    required Object free,
+    required Object runtime,
+    required Object disk,
+    required Object reserve,
+  }) =>
+      '${free} Go libres, une nouvelle instance ${runtime} nécessite ${disk} Go + ${reserve} Go de réserve — la flotte retient les démarrages';
+  @override
   String get isolation => 'Isolation et transport';
+  @override
+  String get isolationFine => 'Rien trouvé qui l’affaiblisse';
+  @override
+  String isolationRefused({required Object names}) => 'Aucun runner ne démarre pour : ${names}';
+  @override
+  String get blockedTasks => 'Tâches qui ne peuvent pas s’exécuter';
+  @override
+  String blockedTask({required Object name, required Object problem}) => '${name}: ${problem}';
   @override
   String softnetMissing({required Object fix}) =>
       'Softnet est requis mais n’est pas installé — ${fix}. Les VM des runners ne démarreront pas.';
@@ -1062,6 +1359,48 @@ class _Translations$diagnostics$checks$fr extends Translations$diagnostics$check
   @override
   String get projectImages => 'Images de projet';
   @override
+  String storage({required Object key}) => 'Stockage · ${key}';
+  @override
+  String storageOn({required Object path, required Object mount}) => '${path} · sur ${mount} ✓';
+  @override
+  String storageOk({required Object path}) => '${path} ✓';
+  @override
+  String storageProblem({required Object path, required Object problem}) => '${path} — ${problem}';
+  @override
+  String storageUnusable({required Object path}) => '${path} — inutilisable';
+  @override
+  String get hubCache => 'Cache Docker Hub';
+  @override
+  String hubRunningAt({required Object address}) => 'en cours d’exécution sur ${address} ✓';
+  @override
+  String get hubRunning => 'en cours d’exécution ✓';
+  @override
+  String hubProblem({required Object reason}) => 'arrêté — ${reason}';
+  @override
+  String get hubIdle => 'arrêté — il démarre avec le premier runner Docker';
+  @override
+  String hubCached({required Object size, required Object folder}) => '${size} en cache dans ${folder}';
+  @override
+  String hubEmpty({required Object folder}) => 'rien en cache dans ${folder}';
+  @override
+  String get hubTtlOff => 'TTL désactivé — rien n’expire';
+  @override
+  String hubTtl({required Object time}) => 'TTL ${time}';
+  @override
+  String hubTtlNext({required Object time}) =>
+      'config.yaml indique ${time} ; cela s’appliquera au prochain démarrage du cache';
+  @override
+  String hubBroken({required Object count}) =>
+      'DÉFAILLANT — entrées corrompues : ${count}. Leur téléchargement échoue avec unexpected EOF ; le prochain runner Docker les supprime pour qu’elles soient récupérées à nouveau.';
+  @override
+  String hubExamples({required Object names}) => 'par ex. ${names}';
+  @override
+  String get hubIntact => 'entrées intactes ✓';
+  @override
+  String get notChecked => 'Non vérifié';
+  @override
+  String notCheckedDetail({required Object names}) => 'Ce daemon ne vérifie pas : ${names}';
+  @override
   late final _Translations$diagnostics$checks$parts$fr parts = _Translations$diagnostics$checks$parts$fr._(_root);
 }
 
@@ -1075,7 +1414,31 @@ class _Translations$diagnostics$posture$fr extends Translations$diagnostics$post
   @override
   String get softnetMissing => 'requis mais non installé — les VM ne démarreront pas';
   @override
+  String get softnetOn => 'activé — les VM de runner ne peuvent atteindre ni les autres ni votre réseau local';
+  @override
   String get softnetStrict => 'activé pour les VM strict uniquement — les autres VM partagent un réseau';
+  @override
+  String get softnetOff =>
+      'désactivé — les VM de runner peuvent s’atteindre entre elles et atteindre votre réseau local';
+  @override
+  String get notChecked => 'non vérifié par ce daemon';
+  @override
+  String get engine => 'Moteur du bac à sable';
+  @override
+  String get engineUnused => 'non vérifié — rien dans la config n’utilise le bac à sable';
+  @override
+  String get sharedGuests => 'Invités partagés';
+  @override
+  String sharedGuestsDetail({required Object names}) =>
+      'les runners peuvent lire les identifiants les uns des autres : ${names}';
+  @override
+  String get unisolated => 'Routes et tâches non isolées';
+  @override
+  String get sharedCache => 'Cache des toolchains partagé';
+  @override
+  String get sharedCacheWritable => 'accessible en écriture aux jobs avec isolation: none';
+  @override
+  String get sharedCacheSafe => 'aucun job n’écrit directement dans le cache partagé';
   @override
   String get runnerSandbox => 'Bac à sable des runners';
   @override
@@ -1083,8 +1446,13 @@ class _Translations$diagnostics$posture$fr extends Translations$diagnostics$post
   @override
   String get off => 'désactivé';
   @override
+  String get hostileSuite => 'Suite de tests avec des jobs hostiles';
+  @override
   String get hostileSuiteDetail =>
       'exécutée — une tâche en bac à sable exécutée sous votre utilisateur peut lire les variables de vos autres programmes (docs/isolation.md)';
+  @override
+  String get hostileSuiteNotRun =>
+      'a tenu sous Linux dans un conteneur cloud, pas encore essayé sur une machine physique (docs/isolation.md)';
 }
 
 // Path: diagnostics.healing
@@ -1168,6 +1536,8 @@ class _Translations$diagnostics$keychain$fr extends Translations$diagnostics$key
   @override
   String get restoring => 'Rétablissement…';
   @override
+  String get failed => 'Impossible de rétablir l’accès au trousseau';
+  @override
   String get environment => 'Mode environnement : aucun accès au trousseau à réparer.';
   @override
   String get empty => 'Aucun élément trouvé dans le trousseau.';
@@ -1194,6 +1564,10 @@ class _Translations$diagnostics$logs$fr extends Translations$diagnostics$logs$en
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  late final _Translations$diagnostics$logs$find$fr find = _Translations$diagnostics$logs$find$fr._(_root);
+  @override
+  String get title => 'Journaux';
   @override
   String get search => 'Rechercher dans les journaux (message, composant, niveau)';
   @override
@@ -1225,6 +1599,10 @@ class _Translations$diagnostics$logs$fr extends Translations$diagnostics$logs$en
   String get output => 'Sortie du journal';
   @override
   String get openFolder => 'Ouvrir le dossier des journaux';
+  @override
+  String get openFailed => 'Impossible d’ouvrir le dossier des journaux';
+  @override
+  String notOpened({required Object path}) => 'Aucune app n’a ouvert ${path}';
 }
 
 // Path: diagnostics.suites
@@ -1268,8 +1646,13 @@ class _Translations$diagnostics$benchmarks$fr extends Translations$diagnostics$b
 
   // Translations
   @override
+  String get title => 'Lancer un benchmark';
+  @override
   String get subtitleMac =>
       'Mesurez la vitesse de démarrage des runtimes, d’exécution des charges et d’installation des toolchains sur ce Mac. Les VM et conteneurs temporaires sont supprimés ensuite.';
+  @override
+  String get subtitleMachine =>
+      'Mesurez la vitesse de démarrage des runtimes, d’exécution des charges et d’installation des toolchains sur cette machine. Les VM et conteneurs temporaires sont supprimés ensuite.';
   @override
   String lastRun({required Object when, required Object chip}) => 'Dernière exécution ${when} sur ${chip}';
   @override
@@ -1298,17 +1681,36 @@ class _Translations$diagnostics$benchmarks$fr extends Translations$diagnostics$b
   @override
   String get confirm => 'Lancer';
   @override
+  String get startFailed => 'Impossible de démarrer le benchmark';
+  @override
+  String get cancelFailed => 'Impossible d’arrêter le benchmark';
+  @override
+  String get readFailed => 'Impossible de lire ce rapport';
+  @override
   String get finished => 'Benchmark terminé.';
   @override
   String get cancelled => 'Benchmark annulé.';
   @override
   String get running => 'En cours';
   @override
+  String get comparison => 'Comparaison des démarrages';
+  @override
+  String medianOf({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'Médiane de ${n} exécution',
+    many: 'Médiane de ${n} exécutions',
+    other: 'Médiane de ${n} exécutions',
+  );
+  @override
+  String get median => 'Médiane par phase';
+  @override
   String skipped({required Object reason}) => 'Ignoré — ${reason}';
   @override
   String failed({required Object reason}) => 'Échec — ${reason}';
   @override
   String get stepSkipped => 'ignoré';
+  @override
+  String throughput({required Object size}) => '${size}/s';
   @override
   String get tool => 'Outil';
   @override
@@ -1349,6 +1751,8 @@ class _Translations$diagnostics$containers$fr extends Translations$diagnostics$c
   @override
   String notInstalledMac({required Object tool}) =>
       '${tool} n’est pas installé sur ce Mac. Installez Docker Desktop, OrbStack ou colima, ou la CLI container d’Apple.';
+  @override
+  String notInstalledMachine({required Object tool}) => '${tool} n’est pas installé sur cette machine.';
   @override
   String get start => 'Démarrer';
   @override
@@ -1398,6 +1802,8 @@ class _Translations$diagnostics$containers$fr extends Translations$diagnostics$c
       'Le volume et toutes les données qu’il contient seront définitivement supprimés. Cette action est irréversible.';
   @override
   String deletedVolume({required Object name}) => 'Volume « ${name} » supprimé.';
+  @override
+  String actionFailed({required Object name}) => 'Impossible de faire cela avec « ${name} »';
 }
 
 // Path: diagnostics.tools
@@ -1408,9 +1814,19 @@ class _Translations$diagnostics$tools$fr extends Translations$diagnostics$tools$
 
   // Translations
   @override
+  String get workflowTitle => 'Tester un workflow';
+  @override
+  String get workflowSubtitle => 'Exécutez un fichier de workflow en local avant de pousser';
+  @override
   String get chooseWorkflow => 'Choisir un fichier de workflow…';
   @override
+  String get videoTitle => 'Créer une vidéo';
+  @override
+  String get videoSubtitle => 'Des vidéos de lancement construites dans un conteneur';
+  @override
   String get makeVideo => 'Créer une vidéo…';
+  @override
+  String get videoHint => 'Le premier build télécharge l’image vidéo.';
 }
 
 // Path: fleet.state
@@ -1423,7 +1839,13 @@ class _Translations$fleet$state$fr extends Translations$fleet$state$en {
   @override
   String get checking => 'Vérification…';
   @override
+  String get unreachable => 'Ne répond pas';
+  @override
+  String get stopped => 'Arrêtée';
+  @override
   String get running => 'En cours';
+  @override
+  String get paused => 'En pause';
   @override
   String get starting => 'Démarrage…';
   @override
@@ -1479,6 +1901,10 @@ class _Translations$fleet$actionNamed$fr extends Translations$fleet$actionNamed$
   @override
   String get stopping => 'Arrêt de la flotte';
   @override
+  String get pause => 'Mettre la flotte en pause';
+  @override
+  String get resume => 'Reprendre la flotte';
+  @override
   String runNext({required Object name}) => 'Lancer ${name} ensuite';
   @override
   String clearNext({required Object name}) => 'Retirer « Lancer ensuite » de ${name}';
@@ -1512,6 +1938,10 @@ class _Translations$fleet$actionFailed$fr extends Translations$fleet$actionFaile
   @override
   String deleteInstance({required Object id}) => 'Impossible de supprimer ${id}';
   @override
+  String pinJob({required Object name}) => 'Impossible d’épingler ${name}';
+  @override
+  String unpinJob({required Object name}) => 'Impossible de retirer « Lancer ensuite » de ${name}';
+  @override
   String get requeue => 'Impossible de remettre en file les jobs en attente';
   @override
   String get skip => 'Impossible d’ignorer les jobs en attente';
@@ -1527,14 +1957,25 @@ class _Translations$fleet$notes$fr extends Translations$fleet$notes$en {
   @override
   String get checking => 'Vérification de la flotte…';
   @override
+  String get stopped => 'La flotte est arrêtée. Démarrez-la pour prendre les jobs en file.';
+  @override
   String get autoResume =>
       'La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide.';
+  @override
+  String autoResumeEvery({required Object seconds}) =>
+      'La reprise automatique est activée — le moteur revérifie la file toutes les ${seconds} s et reprend dès qu’elle est vide.';
+  @override
+  String get starting => 'Démarrage de la flotte… (commandes désactivées)';
+  @override
+  String get stopping => 'Arrêt de la flotte… (commandes désactivées)';
   @override
   String get startDaemon =>
       'Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.';
   @override
   String configProblem({required Object reason}) =>
       'Votre modification de config a été enregistrée mais n’a pas pu être appliquée : ${reason}. La flotte utilise toujours la config précédente.';
+  @override
+  String get updateDaemon => 'Lancez `kinhin daemon install` dans Terminal pour utiliser la version de cette app.';
 }
 
 // Path: fleet.deleteInstance
@@ -1558,7 +1999,28 @@ class _Translations$fleet$summary$fr extends Translations$fleet$summary$en {
 
   // Translations
   @override
+  String counters({required Object queue, required Object desired, required Object cap}) =>
+      'File ${queue} · Souhaité ${desired} · Cap ${cap}';
+  @override
+  String jobSlots({required Object n}) => '${n} emplacements de job';
+  @override
+  String queueAge({required Object age}) => 'Âge de la file ${age}';
+  @override
+  String checkingEvery({required Object seconds}) => 'vérification toutes les ${seconds} s';
+  @override
+  String slowed({required Object seconds, required Object reason}) =>
+      'vérification toutes les ${seconds} s (${reason})';
+  @override
+  String get budgetLow => 'Budget d’API faible';
+  @override
+  String rateLimit({required Object time}) =>
+      'Le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à ${time}.';
+  @override
   String get host => 'Hôte';
+  @override
+  String queued({required Object repos}) => 'en file : ${repos}';
+  @override
+  String running({required Object repos}) => 'en cours : ${repos}';
 }
 
 // Path: fleet.lane
@@ -1588,7 +2050,19 @@ class _Translations$fleet$lane$fr extends Translations$fleet$lane$en {
   @override
   String pool({required Object name}) => 'pool ${name}';
   @override
+  String jobs({required Object n, required Object names}) => '${n} jobs : ${names}';
+  @override
+  String cpu({required Object percent}) => 'CPU ${percent} %';
+  @override
+  String memory({required Object used}) => 'RAM ${used} Go';
+  @override
+  String memoryOf({required Object used, required Object limit}) => 'RAM ${used}/${limit} Go';
+  @override
+  String unisolated({required Object summary}) => '${summary} · non isolé';
+  @override
   late final _Translations$fleet$lane$isolation$fr isolation = _Translations$fleet$lane$isolation$fr._(_root);
+  @override
+  late final _Translations$fleet$lane$hostWarning$fr hostWarning = _Translations$fleet$lane$hostWarning$fr._(_root);
 }
 
 // Path: fleet.jobs
@@ -1602,6 +2076,8 @@ class _Translations$fleet$jobs$fr extends Translations$fleet$jobs$en {
   String get title => 'Jobs en cours';
   @override
   String get none => 'Aucun job en cours.';
+  @override
+  String get unnamed => 'Exécute un job';
 }
 
 // Path: fleet.queue
@@ -1623,6 +2099,10 @@ class _Translations$fleet$queue$fr extends Translations$fleet$queue$en {
   @override
   String get next => 'Suivant';
   @override
+  String waiting({required Object time}) => 'en attente depuis ${time}';
+  @override
+  String more({required Object n}) => '${n} de plus';
+  @override
   String get noForges => 'Aucune forge reliée — la file sera toujours vide.';
   @override
   String get pinnedNote =>
@@ -1630,6 +2110,8 @@ class _Translations$fleet$queue$fr extends Translations$fleet$queue$en {
   @override
   String get dragNote =>
       'Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend.';
+  @override
+  String move({required Object name}) => 'Déplacer ${name}';
 }
 
 // Path: fleet.eta
@@ -1640,7 +2122,55 @@ class _Translations$fleet$eta$fr extends Translations$fleet$eta$en {
 
   // Translations
   @override
+  String get title => 'Délai estimé de la file';
+  @override
+  String samples({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'D’après ${n} job terminé',
+    many: 'D’après ${n} jobs terminés',
+    other: 'D’après ${n} jobs terminés',
+  );
+  @override
+  String lookback({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: '${n} dernier jour',
+    many: '${n} derniers jours',
+    other: '${n} derniers jours',
+  );
+  @override
+  String get building => 'Collecte des échantillons';
+  @override
+  String get empty => 'Pas encore de données';
+  @override
   String get off => 'Désactivé';
+  @override
+  String clear({required num n, required Object time}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+        n,
+        one: '≈ ${time} pour écouler ${n} job en file',
+        many: '≈ ${time} pour écouler ${n} jobs en file',
+        other: '≈ ${time} pour écouler ${n} jobs en file',
+      );
+  @override
+  String get nothingToClear => 'La file est vide — rien à écouler';
+  @override
+  String get blocked => 'Aucune estimation — un job en file n’a nulle part où s’exécuter';
+  @override
+  String typical({required Object mean, required Object median}) => 'Moyenne ${mean} · médiane ${median}';
+  @override
+  String recorded({required Object n, required Object needed}) => '${n} jobs terminés enregistrés sur ${needed}';
+  @override
+  String buildingHint({required Object needed}) =>
+      'L’estimation apparaît une fois ${needed} jobs terminés enregistrés.';
+  @override
+  String get emptyHint =>
+      'Aucun job terminé enregistré pour l’instant. Les durées apparaissent à mesure que les jobs se terminent.';
+  @override
+  String get offHint => 'Définissez eta.enabled: true dans config.yaml pour enregistrer les durées des jobs terminés.';
+  @override
+  late final _Translations$fleet$eta$confidence$fr confidence = _Translations$fleet$eta$confidence$fr._(_root);
+  @override
+  late final _Translations$fleet$eta$help$fr help = _Translations$fleet$eta$help$fr._(_root);
 }
 
 // Path: intents.status
@@ -1658,6 +2188,9 @@ class _Translations$intents$status$fr extends Translations$intents$status$en {
   String get running => 'La flotte tourne.';
   @override
   String get autoResume => 'La reprise automatique est activée — elle libérera la flotte lorsque la file sera vide.';
+  @override
+  String autoResumeCadence({required Object seconds}) =>
+      'La reprise automatique est activée — elle revérifie la file toutes les ${seconds} s et reprend dès qu’elle est vide.';
   @override
   String active({required Object active, required Object capacity}) => '${active} VM actives sur ${capacity}.';
   @override
@@ -1753,6 +2286,9 @@ class _Translations$intents$vm$fr extends Translations$intents$vm$en {
   @override
   String deleting({required Object id}) =>
       'La suppression de ${id} est en cours — vérifiez l’état de la flotte dans un instant.';
+  @override
+  String get stillPaused =>
+      'La flotte est toujours en pause ; reprenez-la quand vous voulez que de nouveaux jobs s’exécutent.';
 }
 
 // Path: intents.diagnosis
@@ -1778,6 +2314,8 @@ class _Translations$intents$diagnosis$fr extends Translations$intents$diagnosis$
   String deleting({required Object id}) => 'La VM ${id} est en cours de suppression.';
   @override
   String failed({required Object id}) => 'La VM ${id} a échoué.';
+  @override
+  String unknownPhase({required Object id, required Object phase}) => 'VM ${id} : ${phase}.';
   @override
   String job({required Object job}) => 'Elle traite le job ${job}.';
   @override
@@ -1814,10 +2352,30 @@ class _Translations$intents$doctor$fr extends Translations$intents$doctor$en {
   @override
   String get ready => 'Tout est en ordre.';
   @override
+  String get readyInPart =>
+      'Tout ce qui a été vérifié est en ordre. Ouvrez le diagnostic pour voir ce que ce daemon ne vérifie pas.';
+  @override
   String get notReady => 'kinhin n’est pas tout à fait prêt. Ouvrez le diagnostic pour plus de détails.';
+  @override
+  String problem({required Object title, required Object detail}) => '${title}: ${detail}';
   @override
   String problems({required Object title, required Object detail, required Object more}) =>
       '${title} : ${detail} (et ${more} de plus)';
+}
+
+// Path: intents.failed
+class _Translations$intents$failed$fr extends Translations$intents$failed$en {
+  _Translations$intents$failed$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notSetUp => 'kinhin n’est pas encore configuré. Ouvrez kinhin pour terminer la configuration.';
+  @override
+  String get busy => 'La flotte est déjà en train de démarrer ou de s’arrêter. Réessayez dans un instant.';
+  @override
+  String get tooOld => 'Cette action nécessite un daemon plus récent. Mettez le daemon à jour pour l’utiliser.';
 }
 
 // Path: isolation.banner
@@ -1833,6 +2391,9 @@ class _Translations$isolation$banner$fr extends Translations$isolation$banner$en
   @override
   String get ownUserOff =>
       'Testé en conditions réelles contre des jobs hostiles. Les tâches en bac à sable sous votre propre utilisateur sont désactivées : une tâche en bac à sable s’exécute donc sous un utilisateur distinct et ne lit que ce que tout utilisateur de ce Mac peut lire.';
+  @override
+  String get linux =>
+      'Sous Linux, le bac à sable a résisté à des tâches hostiles dans un conteneur cloud. Aucune machine Linux physique n’a encore été essayée. Une tâche en bac à sable s’exécute sous votre propre utilisateur et partage le noyau de la machine : ne lui confiez donc que du code de confiance.';
 }
 
 // Path: isolation.reach
@@ -1845,10 +2406,20 @@ class _Translations$isolation$reach$fr extends Translations$isolation$reach$en {
   @override
   String get title => 'Ce qu’une tâche en bac à sable peut encore atteindre';
   @override
+  String get details => 'Détails';
+  @override
   String get ownUser => 'Sous votre propre utilisateur (`isolation: shared`)';
   @override
   String get ownUserText =>
       'Les variables et les arguments de vos autres programmes, ainsi que les fichiers hors de votre dossier personnel, comme /Applications, /opt et /usr/local.';
+  @override
+  String get ownUserTextLinux =>
+      'Le reste du système, comme /etc et /opt, là où votre utilisateur peut le lire. Les dossiers personnels, /tmp, /run et les autres disques sont masqués, sauf le dossier propre à la tâche, ses outils et ce que désigne `allow_read:`.';
+  @override
+  String get kernel => 'Noyau';
+  @override
+  String get kernelText =>
+      'Elle partage le noyau de la machine, comme une tâche Docker : un exploit du noyau permet donc d’en sortir.';
   @override
   String get xcode => 'Avec le profil xcode, sous votre propre utilisateur';
   @override
@@ -1870,6 +2441,9 @@ class _Translations$isolation$reach$fr extends Translations$isolation$reach$en {
   String get closedText =>
       'La mémoire partagée est refusée, et un hook git posé par une tâche reste dans son exécution.';
   @override
+  String get closedTextLinux =>
+      'Elle ne voit que ses propres processus, mémoire partagée et réseau, et ne peut pas ouvrir de sockets Unix, y compris celui de Docker.';
+  @override
   String get guide => 'Lire le guide sur l’isolation';
 }
 
@@ -1880,6 +2454,10 @@ class _Translations$isolation$levels$fr extends Translations$isolation$levels$en
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Niveau d’isolation';
+  @override
+  String get subtitle => 'Ce qu’un job ou une tâche peut voir et toucher. Se règle dans config.yaml.';
   @override
   late final _Translations$isolation$levels$vm$fr vm = _Translations$isolation$levels$vm$fr._(_root);
   @override
@@ -1898,6 +2476,10 @@ class _Translations$isolation$jobs$fr extends Translations$isolation$jobs$en {
 
   // Translations
   @override
+  String get title => 'Jobs CI';
+  @override
+  String get fleet => '`isolation:` pour toute la flotte';
+  @override
   String get unset => 'non défini (strict)';
   @override
   String project({required Object pattern}) => 'Projet ${pattern}';
@@ -1911,6 +2493,22 @@ class _Translations$isolation$jobs$fr extends Translations$isolation$jobs$en {
   String get on => 'Oui';
   @override
   String get off => 'Désactivé';
+  @override
+  String get gvisor => 'gVisor (runsc) pour les conteneurs strict';
+  @override
+  String get gvisorDetail =>
+      'Exécute chaque job de conteneur strict sous gVisor, un noyau en espace utilisateur. Plus lent, avec une surface d’attaque du noyau plus réduite.';
+  @override
+  String get gvisorMissing =>
+      'Indisponible : aucun runtime runsc n’a été trouvé sur ce Mac. Installez gVisor pour l’activer.';
+  @override
+  String get gvisorMissingMachine =>
+      'Indisponible : aucun runtime runsc n’a été trouvé sur cette machine. Installez gVisor pour l’activer.';
+  @override
+  String get gvisorOff => 'runsc a été trouvé. `docker.runtime_sandbox: gvisor` dans config.yaml l’active.';
+  @override
+  String get gvisorNotChecked =>
+      'Non vérifié : le daemon n’indique pas s’il existe un runtime runsc. `docker.runtime_sandbox: gvisor` dans config.yaml l’active.';
   @override
   String get unsetMeans =>
       'Non défini signifie strict : chaque runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela.';
@@ -1938,6 +2536,9 @@ class _Translations$isolation$accounts$fr extends Translations$isolation$account
   @override
   String get refused => 'Strict ne démarre aucun runner pour ce compte : ses jobs attendent.';
   @override
+  String unreachable({required Object host}) =>
+      '${host} se trouve sur cette machine ou sur un réseau privé, qu’un runner strict ne peut pas atteindre ; il ne pourrait donc jamais s’enregistrer.';
+  @override
   String get trust => '`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute.';
 }
 
@@ -1948,6 +2549,20 @@ class _Translations$isolation$runners$fr extends Translations$isolation$runners$
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Runners par VM strict';
+  @override
+  String get subtitle => 'runners_per_vm dans config.yaml. Désactivé par défaut.';
+  @override
+  String get label => 'Runners par VM';
+  @override
+  String get help =>
+      'De 1 à 8. À 1, chaque job a une VM pour lui seul. Au-dessus de 1, les runners partagent une VM Tart en tant qu’utilisateurs invités distincts. Il n’y a pas de frontière de VM entre ces jobs.';
+  @override
+  String get held => 'Limité à 1';
+  @override
+  String get shared =>
+      'Les runners partagent chaque VM. Ces jobs partagent le réseau, le disque, la mémoire et le noyau de l’invité.';
   @override
   String get strictShared =>
       'Les jobs partagent chaque VM macOS strict en tant qu\'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.';
@@ -1967,13 +2582,28 @@ class _Translations$isolation$profile$fr extends Translations$isolation$profile$
 
   // Translations
   @override
+  String get title => 'Profil du bac à sable';
+  @override
   String get subtitle =>
       'Une tâche en choisit un avec `profile:`, puis ajoute des hôtes avec `network:` et des chemins avec `allow_read:`.';
+  @override
+  String get canWrite => 'Peut écrire';
+  @override
+  String get cannotRead => 'Ne peut pas lire';
+  @override
+  String get otherRuns => 'Dossiers des autres tâches';
   @override
   String get stillReadable => 'Le dossier de l’exécution, ses outils et ce que désigne `allow_read:` restent lisibles.';
   @override
   String get sharedTemp =>
       'Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance.';
+  @override
+  String get hosts => 'Hôtes réseau autorisés';
+  @override
+  String get noNetwork => 'Pas de réseau.';
+  @override
+  String get noSimulator =>
+      'Le simulateur iOS et la signature de code avec le trousseau de session ne sont pas disponibles.';
 }
 
 // Path: isolation.cache
@@ -1983,6 +2613,8 @@ class _Translations$isolation$cache$fr extends Translations$isolation$cache$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Cache des toolchains partagé';
   @override
   String get text =>
       'Uniquement pour les projets qui activent `share_cache`. Les instances strict ne le montent pas ; les instances shared reçoivent une copie privée issue d’une base en lecture seule.';
@@ -1996,7 +2628,22 @@ class _Translations$isolation$engine$fr extends Translations$isolation$engine$en
 
   // Translations
   @override
+  String get title => 'Moteur du bac à sable';
+  @override
+  String get subtitle =>
+      'kinhin utilise sandbox-runtime (srt), un projet open source d’Anthropic en bêta, pour construire le bac à sable.';
+  @override
+  String get missing =>
+      'Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas installé.';
+  @override
+  String get notReady => 'Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas prêt.';
+  @override
   String get copyCommand => 'Copier la commande';
+  @override
+  String minimum({required Object version}) => 'Nécessite ${version} ou ultérieur';
+  @override
+  String get seatbelt =>
+      'Les bacs à sable utilisent Seatbelt d’Apple, qu’Apple a déclaré obsolète mais fournit toujours.';
 }
 
 // Path: isolation.ownUser
@@ -2015,6 +2662,10 @@ class _Translations$isolation$ownUser$fr extends Translations$isolation$ownUser$
   @override
   String get text =>
       'Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable.';
+  @override
+  String get fixed => 'Ce daemon ne peut pas encore modifier ce réglage.';
+  @override
+  String get failed => 'Le réglage n’a pas été modifié';
 }
 
 // Path: isolation.users
@@ -2044,9 +2695,30 @@ class _Translations$isolation$users$fr extends Translations$isolation$users$en {
   @override
   String get idle => 'Libre';
   @override
+  String get perTask => 'Utilisateurs éphémères par tâche';
+  @override
+  String get perTaskYes => 'Doctor : chaque tâche reçoit un nouvel utilisateur macOS, supprimé quand elle se termine.';
+  @override
+  String get perTaskNo => 'Doctor : ce Mac ne peut pas créer d’utilisateurs par tâche.';
+  @override
+  String get perTaskUnknown => 'Doctor n’a pas encore vérifié ce point. Lancez kinhin doctor pour le voir.';
+  @override
+  String get available => 'Disponible';
+  @override
+  String get notAvailable => 'Non disponible';
+  @override
+  String get notChecked => 'Non vérifié';
+  @override
+  String get removeHint => 'L’app ne les installe pas. Réglages → Bac à sable permet de les retirer.';
+  @override
+  String get installHint => 'L’app ne les installe pas. Exécutez ces commandes vous-même.';
+  @override
   String get ready => 'Les utilisateurs du bac à sable sont installés.';
   @override
   String get checking => 'Vérification des utilisateurs du bac à sable…';
+  @override
+  String get unknown =>
+      'Non vérifié : le daemon n’indique pas si les utilisateurs du bac à sable sont installés. Les tâches strictes en bac à sable sont refusées tant qu’ils ne le sont pas.';
   @override
   String get missingBanner =>
       'Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.';
@@ -2070,9 +2742,41 @@ class _Translations$isolation$host$fr extends Translations$isolation$host$en {
   @override
   String get title => 'Hôte (ce Mac)';
   @override
+  String get titleMachine => 'Hôte (cette machine)';
+  @override
+  String get subtitle => 'Tâches et routes qui s’exécutent directement sur votre Mac.';
+  @override
+  String get subtitleMachine => 'Tâches et routes qui s’exécutent directement sur cette machine.';
+  @override
   String get unisolated => 'Non isolé';
   @override
+  String refused({required Object route}) =>
+      'kinhin ne peut pas encore mettre un runner CI en bac à sable, donc aucun runner hôte ne démarre (${route} demande l’isolation).';
+  @override
+  String refusedRoute({required Object pattern}) => 'la route hôte ${pattern}';
+  @override
+  String get warning =>
+      'Les routes hôte s’exécutent sans isolation. Une prochaine version les mettra en bac à sable, ce qui bloquerait :';
+  @override
+  String get blocksHooks =>
+      'l’installation de hooks git et l’écriture de .gitconfig ou des fichiers de démarrage du shell dans le répertoire de travail du job';
+  @override
+  String get blocksKeys =>
+      'la lecture de ~/.ssh et du trousseau de session, donc aucune signature de code avec une identité qui y est stockée';
+  @override
+  String get blocksKeysMachine => 'la lecture de ~/.ssh et des autres identifiants de l’utilisateur';
+  @override
+  String get blocksDocker => 'l’utilisation de Docker';
+  @override
   String get blocksSimulator => 'le simulateur iOS';
+  @override
+  String get blocksWrites => 'l’écriture en dehors du répertoire du job';
+  @override
+  String get blocksNetwork => 'l’accès réseau aux hôtes qui ne figurent pas sur une liste d’autorisation';
+  @override
+  String get nothing => 'Rien n’est configuré pour s’exécuter sans isolation sur ce Mac.';
+  @override
+  String get nothingMachine => 'Rien n’est configuré pour s’exécuter sans isolation sur cette machine.';
 }
 
 // Path: menu.app
@@ -2151,7 +2855,15 @@ class _Translations$pipeline$states$fr extends Translations$pipeline$states$en {
 
   // Translations
   @override
+  String get pending => 'En file';
+  @override
   String get running => 'En cours';
+  @override
+  String get succeeded => 'Réussi';
+  @override
+  String get failed => 'Échec';
+  @override
+  String get skipped => 'Ignoré';
   @override
   String get cancelled => 'Annulé';
 }
@@ -2164,8 +2876,12 @@ class _Translations$runtimesPage$configProblem$fr extends Translations$runtimesP
 
   // Translations
   @override
+  String get subtitle => 'Problème de config';
+  @override
   String banner({required Object reason}) =>
       'config.yaml pose problème — ${reason}. Corrigez-le avec Modifier le YAML…';
+  @override
+  String get readOnly => 'La capacité et le routage sont en lecture seule tant que config.yaml ne se charge pas.';
 }
 
 // Path: runtimesPage.capacity
@@ -2176,19 +2892,36 @@ class _Translations$runtimesPage$capacity$fr extends Translations$runtimesPage$c
 
   // Translations
   @override
+  String get title => 'Capacité de la flotte';
+  @override
+  String get subtitle =>
+      'S’applique à tous les runtimes. Les modifications restent en attente jusqu’à ce que vous cliquiez sur Appliquer.';
+  @override
   String get maxRunners => 'Nombre maximal de VM simultanées';
   @override
   String get minRunners => 'Le moins gardés prêts';
   @override
   String get runnersPerVm => 'Jobs par VM';
   @override
+  String get pollInterval => 'Chercher des jobs toutes les (s)';
+  @override
   String get autoResume => 'Reprendre d’elle-même une fois la file vide';
   @override
   String get ephemeral => 'Une VM neuve pour chaque job (recommandé)';
   @override
+  String get eachVm => 'Chaque VM';
+  @override
   String get cpuCores => 'Cœurs CPU';
   @override
   String get memory => 'Mémoire (Go)';
+  @override
+  String get keepFreeMac => 'À garder libre pour votre Mac';
+  @override
+  String get keepFreeOther => 'À garder libre pour cette machine';
+  @override
+  String get cpu => 'CPU';
+  @override
+  String get disk => 'Disque (Go)';
   @override
   String get sharesMacOs =>
       'Les jobs partagent chaque VM macOS strict en tant qu\'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.';
@@ -2198,6 +2931,8 @@ class _Translations$runtimesPage$capacity$fr extends Translations$runtimesPage$c
   @override
   String get noMacOsVm =>
       'Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job.';
+  @override
+  String get pollIntervalShort => 'Chercher toutes les (s)';
 }
 
 // Path: runtimesPage.idle
@@ -2208,9 +2943,28 @@ class _Translations$runtimesPage$idle$fr extends Translations$runtimesPage$idle$
 
   // Translations
   @override
+  String get keepIdle => 'Garder inactifs';
+  @override
+  String get warmVms => 'VM préchauffées';
+  @override
+  String get warmHint => 'Démarrées mais non enregistrées ; ≤ nombre maximal de VM simultanées';
+  @override
   String get vmsKeptReady => 'VM gardées prêtes';
   @override
+  String macOsLimit({required Object n}) => 'macOS autorise ${n} VM par Mac, toutes images confondues';
+  @override
   String get defaultPoolHint => 'Utilisé par le pool par défaut';
+  @override
+  String get withoutRestart => 'S’applique sans redémarrage';
+  @override
+  String exceedsMost({required Object n}) => 'Dépasse « Maximum simultané » (${n})';
+  @override
+  String exceedsFleet({required Object n}) => 'Dépasse « Nombre maximal de VM simultanées » (${n})';
+  @override
+  String totalExceedsFleet({required Object total, required Object n}) =>
+      '« Garder inactifs » totalise ${total}, plus que « Nombre maximal de VM simultanées » (${n})';
+  @override
+  String about({required Object name, required Object problem}) => '${name}: ${problem}';
 }
 
 // Path: runtimesPage.apply
@@ -2228,6 +2982,8 @@ class _Translations$runtimesPage$apply$fr extends Translations$runtimesPage$appl
     other: '${n} modifications non appliquées — Appliquer redémarre la flotte si nécessaire.',
   );
   @override
+  String get none => 'Aucune modification non appliquée';
+  @override
   String get applied => 'Appliqué ✓';
   @override
   String notApplied({required Object reason}) => 'Non appliqué — ${reason}';
@@ -2243,6 +2999,18 @@ class _Translations$runtimesPage$split$fr extends Translations$runtimesPage$spli
   @override
   String get title => 'Répartition entre runtimes';
   @override
+  String get subtitle =>
+      'Les parts totalisent toujours 100 %. Faites glisser ou saisissez un nombre ; verrouillez un pool pour conserver sa part.';
+  @override
+  String get single =>
+      'Un seul runtime est activé, il n’y a donc rien à répartir. Activez-en un autre pour partager la capacité.';
+  @override
+  String get afterApply => 'Le nombre d’instances change une fois que vous cliquez sur Appliquer';
+  @override
+  String get lock => 'Verrouiller';
+  @override
+  String get unlock => 'Déverrouiller';
+  @override
   String lockHint({required Object name}) =>
       'Verrouille la part de ${name} pour que les autres curseurs n’y touchent pas';
   @override
@@ -2256,12 +3024,24 @@ class _Translations$runtimesPage$split$fr extends Translations$runtimesPage$spli
   @override
   String percent({required Object name}) => 'Pourcentage du budget ${name}';
   @override
+  String cap({required Object n}) => 'cap ${n}';
+  @override
+  String get noCap => 's. o.';
+  @override
   String summary({required Object parts}) => 'Répartition de la capacité : ${parts}';
   @override
   String cappedOne({required Object limit, required Object name}) => 'Plafonné à ${limit} — ${name} est verrouillé.';
   @override
   String cappedMany({required Object limit, required Object names}) =>
       'Plafonné à ${limit} — ${names} sont verrouillés.';
+  @override
+  String starved({required num n, required Object name}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+        n,
+        one: '${name} a un cap de 0 avec cette répartition — ${n} route vers lui n’obtiendra jamais de runner',
+        many: '${name} a un cap de 0 avec cette répartition — ${n} routes vers lui n’obtiendront jamais de runner',
+        other: '${name} a un cap de 0 avec cette répartition — ${n} routes vers lui n’obtiendront jamais de runner',
+      );
 }
 
 // Path: runtimesPage.card
@@ -2272,11 +3052,27 @@ class _Translations$runtimesPage$card$fr extends Translations$runtimesPage$card$
 
   // Translations
   @override
+  String get ready => 'prêt';
+  @override
+  String missing({required Object tool}) => '${tool} manquant';
+  @override
+  String get needsAttention => 'à vérifier';
+  @override
   String get kDefault => 'par défaut';
+  @override
+  String get unisolated => 'non isolé';
   @override
   String enable({required Object name}) => 'Activer le pool ${name}';
   @override
   String get staysOn => 'Le runtime par défaut, ou un runtime utilisé par une route, reste activé.';
+  @override
+  String get installContainerFirst => 'Installez le conteneur Apple pour l’activer.';
+  @override
+  String get dockerOptional => 'Docker n’est pas installé — facultatif.';
+  @override
+  String get openDocker => 'Ouvrir Docker';
+  @override
+  String get openDockerFailed => 'Impossible d’ouvrir Docker';
 }
 
 // Path: runtimesPage.tool
@@ -2287,7 +3083,11 @@ class _Translations$runtimesPage$tool$fr extends Translations$runtimesPage$tool$
 
   // Translations
   @override
+  String get containerService => 'Service de conteneurs';
+  @override
   String get installed => 'installé ✓';
+  @override
+  String get serviceRunning => 'service en cours d’exécution';
   @override
   String get serviceStopped => 'installé, mais son service ne tourne pas';
   @override
@@ -2300,6 +3100,66 @@ class _Translations$runtimesPage$tool$fr extends Translations$runtimesPage$tool$
   String get install => 'Installer…';
   @override
   String get startService => 'Démarrer le service';
+  @override
+  String get startFailed => 'Impossible de démarrer le service de conteneurs';
+}
+
+// Path: runtimesPage.image
+class _Translations$runtimesPage$image$fr extends Translations$runtimesPage$image$en {
+  _Translations$runtimesPage$image$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get base => 'Image de base';
+  @override
+  String get needsTart => 'nécessite d’abord tart';
+  @override
+  String get ready => 'prêt ✓';
+  @override
+  String get notPrepared => 'pas encore préparée';
+  @override
+  String get prepare => 'Préparer l’image';
+  @override
+  String get rebuild => 'Reconstruire l’image…';
+  @override
+  String get build => 'Construire l’image…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'La préparation de l’image macOS télécharge et stocke environ ${gb} Go et prend environ ${time}, une seule fois. Vous pouvez démarrer la flotte pendant ce temps : elle continue en arrière-plan et les jobs macOS commencent à la fin. Les runtimes Linux sont bien plus légers.';
+  @override
+  String get other => 'Autre…';
+  @override
+  String usual({required Object title}) => '${title} (par défaut)';
+  @override
+  String get custom => 'Image de base personnalisée';
+  @override
+  String get customHint => 'p. ex. debian:12 ou ghcr.io/org/image:tag';
+  @override
+  String get pin => 'Épingler…';
+  @override
+  String get resolving => 'Résolution…';
+  @override
+  String get pinHelp =>
+      'Demande au registre quel digest il sert et enregistre la référence épinglée, afin que chaque build utilise des bits identiques';
+  @override
+  String get saved => 'Image de base enregistrée. Reconstruisez l’image pour qu’elle soit prise en compte.';
+  @override
+  String savedNamed({required Object name}) =>
+      'Image de base enregistrée. Reconstruisez « ${name} » pour qu’elle soit prise en compte.';
+  @override
+  late final _Translations$runtimesPage$image$problem$fr problem = _Translations$runtimesPage$image$problem$fr._(_root);
+  @override
+  String get byHand =>
+      'L’app ne peut pas encore construire d’images sur ce système. Cette commande construit l’image dans un terminal.';
+  @override
+  String get missingByHand =>
+      'L’image du runner n’existe pas encore, donc les jobs ne peuvent pas démarrer. Cette commande la construit dans un terminal ; l’app la détecte dès qu’elle est prête.';
+  @override
+  String get startFailed => 'Impossible de construire l’image';
+  @override
+  String get costTime => '20 à 60 minutes';
 }
 
 // Path: runtimesPage.rebuild
@@ -2321,6 +3181,12 @@ class _Translations$runtimesPage$rebuild$fr extends Translations$runtimesPage$re
       'Cela remplace l’image existante par une nouvelle construction depuis son image de base et prend du temps.';
   @override
   String get confirm => 'Reconstruire';
+  @override
+  String get linuxTitle => 'Reconstruire l’image Linux ?';
+  @override
+  String get linuxMessage => 'Cela prend du temps et met en pause les nouveaux jobs Linux.';
+  @override
+  String get linuxConfirm => 'Reconstruire l’image Linux';
 }
 
 // Path: runtimesPage.images
@@ -2345,6 +3211,8 @@ class _Translations$runtimesPage$images$fr extends Translations$runtimesPage$ima
   @override
   String get add => 'Ajouter une image';
   @override
+  String exists({required Object name}) => 'Une image nommée « ${name} » existe déjà.';
+  @override
   String removed({required Object name}) =>
       '« ${name} » retiré de la config. Sa VM préparée est toujours sur le disque (tart delete ${name}).';
 }
@@ -2356,6 +3224,15 @@ class _Translations$runtimesPage$tartLinux$fr extends Translations$runtimesPage$
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get toggle => 'Servir aussi les jobs Linux avec tart (VM Linux)';
+  @override
+  String get hint => 'Tart Linux sert les jobs avec le label macos retiré.';
+  @override
+  String get base => 'Image de base Linux';
+  @override
+  String get chosenBelow =>
+      'tart exécute des jobs Linux — son image de base se choisit ci-dessous. Ajoutez une image macOS sous Plus d’images pour que les jobs macOS aient encore où s’exécuter.';
   @override
   String get labelWarning =>
       'Les labels de votre flotte incluent « macos », donc les jobs macOS seraient envoyés à cette VM Linux. Dans config.yaml, retirez « macos » des labels (ajoutez « linux » si les jobs le demandent).';
@@ -2374,6 +3251,20 @@ class _Translations$runtimesPage$docker$fr extends Translations$runtimesPage$doc
   String get native => 'arm64 (natif)';
   @override
   String get emulated => 'amd64 (émulé)';
+  @override
+  String get nativeAmd64 => 'amd64 (natif)';
+  @override
+  String get emulatedArm64 => 'arm64 (émulé)';
+  @override
+  String get mostAtOnce => 'Maximum simultané';
+  @override
+  String get emulationNotice =>
+      'linux/amd64 s’exécute par émulation sur Apple Silicon (Rosetta si elle est activée dans Docker Desktop, sinon QEMU). Attendez-vous à des jobs plus lents (QEMU peut être plusieurs fois plus lent) et à ce que certains logiciels échouent sous émulation : les JIT, certains builds Go/Java/.NET et tout ce qui utilise des instructions CPU non prises en charge. Préférez linux/arm64, sauf si un job a besoin de x86_64. L’émulation est assurée par votre fournisseur Docker ; kinhin ne la configure pas.';
+  @override
+  String emulationNoticeOther({required Object other, required Object native}) =>
+      'linux/${other} s’exécute par émulation (QEMU) sur cette machine. Attendez-vous à des jobs plusieurs fois plus lents et à ce que certains logiciels échouent sous émulation : les JIT, certains builds Go/Java/.NET et tout ce qui utilise des instructions CPU non prises en charge. Préférez linux/${native}, sauf si un job a besoin de ${other}.';
+  @override
+  String get rebuildAfter => 'Reconstruisez l’image Docker après avoir changé d’architecture.';
 }
 
 // Path: runtimesPage.pools
@@ -2395,6 +3286,10 @@ class _Translations$runtimesPage$pools$fr extends Translations$runtimesPage$pool
   String editNamed({required Object name}) => 'Modifier le pool de conteneurs ${name}';
   @override
   String removeNamed({required Object name}) => 'Retirer le pool de conteneurs ${name}';
+  @override
+  String get built => 'construite';
+  @override
+  String get notBuilt => 'non construite';
   @override
   String get off => 'Désactivé';
   @override
@@ -2448,7 +3343,15 @@ class _Translations$runtimesPage$poolSheet$fr extends Translations$runtimesPage$
   @override
   String get nameHint => 'p. ex. big';
   @override
+  String get labels => 'Labels';
+  @override
   String get labelsHint => 'p. ex. linux, big';
+  @override
+  String get cpus => 'CPU';
+  @override
+  String get most => 'Maximum simultané';
+  @override
+  String get idleFloor => 'Minimum inactif';
   @override
   String inherits({required Object value}) => 'hérite de ${value}';
   @override
@@ -2473,11 +3376,33 @@ class _Translations$runtimesPage$poolSheet$fr extends Translations$runtimesPage$
   @override
   String get baseImage => 'Image de base';
   @override
+  String get flags => 'Options d’exécution (une par ligne)';
+  @override
   String get help =>
       'Laissez un champ vide pour reprendre la valeur de la section container:. Les options d’exécution prennent un argument par ligne. Les runners du pool portent aussi le label kinhin-container-<name> ; construisez son image avec kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$fr problem =
       _Translations$runtimesPage$poolSheet$problem$fr._(_root);
+}
+
+// Path: runtimesPage.host
+class _Translations$runtimesPage$host$fr extends Translations$runtimesPage$host$en {
+  _Translations$runtimesPage$host$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get detailMac =>
+      'Exécute des jobs directement sur votre Mac, sans isolation. Utilisé uniquement par les routes que vous ajoutez.';
+  @override
+  String get detailOther =>
+      'Exécute des jobs directement sur cette machine, sans isolation. Utilisé uniquement par les routes que vous ajoutez.';
+  @override
+  String get noSwitch =>
+      'Pas d’interrupteur d’activation — ajoutez une route vers un dépôt de confiance. Chaque route hôte nécessite un consentement explicite.';
+  @override
+  String get rights => 'Un tel job peut lire les jetons de kinhin, et utiliser Docker si votre utilisateur le peut.';
 }
 
 // Path: runtimesPage.routes
@@ -2490,15 +3415,29 @@ class _Translations$runtimesPage$routes$fr extends Translations$runtimesPage$rou
   @override
   String get title => 'Routes';
   @override
+  String get subtitle => 'Envoyez un dépôt, ou un seul workflow, vers un runtime.';
+  @override
   String get add => 'Ajouter une route…';
   @override
   String get none => 'Aucune route — chaque job utilise le pool par défaut.';
   @override
   String removeNamed({required Object pattern}) => 'Retirer la route ${pattern}';
   @override
+  String get workflow => '(workflow)';
+  @override
+  String get defaultRuntime => 'Les jobs sans route s’exécutent sur';
+  @override
   String get defaultHelp => 'Le pool par défaut garde aussi la part que les autres laissent.';
   @override
   String unmatched({required Object name}) => 'Jobs sans correspondance → ${name}';
+  @override
+  String get fleetLabels => 'Labels de base de la flotte (chaque runner)';
+  @override
+  String get containerLabels => 'Labels supplémentaires des conteneurs';
+  @override
+  String get labelsHelp => 'Les jobs doivent demander un sous-ensemble de ces labels via runs-on.';
+  @override
+  String get yamlHelp => 'Tous les réglages sans commande se trouvent dans config.yaml.';
 }
 
 // Path: runtimesPage.addRoute
@@ -2509,11 +3448,21 @@ class _Translations$runtimesPage$addRoute$fr extends Translations$runtimesPage$a
 
   // Translations
   @override
+  String get title => 'Ajouter une route';
+  @override
+  String get subtitle =>
+      'Envoyez un dépôt, ou un seul workflow, vers un runtime. Utilisez owner/repo ou owner/repo@Workflow Name.';
+  @override
+  String get pattern => 'Motif de dépôt ou de workflow';
+  @override
   String get patternHint => 'acme/api  ou  acme/api@Workflow Name';
   @override
   String get runtime => 'Moteur d’exécution';
   @override
   String get consentMac => 'Hôte uniquement : exécuter le code de ce dépôt directement sur mon Mac, sans isolation';
+  @override
+  String get consentOther =>
+      'Hôte uniquement : exécuter le code de ce dépôt directement sur cette machine, sans isolation. Un tel job peut lire les jetons de kinhin, et utiliser Docker si votre utilisateur le peut.';
   @override
   late final _Translations$runtimesPage$addRoute$problem$fr problem = _Translations$runtimesPage$addRoute$problem$fr._(
     _root,
@@ -2533,6 +3482,14 @@ class _Translations$runtimesPage$editConfig$fr extends Translations$runtimesPage
   String get openFailed => 'Impossible d’ouvrir config.yaml';
   @override
   String get editor => 'Éditeur config.yaml';
+  @override
+  String get help => 'Enregistré seulement si le fichier se charge. La flotte redémarre si nécessaire.';
+  @override
+  String get changed =>
+      'Non enregistré : config.yaml a changé depuis que vous l’avez ouvert. Enregistrez de nouveau pour remplacer cette modification par ce texte, ou annulez et rouvrez-le pour la voir.';
+  @override
+  String masked({required Object mask}) =>
+      '${mask} remplace une valeur masquée. Laissez-le tel quel pour conserver cette valeur, ou saisissez-en une nouvelle.';
 }
 
 // Path: runtimesPage.install
@@ -2548,11 +3505,24 @@ class _Translations$runtimesPage$install$fr extends Translations$runtimesPage$in
   String get withHomebrew =>
       'kinhin exécutera ceci avec Homebrew. Cela peut prendre plusieurs minutes, et certains installeurs demandent votre mot de passe ou un premier lancement ensuite.';
   @override
+  String byHand({required Object tool}) =>
+      'kinhin ne peut pas encore installer ${tool} depuis l’app sur ce système. Installez-le vous-même : l’app le détecte dès qu’il est là.';
+  @override
+  String get inTerminal => 'Ceci nécessite votre mot de passe ; exécutez-le donc vous-même dans un terminal.';
+  @override
+  String get prepareImage => 'Télécharger ensuite l’image de base';
+  @override
+  String get prepareImageCost => 'Environ 60 Go ; prend 20 à 60 minutes.';
+  @override
   String get copyCommand => 'Copier la commande';
   @override
   String get copied => 'Copié';
   @override
+  String get openGuide => 'Ouvrir le guide';
+  @override
   String get install => 'Installer';
+  @override
+  String get startFailed => 'Impossible de démarrer l’installation';
 }
 
 // Path: runtimesPage.homebrew
@@ -2585,6 +3555,9 @@ class _Translations$runtimesPage$linux$fr extends Translations$runtimesPage$linu
   @override
   String get title => 'Choisir un runtime Linux';
   @override
+  String get subtitle =>
+      'Choisissez comment ce Mac exécute les jobs Linux. Vous pourrez changer cela plus tard dans Runtimes.';
+  @override
   String get tart => 'Tart (VM Linux)';
   @override
   String get containerSummary =>
@@ -2602,6 +3575,8 @@ class _Translations$runtimesPage$linux$fr extends Translations$runtimesPage$linu
   @override
   String get tartNeeds => 'tart (pour les VM macOS aussi)';
   @override
+  String get startInstall => 'Démarrer l’installation';
+  @override
   String get useIt => 'L’utiliser';
 }
 
@@ -2614,6 +3589,11 @@ class _Translations$settings$language$fr extends Translations$settings$language$
   // Translations
   @override
   String get title => 'Langage';
+  @override
+  String get system => 'Comme le système';
+  @override
+  String notKept({required Object reason}) =>
+      'Cela vaut jusqu’à ce que vous quittiez kinhin, mais n’a pas pu être enregistré : ${reason}';
 }
 
 // Path: settings.launch
@@ -2660,6 +3640,8 @@ class _Translations$settings$updates$fr extends Translations$settings$updates$en
   @override
   String version({required Object current}) => 'kinhin ${current}';
   @override
+  String get unversioned => 'version de développement';
+  @override
   String lastChecked({required Object current, required Object when}) =>
       'kinhin ${current} — dernière vérification : ${when}';
   @override
@@ -2675,9 +3657,15 @@ class _Translations$settings$updates$fr extends Translations$settings$updates$en
   @override
   String failed({required Object reason}) => 'Échec de la recherche de mise à jour : ${reason}';
   @override
+  String get elsewhere => 'Cette copie ne se met pas à jour toute seule. Mettez-la à jour comme vous l’avez installée.';
+  @override
   String get check => 'Rechercher des mises à jour…';
   @override
   String get install => 'Installer la mise à jour…';
+  @override
+  String get badge => 'Mise à jour disponible';
+  @override
+  String badgeHint({required Object version}) => 'Mise à jour disponible — kinhin ${version}';
 }
 
 // Path: settings.commandLine
@@ -2718,6 +3706,8 @@ class _Translations$settings$commandLine$fr extends Translations$settings$comman
   String get useThisCopy => 'Utiliser cette copie';
   @override
   String get pathHint => 'Si Terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH.';
+  @override
+  String get failed => 'Impossible de créer le lien';
 }
 
 // Path: settings.files
@@ -2729,6 +3719,11 @@ class _Translations$settings$files$fr extends Translations$settings$files$en {
   // Translations
   @override
   String get title => 'Fichiers';
+  @override
+  String get subtitle =>
+      'Tout ce qui se trouve ici est enregistré dans config.yaml — ouvrez-le pour les réglages sans commande.';
+  @override
+  String get logs => 'Journaux';
   @override
   String get openConfig => 'Ouvrir le fichier de config';
   @override
@@ -2745,6 +3740,8 @@ class _Translations$settings$telemetry$fr extends Translations$settings$telemetr
   @override
   String get title => 'Télémétrie';
   @override
+  String get subtitle => 'Envoyer des métriques et des traces à votre propre collecteur';
+  @override
   String get send => 'Envoyer la télémétrie';
   @override
   String on({required Object signals}) => 'La télémétrie est activée et exporte ${signals}.';
@@ -2760,6 +3757,8 @@ class _Translations$settings$telemetry$fr extends Translations$settings$telemetr
   @override
   String get exportedBy => 'Exporté par le daemon.';
   @override
+  String get prometheusUrl => 'URL Prometheus';
+  @override
   String get prometheusAddress => 'Adresse Prometheus';
   @override
   String get noProblems => 'Aucun problème d’export signalé.';
@@ -2769,6 +3768,8 @@ class _Translations$settings$telemetry$fr extends Translations$settings$telemetr
   @override
   String lastProblem({required Object when, required Object count, required Object message}) =>
       'Dernier problème d’export ${when} (${count} jusqu’ici) : ${message}';
+  @override
+  String ago({required Object time}) => 'il y a ${time}';
   @override
   String get turnedOn => 'Télémétrie activée dans config.yaml.';
   @override
@@ -2782,6 +3783,47 @@ class _Translations$settings$telemetry$fr extends Translations$settings$telemetr
       'L’adresse du collecteur, les signaux et le reste se définissent dans config.yaml. Mettez les identifiants du collecteur dans la variable d’environnement OTEL_EXPORTER_OTLP_HEADERS, jamais dans le fichier.';
 }
 
+// Path: settings.alerts
+class _Translations$settings$alerts$fr extends Translations$settings$alerts$en {
+  _Translations$settings$alerts$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Alertes';
+  @override
+  String get subtitle => 'Webhooks pour les échecs et les événements d’auto-correction';
+  @override
+  String get send => 'Envoyer des alertes';
+  @override
+  String get allEvents => 'tous les événements';
+  @override
+  String get test => 'Tester';
+  @override
+  String get none => 'Aucun webhook pour l’instant. Ajoutez-en un pour commencer à recevoir des alertes.';
+  @override
+  String get add => 'Ajouter un webhook…';
+  @override
+  String get turnedOn => 'Alertes activées dans config.yaml.';
+  @override
+  String get turnedOff => 'Alertes désactivées dans config.yaml.';
+  @override
+  String removed({required Object name}) => 'Webhook ${name} retiré.';
+  @override
+  String saved({required Object name}) => 'Webhook ${name} enregistré.';
+  @override
+  String tested({required Object name}) => 'Alerte de test envoyée à ${name}.';
+  @override
+  String testFailed({required Object name, required Object reason}) => 'Échec du test vers ${name} — ${reason}';
+  @override
+  String get hintMac =>
+      'Les URL des webhooks sont conservées dans config.yaml et affichées ici sans leur chemin. Les jetons vont dans le trousseau, jamais dans le fichier.';
+  @override
+  String get hint =>
+      'Les URL des webhooks sont conservées dans config.yaml et affichées ici sans leur chemin. Les jetons vont dans le magasin d’identifiants du système, jamais dans le fichier.';
+}
+
 // Path: settings.webhook
 class _Translations$settings$webhook$fr extends Translations$settings$webhook$en {
   _Translations$settings$webhook$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -2790,9 +3832,38 @@ class _Translations$settings$webhook$fr extends Translations$settings$webhook$en
 
   // Translations
   @override
+  String get addTitle => 'Ajouter un webhook';
+  @override
+  String get editTitle => 'Modifier le webhook';
+  @override
   String get name => 'Nom';
   @override
+  String get format => 'Format';
+  @override
+  String get url => 'URL';
+  @override
+  String get urlHint => 'https://hooks.example.com/…';
+  @override
+  String get urlKept => 'Laissez vide pour conserver l’URL enregistrée';
+  @override
+  String get token => 'Jeton';
+  @override
+  String get tokenHintMac => 'Jeton bearer facultatif, conservé dans le trousseau';
+  @override
+  String get tokenHint => 'Jeton bearer facultatif, conservé hors de config.yaml';
+  @override
+  String get minSeverity => 'Gravité minimale';
+  @override
   String get defaultSeverity => 'Par défaut';
+  @override
+  String get events => 'Événements';
+  @override
+  String get allEvents => 'Tous les types d’événements';
+  @override
+  String get noEvents => 'Choisissez au moins un type d’événement, ou tous.';
+  @override
+  String tokenNotStored({required Object reason}) =>
+      'Webhook enregistré, mais le jeton n’a pas pu être stocké — ${reason}';
 }
 
 // Path: settings.daemon
@@ -2808,7 +3879,13 @@ class _Translations$settings$daemon$fr extends Translations$settings$daemon$en {
   String get subtitleMac =>
       'La flotte s’exécute dans un LaunchAgent en arrière-plan qui continue après avoir quitté kinhin.';
   @override
+  String get subtitle => 'La flotte s’exécute dans un service en arrière-plan qui continue après avoir quitté kinhin.';
+  @override
   String get installed => 'Installé';
+  @override
+  String get yes => 'Oui';
+  @override
+  String get no => 'Non';
   @override
   String get running => 'En cours';
   @override
@@ -2827,6 +3904,12 @@ class _Translations$settings$daemon$fr extends Translations$settings$daemon$en {
   String get installing => 'Installation du daemon…';
   @override
   String get uninstalling => 'Désinstallation du daemon…';
+  @override
+  String get restartFailed => 'Impossible de redémarrer le daemon';
+  @override
+  String get installFailed => 'Impossible d’installer le daemon';
+  @override
+  String get uninstallFailed => 'Impossible de désinstaller le daemon';
   @override
   String get uninstallHint =>
       'La désinstallation arrête la flotte. kinhin réinstallera le daemon à la prochaine ouverture.';
@@ -2858,6 +3941,8 @@ class _Translations$settings$sandbox$fr extends Translations$settings$sandbox$en
 
   // Translations
   @override
+  String get title => 'Bac à sable';
+  @override
   String get users => 'Utilisateurs du bac à sable';
   @override
   String get ready => 'Installé';
@@ -2865,6 +3950,11 @@ class _Translations$settings$sandbox$fr extends Translations$settings$sandbox$en
   String get notInstalled => 'Non installé';
   @override
   String get needsAttention => 'À vérifier';
+  @override
+  String get notChecked => 'Non vérifié';
+  @override
+  String get unknown =>
+      'Cette version ne peut pas vérifier les utilisateurs du bac à sable ; ils sont donc peut-être encore sur ce Mac.';
   @override
   String get missing =>
       'Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.';
@@ -2877,6 +3967,20 @@ class _Translations$settings$sandbox$fr extends Translations$settings$sandbox$en
   String get repairWith => 'Réparez-les dans Terminal (une commande) :';
   @override
   String get copyCommand => 'Copier la commande';
+  @override
+  String get uninstall => 'Désinstaller le bac à sable';
+  @override
+  String get uninstallHint =>
+      'Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Demande votre mot de passe d’administrateur.';
+  @override
+  String get uninstallFailed => 'Impossible de désinstaller le bac à sable';
+  @override
+  String get confirmTitle => 'Supprimer les utilisateurs du bac à sable ?';
+  @override
+  String get confirmMessage =>
+      'Ceci supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*), leurs dossiers personnels et leur règle sudoers. Les tâches strictes en bac à sable en ont besoin : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`. Cette action est irréversible.';
+  @override
+  String get confirm => 'Les supprimer';
 }
 
 // Path: settings.reset
@@ -2891,7 +3995,11 @@ class _Translations$settings$reset$fr extends Translations$settings$reset$en {
   @override
   String get action => 'Réinitialiser kinhin…';
   @override
+  String get detail => 'Effacez les identifiants, le daemon ou tout. Trois confirmations.';
+  @override
   String get preparing => 'Préparation de la réinitialisation…';
+  @override
+  String get failed => 'Impossible de réinitialiser kinhin';
   @override
   String get scopeTitle => 'Réinitialiser kinhin';
   @override
@@ -2902,6 +4010,8 @@ class _Translations$settings$reset$fr extends Translations$settings$reset$en {
   @override
   String planTitle({required Object scope}) => 'Réinitialiser kinhin — ${scope} ?';
   @override
+  String get planMessage => 'Ceci sera effacé. Cette action est irréversible.';
+  @override
   String get wordTitle => 'Saisissez reset pour confirmer';
   @override
   String get wordMessage =>
@@ -2911,7 +4021,13 @@ class _Translations$settings$reset$fr extends Translations$settings$reset$en {
   @override
   String get erase => 'Effacer';
   @override
+  late final _Translations$settings$reset$sandboxToo$fr sandboxToo = _Translations$settings$reset$sandboxToo$fr._(
+    _root,
+  );
+  @override
   late final _Translations$settings$reset$scopes$fr scopes = _Translations$settings$reset$scopes$fr._(_root);
+  @override
+  late final _Translations$settings$reset$summaries$fr summaries = _Translations$settings$reset$summaries$fr._(_root);
 }
 
 // Path: settings.feedback
@@ -2923,6 +4039,12 @@ class _Translations$settings$feedback$fr extends Translations$settings$feedback$
   // Translations
   @override
   String get title => 'Commentaires';
+  @override
+  String get report => 'Signaler un problème';
+  @override
+  String get hint => 'Ouvre un ticket GitHub dans votre navigateur.';
+  @override
+  String get withSupport => 'Commentaires et soutien';
 }
 
 // Path: settings.support
@@ -2935,9 +4057,19 @@ class _Translations$settings$support$fr extends Translations$settings$support$en
   @override
   String get title => 'Soutenir kinhin';
   @override
+  String get subtitle => 'kinhin est gratuit et développé par une seule personne.';
+  @override
   String get open => 'Soutenir kinhin…';
   @override
+  String get hint => 'Ouvre la même fenêtre que l’étoile de la barre latérale.';
+  @override
   String get message => 'kinhin est gratuit et développé par une seule personne. Les dons et sponsors le font vivre.';
+  @override
+  String get gitHub => 'Parrainage mensuel ou ponctuel, avec paliers';
+  @override
+  String get payPal => 'Don ponctuel';
+  @override
+  String get coffee => 'Ponctuel ou 1 \$/mois';
   @override
   String get wantLogo => 'Votre logo ici ?';
   @override
@@ -2957,6 +4089,22 @@ class _Translations$setup$steps$fr extends Translations$setup$steps$en {
   late final _Translations$setup$steps$machine$fr machine = _Translations$setup$steps$machine$fr._(_root);
   @override
   String get review => 'Vérifier et démarrer';
+}
+
+// Path: setup.subtitles
+class _Translations$setup$subtitles$fr extends Translations$setup$subtitles$en {
+  _Translations$setup$subtitles$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$setup$subtitles$connect$fr connect = _Translations$setup$subtitles$connect$fr._(_root);
+  @override
+  String get machine =>
+      'Installez ce qu’il vous faut pour exécuter des jobs. Vous pourrez en ajouter plus tard dans Runtimes.';
+  @override
+  String get review => 'Vérifiez le résumé, puis démarrez. Tout peut être modifié plus tard dans Comptes et Runtimes.';
 }
 
 // Path: setup.buttons
@@ -2990,7 +4138,11 @@ class _Translations$setup$blockers$fr extends Translations$setup$blockers$en {
   String get runtime =>
       'Configurez de quoi exécuter les jobs (étape 2) : un runtime Linux (Docker ou conteneur Apple), ou tart pour les jobs macOS.';
   @override
+  String get runtimeDocker => 'Configurez de quoi exécuter les jobs (étape 2) : Docker.';
+  @override
   String label({required Object reasons}) => 'Impossible de continuer pour l’instant : ${reasons}';
+  @override
+  String get none => 'Prêt à démarrer.';
 }
 
 // Path: setup.mac
@@ -3055,6 +4207,8 @@ class _Translations$setup$linux$fr extends Translations$setup$linux$en {
   @override
   String get setUp => 'Configurer les jobs Linux…';
   @override
+  String get none => 'Aucun runtime Linux n’est actif.';
+  @override
   String get appleContainer => 'Conteneur Apple';
   @override
   String get docker => 'Docker';
@@ -3071,6 +4225,9 @@ class _Translations$setup$linux$fr extends Translations$setup$linux$en {
   late final _Translations$setup$linux$switchedOn$fr switchedOn = _Translations$setup$linux$switchedOn$fr._(_root);
   @override
   String get chooseTitle => 'Choisir un runtime Linux';
+  @override
+  String get chooseHint =>
+      'Choisissez comment ce Mac exécute les jobs Linux. Vous pourrez changer cela plus tard dans Runtimes.';
   @override
   late final _Translations$setup$linux$summaries$fr summaries = _Translations$setup$linux$summaries$fr._(_root);
   @override
@@ -3097,7 +4254,11 @@ class _Translations$setup$tools$fr extends Translations$setup$tools$en {
   @override
   String get missing => 'non installé';
   @override
+  String missingBecause({required Object reason}) => 'non installé — ${reason}';
+  @override
   String get stopped => 'installé, mais son service ne tourne pas';
+  @override
+  String stoppedBecause({required Object reason}) => 'installé, mais ne fonctionne pas — ${reason}';
   @override
   String unsupported({required Object reason}) => 'non pris en charge — ${reason}';
   @override
@@ -3127,6 +4288,8 @@ class _Translations$setup$install$fr extends Translations$setup$install$en {
   @override
   String download({required Object tool}) => 'Télécharger ${tool}';
   @override
+  String get failed => 'Impossible de démarrer l’installation';
+  @override
   String get brewTitle => 'Homebrew n’est pas installé';
   @override
   String brewHint({required Object tool}) =>
@@ -3142,6 +4305,8 @@ class _Translations$setup$review$fr extends Translations$setup$review$en {
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Vérification';
   @override
   String get serving => 'Sert :';
   @override
@@ -3159,9 +4324,18 @@ class _Translations$setup$review$fr extends Translations$setup$review$en {
   @override
   String get needed => 'Reste à faire :';
   @override
+  String item({required Object what}) => '•  ${what}';
+  @override
   String get autostart => 'Démarrer automatiquement la flotte à l’ouverture de session';
   @override
   late final _Translations$setup$review$labels$fr labels = _Translations$setup$review$labels$fr._(_root);
+  @override
+  String get nothingChosen => 'pas encore choisi';
+  @override
+  String imageShort({required Object gb}) => 'encore en préparation (environ ${gb} Go)';
+  @override
+  String accountShort({required Object target, required Object forge, required Object name}) =>
+      '${target} — ${forge}, compte ${name}';
 }
 
 // Path: setup.runsOn
@@ -3179,6 +4353,8 @@ class _Translations$setup$runsOn$fr extends Translations$setup$runsOn$en {
   String linux({required Object linux}) =>
       'Jobs Linux uniquement (${linux}) — les jobs macOS nécessitent tart, qui n’est pas configuré';
   @override
+  String linuxHost({required Object linux}) => 'Jobs Linux (${linux})';
+  @override
   String get nothing => 'rien pour l’instant';
 }
 
@@ -3192,7 +4368,14 @@ class _Translations$setup$tune$fr extends Translations$setup$tune$en {
   @override
   String get title => 'Ajuster (facultatif)';
   @override
+  String get subtitle => 'Répartissez votre capacité et découvrez comment fonctionnent les toolchains.';
+  @override
   late final _Translations$setup$tune$single$fr single = _Translations$setup$tune$single$fr._(_root);
+  @override
+  String shares({required Object runtime, required Object percent}) =>
+      'Les parts totalisent toujours 100 %. ${runtime} reçoit ce que les autres laissent : ${percent} %.';
+  @override
+  String share({required Object runtime}) => '${runtime}, part en %';
   @override
   String get toolchains => 'Toolchains';
   @override
@@ -3254,7 +4437,46 @@ class _Translations$tasks$gallery$fr extends Translations$tasks$gallery$en {
 
   // Translations
   @override
+  String get button => 'Galerie…';
+  @override
+  String get back => '‹ Tâches';
+  @override
+  String get title => 'Galerie de tâches';
+  @override
+  String get subtitle =>
+      'Des tâches toutes prêtes. Personnalisez-en une, puis ajoutez-la à votre configuration. Vous pouvez ajouter la même à nouveau sous un autre nom.';
+  @override
+  String get customize => 'Personnaliser…';
+  @override
+  String from({required Object name}) => 'De la galerie · ${name}';
+  @override
+  late final _Translations$tasks$gallery$dependencyAudit$fr dependencyAudit =
+      _Translations$tasks$gallery$dependencyAudit$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$staleBranches$fr staleBranches =
+      _Translations$tasks$gallery$staleBranches$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$outdatedDependencies$fr outdatedDependencies =
+      _Translations$tasks$gallery$outdatedDependencies$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$endpointUptime$fr endpointUptime =
+      _Translations$tasks$gallery$endpointUptime$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$certificateExpiry$fr certificateExpiry =
+      _Translations$tasks$gallery$certificateExpiry$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$apiReport$fr apiReport = _Translations$tasks$gallery$apiReport$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$repositoryMirror$fr repositoryMirror =
+      _Translations$tasks$gallery$repositoryMirror$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$aiReview$fr aiReview = _Translations$tasks$gallery$aiReview$fr._(_root);
+  @override
   late final _Translations$tasks$gallery$fields$fr fields = _Translations$tasks$gallery$fields$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$levels$fr levels = _Translations$tasks$gallery$levels$fr._(_root);
+  @override
+  late final _Translations$tasks$gallery$problems$fr problems = _Translations$tasks$gallery$problems$fr._(_root);
 }
 
 // Path: tasks.tiles
@@ -3311,7 +4533,14 @@ class _Translations$tasks$list$fr extends Translations$tasks$list$en {
   @override
   String get nextRun => 'Prochaine exécution';
   @override
+  String get lastRun => 'Dernière exécution';
+  @override
   String get on => 'Oui';
+  @override
+  String get disabled => 'Désactivée';
+  @override
+  String line({required Object place, required Object next, required Object last}) =>
+      '${place} · prochaine ${next} · dernière ${last}';
   @override
   String schedule({required Object name}) => 'Planifier ${name}';
   @override
@@ -3320,6 +4549,25 @@ class _Translations$tasks$list$fr extends Translations$tasks$list$en {
   @override
   String cannotRunMac({required Object name}) =>
       '${name} ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml.';
+  @override
+  String cannotRun({required Object name}) =>
+      '${name} ne peut pas s’exécuter sur cette machine avec son isolation et son runtime. Modifiez-les dans config.yaml.';
+}
+
+// Path: tasks.running
+class _Translations$tasks$running$fr extends Translations$tasks$running$en {
+  _Translations$tasks$running$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String since({required Object time}) => 'En cours · démarrée ${time}';
+  @override
+  String retries({required Object used, required Object all}) => '${used} nouvelles tentatives utilisées sur ${all}';
+  @override
+  String get note =>
+      'La sortie affiche les 500 lignes les plus récentes. Le journal complet est enregistré à la fin de l’exécution.';
 }
 
 // Path: tasks.places
@@ -3429,6 +4677,73 @@ class _Translations$tasks$schedule$fr extends Translations$tasks$schedule$en {
   String get byHand => 'Exécuter à la main';
   @override
   String every({required Object time}) => 'Toutes les ${time}';
+  @override
+  String inZone({required Object schedule, required Object zone}) => '${schedule} · ${zone}';
+  @override
+  String get hourly => 'Toutes les heures';
+  @override
+  String daily({required Object time}) => 'Tous les jours à ${time}';
+  @override
+  String weekdays({required Object time}) => 'Du lundi au vendredi à ${time}';
+  @override
+  String monthly({required Object time}) => 'Le premier du mois à ${time}';
+  @override
+  late final _Translations$tasks$schedule$days$fr days = _Translations$tasks$schedule$days$fr._(_root);
+}
+
+// Path: tasks.time
+class _Translations$tasks$time$fr extends Translations$tasks$time$en {
+  _Translations$tasks$time$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get now => 'maintenant';
+  @override
+  String inMinutes({required Object n}) => 'dans ${n} min';
+  @override
+  String inHours({required Object n}) => 'dans ${n} h';
+  @override
+  String inDays({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'dans ${n} jour',
+    many: 'dans ${n} jours',
+    other: 'dans ${n} jours',
+  );
+  @override
+  String today({required Object time}) => 'Aujourd’hui ${time}';
+  @override
+  String yesterday({required Object time}) => 'Hier ${time}';
+  @override
+  String dayAt({required Object day, required Object time}) => '${day} ${time}';
+  @override
+  String seconds({required Object s}) => '${s} s';
+  @override
+  String minutes({required Object m}) => '${m} min';
+  @override
+  String minutesSeconds({required Object m, required Object s}) => '${m} min ${s} s';
+  @override
+  String hours({required Object h}) => '${h} h';
+  @override
+  String hoursMinutes({required Object h, required Object m}) => '${h} h ${m} min';
+}
+
+// Path: tasks.bytes
+class _Translations$tasks$bytes$fr extends Translations$tasks$bytes$en {
+  _Translations$tasks$bytes$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String b({required Object n}) => '${n} B';
+  @override
+  String kb({required Object n}) => '${n} Ko';
+  @override
+  String mb({required Object n}) => '${n} Mo';
+  @override
+  String gb({required Object n}) => '${n} Go';
 }
 
 // Path: tasks.overlap
@@ -3481,7 +4796,13 @@ class _Translations$tasks$check$fr extends Translations$tasks$check$en {
   String get never =>
       'Pas encore vérifié. Une vérification démarre une fois la VM, le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.';
   @override
+  String get needsNewer => 'Vérifier une tâche nécessite un daemon plus récent.';
+  @override
+  String failed({required Object reason}) => 'La vérification n’a pas fonctionné : ${reason}';
+  @override
   String get found => 'trouvé';
+  @override
+  String foundVersion({required Object version}) => 'trouvé · ${version}';
   @override
   String get missing => 'manquant';
   @override
@@ -3503,6 +4824,23 @@ class _Translations$tasks$history$fr extends Translations$tasks$history$en {
   String get subtitle => 'Les 50 dernières exécutions, avec leurs journaux et artefacts.';
   @override
   String get none => 'Aucune exécution pour le moment.';
+  @override
+  String get started => 'Début';
+  @override
+  String get trigger => 'Déclencheur';
+  @override
+  String get duration => 'Durée';
+  @override
+  String get exit => 'Sortie';
+  @override
+  String get result => 'Résultat';
+  @override
+  String line({required Object trigger, required Object duration, required Object exit}) =>
+      '${trigger} · ${duration} · ${exit}';
+  @override
+  String exitCode({required Object code}) => 'code ${code}';
+  @override
+  String get timeout => 'délai dépassé';
 }
 
 // Path: tasks.log
@@ -3514,6 +4852,8 @@ class _Translations$tasks$log$fr extends Translations$tasks$log$en {
   // Translations
   @override
   String get title => 'Journal';
+  @override
+  String get live => 'en direct';
   @override
   String get finished => 'terminé';
   @override
@@ -3545,6 +4885,8 @@ class _Translations$tasks$settings$fr extends Translations$tasks$settings$en {
   @override
   String get title => 'Réglages';
   @override
+  String get subtitle => 'Les modifications s’appliquent à la prochaine exécution.';
+  @override
   String get schedule => 'Planification';
   @override
   String get command => 'Commande';
@@ -3565,9 +4907,17 @@ class _Translations$tasks$settings$fr extends Translations$tasks$settings$en {
   @override
   String get environment => 'Environnement';
   @override
+  String secret({required Object name}) => 'Secret ${name}';
+  @override
+  String get alsoEnv => 'Aussi en variable d’environnement';
+  @override
   String get stored => 'enregistré';
   @override
   String get missing => 'manquant';
+  @override
+  String secretState({required Object env, required Object state}) => '${env} · ${state}';
+  @override
+  String get masked => 'Quelque chose ici ressemblait à un identifiant secret, le daemon le masque donc.';
 }
 
 // Path: tasks.isolationDetail
@@ -3591,6 +4941,23 @@ class _Translations$tasks$isolationDetail$fr extends Translations$tasks$isolatio
       'Profil : ${profile} · s’exécute sous votre compte et peut lire vos autres processus';
 }
 
+// Path: tasks.failures
+class _Translations$tasks$failures$fr extends Translations$tasks$failures$en {
+  _Translations$tasks$failures$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String run({required Object name}) => 'Impossible d’exécuter ${name}';
+  @override
+  String get cancel => 'Impossible d’annuler l’exécution';
+  @override
+  String enabled({required Object name}) => 'Impossible de modifier ${name}';
+  @override
+  String get command => 'Impossible d’exécuter la commande';
+}
+
 // Path: tasks.form
 class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   _Translations$tasks$form$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -3601,17 +4968,27 @@ class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   @override
   String get newTitle => 'Nouvelle tâche';
   @override
+  String editTitle({required Object name}) => 'Modifier ${name}';
+  @override
   String get add => 'Ajouter la tâche';
   @override
   late final _Translations$tasks$form$source$fr source = _Translations$tasks$form$source$fr._(_root);
   @override
   String get task => 'Tâche';
   @override
+  String get masked =>
+      'Ce qui ressemble à un identifiant secret est masqué ici par [REDACTED]. Ce que vous laissez tel quel garde sa valeur.';
+  @override
+  String cannotRunHere({required Object reason}) =>
+      'Elle peut être enregistrée, mais pas exécutée sur cette machine : ${reason}';
+  @override
   String get name => 'Nom';
   @override
   String get command => 'Commande ou script';
   @override
   String get schedule => 'Planification';
+  @override
+  String get everyInterval => 'Toutes les…';
   @override
   String get cronExpression => 'Expression Cron';
   @override
@@ -3633,6 +5010,8 @@ class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   @override
   String get missedMac => 'Si le Mac était en veille à ce moment-là';
   @override
+  String get missed => 'Si cette machine était en veille à ce moment-là';
+  @override
   String get timeout => 'Délai d’expiration (min)';
   @override
   String get retries => 'Nouvelles tentatives';
@@ -3643,6 +5022,9 @@ class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   @override
   String get noneWarning =>
       'Aucune s’exécute avec votre compte et un accès complet. Choisissez VM ou Bac à sable, sauf si la tâche a besoin de votre trousseau ou de vos fichiers.';
+  @override
+  String get noneWarningOther =>
+      'Aucune s’exécute avec votre compte et un accès complet. Choisissez une autre isolation, sauf si la tâche a besoin de vos propres fichiers.';
   @override
   String get consent => 'Je comprends que cette tâche n’est pas isolée';
   @override
@@ -3680,6 +5062,9 @@ class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   String get sandboxUserHelp =>
       'S’exécute sous un utilisateur de bac à sable distinct, pas sous le vôtre : elle ne peut pas lire vos processus. Pas de simulateur iOS ni de signature avec le trousseau de session, et pas de réseau sauf les hôtes de config.yaml. Pour l’exécuter sous votre compte, définissez `isolation: shared` dans config.yaml.';
   @override
+  String get sandboxYouHelp =>
+      'S’exécute dans le bac à sable sous votre compte et peut donc lire vos autres processus. Elle n’a pas de réseau, sauf si des hôtes sont indiqués ici.';
+  @override
   String get environment => 'Environnement';
   @override
   String get environmentHelp => 'Variables simples. Les valeurs sont stockées sous forme de texte dans config.yaml.';
@@ -3692,14 +5077,31 @@ class _Translations$tasks$form$fr extends Translations$tasks$form$en {
   @override
   String get secrets => 'Secrets';
   @override
+  String get secretsHelp => 'Les valeurs vont dans le trousseau, jamais dans un fichier.';
+  @override
+  String get secretsHelpOther =>
+      'Le daemon conserve les valeurs dans son propre fichier de secrets, jamais dans config.yaml.';
+  @override
   String get item => 'Élément du trousseau';
+  @override
+  String get itemOther => 'Nom du secret';
+  @override
+  String get pasteValue => 'Coller la valeur';
   @override
   String get addSecret => 'Ajouter un secret';
   @override
   String get removeSecret => 'Retirer le secret';
   @override
+  String get secretEnv => 'Définir aussi comme variable d’environnement';
+  @override
   String get secretEnvDocker =>
       'Une tâche Docker reçoit ses secrets uniquement sous forme de fichiers. Pour Env, choisissez VM ou Bac à sable.';
+  @override
+  String get secretEnvNone =>
+      'Env nécessite l’isolation VM ou Bac à sable (isolation strict). Avec Aucune, un autre job de votre utilisateur peut lire l’environnement.';
+  @override
+  String get secretEnvOther =>
+      'Seul isolation strict peut aussi définir les secrets comme variables d’environnement. Sinon, un autre job de votre utilisateur pourrait les lire.';
   @override
   String get checkSubtitle =>
       'Exécute la tâche une fois sur son runner, avec une sonde pour chaque outil dont elle a besoin.';
@@ -3718,6 +5120,10 @@ class _Translations$tasks$command$fr extends Translations$tasks$command$en {
 
   // Translations
   @override
+  String get title => 'Exécuter une commande';
+  @override
+  String get subtitle => 'S’exécute une fois, dans un nouveau bac à sable. Rien n’est planifié.';
+  @override
   String get command => 'Commande';
   @override
   String get isolation => 'Isolation';
@@ -3734,6 +5140,14 @@ class _Translations$toolchains$guide$fr extends Translations$toolchains$guide$en
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Fonctionnement des toolchains';
+  @override
+  String get subtitle => 'Rien ne se choisit dans cette app — les dépôts décrivent ce dont ils ont besoin.';
+  @override
+  String get collapse => 'Réduire';
+  @override
+  String get expand => 'Développer';
   @override
   String get intro =>
       'Chaque dépôt a besoin de ses propres toolchains, et rien ne se choisit dans cette app. Déclarez-les dans .kinhin/config.yml du dépôt (ou l’ancien .kinhin.yml ; activé par une entrée projects: avec repo_file: true dans config.yaml), ou listez-les directement sous projects[].toolchains dans config.yaml.';
@@ -3760,7 +5174,26 @@ class _Translations$toolchains$repos$fr extends Translations$toolchains$repos$en
   @override
   String get title => 'Dépôts';
   @override
+  String derived({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: '${n} dépôt utilise des images dérivées',
+    many: '${n} dépôts utilisent des images dérivées',
+    other: '${n} dépôts utilisent des images dérivées',
+  );
+  @override
+  String get unreadable => 'config.yaml n’a pas pu être lu ; voir le message ci-dessus.';
+  @override
+  String get others => 'Autres dépôts';
+  @override
+  String tools({required Object names}) => 'Outils ${names}';
+  @override
+  String homebrew({required Object names}) => 'Homebrew ${names}';
+  @override
+  String stacks({required Object names}) => 'Stacks ${names}';
+  @override
   String baseImage({required Object name}) => 'Image de base : ${name}';
+  @override
+  String derivedImage({required Object name}) => 'Image dérivée : ${name}';
   @override
   late final _Translations$toolchains$repos$source$fr source = _Translations$toolchains$repos$source$fr._(_root);
   @override
@@ -3775,7 +5208,32 @@ class _Translations$toolchains$images$fr extends Translations$toolchains$images$
 
   // Translations
   @override
+  String size({required Object n}) => '${n} Go';
+  @override
   String lastUsed({required Object when}) => 'dernière utilisation ${when}';
+  @override
+  String get justNow => 'à l’instant';
+  @override
+  String minutesAgo({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'il y a ${n} minute',
+    many: 'il y a ${n} minutes',
+    other: 'il y a ${n} minutes',
+  );
+  @override
+  String hoursAgo({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'il y a ${n} heure',
+    many: 'il y a ${n} heures',
+    other: 'il y a ${n} heures',
+  );
+  @override
+  String daysAgo({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: 'il y a ${n} jour',
+    many: 'il y a ${n} jours',
+    other: 'il y a ${n} jours',
+  );
   @override
   String get repoFileTitle => 'Images issues des fichiers .kinhin/config.yml';
   @override
@@ -3791,7 +5249,94 @@ class _Translations$toolchains$inspect$fr extends Translations$toolchains$inspec
 
   // Translations
   @override
+  String get title => 'Inspecter les dépôts';
+  @override
+  String get subtitle => 'Ce dont chaque dépôt a besoin, et si sa config le déclare déjà.';
+  @override
+  String get start => 'Inspecter les dépôts';
+  @override
+  String get again => 'Inspecter à nouveau';
+  @override
+  String get failed => 'Impossible d’inspecter les dépôts';
+  @override
+  String get never => 'Pas encore inspecté.';
+  @override
+  String get running => 'Lecture des dépôts que config.yaml sélectionne…';
+  @override
+  String get filter => 'Filtrer les dépôts';
+  @override
+  String get noneSelected => 'Aucun dépôt sélectionné par config.yaml.';
+  @override
+  String get noneMatch => 'Aucun dépôt ne correspond au filtre.';
+  @override
+  String repos({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: '${n} dépôt',
+    many: '${n} dépôts',
+    other: '${n} dépôts',
+  );
+  @override
+  String owners({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    one: '${n} propriétaire',
+    many: '${n} propriétaires',
+    other: '${n} propriétaires',
+  );
+  @override
+  String withRepoFile({required Object n}) => '${n} avec .kinhin/config.yml';
+  @override
+  String withRecommendations({required Object n}) => '${n} avec recommandations';
+  @override
+  String coveredCount({required Object n}) => '${n} couverts';
+  @override
+  String missingCount({required Object n}) => '${n} incomplets';
+  @override
+  String notInspectedCount({required Object n}) => '${n} non inspectés';
+  @override
+  String get covered => 'Couvert';
+  @override
+  String get missing => 'Incomplet';
+  @override
+  String get noRecommendations => 'Aucune recommandation';
+  @override
+  String get notInspected => 'Non inspecté';
+  @override
+  String get nothingFound => 'Aucun fichier de toolchain trouvé · image de base seule';
+  @override
+  String allDeclared({required Object names}) => 'Recommandé : ${names} · tout est déclaré';
+  @override
+  String someMissing({required Object names, required Object missing}) =>
+      'Recommandé : ${names} · manquant : ${missing}';
+  @override
+  String get dependencies => 'Dépendances';
+  @override
+  String get dependenciesNote =>
+      'Ce dont les fichiers du dépôt ont besoin, avec le fichier d’où provient chaque élément.';
+  @override
+  String get noDependencies => 'Aucun fichier de dépendances trouvé dans ce dépôt.';
+  @override
+  String get recommended => 'Recommandé';
+  @override
+  String get recommendedNote => 'Les toolchains que kinhin déclarerait pour ce dépôt.';
+  @override
+  String get nothingToRecommend =>
+      'Rien à recommander : les fichiers du dépôt ne nomment aucune toolchain que kinhin peut installer.';
+  @override
+  String get declared => 'Déclaré';
+  @override
+  String get declaredInRepo => 'Les toolchains que lui donne le .kinhin/config.yml du dépôt.';
+  @override
+  String get declaredInConfig => 'Les toolchains que config.yaml donne à ce dépôt.';
+  @override
+  String get noneDeclared => 'Aucune déclarée.';
+  @override
+  String addMissing({required Object names}) => 'Manquant : ${names}. Ajoutez-les à l’entrée projects: de ce dépôt.';
+  @override
   String get image => 'Image';
+  @override
+  String get imageNote => 'L’image dérivée qu’utilisent les jobs de ce dépôt.';
+  @override
+  String get noImage => 'Pas encore d’image dérivée. Le premier job de ce dépôt en construit une.';
 }
 
 // Path: toolchains.base
@@ -3805,6 +5350,8 @@ class _Translations$toolchains$base$fr extends Translations$toolchains$base$en {
   String get title => 'Images de base';
   @override
   String get subtitle => 'L’image de départ de chaque job. Les images par dépôt avec toolchains en sont clonées.';
+  @override
+  String get none => 'Aucun runtime n’est encore configuré. Configurez-en un dans Runtimes.';
   @override
   String get defaultImage => 'par défaut';
   @override
@@ -3823,6 +5370,8 @@ class _Translations$toolchains$base$fr extends Translations$toolchains$base$en {
   @override
   String get confirm => 'Reconstruire l’image';
   @override
+  String get failed => 'Impossible de démarrer la reconstruction';
+  @override
   String running({required Object image}) => 'Reconstruction de ${image}… cela peut prendre du temps.';
   @override
   String succeeded({required Object image}) => '${image} reconstruit ✓';
@@ -3837,6 +5386,22 @@ class _Translations$toolchains$catalog$fr extends Translations$toolchains$catalo
   final TranslationsFr _root; // ignore: unused_field
 
   // Translations
+  @override
+  String get title => 'Catalogue';
+  @override
+  String get subtitle => 'Ce que vous pouvez demander. Copiez une ligne dans le .kinhin/config.yml d’un dépôt.';
+  @override
+  String get group => 'Groupe';
+  @override
+  String get languages => 'Langages';
+  @override
+  String get javascript => 'JavaScript';
+  @override
+  String get build => 'Outils de build';
+  @override
+  String get cloud => 'Cloud';
+  @override
+  String get stacks => 'Stacks';
   @override
   String get examples => 'Exemples';
   @override
@@ -3883,7 +5448,13 @@ class _Translations$tools$workflow$fr extends Translations$tools$workflow$en {
 
   // Translations
   @override
+  String get title => 'Tester un workflow';
+  @override
+  String get subtitle => 'Exécutez un fichier de workflow en local avant de pousser';
+  @override
   String get choose => 'Choisir un fichier de workflow…';
+  @override
+  String get name => 'Workflow';
   @override
   String get job => 'Job';
   @override
@@ -3898,6 +5469,8 @@ class _Translations$tools$workflow$fr extends Translations$tools$workflow$en {
   String get runAgain => 'Relancer';
   @override
   String get done => 'OK';
+  @override
+  String get pending => 'en attente';
   @override
   String get running => 'en cours';
   @override
@@ -3914,6 +5487,10 @@ class _Translations$tools$video$fr extends Translations$tools$video$en {
 
   // Translations
   @override
+  String get title => 'Créer une vidéo';
+  @override
+  String get subtitle => 'Des vidéos de lancement construites dans un conteneur';
+  @override
   String get chooseRepository => 'Choisir un dépôt…';
   @override
   String get changeRepository => 'Changer de dépôt…';
@@ -3928,18 +5505,38 @@ class _Translations$tools$video$fr extends Translations$tools$video$en {
   @override
   String get create => 'Nouvelle vidéo';
   @override
+  String get createFailed => 'Impossible de créer la vidéo';
+  @override
+  String get openFailed => 'Impossible de lire les vidéos';
+  @override
+  String get buildFailed => 'Impossible de démarrer le build';
+  @override
   String get fast => 'Aperçu rapide';
   @override
   String get build => 'Construire';
   @override
+  late final _Translations$tools$video$showWhenDone$fr showWhenDone = _Translations$tools$video$showWhenDone$fr._(
+    _root,
+  );
+  @override
+  late final _Translations$tools$video$show$fr show = _Translations$tools$video$show$fr._(_root);
+  @override
+  String get showFailed => 'Impossible d’ouvrir le dossier';
+  @override
   String get imageNote =>
       'Les builds s’exécutent dans un conteneur (conteneur Apple ou Docker) ; le premier build télécharge l’image vidéo.';
+  @override
+  String get make => 'Créer la vidéo';
+  @override
+  String get music => 'Musique';
   @override
   String get searchHint => 'Rechercher de la musique libre (CC0 et domaine public)';
   @override
   String get search => 'Rechercher';
   @override
   String get addToVideo => 'Ajouter à la vidéo';
+  @override
+  String get builtIn => 'intégrée';
   @override
   String added({required Object title, required Object video}) => '« ${title} » ajouté à ${video}.';
   @override
@@ -3981,6 +5578,31 @@ class _Translations$tray$label$fr extends Translations$tray$label$en {
   String get updatingQueue => 'kinhin, mise à jour de la file';
 }
 
+// Path: tray.status
+class _Translations$tray$status$fr extends Translations$tray$status$en {
+  _Translations$tray$status$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String counters({required Object state, required Object queue, required Object desired, required Object cap}) =>
+      '${state} — file ${queue} · souhaité ${desired} · cap ${cap}';
+  @override
+  String get autoResume => 'reprise automatique : libère la flotte lorsque la file est vide';
+  @override
+  String queueAge({required Object n}) => 'âge de la file : ${n} s';
+  @override
+  String queueAgeStale({required Object n}) =>
+      'âge de la file : ${n} s (périmé — une interrogation de la forge a échoué ou le moteur est arrêté)';
+  @override
+  String slowed({required Object seconds, required Object reason}) =>
+      'vérification toutes les ${seconds} s (${reason})';
+  @override
+  String apiBudget({required Object time}) =>
+      'le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à ${time}';
+}
+
 // Path: accounts.status.stored
 class _Translations$accounts$status$stored$fr extends Translations$accounts$status$stored$en {
   _Translations$accounts$status$stored$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -3990,6 +5612,8 @@ class _Translations$accounts$status$stored$fr extends Translations$accounts$stat
   // Translations
   @override
   String get mac => 'Jeton enregistré dans votre trousseau ✓ — n’en collez un nouveau que pour le remplacer.';
+  @override
+  String get computer => 'Jeton enregistré sur cette machine ✓ — n’en collez un nouveau que pour le remplacer.';
 }
 
 // Path: accounts.status.locked
@@ -4001,6 +5625,8 @@ class _Translations$accounts$status$locked$fr extends Translations$accounts$stat
   // Translations
   @override
   String mac({required Object reason}) => 'Erreur du trousseau — ${reason}';
+  @override
+  String computer({required Object reason}) => 'Erreur du magasin d’identifiants — ${reason}';
 }
 
 // Path: accounts.card.gitHubHint
@@ -4013,6 +5639,9 @@ class _Translations$accounts$card$gitHubHint$fr extends Translations$accounts$ca
   @override
   String get mac =>
       'Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans votre trousseau, jamais dans un fichier. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com).';
+  @override
+  String get computer =>
+      'Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans le magasin d’identifiants de cette machine, jamais dans config.yaml. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com).';
 }
 
 // Path: accounts.card.hint
@@ -4025,6 +5654,164 @@ class _Translations$accounts$card$hint$fr extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans votre trousseau, jamais dans un fichier.';
+  @override
+  String get computer =>
+      'Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans le magasin d’identifiants de cette machine, jamais dans config.yaml.';
+}
+
+// Path: accounts.needs.kinds
+class _Translations$accounts$needs$kinds$fr extends Translations$accounts$needs$kinds$en {
+  _Translations$accounts$needs$kinds$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get fineGrained => 'Jeton « Fine-grained »';
+  @override
+  String get classic => 'Jeton « Classic »';
+  @override
+  String oneRepository({required Object kind}) => '${kind}, un seul dépôt';
+  @override
+  String organization({required Object kind}) => '${kind}, toute l’organisation';
+  @override
+  String get access => 'Jeton d’accès';
+  @override
+  String get personal => 'Jeton d’accès personnel';
+  @override
+  String get projectOrGroup => 'Jeton d’accès de projet ou de groupe';
+  @override
+  String get api => 'Jeton d’accès à l’API';
+  @override
+  String get repository => 'Jeton d’accès de dépôt';
+  @override
+  String get workspace => 'Jeton d’accès de workspace';
+}
+
+// Path: accounts.needs.github
+class _Translations$accounts$needs$github$fr extends Translations$accounts$needs$github$en {
+  _Translations$accounts$needs$github$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String onlyRepository({required Object scope}) => 'Repository access : uniquement « ${scope} »';
+  @override
+  String get administration =>
+      'Repository permissions → Administration: Read and write (enregistrer et retirer des runners)';
+  @override
+  String get actions => 'Repository permissions → Actions: Read-only (voir les jobs en file et en cours)';
+  @override
+  String get metadata => 'Repository permissions → Metadata: Read-only (ajouté automatiquement)';
+  @override
+  String owner({required Object scope}) => 'Resource owner : l’organisation « ${scope} »';
+  @override
+  String get allRepositories => 'Repository access: All repositories';
+  @override
+  String get runners =>
+      'Organization permissions → Self-hosted runners: Read and write (enregistrer et retirer des runners ; la seule autorisation « Fine-grained » que les endpoints d’organisation acceptent)';
+  @override
+  String get orgActions =>
+      'Repository permissions → Actions: Read-only (voir les jobs en file et en cours — le seul accès « Fine-grained » aux exécutions ; GitHub n’a pas, pour les jetons, d’autorisation sur les exécutions au niveau de l’organisation)';
+  @override
+  String get classicRepository => 'Scope : repo';
+  @override
+  String get classicOrganization =>
+      'Scopes : admin:org, repo — repo couvre les runners et les jobs de chaque dépôt ; admin:org gère les runners';
+  @override
+  String get note =>
+      'Les jetons « Fine-grained » et « Classic » ne peuvent pas lire d’un coup les exécutions de toute l’organisation (GitHub ne documente aucun endpoint d’exécutions au niveau de l’organisation) — kinhin lit séparément celles de chaque dépôt.';
+}
+
+// Path: accounts.needs.gitea
+class _Translations$accounts$needs$gitea$fr extends Translations$accounts$needs$gitea$en {
+  _Translations$accounts$needs$gitea$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get repository =>
+      'Scope : write:repository (enregistrer et retirer des runners, lire les jobs en file, lister les dépôts)';
+  @override
+  String get organization => 'Scope : write:organization (enregistrer et retirer les runners de l’organisation)';
+  @override
+  String get read => 'Scope : read:repository (lister les dépôts, lire les jobs en file)';
+  @override
+  String onlyOrganization({required Object scope}) => 'Uniquement pour une organisation — ${scope}';
+  @override
+  String get repositoryNote =>
+      'L’utilisateur du jeton doit être propriétaire du dépôt (ou administrateur) ; les scopes seuls ne suffisent pas.';
+  @override
+  String get organizationNote =>
+      'L’utilisateur du jeton doit être propriétaire de l’organisation (ou administrateur) ; les scopes seuls ne suffisent pas.';
+}
+
+// Path: accounts.needs.gitlab
+class _Translations$accounts$needs$gitlab$fr extends Translations$accounts$needs$gitlab$en {
+  _Translations$accounts$needs$gitlab$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get scopes => 'Scopes : create_runner, manage_runner, read_api (ou api)';
+  @override
+  String get role => 'Rôle : Maintainer (projet) ou Owner (groupe)';
+  @override
+  String get note =>
+      'Créer des runners nécessite d’être Maintainer d’un projet ou Owner d’un groupe, et GitLab 16.0 ou ultérieur.';
+}
+
+// Path: accounts.needs.buildkite
+class _Translations$accounts$needs$buildkite$fr extends Translations$accounts$needs$buildkite$en {
+  _Translations$accounts$needs$buildkite$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String organization({required Object name}) => 'Organization access : ${name}';
+  @override
+  String get anyOrganization => 'Organization access : l’organisation à servir';
+  @override
+  String scopes({required Object scopes}) => 'REST API scopes : ${scopes}';
+  @override
+  String get note =>
+      'kinhin crée un jeton d’agent de cluster (« kinhin: <account> ») pour ses agents et le remplace à chaque démarrage.';
+}
+
+// Path: accounts.needs.azuredevops
+class _Translations$accounts$needs$azuredevops$fr extends Translations$accounts$needs$azuredevops$en {
+  _Translations$accounts$needs$azuredevops$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get scope => 'Scope : Agent Pools (Read & manage) — rien d’autre';
+  @override
+  String get role => 'Rôle : Administrator sur le pool d’agents';
+  @override
+  String get note =>
+      'Les agents s’enregistrent avec ce jeton, qui est donc copié dans chaque instance de runner : utilisez un jeton dédié n’ayant que ce scope.';
+}
+
+// Path: accounts.needs.bitbucket
+class _Translations$accounts$needs$bitbucket$fr extends Translations$accounts$needs$bitbucket$en {
+  _Translations$accounts$needs$bitbucket$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get repository => 'Scopes : runner:write, runner:read, pipeline:read (jetons de dépôt)';
+  @override
+  String get workspace => 'Scopes : runner (ou runner:write + runner:read), pipeline (ou pipeline:read)';
+  @override
+  String get note =>
+      'Les mots de passe d’application ne couvrent pas les runners — utilisez un jeton d’accès de workspace ou de dépôt. kinhin crée un runner par instance et récupère son secret OAuth à la création.';
 }
 
 // Path: diagnostics.checks.parts
@@ -4035,7 +5822,36 @@ class _Translations$diagnostics$checks$parts$fr extends Translations$diagnostics
 
   // Translations
   @override
+  String get alerts => 'Alertes';
+  @override
+  String get hostRuntime => 'Jobs sur la machine elle-même';
+  @override
+  String get install => 'Installation';
+  @override
   String get sandboxUsers => 'Utilisateurs du bac à sable';
+  @override
+  String get storage => 'Stockage';
+}
+
+// Path: diagnostics.logs.find
+class _Translations$diagnostics$logs$find$fr extends Translations$diagnostics$logs$find$en {
+  _Translations$diagnostics$logs$find$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get field => 'Rechercher dans le journal';
+  @override
+  String count({required Object n, required Object total}) => '${n} sur ${total}';
+  @override
+  String get none => 'Aucune correspondance';
+  @override
+  String get previous => 'Correspondance précédente';
+  @override
+  String get next => 'Correspondance suivante';
+  @override
+  String get close => 'Fermer la barre de recherche';
 }
 
 // Path: fleet.lane.isolation
@@ -4051,6 +5867,62 @@ class _Translations$fleet$lane$isolation$fr extends Translations$fleet$lane$isol
   String get container => 'Conteneur';
   @override
   String get none => 'Non isolé';
+}
+
+// Path: fleet.lane.hostWarning
+class _Translations$fleet$lane$hostWarning$fr extends Translations$fleet$lane$hostWarning$en {
+  _Translations$fleet$lane$hostWarning$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Ils s’exécutent sans isolation sur ce Mac. Ouvrez Isolation pour les détails.';
+  @override
+  String get other => 'Ils s’exécutent sans isolation sur cette machine. Ouvrez Isolation pour les détails.';
+}
+
+// Path: fleet.eta.confidence
+class _Translations$fleet$eta$confidence$fr extends Translations$fleet$eta$confidence$en {
+  _Translations$fleet$eta$confidence$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get low => 'Fiabilité faible';
+  @override
+  String get medium => 'Fiabilité moyenne';
+  @override
+  String get high => 'Fiabilité élevée';
+}
+
+// Path: fleet.eta.help
+class _Translations$fleet$eta$help$fr extends Translations$fleet$eta$help$en {
+  _Translations$fleet$eta$help$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Comment le délai est estimé';
+  @override
+  String get recording => 'kinhin enregistre la durée des jobs terminés et de leurs étapes.';
+  @override
+  String get mean =>
+      'Le délai estimé utilise la moyenne des échantillons réussis de la période considérée, regroupés par runtime quand il y en a assez, et soustrait le temps déjà passé par les jobs en cours.';
+  @override
+  String get slots =>
+      'Chaque job en file est placé dans le prochain emplacement de job libre de son runtime. Chaque job et étape en cours affiche le temps restant d’après sa durée habituelle.';
+  @override
+  String get steps =>
+      'Les estimations des étapes s’appuient sur les étapes terminées du même nom, de préférence celles du runtime du job.';
+  @override
+  String get excluded =>
+      'Les jobs en échec, annulés, ignorés ou ayant dépassé leur délai ne comptent pas comme échantillons.';
+  @override
+  String get confidence =>
+      'La fiabilité reflète la dispersion et la fraîcheur des échantillons ainsi que les runtimes couverts.';
 }
 
 // Path: isolation.levels.vm
@@ -4071,6 +5943,8 @@ class _Translations$isolation$levels$vm$fr extends Translations$isolation$levels
   @override
   String get oneRunner => 'Un runner par VM par défaut';
   @override
+  String get softnet => 'Les VM Tart démarrent derrière Softnet';
+  @override
   String get lan => 'Les conteneurs Apple peuvent atteindre votre réseau local';
   @override
   String get twoVms => 'Seules deux VM macOS s’exécutent à la fois';
@@ -4088,7 +5962,23 @@ class _Translations$isolation$levels$sandboxed$fr extends Translations$isolation
   @override
   String get badge => 'Tâches';
   @override
+  String get summary =>
+      'Une tâche s’exécute sur ce Mac dans un bac à sable, avec ses propres dossiers personnel et temporaire.';
+  @override
+  String get summaryMachine =>
+      'Une tâche s’exécute sur cette machine dans un bac à sable, avec ses propres dossiers personnel et temporaire.';
+  @override
+  String get writes => 'L’écriture est limitée aux dossiers indiqués';
+  @override
   String get home => 'Ne peut pas lire votre dossier personnel ni les autres volumes';
+  @override
+  String get network => 'Pas de réseau, sauf si des hôtes sont indiqués';
+  @override
+  String get kernel => 'Partage le noyau du Mac : ce n’est pas une frontière de VM';
+  @override
+  String get kernelMachine => 'Partage le noyau de la machine : ce n’est pas une frontière de VM';
+  @override
+  String get simulator => 'Pas de simulateur iOS ni de signature avec le trousseau de session';
 }
 
 // Path: isolation.levels.none
@@ -4102,6 +5992,30 @@ class _Translations$isolation$levels$none$fr extends Translations$isolation$leve
   String get name => 'Aucune';
   @override
   String get badge => 'Non isolé';
+  @override
+  String get summary => 'S’exécute avec votre compte et un accès complet.';
+  @override
+  String get xcode => 'Xcode, les simulateurs et le trousseau fonctionnent comme pour vous';
+  @override
+  String get files => 'Tout ce qui y est exécuté peut lire vos fichiers';
+}
+
+// Path: runtimesPage.image.problem
+class _Translations$runtimesPage$image$problem$fr extends Translations$runtimesPage$image$problem$en {
+  _Translations$runtimesPage$image$problem$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get empty => 'L’image de base ne doit pas être vide.';
+  @override
+  String get leadingDash => 'L’image de base ne doit pas commencer par « - ».';
+  @override
+  String get containsSpace => 'L’image de base ne doit pas contenir d’espaces.';
+  @override
+  String get badDigest =>
+      'L’image de base doit se terminer par un digest sha256 de 64 caractères hexadécimaux en minuscules (sha256:<hex>).';
 }
 
 // Path: runtimesPage.poolSheet.problem
@@ -4117,9 +6031,18 @@ class _Translations$runtimesPage$poolSheet$problem$fr extends Translations$runti
   String get badName =>
       'Un nom de pool se compose de minuscules, de chiffres et de tirets internes, 32 caractères au plus (il fait partie d’un label de runner).';
   @override
+  String takenName({required Object name}) => 'Un pool nommé « ${name} » existe déjà.';
+  @override
   String get badCpus => 'Les CPU doivent être un nombre entier, 1 ou plus.';
   @override
   String get badMemory => 'La mémoire doit être un nombre entier de Go, 1 ou plus.';
+  @override
+  String get badMax => '« Maximum simultané » doit être un nombre entier, 1 ou plus.';
+  @override
+  String get badIdle => '« Minimum inactif » doit être un nombre entier, 0 ou plus.';
+  @override
+  String idleOverMax({required Object n}) =>
+      '« Minimum inactif » doit être au plus égal à « Maximum simultané » (${n}).';
 }
 
 // Path: runtimesPage.addRoute.problem
@@ -4136,6 +6059,9 @@ class _Translations$runtimesPage$addRoute$problem$fr extends Translations$runtim
   @override
   String get consentMac =>
       'Les routes hôte exécutent le code de ce dépôt directement sur votre Mac avec vos privilèges. Cochez la case pour confirmer, ou choisissez un autre runtime.';
+  @override
+  String get consentOther =>
+      'Les routes hôte exécutent le code de ce dépôt directement sur cette machine avec vos privilèges. Cochez la case pour confirmer, ou choisissez un autre runtime.';
 }
 
 // Path: settings.launch.modes
@@ -4187,6 +6113,22 @@ class _Translations$settings$launch$loginFailed$fr extends Translations$settings
       'kinhin n’a pas pu être retiré de vos éléments d’ouverture : ${reason}';
 }
 
+// Path: settings.reset.sandboxToo
+class _Translations$settings$reset$sandboxToo$fr extends Translations$settings$reset$sandboxToo$en {
+  _Translations$settings$reset$sandboxToo$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Supprimer aussi les utilisateurs du bac à sable ?';
+  @override
+  String get message =>
+      'L’étendue « Tout » supprime aussi les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Cette action est irréversible.';
+  @override
+  String get confirm => 'Les supprimer';
+}
+
 // Path: settings.reset.scopes
 class _Translations$settings$reset$scopes$fr extends Translations$settings$reset$scopes$en {
   _Translations$settings$reset$scopes$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -4195,7 +6137,37 @@ class _Translations$settings$reset$scopes$fr extends Translations$settings$reset
 
   // Translations
   @override
+  String get config => 'Config et identifiants';
+  @override
+  String get daemon => 'Daemon';
+  @override
   String get sandbox => 'Utilisateurs du bac à sable';
+  @override
+  String get all => 'Tout';
+}
+
+// Path: settings.reset.summaries
+class _Translations$settings$reset$summaries$fr extends Translations$settings$reset$summaries$en {
+  _Translations$settings$reset$summaries$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get config =>
+      'Supprime le fichier de config, tous les jetons enregistrés, les journaux et l’état local. Les VM, les images, le cache des toolchains et le daemon sont conservés.';
+  @override
+  String get daemon =>
+      'Arrête la flotte et retire le daemon en arrière-plan. Tout le reste est conservé ; `kinhin daemon install` le réinstalle.';
+  @override
+  String get sandbox =>
+      'Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels sous /private/var/kinhin-sandbox. Tout le reste est conservé ; `kinhin sandbox setup` les recrée.';
+  @override
+  String get allMac =>
+      'Une remise à zéro complète : config, jetons, journaux, état, le daemon, toutes les VM et images, le cache des toolchains et les utilisateurs du bac à sable de kinhin.';
+  @override
+  String get all =>
+      'Une remise à zéro complète : config, jetons, journaux, état, le daemon et le cache des toolchains.';
 }
 
 // Path: setup.steps.machine
@@ -4207,6 +6179,22 @@ class _Translations$setup$steps$machine$fr extends Translations$setup$steps$mach
   // Translations
   @override
   String get mac => 'Préparer ce Mac';
+  @override
+  String get computer => 'Préparer cette machine';
+}
+
+// Path: setup.subtitles.connect
+class _Translations$setup$subtitles$connect$fr extends Translations$setup$subtitles$connect$en {
+  _Translations$setup$subtitles$connect$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Choisissez chaque forge que kinhin doit servir et collez un jeton. Il reste dans votre trousseau.';
+  @override
+  String get computer =>
+      'Choisissez chaque forge que kinhin doit servir et collez un jeton. Il reste dans le magasin d’identifiants de cette machine.';
 }
 
 // Path: setup.linux.subtitle
@@ -4218,6 +6206,8 @@ class _Translations$setup$linux$subtitle$fr extends Translations$setup$linux$sub
   // Translations
   @override
   String get mac => 'Activez-en un pour exécuter des workflows Linux. Sans tart, c’est tout ce qu’il vous faut.';
+  @override
+  String get computer => 'Activez-le pour exécuter des workflows Linux.';
 }
 
 // Path: setup.linux.switchedOn
@@ -4230,6 +6220,9 @@ class _Translations$setup$linux$switchedOn$fr extends Translations$setup$linux$s
   @override
   String mac({required Object runtime}) =>
       'tart n’est pas installé, donc ${runtime} est activé pour les jobs Linux. Vous pouvez le changer ci-dessous à tout moment.';
+  @override
+  String computer({required Object runtime}) =>
+      '${runtime} est installé, il est donc activé pour les jobs Linux. Vous pouvez changer cela à tout moment.';
 }
 
 // Path: setup.linux.summaries
@@ -4273,9 +6266,15 @@ class _Translations$setup$review$labels$fr extends Translations$setup$review$lab
 
   // Translations
   @override
+  String get serving => 'Sert';
+  @override
+  String get runsOn => 'S’exécute sur';
+  @override
   String get image => 'Image';
   @override
   String get capacity => 'Capacité';
+  @override
+  String get needed => 'Encore nécessaire';
 }
 
 // Path: setup.tune.single
@@ -4288,6 +6287,8 @@ class _Translations$setup$tune$single$fr extends Translations$setup$tune$single$
   @override
   String get mac =>
       'Un seul runtime est activé, il n’y a donc rien à répartir. Activez-en un autre à l’étape précédente (Docker, conteneur Apple ou tart) pour répartir la capacité de ce Mac.';
+  @override
+  String get computer => 'Un seul runtime est activé, il n’y a donc rien à répartir.';
 }
 
 // Path: setup.tune.honorNote
@@ -4299,6 +6300,119 @@ class _Translations$setup$tune$honorNote$fr extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac.';
+  @override
+  String get computer => 'Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur cette machine.';
+}
+
+// Path: tasks.gallery.dependencyAudit
+class _Translations$tasks$gallery$dependencyAudit$fr extends Translations$tasks$gallery$dependencyAudit$en {
+  _Translations$tasks$gallery$dependencyAudit$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Audit nocturne des dépendances';
+  @override
+  String get purpose =>
+      'Clone le dépôt, exécute npm audit et enregistre audit.json comme artefact. L’exécution échoue si un avis de sécurité du niveau choisi ou supérieur est trouvé, ce qui déclenche une alerte.';
+}
+
+// Path: tasks.gallery.staleBranches
+class _Translations$tasks$gallery$staleBranches$fr extends Translations$tasks$gallery$staleBranches$en {
+  _Translations$tasks$gallery$staleBranches$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Branches inactives';
+  @override
+  String get purpose =>
+      'Liste les branches d’un dépôt sans commit depuis le nombre de jours indiqué, dans stale-branches.txt. Se contente de signaler et ne supprime rien.';
+}
+
+// Path: tasks.gallery.outdatedDependencies
+class _Translations$tasks$gallery$outdatedDependencies$fr extends Translations$tasks$gallery$outdatedDependencies$en {
+  _Translations$tasks$gallery$outdatedDependencies$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Dépendances obsolètes';
+  @override
+  String get purpose =>
+      'Installe les dépendances npm d’un dépôt et enregistre celles qui sont obsolètes dans outdated.json. N’échoue jamais pour des paquets obsolètes, seulement si la vérification elle-même échoue.';
+}
+
+// Path: tasks.gallery.endpointUptime
+class _Translations$tasks$gallery$endpointUptime$fr extends Translations$tasks$gallery$endpointUptime$en {
+  _Translations$tasks$gallery$endpointUptime$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Disponibilité d’un endpoint';
+  @override
+  String get purpose =>
+      'Interroge une URL toutes les 15 minutes et échoue, ce qui déclenche une alerte, si le statut n’est pas celui attendu ou si la requête expire.';
+}
+
+// Path: tasks.gallery.certificateExpiry
+class _Translations$tasks$gallery$certificateExpiry$fr extends Translations$tasks$gallery$certificateExpiry$en {
+  _Translations$tasks$gallery$certificateExpiry$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Expiration d’un certificat';
+  @override
+  String get purpose => 'Avertit avant l’expiration du certificat TLS d’un hôte.';
+}
+
+// Path: tasks.gallery.apiReport
+class _Translations$tasks$gallery$apiReport$fr extends Translations$tasks$gallery$apiReport$en {
+  _Translations$tasks$gallery$apiReport$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Rapport d’API';
+  @override
+  String get purpose => 'Récupère un rapport depuis une API avec un jeton conservé dans le trousseau.';
+  @override
+  String get purposeOther => 'Récupère un rapport depuis une API avec un jeton conservé par le daemon.';
+}
+
+// Path: tasks.gallery.repositoryMirror
+class _Translations$tasks$gallery$repositoryMirror$fr extends Translations$tasks$gallery$repositoryMirror$en {
+  _Translations$tasks$gallery$repositoryMirror$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Miroir de dépôt';
+  @override
+  String get purpose => 'Conserve chaque semaine un git bundle d’un dépôt, copié comme artefact.';
+}
+
+// Path: tasks.gallery.aiReview
+class _Translations$tasks$gallery$aiReview$fr extends Translations$tasks$gallery$aiReview$en {
+  _Translations$tasks$gallery$aiReview$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => 'Revue par IA';
+  @override
+  String get purpose =>
+      'Construit le programme ai-review depuis un dépôt, demande à un modèle Ollama local un verdict sur le dernier commit d’un autre dépôt (decision.json) et rédige une revue (review.md). À lancer à la main.';
 }
 
 // Path: tasks.gallery.fields
@@ -4309,7 +6423,100 @@ class _Translations$tasks$gallery$fields$fr extends Translations$tasks$gallery$f
 
   // Translations
   @override
+  String get repository => 'Dépôt (HTTPS)';
+  @override
+  String get level => 'Échouer à partir de';
+  @override
+  String get staleDays => 'Inactive après (jours)';
+  @override
+  String get url => 'URL (HTTPS)';
+  @override
+  String get status => 'Statut attendu';
+  @override
   String get host => 'Hôte';
+  @override
+  String get warnDays => 'Avertir à moins de (jours)';
+  @override
+  String get reportUrl => 'URL du rapport (HTTPS)';
+  @override
+  String get tokenItem => 'Élément du trousseau pour le jeton';
+  @override
+  String get tokenItemOther => 'Nom du secret du jeton';
+  @override
+  String get program => 'Dépôt du programme (HTTPS)';
+  @override
+  String get programRef => 'Branche ou tag du programme';
+  @override
+  String get ollama => 'Adresse d’Ollama (loopback)';
+  @override
+  String get decisionModel => 'Modèle de décision';
+  @override
+  String get reviewModel => 'Modèle de revue';
+}
+
+// Path: tasks.gallery.levels
+class _Translations$tasks$gallery$levels$fr extends Translations$tasks$gallery$levels$en {
+  _Translations$tasks$gallery$levels$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get moderate => 'Modéré';
+  @override
+  String get high => 'Élevé';
+  @override
+  String get critical => 'Critique';
+}
+
+// Path: tasks.gallery.problems
+class _Translations$tasks$gallery$problems$fr extends Translations$tasks$gallery$problems$en {
+  _Translations$tasks$gallery$problems$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get repository => 'Saisissez une URL de dépôt en https://, par exemple https://github.com/acme/web.git.';
+  @override
+  String get url => 'Saisissez une URL en https:// sans espaces ni syntaxe shell.';
+  @override
+  String days({required Object max}) => 'Saisissez un nombre entier de jours, de 1 à ${max}.';
+  @override
+  String get status => 'Saisissez un code de statut HTTP, par exemple 200.';
+  @override
+  String get host => 'Saisissez un nom d’hôte, par exemple example.com.';
+  @override
+  String get item => 'Utilisez uniquement des lettres, des chiffres, . _ + : et -.';
+  @override
+  String get ref => 'Saisissez un nom sans espaces qui ne commence pas par un tiret.';
+  @override
+  String get ollama => 'Saisissez 127.0.0.1 ou localhost avec un port, comme 127.0.0.1:11434.';
+  @override
+  String get model => 'Utilisez uniquement des lettres, des chiffres, . _ + : et -.';
+}
+
+// Path: tasks.schedule.days
+class _Translations$tasks$schedule$days$fr extends Translations$tasks$schedule$days$en {
+  _Translations$tasks$schedule$days$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String sunday({required Object time}) => 'Le dimanche à ${time}';
+  @override
+  String monday({required Object time}) => 'Le lundi à ${time}';
+  @override
+  String tuesday({required Object time}) => 'Le mardi à ${time}';
+  @override
+  String wednesday({required Object time}) => 'Le mercredi à ${time}';
+  @override
+  String thursday({required Object time}) => 'Le jeudi à ${time}';
+  @override
+  String friday({required Object time}) => 'Le vendredi à ${time}';
+  @override
+  String saturday({required Object time}) => 'Le samedi à ${time}';
 }
 
 // Path: tasks.check.summary
@@ -4353,6 +6560,8 @@ class _Translations$tasks$check$summary$fr extends Translations$tasks$check$summ
   String get running => 'l’exécution est toujours en cours';
   @override
   String get missed => 'l’exécution a été manquée';
+  @override
+  String both({required Object tools, required Object run}) => '${tools} · ${run}';
 }
 
 // Path: tasks.form.source
@@ -4367,8 +6576,18 @@ class _Translations$tasks$form$source$fr extends Translations$tasks$form$source$
   @override
   String get choose => 'Choisir un fichier ou un dossier…';
   @override
+  String get file => 'Choisir un fichier…';
+  @override
+  String get folder => 'Choisir un dossier…';
+  @override
+  String get needsNewer =>
+      'Lire un fichier ou un dossier nécessite un daemon plus récent. Remplissez la tâche vous-même.';
+  @override
   String get help =>
       'kinhin lit les manifestes du dossier, ou le shebang et les commandes du script, puis remplit la tâche. Une VM de runner ne voit aucun dossier de ce Mac, donc un script est copié dans la tâche.';
+  @override
+  String get helpOther =>
+      'kinhin lit les manifestes du dossier, ou le shebang et les commandes du script, puis remplit la tâche. Un runner ne voit aucun dossier de cette machine, donc un script est copié dans la tâche.';
   @override
   String get reading => 'Lecture de la source…';
   @override
@@ -4377,6 +6596,8 @@ class _Translations$tasks$form$source$fr extends Translations$tasks$form$source$
   String get detected => 'détecté';
   @override
   String called({required Object command}) => 'le script appelle ${command}';
+  @override
+  String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ.';
 }
@@ -4389,7 +6610,20 @@ class _Translations$tasks$form$problems$fr extends Translations$tasks$form$probl
 
   // Translations
   @override
+  String get noName => 'Saisissez un nom.';
+  @override
+  String get noCommand => 'Saisissez une commande ou un script.';
+  @override
+  String get noInterval => 'Saisissez un nombre et une unité, comme 30m ou 6h.';
+  @override
   String get envWithoutName => 'Chaque variable d’environnement doit avoir un nom.';
+  @override
+  String get secretWithoutName => 'Chaque secret doit avoir un nom.';
+  @override
+  String get noConsent => 'Confirmez que cette tâche n’est pas isolée.';
+  @override
+  String get changed =>
+      'Cette tâche a changé dans config.yaml pendant que le formulaire était ouvert. Enregistrez de nouveau pour la remplacer par ce qui est ici, ou annulez pour la conserver.';
 }
 
 // Path: toolchains.guide.repoFile
@@ -4417,6 +6651,8 @@ class _Translations$toolchains$guide$honor$fr extends Translations$toolchains$gu
   String get title => 'Dans config.yaml : respecter le fichier du dépôt';
   @override
   String get note => 'Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac.';
+  @override
+  String get noteMachine => 'Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur cette machine.';
 }
 
 // Path: toolchains.guide.direct
@@ -4536,4 +6772,30 @@ class _Translations$toolchains$catalog$jvm$fr extends Translations$toolchains$ca
   String get title => 'JVM avec Gradle';
   @override
   String get note => 'gradle nécessite un JDK, donc java figure aussi dans la liste.';
+}
+
+// Path: tools.video.showWhenDone
+class _Translations$tools$video$showWhenDone$fr extends Translations$tools$video$showWhenDone$en {
+  _Translations$tools$video$showWhenDone$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Afficher dans le Finder à la fin';
+  @override
+  String get other => 'Ouvrir le dossier à la fin';
+}
+
+// Path: tools.video.show
+class _Translations$tools$video$show$fr extends Translations$tools$video$show$en {
+  _Translations$tools$video$show$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Afficher dans le Finder';
+  @override
+  String get other => 'Ouvrir le dossier';
 }

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rabinapps.kinhin_app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>kinhin</name>
+  <summary>Run CI jobs on your own machine, each in its own clean room</summary>
+  <description>
+    <p>
+      kinhin runs the jobs of your CI on a machine of your own. A runner appears for one job and is gone when it ends, so
+      no job finds what another one left.
+    </p>
+    <ul>
+      <li>Works with GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and Bitbucket</li>
+      <li>Starts more runners when jobs wait, and none when nothing does</li>
+      <li>Shows what runs, what waits and what needs your attention</li>
+    </ul>
+    <p>On Linux each job runs in a Docker container, so Docker is needed too.</p>
+  </description>
+  <developer id="com.rabinapps">
+    <name>Rabin Apps, LLC</name>
+  </developer>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <launchable type="desktop-id">com.RabinApps.kinhin_app.desktop</launchable>
+  <icon type="stock">com.RabinApps.kinhin_app</icon>
+  <url type="homepage">https://kinhin.dev</url>
+  <url type="bugtracker">https://github.com/RabinApps/kinhin/issues</url>
+  <url type="vcs-browser">https://github.com/RabinApps/kinhin</url>
+  <provides>
+    <binary>kinhin</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">350</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

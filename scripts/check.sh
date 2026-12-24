@@ -21,6 +21,7 @@
 #                  bash scripts/ci-delete-artifacts-test.sh
 # and with .github/workflows/rust.yml: scripts/rust-check.sh, the Rust workspace,
 # and with .github/workflows/app.yml: scripts/app-check.sh, the Flutter app.
+# and of .github/workflows/app-packages.yml: scripts/app-package-test.sh.
 # The String Catalog checks (scripts/l10n-lint.sh) are L10nCatalogTests, so CI's `swift test` already runs
 # them; here they get their own stage so a --fast run covers them too.
 # The release-only build (KinhinTestSupport is testable-only) stays CI-only:
@@ -278,6 +279,9 @@ bash scripts/e2e-select-test.sh
 
 stage "CI artifact clean-up (scripts/ci-delete-artifacts.sh test)"
 bash scripts/ci-delete-artifacts-test.sh
+
+stage "packages of the Flutter app (scripts/app-package-test.sh)"
+bash scripts/app-package-test.sh
 
 if [[ $rust -eq 0 ]]; then
     stage "Rust gate (skipped: no Rust changes per ci-changes.sh)"

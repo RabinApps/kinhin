@@ -1,6 +1,6 @@
 # 11 Packaging and release
 
-> **Phase:** P6 · **Status:** Not started · **Blocked by:** 08, 10 · **Blocks:** 12, 13, 14 · **Gate:** feeds G5
+> **Phase:** P6 · **Status:** Started: packages, not signed and not released · **Blocked by:** 08, 10 · **Blocks:** 12, 13, 14 · **Gate:** feeds G5
 > **Primary sources:** `scripts/release.sh`, `release-artifacts.sh`, `build-app.sh`, `make-dmg.sh`, `notarize.sh`, `appcast.sh`, `install.sh`, `packaging/`, `npm/`, `Core/SelfUpdate*.swift`, `UpdateKey.swift`
 > **Destination:** release scripts and CI; per-OS installers
 
@@ -28,6 +28,37 @@ Apple documents only the type's part (`persistentIdentifier`); the rest is what 
 - the types and parameters in `app/macos/Runner/Intents/`, and the Swift module name `kinhin_app`: set `PRODUCT_MODULE_NAME` when `PRODUCT_NAME` changes;
 - the app's name `kinhin`, which is part of every Siri phrase.
 
+## The packages, as they are built now
+`scripts/app-package.sh` builds the app and the CLI and packs them for the system it runs on, and the workflow **App packages** does that on all three and tries the result
+([how](../../../CONTRIBUTING.md#packages-of-the-flutter-app)). Nothing is published or signed with a real key, and the Swift build and release are as they were.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Files, for version `V` | `kinhin-app-V-linux-x86_64.tar.gz`, `kinhin_V_amd64.deb`, `kinhin-V.x86_64.rpm` | `kinhin-app-V-macos-arm64.dmg` | `kinhin-app-V-windows-x64.msi` |
+| App and CLI | `/usr/lib/kinhin`, and the link `/usr/bin/kinhin` | `kinhin_app.app` | `C:\Program Files\kinhin`, on the `PATH` of the system |
+| Tried | Install, broken file, upgrade, removal and purge in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora 43, with packages built on Ubuntu 22.04 | Not yet: needs the workflow | Not yet: needs the workflow. The source of the MSI was compiled with WiX 3.14.1 |
+
+**One version.** `Version.swift`, which `stamp-version.sh` stamps, is the source for all. The script writes it into `[workspace.package]` of `Cargo.toml` while the CLI is built and puts the file back, so no crate has to change for it. It gives it to
+Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another version. Each package manager gets the form that it compares correctly (`scripts/app-package/version.sh`): `0.9.3-beta-2` is `0.9.3~beta2` on Linux, `0.9.3.2` on macOS and `0.9.3002` in the MSI.
+
+**Decisions**
+- **No AppImage.** It is only mounted while the app runs, so its CLI cannot be a service (see the table below). The tar archive serves the same people.
+- **An upgrade never ends a daemon or the app.** On Linux both keep the files that they opened. The MSI closes only programs that asked Windows to start them again (`MSIRMSHUTDOWN` 2), and Windows sets the files in use aside until it restarts. The app restarts an old daemon at its next launch.
+- **Removing a package keeps the user's files** and does not touch the daemon's service: a package manager runs as root and does not know which users have one. The deb and rpm print the two commands that remove it. Remove the daemon first, with `kinhin daemon uninstall` or in the app.
+- **Linux libraries.** What the programs are linked to is found by `dpkg-shlibdeps` and `rpmbuild`. The engine also opens libEGL, libGL and libGLESv2 by name, and ends without them, so the packages name these. The tray and the notifications speak D-Bus themselves and need no library.
+- **The oldest system** is the one that builds the package: a program needs at least the C library it was built with. The workflow builds on Ubuntu 22.04, for Debian 12 and newer.
+- **MSI, with WiX 3.14**, which GitHub's Windows runners have. Windows Installer itself adds and removes the `PATH` entry, takes back a failed upgrade, and is what winget and administrators expect; Inno Setup, which is there too, needs a script for the first two. WiX 3 is under the MS-RL, which binds
+  WiX's own files only, and none is in our MSI. The maintenance fee starts with WiX 6. Community support for WiX 3 has ended: if the runners drop it, version 3.14.1 is on nuget.org.
+- **For the whole machine**, not per user: users cannot change the files there, the path is the same for a later service, and Windows asks for permission, as the table of updates below says. No service or task is set up, because the CLI has none on Windows yet.
+- **The C++ runtime** lies beside the programs on Windows, so no second installer runs.
+- **The macOS app stays `com.RabinApps.kinhinApp` and `kinhin_app.app`**, beside the Swift app. `KINHIN_APP_REPLACES_SWIFT=1` gives it the id and the name of the Swift app and keeps the module name. A build with a Developer ID and without `KINHIN_SPARKLE_PUBLIC_KEY` fails.
+- **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
+
+**Missing**
+- The CLI still calls itself `kinhin-rs`. In `crates/kinhin-cli`: the `[[bin]]` name, `#[command(name = …)]` in `arguments.rs`, and the tests that expect it. The script copies it as `kinhin` and takes both names.
+- `kinhin update` (X4), certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.
+- `release.yml`, `checksums.txt`, npm and Homebrew know nothing of these files yet.
+
 ## The CLI in the bundle
 The app installs, restarts and removes the daemon with the CLI in its bundle ([how](flutter-architecture.md#the-daemon-on-this-machine)). It looks in one place only, never on the `PATH`, and shows no button where nothing is.
 
@@ -43,6 +74,7 @@ The app installs, restarts and removes the daemon with the CLI in its bundle ([h
 - Its version must be the version of the app: `kinhin --version` prints `kinhin X.Y.Z`, `ping` says the same `X.Y.Z`, and `KINHIN_VERSION` is `X.Y.Z`. The Rust workspace says `0.0.0` today. A wrong version hides updates from the app, or makes it restart
   the daemon at every launch.
 - An update must keep the path, because the LaunchAgent or unit points at it.
+- Beside the CLI is a file `install-method` with one word for `kinhin update`: `deb`, `rpm`, `tar`, `msi` or `app`. No file means that nobody knows.
 - **macOS signing:** copy the CLI in after `flutter build macos`, then sign it before the app: Developer ID, `--options runtime --timestamp`, and the identifier that `build-app.sh` gives it. Never `codesign --deep`. A file added after the app was signed breaks its
   signature. The Keychain asks again when the signing identity of the CLI changes.
 
@@ -120,4 +152,4 @@ Ship the Rust CLI as an opt-in channel first. Rollback: appcast serves the previ
 - [ ] Upgrade from the last Swift release verified, with a shortcut that was saved before it.
 - [ ] Update feed unchanged for old clients.
 
-**Open questions:** AppImage versus tarball for Linux; winget-only versus store listing on Windows.
+**Open questions:** winget-only versus store listing on Windows; an apt and dnf repository, or only files to download.

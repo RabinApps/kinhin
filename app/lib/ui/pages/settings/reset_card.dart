@@ -17,6 +17,7 @@ import '../../components/job_panel.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
 import 'app_cards.dart';
 
 /// Erases kinhin's things, after three confirmations.
@@ -141,12 +142,15 @@ class _ScopeDialogState extends State<_ScopeDialog> {
                 spacing: 2,
                 children: [
                   Text(_nameOf(context.t, scope), style: text.labelLarge),
-                  Text(switch (scope) {
-                    ResetScope.config => t.summaries.config,
-                    ResetScope.daemon => t.summaries.daemon,
-                    ResetScope.sandbox => t.summaries.sandbox,
-                    ResetScope.all => widget.sandbox ? t.summaries.allMac : t.summaries.all,
-                  }, style: text.bodySmall),
+                  Text(
+                    switch (scope) {
+                      ResetScope.config => t.summaries.config,
+                      ResetScope.daemon => t.summaries.daemon,
+                      ResetScope.sandbox => t.summaries.sandbox,
+                      ResetScope.all => widget.sandbox ? t.summaries.allMac : t.summaries.all,
+                    }.withoutTicks,
+                    style: text.bodySmall,
+                  ),
                 ],
               ),
             ),

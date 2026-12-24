@@ -288,8 +288,34 @@ scripts/app-check.sh --build                         # also builds the app for t
   `{"windows": "reason"}`; the other two systems still count it. The first line of a `const` constructor never counts,
   because the compiler runs it.
 - After changing a string in `app/lib/i18n/`, run `dart run tool/import_translations.dart` and `dart run slang` in `app/`,
-  and commit what they write.
+  and commit what they write. A test fails until every language has the string; translate what the import did not find
+  (see [Text](docs/plans/rust-flutter/flutter-architecture.md#4-text-slang)).
 - UI changes start in `design/kinhin-flutter.fig`; see [design/src/flutter/README.md](design/src/flutter/README.md).
+
+### Packages of the Flutter app
+
+`scripts/app-package.sh` builds the app and the Rust CLI and packs them, with the CLI beside the app: a tar archive, a deb and
+an rpm on Linux, a disk image on macOS, an MSI on Windows (from Git Bash). They go to `dist/app-packages/`. None is released:
+the Swift app is.
+
+```bash
+sudo apt install dpkg-dev patchelf rpm          # Linux, besides what building the app needs
+scripts/app-package.sh                          # the version of Version.swift; --version X.Y.Z for another one
+scripts/app-package.sh --pack                   # packs the last build again
+scripts/app-package.sh --repack 99.0.0 --out dist/newer     # the same files as a newer version, to test an upgrade
+scripts/app-package/linux-test.sh dist/app-packages dist/newer          # installs, upgrades and removes them in containers
+scripts/app-package/macos-test.sh dist/app-packages/<file>.dmg X.Y.Z    # on a Mac; installs nothing
+scripts/app-package-test.sh                     # tests the scripts, without building; scripts/check.sh runs it too
+```
+
+- `scripts/app-package/windows-test.ps1` installs the MSI on the machine it runs on, so it refuses to run outside CI without `-Force`.
+- The workflow **App packages** (`.github/workflows/app-packages.yml`) does all this on the three systems and keeps the packages for
+  three days. It starts when the packaging changes on `feat/rust-rewrite`, or by hand:
+  `gh workflow run app-packages.yml --ref feat/rust-rewrite`.
+- A package needs at least the C library of the system that built it, so one from a new Linux does not install on an older one.
+- `app/tool/make_icons.sh` makes the icons. What signs the macOS app, and the switch to the id of the Swift app, are at the top
+  of `scripts/app-package/macos.sh`; the decisions are in
+  [the plan](docs/plans/rust-flutter/11-packaging-release.md#the-packages-as-they-are-built-now).
 
 ## Layout
 

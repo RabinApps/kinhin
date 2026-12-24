@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../../../schema/tasks.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/tasks_controller.dart';
+import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
@@ -119,6 +122,9 @@ class _Tile extends StatelessWidget {
 class _TileRow extends StatelessWidget {
   const _TileRow(this.name, this.value, this.detail);
 
+  /// The narrowest row with the name beside the value, at the normal text size.
+  static const _roomBeside = 240.0;
+
   final String name;
   final String value;
   final String detail;
@@ -127,22 +133,27 @@ class _TileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          Expanded(flex: 2, child: ColumnName(name)),
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(value, style: text.titleMedium, textAlign: TextAlign.end),
-                Text(detail, style: text.bodySmall, textAlign: TextAlign.end),
-              ],
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        // With large text in a small window the words would be broken in two.
+        builder: (context, constraints) => constraints.maxWidth < MediaQuery.textScalerOf(context).scale(_roomBeside)
+            ? SizedBox(width: double.infinity, child: _Tile(name, value, detail))
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  Expanded(flex: 2, child: ColumnName(name)),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(value, style: text.titleMedium, textAlign: TextAlign.end),
+                        Text(detail, style: text.bodySmall, textAlign: TextAlign.end),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -242,10 +253,41 @@ class _Columns extends StatelessWidget {
   final Widget enabled;
   final Widget? action;
 
+  /// How a run can end, and the ones that have not.
+  static const _states = [
+    null,
+    TaskRunRecordStatus.running,
+    TaskRunRecordStatus.succeeded,
+    TaskRunRecordStatus.failed,
+    TaskRunRecordStatus.timedOut,
+    TaskRunRecordStatus.cancelled,
+    TaskRunRecordStatus.skipped,
+    TaskRunRecordStatus.missed,
+  ];
+
+  /// The width of the longest of [words] in [style].
+  static double _widest(BuildContext context, Iterable<String> words, TextStyle style) {
+    final painter = TextPainter(textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context));
+    var widest = 0.0;
+    for (final word in words) {
+      painter
+        ..text = TextSpan(text: word, style: style)
+        ..layout();
+      widest = max(widest, painter.width);
+    }
+    painter.dispose();
+    return widest.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
-    Widget cell(double width, Widget? child) => SizedBox(
-      width: width * scale,
+    final t = context.t;
+    final text = Theme.of(context).textTheme;
+    // Wider than designed where the words of a language need it, with the padding of a badge and of a button.
+    final states = _widest(context, _states.map(t.runStateWord), text.labelMedium!) + 18;
+    final button = _widest(context, [t.tasks.runNow], text.labelLarge!) + 28;
+    Widget cell(double width, Widget? child, {double least = 0}) => SizedBox(
+      width: max(width * scale, least),
       child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: child),
     );
     return Padding(
@@ -256,10 +298,10 @@ class _Columns extends StatelessWidget {
           Expanded(child: name),
           cell(116, place),
           cell(74, next),
-          cell(88, last),
+          cell(88, last, least: states),
           cell(40, enabled),
           SizedBox(
-            width: 108 * scale,
+            width: max(108 * scale, button),
             child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: action),
           ),
         ],
@@ -372,31 +414,34 @@ class _TableRow extends StatelessWidget {
       excludeFromSemantics: true,
       child: Text(words, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(color: context.colors.surfaceMuted, borderRadius: BorderRadius.circular(8)),
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: () => context.read<ShellModel>().showTask(name),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _Columns(
-              scale: scale,
-              name: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  line(name, text.labelLarge!.copyWith(color: task.enabled ? null : context.colors.textMuted)),
-                  line(_scheduleLine(context, task), text.bodySmall),
-                ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: context.colors.surfaceMuted,
+        borderRadius: BorderRadius.circular(8),
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => context.read<ShellModel>().showTask(name),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _Columns(
+                scale: scale,
+                name: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    line(name, text.labelLarge!.copyWith(color: task.enabled ? null : context.colors.textMuted)),
+                    line(_scheduleLine(context, task), text.bodySmall),
+                  ],
+                ),
+                place: PlaceBadge(task.place),
+                next: Text(_nextRun(context, task, now), style: text.bodySmall),
+                last: RunStateBadge(task.lastRun?.status),
+                enabled: TaskSwitch(task),
+                action: RunNowButton(task, small: true),
               ),
-              place: PlaceBadge(task.place),
-              next: Text(_nextRun(context, task, now), style: text.bodySmall),
-              last: RunStateBadge(task.lastRun?.status),
-              enabled: TaskSwitch(task),
-              action: RunNowButton(task, small: true),
             ),
           ),
         ),

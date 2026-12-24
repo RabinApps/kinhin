@@ -96,7 +96,12 @@ class SandboxCard extends StatelessWidget {
     final t = context.t.settings.sandbox;
     final settings = context.read<SettingsController>();
     final window = Navigator.of(context).context;
-    final sure = await confirmDanger(window, title: t.confirmTitle, message: t.confirmMessage, confirm: t.confirm);
+    final sure = await confirmDanger(
+      window,
+      title: t.confirmTitle,
+      message: t.confirmMessage.withoutTicks,
+      confirm: t.confirm,
+    );
     if (!sure || !window.mounted) return;
     await runAction(window, () => settings.reset(ResetScope.sandbox), failureTitle: t.uninstallFailed);
   }

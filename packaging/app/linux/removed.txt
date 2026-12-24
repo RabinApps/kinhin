@@ -1,0 +1,5 @@
+kinhin is removed. Settings, tokens and logs stay in ~/.local/share/Kinhin.
+If you had installed its daemon, the service is still there but cannot
+start again. To remove it, run as the user who installed it:
+  systemctl --user disable --now kinhin.service
+  rm ~/.config/systemd/user/kinhin.service

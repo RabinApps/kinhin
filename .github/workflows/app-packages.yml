@@ -1,0 +1,148 @@
+name: App packages
+
+# Builds the packages of the Flutter app with the Rust CLI on each system, and installs, upgrades and removes them there.
+# It publishes nothing, signs with no real key and needs no secret: release.yml still ships the Swift app. Start it by hand,
+# or push a change of the packaging. docs/plans/rust-flutter/11-packaging-release.md has the decisions.
+on:
+  push:
+    branches: [feat/rust-rewrite]
+    paths:
+      - "packaging/app/**"
+      - "scripts/app-package*"
+      - "scripts/app-package/**"
+      - "scripts/bundle-version.sh"
+      - ".github/workflows/app-packages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: app-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package (${{ matrix.system }})
+    strategy:
+      # A failure on one system says nothing about the others, so let each one finish.
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu that GitHub has: a program needs at least the C library that it was built with.
+          - { system: linux, os: ubuntu-22.04 }
+          - { system: macos, os: macos-latest }
+          - { system: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        # Git Bash on Windows.
+        shell: bash
+    steps:
+      - name: Keep line endings as they are in the repository
+        # Git on the Windows runners turns LF into CRLF by default, and bash cannot run a script with CRLF.
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Script tests
+        run: bash scripts/app-package-test.sh
+
+      - name: Install the Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev dpkg-dev patchelf rpm lintian \
+            desktop-file-utils appstream
+
+      - name: Install the Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      - name: Install Flutter (the version in app/pubspec.yaml)
+        # From Flutter's own repository, so no third-party action is needed.
+        run: |
+          version="$(sed -n 's/^  flutter: \([0-9.]*\)$/\1/p' app/pubspec.yaml)"
+          git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cygpath -w "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          else
+            echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Build and pack
+        if: runner.os != 'Windows'
+        timeout-minutes: 60
+        run: bash scripts/app-package.sh
+
+      - name: Build and pack (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 65
+        shell: pwsh
+        run: ./scripts/app-package/windows-detached.ps1 -Minutes 60 scripts/app-package.sh
+
+      - name: Read the version
+        id: version
+        run: |
+          source scripts/app-package/version.sh
+          echo "version=$(source_version .)" >> "$GITHUB_OUTPUT"
+
+      # Before the tests, so that there is something to look at when one fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-packages-${{ matrix.system }}
+          path: dist/app-packages/
+          if-no-files-found: error
+          retention-days: 3
+
+      # --- Tests ---
+      - name: Lint the packages
+        if: runner.os == 'Linux'
+        run: |
+          lintian --fail-on error dist/app-packages/*.deb
+          desktop-file-validate packaging/app/linux/*.desktop
+          mkdir "$RUNNER_TEMP/deb"
+          dpkg-deb -x dist/app-packages/*.deb "$RUNNER_TEMP/deb"
+          appstreamcli validate --no-net "$RUNNER_TEMP"/deb/usr/share/metainfo/*.xml
+
+      - name: Install, upgrade and remove (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 40
+        run: |
+          bash scripts/app-package.sh --repack 99.0.0 --out "$RUNNER_TEMP/new"
+          bash scripts/app-package/linux-test.sh dist/app-packages "$RUNNER_TEMP/new"
+
+      - name: Try the disk image
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash scripts/app-package/macos-test.sh "dist/app-packages/kinhin-app-$VERSION-macos-arm64.dmg" "$VERSION"
+
+      - name: Install, upgrade and remove (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./scripts/app-package/windows-detached.ps1 -Minutes 5 scripts/app-package.sh --repack 99.0.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:KINHIN_PACKAGE_FAILS = '1'
+          ./scripts/app-package/windows-detached.ps1 -Minutes 5 scripts/app-package.sh --repack 99.0.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folder = "$PWD\dist\app-packages"
+          ./scripts/app-package/windows-test.ps1 -Old "$folder\kinhin-app-$env:VERSION-windows-x64.msi" `
+            -New "$folder\kinhin-app-99.0.0-windows-x64.msi" -Failing "$folder\kinhin-app-99.0.1-windows-x64.msi" `
+            -Version $env:VERSION

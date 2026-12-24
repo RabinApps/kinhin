@@ -95,6 +95,23 @@ void main() {
       expect(saved('report').run, './report.sh');
     });
 
+    testWidgets('shows in a small window what keeps it from being saved', (tester) async {
+      await openSheet(tester, 'New Task…', size: const Size(700, 500));
+      final body = find.descendant(of: find.byType(AppSheet), matching: find.byType(SingleChildScrollView)).first;
+      await tester.drag(body, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a name.').hitTestable(), findsNothing);
+      await tester.tap(_button('Add Task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a name.').hitTestable(), findsOneWidget);
+      await _type(tester, 'Name', 'report');
+      await _type(tester, 'Command or script', 'true');
+      client.connection.failOnce = const DaemonRefused('config.yaml is read-only');
+      await tester.tap(_button('Add Task'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('config.yaml is read-only').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('gives the reason of the daemon and stays open', (tester) async {
       await openForm(tester);
       await _type(tester, 'Name', 'db-vacuum');
