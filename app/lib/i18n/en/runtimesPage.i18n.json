@@ -271,6 +271,7 @@
     "openFailed": "Can't open config.yaml",
     "editor": "config.yaml editor",
     "help": "Saved only if it loads. The fleet restarts if needed.",
+    "changed": "Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.",
     "masked": "{mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one."
   },
   "install": {

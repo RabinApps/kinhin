@@ -4243,6 +4243,10 @@ class Translations$runtimesPage$editConfig$en {
   /// en: 'Saved only if it loads. The fleet restarts if needed.'
   String get help => 'Saved only if it loads. The fleet restarts if needed.';
 
+  /// en: 'Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.'
+  String get changed =>
+      'Not saved: config.yaml changed since you opened it. Save again to replace that change with this text, or cancel and open it again to see it.';
+
   /// en: '{mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one.'
   String masked({required Object mask}) =>
       '${mask} stands for a hidden value. Leave it as it is to keep that value, or type a new one.';

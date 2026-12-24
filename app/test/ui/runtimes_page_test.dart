@@ -483,19 +483,6 @@ void main() {
       await _choose(tester, find.text('amd64 (emulated)'), 'arm64 (native)');
       expect((await config()).docker!.platform, isNull);
     });
-  });
-
-  group('installing', () {
-    setUp(() => client.runtimes.installed.clear());
-
-    testWidgets('Tart, with its image', (tester) async {
-      client.runtimes.missingTartPath = '/x/tart';
-      await open(tester);
-      expect(find.text('tart missing'), findsOneWidget);
-      expect(find.text('not installed — tart_path: /x/tart does not exist'), findsOneWidget);
-      expect(find.text('needs tart first'), findsOneWidget);
-      await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
-      expect(find.text('Install tart?'), findsOneWidget);
 
     testWidgets('Docker on a machine with an Intel processor emulates arm64', (tester) async {
       desktop.architecture = 'amd64';
@@ -509,6 +496,19 @@ void main() {
       await _choose(tester, find.text('arm64 (emulated)'), 'amd64 (native)');
       expect((await config()).docker!.platform, isNull);
     });
+  });
+
+  group('installing', () {
+    setUp(() => client.runtimes.installed.clear());
+
+    testWidgets('Tart, with its image', (tester) async {
+      client.runtimes.missingTartPath = '/x/tart';
+      await open(tester);
+      expect(find.text('tart missing'), findsOneWidget);
+      expect(find.text('not installed — tart_path: /x/tart does not exist'), findsOneWidget);
+      expect(find.text('needs tart first'), findsOneWidget);
+      await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
+      expect(find.text('Install tart?'), findsOneWidget);
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
@@ -893,6 +893,7 @@ void main() {
       await _type(tester, _field('config.yaml editor'), '{"max_runners": 4}', enter: false);
       await _tap(tester, _button('Save'));
       expect((await config()).maxRunners, 9);
+      expect(find.textContaining('Save again to replace that change with this text'), findsOneWidget);
       expect(find.text('Edit config.yaml'), findsOneWidget);
       await _tap(tester, _button('Save'));
       expect((await config()).maxRunners, 4);
