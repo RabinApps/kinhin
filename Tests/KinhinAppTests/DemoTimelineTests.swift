@@ -21,6 +21,23 @@ final class DemoTimelineTests: XCTestCase {
         XCTAssertEqual(frame, timeline.status(elapsed: 12.3 + timeline.period, now: now))
     }
 
+    /// The Queue ETA card sits right under the queue and job slot counts, so the two must agree at every moment.
+    func testETAMatchesTheQueueAndSlotsOnScreen() {
+        var estimates = 0
+        frames { t, status in
+            let eta = timeline.eta(elapsed: t)
+            guard let clear = eta.queueClear else { return XCTAssertLessThan(t, 16, "t=\(t)") }
+            XCTAssertEqual(clear.queueDepth, status.queueDepth, "t=\(t)")
+            XCTAssertEqual(clear.effectiveJobCapacity, timeline.capacity, "t=\(t)")
+            XCTAssertEqual(clear.estimatedClearSeconds == nil, status.queueDepth == 0, "t=\(t)")
+            XCTAssertEqual(
+                Set(eta.runningJobEstimates?.map(\.vm) ?? []),
+                Set(status.records.filter { $0.phase == .busy }.map(\.id)), "t=\(t)")
+            if clear.estimatedClearSeconds != nil { estimates += 1 }
+        }
+        XCTAssertGreaterThan(estimates, 0, "the script shows an estimate at some point")
+    }
+
     func testStartsIdleAndDrainsBackToIdle() {
         for t in [0.5, timeline.period - 0.5] {
             let status = timeline.status(elapsed: t, now: now)
