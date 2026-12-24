@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "setup.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -63,6 +63,8 @@ for (const theme of ["light", "dark"]) {
   add("Settings launch / Login alerts", "loginAlerts()", 1328, 526, 28); add("Alert / Launch at login", "loginAlertWin()", 1000, 520, 28); add("Narrow 350 / min window launch alert", "nLoginAlert()", 350, 500, 28);
   // Settings > Updates in every state, and the navigation while a release waits.
   add("Settings updates / States 1000", "updatesStates(1000)", 1584, 1009, 30); add("Settings updates / States 350", "updatesStates(350)", 1106, 788, 30); add("Settings updates / Navigation", "updatesSidebar()", 920, 368, 30);
+  // The app without a daemon: the banner of every page, and Settings > Daemon mode, at the three window widths.
+  for (const [w, fw, h1, h2] of [[1000, 1584, 859, 1316], [650, 1188, 921, 1347], [350, 1464, 714, 977]]) { add(`Connection banners / States ${w}`, `connectionStates(${w})`, fw, h1, 32); add(`Settings daemon / States ${w}`, `daemonStates(${w})`, fw, h2, 33); }
   add("Notifications", "notifications()", 896, 560, 29); add("Menu / macOS / App menu", "appMenu()", 696, 420, 29);
 }
 const filter = process.argv.slice(2);
