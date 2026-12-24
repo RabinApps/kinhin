@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_bootstrap::{BootstrapError, HostRegistration, host_registration, registration_script};
 use kinhin_domain::{
-    Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner,
+    Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration, ForgeRunner, HostOs,
     InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, RegistrationGuest, RegistrationRequest, RepoRoute,
     Secret,
 };
@@ -69,6 +69,25 @@ impl Case {
             labels: strings(&["self-hosted", "kinhin-docker"]),
             registration: ForgeRegistration::SharedShortLived,
             ..Self::default()
+        }
+    }
+
+    /// One runner of a scale set.
+    pub fn scale_set() -> Self {
+        Self {
+            registration: ForgeRegistration::JitConfig,
+            runner_tokens: BTreeMap::from([("kinhin-1".to_owned(), "eyJhIjoxfQ==".to_owned())]),
+            ..Self::github()
+        }
+    }
+
+    /// Two of them.
+    pub fn two_of_a_scale_set() -> Self {
+        let config = |index| (format!("kinhin-1-r{index}"), format!("eyJhIjo{index}fQ=="));
+        Self {
+            runners: 2,
+            runner_tokens: [config(1), config(2)].into(),
+            ..Self::scale_set()
         }
     }
 
@@ -170,7 +189,12 @@ impl Case {
     }
 
     pub fn on_host(&self, folder: &Path) -> Result<HostRegistration, BootstrapError> {
-        self.with_request(|request| host_registration(request, folder))
+        self.on(HostOs::Linux, folder)
+    }
+
+    /// The same on a machine with `os`.
+    pub fn on(&self, os: HostOs, folder: &Path) -> Result<HostRegistration, BootstrapError> {
+        self.with_request(|request| host_registration(request, folder, os))
     }
 
     fn with_request<T>(&self, use_it: impl FnOnce(&RegistrationRequest<'_>) -> T) -> T {

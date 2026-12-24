@@ -6,10 +6,10 @@ use kinhin_core::log::LogWriter;
 use kinhin_domain::{CategorizedError, ErrorCategory};
 use kinhin_fleet::StartError;
 
-use super::{become_the_only_one, close_log, open_log};
+use super::{DETACH, become_the_only_one, close_log, open_log};
 use crate::alerting::{situation, tell_webhooks};
 use crate::workshop::Built;
-use crate::{Client, Error, SetupError, Workshop};
+use crate::{Client, Error, SetupError, Workshop, telemetry};
 
 /// Why no fleet ran in the terminal.
 #[derive(Debug, thiserror::Error)]
@@ -43,6 +43,8 @@ pub struct Terminal {
     pub writer: LogWriter,
     /// Reaches the daemon, if there is one after all.
     pub daemon: Client,
+    /// The version its telemetry reports.
+    pub version: String,
 }
 
 impl Terminal {
@@ -58,7 +60,7 @@ impl Terminal {
         say: impl FnMut(&str) + Send,
     ) -> Result<(), TerminalError> {
         let writing = open_log(&self.workshop, self.writer);
-        let result = run(&self.workshop, &self.daemon, ended, say).await;
+        let result = run(&self.workshop, &self.daemon, &self.version, ended, say).await;
         close_log(&self.workshop.log, writing).await;
         result
     }
@@ -67,6 +69,7 @@ impl Terminal {
 async fn run(
     workshop: &Workshop,
     daemon: &Client,
+    version: &str,
     ended: impl Future<Output = ()> + Send,
     mut say: impl FnMut(&str) + Send,
 ) -> Result<(), TerminalError> {
@@ -74,6 +77,8 @@ async fn run(
     let _lock = become_the_only_one(workshop, daemon).await?;
     let built = workshop.engine().await?;
     let Built { engine, config, .. } = built.clone();
+    let telemetry = telemetry::service(workshop, version);
+    telemetry.apply(&config.telemetry).await;
     let mut telling = tell_webhooks(workshop, move || Some(situation(&built))).await;
     let work = async {
         engine.start().await?;
@@ -93,5 +98,6 @@ async fn run(
     }
     telling.shutdown().await;
     engine.stop().await;
+    telemetry.shut_down(DETACH).await;
     result
 }

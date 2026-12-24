@@ -3,7 +3,7 @@
 use std::fs;
 use std::time::Duration;
 
-use kinhin_schema::rpc::{PipelineLog, PipelineLogRequest, VmPhase};
+use kinhin_schema::rpc::{EtaStatus, PipelineLog, PipelineLogRequest, RpcMethod, VmPhase};
 use rustix::process::Signal;
 use tokio::time::sleep;
 
@@ -310,5 +310,57 @@ printf 'an %s line %s' unfinished \"$secret\" | tee -a /opt/gitea-runner/run-*/j
     assert!(["[REDACTED]", ""].contains(&unfinished), "{text}");
     assert!(!text.contains(&host.repository.token), "the log shows the token");
     host.until_ended("talks", "success").await;
+    host.finish(daemon).await;
+}
+
+/// One runner serves every job. The history has each of them, and the time that is left of one goes down.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn the_estimates_know_every_job_of_a_runner() {
+    let host = TestHost::new("estimates", 1).await;
+    host.add_config("min_runners: 1\neta: {enabled: true, min_samples: 1}\n");
+    for name in ["first", "second"] {
+        host.repository.commit(name, &[(name, "sleep 25")]);
+    }
+    let daemon = host.daemon().await;
+    let client = host.client();
+    let eta = async || -> EtaStatus {
+        let answer = client.command(RpcMethod::EtaStatus, None).await.unwrap();
+        serde_json::from_slice(answer.payload.unwrap().document()).unwrap()
+    };
+    let has_samples = async |count| eta().await.samples == Some(count);
+
+    let instance = host.run_job("first").await;
+    assert_eq!(host.until_ended("first", "success").await.runner, instance);
+    host.until("the first job is in the history", async || has_samples(1).await)
+        .await;
+    assert_eq!(host.run_job("second").await, instance);
+
+    let stamps = async || host.status().await.records.remove(0).running_jobs.unwrap_or_default();
+    // Forgejo tells neither which runner has a job nor since when.
+    if host.repository.forge() == "gitea" {
+        host.until("the status shows the job", async || !stamps().await.is_empty())
+            .await;
+        let stamp = stamps().await.remove(0);
+        assert_eq!(stamp.job, "second");
+        let detail = client.pipeline_detail(&instance).await.unwrap().unwrap();
+        assert_eq!(detail.jobs[0].name, "second");
+        assert_eq!(detail.jobs[0].started_at, stamp.started_at);
+        assert!(stamp.started_at.is_some());
+    }
+    let left = async || {
+        let running = eta().await.running_job_estimates.unwrap_or_default();
+        running.first().and_then(|job| job.estimated_remaining_seconds)
+    };
+    if host.repository.forge() == "gitea" {
+        let before = left().await.unwrap();
+        sleep(Duration::from_secs(5)).await;
+        let after = left().await.unwrap();
+        host.say(&format!("  {before} s left, then {after} s"));
+        assert!(after < before - 4.0, "{before} {after}");
+    }
+    assert_eq!(host.until_ended("second", "success").await.runner, instance);
+    host.until("the second job is in the history", async || has_samples(2).await)
+        .await;
     host.finish(daemon).await;
 }

@@ -30,9 +30,11 @@ aes-gcm = { version = "0.11", default-features = false, features = ["aes", "allo
 async-trait = "0.1"
 base64 = "0.23"
 clap = { version = "4", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = { version = "0.4", features = ["std"] }
 hkdf = "0.13"
+http-body-util = "0.1"
 httpdate = "1"
 if-addrs = "0.16"
 interprocess = { version = "2", features = ["tokio"] }
@@ -54,6 +56,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 serde-saphyr = "3.1"
 sha2 = "0.11"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
@@ -65,6 +68,7 @@ windows-native-keyring-store = "1"
 windows-version = "0.101"
 winsafe = { version = "0.0.29", features = ["advapi", "kernel"] }
 wiremock = "0.6"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

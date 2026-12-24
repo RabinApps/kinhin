@@ -12,6 +12,7 @@ use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
 use kinhin_testkit::os::Call;
 use kinhin_testkit::runtime::RuntimeOperation;
+use tokio::time::sleep;
 
 use crate::scenarios;
 use crate::world::{Mode, OLD, Setup, World, old};
@@ -20,6 +21,7 @@ scenarios!(
     a_detached_account_is_attached_again,
     a_missing_token_is_left_to_the_user,
     a_missing_agent_is_installed_once_the_user_agrees,
+    what_was_found_before_a_repair_does_not_count_after_it,
     an_installation_that_fails_is_reported,
     a_stop_interrupts_an_installation,
     a_stop_does_not_wait_for_a_check,
@@ -165,6 +167,30 @@ async fn a_missing_agent_is_installed_once_the_user_agrees(mode: Mode) {
     world.passes(3).await;
     assert_eq!(world.repairs.installs.load(Ordering::SeqCst), 1);
     assert_eq!(world.events().len(), 1, "the setup is looked at again, and is fine");
+    world.stop_clean().await;
+}
+
+/// A look at the setup that takes long is overtaken by the repair. What it says then is no new problem.
+async fn what_was_found_before_a_repair_does_not_count_after_it(mode: Mode) {
+    let world = setup(mode).build();
+    let repairs = &world.repairs;
+    repairs.lacks_agent.store(true, Ordering::SeqCst);
+    world.engine.start().await.unwrap();
+    let event = world.until_event(SignalKind::SetupCheck, Outcome::Pending).await;
+    repairs.is_late.store(true, Ordering::SeqCst);
+    let is_waiting = |_: &FleetStatus| !repairs.is_late.load(Ordering::SeqCst);
+    world.until_so("a look that takes long", is_waiting).await;
+    world.engine.approve_healing(&event.id).await.unwrap();
+    world.until_event(SignalKind::SetupCheck, Outcome::Succeeded).await;
+    // Long enough for the next try.
+    sleep(Duration::from_millis(40)).await;
+    let checks = repairs.checks.load(Ordering::SeqCst);
+    repairs.late.notify_one();
+    let has_looked = |_: &FleetStatus| repairs.checks.load(Ordering::SeqCst) > checks;
+    world.until_so("the next look", has_looked).await;
+    world.passes(3).await;
+    assert_eq!(repairs.installs.load(Ordering::SeqCst), 1);
+    assert_eq!(world.events().len(), 1);
     world.stop_clean().await;
 }
 

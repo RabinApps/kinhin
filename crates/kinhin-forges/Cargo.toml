@@ -27,8 +27,10 @@ serde-saphyr.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 
 [dev-dependencies]
+kinhin-testkit.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "test-util"] }
 wiremock.workspace = true

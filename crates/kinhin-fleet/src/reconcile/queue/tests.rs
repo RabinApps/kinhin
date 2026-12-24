@@ -116,6 +116,32 @@ fn the_oldest_job_is_first_and_one_without_a_date_last() {
     assert_eq!(listed[3].enqueued_at, None);
 }
 
+/// The part of `QueueSnapshotTests` about jobs that a scale set handed out.
+#[test]
+fn a_job_that_was_given_to_an_account_no_longer_waits() {
+    let given = |text| ForgeJob {
+        is_assigned: true,
+        ..job(text)
+    };
+    let mut hub = answer("a", true, "new@r/one#1+30 old@r/one#2+10");
+    hub.jobs.extend([given("late@r/one#3+40"), given("undated@r/one#4")]);
+    let same = Answer {
+        jobs: vec![given("late@r/one#3+40"), job("old@r/one#2+10")],
+        ..answer("b", true, "")
+    };
+    let answers = merge(vec![hub, same]);
+    assert_eq!(
+        names(&answers),
+        [("a", vec!["undated", "late", "old", "new"]), ("b", vec!["late"])]
+    );
+    let shown = waiting(&answers, |_| RuntimeId::Docker);
+    let shown: Vec<_> = shown.iter().map(|job| job.name.as_str()).collect();
+    assert_eq!(shown, ["old", "new"]);
+    assert_eq!(by_repo(&answers), Some(BTreeMap::from([("r/one".to_owned(), 2)])));
+    assert_eq!(planned_date(&given("undated")), Timestamp::from_unix_seconds(0.0).ok());
+    assert_eq!(planned_date(&job("undated")), None);
+}
+
 #[test]
 fn a_job_without_an_id_is_named_by_what_it_asks_for() {
     let labeled = ForgeJob {

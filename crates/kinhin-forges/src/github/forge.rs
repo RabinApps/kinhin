@@ -76,7 +76,7 @@ impl GitHubForge {
         Ok(forge)
     }
 
-    fn client(&self) -> &GitHubClient {
+    pub(super) fn client(&self) -> &GitHubClient {
         &self.shared.client
     }
 

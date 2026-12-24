@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use kinhin_config::{Account, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
 use kinhin_core::host::HostResources;
 use kinhin_core::log::{Log, LogOptions, LogWriter};
@@ -23,7 +24,9 @@ use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, R
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{BakedImages, DockerImages};
+use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
+use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::{FakeForge, FakeQueue};
 use kinhin_testkit::os::FaultyOs;
@@ -71,6 +74,12 @@ pub struct TestOutside {
     pub repositories: Mutex<Result<Option<Vec<String>>, String>>,
     /// Has the images of Docker, for a test that is about them.
     pub images: Mutex<Option<ThisMachine>>,
+    /// Runs the containers of tasks.
+    pub task_runtime: Arc<FakeRuntime>,
+    /// The image and the size of each, and whether it may share its kernel.
+    pub task_containers: Mutex<Vec<(String, i64, bool)>>,
+    /// Runs their commands.
+    pub task_commands: Arc<FakeRunner>,
     /// The accounts and tokens that were asked about.
     pub asked: Mutex<Vec<(Account, String)>>,
 }
@@ -111,6 +120,16 @@ impl Outside for TestOutside {
         self.runtime.clone()
     }
 
+    fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {
+        let asked = (docker.image.clone(), docker.cpus, accepts_shared_kernel);
+        self.task_containers.lock().unwrap().push(asked);
+        self.task_runtime.clone()
+    }
+
+    fn task_commands(&self) -> Arc<dyn CommandRunner> {
+        self.task_commands.clone()
+    }
+
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
         self.images.lock().unwrap().as_ref().unwrap().images(docker, baked)
     }
@@ -135,16 +154,17 @@ impl Outside for TestOutside {
         self.repositories.lock().unwrap().clone()
     }
 
-    async fn has_host_agent(&self) -> Result<bool, String> {
+    async fn has_host_agents(&self, _agents: &[HostAgent]) -> Result<bool, String> {
         self.agent.lock().unwrap().clone()
     }
 
-    async fn install_host_agent(&self) -> Result<String, String> {
+    async fn install_host_agents(&self, agents: &[HostAgent]) -> Result<String, String> {
         if let Some(problem) = self.agent_problem.lock().unwrap().take() {
             return Err(problem.to_owned());
         }
         *self.agent.lock().unwrap() = Ok(true);
-        Ok("9.9.9".to_owned())
+        let names: Vec<_> = agents.iter().map(|agent| format!("{} 9.9.9", agent.name())).collect();
+        Ok(names.join(" and "))
     }
 
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
@@ -324,6 +344,9 @@ impl World {
                 repositories: Mutex::new(Ok(Some(vec!["acme/api".to_owned()]))),
                 images: Mutex::default(),
                 asked: Mutex::default(),
+                task_runtime: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
+                task_containers: Mutex::default(),
+                task_commands: Arc::new(FakeRunner::new()),
             }),
             door: Arc::default(),
             redactor: Arc::new(LogRedactor::new().unwrap()),
@@ -447,6 +470,7 @@ impl World {
             workshop,
             writer,
             daemon: Door(self.door.clone()).client(),
+            version: "1.2.3".to_owned(),
         }
     }
 

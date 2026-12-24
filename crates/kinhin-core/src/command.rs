@@ -10,6 +10,7 @@ mod signals;
 
 pub use excerpt::failure_excerpt;
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
@@ -33,8 +34,10 @@ pub const TIMED_OUT: i32 = 124;
 pub struct Command {
     /// The program.
     pub program: PathBuf,
-    /// Its arguments. Every user of the host can read them with `ps`, so a secret goes into `input`.
+    /// Its arguments. Every user of the host can read them with `ps`, so a secret goes into `input` or `environment`.
     pub arguments: Vec<String>,
+    /// Variables that it gets besides ours.
+    pub environment: BTreeMap<String, Secret<String>>,
     /// What it reads from standard input. Without any it reads nothing, and never waits for ours.
     pub input: Option<Secret<Vec<u8>>>,
     /// Where it runs; our own working directory when `None`.
@@ -54,6 +57,7 @@ impl Command {
         Self {
             program: program.into(),
             arguments: arguments.into_iter().map(Into::into).collect(),
+            environment: BTreeMap::new(),
             input: None,
             directory: None,
             timeout: Duration::from_mins(2),
@@ -251,6 +255,7 @@ fn start(command: &Command) -> io::Result<Child> {
     let mut process = tokio::process::Command::new(&command.program);
     process
         .args(&command.arguments)
+        .envs(command.environment.iter().map(|(name, value)| (name, value.expose())))
         .stdin(input)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

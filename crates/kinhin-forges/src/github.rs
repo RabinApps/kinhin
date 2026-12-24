@@ -6,8 +6,10 @@ mod credentials;
 mod demand;
 mod forge;
 mod models;
+mod scale_set;
 mod verify;
 
 pub use client::GitHubClient;
 pub use credentials::GitHubCredentials;
 pub use forge::{GitHubForge, GitHubSettings};
+pub use scale_set::{ScaleSetError, ScaleSetForge, ScaleSetSettings, ScaleSetTarget};

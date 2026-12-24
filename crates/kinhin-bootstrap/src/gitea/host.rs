@@ -1,11 +1,13 @@
 //! The runner on the machine itself. `HostRuntime+Gitea.swift`.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
-use kinhin_domain::RegistrationRequest;
+use kinhin_domain::{HostOs, RegistrationRequest};
 
 use crate::BootstrapError;
-use crate::host::{HOST_JOB_LOGS, HOST_MARKER, HostFile, HostRegistration, HostRunner};
+use crate::host::{HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRegistration, HostRunner};
+use crate::registration::runner_names;
 
 const CONFIG: &str = "config.yaml";
 const TOKEN: &str = ".kinhin-token";
@@ -13,6 +15,7 @@ const TOKEN: &str = ".kinhin-token";
 pub(crate) fn host_registration(
     request: &RegistrationRequest<'_>,
     folder: &Path,
+    os: HostOs,
 ) -> Result<HostRegistration, BootstrapError> {
     let path = || BootstrapError::UnreadablePath(folder.to_path_buf());
     let folder = folder.to_str().ok_or_else(path)?;
@@ -21,15 +24,8 @@ pub(crate) fn host_registration(
         .map_or_else(|| request.forge.labels(), <[String]>::to_vec);
     let labels = host_labels(&labels).join(",");
     let url = request.forge.registration_url();
-    let count = request.runner_count.max(1);
-    let runner = |index: usize| {
+    let runner = |(index, name): (usize, String)| {
         let own = format!("gitea-{index}");
-        // The fleet looks for a single runner under the instance's own name.
-        let name = if count == 1 {
-            request.instance.to_string()
-        } else {
-            format!("{}-r{index}", request.instance)
-        };
         let register = [
             "register",
             "--no-interactive",
@@ -43,29 +39,33 @@ pub(crate) fn host_registration(
             &labels,
         ];
         HostRunner {
-            config: HostFile {
+            config: Some(HostFile {
                 name: CONFIG.to_owned(),
                 content: config(&Path::new(folder).join(&own)),
-            },
+            }),
             folder: own,
             folders: vec![HOST_JOB_LOGS.to_owned()],
-            token: HostFile {
+            token: Some(HostFile {
                 name: TOKEN.to_owned(),
                 content: request.token.expose().clone(),
-            },
-            register: arguments(&register),
-            run: arguments(&["daemon"]),
+            }),
+            register: Some(command(&register, os)),
+            run: command(&["daemon"], os),
         }
     };
     Ok(HostRegistration {
-        agent: "gitea-runner".to_owned(),
-        runners: (1..=count).map(runner).collect(),
+        agent: HostAgent::Gitea,
+        runners: (1..).zip(runner_names(request)).map(runner).collect(),
     })
 }
 
-fn arguments(command: &[&str]) -> Vec<String> {
+fn command(command: &[&str], os: HostOs) -> HostCommand {
     let words = ["-c", CONFIG].iter().chain(command);
-    words.map(|word| (*word).to_owned()).collect()
+    HostCommand {
+        program: HostAgent::Gitea.program(os).to_owned(),
+        arguments: words.map(|word| (*word).to_owned()).collect(),
+        environment: BTreeMap::new(),
+    }
 }
 
 /// Keeps the folders of jobs and their logs in the runner's own, which is removed with the instance.

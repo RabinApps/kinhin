@@ -1,8 +1,6 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{
-    Account, Config, Docker, Fleet, Guest, Placement, Storage, TartCache, Telemetry, ToolchainCache, Vm,
-};
+use kinhin_config::{Account, Config, Docker, Fleet, Guest, Placement, Storage, TartCache, ToolchainCache, Vm};
 use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
 
 /// The value of `max_project_images` when the config has none.
@@ -11,7 +9,7 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this \
+    "the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo accounts, on the machine itself, and this \
      config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
@@ -46,8 +44,7 @@ fn in_use<const N: usize>(settings: [(bool, &str); N]) -> Vec<String> {
 fn forges(config: &Config) -> Vec<String> {
     let (accounts, uses_host) = (&config.accounts, config.uses_host());
     let problem = |account: &Account| match account.forge {
-        ForgeId::GitHub if account.scale_set.is_some() => Some("scale_set".to_owned()),
-        ForgeId::Gitea | ForgeId::Forgejo => None,
+        ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => None,
         forge if uses_host => Some(format!("forge: {}, with a route to runtime: host", forge.as_str())),
         // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step.
         // This engine cannot do that yet.
@@ -106,8 +103,6 @@ fn sections(config: &Config) -> Vec<String> {
         (config.max_project_images != MAX_PROJECT_IMAGES, "max_project_images"),
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),
-        (config.telemetry != Telemetry::default(), "telemetry"),
-        (!config.tasks.is_empty(), "tasks"),
         (config.placement != Placement::default(), "placement"),
         (config.storage != Storage::default(), "storage"),
     ])

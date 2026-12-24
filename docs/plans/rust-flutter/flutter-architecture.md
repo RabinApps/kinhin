@@ -315,9 +315,9 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, and what it refuses), also with
   jobs from a real Gitea in Docker, and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
-- **Queue ETA:** the estimates are real once enough jobs ended on instances that take one job. With Gitea and `isolation: shared` a runner takes several, and the daemon records none of them.
+- **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
-- **After a reset of the config** the Rust daemon goes on with the fleet it had, and the app shows that its file is missing; the wizard comes when the daemon starts again.
+- **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.
 - **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).

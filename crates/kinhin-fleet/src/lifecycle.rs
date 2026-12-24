@@ -8,8 +8,11 @@ mod register;
 mod verdict;
 mod watch;
 
+use std::fmt::Display;
+use std::future::Future;
 use std::sync::Arc;
 
+use kinhin_core::telemetry::Phase;
 use kinhin_domain::{Forge, InstanceId, Runtime, RuntimeId, VmPhase, VmRecord};
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
@@ -52,6 +55,7 @@ impl Fleet {
             cancel: lock(&self.run).child_token(),
             ended: CancellationToken::new(),
         };
+        self.begin_trace(&record);
         lock(&self.lifecycles).insert(id.clone(), life.clone());
         // Looked up only now: a teardown that begins after this finds the lifecycle, and one that began before is seen
         // here.
@@ -62,7 +66,6 @@ impl Fleet {
             return;
         }
         let fleet = Arc::clone(self);
-        let (served, runtime) = (Arc::clone(&forge), runtime_of(&record));
         self.tasks.spawn(async move {
             let worker = Worker {
                 fleet: Arc::clone(&fleet),
@@ -76,10 +79,6 @@ impl Fleet {
                 .map_err(|panic| panic.to_string())
                 .and_then(|ended| ended.map_err(|error| error.to_string()));
             fleet.live_logs.forget(&id);
-            // Who cancels it either removes the instance or leaves it to the next engine, which sees the same end.
-            if !life.cancel.is_cancelled() && result.as_ref().is_ok_and(|reason| reason == FINISHED) {
-                fleet.job_finished(&id, runtime, served);
-            }
             fleet.conclude(&id, result, &life.cancel);
             lock(&fleet.lifecycles).remove(&id);
             // From here on a teardown may touch the instance.
@@ -93,10 +92,12 @@ impl Fleet {
         match result {
             _ if cancel.is_cancelled() => self.info(id.as_str(), "lifecycle cancelled"),
             Ok(reason) => {
+                self.jobs_over(id, reason == FINISHED);
                 self.update(id, forget_jobs);
                 self.schedule_teardown(id, reason);
             }
             Err(problem) => {
+                self.count_failure(id.as_str(), &problem, Phase::Registration);
                 self.error(id.as_str(), &format!("lifecycle failed: {problem}"));
                 let problem = self.redacted(&problem);
                 self.update(id, |record| {
@@ -141,13 +142,20 @@ impl Worker {
         let runtime = self.runtime();
         self.enter(VmPhase::Cloning);
         let route = self.route();
-        runtime.provision(&self.id, &route, &self.cancel).await?;
+        self.timed(Phase::Provision, runtime.provision(&self.id, &route, &self.cancel))
+            .await?;
         self.enter(VmPhase::Booting);
         let timeout = self.fleet.parts.settings.boot_timeout;
-        let ip = runtime.await_ready(&self.id, timeout, &self.cancel).await?;
+        let ready = runtime.await_ready(&self.id, timeout, &self.cancel);
+        let ip = self.timed(Phase::BootReady, ready).await?;
         self.fleet.update(&self.id, |record| record.ip.clone_from(&ip));
         self.info("instance ready");
         Ok(ip)
+    }
+
+    /// [`Fleet::timed`] for this instance.
+    async fn timed<T, E: Display>(&self, phase: Phase, work: impl Future<Output = Result<T, E>>) -> Result<T, E> {
+        self.fleet.timed(phase, &self.id, Some(&self.cancel), work).await
     }
 
     fn runtime(&self) -> &Arc<dyn Runtime> {
@@ -162,20 +170,24 @@ impl Worker {
     /// Moves the record on, unless someone removes the instance already. An instance that was busy and is not any more
     /// shows no job: the next look at the running ones can be minutes away.
     fn enter(&self, phase: VmPhase) {
-        let mut takes_job = false;
+        // Before the record says it: whoever sees a busy instance finds its job, which can be over a moment later.
+        let old = self.fleet.store.get(self.id.as_str()).map(|record| record.phase);
+        let old = old.filter(|old| old.is_active() && *old != phase);
+        if old.is_some() && phase == VmPhase::Busy {
+            self.fleet.job_began(&self.id);
+        }
+        if old == Some(VmPhase::Busy) {
+            self.fleet.jobs_ended(&self.id);
+        }
         self.fleet.update(&self.id, |record| {
             if record.phase.is_active() {
                 if record.phase == VmPhase::Busy && phase != VmPhase::Busy {
                     forget_jobs(record);
                 }
-                takes_job = phase == VmPhase::Busy && record.phase != phase;
                 record.phase = phase;
                 record.awaiting_job = None;
             }
         });
-        if takes_job {
-            self.fleet.job_began(&self.id);
-        }
     }
 
     fn check(&self) -> Result<(), LifecycleError> {

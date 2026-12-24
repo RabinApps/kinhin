@@ -1,6 +1,6 @@
 //! The programs. A program that lives until it is ended holds a connection to the test, whose end shows its own.
 
-use std::env;
+use std::env::{self, consts::EXE_SUFFIX};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
@@ -16,12 +16,36 @@ use crate::bench::Bench;
 /// Does the work of the program this process was started as. False when it was started to test.
 pub fn run() -> bool {
     let program = env::current_exe().unwrap();
-    let name = program.file_stem().unwrap().to_str().unwrap();
+    let name = program.file_name().unwrap().to_str().unwrap();
+    let name = name.strip_suffix(EXE_SUFFIX).unwrap_or(name);
     let arguments: Vec<String> = env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match (name, arguments.as_slice()) {
         ("gitea-runner", ["-c", "config.yaml", "register", rest @ ..]) => register(rest),
         ("gitea-runner", ["-c", "config.yaml", "daemon", address, manner]) => daemon(address, manner),
+        (
+            "Runner.Listener",
+            [
+                "configure",
+                "--url",
+                address,
+                "--labels",
+                "kinhin-host",
+                "--name",
+                name,
+                ..,
+            ],
+        ) => {
+            assert_eq!(env::var("ACTIONS_RUNNER_INPUT_TOKEN").unwrap(), "RT");
+            fs::write(".runner", format!("{address} {name}")).unwrap();
+        }
+        ("Runner.Listener", ["run"]) => {
+            assert_eq!(env::var("RUNNER_ALLOW_RUNASROOT").unwrap(), "1");
+            let made = env::var("ACTIONS_RUNNER_INPUT_JITCONFIG");
+            let settings = made.unwrap_or_else(|_| fs::read_to_string(".runner").unwrap());
+            let (address, name) = settings.split_once(' ').unwrap();
+            live(address, name);
+        }
         ("quits", _) => {}
         ("silent", _) => sleep(Duration::from_mins(1)),
         ("junk", _) => {

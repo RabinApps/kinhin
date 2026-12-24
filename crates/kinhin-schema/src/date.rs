@@ -25,7 +25,7 @@
 //! ```
 
 use std::cmp::Ordering;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +66,16 @@ impl Ord for Timestamp {
     fn cmp(&self, other: &Self) -> Ordering {
         // Agrees with `==`: the value is never NaN, and the constructor turns -0.0 into 0.0.
         self.0.total_cmp(&other.0)
+    }
+}
+
+/// A clock that is set to a year outside 1 to 9999 reads as the nearest moment inside.
+impl From<SystemTime> for Timestamp {
+    fn from(time: SystemTime) -> Self {
+        let seconds = time
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or_else(|before| -before.duration().as_secs_f64(), |after| after.as_secs_f64());
+        Self((seconds - REFERENCE_AFTER_UNIX).clamp(EARLIEST, END - 1.0) + 0.0)
     }
 }
 
@@ -311,6 +321,16 @@ mod tests {
 
     fn parsed(text: &str) -> Option<f64> {
         Timestamp::parse_iso8601(text).map(Timestamp::unix_seconds)
+    }
+
+    #[test]
+    fn a_clock_always_shows_a_date() {
+        let days = |days: u64| Duration::from_secs(days * 86_400);
+        let date = |time: SystemTime| Timestamp::from(time).to_iso8601();
+        assert_eq!(date(SystemTime::UNIX_EPOCH + days(1)), "1970-01-02T00:00:00Z");
+        assert_eq!(date(SystemTime::UNIX_EPOCH - days(1)), "1969-12-31T00:00:00Z");
+        // After the year 9999.
+        assert_eq!(date(SystemTime::UNIX_EPOCH + days(3_000_000)), "9999-12-31T23:59:59Z");
     }
 
     #[test]

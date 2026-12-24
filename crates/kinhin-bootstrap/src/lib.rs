@@ -39,9 +39,14 @@ pub use error::BootstrapError;
 pub use gitea::{
     GITEA_RUNNER_RELEASES, gitea_runner_asset, gitea_runner_install_script, gitea_runner_platform, published_digest,
 };
-pub use github::github_runner_install_script;
+pub use github::{
+    GITHUB_API, GITHUB_RELEASES, github_runner_asset, github_runner_digest, github_runner_install_script,
+    github_runner_platform,
+};
 pub use gitlab::gitlab_runner_install_script;
-pub use host::{HOST_JOB_LOGS, HOST_MARKER, HostFile, HostRegistration, HostRunner, host_registration};
+pub use host::{
+    HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRegistration, HostRunner, host_registration,
+};
 pub use quote::{shell_quote, shell_word};
 pub use registration::registration_script;
 pub use version::RunnerVersion;

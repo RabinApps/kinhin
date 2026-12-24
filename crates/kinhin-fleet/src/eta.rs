@@ -7,17 +7,16 @@ mod estimates;
 mod record;
 mod store;
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kinhin_domain::{InstanceId, Timestamp};
+use kinhin_domain::Timestamp;
 use tokio::task::JoinError;
 use tokio_util::task::TaskTracker;
 
 pub use estimates::EtaStatus;
-use record::{Followed, Recorded};
+use record::Recorded;
 pub use store::StoreError;
 use store::{JobTiming, Store, Window};
 
@@ -44,9 +43,8 @@ pub enum EtaError {
 pub(crate) struct Eta {
     settings: kinhin_config::Eta,
     store: Arc<Store>,
+    /// The newest jobs this engine recorded.
     recorded: Mutex<Recorded>,
-    /// The instances that have or had a job.
-    followed: Mutex<BTreeMap<InstanceId, Followed>>,
     /// Why the history could not be used last time. Clients ask every few seconds, and the log needs it once.
     problem: Mutex<Option<String>>,
 }
@@ -57,7 +55,6 @@ impl Eta {
             settings: settings.clone(),
             store: Arc::new(Store::new(file, PATIENCE)),
             recorded: Mutex::default(),
-            followed: Mutex::default(),
             problem: Mutex::default(),
         }
     }

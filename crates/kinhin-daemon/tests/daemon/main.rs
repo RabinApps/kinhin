@@ -16,6 +16,8 @@ mod reload;
 mod reset;
 mod setup;
 mod starting;
+mod tasks;
+mod telemetry;
 mod terminal;
 mod tools;
 mod world;

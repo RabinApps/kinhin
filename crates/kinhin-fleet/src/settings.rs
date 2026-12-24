@@ -4,6 +4,7 @@
 mod host;
 pub(crate) mod labels;
 mod network;
+mod scale_sets;
 mod unsupported;
 
 use std::time::Duration;

@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::context::{Context, TraceContext};
 use super::zone::{Zone, iso8601};
 use crate::redact::LogRedactor;
+use crate::telemetry::{Attributes, attribute};
 
 /// How much a line matters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -85,7 +86,7 @@ pub(super) struct Details {
     vm: Option<String>,
     job: Option<String>,
     job_id: Option<String>,
-    trace: Option<TraceContext>,
+    pub(super) trace: Option<TraceContext>,
 }
 
 impl Details {
@@ -104,6 +105,20 @@ impl Details {
             job_id: job.id,
             trace: context.and_then(Context::trace).cloned(),
         }
+    }
+
+    /// What a collector gets to know about a line of `component`.
+    pub(super) fn attributes(&self, component: &str) -> Attributes {
+        let known = [
+            (attribute::LOG_COMPONENT, Some(component)),
+            (attribute::INSTANCE, self.vm.as_deref()),
+            (attribute::JOB_NAME, self.job.as_deref()),
+            (attribute::JOB_ID, self.job_id.as_deref()),
+        ];
+        let known = known.into_iter();
+        known
+            .filter_map(|(key, value)| value.map(|value| (key, value.to_owned())))
+            .collect()
     }
 }
 

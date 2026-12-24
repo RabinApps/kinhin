@@ -10,6 +10,7 @@ mod logs;
 mod pipeline;
 mod queue_actions;
 mod repositories;
+mod scale_sets;
 #[path = "../support/mod.rs"]
 mod support;
 

@@ -62,6 +62,10 @@ pub(super) struct GiteaTask {
     /// What the web interface calls the run.
     pub(super) title: Option<String>,
     pub(super) run_number: Option<i64>,
+    /// The id of the run. Only the list of jobs has it, and the attempt.
+    run_id: Option<i64>,
+    /// Which attempt of the run. The ids of jobs and of tasks are not the same, and this tells whose `id` is.
+    run_attempt: Option<i64>,
     pub(super) created_at: Option<Timestamp>,
     pub(super) started_at: Option<Timestamp>,
     /// The last change, which is the end of a finished task.
@@ -73,10 +77,11 @@ impl GiteaTask {
         JobResult::is_finished_gitea(self.status.as_deref())
     }
 
-    /// What telemetry finds the task by later; `None` without an id. The number of the run stands for the run.
+    /// What finds the task later; `None` without an id. The number of the run stands for the run when that has no id.
     pub(super) fn correlation(&self) -> Option<JobCorrelation> {
         self.id.map(|id| JobCorrelation {
-            run_id: self.run_number.map(|number| number.to_string()),
+            run_id: self.run_id.or(self.run_number).map(|run| run.to_string()),
+            run_attempt: self.run_attempt,
             job_id: Some(id.to_string()),
             job_name: self.name.clone(),
             repository: self.repository.clone(),
@@ -135,6 +140,8 @@ impl From<TaskEntry> for GiteaTask {
             url: entry.url,
             title: entry.display_title,
             run_number: entry.run_number,
+            run_id: None,
+            run_attempt: None,
             created_at: date(entry.created_at.as_deref()),
             started_at: date(entry.run_started_at.as_deref()),
             updated_at: date(entry.updated_at.as_deref()),
@@ -142,8 +149,10 @@ impl From<TaskEntry> for GiteaTask {
     }
 }
 
+/// A server writes a moment that has not come, such as the end of a job that runs, as the first of 1970.
 fn date(text: Option<&str>) -> Option<Timestamp> {
-    text.and_then(Timestamp::parse_iso8601)
+    let date = text.and_then(Timestamp::parse_iso8601);
+    date.filter(|date| date.unix_seconds() > 0.0)
 }
 
 /// One page of the task list.
@@ -251,7 +260,7 @@ pub(super) struct CompletedJob {
     pub(super) runner_name: Option<String>,
     conclusion: Option<String>,
     started_at: Option<String>,
-    updated_at: Option<String>,
+    completed_at: Option<String>,
 }
 
 impl CompletedJob {
@@ -263,17 +272,26 @@ impl CompletedJob {
         JobOutcome {
             result: JobResult::from_gitea(self.conclusion.as_deref()),
             started_at: date(self.started_at.as_deref()),
-            completed_at: date(self.updated_at.as_deref()),
+            completed_at: date(self.completed_at.as_deref()),
             ..JobOutcome::default()
         }
     }
 }
 
-/// A job in the list of those that went well.
+/// A job that a runner has or had, as Gitea shows it from 1.25.
 #[derive(Deserialize)]
-pub(super) struct PassedJob {
+pub(super) struct ListedJob {
     pub(super) id: Option<i64>,
     run_id: Option<i64>,
+    #[serde(default, deserialize_with = "lenient")]
+    run_attempt: Option<i64>,
+    pub(super) runner_name: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    head_branch: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    head_sha: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    html_url: Option<String>,
     name: Option<String>,
     status: Option<String>,
     conclusion: Option<String>,
@@ -283,11 +301,11 @@ pub(super) struct PassedJob {
     created_at: Option<String>,
     started_at: Option<String>,
     completed_at: Option<String>,
-    steps: Option<Vec<PassedStep>>,
+    steps: Option<Vec<ListedStep>>,
 }
 
 #[derive(Deserialize)]
-struct PassedStep {
+struct ListedStep {
     name: String,
     number: Option<i64>,
     status: Option<String>,
@@ -296,7 +314,44 @@ struct PassedStep {
     completed_at: Option<String>,
 }
 
-impl PassedJob {
+impl ListedJob {
+    pub(super) fn is_running(&self) -> bool {
+        self.status.as_deref().is_none_or(|status| status == "in_progress")
+    }
+
+    /// It as the task that a runner has. `scope` is as in [`QueuedJob::into_forge_job`].
+    pub(super) fn into_task(self, scope: Option<&str>) -> GiteaTask {
+        GiteaTask {
+            id: self.id,
+            name: self.name,
+            repository: repository_of(self.repository, self.url.as_deref(), scope),
+            runner_name: self.runner_name,
+            git_ref: self.head_branch,
+            sha: self.head_sha,
+            url: self.html_url,
+            run_id: self.run_id,
+            run_attempt: self.run_attempt.or(Some(1)),
+            created_at: date(self.created_at.as_deref()),
+            started_at: date(self.started_at.as_deref()),
+            ..GiteaTask::default()
+        }
+    }
+
+    /// How it went. Nothing is known yet while it has not ended.
+    pub(super) fn outcome(self) -> JobOutcome {
+        if self.status.as_deref() != Some("completed") {
+            return JobOutcome::default();
+        }
+        let mut steps = self.steps.unwrap_or_default();
+        steps.sort_by_key(|step| step.number.unwrap_or_default());
+        JobOutcome {
+            result: JobResult::from_gitea(self.conclusion.as_deref()),
+            started_at: date(self.started_at.as_deref()),
+            completed_at: date(self.completed_at.as_deref()),
+            steps: steps.into_iter().map(Into::into).collect(),
+        }
+    }
+
     /// It as a job of the past; `None` when the server does not say which it is or how long it took. `scope` is as in
     /// [`QueuedJob::into_forge_job`].
     pub(super) fn into_finished(self, scope: Option<&str>) -> Option<FinishedJob> {
@@ -326,8 +381,8 @@ impl PassedJob {
     }
 }
 
-impl From<PassedStep> for PipelineStep {
-    fn from(step: PassedStep) -> Self {
+impl From<ListedStep> for PipelineStep {
+    fn from(step: ListedStep) -> Self {
         let status = step.status.as_deref();
         let state = PipelineStepState::from_status(status, step.conclusion.as_deref().or(status));
         Self {

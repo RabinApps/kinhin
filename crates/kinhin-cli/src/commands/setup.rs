@@ -1,6 +1,6 @@
 //! `setup repair`. `SetupRepairCommand.swift`, for the only thing this version can install.
 
-use kinhin_daemon::{HostAgentInstaller, InstallError};
+use kinhin_daemon::{HostAgentInstaller, InstallError, host_agents};
 use tokio::task::spawn_blocking;
 
 use crate::arguments::RepairTarget;
@@ -14,7 +14,8 @@ pub(super) async fn repair(machine: Machine, target: RepairTarget, output: &mut 
     let (workshop, writer) = machine.workshop()?;
     let log = workshop.log.clone();
     let writing = spawn_blocking(|| writer.run());
-    let installer = HostAgentInstaller::new(workshop.paths.support(), source, workshop.os, log.clone());
+    let agents = host_agents(workshop.outline().as_ref());
+    let installer = HostAgentInstaller::new(workshop.paths.support(), agents, source, workshop.os, log.clone());
     let result = match target {
         RepairTarget::HostAgent => host_agent(&installer, output).await,
     };
@@ -35,7 +36,7 @@ async fn host_agent(installer: &HostAgentInstaller, output: &mut Output) -> Resu
         return Ok(());
     }
     output.print("installing the runner agent for host runs…");
-    let version = installer.install().await?;
-    output.print(&format!("installed gitea-runner {}", version.as_str()));
+    let done = installer.install().await?;
+    output.print(&format!("installed {done}"));
     Ok(())
 }

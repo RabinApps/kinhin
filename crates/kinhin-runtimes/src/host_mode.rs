@@ -4,26 +4,29 @@
 //! for each of its slots. A [supervisor](supervise_host_runner) looks after each agent, so jobs go on while kinhin
 //! restarts, and everything a job started ends with its instance.
 
+mod archive;
 mod folder;
 mod installer;
 mod output;
 mod processes;
 mod supervisor;
 
-pub use installer::{HostAgentInstaller, HostAgentSource, InstallError};
+pub use archive::ArchiveError;
+pub use installer::{HostAgentInstaller, HostAgentSource, InstallError, Installed};
+pub use kinhin_bootstrap::HostAgent;
 pub use output::{HOST_OUTPUT, HOST_OUTPUT_AGAIN};
 pub use supervisor::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 
 use std::collections::BTreeMap;
-use std::env::consts::EXE_SUFFIX;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_bootstrap::{HostFile, HostRegistration, HostRunner};
+use kinhin_bootstrap::{HostCommand, HostFile, HostRegistration, HostRunner};
 use kinhin_core::command::Command;
+use kinhin_core::host::OS;
 use kinhin_core::os::Os;
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_domain::{
@@ -98,10 +101,6 @@ impl HostRuntime {
         self.instances().join(id.as_str())
     }
 
-    fn agent(&self, name: &str) -> PathBuf {
-        agent_path(&self.settings.support, name)
-    }
-
     /// Does `work`, which waits for the disk or for processes, where it holds up nothing else.
     async fn blocking<T: Send + 'static>(
         &self,
@@ -114,16 +113,22 @@ impl HostRuntime {
         done.map_err(|source| Error::HostFailed { what, source }.into())
     }
 
-    async fn require_agent(&self) -> Result<PathBuf, RuntimeError> {
-        let agent = self.agent(AGENT);
-        let path = agent.clone();
-        let found = self.blocking("looking for the runner agent", move |os| {
-            match os.check_executable(&path) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-                result => result.map(|()| Some(path)),
+    /// Fails unless one of `agents` is installed.
+    async fn require_agent(&self, agents: &'static [HostAgent]) -> Result<(), RuntimeError> {
+        let support = self.settings.support.clone();
+        let look = move |os: &dyn Os| {
+            let mut missing = None;
+            for agent in agents {
+                let path = agent_path(&support, *agent);
+                match os.check_executable(&path) {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => missing = missing.or(Some(path)),
+                    result => return result.map(|()| None),
+                }
             }
-        });
-        found.await?.ok_or(Error::HostAgentMissing(agent).into())
+            Ok(missing)
+        };
+        let missing = self.blocking("looking for the runner agent", look).await?;
+        missing.map_or(Ok(()), |path| Err(Error::HostAgentMissing(path).into()))
     }
 
     async fn state_of(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
@@ -161,47 +166,90 @@ impl HostRuntime {
     /// Registers one runner, whose folder may not exist yet. The token is on the disk only meanwhile.
     async fn register(
         &self,
-        agent: &Path,
+        agent: HostAgent,
         folder: PathBuf,
         runner: HostRunner,
         deadline: Instant,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        let command = Command {
-            directory: Some(folder.clone()),
-            timeout: deadline.saturating_duration_since(Instant::now()),
-            ..Command::new(agent, runner.register.clone())
-        };
-        let token = folder.join(&runner.token.name);
+        let command = runner.register.as_ref().map(|register| {
+            let environment = register.environment.clone().into_iter();
+            Command {
+                directory: Some(folder.clone()),
+                environment: environment.map(|(name, value)| (name, Secret::new(value))).collect(),
+                ..Command::new(self.program(agent, register, &folder), register.arguments.clone())
+            }
+        });
+        let token = runner.token.as_ref().map(|token| folder.join(&token.name));
+        let template = agent.folder().map(|_| agent_folder(&self.settings.support, agent));
         let prepare = move |os: &dyn Os| {
             // What an attempt before this one left would be taken for the registration.
             let removed = folder::remove(os, &folder);
             removed.and_then(|()| create_private_directory(os, &folder).map_err(system_error))?;
+            if let Some(template) = &template {
+                archive::copy(os, template, &folder)?;
+            }
             for name in &runner.folders {
                 create_private_directory(os, &folder.join(name)).map_err(system_error)?;
             }
             [&runner.config, &runner.token]
                 .into_iter()
+                .flatten()
                 .try_for_each(|file: &HostFile| {
                     let written = write_private_file(os, file.content.as_bytes(), &folder.join(&file.name));
                     written.map_err(system_error)
                 })
         };
         self.blocking("preparing a runner", prepare).await?;
+        // The forge has made it already.
+        let Some(command) = command else {
+            return Ok(DONE);
+        };
+        let command = Command {
+            timeout: deadline.saturating_duration_since(Instant::now()),
+            ..command
+        };
         let result = self.services.runner.run(&command, cancel).await;
-        let remove = move |os: &dyn Os| os.remove_file(&token);
+        let remove = move |os: &dyn Os| token.map_or(Ok(()), |token| os.remove_file(&token));
         self.blocking("removing the registration token", remove).await?;
         result.map_err(no_result)
     }
+
+    /// Where the program of `command` is, for the runner in `folder`.
+    fn program(&self, agent: HostAgent, command: &HostCommand, folder: &Path) -> PathBuf {
+        let programs = match agent.folder() {
+            Some(_) => folder.to_path_buf(),
+            None => agent_folder(&self.settings.support, agent),
+        };
+        within(programs, &command.program)
+    }
 }
 
-/// Where the agent `name` is, for the kinhin that keeps its files in `support`.
-fn agent_path(support: &Path, name: &str) -> PathBuf {
-    support.join("host-runner").join(format!("{name}{EXE_SUFFIX}"))
+/// The folder with the programs of `agent`, for the kinhin that keeps its files in `support`.
+fn agent_folder(support: &Path, agent: HostAgent) -> PathBuf {
+    let folder = support.join("host-runner");
+    agent.folder().map_or(folder.clone(), |name| folder.join(name))
 }
 
-/// The runner agent of Gitea and Forgejo, the only one so far.
-const AGENT: &str = "gitea-runner";
+/// The program that is there when `agent` is installed.
+fn agent_path(support: &Path, agent: HostAgent) -> PathBuf {
+    within(agent_folder(support, agent), agent.program(OS))
+}
+
+/// `name`, which has slashes on every system, in `folder`.
+fn within(mut folder: PathBuf, name: &str) -> PathBuf {
+    folder.extend(name.split('/'));
+    folder
+}
+
+/// Every agent this runtime can use.
+const AGENTS: &[HostAgent] = &[HostAgent::Gitea, HostAgent::GitHub];
+/// The result of a registration that had nothing to do.
+const DONE: ShellResult = ShellResult {
+    exit_code: 0,
+    stdout: String::new(),
+    stderr: String::new(),
+};
 /// Between two looks at the logs of the jobs.
 const OUTPUT_PAUSE: Duration = Duration::from_secs(1);
 
@@ -211,13 +259,14 @@ impl Runtime for HostRuntime {
         RuntimeId::Host
     }
 
+    /// Ready with one agent, whose forge may not be the one of an account: the checklist of the setup tells.
     async fn health(&self) -> RuntimeHealth {
-        match self.require_agent().await {
-            Ok(_) => RuntimeHealth::Ready,
+        match self.require_agent(AGENTS).await {
+            Ok(()) => RuntimeHealth::Ready,
             Err(RuntimeError::Provider(error)) if matches!(error.downcast_ref(), Some(Error::HostAgentMissing(_))) => {
                 RuntimeHealth::Missing {
                     tool: "host runner agent".to_owned(),
-                    fix: "kinhin setup repair host-agent (installs the Gitea runner agent on this machine)".to_owned(),
+                    fix: "kinhin setup repair host-agent (installs the runner agent on this machine)".to_owned(),
                 }
             }
             Err(error) => RuntimeHealth::Broken(error.to_string()),
@@ -237,7 +286,7 @@ impl Runtime for HostRuntime {
         if let Some(warning) = self.settings.sandbox.warning() {
             self.services.log.warn(id.as_str(), &warning);
         }
-        self.require_agent().await?;
+        self.require_agent(AGENTS).await?;
         if cancel.is_cancelled() {
             return Err(RuntimeError::Cancelled);
         }
@@ -269,12 +318,12 @@ impl Runtime for HostRuntime {
             source,
         })?;
         let deadline = Instant::now() + timeout;
-        let agent = self.agent(&registration.agent);
+        let agent = registration.agent;
         self.end(id).await?;
         // All register before the first one starts: from then on a job could read the token of the next one.
         for runner in &registration.runners {
             let folder = self.folder(id).join(&runner.folder);
-            let result = self.register(&agent, folder, runner.clone(), deadline, cancel).await?;
+            let result = self.register(agent, folder, runner.clone(), deadline, cancel).await?;
             if !result.succeeded() {
                 return Ok(result);
             }
@@ -283,10 +332,12 @@ impl Runtime for HostRuntime {
             if cancel.is_cancelled() {
                 return Err(RuntimeError::Cancelled);
             }
+            let folder = self.folder(id).join(&runner.folder);
             let order = Order {
-                folder: self.folder(id).join(&runner.folder),
-                program: agent.clone(),
-                arguments: runner.run.clone(),
+                program: self.program(agent, &runner.run, &folder),
+                arguments: runner.run.arguments.clone(),
+                environment: runner.run.environment.clone(),
+                folder,
             };
             let started = supervisor::request(&self.settings.supervisor, &order, self.settings.start_limit).await;
             started.map_err(|source| Error::HostFailed {
@@ -364,7 +415,13 @@ impl Runtime for HostRuntime {
     }
 
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
-        let registration = kinhin_bootstrap::host_registration(&request, &self.folder(request.instance))?;
+        let registration = kinhin_bootstrap::host_registration(&request, &self.folder(request.instance), OS)?;
+        // Another forge's may be there alone.
+        let agent = match registration.agent {
+            HostAgent::Gitea => &[HostAgent::Gitea],
+            HostAgent::GitHub => &[HostAgent::GitHub],
+        };
+        self.require_agent(agent).await?;
         Ok(registration.to_text())
     }
 

@@ -1,18 +1,21 @@
-//! Downloads the runner agent that host mode runs. Ported from `HostAgentInstaller.swift`, for the agent of Gitea and
-//! Forgejo, on every system.
+//! Downloads the runner agents that host mode runs. Ported from `HostAgentInstaller.swift`, for the agent of Gitea and
+//! Forgejo and the one of GitHub, on every system.
 //!
-//! The program comes from Gitea's own releases. Its SHA-256 comes from the list the same release publishes, as in Swift:
-//! that catches a download that is damaged or was changed on its way, not a release that was tampered with at its
+//! Each comes from its publisher's own releases. Its SHA-256 comes from what the same release publishes, as in Swift: that
+//! catches a download that is damaged or was changed on its way, not a release that was tampered with at its
 //! source. Until the two fit, nothing is where kinhin looks for a program to run.
 
 use std::error::Error as StdError;
+use std::fmt;
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_bootstrap::{
-    BootstrapError, GITEA_RUNNER_RELEASES, RunnerVersion, gitea_runner_asset, gitea_runner_platform, published_digest,
+    BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API, GITHUB_RELEASES, HostAgent, RunnerVersion, gitea_runner_asset,
+    gitea_runner_platform, github_runner_asset, github_runner_digest, github_runner_platform, published_digest,
 };
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
@@ -25,10 +28,12 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::task::spawn_blocking;
 
-use super::{AGENT, agent_path};
+use super::archive::{self, ArchiveError};
+use super::{agent_folder, agent_path, folder};
 
-/// The newest release.
-const FEED: &str = "/api/v1/repos/gitea/runner/releases/latest";
+/// The newest releases.
+const GITEA_FEED: &str = "/api/v1/repos/gitea/runner/releases/latest";
+const GITHUB_FEED: &str = "/repos/actions/runner/releases/latest";
 /// How long a server may stay silent, and how long one download may take in all.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const TOTAL_TIMEOUT: Duration = Duration::from_mins(15);
@@ -36,16 +41,22 @@ const TOTAL_TIMEOUT: Duration = Duration::from_mins(15);
 const MAX_REDIRECTS: usize = 10;
 /// Far more than a feed or a list of checksums has.
 const MAX_TEXT: usize = 4 << 20;
-/// Ten times the size of the program.
-const MAX_PROGRAM: usize = 200 << 20;
+/// Three times the size of the larger one, which has 140 MB.
+const MAX_PROGRAM: usize = 400 << 20;
+/// Five times what is in the archive of GitHub's runner.
+const MAX_UNPACKED: u64 = 2 << 30;
 /// Only its user may run it, or replace it.
 const PROGRAM_MODE: u32 = 0o700;
 
-/// Where the agent comes from, and what for.
+/// Where the agents come from, and what for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostAgentSource {
-    /// The server with the releases, without a slash at the end.
+    /// The server with the releases of Gitea's runner, without a slash at the end.
     pub releases: String,
+    /// The one with those of GitHub's.
+    pub github: String,
+    /// The one that says which of those is the newest.
+    pub github_api: String,
     /// The system it has to run on.
     pub os: HostOs,
     /// The processor it has to run on.
@@ -53,10 +64,12 @@ pub struct HostAgentSource {
 }
 
 impl Default for HostAgentSource {
-    /// Gitea's releases, for this machine.
+    /// The publishers' own servers, for this machine.
     fn default() -> Self {
         Self {
             releases: GITEA_RUNNER_RELEASES.to_owned(),
+            github: GITHUB_RELEASES.to_owned(),
+            github_api: GITHUB_API.to_owned(),
             os: OS,
             arch: ARCH,
         }
@@ -85,6 +98,9 @@ pub enum InstallError {
         /// The most it may have, in bytes.
         limit: usize,
     },
+    /// The publisher does not say which release is the newest.
+    #[error("could not determine the newest release of actions-runner: {0}")]
+    NoRelease(String),
     /// The release does not say what its program has to be.
     #[error("could not determine the published SHA-256 for {0}; refusing to install")]
     NoDigest(String),
@@ -98,6 +114,14 @@ pub enum InstallError {
         /// What was downloaded.
         actual: String,
     },
+    /// The archive was not unpacked.
+    #[error("could not unpack {asset}: {source}")]
+    Archive {
+        /// The archive.
+        asset: String,
+        /// Why.
+        source: ArchiveError,
+    },
     /// The disk refused it.
     #[error(transparent)]
     Disk(kinhin_core::Error),
@@ -110,93 +134,187 @@ fn causes(error: &reqwest::Error) -> String {
     chain.map(ToString::to_string).collect::<Vec<_>>().join(": ")
 }
 
-/// Installs the runner agent of host mode.
+/// What was installed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installed(Vec<(HostAgent, RunnerVersion)>);
+
+impl fmt::Display for Installed {
+    /// As `gitea-runner 3.6.1 and actions-runner 2.339.0`.
+    fn fmt(&self, text: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = |(agent, version): &(HostAgent, RunnerVersion)| format!("{} {}", agent.name(), version.as_str());
+        text.write_str(&self.0.iter().map(name).collect::<Vec<_>>().join(" and "))
+    }
+}
+
+/// Puts a download that was checked in its place.
+type Place = fn(&dyn Os, &[u8], &HostAgentSource, &Path) -> Result<(), PlaceError>;
+
+/// Why a download that was checked is not in its place.
+enum PlaceError {
+    Disk(kinhin_core::Error),
+    Archive(ArchiveError),
+}
+
+/// Installs the runner agents of host mode.
 pub struct HostAgentInstaller {
-    program: PathBuf,
+    support: PathBuf,
+    agents: Vec<HostAgent>,
     source: HostAgentSource,
     files: Arc<dyn Os>,
     log: Log,
 }
 
 impl HostAgentInstaller {
-    /// Installs into `support`, where kinhin keeps its files.
+    /// Installs `agents` into `support`, where kinhin keeps its files. Swift always installs those of Gitea and GitHub.
     #[must_use]
-    pub fn new(support: &Path, source: HostAgentSource, files: Arc<dyn Os>, log: Log) -> Self {
+    pub fn new(support: &Path, agents: Vec<HostAgent>, source: HostAgentSource, files: Arc<dyn Os>, log: Log) -> Self {
         Self {
-            program: agent_path(support, AGENT),
+            support: support.to_path_buf(),
+            agents,
             source,
             files,
             log,
         }
     }
 
-    /// Whether there is an agent that this user can run. It is never replaced: jobs may run on it.
+    /// Whether each agent is there and this user can run it. None is ever replaced: jobs may run on it.
     ///
     /// # Errors
     /// [`InstallError::Disk`] when nobody can tell.
     pub async fn is_installed(&self) -> Result<bool, InstallError> {
-        let program = self.program.clone();
-        self.blocking(move |os| match os.check_executable(&program) {
-            Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) => {
-                Ok(false)
+        Ok(self.missing().await?.is_empty())
+    }
+
+    /// Downloads the newest release of each agent that is not there, checks it and puts it in its place.
+    ///
+    /// # Errors
+    /// Any [`InstallError`]. The agents before the one that failed are installed.
+    pub async fn install(&self) -> Result<Installed, InstallError> {
+        let mut installed = Vec::new();
+        for agent in self.missing().await? {
+            let version = match agent {
+                HostAgent::Gitea => self.install_gitea().await?,
+                HostAgent::GitHub => self.install_github().await?,
+            };
+            let place = agent_folder(&self.support, agent);
+            let text = format!("installed {} {} in {}", agent.name(), version.as_str(), place.display());
+            self.log.info("host", &text);
+            installed.push((agent, version));
+        }
+        Ok(Installed(installed))
+    }
+
+    async fn missing(&self) -> Result<Vec<HostAgent>, InstallError> {
+        let (support, agents) = (self.support.clone(), self.agents.clone());
+        self.blocking(move |os| {
+            let mut missing = Vec::new();
+            for agent in agents {
+                match os.check_executable(&agent_path(&support, agent)) {
+                    Ok(()) => {}
+                    Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) => {
+                        missing.push(agent);
+                    }
+                    Err(error) => return Err(InstallError::Disk(kinhin_core::Error::Os(error))),
+                }
             }
-            result => result.map(|()| true).map_err(kinhin_core::Error::Os),
+            Ok(missing)
         })
         .await
     }
 
-    /// Downloads the newest agent, checks it and puts it in its place. Returns its version.
-    ///
-    /// # Errors
-    /// Any [`InstallError`].
-    pub async fn install(&self) -> Result<RunnerVersion, InstallError> {
+    async fn install_gitea(&self) -> Result<RunnerVersion, InstallError> {
         // Before anything is asked: a system without an agent has none in any version.
         let platform = gitea_runner_platform(self.source.os, self.source.arch)?;
-        let version = self.latest().await;
+        let version = self.latest_gitea().await;
         let asset = gitea_runner_asset(&version, platform);
-        let folder = format!("/gitea/runner/releases/download/v{}", version.as_str());
-        let checksums = self.fetch(&format!("{folder}/checksums.txt"), MAX_TEXT).await?;
-        let expected = published_digest(&String::from_utf8_lossy(&checksums), &asset)
-            .ok_or_else(|| InstallError::NoDigest(asset.clone()))?;
-        let bytes = self.fetch(&format!("{folder}/{asset}"), MAX_PROGRAM).await?;
-        let program = self.program.clone();
-        let actual = self.blocking(move |os| {
-            let actual = hex(&Sha256::digest(&bytes));
-            if actual == expected {
-                place(os, &bytes, &program).map(|()| None)
-            } else {
-                Ok(Some((expected, actual)))
-            }
-        });
-        if let Some((expected, actual)) = actual.await? {
-            return Err(InstallError::WrongDigest {
-                asset,
-                expected,
-                actual,
-            });
-        }
-        let (version_text, program) = (version.as_str(), self.program.display());
-        self.log
-            .info("host", &format!("installed {AGENT} {version_text} at {program}"));
+        let folder = format!(
+            "{}/gitea/runner/releases/download/v{}",
+            self.source.releases,
+            version.as_str()
+        );
+        let checksums = self.fetch(format!("{folder}/checksums.txt"), MAX_TEXT).await?;
+        let expected = published_digest(&String::from_utf8_lossy(&checksums), &asset);
+        let address = format!("{folder}/{asset}");
+        self.download(asset, expected, address, HostAgent::Gitea, place_program)
+            .await?;
         Ok(version)
     }
 
     /// The newest version, or the pinned one when Gitea does not say. `RunnerVersionResolver.swift`.
-    async fn latest(&self) -> RunnerVersion {
-        let feed = self.fetch(FEED, MAX_TEXT).await.map_err(|error| error.to_string());
-        feed.and_then(|feed| version_in(&feed)).unwrap_or_else(|why| {
-            let pinned = RunnerVersion::PINNED_GITEA;
-            let text = format!(
-                "Gitea runner version lookup failed, using pinned {}: {why}",
-                pinned.as_str()
-            );
-            self.log.warn("host", &text);
-            pinned
-        })
+    async fn latest_gitea(&self) -> RunnerVersion {
+        let feed = self
+            .fetch(format!("{}{GITEA_FEED}", self.source.releases), MAX_TEXT)
+            .await;
+        let version = feed
+            .map_err(|error| error.to_string())
+            .and_then(|feed| release_in(&feed));
+        match version {
+            Ok((version, _)) => version,
+            Err(why) => {
+                let pinned = RunnerVersion::PINNED_GITEA;
+                let text = format!(
+                    "Gitea runner version lookup failed, using pinned {}: {why}",
+                    pinned.as_str()
+                );
+                self.log.warn("host", &text);
+                pinned
+            }
+        }
     }
 
-    async fn fetch(&self, path: &str, limit: usize) -> Result<Vec<u8>, InstallError> {
-        let url = format!("{}{path}", self.source.releases);
+    /// The digest is in the notes of the release, which come with its version. So no pinned version can stand in for a
+    /// feed that does not answer.
+    async fn install_github(&self) -> Result<RunnerVersion, InstallError> {
+        let platform = github_runner_platform(self.source.os, self.source.arch);
+        let feed = self
+            .fetch(format!("{}{GITHUB_FEED}", self.source.github_api), MAX_TEXT)
+            .await?;
+        let (version, notes) = release_in(&feed).map_err(InstallError::NoRelease)?;
+        let asset = github_runner_asset(&version, platform);
+        let expected = github_runner_digest(&notes, platform);
+        let address = format!(
+            "{}/actions/runner/releases/download/v{}/{asset}",
+            self.source.github,
+            version.as_str()
+        );
+        self.download(asset, expected, address, HostAgent::GitHub, place_archive)
+            .await?;
+        Ok(version)
+    }
+
+    /// Downloads `asset` from `address` and places it, when it is what the release says.
+    async fn download(
+        &self,
+        asset: String,
+        expected: Option<String>,
+        address: String,
+        agent: HostAgent,
+        place: Place,
+    ) -> Result<(), InstallError> {
+        let expected = expected.ok_or_else(|| InstallError::NoDigest(asset.clone()))?;
+        let bytes = self.fetch(address, MAX_PROGRAM).await?;
+        let (support, source) = (self.support.clone(), self.source.clone());
+        self.blocking(move |os| {
+            let actual = hex(&Sha256::digest(&bytes));
+            if actual != expected {
+                return Err(InstallError::WrongDigest {
+                    asset,
+                    expected,
+                    actual,
+                });
+            }
+            let goal = agent
+                .folder()
+                .map_or_else(|| agent_path(&support, agent), |_| agent_folder(&support, agent));
+            place(os, &bytes, &source, &goal).map_err(|error| match error {
+                PlaceError::Disk(source) => InstallError::Disk(source),
+                PlaceError::Archive(source) => InstallError::Archive { asset, source },
+            })
+        })
+        .await
+    }
+
+    async fn fetch(&self, url: String, limit: usize) -> Result<Vec<u8>, InstallError> {
         match read(&url, limit).await {
             Ok(Some(bytes)) => Ok(bytes),
             Ok(None) => Err(InstallError::TooLarge { url, limit }),
@@ -210,14 +328,14 @@ impl HostAgentInstaller {
     /// Does `work`, which waits for the disk, where it holds up nothing else.
     async fn blocking<T: Send + 'static>(
         &self,
-        work: impl FnOnce(&dyn Os) -> Result<T, kinhin_core::Error> + Send + 'static,
+        work: impl FnOnce(&dyn Os) -> Result<T, InstallError> + Send + 'static,
     ) -> Result<T, InstallError> {
         let files = Arc::clone(&self.files);
         let done = spawn_blocking(move || work(&*files)).await;
         done.map_err(io::Error::from)
             .map_err(kinhin_core::Error::Os)
-            .and_then(|result| result)
             .map_err(InstallError::Disk)
+            .and_then(|result| result)
     }
 }
 
@@ -225,6 +343,8 @@ impl HostAgentInstaller {
 fn request(url: &str) -> Result<(Client, Request), reqwest::Error> {
     let client = Client::builder()
         .user_agent("Kinhin/1.0")
+        // Another crate turns HTTP/2 on, for telemetry.
+        .http1_only()
         .read_timeout(IDLE_TIMEOUT)
         .timeout(TOTAL_TIMEOUT)
         .redirect(redirects())
@@ -250,7 +370,7 @@ async fn read(url: &str, limit: usize) -> Result<Option<Vec<u8>>, reqwest::Error
 }
 
 /// Puts a checked program in its place in one step, so that there is never a part of one, nor one that cannot run.
-fn place(os: &dyn Os, bytes: &[u8], program: &Path) -> Result<(), kinhin_core::Error> {
+fn place_program(os: &dyn Os, bytes: &[u8], _source: &HostAgentSource, program: &Path) -> Result<(), PlaceError> {
     let fresh = program.with_extension("new");
     let ready = |()| {
         // On the disk before it has its name: after a power cut a program that is there counts as whole.
@@ -271,18 +391,43 @@ fn place(os: &dyn Os, bytes: &[u8], program: &Path) -> Result<(), kinhin_core::E
         // Often not there. What is left is no program that anything runs.
         let _ = os.remove_file(&fresh);
     }
+    placed.map_err(PlaceError::Disk)
+}
+
+/// Unpacks a checked archive beside `folder` and gives it that name, so that there is never a part of an agent. What is
+/// there cannot run: an agent that can is not installed again.
+fn place_archive(os: &dyn Os, bytes: &[u8], source: &HostAgentSource, folder: &Path) -> Result<(), PlaceError> {
+    let fresh = folder.with_extension("new");
+    let is_zip = source.os == HostOs::Windows;
+    let cleared = folder::remove(os, &fresh).and_then(|()| folder::remove(os, folder));
+    let made = cleared
+        .map_err(kinhin_core::Error::Os)
+        .and_then(|()| create_private_directory(os, &fresh))
+        .map_err(PlaceError::Disk);
+    let placed = made
+        .and_then(|()| archive::unpack(os, bytes, is_zip, &fresh, MAX_UNPACKED).map_err(PlaceError::Archive))
+        .and_then(|()| {
+            let named = os.rename(&fresh, folder);
+            named.map_err(kinhin_core::Error::Os).map_err(PlaceError::Disk)
+        });
+    if placed.is_err() {
+        // What is left is no program that anything runs, and the next attempt removes it first.
+        let _ = fs::remove_dir_all(&fresh);
+    }
     placed
 }
 
-/// The version in the answer of the feed, or why there is none.
-fn version_in(feed: &[u8]) -> Result<RunnerVersion, String> {
+/// The version and the notes in the answer of a feed, or why there is no version. Both feeds have the same form.
+fn release_in(feed: &[u8]) -> Result<(RunnerVersion, String), String> {
     #[derive(Deserialize)]
     struct Release {
         tag_name: String,
+        body: Option<String>,
     }
     let release: Release = serde_json::from_slice(feed).map_err(|error| error.to_string())?;
     let version = release.tag_name.strip_prefix('v').map(RunnerVersion::new);
     let version = version.and_then(Result::ok);
+    let version = version.map(|version| (version, release.body.unwrap_or_default()));
     version.ok_or_else(|| format!("tag '{}' is not a stable v-prefixed version", release.tag_name))
 }
 
@@ -331,7 +476,7 @@ mod tests {
     /// `RunnerVersionsTests`: a tag becomes part of an address.
     #[test]
     fn only_a_stable_tag_is_a_version() {
-        let version = |feed: &str| version_in(feed.as_bytes()).map(|version| version.as_str().to_owned());
+        let version = |feed: &str| release_in(feed.as_bytes()).map(|(version, _)| version.as_str().to_owned());
         assert_eq!(version(r#"{"tag_name": "v3.6.1", "id": 1}"#), Ok("3.6.1".to_owned()));
         for tag in ["3.6.1", "v3", "nightly", "v3.6.1/../../x"] {
             let why = version(&format!(r#"{{"tag_name": "{tag}"}}"#)).unwrap_err();
@@ -341,9 +486,11 @@ mod tests {
     }
 
     #[test]
-    fn the_source_is_gitea_for_this_machine() {
+    fn the_sources_are_the_publishers_for_this_machine() {
         let source = HostAgentSource::default();
         assert_eq!((source.releases.as_str(), source.os), ("https://gitea.com", OS));
+        assert_eq!(source.github, "https://github.com");
+        assert_eq!(source.github_api, "https://api.github.com");
         assert_eq!(source.arch, ARCH);
     }
 }

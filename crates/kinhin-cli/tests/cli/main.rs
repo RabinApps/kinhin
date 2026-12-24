@@ -14,5 +14,6 @@ mod service;
 mod setup;
 mod start;
 mod status;
+mod telemetry;
 mod texts;
 mod world;

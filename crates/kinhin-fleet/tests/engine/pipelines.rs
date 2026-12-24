@@ -42,6 +42,7 @@ fn job() -> PipelineJob {
             PipelineStep::new("Test", PipelineStepState::Running),
         ],
         is_current: true,
+        started_at: Some(at(-60.0).into()),
         ..PipelineJob::new("11", "build", PipelineStepState::Running)
     }
 }
@@ -209,6 +210,10 @@ async fn the_output_from_inside_stands_in_for_the_forge(mode: Mode) {
         (ForgeId::Gitea, PipelineStepState::Running)
     );
     assert_eq!(detail.repository.as_deref(), Some("acme"));
+    // Neither does it say since when, so that is when the engine saw it.
+    let stamps = engine.status().records[0].running_jobs.clone().unwrap();
+    assert!(stamps[0].started_at.is_some());
+    assert_eq!(detail.jobs[0].started_at, stamps[0].started_at);
     let streamed = engine.pipeline_log(&name, "streamed", None).await.unwrap().unwrap();
     assert_eq!(streamed.text, "checked out\n\ntesting\n");
     assert_eq!((streamed.scope, streamed.truncated), (PipelineLogScope::Job, false));

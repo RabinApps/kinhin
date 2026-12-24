@@ -3,8 +3,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use kinhin_bootstrap::{BootstrapError, HostFile, HostRegistration};
-use kinhin_domain::{ForgeId, RegistrationGuest, Secret};
+use kinhin_bootstrap::{BootstrapError, HostAgent, HostFile, HostRegistration, HostRunner};
+use kinhin_domain::{ForgeId, HostOs, RegistrationGuest, Secret};
 
 use crate::request::{Case, strings};
 
@@ -12,6 +12,11 @@ const FOLDER: &str = "Application Support/kinhin-1";
 
 fn on_host(case: &Case) -> HostRegistration {
     case.on_host(Path::new(FOLDER)).unwrap()
+}
+
+/// The arguments that register `runner`.
+fn registers(runner: &HostRunner) -> &[String] {
+    &runner.register.as_ref().unwrap().arguments
 }
 
 /// `path` in quotes, as the settings have it.
@@ -23,7 +28,7 @@ fn quoted(path: &Path) -> String {
 #[test]
 fn a_single_runner_has_the_name_of_its_instance() {
     let registration = on_host(&Case::default());
-    assert_eq!(registration.agent, "gitea-runner");
+    assert_eq!(registration.agent, HostAgent::Gitea);
     let [runner] = registration.runners.as_slice() else {
         panic!("{} runners", registration.runners.len());
     };
@@ -37,12 +42,10 @@ fn a_single_runner_has_the_name_of_its_instance() {
         quoted(&folder.join("joblogs")),
         quoted(&folder.join("work")),
     );
+    let settings = runner.config.as_ref().unwrap();
+    assert_eq!((settings.name.as_str(), &settings.content), ("config.yaml", &config));
     assert_eq!(
-        (runner.config.name.as_str(), &runner.config.content),
-        ("config.yaml", &config)
-    );
-    assert_eq!(
-        runner.register,
+        registers(runner),
         [
             "-c",
             "config.yaml",
@@ -59,7 +62,11 @@ fn a_single_runner_has_the_name_of_its_instance() {
         ]
     );
     // The Swift engine recognises a daemon it has to stop by these words.
-    assert_eq!(runner.run, ["-c", "config.yaml", "daemon"]);
+    assert_eq!(runner.run.arguments, ["-c", "config.yaml", "daemon"]);
+    let programs = [&runner.run, runner.register.as_ref().unwrap()].map(|command| command.program.as_str());
+    assert_eq!(programs, ["gitea-runner"; 2]);
+    let on_windows = Case::default().on(HostOs::Windows, Path::new(FOLDER)).unwrap();
+    assert_eq!(on_windows.runners[0].run.program, "gitea-runner.exe");
 }
 
 #[test]
@@ -72,10 +79,14 @@ fn several_runners_have_folders_and_names_of_their_own() {
     let names: Vec<_> = registration
         .runners
         .iter()
-        .map(|runner| (runner.folder.as_str(), runner.register[8].as_str()))
+        .map(|runner| (runner.folder.as_str(), registers(runner)[8].as_str()))
         .collect();
     assert_eq!(names, [("gitea-1", "--name"), ("gitea-2", "--name")]);
-    let names: Vec<_> = registration.runners.iter().map(|runner| &runner.register[9]).collect();
+    let names: Vec<_> = registration
+        .runners
+        .iter()
+        .map(|runner| &registers(runner)[9])
+        .collect();
     assert_eq!(names, ["kinhin-1-r1", "kinhin-1-r2"]);
 }
 
@@ -88,10 +99,13 @@ fn the_token_is_only_in_its_file_and_values_stay_as_they_are() {
         name: ".kinhin-token".to_owned(),
         content: case.token.clone(),
     };
-    assert!(runner.token == file);
-    assert_eq!(runner.register[5], case.url);
+    assert!(runner.token.as_ref() == Some(&file));
+    assert_eq!(registers(&runner)[5], case.url);
     let has_token = |text: &String| text.contains(&case.token);
-    assert!(!runner.register.iter().chain(&runner.run).any(has_token) && !has_token(&runner.config.content));
+    assert!(
+        !registers(&runner).iter().chain(&runner.run.arguments).any(has_token)
+            && !has_token(&runner.config.unwrap().content)
+    );
 }
 
 // HostRuntimeTests.testHostLabels
@@ -108,7 +122,7 @@ fn every_label_runs_its_jobs_on_the_machine_itself() {
             pool_labels: Some(labels),
             ..Case::default()
         };
-        assert_eq!(on_host(&case).runners[0].register[11], expected);
+        assert_eq!(registers(&on_host(&case).runners[0])[11], expected);
     }
 }
 
@@ -120,10 +134,82 @@ fn a_forge_without_host_runners_is_refused() {
             ..Case::default()
         };
         let guest = RegistrationGuest::Host;
-        let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo);
+        let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo | ForgeId::GitHub);
         let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
         assert_eq!(case.on_host(Path::new(FOLDER)).err(), expected, "{forge:?}");
     }
+}
+
+// HostRuntimeTests.testGitHubRegistrationScript, but each runner has a folder of its own
+#[test]
+fn a_github_runner_registers_without_a_shell_and_without_its_token_as_an_argument() {
+    let case = Case {
+        runners: 2,
+        forge: ForgeId::GitHub,
+        ..Case::hostile()
+    };
+    let registration = on_host(&case);
+    assert_eq!(registration.agent, HostAgent::GitHub);
+    for (agent, name, folder) in [
+        (HostAgent::Gitea, "gitea-runner", None),
+        (HostAgent::GitHub, "actions-runner", Some("actions-runner")),
+    ] {
+        assert_eq!((agent.name(), agent.folder()), (name, folder));
+    }
+    let folders: Vec<_> = registration
+        .runners
+        .iter()
+        .map(|runner| runner.folder.as_str())
+        .collect();
+    assert_eq!(folders, ["github-1", "github-2"]);
+    let runner = &registration.runners[1];
+    let labels = case.labels.join(",");
+    let expected = [
+        "configure",
+        "--url",
+        &case.url,
+        "--labels",
+        &labels,
+        "--name",
+        "kinhin-1-r2",
+        "--unattended",
+        "--replace",
+        "--ephemeral",
+        "--work",
+        "_work",
+    ];
+    assert_eq!(registers(runner), expected);
+    let register = runner.register.as_ref().unwrap();
+    assert_eq!(register.program, "bin/Runner.Listener");
+    let variables: Vec<_> = register.environment.iter().collect();
+    assert_eq!(variables, [(&"ACTIONS_RUNNER_INPUT_TOKEN".to_owned(), &case.token)]);
+    // The job gets what the runner had.
+    assert_eq!(runner.run.program, "run.sh");
+    assert_eq!(
+        runner.run.environment,
+        [("RUNNER_ALLOW_RUNASROOT".to_owned(), "1".to_owned())].into()
+    );
+    assert!(runner.run.arguments.is_empty() && runner.config.is_none() && runner.token.is_none());
+
+    let on_windows = Case::github().on(HostOs::Windows, Path::new(FOLDER)).unwrap();
+    let runner = &on_windows.runners[0];
+    assert_eq!(runner.run.program, "run.cmd");
+    assert_eq!(runner.register.as_ref().unwrap().program, "bin/Runner.Listener.exe");
+}
+
+#[test]
+fn a_runner_of_a_scale_set_only_starts() {
+    let [one, two] = on_host(&Case::two_of_a_scale_set()).runners.try_into().ok().unwrap();
+    for (runner, config) in [(one, "eyJhIjo1fQ=="), (two, "eyJhIjo2fQ==")] {
+        assert!(runner.register.is_none() && runner.run.arguments.is_empty());
+        assert_eq!(runner.run.environment["ACTIONS_RUNNER_INPUT_JITCONFIG"], config);
+    }
+    let case = Case {
+        runner_tokens: [].into(),
+        ..Case::scale_set()
+    };
+    let refusal = case.on_host(Path::new(FOLDER)).err();
+    assert_eq!(refusal, Some(BootstrapError::MissingJitConfig("kinhin-1".to_owned())));
 }
 
 #[cfg(unix)]

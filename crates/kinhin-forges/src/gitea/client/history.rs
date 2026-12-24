@@ -11,7 +11,7 @@ use serde::Deserialize;
 use super::{FORGE, GiteaClient, PAGE_SIZE};
 use crate::Error;
 use crate::gitea::GiteaServer;
-use crate::gitea::models::PassedJob;
+use crate::gitea::models::ListedJob;
 use crate::history::{is_since, newest};
 use crate::http::{Call, MAX_RESPONSE_BYTES};
 use crate::json::decode;
@@ -22,7 +22,7 @@ const MAX_PAGES: usize = 10;
 #[derive(Deserialize)]
 struct Page {
     total_count: Option<usize>,
-    jobs: Vec<PassedJob>,
+    jobs: Vec<ListedJob>,
 }
 
 impl GiteaClient {
@@ -45,11 +45,11 @@ impl GiteaClient {
     async fn walk_passed_jobs(&self, since: Timestamp, limit: usize) -> Result<Vec<FinishedJob>, Error> {
         let Page { total_count, jobs } = self.passed_page(1).await?;
         let size = jobs.len();
-        let id = |job: Option<&PassedJob>| job.and_then(|job| job.id);
+        let id = |job: Option<&ListedJob>| job.and_then(|job| job.id);
         // Gitea before 1.27 does not know the order it is asked for, and has the newest ones on the last page.
         let is_newest_first = id(jobs.first()) > id(jobs.last());
         let mut seen = BTreeSet::new();
-        let mut collect = |jobs: Vec<PassedJob>| -> Vec<_> {
+        let mut collect = |jobs: Vec<ListedJob>| -> Vec<_> {
             let jobs = jobs.into_iter().filter(|job| seen.insert(job.id));
             let jobs = jobs.filter_map(|job| job.into_finished(self.credentials.repository()));
             jobs.filter(|job| is_since(job, since)).collect()

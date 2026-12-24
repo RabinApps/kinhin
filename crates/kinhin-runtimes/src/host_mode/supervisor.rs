@@ -2,6 +2,7 @@
 //! it ends everything the runner started. kinhin's own command is that process, when it gets
 //! [`HOST_SUPERVISOR_ARGUMENT`].
 
+use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
@@ -27,13 +28,15 @@ const STARTED: &str = "started";
 /// What the runner writes goes here.
 const LOG: &str = "daemon.log";
 
-/// What to run. Goes over standard input, because arguments have a length limit.
+/// What to run. Goes over standard input, because arguments have a length limit and every user can read them.
 #[derive(Serialize, Deserialize)]
 pub(super) struct Order {
     /// The folder of the runner, where it runs.
     pub(super) folder: PathBuf,
     pub(super) program: PathBuf,
     pub(super) arguments: Vec<String>,
+    /// The variables it gets besides those of kinhin.
+    pub(super) environment: BTreeMap<String, String>,
 }
 
 /// Starts the runner that `input` describes, says so on `output`, and returns when the runner and everything it started
@@ -73,7 +76,8 @@ fn start(os: &dyn Os, order: &Order) -> io::Result<Child> {
         let log = File::create(order.folder.join(LOG));
         let (output, errors) = log.and_then(|output| output.try_clone().map(|errors| (output, errors)))?;
         let mut command = Command::new(&order.program);
-        command.args(&order.arguments).current_dir(&order.folder);
+        command.args(&order.arguments).envs(&order.environment);
+        command.current_dir(&order.folder);
         let runner = command.stdin(Stdio::null()).stdout(output).stderr(errors).spawn()?;
         let written = identity(runner.id()).and_then(|identity| {
             record.runner = identity;

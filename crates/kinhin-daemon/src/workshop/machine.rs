@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_config::{Account, Docker};
 use kinhin_core::clock::Clock;
-use kinhin_core::command::CommandRunner;
+use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
@@ -19,7 +19,7 @@ use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_images::{BakedImages, DockerImages, RunnerFeeds};
 use kinhin_runtimes::{
-    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgentInstaller, HostAgentSource, HostRuntime,
+    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller, HostAgentSource, HostRuntime,
     HostSettings, system_interfaces,
 };
 
@@ -63,6 +63,10 @@ pub struct ThisMachine {
 
 impl ThisMachine {
     pub(super) fn docker_runtime(&self, docker: &Docker) -> DockerRuntime {
+        self.containers(settings(docker, self.docker.clone()), self.naming.clone())
+    }
+
+    fn containers(&self, settings: DockerSettings, naming: InstanceNaming) -> DockerRuntime {
         let host = Host {
             os: host::OS,
             home: self.home.clone(),
@@ -71,17 +75,12 @@ impl ThisMachine {
             files: Arc::clone(&self.os),
             interfaces: system_interfaces,
         };
-        DockerRuntime::new(
-            settings(docker, self.docker.clone()),
-            self.naming.clone(),
-            host,
-            self.services(),
-        )
+        DockerRuntime::new(settings, naming, host, self.services())
     }
 
-    fn installer(&self) -> HostAgentInstaller {
+    fn installer(&self, agents: &[HostAgent]) -> HostAgentInstaller {
         let (source, files) = (self.agent_source.clone(), Arc::clone(&self.os));
-        HostAgentInstaller::new(&self.support, source, files, self.log.clone())
+        HostAgentInstaller::new(&self.support, agents.to_vec(), source, files, self.log.clone())
     }
 
     fn forge_services(&self) -> kinhin_forges::Services {
@@ -116,6 +115,18 @@ impl Outside for ThisMachine {
         Arc::new(self.docker_runtime(docker))
     }
 
+    fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {
+        let settings = DockerSettings {
+            accepts_shared_kernel,
+            ..settings(docker, self.docker.clone())
+        };
+        Arc::new(self.containers(settings, InstanceNaming::tasks()))
+    }
+
+    fn task_commands(&self) -> Arc<dyn CommandRunner> {
+        Arc::new(SystemRunner::new(Reach::Group))
+    }
+
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
         DockerImages::new(
             Arc::new(self.docker_runtime(docker)),
@@ -146,19 +157,22 @@ impl Outside for ThisMachine {
         }
     }
 
-    async fn has_host_agent(&self) -> Result<bool, String> {
-        self.installer().is_installed().await.map_err(|error| error.to_string())
+    async fn has_host_agents(&self, agents: &[HostAgent]) -> Result<bool, String> {
+        let installed = self.installer(agents).is_installed().await;
+        installed.map_err(|error| error.to_string())
     }
 
-    async fn install_host_agent(&self) -> Result<String, String> {
-        let installed = self.installer().install().await;
+    async fn install_host_agents(&self, agents: &[HostAgent]) -> Result<String, String> {
+        let installed = self.installer(agents).install().await;
         installed
-            .map(|version| version.as_str().to_owned())
+            .map(|installed| installed.to_string())
             .map_err(|error| error.to_string())
     }
 
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
-        let connector = HttpConnector::new(self.forge_services(), tokens);
+        // The folder of `Paths::state`.
+        let state = self.support.join("state");
+        let connector = HttpConnector::new(self.forge_services(), tokens, Arc::clone(&self.os), state);
         connector.map(|connector| -> Arc<dyn ForgeConnector> { Arc::new(connector) })
     }
 

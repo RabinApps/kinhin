@@ -1,6 +1,6 @@
 //! The engine: reconcile, lifecycle, adoption and healing.
 //!
-//! So far it serves every forge with Linux containers in Docker, and Gitea and Forgejo also with runners on the machine
+//! So far it serves every forge with Linux containers in Docker, and GitHub, Gitea and Forgejo also with runners on the machine
 //! itself. Bitbucket only when it is not `isolation: strict`.
 //! A config that asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
 #![forbid(unsafe_code)]
@@ -17,7 +17,9 @@ pub mod healing;
 mod hold;
 mod image_updates;
 mod isolation;
+mod jobs;
 mod lifecycle;
+mod listening;
 mod live_log;
 mod lock;
 mod now;
@@ -35,12 +37,14 @@ mod status;
 mod store;
 mod sweep;
 mod teardown;
+mod telemetry;
 mod usage;
 
 pub use connect::{HttpConnector, TokenSource};
 pub use engine::Engine;
 pub use error::{ActionError, ConnectError, EngineError, StartError};
 pub use eta::{EtaError, EtaStatus, StoreError};
+pub use hold::DrainHold;
 pub use image_updates::ImageSource;
 pub use parts::{ForgeConnector, Parts, Timings};
 pub use run_stamp::RunStamp;

@@ -25,6 +25,11 @@ impl Now {
         read(&*self.clock).unwrap_or(self.started)
     }
 
+    /// When this was made.
+    pub(crate) fn started(&self) -> Timestamp {
+        self.started
+    }
+
     /// The clock itself.
     pub(crate) fn clock(&self) -> &dyn Clock {
         &*self.clock

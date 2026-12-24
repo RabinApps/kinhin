@@ -46,6 +46,7 @@ impl Engine {
         if self.fleet.hold.take(lease, self.fleet.now.clock()) {
             self.fleet
                 .info("engine", "draining (no new VMs while a restart is due)");
+            self.fleet.offer_room();
         }
         self.fleet.board.touch();
     }

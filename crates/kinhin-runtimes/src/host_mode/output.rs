@@ -19,6 +19,8 @@ pub const HOST_OUTPUT_AGAIN: &str = "kinhin-host-output again";
 const MARK: char = '\u{1e}';
 /// The most that is read of a log at once. The rest comes with the next look.
 const MAX_BYTES: u64 = 1024 * 1024;
+/// Where GitHub's runner writes what a job prints before it uploads it. In parts, for Windows.
+const PAGES: &str = if cfg!(windows) { "_diag\\pages" } else { "_diag/pages" };
 /// The longest name of a job.
 const MAX_JOB: usize = 64;
 
@@ -88,10 +90,11 @@ fn logs(os: &dyn Os, instance: &Path) -> Vec<(usize, PathBuf)> {
         names.sort();
         names
     };
-    let runners = names(instance).into_iter().map(|runner| {
+    let runners = names(instance).into_iter().flat_map(|runner| {
         let name = runner.to_string_lossy();
         let number = name.rsplit('-').next().and_then(|number| number.parse().ok());
-        (number.unwrap_or(1), instance.join(&runner).join(HOST_JOB_LOGS))
+        let folder = instance.join(&runner);
+        [folder.join(HOST_JOB_LOGS), folder.join(PAGES)].map(|logs| (number.unwrap_or(1), logs))
     });
     let logs = runners.flat_map(|(number, folder)| {
         let logs = names(&folder).into_iter().map(move |name| (number, folder.join(name)));

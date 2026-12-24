@@ -3,8 +3,9 @@
 
 use std::sync::PoisonError;
 
+use kinhin_core::telemetry::{Attributes, Counter, attribute};
 use kinhin_domain::{ForgeId, ForgeRateLimit, RedactedText};
-use reqwest::header::{ACCEPT, CONTENT_LENGTH, CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, IF_NONE_MATCH};
+use reqwest::header::{ACCEPT, CONTENT_LENGTH, CONTENT_TYPE, ETAG, HeaderMap, HeaderName, HeaderValue, IF_NONE_MATCH};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use tokio::sync::Semaphore;
 
@@ -33,6 +34,8 @@ pub(crate) struct Call {
     limit: usize,
     accept: Option<&'static str>,
     json: Option<String>,
+    header: Option<(HeaderName, HeaderValue)>,
+    is_held_open: bool,
 }
 
 impl Call {
@@ -44,6 +47,8 @@ impl Call {
             limit,
             accept: None,
             json: None,
+            header: None,
+            is_held_open: false,
         }
     }
 
@@ -56,6 +61,19 @@ impl Call {
     /// Sends `json` along.
     pub(crate) fn with_json(mut self, json: String) -> Self {
         self.json = Some(json);
+        self
+    }
+
+    /// Sends one more header.
+    pub(crate) fn with_header(mut self, name: HeaderName, value: HeaderValue) -> Self {
+        self.header = Some((name, value));
+        self
+    }
+
+    /// The server holds the answer back until it has something to say. A failed connection is then the caller's to
+    /// judge: it is how a wait without news can end.
+    pub(crate) const fn held_open(mut self) -> Self {
+        self.is_held_open = true;
         self
     }
 }
@@ -104,13 +122,19 @@ impl Transport {
             // Without it GitHub refuses a request that has no body.
             headers.insert(CONTENT_LENGTH, HeaderValue::from_static("0"));
         }
+        headers.extend(call.header.clone());
         let attempt = || self.attempt(&headers, &call);
         retry::run(&*self.http.services.pacer, self.style.retries, attempt).await
     }
 
     async fn attempt(&self, headers: &HeaderMap, call: &Call) -> Result<Answer, Failure> {
         let Call { method, url, limit, .. } = call;
-        let request = self.http.client.request(method.clone(), url.clone());
+        let client = if call.is_held_open {
+            &self.http.patient
+        } else {
+            &self.http.client
+        };
+        let request = client.request(method.clone(), url.clone());
         let mut request = request.headers(headers.clone());
         if let Some(json) = &call.json {
             request = request.body(json.clone());
@@ -122,7 +146,7 @@ impl Transport {
         }
         let mut answer = self.exchange(request, *limit).await.map_err(|error| Failure {
             // A server that sends too much will do it again.
-            retry: if matches!(error, Error::TooLarge { .. }) {
+            retry: if call.is_held_open || matches!(error, Error::TooLarge { .. }) {
                 Retry::Never
             } else {
                 Retry::Backoff
@@ -167,10 +191,27 @@ impl Transport {
 
     async fn exchange(&self, request: RequestBuilder, limit: usize) -> Result<Answer, Error> {
         let _permit = self.permits.acquire().await;
-        let answer = answer(request, limit)
-            .await
-            .map_err(|source| Error::network(self.style.forge, source, &*self.http.services.redactor))?;
+        let answer = answer(request, limit).await;
+        let status = answer
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .map(|answer| answer.status);
+        self.count(status);
+        let answer =
+            answer.map_err(|source| Error::network(self.style.forge, source, &*self.http.services.redactor))?;
         answer.ok_or(Error::TooLarge { limit })
+    }
+
+    /// Counts a request by what came back. `ForgeRequestMetrics.swift`
+    fn count(&self, status: Option<StatusCode>) {
+        let class = status.map_or_else(|| "error".to_owned(), |status| format!("{}xx", status.as_u16() / 100));
+        let attributes = Attributes::from([
+            (attribute::FORGE, self.style.forge.as_str().to_owned()),
+            (attribute::STATUS_CLASS, class),
+        ]);
+        let telemetry = self.http.services.log.telemetry();
+        telemetry.count(Counter::ForgeRequests, attributes);
     }
 
     /// What a status that is no success means. The body can be a whole error page, or quote the token.

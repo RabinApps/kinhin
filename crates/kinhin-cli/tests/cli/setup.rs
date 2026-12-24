@@ -32,6 +32,7 @@ async fn world(checksums: &str) -> (World, MockServer) {
         releases: server.uri(),
         os: HostOs::Linux,
         arch: HostArch::X86_64,
+        ..HostAgentSource::default()
     };
     (world, server)
 }

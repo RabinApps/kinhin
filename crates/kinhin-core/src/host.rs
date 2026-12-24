@@ -20,7 +20,7 @@ mod process;
 mod release;
 mod usage;
 
-pub use usage::UsageProbe;
+pub use usage::{ProcessProbe, ProcessUsage, UsageProbe};
 
 /// The system this was built for.
 pub const OS: HostOs = match Platform::CURRENT {

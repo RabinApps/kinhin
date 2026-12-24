@@ -15,8 +15,21 @@ async fn the_help_says_that_this_is_an_early_version() {
         help.stdout
     );
     for command in [
-        "daemon", "status", "start", "stop", "pause", "resume", "logs", "doctor", "heal", "eta", "alerts", "config",
-        "image", "reset",
+        "daemon",
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "logs",
+        "doctor",
+        "heal",
+        "eta",
+        "alerts",
+        "config",
+        "image",
+        "reset",
+        "telemetry",
     ] {
         assert!(help.stdout.contains(&format!("\n  {command} ")), "{command}");
         let own = world.run(&[command, "--help"]).await;
@@ -53,6 +66,7 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
         &["daemon", "install", "--force"],
         &["heal", "approve"],
         &["eta", "bogus"],
+        &["telemetry", "bogus"],
         &["alerts"],
         &["alerts", "set-token"],
         &["config", "--force", "init"],

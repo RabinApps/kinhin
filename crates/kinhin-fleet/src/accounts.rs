@@ -108,7 +108,7 @@ impl Fleet {
             }
             let name = account.name().to_owned();
             match self.connect(account, None).await {
-                Ok(forge) => self.attached(&name, &forge, false),
+                Ok(forge) => self.attached(&name, &forge, false).await,
                 Err(problem) => {
                     self.not_attached(&name, &problem);
                     // A new token may have attached it meanwhile. It cleared the alert after that, so one of the two sees
@@ -131,7 +131,7 @@ impl Fleet {
         let name = account.name().to_owned();
         match self.connect(account, Some(token)).await {
             Ok(forge) => {
-                self.attached(&name, &forge, true);
+                self.attached(&name, &forge, true).await;
                 Ok(())
             }
             Err(problem) => {
@@ -144,12 +144,10 @@ impl Fleet {
 
     /// Uses `forge` for the account `name` from now on. One that is there already stays unless `replaces` is set: it may
     /// have a newer token.
-    fn attached(&self, name: &str, forge: &Arc<dyn Forge>, replaces: bool) {
-        let mut forges = lock(&self.forges);
-        if replaces || !forges.contains_key(name) {
-            forges.insert(name.to_owned(), Arc::clone(forge));
-        }
-        drop(forges);
+    async fn attached(&self, name: &str, forge: &Arc<dyn Forge>, replaces: bool) {
+        let _turn = self.attaching.lock().await;
+        let is_used = replaces || self.forge(name).is_none();
+        let old = is_used.then(|| lock(&self.forges).insert(name.to_owned(), Arc::clone(forge)));
         let text = format!(
             "account '{name}' attached ({}: {})",
             forge.id().as_str(),
@@ -157,6 +155,9 @@ impl Fleet {
         );
         self.info("engine", &text);
         self.board.show_account(name, None);
+        if let Some(old) = old {
+            self.listen(&**forge, old).await;
+        }
     }
 
     fn not_attached(&self, name: &str, why: &NotAttached) {

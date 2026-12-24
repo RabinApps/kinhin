@@ -9,6 +9,7 @@ use kinhin_forges::gitea::GiteaServer;
 use crate::{Connected, Route, actions};
 
 const RUNNING: &str = "GET /api/v1/repos/acme/web/actions/tasks?status=running&page=1&limit=50";
+const IN_PROGRESS: &str = "GET /api/v1/repos/acme/web/actions/jobs?status=in_progress&page=1&limit=50";
 const TASKS: &str = "GET /api/v1/repos/acme/web/actions/tasks?page=1&limit=50";
 const FINISHED: &str = "GET /api/v1/repos/acme/web/actions/jobs?status=completed&page=1&limit=50";
 
@@ -66,6 +67,84 @@ async fn the_pipeline_of_a_runner_is_its_one_task() {
 
     let failing = Connected::repository(&[]).await;
     assert!(failing.forge.pipeline_detail("vm-1", None).await.is_err());
+}
+
+#[tokio::test]
+async fn the_pipeline_of_a_runner_is_its_job_where_the_server_lists_jobs() {
+    let connected = Connected::repository(&[(
+        IN_PROGRESS,
+        200,
+        r#"{"total_count":2,"jobs":[{"id":4,"name":"other","runner_name":"vm-2"},
+            {"id":5,"run_id":3,"name":"build","status":"in_progress","runner_name":"vm-1","head_branch":"main",
+             "head_sha":"abc","html_url":"https://g/acme/web/actions/runs/3/jobs/5",
+             "started_at":"2026-12-24T12:00:00Z"}]}"#,
+    )])
+    .await;
+    let detail = connected.forge.pipeline_detail("vm-1", None).await.unwrap().unwrap();
+    assert_eq!(connected.requests().await, [IN_PROGRESS]);
+    assert_eq!((detail.title.as_str(), detail.jobs[0].id.as_str()), ("build", "5"));
+    assert_eq!(detail.repository.as_deref(), Some("acme/web"));
+    assert_eq!(
+        (detail.git_ref.as_deref(), detail.sha.as_deref()),
+        (Some("main"), Some("abc"))
+    );
+    assert_eq!(detail.url.as_deref(), Some("https://g/acme/web/actions/runs/3/jobs/5"));
+    assert_eq!(
+        detail.jobs[0].started_at.map(ReferenceDate::timestamp),
+        Some(at("2026-12-24T12:00:00Z"))
+    );
+}
+
+/// The ids of jobs are not those of tasks, so a job from the list of jobs is asked for as such.
+#[tokio::test]
+async fn a_job_has_an_outcome_once_it_is_completed() {
+    const JOB: &str = "GET /api/v1/repos/acme/web/actions/jobs/";
+    let connected = Connected::new(GiteaServer::Gitea, "acme", "1.26.4", |request| {
+        let body = match request.strip_prefix(JOB) {
+            Some("1") => r#"{"id":1,"status":"in_progress","started_at":"2026-12-24T12:00:00Z"}"#,
+            Some("2") => {
+                r#"{"id":2,"status":"completed","conclusion":"failure","started_at":"2026-12-24T12:00:00Z",
+                "completed_at":"2026-12-24T12:05:00Z","steps":[
+                    {"name":"b","number":1,"status":"completed","conclusion":"failure"},
+                    {"name":"a","number":0,"status":"completed","conclusion":"success"}]}"#
+            }
+            Some("3") => {
+                r#"{"id":3,"status":"completed","conclusion":"cancelled","started_at":"1970-01-01T00:00:00Z",
+                "completed_at":"1970-01-01T00:00:00Z"}"#
+            }
+            Some("4") => return (403, String::new()),
+            _ => return (404, String::new()),
+        };
+        (200, body.to_owned())
+    })
+    .await;
+    let job = |id: &str, repository: Option<&str>| JobCorrelation {
+        run_attempt: Some(1),
+        job_id: Some(id.to_owned()),
+        repository: repository.map(str::to_owned),
+        ..JobCorrelation::default()
+    };
+    let forge = &connected.forge;
+    let outcome = async |id| forge.job_outcome(&job(id, Some("acme/web"))).await;
+    assert_eq!(outcome("1").await.unwrap(), Some(JobOutcome::default()));
+    let failed = outcome("2").await.unwrap().unwrap();
+    assert_eq!(failed.result, Some(JobResult::Failure));
+    assert_eq!(
+        (failed.started_at, failed.completed_at),
+        (Some(at("2026-12-24T12:00:00Z")), Some(at("2026-12-24T12:05:00Z")))
+    );
+    let steps: Vec<_> = failed.steps.iter().map(|step| step.name.as_str()).collect();
+    assert_eq!(steps, ["a", "b"]);
+    let cancelled = JobOutcome {
+        result: Some(JobResult::Cancellation),
+        ..JobOutcome::default()
+    };
+    assert_eq!(outcome("3").await.unwrap(), Some(cancelled));
+    assert!(outcome("4").await.is_err());
+    assert_eq!(outcome("5").await.unwrap(), None);
+    assert!(forge.job_outcome(&job("1", Some("../x"))).await.is_err());
+    assert_eq!(forge.job_outcome(&job("1", None)).await.unwrap(), None);
+    assert_eq!(connected.requests().await.len(), 5);
 }
 
 // TelemetryForgeOutcomeGiteaAzureTests.testGiteaFinishedTaskReportsItsVerdictAndTimes,
@@ -140,7 +219,7 @@ async fn the_outcome_of_an_instance_is_that_of_its_runners_last_job() {
             {"status":"completed"},
             {"status":"completed","runner_name":"kinhin-aa1","conclusion":"failure"},
             {"status":"completed","runner_name":"kinhin-aa","conclusion":"success",
-             "started_at":"2026-12-24T12:00:00Z","updated_at":"2026-12-24T12:01:00Z"},
+             "started_at":"2026-12-24T12:00:00Z","completed_at":"2026-12-24T12:01:00Z"},
             {"status":"completed","runner_name":"kinhin-aa","conclusion":"cancelled"},
             {"status":"completed","runner_name":"kinhin-bb-r2","conclusion":"skipped"}]}"#,
     )];

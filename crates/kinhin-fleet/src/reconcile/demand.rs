@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use kinhin_domain::{Forge, ForgeError, RuntimeId, Timestamp};
 
-use super::queue::{Answer, by_repo, enqueued_at, merge, waiting};
+use super::queue::{Answer, by_repo, merge, planned_date, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
 use crate::settings::Settings;
 
@@ -32,13 +32,13 @@ impl Demand {
                 if settings.runs(runtime) {
                     let (count, dates) = jobs.entry(runtime).or_default();
                     *count += 1;
-                    dates.extend(enqueued_at(job));
+                    dates.extend(planned_date(job));
                 }
             }
             (answer.account.clone(), jobs)
         });
         Self {
-            depth: answers.iter().map(|answer| answer.jobs.len()).sum(),
+            depth: answers.iter().map(|answer| unassigned(answer).count()).sum(),
             jobs: wanted.collect(),
             failed,
             pins: Vec::new(),
@@ -128,6 +128,7 @@ impl Fleet {
                         "engine",
                         &format!("could not fetch the queue of account '{account}': {problem}"),
                     );
+                    self.count_unread_queue(&problem);
                     self.board.alert(&source, Some(problem));
                     failed.insert(account);
                 }
@@ -147,11 +148,17 @@ impl Fleet {
         let is_complete = demand.failed.is_empty();
         let settings = &self.parts.settings;
         let jobs = waiting(answers, |job| settings.runtime_for(job));
+        self.show_queue_gauges(
+            answers
+                .iter()
+                .map(|answer| (&answer.account, unassigned(answer).count())),
+            &jobs,
+        );
         let mut pins = self.board.show_queue(jobs, is_complete, |status| {
             status.queue_polled_at = Some(now);
             status.queue_by_forge = answers
                 .iter()
-                .map(|answer| (answer.account.clone(), answer.jobs.len()))
+                .map(|answer| (answer.account.clone(), unassigned(answer).count()))
                 .collect();
             if !is_paused {
                 status.queue_depth = demand.depth;

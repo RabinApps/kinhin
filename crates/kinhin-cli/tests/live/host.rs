@@ -116,6 +116,13 @@ poll_interval: 10
         fs::write(self.support.join("config.yaml"), config).unwrap();
     }
 
+    /// Adds `lines` to the config.
+    pub fn add_config(&self, lines: &str) {
+        let path = self.support.join("config.yaml");
+        let config = fs::read_to_string(&path).unwrap();
+        fs::write(path, config + lines).unwrap();
+    }
+
     pub fn support(&self) -> &Path {
         &self.support
     }

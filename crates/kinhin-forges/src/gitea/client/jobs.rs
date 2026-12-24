@@ -7,11 +7,12 @@ use kinhin_domain::{ForgeId, ForgeJob};
 use percent_encoding::{AsciiSet, utf8_percent_encode};
 use serde::Deserialize;
 
+use super::repositories::checked;
 use super::tasks::MAX_PAGES;
 use super::{FORGE, GiteaClient, PAGE_SIZE, QUERY_VALUE};
 use crate::Error;
 use crate::gitea::GiteaServer;
-use crate::gitea::models::{CompletedJob, QueuedJob};
+use crate::gitea::models::{CompletedJob, ListedJob, QueuedJob};
 use crate::http::pagination;
 use crate::json::decode;
 
@@ -28,13 +29,14 @@ struct Jobs<T> {
 #[derive(Deserialize)]
 struct RunningPage {
     total_count: i64,
-    jobs: Option<Vec<RunningJob>>,
+    jobs: Option<Vec<ListedJob>>,
 }
 
-#[derive(Deserialize)]
-struct RunningJob {
-    status: Option<String>,
-    runner_name: Option<String>,
+/// The jobs that run now.
+pub(in crate::gitea) struct InProgress {
+    pub(in crate::gitea) jobs: Vec<ListedJob>,
+    /// Whether that is all of them: the walk ends after a number of pages.
+    pub(in crate::gitea) is_complete: bool,
 }
 
 impl GiteaClient {
@@ -72,10 +74,14 @@ impl GiteaClient {
         Ok(jobs)
     }
 
-    /// The names of the runners that have a job now. `None` when there are more jobs than the walk reads.
-    pub(in crate::gitea) async fn runners_with_jobs(&self) -> Result<Option<BTreeSet<String>>, Error> {
+    /// The jobs that a runner has now, each with its runner.
+    pub(in crate::gitea) async fn jobs_in_progress(&self) -> Result<InProgress, Error> {
         let path = format!("{}/jobs", self.actions);
-        let mut names = BTreeSet::new();
+        let mut found = InProgress {
+            jobs: Vec::new(),
+            is_complete: false,
+        };
+        let mut seen = BTreeSet::new();
         let mut read = 0;
         for page in pagination::PAGES {
             let query = format!("status=in_progress&page={page}&limit={PAGE_SIZE}");
@@ -83,18 +89,27 @@ impl GiteaClient {
             let jobs = answer.jobs.unwrap_or_default();
             let count = jobs.len();
             read += count;
-            let running = jobs
-                .into_iter()
-                .filter(|job| job.status.as_deref().is_none_or(|status| status == "in_progress"));
-            names.extend(running.filter_map(|job| job.runner_name));
-            if usize::try_from(answer.total_count).unwrap_or_default() <= read {
-                return Ok(Some(names));
-            }
-            if count == 0 {
+            // Pages shift when a job ends, so one can be on two of them.
+            let running = jobs.into_iter().filter(ListedJob::is_running);
+            found
+                .jobs
+                .extend(running.filter(|job| job.id.is_none_or(|id| seen.insert(id))));
+            found.is_complete = usize::try_from(answer.total_count).unwrap_or_default() <= read;
+            if found.is_complete || count == 0 {
                 break;
             }
         }
-        Ok(None)
+        Ok(found)
+    }
+
+    /// The job `id` of `repository`. `None` when there is none.
+    pub(in crate::gitea) async fn job(&self, repository: &str, id: i64) -> Result<Option<ListedJob>, Error> {
+        let path = format!("/api/v1/repos/{}/actions/jobs/{id}", checked(repository)?);
+        match self.get(&path, None).await {
+            Ok(body) => decode(FORGE, "job", &body).map(Some),
+            Err(Error::NotFound { .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// The ones of `names` whose runner finished a job. A runner that takes one job can come and go between two reads of

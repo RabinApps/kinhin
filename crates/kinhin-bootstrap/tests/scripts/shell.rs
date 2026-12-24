@@ -113,6 +113,17 @@ printf '%s' "$ACTIONS_RUNNER_INPUT_TOKEN" > token
 "#;
 const RUN: &str = "#!/bin/bash\necho \"${ACTIONS_RUNNER_INPUT_TOKEN:-no token}\" > started\n";
 
+/// One of a scale set: keeps its arguments and the config it was given, and whether its file is still there. It runs
+/// until the script has looked at it, which the stand-in for the wait of two seconds tells it.
+const JIT_RUN: &str = r#"#!/bin/bash
+printf '%s\0' "$@" > run.args
+printf '%s' "$ACTIONS_RUNNER_INPUT_JITCONFIG" > config
+[ ! -e .kinhin-jitconfig ] || echo "the file is still there" > left
+[ -z "${KH_DIES:-}" ] || { echo "job was cancelled"; exit 1; }
+: > "$KH_ROOT/started-${PWD##*/}"
+while [ -d "$KH_ROOT" ] && [ ! -e "$KH_ROOT/done" ]; do sleep 0.01; done
+"#;
+
 /// Each stand-in for a command that needs root or changes users.
 const STAND_INS: [(&str, &str); 9] = [
     ("nohup", "exec \"$@\""),
@@ -449,4 +460,47 @@ fn a_github_runner_that_cannot_register_is_left_out() {
     let one = Case { sandbox: true, ..case };
     let output = Guest::new().run(&one.script(), &[("KH_FAILS", "kinhin-1")]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+}
+
+/// Runs the script of `case` with runners that live until it ends, or die at once.
+fn run_scale_set(guest: &Guest, case: &Case, dies: &str) -> Output {
+    guest.write_program("actions-runner/run.sh", JIT_RUN);
+    // Waits for the runner started last instead of two seconds.
+    let wait =
+        "until ! kill -0 \"$runner_pid\" 2>/dev/null || [ -e \"$KH_ROOT/started-${PWD##*/}\" ]; do sleep 0.01; done";
+    let script = case.script().replace("sleep 2\n", &format!("{wait}\n"));
+    guest.run(&(script + "\n: > \"$KH_ROOT/done\""), &[("KH_DIES", dies)])
+}
+
+// GitHubScaleSetJitTests: the config comes by the environment, and no process list shows it
+#[test]
+fn a_runner_of_a_scale_set_gets_its_config_by_the_environment() {
+    let guest = Guest::new();
+    let output = run_scale_set(&guest, &Case::scale_set(), "");
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(guest.read("actions-runner/config"), "eyJhIjoxfQ==");
+    assert_eq!(guest.read("actions-runner/run.args"), "\0");
+    assert!(!guest.path("actions-runner/left").exists());
+
+    let guest = Guest::new();
+    let output = run_scale_set(&guest, &Case::two_of_a_scale_set(), "");
+    assert!(output.status.success(), "{}", stderr(&output));
+    for (index, config) in [(1, "eyJhIjo1fQ=="), (2, "eyJhIjo2fQ==")] {
+        let directory = format!("actions-runner-{index}");
+        assert_eq!(guest.read(&format!("{directory}/config")), config);
+        assert!(!guest.path(&format!("{directory}/left")).exists());
+    }
+}
+
+#[test]
+fn a_runner_of_a_scale_set_that_ends_at_once_is_an_error_with_its_words() {
+    for case in [Case::scale_set(), Case::two_of_a_scale_set()] {
+        let output = run_scale_set(&Guest::new(), &case, "yes");
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(
+            said.ends_with("runner exited immediately:\njob was cancelled\n"),
+            "{said}"
+        );
+    }
 }

@@ -128,7 +128,7 @@ impl GiteaClient {
 }
 
 /// `repository`, when it is `owner/name` and cannot aim the request at another path.
-fn checked(repository: &str) -> Result<&str, Error> {
+pub(super) fn checked(repository: &str) -> Result<&str, Error> {
     let is_plain = |part: &str| !["", ".", ".."].contains(&part) && !part.contains(['?', '#']);
     if repository.split('/').count() == 2 && repository.split('/').all(is_plain) {
         Ok(repository)

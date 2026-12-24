@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
 use kinhin_fleet::healing::{Advice, AdviceRequest, Advisor, Repairs, Signal, SignalKind};
+use tokio::sync::Notify;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -19,6 +20,9 @@ pub struct TestRepairs {
     pub panics: AtomicBool,
     /// A check never ends while this is set.
     pub is_stuck: AtomicBool,
+    /// The next check that finds something says so only after [`late`](Self::late).
+    pub is_late: AtomicBool,
+    pub late: Notify,
     pub installs: AtomicUsize,
     /// Why the next installation fails.
     pub problem: Mutex<Option<&'static str>>,
@@ -39,6 +43,9 @@ impl Repairs for TestRepairs {
         }
         let mut signal = Signal::new(SignalKind::SetupCheck, "no agent").about("host-agent");
         signal.setup_action = Some("install_host_agent".to_owned());
+        if self.is_late.swap(false, Ordering::SeqCst) {
+            self.late.notified().await;
+        }
         vec![signal]
     }
 

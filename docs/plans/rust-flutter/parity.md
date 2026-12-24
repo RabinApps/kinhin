@@ -43,7 +43,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Sandbox: users for a job, the sudoers rule, running as your own user | X6 |
 | Mobile, Video, Workflow | X7 |
 
-- `replace_token` and `cancel_tasks` answer "ok" in the Rust daemon and do nothing. They must refuse until they are ported.
+- `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Small gaps in the app

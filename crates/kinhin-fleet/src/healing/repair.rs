@@ -101,7 +101,7 @@ impl Fleet {
             self.info("healing", &text);
         }
         // Otherwise the problem would seem to have outlived its repair.
-        lock(&self.healer.probes).forget();
+        self.healer.repaired();
         lock(&self.healer.agent).finish(&id, ending, detail.as_str(), self.now.get());
         self.publish_healing();
     }

@@ -24,7 +24,7 @@ pub(super) struct Probes {
 }
 
 impl Probes {
-    /// A repair changed something, so nothing counts any more.
+    /// Nothing counts any more.
     pub(super) fn forget(&mut self) {
         self.setup = None;
         self.health.clear();
@@ -73,13 +73,16 @@ impl Fleet {
         if let Some((_, evidence)) = last.filter(|(asked, _)| self.still_counts(*asked)) {
             return evidence;
         }
+        let repairs = self.healer.repairs();
         let evidence = match self.runtime(id).health().await {
             RuntimeHealth::Ready => None,
             RuntimeHealth::Missing { .. } => Some(Evidence::RuntimeMissing),
             RuntimeHealth::Broken(_) => Some(Evidence::RuntimeBroken),
         };
         let answer = (Instant::now(), evidence);
-        lock(&self.healer.probes).health.insert(id, answer);
+        self.note_probe(repairs, |probes| {
+            probes.health.insert(id, answer);
+        });
         evidence
     }
 
@@ -92,9 +95,20 @@ impl Fleet {
                 return problems;
             }
         }
+        let repairs = self.healer.repairs();
         let problems = self.parts.healing.repairs.setup_problems().await;
-        lock(&self.healer.probes).setup = Some((Instant::now(), problems.clone()));
+        let answer = Some((Instant::now(), problems.clone()));
+        self.note_probe(repairs, |probes| probes.setup = answer);
         problems
+    }
+
+    /// Keeps an answer that was asked for after `repairs` repairs, unless another one has ended since. It would count long
+    /// enough for the repair to seem useless.
+    fn note_probe(&self, repairs: usize, note: impl FnOnce(&mut Probes)) {
+        let mut probes = lock(&self.healer.probes);
+        if self.healer.repairs() == repairs {
+            note(&mut probes);
+        }
     }
 
     fn still_counts(&self, asked: Instant) -> bool {

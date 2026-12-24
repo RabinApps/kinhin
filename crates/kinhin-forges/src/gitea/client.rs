@@ -6,6 +6,7 @@ mod repositories;
 mod runners;
 mod tasks;
 
+pub(super) use jobs::InProgress;
 use kinhin_domain::{ForgeId, Secret};
 use percent_encoding::utf8_percent_encode;
 use reqwest::{Method, Url};

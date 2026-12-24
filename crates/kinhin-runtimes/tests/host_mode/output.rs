@@ -67,8 +67,10 @@ pub async fn it_follows_the_logs_of_every_runner() {
             "more \u{fffd}\n"
         ]
     );
-    // What is there already was shown before.
-    let later = logs(1).join("42.log");
+    // What is there already was shown before. GitHub's runner writes elsewhere.
+    let pages = bench.folder().join("github-1").join("_diag").join("pages");
+    fs::create_dir_all(&pages).unwrap();
+    let later = pages.join("42_step_1.log");
     let writer = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
         fs::write(later, "later\n").unwrap();

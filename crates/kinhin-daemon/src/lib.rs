@@ -53,6 +53,7 @@
 //! | `installed` | Installs, restarts and removes the service that runs the daemon |
 //! | `alerting` | Tells the webhooks of `alerts:` about the problems of the fleet |
 //! | `reset` | Removes what kinhin keeps on this machine |
+//! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
 //! | `run` | The daemon from its start to its end |
 //! | `tools` | Says what runs jobs on this machine, and how to install what is missing |
 //! | `signals` | Hears that the process has to end |
@@ -76,6 +77,8 @@ mod run;
 mod server;
 mod service;
 mod signals;
+mod tasks;
+mod telemetry;
 mod tools;
 mod transport;
 mod wire;
@@ -110,6 +113,7 @@ pub use kinhin_images::{
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 // For the command that installs the runner agent of host mode, which needs no daemon.
+pub use healing::host_agents;
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
 pub use workshop::{
     ALERT_INTERVAL, Built, DockerFindings, ImageFound, Images, Outside, SetupError, ThisMachine, Workshop,

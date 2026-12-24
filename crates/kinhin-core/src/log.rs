@@ -47,6 +47,7 @@ use kinhin_domain::{InstanceNaming, Redactor};
 
 use crate::clock::Clock;
 use crate::redact::LogRedactor;
+use crate::telemetry::{LogRecord, Telemetry};
 use crate::terminal::sanitize;
 use entry::{Details, Line};
 use writer::Sinks;
@@ -97,6 +98,7 @@ struct Shared {
     redactor: Arc<LogRedactor>,
     clock: Arc<dyn Clock>,
     remembered: usize,
+    telemetry: Telemetry,
     /// How many lines the writer did not get.
     lost: Arc<AtomicU64>,
     /// A leaf lock, held only to number an entry, keep it and queue it. So entries have the same order in memory, in the
@@ -145,6 +147,7 @@ impl Log {
             redactor,
             clock,
             remembered: options.remembered.max(1),
+            telemetry: Telemetry::default(),
             lost,
             state: Mutex::new(State {
                 last_seq: 0,
@@ -192,7 +195,10 @@ impl Log {
     /// Logs `message` about `component`, a part of kinhin or an instance.
     pub fn log(&self, level: Level, component: &str, message: &str) {
         let shared = &self.shared;
-        if level < shared.minimum {
+        let is_kept = level >= shared.minimum;
+        // It has a level of its own.
+        let collector = shared.telemetry.for_log(level, component);
+        if !is_kept && collector.is_none() {
             return;
         }
         // A job or a forge can put escape sequences in a message. They go before the redactor runs, so a token that one of
@@ -200,6 +206,18 @@ impl Log {
         let message = shared.redactor.redact(&sanitize(message));
         let details = Details::new(component, self.context.as_deref(), &shared.naming, &shared.redactor);
         let timestamp = shared.clock.wall();
+        if let Some(collector) = collector {
+            collector.log(LogRecord {
+                timestamp,
+                level,
+                message: message.clone(),
+                attributes: details.attributes(component),
+                trace: details.trace.clone(),
+            });
+        }
+        if !is_kept {
+            return;
+        }
 
         let mut state = shared.state();
         state.last_seq += 1;
@@ -231,6 +249,12 @@ impl Log {
         let state = self.shared.state();
         let older = state.entries.len().saturating_sub(limit);
         state.entries.iter().skip(older).cloned().collect()
+    }
+
+    /// Records what kinhin measures about itself. It is off until someone turns it on. Lines go there too, if asked for.
+    #[must_use]
+    pub fn telemetry(&self) -> &Telemetry {
+        &self.shared.telemetry
     }
 
     /// Writes the lines from now on as `format`.

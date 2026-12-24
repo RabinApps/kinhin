@@ -48,6 +48,20 @@ terminal. What differs from Swift:
 - Without an engine that was built once, such as with no token at all, no webhook is told.
 - `kinhin-rs alerts test` tries the webhooks, and `kinhin-rs alerts set-token` or `credential_set` over the RPC stores a token.
 
+### Telemetry in Rust
+
+[Telemetry](../../telemetry.md) works, with the names and attributes of Swift; a test compares them with the Swift source. It is off by default. The
+names and the calls are in `kinhin-core`, the measuring in `kinhin-fleet`, and the export in `telemetry` of this crate. The engine only
+writes to memory, so a slow collector never holds it up. `telemetry_status` answers, and `kinhin-rs telemetry` prints the same. What differs from Swift:
+
+- `telemetry.sdk.name` is `kinhin` and `telemetry.sdk.language` is `rust`, because no OpenTelemetry SDK is used. `os.type` is the real system.
+- Every job of an instance is counted and traced. Further jobs get a span named `job`.
+- A changed `telemetry:` applies without a new engine.
+- With `persist`, the queue has files of its own in `telemetry-queue/`. What the other version left there is not sent.
+- Attributes of metrics and spans are redacted, as the log is. A metric has at most 2000 series; the rest are added up in one with `otel.metric.overflow`.
+- The gauges are shown once more when the engine ends, so no fleet looks alive after a stop.
+- Not emitted, because the feature does not exist here yet: the warm pool, the size and pruning of the cache, the disk of a runner, and container pools.
+
 ### Healing in Rust
 
 The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, Ollama in `kinhin-features`, and the setup checks in
@@ -65,6 +79,27 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 - The pressure on CPU and memory is not measured, so it is no signal.
 - Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.
 - `kinhin-rs heal`, `heal approve` and `heal dismiss` show the events and decide about them.
+
+### Tasks in Rust
+
+The code is in `crates/kinhin-features/src/tasks`, and what it needs of the daemon in `crates/kinhin-daemon/src/tasks`. The files in `state/tasks` are those of Swift, so either engine goes on with
+what the other left.
+
+**Not ported.** A task that asks for one of these is recorded as failed with the name of what is missing. It never runs with less protection:
+
+- Tart VMs, Apple containers, the sandbox and the sandbox user;
+- on Windows, `isolation: none`, and `isolation: strict` with Docker.
+
+**What differs from Swift:**
+
+- What will run is written down before it starts. A daemon that is killed in between does not start it twice.
+- When the clock is set back by a lot, the next run is worked out anew. In Swift it stays where it was, perhaps years ahead.
+- A command that reads its standard input finds it empty. In Swift it swallows the rest of the script.
+- Processes that left the group of the script are stopped too, after a cancel or a timeout.
+- The time that the machine sleeps counts towards the timeout.
+- A daemon that ends stops its runs and records them as cancelled. In Swift they are found later, as interrupted.
+
+**Known gap:** a task waits for room among the instances of the fleet, but the Rust fleet does not count those of tasks yet. Both together can exceed what fits on the machine.
 
 ## Test migration
 Matching `KinhinKitTests` groups per area; golden doctor and telemetry corpora are new.

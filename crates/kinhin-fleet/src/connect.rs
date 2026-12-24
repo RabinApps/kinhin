@@ -1,11 +1,13 @@
 //! Connects accounts to their forges. The parts of `ForgeDescriptor` and `AccountConfig` this engine needs.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use kinhin_config::Account;
 use kinhin_core::credentials::CredentialError;
 use kinhin_core::host;
+use kinhin_core::os::Os;
 use kinhin_domain::{AccountName, Forge, ForgeId, Secret};
 use kinhin_forges::azure_devops::{
     AzureDevOpsClient, AzureDevOpsCredentials, AzureDevOpsForge, AzureDevOpsSettings, PoolAdvice,
@@ -15,7 +17,9 @@ use kinhin_forges::buildkite::{
     BuildkiteClient, BuildkiteCredentials, BuildkiteForge, BuildkiteSettings, EngineProcess,
 };
 use kinhin_forges::gitea::{GiteaClient, GiteaCredentials, GiteaForge, GiteaServer, GiteaSettings};
-use kinhin_forges::github::{GitHubClient, GitHubCredentials, GitHubForge, GitHubSettings};
+use kinhin_forges::github::{
+    GitHubClient, GitHubCredentials, GitHubForge, GitHubSettings, ScaleSetForge, ScaleSetSettings,
+};
 use kinhin_forges::gitlab::{GitLabClient, GitLabCredentials, GitLabForge, GitLabSettings};
 use kinhin_forges::{ForgeHttp, Services};
 use tokio::task::spawn_blocking;
@@ -42,6 +46,8 @@ pub struct HttpConnector {
     http: ForgeHttp,
     services: Services,
     tokens: Arc<dyn TokenSource>,
+    os: Arc<dyn Os>,
+    state_directory: PathBuf,
     /// Which Azure pools it has warned about. A reload connects again.
     advice: Arc<PoolAdvice>,
     /// Where Buildkite and Bitbucket are, for the tests. Each has one address, which no config can change.
@@ -49,16 +55,24 @@ pub struct HttpConnector {
 }
 
 impl HttpConnector {
-    /// Uses one HTTP client for every account.
+    /// Uses one HTTP client for every account. A scale set of GitHub keeps its open session in `state_directory`, the
+    /// folder of `fleet.json`.
     ///
     /// # Errors
     /// [`ConnectError`] when the HTTP client cannot be made.
-    pub fn new(services: Services, tokens: Arc<dyn TokenSource>) -> Result<Self, ConnectError> {
+    pub fn new(
+        services: Services,
+        tokens: Arc<dyn TokenSource>,
+        os: Arc<dyn Os>,
+        state_directory: PathBuf,
+    ) -> Result<Self, ConnectError> {
         let http = ForgeHttp::new(services.clone());
         http.map(|http| Self {
             http,
             services,
             tokens,
+            os,
+            state_directory,
             advice: Arc::default(),
             hosted: None,
         })
@@ -134,7 +148,21 @@ impl HttpConnector {
             labels: settings.fleet_labels.clone(),
             served_labels: settings.all_labels(),
         };
-        Ok(Arc::new(GitHubForge::connect(client, forge_settings).await?))
+        let forge = GitHubForge::connect(client, forge_settings).await?;
+        let Some(set) = &account.scale_set else {
+            return Ok(Arc::new(forge));
+        };
+        let targets = settings.scale_sets(set);
+        let names: Vec<_> = targets.iter().map(|target| target.name.as_str()).collect();
+        let text = format!(
+            "account '{}' listens on scale sets: {} — workflows target one with `runs-on: <name>`",
+            account.name,
+            names.join(", ")
+        );
+        self.services.log.info("engine", &text);
+        let mut listening = ScaleSetSettings::new(targets, Arc::clone(&self.os), self.state_directory.clone());
+        listening.runner_group = set.runner_group.clone().unwrap_or(listening.runner_group);
+        Ok(Arc::new(ScaleSetForge::new(forge, listening)))
     }
 
     async fn gitlab(

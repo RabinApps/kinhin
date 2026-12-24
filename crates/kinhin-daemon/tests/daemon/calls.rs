@@ -154,16 +154,10 @@ async fn features_that_are_not_ported_are_refused_and_not_advertised() {
             .await
             .starts_with(benchmarks)
     );
-    let telemetry = refusal(client, RpcMethod::TelemetryStatus, &run).await;
-    assert!(telemetry.contains("does not have telemetry yet"));
 
     let capabilities = client.ping().await.unwrap().capabilities.unwrap();
-    assert!(
-        !capabilities
-            .iter()
-            .any(|name| ["bench", "telemetry"].iter().any(|it| name.starts_with(it)))
-    );
-    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 4);
+    assert!(!capabilities.iter().any(|name| name.starts_with("bench")));
+    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 3);
     daemon.end().await.unwrap();
 }
 

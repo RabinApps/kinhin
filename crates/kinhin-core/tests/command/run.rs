@@ -44,6 +44,17 @@ async fn the_input_reaches_the_command() {
 }
 
 #[tokio::test]
+async fn it_gets_its_variables_besides_ours() {
+    let variable = ("KINHIN_TEST_SECRET".to_owned(), Secret::new("hush".to_owned()));
+    let command = Command {
+        environment: [variable].into(),
+        ..script("echo \"$KINHIN_TEST_SECRET ${PATH:+and ours}\"")
+    };
+    assert_eq!(run(&command).await.unwrap().stdout, "hush and ours\n");
+    assert!(!format!("{command:?}").contains("hush"));
+}
+
+#[tokio::test]
 async fn it_runs_in_its_directory() {
     let root = tempdir().unwrap();
     std::fs::write(root.path().join("here.txt"), "").unwrap();

@@ -12,11 +12,12 @@ mod service;
 mod setup;
 mod start;
 mod status;
+mod telemetry;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::{Command, ConfigCommand, SetupCommand};
+use crate::arguments::{Command, ConfigCommand, SetupCommand, TelemetryCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -45,6 +46,10 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
             ..
         } => heal::decide(&machine, &decision, output).await,
         Command::Eta { format, command } => eta::run(&machine, format, command, output).await,
+        Command::Telemetry { format, command } => {
+            let own = command.map(TelemetryCommand::format).unwrap_or_default();
+            telemetry::run(machine, format.or(own), output).await
+        }
         Command::Image { command } => image::run(machine, command, output).await,
         Command::Alerts { command } => alerts::run(machine, command, output).await,
         Command::Config { force, command } => {

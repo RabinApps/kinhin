@@ -35,7 +35,7 @@ pub(super) async fn run(
         output.print("cancelled — nothing was changed");
         return Ok(0);
     }
-    if let Some(note) = plan.note() {
+    for note in plan.notes() {
         output.warn(&note);
     }
     let log = reset.workshop.log.clone();
@@ -62,19 +62,18 @@ pub(super) async fn run(
 }
 
 fn names(between: &str) -> String {
-    ResetScope::EVERY.map(ResetScope::as_str).join(between)
+    ResetScope::OFFERED.map(ResetScope::as_str).join(between)
 }
 
 fn named(name: &str) -> Result<ResetScope, Failure> {
-    let scope = ResetScope::EVERY.into_iter().find(|scope| scope.as_str() == name);
     let wrong = || Failure::new(format!("--scope must be one of: {}", names(", ")), USAGE);
-    scope.ok_or_else(wrong)
+    ResetScope::named(name).ok_or_else(wrong)
 }
 
 /// The menu.
 async fn pick(input: &Input, output: &mut Output) -> Result<ResetScope, Failure> {
-    let scopes = || (1..).map(|number: usize| number.to_string()).zip(ResetScope::EVERY);
-    let count = ResetScope::EVERY.len();
+    let scopes = || (1..).map(|number: usize| number.to_string()).zip(ResetScope::OFFERED);
+    let count = ResetScope::OFFERED.len();
     output.print("What should kinhin reset?");
     for (number, scope) in scopes() {
         output.print(&format!("  {number}. {} — {}", scope.label(), scope.summary()));

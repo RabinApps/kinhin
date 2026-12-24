@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kinhin_domain::{ForgeJob, RunningJobStamp, VmPhase, VmRecord};
+use kinhin_domain::{ForgeJob, RunningJobStamp, Timestamp, VmPhase, VmRecord};
 
 use super::queue::count;
 use crate::fleet::{Fleet, Forges};
@@ -17,18 +17,28 @@ struct Stamp {
 }
 
 impl Stamp {
-    /// The jobs among `running` that `record`'s runners have. A busy instance without one says so.
-    fn new(record: &VmRecord, runners: &[String], running: &[ForgeJob], by_repo: bool) -> Self {
-        let own = running.iter().filter_map(|job| {
-            let runner = job.runner_name.as_deref()?;
-            let correlation = job.correlation.as_ref();
-            (instance_of_runner(runner) == record.id).then(|| RunningJobStamp {
-                runner: runner.to_owned(),
-                job: job.name.clone(),
-                repo: job.repository.clone().filter(|_| by_repo),
-                enqueued_at: correlation.and_then(|job| job.enqueued_at).map(Into::into),
-                started_at: correlation.and_then(|job| job.started_at).map(Into::into),
-            })
+    /// The jobs `own` that `record`'s runners have, each with since when this engine has seen it. A busy instance without
+    /// one says so.
+    fn new(
+        record: &VmRecord,
+        runners: &[String],
+        own: impl Iterator<Item = (ForgeJob, Option<Timestamp>)>,
+        by_repo: bool,
+    ) -> Self {
+        let shown = record.running_jobs.iter().flatten();
+        let own = own.map(|(job, seen)| {
+            let runner = job.runner_name.unwrap_or_default();
+            let correlation = job.correlation.unwrap_or_default();
+            // An engine before this one may have seen it start.
+            let was_shown = |stamp: &&RunningJobStamp| stamp.runner == runner && stamp.job == job.name;
+            let shown = shown.clone().find(was_shown).and_then(|stamp| stamp.started_at);
+            RunningJobStamp {
+                started_at: correlation.started_at.or(seen).map(Into::into).or(shown),
+                enqueued_at: correlation.enqueued_at.map(Into::into),
+                repo: job.repository.filter(|_| by_repo),
+                job: job.name,
+                runner,
+            }
         });
         let mut jobs: Vec<_> = own.collect();
         // By number, so that `-r2` comes before `-r10`.
@@ -74,7 +84,7 @@ impl Fleet {
 
     /// Writes the running jobs into the records. A forge with little of its API budget left keeps that for the queue.
     /// When none answers, what the records say stays.
-    pub(super) async fn attribute(&self, forges: &Forges) {
+    pub(super) async fn attribute(self: &Arc<Self>, forges: &Forges) {
         let busy = self.busy();
         let mut asked = forges.clone();
         asked.retain(|_, forge| forge.rate_limit().is_none_or(|limit| !limit.is_low()));
@@ -82,9 +92,13 @@ impl Fleet {
             .ask(&asked, |forge| async move { forge.running_jobs().await })
             .await;
         let mut running = None;
+        let mut silent: BTreeSet<_> = forges.keys().cloned().collect();
         for (account, answer) in answers {
             match answer {
-                Ok(jobs) => running.get_or_insert_with(Vec::new).extend(jobs),
+                Ok(jobs) => {
+                    silent.remove(&account);
+                    running.get_or_insert_with(Vec::new).extend(jobs);
+                }
                 Err(problem) => {
                     self.warn(
                         "engine",
@@ -95,7 +109,7 @@ impl Fleet {
         }
         if let Some(running) = running {
             let by_repo = forges.values().any(|forge| forge.attributes_by_repo());
-            self.show_running(&without_repeats(running), by_repo, &busy);
+            self.show_running(&without_repeats(running), by_repo, &busy, &silent);
         }
     }
 
@@ -110,8 +124,15 @@ impl Fleet {
     }
 
     /// Shows `running`, which the forges were asked for while the instances in `busy` had a job. One of them that has
-    /// none by now is left out: the answer may be from before its job ended.
-    fn show_running(&self, running: &[ForgeJob], by_repo: bool, busy: &BTreeSet<String>) {
+    /// none by now is left out: the answer may be from before its job ended. So are those of the accounts in `silent`,
+    /// which did not answer.
+    fn show_running(
+        self: &Arc<Self>,
+        running: &[ForgeJob],
+        by_repo: bool,
+        busy: &BTreeSet<String>,
+        silent: &BTreeSet<String>,
+    ) {
         let records = self.records();
         let ids: BTreeSet<_> = records.iter().map(|(_, record)| record.id.as_str()).collect();
         let is_ours = |job: &&ForgeJob| {
@@ -123,19 +144,22 @@ impl Fleet {
         self.board.change(|status| status.running_by_repo = counts);
         self.follow_only(&ids);
         for (id, record) in &records {
-            let mut own = running.iter().filter(|job| {
+            // Its job ended after the forge was asked.
+            let is_late = busy.contains(&record.id) && record.phase != VmPhase::Busy;
+            if is_late || record.platform.as_ref().is_some_and(|account| silent.contains(account)) {
+                continue;
+            }
+            let own = running.iter().filter(|job| {
                 let runner = job.runner_name.as_deref();
                 runner.is_some_and(|runner| instance_of_runner(runner) == record.id)
             });
-            if let Some(job) = own.find_map(|job| job.correlation.as_ref()) {
-                self.job_named(id, job);
-            }
-            let stamp = Stamp::new(record, &self.runner_names(record), running, by_repo);
-            self.update(id, |record| {
-                if record.phase == VmPhase::Busy || !busy.contains(&record.id) {
-                    stamp.write(record);
-                }
-            });
+            let own: Vec<_> = own.collect();
+            let seen = self.jobs_run(id, &own);
+            let own = own.into_iter().cloned().zip(seen);
+            let stamp = Stamp::new(record, &self.runner_names(record), own, by_repo);
+            let is_current = |record: &VmRecord| record.phase == VmPhase::Busy || !busy.contains(&record.id);
+            let stamp = |record: &VmRecord| is_current(record).then_some(stamp);
+            self.update(id, |record| stamp(record).map_or((), |stamp| stamp.write(record)));
         }
     }
 

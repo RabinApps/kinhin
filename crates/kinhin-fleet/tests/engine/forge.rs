@@ -7,13 +7,15 @@ use std::sync::{Mutex, PoisonError};
 use async_trait::async_trait;
 use kinhin_domain::{
     AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
-    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobsForge, HeldJobsForge, InstanceId, JobAcquisitionForge,
-    JobCorrelation, JobOutcome, PipelineDetail, PipelineJob, PipelineLog, PipelineStep, QueueActionsForge, Secret,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobsForge, HeldJobsForge, InstanceId, JitForge,
+    JobAcquisitionForge, JobCorrelation, JobOutcome, ListenerForge, PipelineDetail, PipelineJob, PipelineLog,
+    PipelineStep, QueueActionsForge, Secret,
 };
 use kinhin_testkit::control::{Control, FakeError};
 use kinhin_testkit::forge::{FakeForge, ForgeOperation};
 
 use crate::capabilities::Capabilities;
+use crate::connection::ScaleSet;
 
 #[derive(Default)]
 struct State {
@@ -47,6 +49,9 @@ pub struct TestForge {
     pub covers_many: AtomicBool,
     /// What only some forges can do.
     pub can: Capabilities,
+    /// It hands out its jobs, as GitHub does with scale sets.
+    pub is_scale_set: AtomicBool,
+    pub scale_set: ScaleSet,
 }
 
 impl TestForge {
@@ -61,6 +66,8 @@ impl TestForge {
             makes_runners: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
             can: Capabilities::default(),
+            is_scale_set: AtomicBool::new(false),
+            scale_set: ScaleSet::new(account),
         }
     }
 
@@ -99,6 +106,26 @@ impl TestForge {
             ..ForgeJob::new(*name)
         };
         self.change(|state| state.queue = names.iter().enumerate().map(job).collect());
+    }
+
+    /// The forge gives the first jobs, this many, to the fleet. They are listed until they are done.
+    pub fn assign(&self, count: usize) {
+        self.queue(count);
+        self.change(|state| state.queue.iter_mut().for_each(|job| job.is_assigned = true));
+        self.scale_set.wake();
+    }
+
+    /// The first waiting job has this id.
+    pub fn rename_first(&self, id: &str) {
+        self.describe_first(JobCorrelation {
+            job_id: Some(id.to_owned()),
+            ..JobCorrelation::default()
+        });
+    }
+
+    /// The forge says this about the first waiting job.
+    pub fn describe_first(&self, job: JobCorrelation) {
+        self.change(|state| state.queue[0].correlation = Some(job));
     }
 
     pub fn set_runner(&self, name: &str, online: bool, busy: bool) {
@@ -201,7 +228,9 @@ impl Forge for TestForge {
     }
 
     fn registration(&self) -> ForgeRegistration {
-        if self.makes_runners.load(Ordering::SeqCst) {
+        if self.jit().is_some() {
+            ForgeRegistration::JitConfig
+        } else if self.makes_runners.load(Ordering::SeqCst) {
             ForgeRegistration::PerRunner
         } else {
             self.fake.registration()
@@ -348,6 +377,14 @@ impl Forge for TestForge {
     fn job_acquisition(&self) -> Option<&dyn JobAcquisitionForge> {
         let is_on = self.can.acquire_jobs.load(Ordering::SeqCst);
         is_on.then_some(&self.can)
+    }
+
+    fn jit(&self) -> Option<&dyn JitForge> {
+        self.is_scale_set.load(Ordering::SeqCst).then_some(&self.scale_set)
+    }
+
+    fn listener(&self) -> Option<&dyn ListenerForge> {
+        self.is_scale_set.load(Ordering::SeqCst).then_some(&self.scale_set)
     }
 
     fn guest_jobs(&self) -> Option<&dyn GuestJobsForge> {

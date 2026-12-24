@@ -53,10 +53,10 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 
 | Package | Work | Crates |
 |---|---|---|
-| F1 GitHub, classic runners written | Done in Docker, against a mock server. Still to do: a real GitHub, scale sets with JIT, and host mode | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
+| F1 GitHub, written | Done in Docker and in host mode, with classic runners and with [scale sets](04-forges.md#scale-sets-in-rust), against a mock server. Still to do: a real GitHub | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, and host mode ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Still to do: both on a real server, host mode, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| R1 Host mode, done for Gitea and Forgejo | Still to do: a real download of the agent, which the build machine could not reach, and a real job on macOS and Windows (Linux is done). Each other forge brings its own registration | `kinhin-runtimes`, `kinhin-bootstrap` |
+| R1 Host mode, done for Gitea, Forgejo and GitHub | Still to do: a real download of the agents by the command, a real job on macOS and Windows, one of GitHub on any system, and the other forges, GitLab first ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
 | R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
 | R3 Images, done for Docker | Still to do: toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Tart and Apple container ([what differs](05-runtimes-images.md#docker-images-in-rust)) | `kinhin-images`, after R2 |
 
@@ -67,9 +67,9 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | Package | Work | Crates |
 |---|---|---|
 | E1 Healing, written | Done: checks, repairs, approval over RPC, Ollama. What it cannot do yet is in [07](07-features.md#healing-in-rust). Still to do: a real Ollama, and a real download of the agent | `kinhin-fleet`, `kinhin-features` |
-| E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs. Still to do: `eta` in the document of `kinhin status` ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
-| E3 Tasks | Cron, executors, secrets, the templates of develop | `kinhin-features` |
-| E4 Telemetry and alerts | Same names as Swift. The webhooks are done; `kinhin alerts` (test, set-token) and telemetry are not | `kinhin-features`, `kinhin-cli` |
+| E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
+| E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Still to do: `task_save`, `task_preview`, `task_analyze` and `task_check`, the `task` commands with the templates, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
+| E4 Telemetry and alerts | Same names as Swift. Done: the webhooks, `kinhin alerts` and [telemetry](07-features.md#telemetry-in-rust). Still to do: a run against a real collector | `kinhin-features`, `kinhin-cli` |
 | E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked`, and its `--bundle` | `kinhin-features` |
 | E6 Config | The migrator, and the editors of tasks, videos and workflows. Editing `config.yaml` is done | `kinhin-config` |
 | E7 Commands | Every command of `kinhin`, with the same output. `doctor`, `heal` and `reset` are done ([what differs](08-cli.md#what-exists)) | `kinhin-cli`, after the feature of each |
@@ -86,8 +86,8 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |
 | X7 Workflow, Mobile, Video | [07](07-features.md) | `kinhin-features`, after E5 |
 
-`doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` and `cancel_tasks` must refuse until
-they do something.
+`doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` must refuse until
+it does something.
 
 E1 and E2 share `kinhin-fleet`, and E3 to E5 share `kinhin-features`, so each group is a line of its own. After this wave the
 engine can run next to Swift in shadow mode, which is what [G2](README.md#7-gates) asks for.

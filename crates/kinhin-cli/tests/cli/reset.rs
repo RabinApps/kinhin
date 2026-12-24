@@ -71,11 +71,11 @@ async fn it_asks_twice() {
 async fn a_script_can_leave_the_questions_out_but_not_the_scope() {
     let world = world("");
     let outcome = world.run(&["reset", "--yes"]).await;
-    let expected = "kinhin: kinhin reset needs --scope config|daemon|sandbox|all when stdin is not a terminal (add --yes \
+    let expected = "kinhin: kinhin reset needs --scope config|daemon|all when stdin is not a terminal (add --yes \
                     to run without prompts)\n";
     assert_eq!((outcome.code, outcome.stderr.as_str()), (2, expected));
     let outcome = world.run(&["reset", "--yes", "--scope", "vms"]).await;
-    let expected = "kinhin: --scope must be one of: config, daemon, sandbox, all\n";
+    let expected = "kinhin: --scope must be one of: config, daemon, all\n";
     assert_eq!((outcome.code, outcome.stderr.as_str()), (2, expected));
     let outcome = world.run(&["reset", "--yes", "--scope", "sandbox"]).await;
     assert_eq!((outcome.code, outcome.stdout.as_str()), (1, ""));
@@ -101,20 +101,20 @@ async fn a_person_gets_a_menu() {
     assert!(
         outcome
             .stdout
-            .starts_with("What should kinhin reset?\n  1. Config & credentials — Delete")
+            .starts_with("What should kinhin reset?\n  1. Config & credentials — Stop")
     );
     assert!(
         outcome
             .stdout
-            .contains("\nChoice [1-4]: kinhin reset — Config & credentials\n"),
+            .contains("\nChoice [1-3]: kinhin reset — Config & credentials\n"),
         "{outcome:?}"
     );
     assert!(!is_there(&world));
-    for answers in ["", "0\n", "5\n", "all\n"] {
+    for answers in ["", "0\n", "4\n", "all\n"] {
         world.answers = answers.to_owned();
         let outcome = world.run(&["reset"]).await;
         assert_eq!(outcome.code, 2);
-        assert_eq!(outcome.stderr, "kinhin: pick a number between 1 and 4\n");
+        assert_eq!(outcome.stderr, "kinhin: pick a number between 1 and 3\n");
     }
 }
 

@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use kinhin_config::{Config, Fleet as FleetSection};
+use kinhin_config::{Config, Fleet as FleetSection, Telemetry};
 use kinhin_fleet::Engine;
 use kinhin_schema::rpc::{ConfigEditReply, ConfigEditReplyOutcome};
 use tokio::task::spawn_blocking;
 
 use super::{FileNote, Fleet, Launch, Service};
-use crate::workshop::Built;
-use crate::{Answer, ConfigChange, DRAIN_LEASE, Refusal};
+use crate::workshop::{Built, Gap};
+use crate::{Answer, ConfigChange, DRAIN_LEASE, Refusal, SetupError};
 
 impl Service {
     /// Changes the config file, and reads it again as Swift's app does after an edit. A file that is saved but that the
@@ -35,7 +35,7 @@ impl Service {
     }
 
     /// Puts an engine for the config file as it is now in the place of the current one. When the file is wrong, or the new
-    /// engine reaches no forge, the current one goes on as it was.
+    /// engine reaches no forge, the current one goes on as it was. Only one that is stopped goes when there is no file at all.
     pub(super) async fn reload(&self) -> Result<(), Refusal> {
         let failed = |why: &dyn std::fmt::Display| Refusal::new(format!("reload failed: {why}"));
         let Fleet::Present(old) = self.fleet() else {
@@ -58,14 +58,27 @@ impl Service {
     }
 
     async fn replace(&self, old: &Built) -> Result<(), Refusal> {
-        let failed = |why: &dyn std::fmt::Display| Refusal::new(format!("reload failed: {why}"));
-        let new = self.workshop.engine().await.map_err(|error| failed(&error))?;
+        let new = match self.workshop.engine().await {
+            Ok(new) => new,
+            Err(error) => {
+                // Nothing is left to go on with, as after a reset. The engine would only keep the old tokens and files.
+                if matches!(error, SetupError::NoConfig(_)) && !old.engine.status().running {
+                    *self.lock() = Fleet::Missing(Gap::from(&error));
+                    let text = "the config is gone and the fleet is stopped; waiting for a new setup";
+                    self.log().info("daemon", text);
+                    self.telemetry.apply(&Telemetry::default()).await;
+                }
+                return Err(Refusal::new(format!("reload failed: {error}")));
+            }
+        };
+        let wanted = new.config.telemetry.clone();
         if needs_no_new_engine(&old.config, &new.config) {
             let current = Built {
                 config: new.config,
                 ..old.clone()
             };
             *self.lock() = Fleet::Present(Arc::new(current));
+            self.telemetry.apply(&wanted).await;
             return Ok(());
         }
         let status = old.engine.status();
@@ -77,6 +90,7 @@ impl Service {
             })?;
         }
         *self.lock() = Fleet::Present(Arc::new(new));
+        self.telemetry.apply(&wanted).await;
         let text = format!(
             "config change required a restart — engine rebuilt (running: {}, paused: {})",
             status.running,
@@ -124,8 +138,8 @@ async fn reaches_a_forge(built: &Built) -> Result<(), String> {
     Err(why)
 }
 
-/// Whether `new` asks the engine for what `old` did. `autostart:` only matters when a daemon starts, and `alerts:` is
-/// looked at outside the engine.
+/// Whether `new` asks the engine for what `old` did. `autostart:` only matters when a daemon starts, and `alerts:`,
+/// `tasks:` and `telemetry:` are looked at outside the engine.
 fn needs_no_new_engine(old: &Config, new: &Config) -> bool {
     let fleet = FleetSection {
         autostart: old.fleet.autostart,
@@ -134,6 +148,8 @@ fn needs_no_new_engine(old: &Config, new: &Config) -> bool {
     let new = Config {
         fleet,
         alerts: old.alerts.clone(),
+        tasks: old.tasks.clone(),
+        telemetry: old.telemetry.clone(),
         ..new.clone()
     };
     *old == new

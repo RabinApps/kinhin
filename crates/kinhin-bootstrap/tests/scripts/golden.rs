@@ -6,7 +6,7 @@ use kinhin_bootstrap::{
     buildkite_agent_install_script, gitea_runner_install_script, github_runner_install_script,
     gitlab_runner_install_script,
 };
-use kinhin_domain::{ForgeId, ForgeRegistration, IsolationMode, LinuxPlatform, RegistrationGuest};
+use kinhin_domain::{ForgeId, IsolationMode, LinuxPlatform, RegistrationGuest};
 
 use crate::request::{Case, strings};
 
@@ -54,6 +54,10 @@ golden![
     "gitea-shared-two-with-toolchains",
     "gitea-strict",
     "gitea-strict-hostile-values",
+    "github-jit-one",
+    "github-jit-one-hostile-values",
+    "github-jit-sandbox-one",
+    "github-jit-two-with-sudo",
     "github-lasting-one",
     "github-sandbox-one",
     "github-shared-one",
@@ -480,18 +484,35 @@ fn what_no_script_of_bitbucket_can_do_is_refused() {
     assert_eq!(unknown.build(guest).err(), Some(missing));
 }
 
+// Written from the Swift source of these scripts, not by running it.
 #[test]
-fn a_scale_set_is_refused() {
-    let case = Case {
-        registration: ForgeRegistration::JitConfig,
-        ..Case::github()
+fn a_runner_of_a_scale_set_starts_with_its_config() {
+    let sandbox = Case {
+        sandbox: true,
+        ..Case::scale_set()
     };
-    let guest = RegistrationGuest::LinuxContainer;
-    let forge = ForgeId::GitHub;
-    assert_eq!(
-        case.build(guest).err(),
-        Some(BootstrapError::NotPorted { forge, guest })
-    );
+    let two = Case {
+        sudo: true,
+        ..Case::two_of_a_scale_set()
+    };
+    for (name, case) in [
+        ("github-jit-one", Case::scale_set()),
+        ("github-jit-one-hostile-values", Case::scale_set().with_hostile_values()),
+        ("github-jit-sandbox-one", sandbox),
+        ("github-jit-two-with-sudo", two),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+#[test]
+fn a_runner_of_a_scale_set_without_a_config_is_refused() {
+    let case = Case {
+        runners: 2,
+        ..Case::scale_set()
+    };
+    let missing = BootstrapError::MissingJitConfig("kinhin-1-r1".to_owned());
+    assert_eq!(case.build(RegistrationGuest::LinuxContainer).err(), Some(missing));
 }
 
 // GiteaOneJobRegistrationTests.testOnlyStrictRegistersEphemeral: `none` registers as `shared` does.

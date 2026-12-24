@@ -47,8 +47,8 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
         records: status.records.into_iter().map(record).collect(),
         running: status.running,
         running_by_repo: status.running_by_repo.map(counts),
-        // `tasks:` is not ported, so none runs. The key itself says that a restart need not ask any further.
-        running_tasks: Some(0),
+        // They run beside the fleet, which knows nothing of them.
+        running_tasks: None,
         runtime: Some(runtime.to_owned()),
         updated_at: status.updated_at.into(),
     }
@@ -118,7 +118,7 @@ pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
         records: Vec::new(),
         running: false,
         running_by_repo: None,
-        running_tasks: Some(0),
+        running_tasks: None,
         runtime: None,
         updated_at: now.into(),
     }
@@ -307,7 +307,7 @@ mod tests {
                 {"source": "about the first", "message": "the first"},
                 {"source": "about the last", "message": "the last"},
             ],
-            "lastError": "the last", "diskPressureNotice": "the disk is full", "runningTasks": 0, "updatedAt": 6.0,
+            "lastError": "the last", "diskPressureNotice": "the disk is full", "updatedAt": 6.0,
             "healing": {"enabled": true, "automatic": true, "events": []},
         });
         assert_eq!(status, expected);

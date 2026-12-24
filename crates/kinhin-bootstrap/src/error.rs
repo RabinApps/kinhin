@@ -25,6 +25,9 @@ pub enum BootstrapError {
     /// GitLab: the forge made no token for the runner with this name.
     #[error("no GitLab runner token for {0}")]
     MissingRunnerToken(String),
+    /// GitHub: the scale set gave no config for the runner with this name.
+    #[error("forge returned incomplete JIT configs: none for {0}")]
+    MissingJitConfig(String),
     /// Buildkite: the token is good for the job with this id only, and there are several agents.
     #[error("a token for job {0} registers one runner, not several")]
     SharedBuildkiteJob(String),
@@ -91,6 +94,10 @@ mod tests {
             (
                 BootstrapError::MissingRunnerToken("kinhin-1-r2".to_owned()),
                 "no GitLab runner token for kinhin-1-r2",
+            ),
+            (
+                BootstrapError::MissingJitConfig("kinhin-1".to_owned()),
+                "forge returned incomplete JIT configs: none for kinhin-1",
             ),
             (
                 BootstrapError::SharedBuildkiteJob("j-1".to_owned()),

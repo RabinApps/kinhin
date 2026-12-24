@@ -7,7 +7,7 @@ use kinhin_domain::{
     CategorizedError, ErrorCategory, FinishedJob, ForgeId, JobCorrelation, JobOutcome, JobResult, PipelineDetail,
     PipelineJob, PipelineStep, PipelineStepState, RunningJobStamp, RuntimeId, Timestamp, VmPhase,
 };
-use kinhin_fleet::EtaStatus;
+use kinhin_fleet::{EtaStatus, FleetStatus};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
 use tokio::time::sleep;
@@ -17,7 +17,11 @@ use crate::world::{Mode, NOW, OLD, Setup, World};
 
 scenarios!(
     a_finished_job_is_recorded_with_the_times_of_the_forge,
+    each_job_of_an_instance_is_recorded_when_it_ends,
     a_job_the_forge_does_not_name_is_found_by_its_instance,
+    two_jobs_the_forge_does_not_name_are_told_apart,
+    a_job_that_ends_with_its_instance_is_not_recorded,
+    a_job_that_goes_on_is_not_over,
     a_forge_that_fails_leaves_what_was_seen,
     a_job_nobody_knows_the_duration_of_is_not_recorded,
     nothing_is_recorded_while_it_is_off,
@@ -29,6 +33,8 @@ scenarios!(
 );
 
 const ON: &str = "isolation: shared\nmax_runners: 1\neta: {enabled: true, min_samples: 1}";
+/// The same with an instance that waits for the next job.
+const KEPT: &str = "isolation: shared\nmin_runners: 1\nmax_runners: 1\neta: {enabled: true, min_samples: 1}";
 
 fn at(seconds: f64) -> Timestamp {
     Timestamp::from_unix_seconds(NOW + seconds).unwrap()
@@ -103,20 +109,119 @@ async fn a_finished_job_is_recorded_with_the_times_of_the_forge(mode: Mode) {
     assert_eq!((status.min_samples, status.lookback_days), (1, 30));
     assert_eq!(mean(&status), (0, None));
     world.forge().fake().set_outcome("0", outcome(60.0));
+    world.forge().fake().set_outcome("1", outcome(30.0));
     let name = world.until_busy().await;
-    // A second job of the same instance does not take the place of the first.
+    // Another job of the same instance is another one, as long as the forge names it.
     world.forge().queue(2);
     world.forge().take_job("another-runner");
     world.forge().finish_job(&name, false);
     world.forge().take_job(&name);
     world.passes(2).await;
     finish(&world, &name).await;
-    assert_eq!(world.forge().control().subjects(ForgeOperation::JobOutcome), ["0"]);
+    let mut asked = world.forge().control().subjects(ForgeOperation::JobOutcome);
+    asked.dedup();
+    assert_eq!(asked, ["0", "1"]);
 
     let world = world.restarted();
     let status = world.engine.eta_status().await;
     assert!(status.is_built);
-    assert_eq!(mean(&status), (1, Some(60.0)));
+    assert_eq!(mean(&status), (2, Some(45.0)));
+}
+
+/// A shared instance that is kept, and removed by the scale down in the end: Swift records nothing of it.
+async fn each_job_of_an_instance_is_recorded_when_it_ends(mode: Mode) {
+    let world = Setup::new(mode).config(KEPT).start().await;
+    let name = world.until_one(VmPhase::Ready).await;
+    for (seconds, count) in [(60.0, 1), (30.0, 2)] {
+        world.forge().fake().set_outcome("0", outcome(seconds));
+        world.forge().queue(1);
+        world.forge().rename_first(&format!("{count}"));
+        world.forge().fake().set_outcome(format!("{count}"), outcome(seconds));
+        world.forge().take_job(&name);
+        world.until_so("a busy instance", is_shown).await;
+        world.forge().finish_job(&name, false);
+        until_recorded(&world, count).await;
+    }
+    assert_eq!(mean(&world.engine.eta_status().await), (2, Some(45.0)));
+    // Its removal is no third job.
+    world.engine.stop().await;
+    assert_eq!(world.forge().control().subjects(ForgeOperation::JobOutcome), ["1", "2"]);
+    assert_eq!(asked(&world, ForgeOperation::JobOutcomeOfInstance), 0);
+    assert_eq!(mean(&world.engine.eta_status().await).0, 2);
+}
+
+fn is_shown(status: &FleetStatus) -> bool {
+    let mut records = status.records.iter();
+    records.any(|record| record.phase == VmPhase::Busy && record.job.is_some())
+}
+
+/// Waits until `count` jobs are recorded.
+async fn until_recorded(world: &World, count: usize) {
+    let wait = async {
+        while mean(&world.engine.eta_status().await).0 < count {
+            world.engine.poll_now();
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let limit = Duration::from_secs(if world.mode == Mode::Paused { 36_000 } else { 40 });
+    tokio::time::timeout(limit, wait).await.expect("the jobs are recorded");
+}
+
+/// The second question comes before the forge knows the end of the second job, and gets the answer to the first.
+async fn two_jobs_the_forge_does_not_name_are_told_apart(mode: Mode) {
+    let world = Setup::new(mode).config(KEPT).start().await;
+    let name = world.until_one(VmPhase::Ready).await;
+    world.forge().fake().set_outcome(name.as_str(), outcome(60.0));
+    for count in 1..=2 {
+        world.forge().start_job(&name);
+        world.until_so("a busy instance", is_shown).await;
+        // The clock of the scenario has to move for the job to take any time.
+        sleep(Duration::from_millis(5)).await;
+        world.forge().finish_job(&name, false);
+        until_recorded(&world, count).await;
+    }
+    // The first with the time of the forge, the second with the one that was seen.
+    let (count, seconds) = mean(&world.engine.eta_status().await);
+    assert_eq!(count, 2);
+    assert!((30.0..60.0).contains(&seconds.unwrap()), "{seconds:?}");
+    assert!(asked(&world, ForgeOperation::JobOutcomeOfInstance) > 2);
+    world.engine.stop().await;
+}
+
+/// Someone removes the instance: how long its job ran says nothing about how long it takes.
+async fn a_job_that_ends_with_its_instance_is_not_recorded(mode: Mode) {
+    let world = started(mode, ON).await;
+    let name = world.until_busy().await;
+    world.engine.pause();
+    world.engine.delete_vm(name.as_str()).await.unwrap();
+    world.engine.stop().await;
+    assert!(asked(&world, ForgeOperation::JobOutcome) > 0);
+    assert!(!world.engine.eta_status().await.is_built);
+}
+
+/// The list of runners says idle in the middle of a job, and the forge that the job goes on.
+async fn a_job_that_goes_on_is_not_over(mode: Mode) {
+    let world = Setup::new(mode).config(KEPT).start().await;
+    let name = world.until_one(VmPhase::Ready).await;
+    world.forge().queue(1);
+    world.forge().take_job(&name);
+    world.until_so("a busy instance", is_shown).await;
+    let running = JobOutcome {
+        started_at: Some(at(-60.0)),
+        ..JobOutcome::default()
+    };
+    world.forge().fake().set_outcome("0", running);
+    world.forge().set_runner(&name, true, false);
+    let all = || asked(&world, ForgeOperation::JobOutcome) >= 8;
+    world.until_so("all questions", |_| all()).await;
+    world.forge().set_runner(&name, true, true);
+    world.until_so("a busy instance", is_shown).await;
+    assert_eq!(mean(&world.engine.eta_status().await).0, 0);
+    world.forge().fake().set_outcome("0", outcome(60.0));
+    world.forge().finish_job(&name, false);
+    until_recorded(&world, 1).await;
+    assert_eq!(mean(&world.engine.eta_status().await), (1, Some(60.0)));
+    world.engine.stop().await;
 }
 
 async fn a_job_the_forge_does_not_name_is_found_by_its_instance(mode: Mode) {
@@ -324,8 +429,12 @@ async fn jobs_that_run_and_wait_are_estimated(mode: Mode) {
     assert_eq!((status.queue_depth, status.job_capacity), (2, 1));
     let estimate = status.estimate.unwrap();
     assert_eq!(estimate.queued.len(), 2);
-    // The forge gave no start, so the running job still has everything to do.
-    assert_eq!(estimate.clear_seconds, Some(180.0));
+    // The forge gave no start, so it counts from when the engine saw it.
+    let clear = estimate.clear_seconds.unwrap();
+    assert!((120.0..180.0).contains(&clear), "{clear}");
+    let status = world.engine.status();
+    let stamps = status.records[0].running_jobs.as_ref().unwrap();
+    assert!(stamps[0].started_at.is_some());
     let running: Vec<_> = estimate.running.iter().map(|job| (&job.vm, &job.runner)).collect();
     assert_eq!(running, [(&name, &name)]);
     world.engine.stop().await;

@@ -1,5 +1,6 @@
 //! Watching a registered instance until its work is done.
 
+use kinhin_core::telemetry::ErrorType;
 use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase};
 use tokio::time::Instant;
 
@@ -82,6 +83,7 @@ impl Worker {
                     Held::Released => watched.is_holding = false,
                     Held::Waiting => {}
                     Held::Lost(reason) => {
+                        self.fleet.count_error(ErrorType::InstanceLost);
                         self.fleet
                             .error(self.id.as_str(), &format!("{reason}; deleting the instance"));
                         return Ok(Some(reason.to_owned()));
@@ -108,12 +110,14 @@ impl Worker {
             Answer::Finished => Some(self.gone(verdict).await),
             Answer::NeverRegistered => {
                 self.warn("its runners never came online");
+                self.fleet.count_error(ErrorType::RunnerNotRegistered);
                 let runtime = runtime_of(&self.record);
                 self.fleet
                     .start_failed(runtime, "runner did not register within timeout");
                 Some("registration timeout".to_owned())
             }
             Answer::Partial { missing, left } => {
+                self.fleet.count_error(ErrorType::RunnerNotRegistered);
                 let text = format!("{missing} runner(s) never came online; keeping the instance for the other {left}");
                 self.warn(&text);
                 None
@@ -128,6 +132,11 @@ impl Worker {
             self.fleet.start_worked(runtime_of(&self.record));
         }
         if !self.has_served(verdict).await {
+            if self.forge().listener().is_some() {
+                // GitHub removes the runner itself when the job it was made for is cancelled first.
+                self.info("its runner was removed on GitHub before it took a job (cancelled?)");
+                return "cancelled remotely".to_owned();
+            }
             self.warn("its runners vanished before they took a job");
             return "runners vanished".to_owned();
         }
@@ -182,6 +191,7 @@ impl Worker {
         liveness.misses += 1;
         (liveness.misses >= timings.liveness_misses).then(|| {
             self.warn(&format!("{problem} while its runner was registered"));
+            self.fleet.count_error(ErrorType::InstanceLost);
             problem.to_owned()
         })
     }

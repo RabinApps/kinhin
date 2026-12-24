@@ -12,12 +12,12 @@ use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab};
 /// route whose runner stays outside the guest, which no script registers.
 ///
 /// # Errors
+/// [`BootstrapError::MissingJitConfig`] for a runner of a GitHub scale set that got none.
 /// What GitLab cannot do: [`BootstrapError::StrictGitLabShares`] and [`BootstrapError::MissingRunnerToken`]. What Azure
 /// DevOps and Bitbucket cannot: [`BootstrapError::StrictAzureShares`], [`BootstrapError::StrictBitbucket`] and
 /// [`BootstrapError::MissingBitbucketBundle`].
 /// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
-/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here, and for a scale set of GitHub. The host
-/// itself never has one, see [`host_registration`](crate::host_registration).
+/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here. The host itself never has one, see [`host_registration`](crate::host_registration).
 pub fn registration_script(
     request: &RegistrationRequest<'_>,
     guest: RegistrationGuest,
@@ -29,10 +29,11 @@ pub fn registration_script(
         }
         // A scale set registers its runners itself, and hands out what they start with.
         (ForgeId::GitHub, RegistrationGuest::LinuxContainer)
-            if request.forge.registration() != ForgeRegistration::JitConfig =>
+            if request.forge.registration() == ForgeRegistration::JitConfig =>
         {
-            github::container_registration_script(request)
+            github::jit::container_registration_script(request)?
         }
+        (ForgeId::GitHub, RegistrationGuest::LinuxContainer) => github::container_registration_script(request),
         (ForgeId::GitLab, RegistrationGuest::LinuxContainer) => gitlab::container_registration_script(request)?,
         (ForgeId::Buildkite, RegistrationGuest::LinuxContainer) => buildkite::container_registration_script(request)?,
         (ForgeId::AzureDevOps, RegistrationGuest::LinuxContainer) => azure::container_registration_script(request)?,

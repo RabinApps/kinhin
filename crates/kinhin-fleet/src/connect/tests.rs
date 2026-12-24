@@ -4,8 +4,9 @@ use std::io;
 
 use kinhin_core::clock::SystemClock;
 use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{CategorizedError, ErrorCategory};
+use kinhin_domain::{CategorizedError, ErrorCategory, ForgeRegistration};
 use kinhin_forges::SystemPacer;
 use wiremock::matchers::{header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -34,12 +35,15 @@ impl TokenSource for Tokens {
 }
 
 struct Fixture {
+    /// The folder for the state of scale sets.
+    _folder: tempfile::TempDir,
     connector: HttpConnector,
     log: Log,
 }
 
 impl Fixture {
     fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
         let redactor = Arc::new(LogRedactor::new().unwrap());
         let clock = Arc::new(SystemClock::new());
         let (log, _writer) = Log::new(
@@ -54,8 +58,12 @@ impl Fixture {
             pacer: Arc::new(SystemPacer),
             log: log.clone(),
         };
-        let connector = HttpConnector::new(services, Arc::new(Tokens)).unwrap();
-        Self { connector, log }
+        let connector = HttpConnector::new(services, Arc::new(Tokens), Arc::new(SystemOs), folder.path().to_owned());
+        Self {
+            _folder: folder,
+            connector: connector.unwrap(),
+            log,
+        }
     }
 
     async fn connect(&self, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
@@ -125,6 +133,15 @@ async fn a_github_account_is_connected_with_the_labels_of_the_fleet() {
     assert_eq!(connected.id(), ForgeId::GitHub);
     assert_eq!(connected.account().as_str(), "main");
     assert_eq!(connected.labels(), ["mine"]);
+    assert!(connected.listener().is_none());
+    for set in ["name: ci", "name: ci, runner_group: big"] {
+        let more = format!("{more}, scale_set: {{{set}}}");
+        let connected = fixture.connect("main", &more).await.unwrap();
+        assert_eq!(connected.listener().unwrap().listeners().len(), 1);
+        assert_eq!(connected.registration(), ForgeRegistration::JitConfig);
+    }
+    let said = "account 'main' listens on scale sets: ci — workflows target one with `runs-on: <name>`";
+    assert!(fixture.log.recent(10).iter().any(|entry| entry.message == said));
     assert_eq!(connected.registration_url(), format!("{}/acme/api", server.uri()));
 
     server.reset().await;

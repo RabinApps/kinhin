@@ -4,10 +4,10 @@ use std::time::SystemTime;
 
 use kinhin_daemon::{Error, SetupError};
 use kinhin_schema::Timestamp;
-use kinhin_schema::rpc::FleetStatus;
+use kinhin_schema::rpc::{EtaStatus, FleetStatus};
 use serde::Serialize;
 
-use super::VERSION;
+use super::{VERSION, eta};
 use crate::arguments::Format;
 use crate::failure::{Failure, NEEDS_ATTENTION};
 use crate::output::Output;
@@ -36,10 +36,13 @@ struct StatusDocument<'a> {
     poll_interval: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     queue_age_seconds: Option<i64>,
+    /// Only while the daemon estimates. Swift's document has a place for it and leaves it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    eta: Option<eta::StatusDocument<'static>>,
 }
 
 impl<'a> StatusDocument<'a> {
-    fn new(fleet: Option<&'a FleetStatus>, now: Timestamp) -> Self {
+    fn new(fleet: Option<&'a FleetStatus>, eta: Option<EtaStatus>, now: Timestamp) -> Self {
         Self {
             daemon_running: fleet.is_some(),
             fleet,
@@ -50,6 +53,7 @@ impl<'a> StatusDocument<'a> {
             running_tasks: fleet.and_then(|fleet| fleet.running_tasks),
             poll_interval: fleet.and_then(|fleet| fleet.poll_interval),
             queue_age_seconds: fleet.and_then(|fleet| queue_age(fleet, now)),
+            eta: eta.map(eta::document),
         }
     }
 }
@@ -65,7 +69,15 @@ pub(super) async fn run(machine: Machine, format: Format, output: &mut Output) -
     let now = timestamp(machine.clock.wall())?;
     match &fleet {
         _ if format.quiet => {}
-        fleet if format.json => output.print_json(&StatusDocument::new(fleet.as_ref(), now)),
+        fleet if format.json => {
+            // A daemon that has no answer to this one has no estimates.
+            let eta = match fleet {
+                Some(_) => machine.client().eta_status().await.ok(),
+                None => None,
+            };
+            let eta = eta.filter(|eta| eta.enabled);
+            output.print_json(&StatusDocument::new(fleet.as_ref(), eta, now));
+        }
         Some(fleet) => {
             output.print(&report(fleet, now));
             warn_about_another_version(&machine, output).await;

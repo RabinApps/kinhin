@@ -13,7 +13,8 @@ use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStatusRequest, BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite,
     ConfigValidateRequest, CredentialDeleteRequest, CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId,
     ForgeJobsRequest, ForgeProbeRequest, GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest,
-    QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TokenReplaceRequest, VmDeleteRequest,
+    QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TaskEnabledRequest, TaskNameRequest,
+    TaskRunIdRequest, TokenReplaceRequest, VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -51,6 +52,35 @@ pub enum Call {
     Undrain,
     /// Cancels the tasks that are running. It does not wait its turn behind the changes.
     CancelTasks,
+    /// Answers a `TaskListReply`.
+    TaskList,
+    /// Answers a `TaskDetailReply`.
+    TaskDetail {
+        /// The name of the task.
+        name: String,
+    },
+    /// Answers a `TaskLogReply`.
+    TaskLog {
+        /// The run, or the start of its id.
+        id: String,
+    },
+    /// Runs a task now, or lines it up. Returns once that is decided.
+    TaskRun {
+        /// The name of the task.
+        name: String,
+    },
+    /// Stops a run. Does not wait for its end.
+    TaskCancel {
+        /// The run.
+        id: String,
+    },
+    /// Lets the schedule start a task, or not.
+    TaskSetEnabled {
+        /// The name of the task.
+        name: String,
+        /// Whether it may.
+        is_enabled: bool,
+    },
     /// Deletes an instance.
     DeleteVm {
         /// The instance.
@@ -230,6 +260,8 @@ pub(crate) enum Undecodable {
 }
 
 const NEEDS_ID: Undecodable = Undecodable::Payload(r#"expected {"id": "..."}"#);
+const NEEDS_NAME: Undecodable = Undecodable::Payload(r#"expected {"name": "..."}"#);
+const NEEDS_SWITCH: Undecodable = Undecodable::Payload(r#"expected {"name": "...", "enabled": true}"#);
 const NEEDS_JOB: Undecodable = Undecodable::Payload(r#"expected {"id": "...", "jobID": "..."}"#);
 const NEEDS_FORGE: Undecodable = Undecodable::Payload(r#"expected {"forge": "github"}"#);
 const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#);
@@ -266,6 +298,12 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::Drain => Ok(Call::Drain { lease: DRAIN_LEASE }),
         RpcMethod::Undrain => Ok(Call::Undrain),
         RpcMethod::CancelTasks => Ok(Call::CancelTasks),
+        RpcMethod::TaskList => Ok(Call::TaskList),
+        RpcMethod::TaskDetail => payload.task().map(|name| Call::TaskDetail { name }),
+        RpcMethod::TaskRun => payload.task().map(|name| Call::TaskRun { name }),
+        RpcMethod::TaskLog => payload.run().map(|id| Call::TaskLog { id }),
+        RpcMethod::TaskCancel => payload.run().map(|id| Call::TaskCancel { id }),
+        RpcMethod::TaskSetEnabled => payload.read().map(set_enabled).ok_or(NEEDS_SWITCH),
         RpcMethod::DeleteVm => payload.instance().map(|id| Call::DeleteVm { id }),
         RpcMethod::PipelineDetail => payload.instance().map(|id| Call::PipelineDetail { id }),
         RpcMethod::PipelineLog => payload.read().map(Call::PipelineLog).ok_or(NEEDS_JOB),
@@ -369,6 +407,14 @@ impl Payload<'_> {
         self.read().map(|asked: VmDeleteRequest| asked.id).ok_or(NEEDS_ID)
     }
 
+    fn task(&self) -> Result<String, Undecodable> {
+        self.read().map(|asked: TaskNameRequest| asked.name).ok_or(NEEDS_NAME)
+    }
+
+    fn run(&self) -> Result<String, Undecodable> {
+        self.read().map(|asked: TaskRunIdRequest| asked.id).ok_or(NEEDS_ID)
+    }
+
     fn nothing(&self) -> Result<(), Undecodable> {
         self.read().map(|EtaStoreRequest {}| ()).ok_or(NEEDS_NOTHING)
     }
@@ -392,6 +438,13 @@ impl Payload<'_> {
                 token: swap.token,
             })
             .ok_or(NEEDS_TOKEN)
+    }
+}
+
+fn set_enabled(asked: TaskEnabledRequest) -> Call {
+    Call::TaskSetEnabled {
+        name: asked.name,
+        is_enabled: asked.enabled,
     }
 }
 

@@ -49,6 +49,7 @@ impl Server {
         let host = Url::parse(&config.host).ok().filter(may_get_logs).ok_or(Error::Host)?;
         let mut builder = Client::builder()
             .user_agent("Kinhin/1.0")
+            .http1_only()
             .referer(false)
             // One would take the logs to wherever the server points.
             .redirect(Policy::none());

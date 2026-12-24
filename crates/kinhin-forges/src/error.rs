@@ -6,6 +6,7 @@ use std::error::Error as StdError;
 
 use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor, Timestamp};
 
+use crate::github::ScaleSetError;
 use crate::json::JsonError;
 
 pub(crate) use advice::moment;
@@ -215,6 +216,9 @@ pub enum Error {
          `forge: forgejo` for the account, then store its token again: kinhin auth set --account {0}"
     )]
     ForgejoAsGitea(AccountName),
+    /// A GitHub scale set does not work.
+    #[error(transparent)]
+    ScaleSet(#[from] ScaleSetError),
     /// The HTTP client could not be set up, such as when the system's certificates cannot be read.
     #[error("the HTTP client could not be set up: {0}")]
     Setup(#[source] reqwest::Error),
@@ -279,6 +283,8 @@ impl CategorizedError for Error {
             | Self::InvalidRepository { .. }
             | Self::InvalidGitHubScope(_)
             | Self::StillCancelling(_)
+            // Whatever is behind it, the token was good when the account was attached.
+            | Self::ScaleSet(_)
             // Swift's GitHub client turns a failed connection into an error of its own.
             | Self::Network { forge: ForgeId::GitHub, .. } => ErrorCategory::Runtime,
             Self::ProjectFileTooLarge { .. } | Self::ForgejoAsGitea(_) | Self::InvalidGitHubInstance(_) => {

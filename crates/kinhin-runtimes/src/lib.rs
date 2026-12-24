@@ -21,8 +21,8 @@ pub use error::Error;
 pub use firewall::firewall_image;
 pub use host::{Host, HostInterface, system_interfaces};
 pub use host_mode::{
-    HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgentInstaller, HostAgentSource, HostRuntime,
-    HostSettings, InstallError, supervise_host_runner,
+    ArchiveError, HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgent, HostAgentInstaller,
+    HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, supervise_host_runner,
 };
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,

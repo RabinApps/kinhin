@@ -4,7 +4,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use kinhin_domain::HostUsage;
-use sysinfo::{MemoryRefreshKind, System};
+use sysinfo::{MemoryRefreshKind, Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 /// Measures the CPU and memory in use. The CPU counts from one sample to the next, so the first has none. Samples have to
 /// be 0.2 seconds apart, or the CPU of the later one is that of the earlier.
@@ -51,6 +51,45 @@ impl Default for UsageProbe {
     }
 }
 
+/// What this program itself uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ProcessUsage {
+    /// The share of one processor, so 2.5 for two and a half of them. `None` in the first sample.
+    pub cpu: Option<f64>,
+    /// The memory in bytes. `None` when the system does not say.
+    pub memory: Option<u64>,
+}
+
+/// Measures the CPU and memory that this program uses. `ProcessUsage.swift`. As in [`UsageProbe`], the CPU counts from one
+/// sample to the next.
+#[derive(Default)]
+pub struct ProcessProbe {
+    /// `None` before the first sample. Held while the system answers.
+    system: Mutex<Option<System>>,
+}
+
+impl ProcessProbe {
+    /// What is in use now. Reads files: call it off the async threads.
+    #[must_use]
+    pub fn sample(&self) -> ProcessUsage {
+        let mut system = self.system.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_first = system.is_none();
+        *system = system.take().or_else(|| System::new().ok());
+        let own = Pid::from_u32(std::process::id());
+        let found = system.as_mut().and_then(|system| {
+            let kind = ProcessRefreshKind::nothing().with_cpu().with_memory();
+            system.refresh_processes_specifics(ProcessesToUpdate::Some(&[own]), true, kind);
+            system.process(own)
+        });
+        ProcessUsage {
+            cpu: found
+                .filter(|_| !is_first)
+                .map(|own| f64::from(own.cpu_usage()) / 100.0),
+            memory: found.map(sysinfo::Process::memory),
+        }
+    }
+}
+
 /// The memory is in bytes.
 fn usage(used: u64, total: u64, cpu: Option<f32>) -> Option<HostUsage> {
     let is_known = total > 0;
@@ -93,6 +132,16 @@ mod tests {
             let found = usage(17 << 29, 16 << 30, Some(cpu)).unwrap();
             assert_eq!(found.cpu_percent, Some(percent));
         }
+    }
+
+    // ProcessUsageTests
+    #[test]
+    fn this_program_can_be_measured() {
+        let probe = ProcessProbe::default();
+        let first = probe.sample();
+        assert_eq!(first.cpu, None);
+        assert!(first.memory.unwrap() > 1 << 20);
+        assert!(probe.sample().cpu.unwrap() >= 0.0);
     }
 
     // HostUsageProbeTests.testSystemProbeReturnsSaneValues

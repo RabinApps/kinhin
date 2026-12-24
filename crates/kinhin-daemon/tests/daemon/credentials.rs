@@ -200,6 +200,25 @@ async fn a_token_stays_until_it_is_removed() {
     end_without_a_trace(&world, daemon).await;
 }
 
+/// With a store that every system has. What a debug build keeps for the session is gone with the daemon.
+#[tokio::test]
+async fn a_token_of_a_webhook_can_be_removed_on_every_system() {
+    let mut world = World::new();
+    world.environment.push(("KINHIN_TOKEN_STORE", "env".to_owned()));
+    let daemon = world.start().await;
+    let gone = CredentialDeleteRequest {
+        forge: None,
+        name: None,
+        webhook: Some("ops".to_owned()),
+    };
+    daemon
+        .client
+        .command_with(RpcMethod::CredentialDelete, &gone)
+        .await
+        .unwrap();
+    daemon.end().await.unwrap();
+}
+
 fn target(scope: &str, token: Option<&str>) -> ForgeProbeRequest {
     ForgeProbeRequest {
         allow_insecure_http: None,

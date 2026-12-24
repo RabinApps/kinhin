@@ -7,7 +7,7 @@ use std::time::Duration;
 use kinhin_domain::Runtime;
 use kinhin_testkit::os::Call;
 
-use crate::bench::{Bench, Line, all_ended, id};
+use crate::bench::{Bench, Line, all_ended, id, register_with};
 
 pub async fn a_process_that_does_not_do_its_work_is_an_error() {
     let disk = tempfile::tempdir().unwrap();
@@ -40,8 +40,7 @@ pub async fn a_runner_that_cannot_start_is_an_error() {
         ("daemon.pid", true),
     ] {
         let mut registration = bench.runners(&["alone"]);
-        let arguments = ["makes-folder", name].map(str::to_owned);
-        registration.runners[0].register.extend(arguments);
+        register_with(&mut registration, &["makes-folder", name]);
         let error = bench.register(registration).await.expect_err(name).to_string();
         assert!(error.starts_with("host: starting a runner failed"), "{name}: {error}");
         if starts {
@@ -51,7 +50,7 @@ pub async fn a_runner_that_cannot_start_is_an_error() {
         }
     }
     let mut registration = bench.runners(&["alone"]);
-    registration.runners[0].register.push("moves-away".to_owned());
+    register_with(&mut registration, &["moves-away"]);
     let error = bench.register(registration).await.unwrap_err().to_string();
     assert!(error.starts_with("host: starting a runner failed"), "{error}");
     bench.teardown().await;

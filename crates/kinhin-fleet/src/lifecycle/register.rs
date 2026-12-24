@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use kinhin_core::telemetry::Phase;
 use kinhin_domain::{
     Forge, ForgeError, ForgeRegistration, RegistrationRequest, RepoRoute, RuntimeId, Secret, ShellResult, VmPhase,
 };
@@ -27,6 +28,18 @@ impl Worker {
         let labels = self.fleet.parts.settings.labels_on(runtime_of(&self.record));
         let claim = self.claim(labels).await?;
         self.enter(VmPhase::Registering);
+        // Waiting for a job to claim is no part of it.
+        let work = self.register_for(claim, &names, labels, ip);
+        self.timed(Phase::Registration, work).await
+    }
+
+    async fn register_for(
+        &self,
+        claim: Option<Claim>,
+        names: &[String],
+        labels: &[String],
+        ip: Option<&str>,
+    ) -> Result<(), LifecycleError> {
         let forge = claim
             .as_ref()
             .map_or_else(|| self.forge(), |claim| Arc::clone(&claim.forge));
@@ -36,9 +49,16 @@ impl Worker {
             // The script reads there which job the token is for.
             let jobs = names.iter().map(|name| (name.clone(), Secret::new(job.job_id.clone())));
             (job.token, jobs.collect())
+        } else if let Some(jit) = forge.jit() {
+            // The forge makes each runner now, as below. All it starts with is in its config.
+            let configs = jit.jit_configs(names, labels).await?;
+            for config in configs.values() {
+                self.conceal(config);
+            }
+            (Secret::new(String::new()), configs)
         } else if forge.registration() == ForgeRegistration::PerRunner {
             // The forge makes each runner now. A registration that fails later has them deleted with the instance.
-            let tokens = forge.registration_tokens(&names, labels).await?;
+            let tokens = forge.registration_tokens(names, labels).await?;
             for token in tokens.values() {
                 self.conceal(token);
             }
