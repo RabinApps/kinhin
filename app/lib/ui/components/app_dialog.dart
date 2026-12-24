@@ -12,44 +12,47 @@ Future<bool> confirmDanger(
   required String message,
   required String confirm,
 }) async {
-  final answer = await _show<bool>(
+  final answer = await showAppDialog<bool>(
     context,
-    title: title,
-    message: message,
-    buttons: (context) => [
-      AppButton(context.t.common.cancel, onPressed: () => Navigator.pop(context, false)),
-      AppButton(confirm, kind: ButtonKind.danger, onPressed: () => Navigator.pop(context, true)),
-    ],
+    (context) => AppDialog(
+      title: title,
+      message: message,
+      buttons: [
+        AppButton(context.t.common.cancel, onPressed: () => Navigator.pop(context, false)),
+        AppButton(confirm, kind: ButtonKind.danger, onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
   );
   return answer ?? false;
 }
 
 /// Tells the user that something did not work, and why.
-Future<void> showFailure(BuildContext context, {required String title, required String message}) => _show<void>(
+Future<void> showFailure(BuildContext context, {required String title, required String message}) => showAppDialog<void>(
   context,
-  title: title,
-  message: message,
-  buttons: (context) => [
-    AppButton(context.t.common.ok, kind: ButtonKind.primary, onPressed: () => Navigator.pop(context)),
-  ],
+  (context) => AppDialog(
+    title: title,
+    message: message,
+    buttons: [AppButton(context.t.common.ok, kind: ButtonKind.primary, onPressed: () => Navigator.pop(context))],
+  ),
 );
 
-Future<T?> _show<T>(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required List<Widget> Function(BuildContext) buttons,
-}) => showDialog<T>(
-  context: context,
-  barrierColor: context.colors.scrim,
-  builder: (context) => _AppDialog(title: title, message: message, buttons: buttons(context)),
-);
+/// Opens a small dialog over the page. [builder] returns an [AppDialog]. Escape and a click outside close it.
+Future<T?> showAppDialog<T>(BuildContext context, WidgetBuilder builder) =>
+    showDialog<T>(context: context, barrierColor: context.colors.scrim, builder: builder);
 
-class _AppDialog extends StatelessWidget {
-  const _AppDialog({required this.title, required this.message, required this.buttons});
+/// The frame of a dialog: a question or a message, with its buttons.
+class AppDialog extends StatelessWidget {
+  /// Creates the frame.
+  const AppDialog({super.key, required this.title, this.message, this.children = const [], required this.buttons});
 
+  /// The title.
   final String title;
-  final String message;
+
+  /// The text under the title.
+  final String? message;
+
+  /// Between the text and the buttons: a field, or a list of choices.
+  final List<Widget> children;
 
   /// In reading order for a wide window: Cancel first.
   final List<Widget> buttons;
@@ -75,7 +78,9 @@ class _AppDialog extends StatelessWidget {
             spacing: 8,
             children: [
               Semantics(namesRoute: true, child: Text(title, style: text.titleLarge)),
-              Text(message, style: text.bodyMedium!.copyWith(color: context.colors.textMuted)),
+              if (message case final message?)
+                Text(message, style: text.bodyMedium!.copyWith(color: context.colors.textMuted)),
+              ...children,
               const SizedBox(height: 4),
               if (narrow)
                 ...buttons.reversed

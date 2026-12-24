@@ -7,6 +7,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -340,5 +341,30 @@ void main() {
     expect(find.text('What the daemon wrote'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Apply')).dy, lessThanOrEqualTo(576));
     expect(tester.getSize(find.byType(Placeholder)).height, greaterThan(400));
+  });
+
+  testWidgets('a dialog can hold controls and needs no message', (tester) async {
+    await showWidget(
+      tester,
+      Builder(
+        builder: (context) => AppButton(
+          'Open',
+          onPressed: () => showAppDialog<void>(
+            context,
+            (context) => AppDialog(
+              title: 'Pick one',
+              buttons: [AppButton('Done', onPressed: () => Navigator.pop(context))],
+              children: const [Text('A choice')],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('A choice'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('A choice'), findsNothing);
   });
 }
