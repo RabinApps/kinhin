@@ -1,6 +1,9 @@
 {
   "workflow": {
+    "title": "Probar un workflow",
+    "subtitle": "Ejecuta un archivo de workflow en local antes de hacer push",
     "choose": "Elegir archivo de workflow…",
+    "name": "Workflow",
     "job": "Trabajo",
     "jobLabel": "Job de workflow",
     "allJobs": "Todos los trabajos",
@@ -8,11 +11,14 @@
     "run": "Ejecutar workflow",
     "runAgain": "Ejecutar de nuevo",
     "done": "Listo",
+    "pending": "pendiente",
     "running": "en ejecución",
     "partial": "parcial: {n} omitidos por no ser compatibles",
     "failedJobs": "{n} fallidos"
   },
   "video": {
+    "title": "Crear un video",
+    "subtitle": "Videos de lanzamiento creados en un contenedor",
     "chooseRepository": "Elegir repositorio…",
     "changeRepository": "Cambiar repositorio…",
     "repositoryHint": "Elige el repositorio cuya carpeta .kinhin/videos/ contiene tus videos.",
@@ -20,15 +26,27 @@
     "none": "Aún no hay videos aquí. Crea uno abajo.",
     "newName": "Nombre del video nuevo (predeterminado: launch)",
     "create": "Video nuevo",
+    "createFailed": "No se pudo crear el video",
+    "openFailed": "No se pudieron leer los videos",
+    "buildFailed": "No se pudo iniciar la compilación",
     "fast": "Vista previa rápida",
     "build": "Compilar",
-    "show": {
-      "mac": "Mostrar en el Finder"
+    "showWhenDone": {
+      "mac": "Mostrar en el Finder al terminar",
+      "other": "Abrir la carpeta al terminar"
     },
+    "show": {
+      "mac": "Mostrar en el Finder",
+      "other": "Abrir carpeta"
+    },
+    "showFailed": "No se pudo abrir la carpeta",
     "imageNote": "Las compilaciones se ejecutan en un contenedor (contenedor de Apple o Docker); la primera descarga la imagen de video.",
+    "make": "Crear video",
+    "music": "Música",
     "searchHint": "Buscar música libre (CC0 y dominio público)",
     "search": "Buscar",
     "addToVideo": "Agregar al video",
+    "builtIn": "incluida",
     "added": "Se agregó “{title}” a {video}.",
     "saved": "Se guardó “{title}”. Agrega esto a la configuración del video:\n{lines}",
     "license": "Las licencias son las declaradas por la fuente. Eres responsable del uso que hagas de una pista."

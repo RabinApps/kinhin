@@ -1,7 +1,10 @@
 {
   "state": {
     "checking": "Comprobando…",
+    "unreachable": "No responde",
+    "stopped": "Detenida",
     "running": "En ejecución",
+    "paused": "En pausa",
     "starting": "Iniciando…",
     "stopping": "Deteniendo…"
   },
@@ -24,6 +27,8 @@
     "starting": "Iniciando la flota",
     "stop": "Detener la flota",
     "stopping": "Deteniendo la flota",
+    "pause": "Pausar la flota",
+    "resume": "Reanudar la flota",
     "runNext": "Ejecutar {name} a continuación",
     "clearNext": "Quitar «Ejecutar siguiente» de {name}",
     "pipeline": "Mostrar el pipeline de {id}",
@@ -38,21 +43,37 @@
     "pause": "No se pudo pausar la flota",
     "resume": "No se pudo reanudar la flota",
     "deleteInstance": "No se pudo eliminar {id}",
+    "pinJob": "No se pudo fijar {name}",
+    "unpinJob": "No se pudo quitar «Ejecutar siguiente» de {name}",
     "requeue": "No se pudieron reponer en cola los trabajos en cola",
     "skip": "No se pudieron omitir los trabajos en cola"
   },
   "notes": {
     "checking": "Comprobando la flota…",
+    "stopped": "La flota está detenida. Iníciala para que tome los trabajos en cola.",
     "autoResume": "La reanudación automática está activada: la flota se libera sola cuando la cola está vacía.",
+    "autoResumeEvery": "La reanudación automática está activada: el motor vuelve a comprobar la cola cada {seconds} s y reanuda cuando está vacía.",
+    "starting": "Iniciando la flota… (controles desactivados)",
+    "stopping": "Deteniendo la flota… (controles desactivados)",
     "startDaemon": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en Terminal para iniciarlo.",
-    "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior."
+    "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior.",
+    "updateDaemon": "Ejecuta `kinhin daemon install` en Terminal para usar la versión de esta app."
   },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",
     "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella."
   },
   "summary": {
-    "host": "Host"
+    "counters": "Cola {queue} · Deseados {desired} · Límite {cap}",
+    "jobSlots": "{n} slots de trabajo",
+    "queueAge": "Antigüedad de la cola {age}",
+    "checkingEvery": "comprobación cada {seconds} s",
+    "slowed": "comprobación cada {seconds} s ({reason})",
+    "budgetLow": "Presupuesto de API bajo",
+    "rateLimit": "El presupuesto de API de la forja se está agotando; se consulta con menos frecuencia hasta que se restablezca a las {time}.",
+    "host": "Host",
+    "queued": "en cola: {repos}",
+    "running": "en ejecución: {repos}"
   },
   "lane": {
     "idle": "inactivo",
@@ -67,15 +88,25 @@
       "other": "{n} instancias · límite {cap}"
     },
     "pool": "pool {name}",
+    "jobs": "{n} trabajos: {names}",
+    "cpu": "CPU {percent} %",
+    "memory": "RAM {used} GB",
+    "memoryOf": "RAM {used}/{limit} GB",
+    "unisolated": "{summary} · sin aislamiento",
     "isolation": {
       "vm": "VM",
       "container": "Contenedor",
       "none": "Sin aislamiento"
+    },
+    "hostWarning": {
+      "mac": "Se ejecutan sin aislamiento en este Mac. Abre Aislamiento para ver los detalles.",
+      "other": "Se ejecutan sin aislamiento en este equipo. Abre Aislamiento para ver los detalles."
     }
   },
   "jobs": {
     "title": "Trabajos actuales",
-    "none": "No hay trabajos en ejecución."
+    "none": "No hay trabajos en ejecución.",
+    "unnamed": "Ejecutando un trabajo"
   },
   "queue": {
     "title": "Trabajo en cola",
@@ -83,12 +114,54 @@
     "total": "Las más antiguas primero · {total} en cola",
     "totalPinned": "Las más antiguas primero · {pinned} fijados · {total} en cola",
     "next": "Siguiente",
+    "waiting": "en espera {time}",
+    "more": "{n} más",
     "noForges": "No hay forjas conectadas: la cola siempre estará vacía.",
     "pinnedNote": "Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.",
-    "dragNote": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner."
+    "dragNote": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner.",
+    "move": "Mover {name}"
   },
   "daemonBadge": "daemon en segundo plano",
   "eta": {
-    "off": "Desactivado"
+    "title": "Tiempo estimado de la cola",
+    "samples": {
+      "one": "A partir de {n} trabajo terminado",
+      "many": "A partir de {n} trabajos terminados",
+      "other": "A partir de {n} trabajos terminados"
+    },
+    "lookback": {
+      "one": "último {n} día",
+      "many": "últimos {n} días",
+      "other": "últimos {n} días"
+    },
+    "building": "Reuniendo muestras",
+    "empty": "Aún sin datos",
+    "off": "Desactivado",
+    "clear": {
+      "one": "≈ {time} para completar {n} trabajo en cola",
+      "many": "≈ {time} para completar {n} trabajos en cola",
+      "other": "≈ {time} para completar {n} trabajos en cola"
+    },
+    "nothingToClear": "La cola está vacía: no hay nada que completar",
+    "blocked": "Sin estimación: un trabajo en cola no tiene dónde ejecutarse",
+    "typical": "Media {mean} · mediana {median}",
+    "recorded": "{n} de {needed} trabajos terminados registrados",
+    "buildingHint": "La estimación aparece cuando hay {needed} trabajos terminados registrados.",
+    "emptyHint": "Aún no hay trabajos terminados registrados. Los tiempos aparecen a medida que terminan.",
+    "offHint": "Pon eta.enabled: true en config.yaml para registrar los tiempos de los trabajos terminados.",
+    "confidence": {
+      "low": "Confianza baja",
+      "medium": "Confianza media",
+      "high": "Confianza alta"
+    },
+    "help": {
+      "title": "Cómo se calcula el tiempo estimado",
+      "recording": "kinhin registra cuánto tardan los trabajos terminados y sus pasos.",
+      "mean": "El tiempo estimado usa la media de las muestras correctas del periodo considerado, agrupadas por entorno de ejecución cuando hay suficientes, y resta el tiempo que ya llevan los trabajos en ejecución.",
+      "slots": "Cada trabajo en cola se asigna al siguiente slot de trabajo libre de su entorno de ejecución. Cada trabajo y paso en ejecución muestra el tiempo restante según su duración habitual.",
+      "steps": "Las estimaciones de los pasos se basan en pasos terminados con el mismo nombre, con preferencia por el entorno de ejecución del trabajo.",
+      "excluded": "Los trabajos fallidos, cancelados, omitidos o que agotaron el tiempo no cuentan como muestras.",
+      "confidence": "La confianza refleja la dispersión y la antigüedad de las muestras y los entornos de ejecución que cubren."
+    }
   }
 }

@@ -15,8 +15,18 @@
     },
     "updatingQueue": "kinhin, actualizando la cola"
   },
+  "needsSetup": "Falta configurar: abre la pestaña Configuración",
+  "status": {
+    "counters": "{state} — cola {queue} · deseados {desired} · límite {cap}",
+    "autoResume": "reanudación automática: libera la flota cuando la cola está vacía",
+    "queueAge": "antigüedad de la cola: {n} s",
+    "queueAgeStale": "antigüedad de la cola: {n} s (desactualizada: falló una consulta a la forja o el motor está detenido)",
+    "slowed": "comprobación cada {seconds} s ({reason})",
+    "apiBudget": "el presupuesto de API de la forja se está agotando; se consulta con menos frecuencia hasta que se restablezca a las {time}"
+  },
   "instances": "VMs",
   "noInstances": "  (sin VMs)",
+  "deleteHint": "(haz clic en una VM para eliminarla: primero pide confirmación)",
   "taskRunning": "  En ejecución: {name} · {place}",
   "taskNext": "  Siguiente: {name} · {when}",
   "taskFailed": "  Último fallo: {name} · {time}",

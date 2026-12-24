@@ -6,12 +6,16 @@
     "accounts": "Cuentas",
     "toolchains": "Toolchains",
     "isolation": "Aislamiento",
+    "diagnostics": "Diagnóstico",
     "settings": "Ajustes"
   },
   "shell": {
+    "openNavigation": "Abrir navegación",
     "showSidebar": "Mostrar barra lateral",
     "hideSidebar": "Ocultar barra lateral",
     "sidebarNeedsRoom": "Ensancha la ventana para mostrar la barra lateral",
+    "updateDaemon": "Esta página necesita un daemon más reciente. Actualiza el daemon para usarla.",
+    "connecting": "Conectando…",
     "notResponding": "La flota no responde: {reason}"
   },
   "common": {
@@ -26,7 +30,9 @@
     "copied": "Copiado",
     "copyNamed": "Copiar {name}",
     "deleteNamed": "Eliminar {name}",
+    "about": "{action}: {name}",
     "working": "En curso",
+    "openFailed": "No se pudo abrir",
     "add": "Agregar",
     "remove": "Quitar",
     "edit": "Edición",
@@ -34,25 +40,59 @@
     "refresh": "Actualizar",
     "apply": "Aplicar",
     "revert": "Revertir",
+    "less": "{name}: menos",
+    "more": "{name}: más",
     "showValue": "Mostrar valor",
     "hideValue": "Ocultar valor"
   },
+  "time": {
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{h} h {m} min",
+    "days": "{d} d {h} h"
+  },
   "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (contenedor de Apple)",
     "docker": "Docker",
     "host": "Host"
   },
   "phases": {
+    "cloning": "clonando",
+    "booting": "arrancando",
+    "registering": "registrándose",
+    "warm": "precalentada",
+    "ready": "lista",
+    "busy": "ocupada",
+    "deleting": "eliminándose",
     "failed": "error"
   },
+  "failures": {
+    "notRunning": "el daemon no está en ejecución",
+    "pathTooLong": "la ruta de su socket es demasiado larga: {path}",
+    "timedOut": "sin respuesta en {seconds} s",
+    "refused": "{message}",
+    "unreadable": "no se pudo leer su respuesta ({detail})",
+    "tooOld": "el daemon es más antiguo que esta app: actualízalo",
+    "configChanged": "config.yaml cambió mientras tanto. Se volvió a leer; compruébalo e inténtalo de nuevo",
+    "cliMissing": "esta compilación de kinhin no incluye la herramienta de línea de comandos",
+    "cliTooOld": "la herramienta de línea de comandos de esta app aún no puede hacer eso",
+    "stopped": "se canceló"
+  },
   "daemonStart": {
+    "start": "Iniciar daemon",
     "stillStarting": "El daemon en segundo plano aún se está iniciando. Vuelve a abrir kinhin en un minuto.",
     "failed": "kinhin no pudo iniciar su daemon en segundo plano: {reason}",
     "noAnswer": "no responde",
     "needsMove": "kinhin no pudo iniciar su daemon en segundo plano: mueve kinhin a la carpeta Aplicaciones y vuelve a abrirlo."
   },
   "jobs": {
+    "running": "En curso…",
     "succeeded": "Listo.",
+    "failed": "Falló: {reason}",
     "byHand": "\nTambién puedes ejecutar esto en Terminal: {command}",
-    "cancelled": "Cancelado."
+    "cancelled": "Cancelado.",
+    "lost": "Sin noticias por el momento: {reason}",
+    "cancelFailed": "No se pudo detener"
   }
 }
