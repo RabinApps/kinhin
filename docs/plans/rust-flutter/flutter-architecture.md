@@ -128,11 +128,15 @@ still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the 
 
 ## 9. Not there yet
 
-- **Pages:** only Fleet. The other seven sections say that the page is not built yet.
-- **Fleet:** the Queue ETA card (its RPC method is not in the schema yet), the pipeline sheet with its "Pipeline" and "View job" buttons, and the banners for a failed settings change and an
-  outdated daemon.
+All eight sections, the setup wizard and their sheets exist. Everything beyond today's RPC runs against the fake only.
+
+- **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
+  what works without them.
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
-- **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)).
-- **Window:** its size is not remembered, and the title bar is the system's. The design's own title bar needs the window plugin.
-- **Section, sidebar and language choice** are not saved.
-- **App icon:** still the template's.
+- **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
+- **Tray menu, app icon and title bar:** no tray menu yet, the icon is still the template's, and the title bar is the system's. The window's size is not remembered.
+- **Task gallery:** the Swift app's ready-made tasks are not offered.
+- **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
+  ("s 6.2").
+- **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.
+- **Version banner:** a release build must pass `--dart-define=KINHIN_VERSION=…`, or the app cannot tell that the daemon is outdated.

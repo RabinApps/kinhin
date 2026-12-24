@@ -39,7 +39,7 @@ class AppBanner extends StatelessWidget {
           spacing: 10,
           crossAxisAlignment: widthClass.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           children: [
-            LineIconView(color == context.colors.accent ? LineIcon.info : LineIcon.alert, color: color),
+            LineIconView(color == context.colors.accentText ? LineIcon.info : LineIcon.alert, color: color),
             Expanded(
               child: widthClass.isNarrow
                   ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [words, ?action])
