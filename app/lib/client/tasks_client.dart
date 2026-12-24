@@ -1,2 +1,41 @@
+import '../schema/tasks.dart';
+
 /// Lists, runs and changes tasks.
-abstract interface class TasksClient {}
+///
+/// The value of a secret goes in and never comes back: `secretValues` has it by the name of its Keychain item. The
+/// daemon stores the values only when it accepts the task, and all of them or none.
+abstract interface class TasksClient {
+  /// All tasks, and how the last 24 hours went.
+  Future<TaskList> list();
+
+  /// The task [name] with its runs.
+  Future<TaskDetail> detail(String name);
+
+  /// The newest output of the run [id].
+  Future<TaskLog> log(String id);
+
+  /// Runs the task [name] now, and returns when the run is asked for.
+  Future<void> run(String name);
+
+  /// Stops the run [id].
+  Future<void> cancel(String id);
+
+  /// Lets the schedule start the task [name], or not.
+  Future<void> setEnabled(String name, {required bool enabled});
+
+  /// Adds [task] to `config.yaml`, or puts it in the place of the task called [replaces].
+  Future<void> save(TaskDefinition task, {String? replaces, Map<String, String> secretValues});
+
+  /// What the daemon thinks of [task] before it is saved in the place of [replaces]. It changes nothing.
+  Future<TaskPreview> preview(TaskDefinition task, {String? replaces});
+
+  /// Proposes a task made from the file or folder at [path].
+  Future<TaskAnalysis> analyze(String path);
+
+  /// Starts to run [task] once, with a look at the tools it uses, and returns the id of the check. The task does not
+  /// have to be saved.
+  Future<String> check(TaskDefinition task, {Map<String, String> secretValues});
+
+  /// What the check [id] found; null while it is going.
+  Future<TaskCheckReport?> checkReport(String id);
+}
