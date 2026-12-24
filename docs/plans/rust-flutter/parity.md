@@ -9,7 +9,7 @@
 | Feature | Built | Works with today's Swift daemon | Waits for |
 |---|---|---|---|
 | Updates of the macOS app (Sparkle, same feed and key) | Yes, not tried on a Mac | Yes, no daemon needed | The release build ([11](11-packaging-release.md#updates)) |
-| Restart of the old daemon after an update | No | No | The CLI in the app's bundle |
+| Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | The release build, which puts the CLI in the bundle ([11](11-packaging-release.md#the-cli-in-the-bundle)) |
 | Updates on Linux and Windows. New: the Swift app has none there | No | No | `kinhin update` in the Rust CLI (X4) and packages ([11](11-packaging-release.md#linux-and-windows)) |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
 | Shortcuts and Siri: turn auto-resume on and off | Yes, on the fake | No | `config_get` and `config_edit` (X2) |
@@ -17,19 +17,17 @@
 
 ## 2. The app without a daemon
 
-The Swift app installs, starts and repairs the daemon through the CLI in its bundle, and it checks the machine's health itself. The Flutter app only talks to a daemon that already runs, so on a
-clean machine it can do nothing. This is the largest gap.
+The Swift app installs, starts and repairs the daemon through the CLI in its bundle, and it checks the machine's health itself. The Flutter app does the first part in the
+same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits for a release build that puts the CLI in the bundle ([11](11-packaging-release.md#the-cli-in-the-bundle)).
 
-**The way to close it:** the bundle contains the CLI, as the Swift app's does, and the app runs it for what a daemon cannot do. The app gets one interface for this, with a fake.
-
-| The app needs | From the CLI |
-|---|---|
-| Attach at launch, wait a minute for a daemon that starts, else install it; say why it failed | `daemon install` |
-| Restart a daemon of another version, also by itself after an update; `ping` tells its version | `daemon restart` |
-| Remove the daemon; reset of the daemon or of everything | `daemon uninstall`, `reset` |
-| Setup on a machine without a config: today the wizard asks a daemon that is not installed yet | A daemon that starts in setup mode, which the Rust one does and the Swift one does not |
-| Health check while the daemon is down | `doctor --json` |
-| The `kinhin` command in the user's path | `BundledCLI.swift` and `CommandLineTool.swift`, ported to the app |
+| The app needs | From the CLI | In the app |
+|---|---|---|
+| Attach at launch, wait a minute for a daemon that starts, else install it; say why it failed | `daemon install` | Done |
+| Restart a daemon of another version, also by itself after an update; `ping` tells its version | `daemon restart` | Done |
+| Remove the daemon; reset of the daemon or of everything | `daemon uninstall`, `reset` | Done. The Rust CLI has no `reset` yet, so there a reset of everything is refused |
+| Setup on a machine without a config | A daemon that starts in setup mode, which the Rust one does and the Swift one does not | Done: the app installs the daemon first |
+| Health check while the daemon is down | `doctor --json`, which the Rust CLI does not have | Open |
+| The `kinhin` command in the user's path | Nothing | Done on macOS and Linux. On Windows the installer does it |
 
 ## 3. Work that no package had
 
