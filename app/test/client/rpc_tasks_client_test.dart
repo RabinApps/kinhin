@@ -92,7 +92,7 @@ void main() {
   });
 
   test('knows from the names of the methods what else a daemon can do', () async {
-    expect(await client.abilities(), isEmpty);
+    expect(await client.abilities(), {TaskWork.save}, reason: 'the Rust daemon');
     void can(Object? methods) => daemon.answers['ping'] = {
       'payload': {'pong': true, 'capabilities': ?methods},
     };
