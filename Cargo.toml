@@ -32,11 +32,15 @@ getrandom = { version = "0.4", features = ["std"] }
 httpdate = "1"
 if-addrs = "0.16"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSProcessInfo", "NSString", "NSURL", "NSValue"] }
 percent-encoding = "2"
 proptest = "1"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "system-proxy"] }
 rustix = "1"
+rustls-pki-types = { version = "1", default-features = false }
+rustls-webpki = { version = "0.103", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde-saphyr = "3.1"
@@ -46,6 +50,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-util = "0.7"
 unicode-segmentation = "1"
+windows-version = "0.101"
+winsafe = { version = "0.0.29", features = ["kernel"] }
 wiremock = "0.6"
 
 [workspace.lints.rust]

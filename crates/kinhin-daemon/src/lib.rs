@@ -1,2 +1,79 @@
-//! RPC server, client and service lifecycle.
+//! RPC server, client and service lifecycle. The protocol is `docs/rpc-protocol.md`.
+//!
+//! The RPC and the daemon lock are ported; the start of the daemon, its restart and its service files are not yet.
+//!
+//! A daemon takes its [`DaemonLock`], [`bind`]s the socket and runs a [`Server`] until its token is cancelled:
+//!
+//! ```
+//! use std::sync::Arc;
+//!
+//! use async_trait::async_trait;
+//! use kinhin_core::log::Log;
+//! use kinhin_core::os::SystemOs;
+//! use kinhin_core::paths::Paths;
+//! use kinhin_daemon::{Answer, Call, DaemonLock, Error, Handler, Refusal, Server, Stopped, bind, lock_path, socket_path};
+//! use tokio_util::sync::CancellationToken;
+//!
+//! struct Engine;
+//!
+//! #[async_trait]
+//! impl Handler for Engine {
+//!     async fn handle(&self, call: Call) -> Result<Answer, Refusal> {
+//!         match call {
+//!             Call::Pause | Call::Resume => Ok(Answer::empty()),
+//!             _ => Err(Refusal::new("not yet")),
+//!         }
+//!     }
+//! }
+//!
+//! async fn run(paths: &Paths, log: Log, stop: CancellationToken) -> Result<Stopped, Error> {
+//!     let _lock = DaemonLock::acquire(&SystemOs, &lock_path(paths))?;
+//!     let listener = bind(Arc::new(SystemOs), &socket_path(paths)).await?;
+//!     Ok(Server::new(Arc::new(Engine), log, "1.0.0").serve(listener, stop).await)
+//! }
+//! ```
+//!
+//! | Module | What it does |
+//! |---|---|
+//! | `transport` | The Unix socket behind the traits [`Listen`] and [`Connect`]. Windows has no transport yet |
+//! | `wire` | One JSON line each way, with its size limits |
+//! | `call` | Turns a request into a [`Call`] with its parameters checked |
+//! | `dispatch` | Runs calls: reads at once, changes in order, each with a time limit |
+//! | `server` | Accepts connections and shuts down |
+//! | `client` | Calls a daemon |
+//! | `lock` | Lets one daemon run per support directory |
 #![forbid(unsafe_code)]
+
+mod call;
+mod client;
+mod dispatch;
+mod error;
+mod handler;
+mod lock;
+mod server;
+mod transport;
+mod wire;
+
+use std::path::PathBuf;
+
+use kinhin_core::paths::Paths;
+
+pub use call::{Call, DRAIN_LEASE};
+pub use client::{Client, document};
+pub use error::Error;
+pub use handler::{Answer, Handler, Refusal};
+pub use lock::DaemonLock;
+pub use server::{Limits, Server, Stopped};
+pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
+
+/// The daemon's socket.
+#[must_use]
+pub fn socket_path(paths: &Paths) -> PathBuf {
+    paths.support().join("daemon.sock")
+}
+
+/// The file whose lock lets one daemon run.
+#[must_use]
+pub fn lock_path(paths: &Paths) -> PathBuf {
+    paths.support().join("daemon.lock")
+}

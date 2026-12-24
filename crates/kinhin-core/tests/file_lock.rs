@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 
 use kinhin_core::file_lock::{FileLock, IfHeld, is_held};
-use kinhin_core::os::SystemOs;
+use kinhin_core::os::{Os, SystemOs};
 use kinhin_testkit::os::{Call, FaultyOs};
 use tempfile::tempdir;
 
@@ -35,6 +35,20 @@ fn asking_whether_it_is_held_takes_nothing() {
     drop(FileLock::acquire(&SystemOs, &path, IfHeld::Fail).unwrap());
 
     assert_eq!(fs::read(&path).unwrap(), b"{}", "locking keeps the content");
+}
+
+#[test]
+fn the_holder_can_write_the_locked_file() {
+    let root = tempdir().unwrap();
+    let path = root.path().join("lease.json");
+    let lock = FileLock::acquire(&SystemOs, &path, IfHeld::Fail).unwrap();
+
+    SystemOs.write_at(lock.file(), b"{}", 0).unwrap();
+    SystemOs.sync(lock.file()).unwrap();
+
+    assert!(is_held(&SystemOs, &path));
+    drop(lock);
+    assert_eq!(fs::read(&path).unwrap(), b"{}");
 }
 
 #[test]
@@ -103,8 +117,6 @@ fn a_lock_the_machine_refuses_is_an_error_and_is_not_left_held() {
 #[cfg(unix)]
 #[test]
 fn a_new_lock_file_is_owner_only() {
-    use kinhin_core::os::Os;
-
     let root = tempdir().unwrap();
     let path = root.path().join("daemon.lock");
 

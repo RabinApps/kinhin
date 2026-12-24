@@ -9,6 +9,7 @@ mod error;
 mod firewall;
 mod hardening;
 mod host;
+mod ledger;
 mod networks;
 mod sandbox;
 mod tool;
@@ -16,6 +17,10 @@ mod tool;
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
 pub use host::{Host, HostInterface, system_interfaces};
+pub use ledger::{
+    Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,
+    TASK_INSTANCE_PREFIX, Ticket,
+};
 pub use networks::{ContainerNetworks, OrphanSweep};
 pub use sandbox::ContainerSandbox;
 pub use tool::{Services, Tool};

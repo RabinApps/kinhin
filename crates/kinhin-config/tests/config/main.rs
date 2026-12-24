@@ -12,6 +12,7 @@ mod fleet;
 mod healing;
 mod images;
 mod isolation;
+mod machine;
 mod min_idle;
 mod placement;
 mod projects;

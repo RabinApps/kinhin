@@ -1,0 +1,229 @@
+//! A Gitea account for the scenarios.
+
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
+
+use async_trait::async_trait;
+use kinhin_domain::{
+    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit,
+    ForgeRegistration, ForgeRunner, JobCorrelation, Secret,
+};
+use kinhin_testkit::control::{Control, FakeError};
+use kinhin_testkit::forge::{FakeForge, ForgeOperation};
+
+#[derive(Default)]
+struct State {
+    runners: Vec<ForgeRunner>,
+    last_id: u64,
+    queue: Vec<ForgeJob>,
+    running: Vec<ForgeJob>,
+    has_no_list: bool,
+    panics: bool,
+    rate_limit: Option<ForgeRateLimit>,
+    retires: BTreeSet<String>,
+    hides_activity: bool,
+}
+
+/// The testkit's forge under an account's name, with its own runners and jobs.
+pub struct TestForge {
+    account: AccountName,
+    fake: FakeForge,
+    state: Mutex<State>,
+}
+
+impl TestForge {
+    pub fn new(account: &str, scope: &str) -> Self {
+        Self {
+            account: AccountName::new(account).unwrap(),
+            fake: FakeForge::gitea().with_scope(scope),
+            state: Mutex::default(),
+        }
+    }
+
+    fn change<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
+        change(&mut self.state.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    pub const fn control(&self) -> &Control<ForgeOperation, ForgeError> {
+        self.fake.control()
+    }
+
+    /// This many jobs wait, with the ids `0`, `1` and so on.
+    pub fn queue(&self, count: usize) {
+        let repository = self.fake.scope().to_owned();
+        let job = |index: usize| ForgeJob {
+            repository: Some(repository.clone()),
+            correlation: Some(JobCorrelation {
+                job_id: Some(index.to_string()),
+                ..JobCorrelation::default()
+            }),
+            ..ForgeJob::new(format!("job {index}"))
+        };
+        self.change(|state| state.queue = (0..count).map(job).collect());
+    }
+
+    pub fn set_runner(&self, name: &str, online: bool, busy: bool) {
+        self.change(|state| {
+            state.last_id += 1;
+            let id = state.last_id.to_string();
+            let old = state.runners.iter().position(|runner| runner.name == name);
+            let id = old.map_or(id, |index| state.runners.remove(index).id);
+            state.runners.push(ForgeRunner {
+                online,
+                ..ForgeRunner::online(id, name, busy)
+            });
+        });
+    }
+
+    /// The first waiting job goes to `runner`.
+    pub fn take_job(&self, runner: &str) {
+        self.set_runner(runner, true, true);
+        self.change(|state| {
+            let mut job = state.queue.remove(0);
+            job.runner_name = Some(runner.to_owned());
+            state.running.push(job);
+        });
+    }
+
+    /// The job of `runner` ends. The server removes a runner for one job.
+    pub fn finish_job(&self, runner: &str, is_one_job: bool) {
+        self.change(|state| {
+            state.running.retain(|job| job.runner_name.as_deref() != Some(runner));
+        });
+        if is_one_job {
+            self.remove_runner(runner);
+        } else {
+            self.set_runner(runner, true, false);
+        }
+    }
+
+    pub fn remove_runner(&self, name: &str) {
+        self.change(|state| state.runners.retain(|runner| runner.name != name));
+    }
+
+    pub fn runner_names(&self) -> Vec<String> {
+        self.change(|state| state.runners.iter().map(|runner| runner.name.clone()).collect())
+    }
+
+    /// The server has no runner list, as Forgejo before 15.
+    pub fn hide_runners(&self) {
+        self.change(|state| state.has_no_list = true);
+    }
+
+    /// The server does not say whether anything runs.
+    pub fn hide_activity(&self, hides: bool) {
+        self.change(|state| state.hides_activity = hides);
+    }
+
+    pub fn panic_on_queue(&self, panics: bool) {
+        self.change(|state| state.panics = panics);
+    }
+
+    pub fn set_rate_limit(&self, limit: ForgeRateLimit) {
+        self.change(|state| state.rate_limit = Some(limit));
+    }
+
+    /// The runner of this name is taken away when the engine asks for the ones that are done.
+    pub fn retire(&self, name: &str) {
+        self.change(|state| state.retires.insert(name.to_owned()));
+    }
+}
+
+#[async_trait]
+impl Forge for TestForge {
+    fn id(&self) -> ForgeId {
+        self.fake.id()
+    }
+
+    fn name(&self) -> String {
+        "Gitea".to_owned()
+    }
+
+    fn credentials(&self) -> &ForgeCredentials {
+        self.fake.credentials()
+    }
+
+    fn account(&self) -> AccountName {
+        self.account.clone()
+    }
+
+    fn labels(&self) -> Vec<String> {
+        self.fake.labels()
+    }
+
+    fn registration(&self) -> ForgeRegistration {
+        self.fake.registration()
+    }
+
+    fn exit_semantics(&self) -> ForgeExitSemantics {
+        self.fake.exit_semantics()
+    }
+
+    fn removes_one_job_runners(&self) -> bool {
+        true
+    }
+
+    fn runners_limited_to_one_job(&self) -> Option<bool> {
+        self.fake.runners_limited_to_one_job()
+    }
+
+    fn mark_runners_not_limited_to_one_job(&self) {
+        self.fake.mark_runners_not_limited_to_one_job();
+    }
+
+    fn registration_url(&self) -> String {
+        format!("https://{}.example.com", self.account)
+    }
+
+    async fn mint_registration_token(&self) -> Result<Secret<String>, ForgeError> {
+        self.fake.mint_registration_token().await
+    }
+
+    async fn runners(&self) -> Result<Vec<ForgeRunner>, ForgeError> {
+        self.fake.runners().await?;
+        Ok(self.change(|state| {
+            if state.has_no_list {
+                Vec::new()
+            } else {
+                state.runners.clone()
+            }
+        }))
+    }
+
+    async fn unlisted_runner_activity(&self, _fresh: bool) -> Result<Option<usize>, ForgeError> {
+        if self.change(|state| state.hides_activity) {
+            return Err(FakeError::new("no activity").into());
+        }
+        Ok(self.change(|state| state.has_no_list.then_some(state.running.len())))
+    }
+
+    async fn retire_single_job_runners(&self, runners: &[ForgeRunner]) -> BTreeSet<String> {
+        let retired = self.change(|state| state.retires.clone());
+        let done = runners.iter().filter(|runner| retired.contains(&runner.name));
+        let ids = done.clone().map(|runner| runner.id.clone()).collect();
+        done.for_each(|runner| self.remove_runner(&runner.name));
+        ids
+    }
+
+    async fn delete_runner(&self, id: &str) -> Result<(), ForgeError> {
+        self.fake.delete_runner(id).await?;
+        self.change(|state| state.runners.retain(|runner| runner.id != id));
+        Ok(())
+    }
+
+    async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
+        self.fake.queued_jobs().await?;
+        let (panics, queue) = self.change(|state| (state.panics, state.queue.clone()));
+        assert!(!panics, "the forge panics");
+        Ok(queue)
+    }
+
+    async fn running_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
+        self.fake.running_jobs().await?;
+        Ok(self.change(|state| state.running.clone()))
+    }
+
+    fn rate_limit(&self) -> Option<ForgeRateLimit> {
+        self.change(|state| state.rate_limit)
+    }
+}

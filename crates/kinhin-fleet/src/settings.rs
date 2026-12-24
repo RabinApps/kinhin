@@ -1,0 +1,179 @@
+//! What a config asks of this engine, as one value that never changes. `Capacity+Config.swift`,
+//! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that one Docker pool needs.
+
+mod labels;
+mod network;
+mod unsupported;
+
+use std::time::Duration;
+
+use kinhin_config::{Account, Config};
+use kinhin_core::host::HostResources;
+use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
+use kinhin_plan::scale::{Bounds, Budget};
+
+pub use unsupported::Unsupported;
+
+/// The disk one container is planned with when `disk_gb` does not say, in GB. It limits nothing in the container.
+const DISK_PER_CONTAINER_GB: i64 = 8;
+
+/// One account, and what its runners need.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountSettings {
+    /// The account as it is configured.
+    pub account: Account,
+    /// How isolated each of its runners is.
+    pub isolation: IsolationMode,
+    /// Why it gets no runner at all, if it gets none.
+    pub refusal: Option<String>,
+}
+
+/// Everything the engine takes from the config and the machine: one Docker pool that serves Gitea and Forgejo accounts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub(crate) accounts: Vec<AccountSettings>,
+    /// The labels every runner registers with.
+    pub(crate) labels: Vec<String>,
+    pub(crate) image: String,
+    pub(crate) boot_timeout: Duration,
+    sandbox: bool,
+    runner_user_sudo: bool,
+    /// How many runners each instance gets.
+    pub(crate) runners: i64,
+    /// The size of one instance.
+    pub(crate) shape: Budget,
+    pub(crate) bounds: Bounds,
+    /// How many instances Docker has room for, whatever `max_runners` and the disk say.
+    pub(crate) docker_cap: i64,
+    pub(crate) min_idle: i64,
+    pub(crate) disk_per_instance_gb: i64,
+    pub(crate) disk_reserve_gb: i64,
+    /// Seconds between two looks at the queue.
+    pub(crate) poll_interval: u32,
+    pub(crate) auto_resume: bool,
+    /// For the log, when the engine starts.
+    pub(crate) notes: Vec<String>,
+}
+
+impl Settings {
+    /// Takes what this engine can do from `config`, for a machine with `host`.
+    ///
+    /// # Errors
+    /// [`Unsupported`] with everything in `config` that this engine cannot do.
+    pub fn new(config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
+        let docker = unsupported::check(config)?;
+        let accounts: Vec<_> = config
+            .accounts
+            .iter()
+            .map(|account| AccountSettings::new(config, account))
+            .collect();
+        let shape = Budget::new(docker.cpus, docker.memory_gb);
+        let usable = Budget::new(
+            (i64::from(host.logical_cores) - config.reserve.cpu).max(0),
+            (i64::from(host.memory_gb) - config.reserve.memory_gb).max(0),
+        );
+        let docker_cap = usable.count(shape).min(docker.max_slots);
+        let disk_per_instance_gb = config.guest.disk_gb.map_or(DISK_PER_CONTAINER_GB, |size| size.max(0));
+        let disk_cap = i64::from(host.free_disk_gb)
+            .checked_div(disk_per_instance_gb)
+            .unwrap_or(i64::MAX);
+        let is_emulated = docker.platform.is_emulated(host.arch);
+        Ok(Self {
+            labels: labels::of_docker(&config.fleet.labels, docker),
+            image: docker.image.clone(),
+            boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
+            sandbox: config.guest.runner_sandbox,
+            runner_user_sudo: config.guest.runner_user_sudo,
+            runners: runners(&accounts, config.fleet.runners_per_vm),
+            shape,
+            bounds: Bounds {
+                min_runners: config.fleet.min_runners,
+                max_runners: config.fleet.max_runners,
+                capacity: docker_cap.min(disk_cap).min(config.fleet.max_runners),
+            },
+            docker_cap,
+            min_idle: docker.min_idle,
+            disk_per_instance_gb,
+            disk_reserve_gb: config.reserve.disk_gb,
+            poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
+            auto_resume: config.fleet.auto_resume,
+            notes: is_emulated
+                .then(|| LinuxPlatform::EMULATION_NOTICE.to_owned())
+                .into_iter()
+                .collect(),
+            accounts,
+        })
+    }
+
+    /// The accounts, in the order of the config.
+    #[must_use]
+    pub fn accounts(&self) -> &[AccountSettings] {
+        &self.accounts
+    }
+
+    /// The account `name`, if it is configured.
+    pub(crate) fn account(&self, name: &str) -> Option<&AccountSettings> {
+        self.accounts
+            .iter()
+            .find(|account| account.account.name.as_str() == name)
+    }
+
+    /// Whether some account can get a runner.
+    pub(crate) fn serves_any(&self) -> bool {
+        self.accounts.iter().any(|account| account.refusal.is_none())
+    }
+
+    /// What the runtime needs to know to build `record`'s instance and its runners.
+    pub(crate) fn route(&self, isolation: IsolationPolicy) -> RepoRoute {
+        let sandbox = self.sandbox && isolation.mode != IsolationMode::Strict;
+        RepoRoute {
+            runner_user_sudo: self.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
+            runner_sandbox: sandbox,
+            isolation,
+            // The runtime takes the repository from the forge; Swift passes the scope of the GitHub account here.
+            ..RepoRoute::new("", &self.image, true, self.boot_timeout)
+        }
+    }
+
+    /// Whether an instance that is not strict has what `runner_sandbox` and `runner_user_sudo` ask for now.
+    pub(crate) fn meets_guest_settings(&self, record: &VmRecord) -> bool {
+        // A runner that is alone and has no sandbox is the guest's own user, who has sudo whatever the setting says.
+        let is_shared = record.runners.unwrap_or(self.runners) > 1;
+        let sudo_fits = !is_shared || self.runner_user_sudo || record.runner_sudo == Some(false);
+        (!self.sandbox || record.sandbox == Some(true)) && sudo_fits
+    }
+}
+
+impl AccountSettings {
+    fn new(config: &Config, account: &Account) -> Self {
+        let isolation = config.required_isolation(account);
+        let private = account.instance.as_deref().and_then(network::private_host);
+        let refusal = private.filter(|_| isolation == IsolationMode::Strict).map(|host| {
+            format!(
+                "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never \
+                 register"
+            )
+        });
+        Self {
+            account: account.clone(),
+            isolation,
+            refusal,
+        }
+    }
+
+    /// Its name.
+    pub(crate) fn name(&self) -> &str {
+        self.account.name.as_str()
+    }
+}
+
+/// How many runners each instance gets. A strict container has one, and one strict account is enough for that: the plan
+/// counts with one figure.
+fn runners(accounts: &[AccountSettings], configured: i64) -> i64 {
+    let strictest = accounts.iter().map(|account| account.isolation).min();
+    let policy = IsolationPolicy::new(strictest.unwrap_or(IsolationMode::Strict), false, JobOrigin::Unknown);
+    policy.effective_runners_per_vm(configured.max(1))
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

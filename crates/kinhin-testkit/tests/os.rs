@@ -129,7 +129,13 @@ fn on_this_system(os: &dyn Os, root: &Path) {
     assert_eq!(os.metadata(&link).unwrap().kind, FileKind::Regular);
 
     os.check_executable(&path).unwrap();
-    assert_eq!(os.disk_space(root).unwrap_err().kind(), ErrorKind::Unsupported);
+
+    let space = os.disk_space(root).unwrap();
+    assert!(0 < space.available && space.available <= space.total, "{space:?}");
+    assert_eq!(
+        os.disk_space(&root.join("none")).unwrap_err().kind(),
+        ErrorKind::NotFound
+    );
 }
 
 #[test]

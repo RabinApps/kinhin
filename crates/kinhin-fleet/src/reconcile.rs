@@ -1,0 +1,106 @@
+//! The loop that keeps the instances in step with the queues. `FleetReconcile.swift`.
+
+mod attribution;
+mod demand;
+mod queue;
+mod scale;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use kinhin_domain::VmPhase;
+use kinhin_plan::cadence::{Activity, PollCadence, tightest};
+use tokio::time::sleep;
+use tokio_util::sync::CancellationToken;
+
+use crate::fleet::{Fleet, supervised};
+use crate::isolation::UNFIT;
+use crate::lock::lock;
+
+impl Fleet {
+    /// Runs one pass after another until `run` is cancelled. A pass that began is finished.
+    pub(crate) async fn reconcile(self: &Arc<Self>, run: &CancellationToken) {
+        let mut cadence = PollCadence::default();
+        while !run.is_cancelled() {
+            let (fleet, token) = (Arc::clone(self), run.clone());
+            let pass = supervised(&self.tasks, async move { fleet.pass(&token).await }).await;
+            let is_idle = pass.as_ref().is_ok_and(|is_idle| *is_idle);
+            let problem = pass.err().map(|panic| format!("reconcile failed: {panic}"));
+            if let Some(problem) = &problem {
+                self.error("engine", problem);
+            }
+            self.board.alert("reconcile", problem);
+            let wait = self.next_wait(&mut cadence, is_idle);
+            tokio::select! {
+                () = run.cancelled() => {}
+                () = self.wake.notified() => {}
+                () = sleep(wait) => {}
+            }
+        }
+    }
+
+    /// Looks at everything once. Returns whether nothing waits and nothing runs.
+    async fn pass(self: &Arc<Self>, run: &CancellationToken) -> bool {
+        self.retry_accounts();
+        self.settle().await;
+        self.retire_unfit().await;
+        self.clean_up();
+        let is_paused = self.board.is_paused();
+        let demand = self.poll_demand(is_paused).await;
+        let plan = self.plan(&demand);
+        // Asked again: a pause or a stop may have come while the forges were asked.
+        if !is_paused && !self.board.is_paused() && !run.is_cancelled() {
+            self.scale_up(&plan, demand.depth);
+            self.scale_down(&plan, &demand).await;
+        }
+        self.sweep().await;
+        !is_paused && demand.depth == 0 && plan.active == 0
+    }
+
+    /// Removes what is built with less isolation than its jobs need now. A busy one ends its job first.
+    async fn retire_unfit(self: &Arc<Self>) {
+        for (id, record) in self.records() {
+            let is_held = lock(&self.held).contains_key(&id);
+            let is_open = record.phase.is_active() && record.phase != VmPhase::Busy;
+            if !is_open || is_held || self.parts.settings.accepts(&record) {
+                continue;
+            }
+            if record.phase != VmPhase::Ready || self.is_still_idle(&id, &record).await {
+                self.schedule_teardown(&id, UNFIT);
+            }
+        }
+    }
+
+    /// Removes the instances that failed, and tries again the teardowns that did.
+    fn clean_up(self: &Arc<Self>) {
+        for (id, record) in self.records() {
+            if record.phase == VmPhase::Deleting {
+                self.schedule_teardown(&id, "retrying failed teardown");
+            } else if record.phase == VmPhase::Failed {
+                let problem = record
+                    .error
+                    .map_or_else(|| "unknown".to_owned(), |error| error.to_string());
+                // Counted once: from here on it is `deleting`.
+                self.schedule_teardown(&id, format!("failed: {problem}"));
+                self.start_failed(&problem);
+            }
+        }
+    }
+
+    fn next_wait(&self, cadence: &mut PollCadence, is_idle: bool) -> Duration {
+        let activity = if self.board.is_paused() {
+            Activity::Paused
+        } else if is_idle {
+            Activity::Idle
+        } else {
+            Activity::Active
+        };
+        let budget = tightest(self.forges().values().filter_map(|forge| forge.rate_limit()));
+        let wait = cadence.next(self.parts.settings.poll_interval, activity, budget, self.now.get());
+        self.board.change(|status| {
+            status.current_poll_interval = Some(wait.seconds);
+            status.slowdown = wait.slowdown;
+        });
+        Duration::from_secs(wait.seconds.into())
+    }
+}

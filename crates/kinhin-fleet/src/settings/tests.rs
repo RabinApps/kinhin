@@ -1,0 +1,257 @@
+use kinhin_config::{Facts, Machine, load};
+use kinhin_domain::{HostArch, HostFacts, HostOs, InstanceNaming, OsVersion, Timestamp, VmPhase};
+
+use super::*;
+
+const DOCKER: &str = "docker: {image: runner}\n";
+
+fn host() -> HostResources {
+    HostResources {
+        logical_cores: 10,
+        memory_gb: 36,
+        free_disk_gb: 1_000,
+        arch: HostArch::X86_64,
+    }
+}
+
+fn config(text: &str, os: HostOs) -> Config {
+    let facts = Facts {
+        host: HostFacts {
+            os,
+            arch: HostArch::X86_64,
+            memory_gb: 36,
+            os_version: OsVersion {
+                major: 26,
+                minor: 0,
+                patch: 0,
+            },
+        },
+        naming: &InstanceNaming::default(),
+        home: "/home/me",
+        support_directory: "/home/me/kinhin",
+        time_zone: "UTC",
+        probe: &Machine,
+    };
+    load(text, &facts).unwrap().config
+}
+
+fn accounts(entries: &str) -> String {
+    format!("accounts: [{entries}]\n")
+}
+
+fn gitea(more: &str) -> String {
+    let account = "{name: main, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    format!("{}{more}", accounts(account))
+}
+
+/// The settings of a fleet with the account `main`, and with `more` in its config.
+pub(crate) fn settings(more: &str) -> Settings {
+    Settings::new(&config(&gitea(more), HostOs::Linux), &host()).unwrap()
+}
+
+/// The settings of a fleet with these accounts and a Docker pool, and with `more` in its config.
+pub(crate) fn settings_of(entries: &str, more: &str) -> Settings {
+    let text = format!("{}{DOCKER}{more}", accounts(entries));
+    Settings::new(&config(&text, HostOs::Linux), &host()).unwrap()
+}
+
+#[test]
+fn everything_this_engine_cannot_do_is_named() {
+    for (more, name) in [
+        (
+            "runtimes: {routes: [{pattern: acme/api, runtime: docker}]}",
+            "runtimes.routes",
+        ),
+        ("runtimes: {borrow_idle: true}", "runtimes.borrow_idle"),
+        (
+            "runtimes: {budget: {tart: 0.5}, tart: {enabled: false}}",
+            "runtimes.budget",
+        ),
+        ("vm: {ephemeral: false}", "vm.ephemeral: false"),
+        ("vm: {cpu: 6}", "the size in vm"),
+        ("image_labels: [big]", "the settings of the Tart image"),
+        ("images: [{name: other, labels: [other]}]", "images"),
+        ("projects: [{pattern: acme/api, isolation: shared}]", "projects"),
+        ("max_project_images: 3", "max_project_images"),
+        ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
+        ("tart_cache: {max_gb: 5}", "tart_cache"),
+        ("healing: {enabled: false}", "healing"),
+        (
+            "telemetry: {enabled: true, endpoint: 'http://localhost:4318'}",
+            "telemetry",
+        ),
+        ("alerts: {cooldown_seconds: 60}", "alerts"),
+        ("image_updates: {check_interval_hours: 5}", "image_updates"),
+        ("tasks: [{name: nightly, run: 'true', isolation: none}]", "tasks"),
+        ("placement: {enabled: true}", "placement"),
+        ("eta: {enabled: true}", "eta"),
+        ("registry_cache_path: /big/cache", "storage"),
+        ("warm_pool: 1", "warm_pool"),
+        ("warm_max_age_minutes: 5", "warm_max_age_minutes"),
+        ("token_ttl: 60", "token_ttl"),
+        ("tart_path: /opt/tart", "tart_path"),
+        ("tart_softnet: true", "tart_softnet"),
+        ("provision_script: 'true'", "provision_script"),
+    ] {
+        let config = config(&gitea(&format!("{DOCKER}{more}")), HostOs::Linux);
+        assert_eq!(
+            Settings::new(&config, &host()),
+            Err(Unsupported(vec![name.to_owned()])),
+            "{more}"
+        );
+    }
+}
+
+#[test]
+fn settings_of_the_docker_section_are_named_too() {
+    let docker = "docker: {image: runner, disk_gb: 9, base_image: 'ubuntu:24.04', provision_script: 'true', toolchains: \
+                  {specs: [node@22]}}";
+    let config = config(&gitea(docker), HostOs::Linux);
+    let refusal = Settings::new(&config, &host()).unwrap_err();
+    let names = ["disk_gb", "toolchains", "base_image", "provision_script"].map(|name| format!("docker.{name}"));
+    assert_eq!(refusal, Unsupported(names.to_vec()));
+}
+
+#[test]
+fn a_config_for_a_mac_is_refused_in_one_error() {
+    let github = accounts("{name: hub, forge: github, scope: acme/web}");
+    let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer}}");
+    let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
+    assert_eq!(
+        refusal.to_string(),
+        "the Rust engine only runs Docker containers for Gitea and Forgejo accounts so far, and this config asks for \
+         more: a fleet without docker:, account 'hub' (forge: github), container, Tart VMs (runtimes.tart.enabled), \
+         runtimes.default. Remove these settings or use the Swift engine"
+    );
+    let text = gitea("docker: {image: runner, enabled: false}");
+    let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
+    assert_eq!(refusal.0[0], "a fleet without docker:");
+}
+
+/// `RuntimeRoutingTests` on `labelsFor`.
+#[test]
+fn a_container_has_the_labels_of_the_fleet_that_fit_it() {
+    for (more, labels) in [
+        ("", vec!["self-hosted", "kinhin-docker", "x64"]),
+        (
+            "labels: [Linux, macOS, X64, kinhin-docker]",
+            vec!["Linux", "X64", "kinhin-docker"],
+        ),
+    ] {
+        assert_eq!(settings(&format!("{DOCKER}{more}")).labels, labels, "{more}");
+    }
+    let own = settings("docker: {image: runner, fleet_labels: false}");
+    assert_eq!(own.labels, ["x64", "kinhin-docker"]);
+    let arm = settings("docker: {image: runner, platform: linux/arm64}");
+    assert_eq!(arm.labels, ["self-hosted", "arm64", "kinhin-docker"]);
+}
+
+/// `CapacityTests` and `RuntimeRoutingTests.testDockerPartitionRespectsMaxSlots`, for a fleet with one Docker pool.
+#[test]
+fn capacity_is_what_the_host_the_disk_and_the_limits_leave() {
+    // 10 cores and 36 GB, less the reserve of 2 and 4, in slots of 2 and 4.
+    let base = "max_runners: 50\ndisk_gb: 0\n";
+    for (more, docker_cap, capacity) in [
+        ("disk_gb: 0\nmax_runners: 50\ndocker: {image: r}", 4, 4),
+        ("disk_gb: 0\nmax_runners: 50\ndocker: {image: r, max_slots: 3}", 3, 3),
+        ("disk_gb: 0\nmax_runners: 50\ndocker: {image: r, memory_gb: 16}", 2, 2),
+        ("disk_gb: 0\nmax_runners: 1\ndocker: {image: r}", 4, 1),
+        ("disk_gb: 500\nmax_runners: 50\ndocker: {image: r}", 4, 2),
+        ("disk_gb: 0\nreserve: {cpu: 64, memory_gb: 1}\ndocker: {image: r}", 0, 0),
+    ] {
+        let settings = settings(more);
+        assert_eq!(
+            (settings.docker_cap, settings.bounds.capacity),
+            (docker_cap, capacity),
+            "{more}"
+        );
+    }
+    let default = settings(DOCKER);
+    assert_eq!(default.disk_per_instance_gb, 8);
+    assert_eq!(settings(&format!("{base}{DOCKER}")).disk_per_instance_gb, 0);
+    assert_eq!(default.poll_interval, 20);
+    assert_eq!(default.boot_timeout, Duration::from_mins(5));
+}
+
+#[test]
+fn containers_of_another_processor_are_pointed_out() {
+    assert!(settings(DOCKER).notes.is_empty());
+    let emulated = settings("docker: {image: runner, platform: linux/arm64}");
+    assert_eq!(emulated.notes, [LinuxPlatform::EMULATION_NOTICE]);
+}
+
+/// `IsolationEngineTests.testUnsetModeIsStrictBecauseTheJobsOriginIsUnknown` and
+/// `testAnExplicitSharedFleetKeepsItsRunnersAndSudo`.
+#[test]
+fn isolation_decides_the_runners_and_what_they_may_do() {
+    let strict = settings(DOCKER);
+    let route = strict.route(IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown));
+    assert_eq!(
+        (strict.runners, strict.accounts()[0].isolation),
+        (1, IsolationMode::Strict)
+    );
+    assert!(!route.runner_user_sudo && !route.runner_sandbox && route.ephemeral);
+    assert_eq!(route.image, "runner");
+
+    let shared = settings(&format!(
+        "{DOCKER}isolation: shared\nrunners_per_vm: 3\nrunner_user_sudo: true"
+    ));
+    let policy = IsolationPolicy::new(IsolationMode::Shared, false, JobOrigin::Unknown);
+    assert_eq!(shared.runners, 3);
+    assert!(shared.route(policy).runner_user_sudo);
+
+    let sandboxed = settings(&format!("{DOCKER}isolation: shared\nrunner_sandbox: true"));
+    assert!(sandboxed.route(policy).runner_sandbox && !sandboxed.route(policy).runner_user_sudo);
+}
+
+/// `IsolationStampTests`: turning on the sandbox or turning off sudo retires what was built otherwise.
+#[test]
+fn an_instance_must_have_what_the_guest_settings_ask() {
+    let record = |runners, sandbox, sudo| {
+        let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+        VmRecord {
+            runners,
+            sandbox,
+            runner_sudo: sudo,
+            ..VmRecord::new("kinhin-1", VmPhase::Ready, created)
+        }
+    };
+    let plain = settings(&format!("{DOCKER}isolation: shared"));
+    let sandbox = settings(&format!("{DOCKER}isolation: shared\nrunner_sandbox: true"));
+    let sudo = settings(&format!("{DOCKER}isolation: shared\nrunner_user_sudo: true"));
+    for (settings, record, fits) in [
+        (&plain, record(None, None, None), true),
+        (&plain, record(Some(2), None, None), false),
+        (&plain, record(Some(2), None, Some(false)), true),
+        (&sudo, record(Some(2), None, None), true),
+        (&sandbox, record(None, None, None), false),
+        (&sandbox, record(None, Some(true), None), true),
+    ] {
+        assert_eq!(settings.meets_guest_settings(&record), fits, "{record:?}");
+    }
+}
+
+/// `StrictForgeRefusalTests.testNoRunnerStartsAndTheStatusNamesTheAccount` and `testAnotherAccountStillGetsItsRunners`.
+#[test]
+fn a_strict_account_on_a_private_server_gets_no_runner() {
+    let near = "{name: near, forge: forgejo, scope: acme, instance: 'https://10.0.0.5'}";
+    let far = "{name: far, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    let load = |entries: &str, more: &str| {
+        let text = format!("{}{DOCKER}{more}", accounts(entries));
+        Settings::new(&config(&text, HostOs::Linux), &host()).unwrap()
+    };
+    let both = load(&format!("{near}, {far}"), "");
+    assert_eq!(
+        both.account("near").unwrap().refusal.as_deref(),
+        Some(
+            "10.0.0.5 is on this machine or a private network, which a strict runner cannot reach, so it could never \
+             register"
+        )
+    );
+    assert_eq!(both.account("far").unwrap().refusal, None);
+    assert_eq!(both.account("near").unwrap().name(), "near");
+    assert!(both.account("other").is_none());
+    assert!(both.serves_any());
+    assert!(!load(near, "").serves_any());
+    assert!(load(near, "isolation: shared").serves_any());
+}

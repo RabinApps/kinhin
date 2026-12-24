@@ -1,0 +1,181 @@
+//! What the tasks of the engine share.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
+use std::sync::{Arc, Mutex};
+
+use kinhin_domain::{Forge, InstanceId, RedactedText, RuntimeId, VmRecord};
+use kinhin_plan::backoff::SpawnBackoff;
+use tokio::sync::{Notify, Semaphore};
+use tokio::task::JoinError;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+
+use crate::accounts::Retry;
+use crate::board::Board;
+use crate::error::EngineError;
+use crate::lock::lock;
+use crate::now::Now;
+use crate::one_job::OneJobMarks;
+use crate::pacer::Pacer;
+use crate::parts::Parts;
+use crate::runners::Directory;
+use crate::store::Store;
+use crate::sweep::Sightings;
+
+/// How many teardowns run at once.
+const TEARDOWNS: usize = 8;
+/// How many forges are asked at once.
+const FORGE_READS: usize = 4;
+
+/// The attached forges by account.
+pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
+
+/// The state of the engine. The reconcile task, the lifecycle of each instance and each teardown hold it.
+///
+/// | Lock | Guards | Held |
+/// |---|---|---|
+/// | `run` | the token that ends everything the engine started since the last start | to copy it, or put a new one there |
+/// | `forges` | the forge of each attached account | to copy it, or add one |
+/// | `retry` | when an account that failed is tried again | to read or change it |
+/// | `backoff` | the starts that failed in a row | to read or change it |
+/// | `held` | the recovered instances nothing drives yet, and since when | to copy it, or add or remove one |
+/// | `lifecycles` | how to end each lifecycle and see its end | to add, find or remove one; cancelling under it wakes tasks and runs nothing |
+/// | `teardowns` | the instances that are being torn down | to add, find or remove one |
+/// | `sightings` | what the last sweep did not know | to take it out and put it back |
+/// | in `store`, `board`, `directory`, `pacer` | see there | |
+///
+/// Each is a leaf: no two of them are held at once, except `writing` in [`Store`], and none across an await.
+///
+/// Every task is spawned on `tasks`, which the engine waits for. One that works for an instance runs inside
+/// [`supervised`], so that a panic is a failure of that instance only.
+pub(crate) struct Fleet {
+    pub(crate) parts: Parts,
+    pub(crate) now: Now,
+    pub(crate) store: Store,
+    pub(crate) board: Board,
+    pub(crate) directory: Directory,
+    pub(crate) pacer: Pacer,
+    pub(crate) marks: OneJobMarks,
+    pub(crate) run: Mutex<CancellationToken>,
+    pub(crate) forges: Mutex<Forges>,
+    pub(crate) retry: Mutex<Retry>,
+    pub(crate) backoff: Mutex<SpawnBackoff>,
+    pub(crate) held: Mutex<BTreeMap<InstanceId, Instant>>,
+    pub(crate) lifecycles: Mutex<BTreeMap<InstanceId, Life>>,
+    pub(crate) teardowns: Mutex<BTreeSet<InstanceId>>,
+    pub(crate) sightings: Mutex<Sightings>,
+    pub(crate) tasks: TaskTracker,
+    /// One permit for each teardown that may run.
+    pub(crate) teardown_slots: Semaphore,
+    /// One permit for each forge that may be asked.
+    pub(crate) forge_reads: Arc<Semaphore>,
+    /// Starts the next pass at once.
+    pub(crate) wake: Notify,
+}
+
+/// The lifecycle of one instance, seen from outside.
+#[derive(Clone, Default)]
+pub(crate) struct Life {
+    /// Ends it.
+    pub(crate) cancel: CancellationToken,
+    /// Is cancelled when it has ended and will not touch the instance again.
+    pub(crate) ended: CancellationToken,
+}
+
+impl Fleet {
+    pub(crate) fn new(parts: Parts) -> Result<Self, EngineError> {
+        let now = Now::new(Arc::clone(&parts.clock))?;
+        let file = parts.state_directory.join("fleet.json");
+        let (store, set_aside) = Store::open(Arc::clone(&parts.os), now.clone(), parts.log.clone(), file);
+        let board = Board::new(&parts.settings, now.get(), Arc::clone(&parts.redactor));
+        if let Some(set_aside) = set_aside {
+            board.alert("store:fleet", Some(set_aside.message()));
+        }
+        Ok(Self {
+            now,
+            store,
+            board,
+            directory: Directory::new(parts.timings.runner_list),
+            pacer: Pacer::new(parts.timings.spawn),
+            marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join("one-job-unenforced")),
+            run: Mutex::default(),
+            forges: Mutex::default(),
+            retry: Mutex::new(Retry::new(parts.timings.retry)),
+            backoff: Mutex::default(),
+            held: Mutex::default(),
+            lifecycles: Mutex::default(),
+            teardowns: Mutex::default(),
+            sightings: Mutex::default(),
+            tasks: TaskTracker::new(),
+            teardown_slots: Semaphore::new(TEARDOWNS),
+            forge_reads: Arc::new(Semaphore::new(FORGE_READS)),
+            wake: Notify::new(),
+            parts,
+        })
+    }
+
+    /// The attached forges.
+    pub(crate) fn forges(&self) -> Forges {
+        lock(&self.forges).clone()
+    }
+
+    /// The forge of `account`, if it is attached.
+    pub(crate) fn forge(&self, account: &str) -> Option<Arc<dyn Forge>> {
+        lock(&self.forges).get(account).cloned()
+    }
+
+    /// Changes the record of `id` and tells those who look at the status.
+    pub(crate) fn update(&self, id: &InstanceId, change: impl FnOnce(&mut VmRecord)) {
+        if self.store.update(id.as_str(), change) {
+            self.board.touch();
+        }
+    }
+
+    /// Counts an instance that never got a runner online.
+    pub(crate) fn start_failed(&self, reason: &str) {
+        let reason = self.redacted(reason);
+        let delay = lock(&self.backoff).record_failure(RuntimeId::Docker, reason.clone(), self.now.get());
+        if delay > 0 {
+            let text = format!("docker runners failed to start repeatedly; holding new ones for {delay}s — {reason}");
+            self.warn("engine", &text);
+        }
+    }
+
+    /// A runner came online: starts work.
+    pub(crate) fn start_worked(&self) {
+        lock(&self.backoff).record_success(RuntimeId::Docker);
+    }
+
+    pub(crate) fn redacted(&self, text: &str) -> RedactedText {
+        RedactedText::new(text, &*self.parts.redactor)
+    }
+
+    pub(crate) fn info(&self, component: &str, text: &str) {
+        self.parts.log.info(component, text);
+    }
+
+    pub(crate) fn warn(&self, component: &str, text: &str) {
+        self.parts.log.warn(component, text);
+    }
+
+    pub(crate) fn error(&self, component: &str, text: &str) {
+        self.parts.log.error(component, text);
+    }
+
+    /// Waits until every task has ended. No new one may be started meanwhile, except by those tasks.
+    pub(crate) async fn drain(&self) {
+        self.tasks.close();
+        self.tasks.wait().await;
+        self.tasks.reopen();
+    }
+}
+
+/// Runs `work` in a task of its own, so that a panic in it is an error here.
+pub(crate) async fn supervised<T: Send + 'static>(
+    tasks: &TaskTracker,
+    work: impl Future<Output = T> + Send + 'static,
+) -> Result<T, JoinError> {
+    tasks.spawn(work).await
+}

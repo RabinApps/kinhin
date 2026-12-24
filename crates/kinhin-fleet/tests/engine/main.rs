@@ -1,0 +1,44 @@
+//! The engine from outside, over a fake forge and a fake runtime.
+//!
+//! Every scenario runs twice: on one thread with a clock that jumps ahead whenever every task waits, so that the real
+//! waits of the engine pass at once, and on four threads with waits of a few milliseconds. Neither depends on who runs
+//! first: a scenario only waits for something to be so, or for a call it has parked. What is about long waits runs with
+//! the jumping clock alone.
+#![cfg(test)]
+
+mod adoption;
+mod connector;
+mod control;
+mod failures;
+mod forge;
+mod runtime;
+mod scaling;
+mod starting;
+mod sweeps;
+mod watching;
+mod world;
+
+/// Makes both tests of each scenario.
+macro_rules! scenarios {
+    ($($(#[$note:meta])* $name:ident),* $(,)?) => {
+        mod one_thread {
+            $(
+                $(#[$note])*
+                #[tokio::test(start_paused = true)]
+                async fn $name() {
+                    super::$name($crate::world::Mode::Paused).await;
+                }
+            )*
+        }
+        mod many_threads {
+            $(
+                $(#[$note])*
+                #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+                async fn $name() {
+                    super::$name($crate::world::Mode::Threads).await;
+                }
+            )*
+        }
+    };
+}
+pub(crate) use scenarios;
