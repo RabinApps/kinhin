@@ -36,6 +36,15 @@ void main() {
     for (final moment in ['waiting', 'running', 'done']) {
       check(HealingSnapshot.fromJson, RecordedDaemon('healing'), moment);
     }
+    // `live` was recorded before the daemon had them.
+    for (final name in recordings.where((name) => name != 'live')) {
+      check(SetupStatusReply.fromJson, RecordedDaemon(name), 'setup_status');
+      check(RuntimesStatusReply.fromJson, RecordedDaemon(name), 'runtimes_status');
+      check(CredentialStatusReply.fromJson, RecordedDaemon(name), 'credential_status');
+    }
+    check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'not_answering');
+    check(ForgeProbeReply.fromJson, RecordedDaemon('tokens'), 'wrong_address');
+    check(CredentialSetReply.fromJson, RecordedDaemon('tokens'), 'set');
     for (final outcome in ['saved', 'unchanged', 'conflict', 'not_reloaded']) {
       check(ConfigEditReply.fromJson, RecordedDaemon('edits'), outcome);
     }
@@ -72,6 +81,33 @@ void main() {
     final info = await RpcKinhinClient(RecordedDaemon('ready')).host.info();
     expect(info.system, HostSystem.linux);
     expect(info.runtimes, [RuntimeId.docker, RuntimeId.host]);
+  });
+
+  test('a file that is refused comes with its settings, unless it cannot be read as such', () async {
+    final said = {
+      for (final name in recordings)
+        name: switch (await RpcKinhinClient(RecordedDaemon(name)).config.read()) {
+          final file => (file.problem == null, file.config != null),
+        },
+    };
+    expect(said['ready'], (true, true));
+    expect(said['broken_config'], (false, false));
+    expect(said['unsupported'], (true, true));
+  });
+
+  test('a token is stored also without a fleet to use it', () async {
+    final tokens = RecordedDaemon('tokens').answers;
+    final client = RpcKinhinClient(
+      RecordedDaemon.of({
+        'credential_set': tokens['set'],
+        'credential_status': tokens['present'],
+        'credential_delete': tokens['deleted'],
+      }),
+    ).accounts;
+    expect(await client.setCredential(ForgeId.gitea, 'gitea', 'x'), startsWith('config not found at '));
+    final present = (await client.credentialStatus()).where((token) => token.state == CredentialState.present);
+    expect(present.map((token) => token.forge), [ForgeId.gitea]);
+    await client.deleteCredential(ForgeId.gitea, 'gitea');
   });
 
   test('the config comes as text and settings, with what is wrong and what is hidden', () async {
