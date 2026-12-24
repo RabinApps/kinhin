@@ -28,11 +28,18 @@ const SECRET_FILE: &str = include_str!("scripts/runner-user/secret-file.sh");
 pub(crate) struct Directories<'a> {
     /// Where the agent runs.
     pub(crate) agent: &'a str,
-    /// The baked agent, which is copied there unless it already has a `config.sh`. What was there is removed first, and
-    /// a registration that came with the copy.
-    pub(crate) template: Option<&'a str>,
+    /// The baked agent, which is copied there unless its program is there already.
+    pub(crate) template: Option<Template<'a>>,
     /// Where jobs run, when that is not in the agent's directory.
     pub(crate) work: Option<&'a str>,
+}
+
+/// An agent as the image has it. A copy removes what was there first, and a registration that came with it.
+#[derive(Clone, Copy)]
+pub(crate) struct Template<'a> {
+    pub(crate) path: &'a str,
+    /// The program in it, which shows that a copy is whole.
+    pub(crate) program: &'a str,
 }
 
 /// The user of one runner. Its name only has to be unique within the guest.
@@ -78,7 +85,14 @@ impl RunnerUser {
                 ("copy_toolchains", &render(TOOLCHAINS, &[user])),
             ],
         )];
-        let copy = |template| render(TEMPLATE, &[("directory", directories.agent), ("template", template)]);
+        let copy = |Template { path, program }| {
+            let values = [
+                ("directory", directories.agent),
+                ("template", path),
+                ("program", program),
+            ];
+            render(TEMPLATE, &values)
+        };
         steps.extend(directories.template.map(copy));
         let hand_over = |path| render(HAND_OVER, &[user, ("directory", &shell_quote(path))]);
         steps.extend(
@@ -88,6 +102,14 @@ impl RunnerUser {
                 .map(hand_over),
         );
         steps.join("\n")
+    }
+
+    /// Keeps the others from reading the registration of an agent that keeps it in files.
+    pub(crate) fn lock_registration_script(&self) -> String {
+        format!(
+            "kinhin_as {} chmod 0600 .credentials .credentials_rsaparams .runner 2>/dev/null || true",
+            self.name
+        )
     }
 
     /// Hands the user a secret (`quoted_secret`, a shell word) in the file `path`, which only it can read. `sudo` and

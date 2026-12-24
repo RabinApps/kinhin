@@ -28,6 +28,8 @@ enum Repair {
     InstallHostAgent,
     /// Remove the instances an idle fleet can spare.
     Reclaim,
+    /// Make the image of the containers again, from a newer base.
+    UpdateImage,
 }
 
 /// Why a repair did not do what it is for.
@@ -47,6 +49,7 @@ impl Repair {
                 Some(Self::InstallHostAgent)
             }
             (RemediationKind::ReclaimIdleInstances, _) => Some(Self::Reclaim),
+            (RemediationKind::UpdateImage, _) => Some(Self::UpdateImage),
             _ => None,
         }
     }
@@ -117,6 +120,7 @@ impl Fleet {
                 Ok(detail)
             }
             Repair::Reclaim => self.reclaim(run).await,
+            Repair::UpdateImage => self.update_image(run).await.map_err(Setback::Failed),
         }
     }
 

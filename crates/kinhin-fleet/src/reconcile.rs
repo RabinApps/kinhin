@@ -3,6 +3,7 @@
 mod attribution;
 mod demand;
 mod queue;
+mod replacement;
 mod scale;
 mod spare;
 
@@ -19,6 +20,7 @@ use crate::isolation::{UNFIT, runtime_of};
 use crate::lock::lock;
 
 pub(crate) use attribution::forget_jobs;
+pub(crate) use replacement::Replacement;
 
 impl Fleet {
     /// Runs one pass after another until `run` is cancelled. A pass that began is finished.
@@ -52,8 +54,7 @@ impl Fleet {
         let demand = self.poll_demand(is_paused).await;
         let plan = self.plan(&demand);
         // Asked again: a pause or a stop may have come while the forges were asked.
-        let is_held = self.board.is_paused() || self.hold.is_active(self.now.clock());
-        if !is_paused && !is_held && !run.is_cancelled() {
+        if !is_paused && !self.is_held_back() && !run.is_cancelled() {
             self.scale_up(&plan, demand.depth);
             self.scale_down(&plan, &demand).await;
         }
@@ -69,7 +70,7 @@ impl Fleet {
             if !is_open || is_held || self.parts.settings.accepts(&record) {
                 continue;
             }
-            if record.phase != VmPhase::Ready || self.is_still_idle(&id, &record).await {
+            if record.phase != VmPhase::Ready || self.may_remove(&id, &record).await {
                 self.schedule_teardown(&id, UNFIT);
             }
         }

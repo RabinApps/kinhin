@@ -1,4 +1,4 @@
-if [ ! -x '{{directory}}/config.sh' ]; then
+if [ ! -x '{{directory}}/{{program}}' ]; then
 $kinhin_sudo rm -rf '{{directory}}'
 $kinhin_sudo mkdir -p '{{directory}}'
 $kinhin_sudo cp -a '{{template}}/.' '{{directory}}'/

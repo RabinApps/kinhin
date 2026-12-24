@@ -1,6 +1,7 @@
 //! Turning a booted instance into registered runners.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_domain::{
@@ -8,6 +9,7 @@ use kinhin_domain::{
 };
 
 use super::Worker;
+use super::claim::Claim;
 use crate::error::LifecycleError;
 use crate::isolation::{policy, runtime_of};
 use crate::one_job::refusal_in;
@@ -21,22 +23,31 @@ impl Worker {
     /// Registers the runners. The record says `registering` before anything is asked of the forge: after a crash that is
     /// how the next engine knows that a strict instance may have run its job.
     pub(super) async fn register(&self, ip: Option<&str>) -> Result<(), LifecycleError> {
-        self.enter(VmPhase::Registering);
-        let forge = self.forge();
-        self.require_host_scope(&*forge)?;
         let names = self.fleet.runner_names(&self.record);
         let labels = self.fleet.parts.settings.labels_on(runtime_of(&self.record));
-        let (token, runner_tokens) = if forge.registration() == ForgeRegistration::PerRunner {
+        let claim = self.claim(labels).await?;
+        self.enter(VmPhase::Registering);
+        let forge = claim
+            .as_ref()
+            .map_or_else(|| self.forge(), |claim| Arc::clone(&claim.forge));
+        self.require_host_scope(&*forge)?;
+        let (token, runner_tokens) = if let Some(Claim { job, .. }) = claim {
+            self.conceal(&job.token);
+            // The script reads there which job the token is for.
+            let jobs = names.iter().map(|name| (name.clone(), Secret::new(job.job_id.clone())));
+            (job.token, jobs.collect())
+        } else if forge.registration() == ForgeRegistration::PerRunner {
             // The forge makes each runner now. A registration that fails later has them deleted with the instance.
             let tokens = forge.registration_tokens(&names, labels).await?;
+            for token in tokens.values() {
+                self.conceal(token);
+            }
             (Secret::new(String::new()), tokens)
         } else {
-            (forge.mint_registration_token().await?, BTreeMap::new())
+            let token = forge.mint_registration_token().await?;
+            self.conceal(&token);
+            (token, BTreeMap::new())
         };
-        // What a failed script prints can hold them, and no pattern recognises them.
-        for secret in runner_tokens.values().chain([&token]) {
-            self.fleet.parts.redactor.register_registration_secret(secret.expose());
-        }
         let route = self.route();
         self.fleet.update(&self.id, |record| {
             record.sandbox = Some(route.runner_sandbox);
@@ -63,6 +74,11 @@ impl Worker {
         }
         self.info("registration script finished");
         Ok(())
+    }
+
+    /// Keeps `token` out of the log and of errors: what a failed script prints can hold it, and no pattern recognises it.
+    fn conceal(&self, token: &Secret<String>) {
+        self.fleet.parts.redactor.register_registration_secret(token.expose());
     }
 
     /// The last check before a runner is registered on the machine itself, whatever planned the instance: the jobs of
@@ -102,6 +118,11 @@ impl Worker {
     /// Some tools report their errors on standard output. A refusal stands alone: Bash's remark about the runner that
     /// the script killed comes before it, and is so long that the refusal would be cut from the alert.
     fn failure(&self, result: &ShellResult) -> ForgeError {
+        ForgeError::registration_failed(&self.id, self.fleet.redacted(&self.said(result)))
+    }
+
+    /// The start of what a script that failed says.
+    pub(super) fn said(&self, result: &ShellResult) -> String {
         let said = if result.stderr.is_empty() {
             &result.stdout
         } else {
@@ -109,7 +130,6 @@ impl Worker {
         };
         let detail = refusal_in(&result.stderr).unwrap_or(said);
         let text = format!("exit {}: {detail}", result.exit_code);
-        let text = self.fleet.parts.redactor.head(&text, DETAIL_CHARACTERS);
-        ForgeError::registration_failed(&self.id, self.fleet.redacted(&text))
+        self.fleet.parts.redactor.head(&text, DETAIL_CHARACTERS)
     }
 }

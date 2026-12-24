@@ -187,6 +187,8 @@ async fn a_job_that_ended_is_not_shown_any_more(mode: Mode) {
         let name = world.until_busy().await;
         // Another job waits, so the instance is not removed for want of work.
         world.forge().queue(usize::from(!is_one_job));
+        // A pass that still saw an empty queue must not decide after the end of the job.
+        world.passes(1).await;
         // Nobody says any more what runs.
         world
             .forge()

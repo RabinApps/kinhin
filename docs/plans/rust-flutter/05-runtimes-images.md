@@ -53,9 +53,20 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 
 `kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
 
+### Docker images in Rust
+
+`kinhin-images` makes, follows, lists and removes the images of Docker. Names, records and the text of the scripts are those of Swift. What differs:
+
+- A toolchain that does not pass its check stops the bake.
+- The scratch container starts as root, without the entrypoint of its base, and ends by itself after a while when kinhin was killed. It has no shared cache.
+- Every bake records the version of its base when it is known, and the image it replaced is removed.
+- `prune` offers only what kinhin made. Swift offers every image that nothing uses.
+- The engine remembers a newer version over a restart, in the file `image-update-check`, and notices within a minute when someone made the image again.
+- An automatic bake that fails is tried again after the next check, not every minute.
+
 ## Suspected bugs in the Swift runtimes
 
-The Rust code behaves the same until Alex decides, except where the table says otherwise.
+The Rust code behaves the same until Alex decides, except where the table says otherwise. Rust has none of the bugs about images.
 
 | Where | What |
 |---|---|
@@ -68,6 +79,13 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `HostRuntime.swift:77` | An instance on the host counts as running while its folder exists, also after a reboot ended its processes. Rust looks at the processes |
 | `HostRuntime+Gitea.swift:36` | The work folder is written into the YAML without quotes, so a path with ` #` or `: ` breaks it. Rust quotes it |
 | `Shell.swift:163` | The agent inherits the daemon's environment. Where tokens come from `KINHIN_TOKEN_*`, a job on the host can read them. Rust removes them |
+| `ImageInventory.swift:302` | `kinhin image prune` offers every Docker image that nothing uses, also those that are not kinhin's |
+| `RunnerBootstrap+Toolchains.swift:355` | A toolchain that fails its check does not stop the bake |
+| `ToolchainCatalog+Resolution.swift` | On Linux, `brew:` entries that are npm or gem tools are checked but never installed |
+| `RegistryDigestResolver.swift:77` | A registry with a port, such as `localhost:5000/runner:1`, is misread |
+| `LinuxImageBaker.swift` | A Docker base with an entrypoint or another user than root cannot be used, each bake leaves the old image without a name, and `prepare` records no version of the base |
+| `ImageCommand.swift` | `image prepare --docker` without `docker:` in the config makes an arm64 image, also on x86 |
+| `FleetEngine+ImageUpdates.swift` | A restart forgets a newer version until the next daily check, and an automatic bake that fails is tried again every minute |
 
 ## Test migration
 `KinhinKitTests/Runtimes*`, `Images*`, `Container*`, `Tart*`; fakes from `KinhinTestSupport`.

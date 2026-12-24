@@ -37,16 +37,15 @@ impl Tool {
         Self { program, services }
     }
 
-    pub(crate) const fn services(&self) -> &Services {
+    /// What it needs from the rest of the process.
+    #[must_use]
+    pub const fn services(&self) -> &Services {
         &self.services
     }
 
     /// A command of this tool.
-    pub(crate) fn command<A: Into<String>>(
-        &self,
-        arguments: impl IntoIterator<Item = A>,
-        timeout: Duration,
-    ) -> Command {
+    #[must_use]
+    pub fn command<A: Into<String>>(&self, arguments: impl IntoIterator<Item = A>, timeout: Duration) -> Command {
         Command {
             timeout,
             ..Command::new(&self.program, arguments)
@@ -54,7 +53,10 @@ impl Tool {
     }
 
     /// Runs `command` to its end. One that ran and failed is a result.
-    pub(crate) async fn run(&self, command: &Command, cancel: &CancellationToken) -> Result<ShellResult, RuntimeError> {
+    ///
+    /// # Errors
+    /// When there is no result: it did not start, or `cancel` was cancelled first.
+    pub async fn run(&self, command: &Command, cancel: &CancellationToken) -> Result<ShellResult, RuntimeError> {
         self.services.runner.run(command, cancel).await.map_err(no_result)
     }
 
@@ -70,7 +72,10 @@ impl Tool {
     }
 
     /// `result`, or the error that says that `what` failed.
-    pub(crate) fn require(&self, result: ShellResult, what: impl Into<String>) -> Result<ShellResult, RuntimeError> {
+    ///
+    /// # Errors
+    /// When the command failed.
+    pub fn require(&self, result: ShellResult, what: impl Into<String>) -> Result<ShellResult, RuntimeError> {
         if result.succeeded() {
             return Ok(result);
         }
@@ -82,7 +87,8 @@ impl Tool {
     }
 
     /// What a failed command said, masked.
-    pub(crate) fn excerpt(&self, result: &ShellResult) -> String {
+    #[must_use]
+    pub fn excerpt(&self, result: &ShellResult) -> String {
         failure_excerpt(result, &self.services.redactor)
     }
 }

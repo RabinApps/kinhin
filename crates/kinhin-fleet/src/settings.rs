@@ -8,9 +8,10 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, Route};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
+use kinhin_images::Candidate;
 use kinhin_plan::scale::{Bounds, Budget};
 
 pub(crate) use host::HostPool;
@@ -61,6 +62,9 @@ pub struct Settings {
     pub(crate) auto_resume: bool,
     pub(crate) healing: Healing,
     pub(crate) eta: Eta,
+    pub(crate) image_updates: ImageUpdates,
+    /// The image to look for a newer base of, if any.
+    pub(crate) followed: Option<Candidate>,
     /// For the log, when the engine starts.
     pub(crate) notes: Vec<String>,
 }
@@ -112,6 +116,8 @@ impl Settings {
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
             eta: config.eta.clone(),
+            followed: Candidate::followed(docker, config.image_updates.mode),
+            image_updates: config.image_updates.clone(),
             notes: notes(config, docker.platform.is_emulated(host.arch), docker_cap),
             accounts,
         })

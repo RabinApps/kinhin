@@ -57,8 +57,9 @@ pub(super) enum Decision {
 }
 
 /// Whether the forge has to say how `record`'s instance goes on. One whose runner was registered is only watched again.
+/// One that waited for a job has none, or the last engine ended after it claimed one.
 pub(super) fn needs_listing(record: &VmRecord) -> bool {
-    !matches!(record.phase, VmPhase::Ready | VmPhase::Busy)
+    !matches!(record.phase, VmPhase::Ready | VmPhase::Busy) || record.awaiting_job == Some(true)
 }
 
 pub(super) fn decide(finding: &Finding<'_>) -> Decision {

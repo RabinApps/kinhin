@@ -24,6 +24,8 @@ pub(super) struct Followed {
     /// When its runner was first seen busy, on the clock that runs while the machine sleeps. `None` when it was busy
     /// before this engine looked, so nobody knows since when.
     began: Option<Duration>,
+    /// How its last job went, where only the instance itself knows that.
+    outcome: Option<JobOutcome>,
 }
 
 /// What this engine recorded, oldest first. A rebuild after someone cleared the history starts from this.
@@ -114,6 +116,13 @@ impl Fleet {
         }
     }
 
+    /// The instance `id` says how its last job went.
+    pub(crate) fn job_told(&self, id: &InstanceId, outcome: JobOutcome) {
+        if self.eta.settings.enabled {
+            lock(&self.eta.followed).entry(id.clone()).or_default().outcome = Some(outcome);
+        }
+    }
+
     /// Forgets the instances that are not in `ids`.
     pub(crate) fn follow_only(&self, ids: &BTreeSet<&str>) {
         lock(&self.eta.followed).retain(|id, _| ids.contains(id.as_str()));
@@ -134,7 +143,10 @@ impl Fleet {
             // After a new token it is another one.
             let forge = fleet.forge(account.as_str()).unwrap_or(forge);
             let job = followed.job.unwrap_or_default();
-            let outcome = fleet.outcome(&id, &*forge, &job, &run).await.unwrap_or_default();
+            let outcome = match followed.outcome {
+                Some(outcome) => outcome,
+                None => fleet.outcome(&id, &*forge, &job, &run).await.unwrap_or_default(),
+            };
             let now = fleet.now.get();
             if let Some(timing) = JobTiming::new(account.as_str(), Some(runtime), job, outcome, observed, now) {
                 fleet.record(timing).await;

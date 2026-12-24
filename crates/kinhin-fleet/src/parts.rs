@@ -13,6 +13,7 @@ use kinhin_domain::{Forge, HostUsage, InstanceNaming, Runtime, Secret};
 
 use crate::error::ConnectError;
 use crate::healing::{HealingParts, HealingTimings};
+use crate::image_updates::ImageSource;
 use crate::run_stamp::RunStamp;
 use crate::settings::{AccountSettings, Settings};
 
@@ -62,6 +63,8 @@ pub struct Parts {
     pub host_usage: Arc<dyn Fn() -> Option<HostUsage> + Send + Sync>,
     /// What healing needs.
     pub healing: HealingParts,
+    /// The image of the containers.
+    pub images: Arc<dyn ImageSource>,
     /// How long the engine waits for what.
     pub timings: Timings,
 }

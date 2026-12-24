@@ -1,4 +1,4 @@
-use kinhin_config::{Facts, Machine, load};
+use kinhin_config::{Facts, ImageUpdateMode, Machine, load};
 use kinhin_domain::{
     ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp, VmPhase,
 };
@@ -77,7 +77,6 @@ fn everything_this_engine_cannot_do_is_named() {
             "telemetry: {enabled: true, endpoint: 'http://localhost:4318'}",
             "telemetry",
         ),
-        ("image_updates: {check_interval_hours: 5}", "image_updates"),
         ("tasks: [{name: nightly, run: 'true', isolation: none}]", "tasks"),
         ("placement: {enabled: true}", "placement"),
         ("registry_cache_path: /big/cache", "storage"),
@@ -86,7 +85,6 @@ fn everything_this_engine_cannot_do_is_named() {
         ("token_ttl: 60", "token_ttl"),
         ("tart_path: /opt/tart", "tart_path"),
         ("tart_softnet: true", "tart_softnet"),
-        ("image_bake_timeout: 45m", "image_bake_timeout"),
         ("tart: {linux: {provision_script: /setup.sh}}", "tart"),
     ] {
         let config = config(&gitea(&format!("{DOCKER}{more}")), HostOs::Linux);
@@ -100,12 +98,24 @@ fn everything_this_engine_cannot_do_is_named() {
 
 #[test]
 fn settings_of_the_docker_section_are_named_too() {
-    let docker = "docker: {image: runner, disk_gb: 9, base_image: 'ubuntu:24.04', provision_script: 'true', toolchains: \
-                  {specs: [node@22]}}";
-    let config = config(&gitea(docker), HostOs::Linux);
+    let config = config(&gitea("docker: {image: runner, disk_gb: 9}"), HostOs::Linux);
     let refusal = Settings::new(&config, &host()).unwrap_err();
-    let names = ["disk_gb", "toolchains", "base_image", "provision_script"].map(|name| format!("docker.{name}"));
-    assert_eq!(refusal, Unsupported(names.to_vec()));
+    assert_eq!(refusal, Unsupported(vec!["docker.disk_gb".to_owned()]));
+}
+
+// ToolchainLabelsTests
+#[test]
+fn a_runner_has_the_labels_of_the_toolchains_in_its_image() {
+    let text = "docker: {image: runner, base_image: 'debian:13', provision_script: /setup.sh, toolchains: {specs: \
+                [node@22, go]}}\nimage_bake_timeout: 45m\nimage_updates: {mode: approve}";
+    let settings = Settings::new(&config(&gitea(text), HostOs::Linux), &host()).unwrap();
+    assert!(settings.labels.ends_with(&["node".to_owned(), "node-22".to_owned()]));
+    let followed = settings.followed.unwrap();
+    assert_eq!(
+        (followed.image.as_str(), followed.reference.as_str()),
+        ("docker:runner", "debian:13")
+    );
+    assert_eq!(settings.image_updates.mode, ImageUpdateMode::Approve);
 }
 
 #[test]
@@ -116,9 +126,9 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and \
-         Buildkite accounts, and this config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket), \
-         container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
+        "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this \
+         config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket without isolation: shared or \
+         none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
          settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
@@ -129,7 +139,7 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
 #[test]
 fn what_is_missing_for_a_forge_is_refused_by_name() {
     let hub = |more: &str| accounts(&format!("{{name: hub, forge: github, scope: acme/web{more}}}")) + DOCKER;
-    let kite = accounts("{name: kite, forge: buildkite, scope: acme/ci}");
+    let bucket = accounts("{name: bucket, forge: bitbucket, scope: acme/ci}");
     let to_host = "runtimes: {default: docker, routes: [{pattern: acme/api, runtime: host, consent: true}]}\n";
     for (text, expected) in [
         (hub(", scale_set: {name: mine}"), "account 'hub' (scale_set)"),
@@ -142,8 +152,12 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
             "account 'lab' (forge: gitlab, with a route to runtime: host)",
         ),
         (
-            kite.clone() + DOCKER,
-            "account 'kite' (forge: buildkite without isolation: shared or none)",
+            bucket.clone() + DOCKER,
+            "account 'bucket' (forge: bitbucket without isolation: shared or none)",
+        ),
+        (
+            bucket.clone() + DOCKER + "isolation: shared\n" + to_host,
+            "account 'bucket' (forge: bitbucket, with a route to runtime: host)",
         ),
     ] {
         let refusal = Settings::new(&config(&text, HostOs::Linux), &host()).unwrap_err();
@@ -152,8 +166,15 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
     let settings = Settings::new(&config(&(hub("") + "labels: [Mine]"), HostOs::Linux), &host()).unwrap();
     assert_eq!(settings.fleet_labels, ["Mine"]);
     for isolation in ["shared", "none"] {
-        let text = format!("{kite}{DOCKER}isolation: {isolation}");
+        let text = format!("{bucket}{DOCKER}isolation: {isolation}");
         Settings::new(&config(&text, HostOs::Linux), &host()).unwrap();
+    }
+    for account in [
+        "{name: kite, forge: buildkite, scope: acme/ci}",
+        "{name: ado, forge: azuredevops, scope: Pool, labels: [kinhin], instance: 'https://dev.azure.com/acme'}",
+    ] {
+        let settings = Settings::new(&config(&(accounts(account) + DOCKER), HostOs::Linux), &host()).unwrap();
+        assert_eq!(settings.accounts[0].isolation, IsolationMode::Strict);
     }
 }
 

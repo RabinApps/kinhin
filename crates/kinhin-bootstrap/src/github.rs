@@ -8,7 +8,7 @@ use kinhin_domain::RegistrationRequest;
 
 use crate::STOP_AGENT;
 use crate::quote::shell_quote;
-use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX};
+use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX, Template};
 use crate::template::render;
 
 const SHARED: &str = include_str!("scripts/github/shared.sh");
@@ -76,7 +76,10 @@ fn isolated(request: &RegistrationRequest<'_>, values: &Values) -> String {
         let directory = format!("{AGENT}-{index}");
         let directories = Directories {
             agent: &directory,
-            template: Some(AGENT),
+            template: Some(Template {
+                path: AGENT,
+                program: "config.sh",
+            }),
             work: Some(&format!("/opt/work-{index}")),
         };
         users += &user.set_up_script(&directories, request.route.runner_user_sudo);

@@ -13,7 +13,7 @@ use crate::quote::shell_quote;
 use crate::registration::runner_names;
 use crate::runner_user::PRELUDE;
 use crate::template::render;
-use crate::user_agents::{SandboxedAgent, UserAgent, sandboxed_script, start_check_script};
+use crate::user_agents::{EarlyEnd, SandboxedAgent, UserAgent, sandboxed_script, start_check_script};
 
 const SINGLE: &str = include_str!("scripts/buildkite/single.sh");
 const ISOLATED: &str = include_str!("scripts/buildkite/isolated.sh");
@@ -40,7 +40,7 @@ pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -
     let job = job.map(|job| job.expose().as_str());
     let agents = Agents {
         token: shell_quote(request.token.expose()),
-        tags: tags(&request.forge.labels(), request.labels.unwrap_or_default()).join(","),
+        tags: buildkite_tags(&request.forge.labels(), request.labels.unwrap_or_default()).join(","),
         job: job.unwrap_or_default(),
         lifetime: if request.route.ephemeral { ONE_JOB } else { "" },
     };
@@ -90,7 +90,7 @@ impl Agents<'_> {
         let agents: Vec<_> = (1..).zip(names).map(agent).collect();
         let sudo = request.route.runner_user_sudo;
         let users: Vec<_> = agents.iter().map(|agent| agent.set_up_script(sudo)).collect();
-        let secret = ("BUILDKITE_AGENT_TOKEN", request.token);
+        let secret = Some(("BUILDKITE_AGENT_TOKEN", request.token));
         let starts = agents
             .iter()
             .zip(names)
@@ -101,28 +101,28 @@ impl Agents<'_> {
                 ("prelude", PRELUDE),
                 ("users", &users.join("\n")),
                 ("starts", &starts.collect::<Vec<_>>().join("\n")),
-                ("check", &start_check_script(&agents)),
+                ("check", &start_check_script(&agents, EarlyEnd::FailsOnError)),
                 ("count", &names.len().to_string()),
             ],
         )
     }
 
     fn sandboxed(&self, names: Vec<String>) -> String {
-        let agent = |name: String| SandboxedAgent {
-            arguments: vec![name.clone(), self.tags.clone(), self.job.to_owned()],
-            name,
-            secret: self.token.clone(),
-        };
-        let agents: Vec<_> = names.into_iter().map(agent).collect();
         let command = render(SANDBOXED_AGENT, &[("lifetime", self.lifetime)]);
-        sandboxed_script(PROGRAM, &command, &agents, Some(LOG))
+        let agent = |(index, name): (usize, String)| {
+            let arguments = [&*name.clone(), &self.tags, self.job];
+            SandboxedAgent::new(index, name, &self.token, &command, &arguments)
+        };
+        let agents: Vec<_> = (1..).zip(names).map(agent).collect();
+        sandboxed_script(PROGRAM, &agents, Some(LOG))
     }
 }
 
 /// The tags of the agents: the labels of the account, and those of the pool whose key the account does not use. What the
 /// pool runs on (`kinhin-docker`) becomes a tag too, the only thing a job can ask for. Its labels without a key mean
 /// nothing to Buildkite.
-fn tags(account_labels: &[String], pool_labels: &[String]) -> Vec<String> {
+#[must_use]
+pub fn buildkite_tags(account_labels: &[String], pool_labels: &[String]) -> Vec<String> {
     let mut tags = account_labels.to_vec();
     let key_of = |tag: &str| split_agent_tag(tag).map(|(key, _)| key.to_owned());
     let mut keys: BTreeSet<_> = tags.iter().filter_map(|tag| key_of(tag)).collect();
@@ -164,7 +164,7 @@ mod tests {
                 vec!["queue=a", "kinhin-runtime=host"],
             ),
         ] {
-            assert_eq!(tags(&owned(&account), &owned(&pool)), expected);
+            assert_eq!(buildkite_tags(&owned(&account), &owned(&pool)), expected);
         }
     }
 }

@@ -116,7 +116,11 @@ impl DockerRuntime {
         find(&*self.host.files, name, configured, self.host.path.as_deref(), extra)
     }
 
-    fn tool(&self) -> Result<Tool, RuntimeError> {
+    /// The `docker` command, for what is not about instances, such as images.
+    ///
+    /// # Errors
+    /// When Docker is not installed.
+    pub fn tool(&self) -> Result<Tool, RuntimeError> {
         let missing = Error::NotInstalled {
             title: "Docker",
             binary: "docker",

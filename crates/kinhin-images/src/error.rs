@@ -1,0 +1,85 @@
+//! The errors of this crate.
+
+use kinhin_core::credentials::CredentialError;
+use kinhin_domain::{CategorizedError, ErrorCategory, RuntimeError};
+
+/// Why an image could not be made, followed or removed. The texts are Swift's.
+#[derive(Debug, thiserror::Error)]
+pub enum ImageError {
+    /// A step of making it failed. The image of that name is the one from before.
+    #[error("container image provisioning failed: {0}")]
+    Provisioning(String),
+    /// Nobody could use it: there is no token for any forge.
+    #[error("no platform credentials: store at least one platform token first (kinhin auth set --account NAME)")]
+    NoCredentials,
+    /// The user's script cannot be run.
+    #[error("user provision script '{path}': {why}")]
+    ProvisionScript {
+        /// The script.
+        path: String,
+        /// Why not.
+        why: String,
+    },
+    /// A release feed or a registry did not give a usable answer.
+    #[error("runner release feed '{feed}' returned an unusable payload: {why}")]
+    MalformedFeed {
+        /// What was asked.
+        feed: String,
+        /// What is wrong with the answer.
+        why: String,
+    },
+    /// The registry shows this image to nobody without an account, or does not have it.
+    #[error(
+        "'{reference}' is not a public image on {host}, so kinhin cannot follow it (a locally built image has no \
+         registry)"
+    )]
+    NotOnRegistry {
+        /// The image.
+        reference: String,
+        /// The registry.
+        host: String,
+    },
+    /// Some of the images to remove are still there.
+    #[error("image deletion failed for {} target(s): {}", .0.len(), .0.join("; "))]
+    Deletion(Vec<String>),
+    /// The stored tokens cannot be read, so nobody knows which agents the image needs.
+    #[error(transparent)]
+    Credentials(#[from] CredentialError),
+    /// Docker could not be used, or the caller cancelled the work.
+    #[error(transparent)]
+    Runtime(#[from] RuntimeError),
+}
+
+impl ImageError {
+    /// Whether the caller cancelled the work.
+    #[must_use]
+    pub const fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Runtime(RuntimeError::Cancelled))
+    }
+}
+
+impl CategorizedError for ImageError {
+    fn category(&self) -> ErrorCategory {
+        match self {
+            Self::Runtime(error) => error.category(),
+            Self::Credentials(error) => error.category(),
+            _ => ErrorCategory::Runtime,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kinhin_core::credentials::StoreError;
+    use kinhin_core::paths::Platform;
+
+    use super::*;
+
+    #[test]
+    fn an_error_from_below_keeps_its_category() {
+        let platform = Platform::MacOs;
+        let unreadable = CredentialError::from(StoreError::Unavailable { platform });
+        let category = unreadable.category();
+        assert_eq!(ImageError::from(unreadable).category(), category);
+    }
+}

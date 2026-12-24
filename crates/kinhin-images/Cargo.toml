@@ -9,3 +9,24 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+futures-util.workspace = true
+kinhin-bootstrap.workspace = true
+kinhin-config.workspace = true
+kinhin-core.workspace = true
+kinhin-domain.workspace = true
+kinhin-runtimes.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+kinhin-testkit.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+wiremock.workspace = true

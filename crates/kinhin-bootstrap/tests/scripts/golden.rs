@@ -2,8 +2,9 @@
 
 use kinhin_bootstrap::container::{self, CacheVariable};
 use kinhin_bootstrap::{
-    BootstrapError, RunnerVersion, buildkite_agent_install_script, gitea_runner_install_script,
-    github_runner_install_script, gitlab_runner_install_script,
+    BootstrapError, RunnerVersion, azure_agent_install_script, bitbucket_runner_install_script,
+    buildkite_agent_install_script, gitea_runner_install_script, github_runner_install_script,
+    gitlab_runner_install_script,
 };
 use kinhin_domain::{ForgeId, ForgeRegistration, IsolationMode, LinuxPlatform, RegistrationGuest};
 
@@ -17,6 +18,22 @@ macro_rules! golden {
 }
 
 golden![
+    "azuredevops-lasting-one",
+    "azuredevops-lasting-two-hostile-values",
+    "azuredevops-sandbox-one-lasting-without-labels",
+    "azuredevops-sandbox-two",
+    "azuredevops-shared-one",
+    "azuredevops-shared-one-hostile-values",
+    "azuredevops-shared-two-with-sudo",
+    "azuredevops-shared-two-without-labels",
+    "azuredevops-strict",
+    "azuredevops-strict-hostile-values",
+    "bitbucket-sandbox-one",
+    "bitbucket-sandbox-two",
+    "bitbucket-shared-one",
+    "bitbucket-shared-one-hostile-values",
+    "bitbucket-shared-two-hostile-values",
+    "bitbucket-shared-two-with-sudo",
     "buildkite-lasting-one",
     "buildkite-sandbox-one-with-a-job",
     "buildkite-sandbox-two",
@@ -51,6 +68,10 @@ golden![
     "gitlab-shared-two-with-sudo",
     "gitlab-strict",
     "gitlab-strict-hostile-values",
+    "image-azure-agent-amd64",
+    "image-azure-agent-arm64",
+    "image-bitbucket-runner-amd64",
+    "image-bitbucket-runner-arm64",
     "image-buildkite-agent-amd64",
     "image-buildkite-agent-arm64",
     "image-docker",
@@ -350,6 +371,115 @@ fn the_token_of_one_job_is_not_for_several_agents() {
     );
 }
 
+// AzureRegistrationScriptTests, AzureHoldScriptTests and RunnerSandboxScriptTests
+#[test]
+fn a_container_for_azure_gets_the_script_swift_builds() {
+    let one = Case::azure();
+    let lasting = |case| Case {
+        ephemeral: false,
+        ..case
+    };
+    let two = |case| Case { runners: 2, ..case };
+    let strict = |case| Case {
+        isolation: IsolationMode::Strict,
+        ..case
+    };
+    let sandbox = |case| Case { sandbox: true, ..case };
+    let without_labels = Case {
+        labels: Vec::new(),
+        ..one.clone()
+    };
+    let hostile = Case {
+        forge: ForgeId::AzureDevOps,
+        ..Case::hostile()
+    };
+    for (name, case) in [
+        // What the pool runs on is a capability too, and a label of the account wins over the pool's.
+        (
+            "azuredevops-shared-one",
+            Case {
+                pool_labels: Some(strings(&["self-hosted", "kinhin-docker", "TEAM=x"])),
+                ..one.clone()
+            },
+        ),
+        ("azuredevops-lasting-one", lasting(one.clone())),
+        ("azuredevops-shared-one-hostile-values", hostile.clone()),
+        ("azuredevops-strict", strict(one.clone())),
+        ("azuredevops-strict-hostile-values", strict(hostile.clone())),
+        (
+            "azuredevops-shared-two-with-sudo",
+            Case {
+                sudo: true,
+                ..two(one.clone())
+            },
+        ),
+        ("azuredevops-shared-two-without-labels", two(without_labels.clone())),
+        ("azuredevops-lasting-two-hostile-values", two(lasting(hostile))),
+        ("azuredevops-sandbox-two", two(sandbox(one))),
+        (
+            "azuredevops-sandbox-one-lasting-without-labels",
+            sandbox(lasting(without_labels)),
+        ),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+// AzureHoldScriptTests, a strict instance with several agents or a sandbox
+#[test]
+fn a_strict_instance_of_azure_has_one_agent_without_a_sandbox() {
+    let (several, sandbox) = (2, true);
+    for (runners, sandbox) in [(several, false), (1, sandbox)] {
+        let case = Case {
+            isolation: IsolationMode::Strict,
+            runners,
+            sandbox,
+            ..Case::azure()
+        };
+        let error = case.build(RegistrationGuest::LinuxContainer).err();
+        assert_eq!(error, Some(BootstrapError::StrictAzureShares));
+    }
+}
+
+// BitbucketRegistrationScriptTests and RunnerSandboxScriptTests
+#[test]
+fn a_container_for_bitbucket_gets_the_script_swift_builds() {
+    let (one, two) = (Case::bitbucket(), Case::two_on_bitbucket());
+    let sandbox = |case| Case { sandbox: true, ..case };
+    for (name, case) in [
+        ("bitbucket-shared-one", one.clone()),
+        ("bitbucket-shared-one-hostile-values", one.clone().with_hostile_values()),
+        (
+            "bitbucket-shared-two-with-sudo",
+            Case {
+                sudo: true,
+                ..two.clone()
+            },
+        ),
+        ("bitbucket-shared-two-hostile-values", two.clone().with_hostile_values()),
+        ("bitbucket-sandbox-one", sandbox(one)),
+        ("bitbucket-sandbox-two", sandbox(two)),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+#[test]
+fn what_no_script_of_bitbucket_can_do_is_refused() {
+    let guest = RegistrationGuest::LinuxContainer;
+    let strict = Case {
+        isolation: IsolationMode::Strict,
+        ..Case::bitbucket()
+    };
+    assert_eq!(strict.build(guest).err(), Some(BootstrapError::StrictBitbucket));
+    let unknown = Case {
+        runners: 2,
+        ..Case::bitbucket()
+    };
+    let missing = BootstrapError::MissingBitbucketBundle("kinhin-1-r1".to_owned());
+    assert_eq!(unknown.build(guest).err(), Some(missing));
+}
+
 #[test]
 fn a_scale_set_is_refused() {
     let case = Case {
@@ -429,7 +559,7 @@ fn a_registration_that_is_not_ported_is_refused() {
                 forge,
                 ..Case::gitlab()
             };
-            let is_ported = !matches!(forge, ForgeId::AzureDevOps | ForgeId::Bitbucket) && guest == guests[1];
+            let is_ported = guest == guests[1];
             let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
             assert_eq!(case.build(guest).err(), expected, "{forge:?} {guest:?}");
         }
@@ -443,6 +573,7 @@ fn an_image_gets_the_scripts_swift_builds() {
     let github = RunnerVersion::new("2.337.0").unwrap();
     let gitlab = RunnerVersion::new("19.4.1").unwrap();
     let buildkite = RunnerVersion::new("4.0.9").unwrap();
+    let azure = RunnerVersion::new("4.273.0").unwrap();
     for (name, script) in [
         ("image-prerequisites", container::image_prerequisites_script()),
         ("image-docker", container::image_docker_script()),
@@ -477,6 +608,22 @@ fn an_image_gets_the_scripts_swift_builds() {
         (
             "image-buildkite-agent-amd64",
             buildkite_agent_install_script(&buildkite, LinuxPlatform::Amd64),
+        ),
+        (
+            "image-azure-agent-arm64",
+            azure_agent_install_script(&azure, LinuxPlatform::Arm64),
+        ),
+        (
+            "image-azure-agent-amd64",
+            azure_agent_install_script(&azure, LinuxPlatform::Amd64),
+        ),
+        (
+            "image-bitbucket-runner-arm64",
+            bitbucket_runner_install_script(LinuxPlatform::Arm64),
+        ),
+        (
+            "image-bitbucket-runner-amd64",
+            bitbucket_runner_install_script(LinuxPlatform::Amd64),
         ),
     ] {
         assert_golden(name, &script);

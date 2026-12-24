@@ -7,6 +7,7 @@
 mod image;
 
 pub(crate) use image::HelperImage;
+pub use image::firewall_image;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

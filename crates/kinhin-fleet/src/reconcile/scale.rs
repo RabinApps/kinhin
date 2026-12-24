@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, ForgeRunner, InstanceId, RuntimeId, VmPhase, VmRecord};
 use kinhin_plan::scale::{Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
 
 use super::demand::Demand;
@@ -41,7 +41,7 @@ impl Fleet {
         records
     }
 
-    fn plan_input(&self, demand: &Demand) -> Input {
+    pub(super) fn plan_input(&self, demand: &Demand) -> Input {
         let settings = &self.parts.settings;
         let docker = RuntimeId::Docker;
         let is_served = |account: &String| {
@@ -158,7 +158,7 @@ impl Fleet {
             }
         };
         for (id, record) in self.records() {
-            if surplus.contains(&record.id) && self.is_still_idle(&id, &record).await {
+            if surplus.contains(&record.id) && self.may_remove(&id, &record).await {
                 self.schedule_teardown(&id, "scale down");
             }
         }
@@ -167,10 +167,30 @@ impl Fleet {
     /// Whether `record`'s instance is `ready` and its forge says now that no runner of it works. The phase comes from a
     /// list that is a few seconds old: a job that a runner took since then may be the one that left the queue.
     pub(crate) async fn is_still_idle(&self, id: &InstanceId, record: &VmRecord) -> bool {
-        let forge = record.platform.as_deref().and_then(|account| self.forge(account));
-        let Some(forge) = forge.filter(|_| record.phase == VmPhase::Ready) else {
+        self.idle_runners(id, record).await.is_some()
+    }
+
+    /// [`Fleet::is_still_idle`], for a caller that removes the instance next. Where the forge refuses to remove a runner
+    /// that has a job, its runners go first, so that none gets one before the teardown. A refusal keeps the instance, as
+    /// does any other failure; a later pass tries again.
+    pub(crate) async fn may_remove(&self, id: &InstanceId, record: &VmRecord) -> bool {
+        let Some((forge, runners)) = self.idle_runners(id, record).await else {
             return false;
         };
+        for runner in runners.iter().filter(|_| forge.refuses_to_remove_busy_runners()) {
+            if let Err(error) = forge.delete_runner(&runner.id).await {
+                let text = format!("keeping: {} did not remove its runner ({error})", forge.name());
+                self.info(id.as_str(), &text);
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The runners of `record`'s instance and their forge, while the instance is idle.
+    async fn idle_runners(&self, id: &InstanceId, record: &VmRecord) -> Option<(Arc<dyn Forge>, Vec<ForgeRunner>)> {
+        let forge = record.platform.as_deref().and_then(|account| self.forge(account));
+        let forge = forge.filter(|_| record.phase == VmPhase::Ready)?;
         match self.observe(&*forge, record, true).await {
             Ok(runners) if runners.iter().any(|runner| runner.busy) => {
                 self.info(id.as_str(), "keeping: its runner took a job since the pass began");
@@ -182,13 +202,17 @@ impl Fleet {
                 });
                 // Its lifecycle finds it busy already, and would not count from any time.
                 self.job_began(id);
-                false
+                None
             }
-            Ok(_) => true,
+            // One that waited for a job may have claimed one meanwhile.
+            Ok(runners) => {
+                let now = self.store.get(id.as_str());
+                now.filter(|now| now.phase == VmPhase::Ready).map(|_| (forge, runners))
+            }
             Err(error) => {
                 let text = format!("holding scale-down: the runner list failed ({error})");
                 self.warn(id.as_str(), &text);
-                false
+                None
             }
         }
     }

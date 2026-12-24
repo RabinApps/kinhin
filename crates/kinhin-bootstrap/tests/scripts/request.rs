@@ -111,6 +111,39 @@ impl Case {
         }
     }
 
+    /// One agent of an organization, with the account's own token.
+    pub fn azure() -> Self {
+        Self {
+            forge: ForgeId::AzureDevOps,
+            url: "https://dev.azure.com/acme".to_owned(),
+            labels: strings(&["kinhin", "team=ios"]),
+            ..Self::default()
+        }
+    }
+
+    /// One runner, whose credential bundle the forge made with it.
+    pub fn bitbucket() -> Self {
+        let bundle = "{ws-1}||{run-1}|client|secret";
+        Self {
+            forge: ForgeId::Bitbucket,
+            registration: ForgeRegistration::PerRunner,
+            runner_tokens: BTreeMap::from([("kinhin-1".to_owned(), bundle.to_owned())]),
+            ..Self::default()
+        }
+    }
+
+    /// Two runners, the second one of a repository.
+    pub fn two_on_bitbucket() -> Self {
+        let first = "{ws-1}||{run-1}|client|secret";
+        let second = "{ws-1}|{repo-1}|{run-2}|client2|secret2";
+        let bundle = |(name, bundle): (&str, &str)| (name.to_owned(), bundle.to_owned());
+        Self {
+            runners: 2,
+            runner_tokens: [("kinhin-1-r1", first), ("kinhin-1-r2", second)].map(bundle).into(),
+            ..Self::bitbucket()
+        }
+    }
+
     /// The same runners with [`hostile`](Self::hostile) values.
     pub fn with_hostile_values(self) -> Self {
         let Self { url, token, .. } = Self::hostile();

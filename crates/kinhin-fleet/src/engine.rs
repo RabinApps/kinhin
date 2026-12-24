@@ -150,6 +150,7 @@ impl Engine {
         self.fleet.drain().await;
         lock(&self.fleet.held).clear();
         self.fleet.end_healing();
+        self.fleet.end_following();
         self.fleet.board.change(|status| status.running = false);
     }
 }
@@ -179,6 +180,7 @@ impl Fleet {
         let _ = started.send(result);
         if has_started {
             self.tasks.spawn(Arc::clone(self).heal(run.clone()));
+            self.tasks.spawn(Arc::clone(self).follow_image(run.clone()));
             self.reconcile(run).await;
         }
     }

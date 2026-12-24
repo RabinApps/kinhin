@@ -12,7 +12,7 @@ use crate::quote::shell_quote;
 use crate::registration::runner_names;
 use crate::runner_user::PRELUDE;
 use crate::template::render;
-use crate::user_agents::{SandboxedAgent, UserAgent, sandboxed_script, start_check_script};
+use crate::user_agents::{EarlyEnd, SandboxedAgent, UserAgent, sandboxed_script, start_check_script};
 
 const SINGLE: &str = include_str!("scripts/gitlab/single.sh");
 const DEREGISTER: &str = include_str!("scripts/gitlab/deregister.sh").trim_ascii_end();
@@ -106,7 +106,9 @@ fn isolated(url: &str, runners: &[Runner<'_>], sudo: bool) -> String {
     let starts: Vec<_> = agents
         .iter()
         .zip(runners)
-        .map(|(agent, runner)| agent.start_script(&command, &[url, &runner.name], ("CI_SERVER_TOKEN", runner.token)))
+        .map(|(agent, runner)| {
+            agent.start_script(&command, &[url, &runner.name], Some(("CI_SERVER_TOKEN", runner.token)))
+        })
         .collect();
     render(
         ISOLATED,
@@ -114,18 +116,18 @@ fn isolated(url: &str, runners: &[Runner<'_>], sudo: bool) -> String {
             ("prelude", PRELUDE),
             ("users", &users.join("\n")),
             ("starts", &starts.join("\n")),
-            ("check", &start_check_script(&agents)),
+            ("check", &start_check_script(&agents, EarlyEnd::FailsOnError)),
             ("count", &runners.len().to_string()),
         ],
     )
 }
 
 fn sandboxed(url: &str, runners: &[Runner<'_>]) -> String {
-    let agent = |runner: &Runner<'_>| SandboxedAgent {
-        name: runner.name.clone(),
-        secret: shell_quote(runner.token.expose()),
-        arguments: vec![url.to_owned(), runner.name.clone()],
+    let agent = |(index, runner): (usize, &Runner<'_>)| {
+        let secret = shell_quote(runner.token.expose());
+        let arguments = [url, &runner.name];
+        SandboxedAgent::new(index, runner.name.clone(), &secret, SANDBOXED_AGENT, &arguments)
     };
-    let agents: Vec<_> = runners.iter().map(agent).collect();
-    sandboxed_script(&format!("{DIRECTORY}/gitlab-runner"), SANDBOXED_AGENT, &agents, None)
+    let agents: Vec<_> = (1..).zip(runners).map(agent).collect();
+    sandboxed_script(&format!("{DIRECTORY}/gitlab-runner"), &agents, None)
 }

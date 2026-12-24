@@ -7,11 +7,13 @@ use std::sync::{Mutex, PoisonError};
 use async_trait::async_trait;
 use kinhin_domain::{
     AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
-    ForgeRateLimit, ForgeRegistration, ForgeRunner, InstanceId, JobCorrelation, JobOutcome, PipelineDetail,
-    PipelineJob, PipelineLog, PipelineStep, QueueActionsForge, Secret,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobsForge, HeldJobsForge, InstanceId, JobAcquisitionForge,
+    JobCorrelation, JobOutcome, PipelineDetail, PipelineJob, PipelineLog, PipelineStep, QueueActionsForge, Secret,
 };
 use kinhin_testkit::control::{Control, FakeError};
 use kinhin_testkit::forge::{FakeForge, ForgeOperation};
+
+use crate::capabilities::Capabilities;
 
 #[derive(Default)]
 struct State {
@@ -43,6 +45,8 @@ pub struct TestForge {
     pub makes_runners: AtomicBool,
     /// The server says that its scope has many repositories.
     pub covers_many: AtomicBool,
+    /// What only some forges can do.
+    pub can: Capabilities,
 }
 
 impl TestForge {
@@ -56,6 +60,7 @@ impl TestForge {
             deregisters: AtomicBool::new(false),
             makes_runners: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
+            can: Capabilities::default(),
         }
     }
 
@@ -334,6 +339,25 @@ impl Forge for TestForge {
 
     fn queue_actions(&self) -> Option<&dyn QueueActionsForge> {
         self.has_queue_actions.load(Ordering::SeqCst).then_some(self)
+    }
+
+    fn refuses_to_remove_busy_runners(&self) -> bool {
+        self.can.refuse_removal.load(Ordering::SeqCst)
+    }
+
+    fn job_acquisition(&self) -> Option<&dyn JobAcquisitionForge> {
+        let is_on = self.can.acquire_jobs.load(Ordering::SeqCst);
+        is_on.then_some(&self.can)
+    }
+
+    fn guest_jobs(&self) -> Option<&dyn GuestJobsForge> {
+        let is_on = self.can.read_guests.load(Ordering::SeqCst);
+        is_on.then_some(&self.can)
+    }
+
+    fn held_jobs(&self) -> Option<&dyn HeldJobsForge> {
+        let is_on = self.can.hold_jobs.load(Ordering::SeqCst);
+        is_on.then_some(&self.can)
     }
 }
 

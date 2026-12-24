@@ -108,7 +108,7 @@ impl Runtime for TestRuntime {
     ) -> Result<ShellResult, RuntimeError> {
         let text = script.expose().clone();
         let result = self.fake.exec_registration(id, ip, script, timeout, cancel).await?;
-        if result.succeeded() && self.registers.load(Ordering::SeqCst) {
+        if result.succeeded() && text.starts_with("register ") && self.registers.load(Ordering::SeqCst) {
             self.bring_online(&text);
         }
         Ok(result)

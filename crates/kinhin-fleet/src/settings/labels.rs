@@ -1,6 +1,6 @@
 //! The labels of each pool. `RuntimePool.labelsFor` in `RuntimeRouting.swift`.
 
-use kinhin_config::Docker;
+use kinhin_config::{Docker, ToolchainPlatform, tool_labels};
 use kinhin_domain::LinuxPlatform;
 
 /// The label that names the Docker pool, for a workflow that wants a container.
@@ -21,7 +21,8 @@ fn marked(mut labels: Vec<String>, marker: &str) -> Vec<String> {
     labels
 }
 
-/// The labels the runners in Docker register with: those of the fleet, without what a Linux container is not.
+/// The labels the runners in Docker register with: those of the fleet, without what a Linux container is not, and those
+/// of the toolchains in the image.
 #[must_use]
 pub fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
     let own = docker.platform.runner_label();
@@ -38,6 +39,10 @@ pub fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
         if !labels.iter().any(|label| label.eq_ignore_ascii_case(own)) {
             labels.push(own.to_owned());
         }
+    }
+    let toolchains = docker.toolchains.iter();
+    for label in toolchains.flat_map(|toolchains| tool_labels(toolchains, ToolchainPlatform::Linux)) {
+        labels = marked(labels, &label);
     }
     labels
 }

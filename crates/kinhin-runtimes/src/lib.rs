@@ -18,6 +18,7 @@ mod tool;
 
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
+pub use firewall::firewall_image;
 pub use host::{Host, HostInterface, system_interfaces};
 pub use host_mode::{
     HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgentInstaller, HostAgentSource, HostRuntime,

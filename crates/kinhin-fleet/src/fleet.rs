@@ -18,6 +18,7 @@ use crate::error::EngineError;
 use crate::eta::Eta;
 use crate::healing::Healer;
 use crate::hold::DrainHold;
+use crate::image_updates::ImageFollower;
 use crate::isolation::runtime_of;
 use crate::live_log::LiveLogs;
 use crate::lock::lock;
@@ -53,7 +54,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
-/// | in `eta`, `usage`, `healer`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
+/// | in `eta`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
 /// Each is a leaf: no two of them are held at once, except `writing` in [`Store`] and the file in [`Healer`], and none across an await.
 ///
@@ -69,6 +70,7 @@ pub(crate) struct Fleet {
     pub(crate) marks: OneJobMarks,
     pub(crate) hold: DrainHold,
     pub(crate) healer: Healer,
+    pub(crate) follower: ImageFollower,
     pub(crate) eta: Eta,
     pub(crate) usage: Sampler,
     pub(crate) pipelines: PipelineCache,
@@ -118,6 +120,7 @@ impl Fleet {
             marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join("one-job-unenforced")),
             hold: DrainHold::default(),
             healer: Healer::new(&parts, now.clone()),
+            follower: ImageFollower::default(),
             eta: Eta::new(&parts.settings.eta, parts.eta_file.clone()),
             usage: Sampler::default(),
             pipelines: PipelineCache::default(),

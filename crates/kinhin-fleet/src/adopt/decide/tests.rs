@@ -192,3 +192,18 @@ fn only_an_instance_without_a_known_runner_needs_the_list() {
         assert_eq!(needs_listing(&case(*phase, "shared", 1).record), expected, "{phase:?}");
     }
 }
+
+/// It has no runner yet, or its record is older than its claim.
+#[test]
+fn an_instance_that_waited_for_a_job_waits_again() {
+    for (listing, expected) in [
+        (None, "hold"),
+        (Some(list("")), "Found as booting"),
+        (Some(list(".")), "Registered as ready"),
+        (Some(list("!.")), "Registered as busy"),
+    ] {
+        let mut case = case(VmPhase::Ready, "strict", 1).listing(listing);
+        case.record.awaiting_job = Some(true);
+        assert_eq!(case.decide(), expected);
+    }
+}

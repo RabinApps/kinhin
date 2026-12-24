@@ -3,5 +3,5 @@
 $kinhin_sudo pkill -KILL -u {{user}} 2>/dev/null || true
 $kinhin_sudo rm -rf {{directory}}
 $kinhin_sudo mkdir -p {{directory}}
-$kinhin_sudo cp {{program}} {{directory}}/
+$kinhin_sudo cp {{files}} {{directory}}/
 {{set_up}}

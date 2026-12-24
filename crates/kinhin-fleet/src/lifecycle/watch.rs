@@ -3,10 +3,20 @@
 use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase};
 use tokio::time::Instant;
 
+use super::guest::Worked;
+use super::held::Held;
 use super::verdict::{Answer, Question, Verdict};
 use super::{FINISHED, Worker};
 use crate::error::LifecycleError;
 use crate::isolation::runtime_of;
+
+/// What is known about the work of an instance.
+pub(super) struct Watched {
+    pub(super) verdict: Verdict,
+    /// The job may wait for this engine to let it go.
+    is_holding: bool,
+    pub(super) worked: Option<Worked>,
+}
 
 /// Asks now and then whether an instance is alive.
 struct Liveness {
@@ -24,7 +34,11 @@ impl Worker {
         let names = self.fleet.runner_names(&self.record);
         let deadline = started + timings.registration.max(boot_timeout);
         let semantics = self.forge().exit_semantics();
-        let mut verdict = Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline);
+        let mut watched = Watched {
+            verdict: Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline),
+            is_holding: true,
+            worked: None,
+        };
         let mut has_worked = false;
         let mut liveness = Liveness {
             asked: started,
@@ -32,9 +46,9 @@ impl Worker {
         };
         while Instant::now() < end {
             self.check()?;
-            let reason = self.look(&mut verdict).await;
+            let reason = self.look(&mut watched).await?;
             // A runner that came online proves that the start worked. A script that ended well does not.
-            if verdict.has_worked() && !has_worked {
+            if watched.verdict.has_worked() && !has_worked {
                 has_worked = true;
                 self.fleet.start_worked(runtime_of(&self.record));
             }
@@ -51,24 +65,47 @@ impl Worker {
     }
 
     /// Looks at the runners once. A list that cannot be read changes nothing.
-    async fn look(&self, verdict: &mut Verdict) -> Option<String> {
-        let runners = self.listed(false).await?;
+    async fn look(&self, watched: &mut Watched) -> Result<Option<String>, LifecycleError> {
+        let Some(runners) = self.listed(false).await else {
+            return Ok(None);
+        };
+        let verdict = &mut watched.verdict;
         let unseen = verdict.unseen(&runners);
         if !unseen.is_empty() {
             verdict.report(self.forge().runners_reported_finished(&unseen).await);
         }
         let sight = verdict.look(&runners, Instant::now());
+        if sight.phase == Some(VmPhase::Busy) {
+            watched.worked = None;
+            if watched.is_holding {
+                match self.release_held_job().await? {
+                    Held::Released => watched.is_holding = false,
+                    Held::Waiting => {}
+                    Held::Lost(reason) => {
+                        self.fleet
+                            .error(self.id.as_str(), &format!("{reason}; deleting the instance"));
+                        return Ok(Some(reason.to_owned()));
+                    }
+                }
+            }
+        }
         if let Some(phase) = sight.phase {
             self.enter(phase);
         }
-        let question = sight.question?;
+        let question = sight
+            .question
+            .filter(|_| !watched.worked.as_ref().is_some_and(Worked::is_early));
+        let Some(question) = question else {
+            return Ok(None);
+        };
         let Some(fresh) = self.listed(true).await else {
             verdict.unanswered();
-            return None;
+            return Ok(None);
         };
-        match verdict.answer(question, &fresh) {
+        let reason = match verdict.answer(question, &fresh) {
             Answer::Keep => None,
-            Answer::Finished => Some(self.finished(question, verdict).await),
+            Answer::Finished if question == Question::Idle => return self.idle(watched).await,
+            Answer::Finished => Some(self.gone(verdict).await),
             Answer::NeverRegistered => {
                 self.warn("its runners never came online");
                 let runtime = runtime_of(&self.record);
@@ -81,16 +118,16 @@ impl Worker {
                 self.warn(&text);
                 None
             }
-        }
+        };
+        Ok(reason)
     }
 
-    async fn finished(&self, question: Question, verdict: &Verdict) -> String {
-        let is_gone = question == Question::Gone;
+    async fn gone(&self, verdict: &Verdict) -> String {
         // Such a runner can come and go without any list that shows it online.
-        if is_gone && self.is_one_job() {
+        if self.is_one_job() {
             self.fleet.start_worked(runtime_of(&self.record));
         }
-        if is_gone && !self.has_served(verdict).await {
+        if !self.has_served(verdict).await {
             self.warn("its runners vanished before they took a job");
             return "runners vanished".to_owned();
         }

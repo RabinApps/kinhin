@@ -26,6 +26,7 @@ use tokio::time::{Instant, timeout};
 use crate::connector::{StoppedClock, TestClock, TestConnector};
 use crate::forge::TestForge;
 use crate::healer::{TestAdvisor, TestRepairs};
+use crate::images::TestImages;
 use crate::runtime::{Teardowns, TestRuntime};
 
 pub const NOW: f64 = 1_797_000_000.0;
@@ -72,6 +73,7 @@ pub struct World {
     pub connector: Arc<TestConnector>,
     pub repairs: Arc<TestRepairs>,
     pub advisor: Arc<TestAdvisor>,
+    pub images: Arc<TestImages>,
     pub disk_gb: Arc<AtomicU32>,
     /// How often the machine was measured.
     pub host_samples: Arc<AtomicUsize>,
@@ -163,6 +165,9 @@ impl Setup {
             "accounts: [{accounts}]\ndocker: {{image: runner, max_slots: 20{}}}\nhealing: {{{}}}\n{}",
             self.docker, self.healing, self.more
         );
+        // Following an image writes a file, in the middle of the scenarios about a disk that fails.
+        let follows = self.more.contains("image_updates");
+        let text = text + if follows { "" } else { "\nimage_updates: {mode: off}" };
         let naming = InstanceNaming::default();
         let facts = Facts {
             host: HostFacts {
@@ -216,6 +221,7 @@ impl Setup {
         });
         let repairs = Arc::new(TestRepairs::default());
         let advisor = Arc::new(TestAdvisor::default());
+        let images = Arc::new(TestImages::default());
         let asked: Option<Arc<dyn Advisor>> = if self.has_advisor { Some(advisor.clone()) } else { None };
         let clock: Arc<dyn Clock> = Arc::new(TestClock(Instant::now()));
         let redactor = Arc::new(LogRedactor::new().unwrap());
@@ -261,6 +267,7 @@ impl Setup {
                 repairs: repairs.clone(),
                 advisor: asked,
             },
+            images: images.clone(),
             timings: self.timings,
         };
         World {
@@ -273,6 +280,7 @@ impl Setup {
             connector,
             repairs,
             advisor,
+            images,
             disk_gb,
             host_samples,
             log,

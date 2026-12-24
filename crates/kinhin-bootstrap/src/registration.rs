@@ -2,7 +2,7 @@
 
 use kinhin_domain::{ForgeId, ForgeRegistration, RegistrationGuest, RegistrationRequest, Secret};
 
-use crate::{BootstrapError, buildkite, gitea, github, gitlab};
+use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab};
 
 /// The script that registers and starts the runners of `request` in a `guest`. It holds the registration token: send it
 /// over standard input, never as an argument.
@@ -12,7 +12,9 @@ use crate::{BootstrapError, buildkite, gitea, github, gitlab};
 /// route whose runner stays outside the guest, which no script registers.
 ///
 /// # Errors
-/// What GitLab cannot do: [`BootstrapError::StrictGitLabShares`] and [`BootstrapError::MissingRunnerToken`].
+/// What GitLab cannot do: [`BootstrapError::StrictGitLabShares`] and [`BootstrapError::MissingRunnerToken`]. What Azure
+/// DevOps and Bitbucket cannot: [`BootstrapError::StrictAzureShares`], [`BootstrapError::StrictBitbucket`] and
+/// [`BootstrapError::MissingBitbucketBundle`].
 /// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
 /// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here, and for a scale set of GitHub. The host
 /// itself never has one, see [`host_registration`](crate::host_registration).
@@ -33,6 +35,8 @@ pub fn registration_script(
         }
         (ForgeId::GitLab, RegistrationGuest::LinuxContainer) => gitlab::container_registration_script(request)?,
         (ForgeId::Buildkite, RegistrationGuest::LinuxContainer) => buildkite::container_registration_script(request)?,
+        (ForgeId::AzureDevOps, RegistrationGuest::LinuxContainer) => azure::container_registration_script(request)?,
+        (ForgeId::Bitbucket, RegistrationGuest::LinuxContainer) => bitbucket::container_registration_script(request)?,
         _ => return Err(BootstrapError::NotPorted { forge, guest }),
     };
     Ok(Secret::new(script))

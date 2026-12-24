@@ -215,7 +215,7 @@ async fn a_buildkite_account_is_connected_with_a_token_for_its_agents() {
             .await;
     }
     let mut fixture = Fixture::new();
-    fixture.connector.buildkite = Some(server.uri());
+    fixture.connector.hosted = Some(server.uri());
     for (labels, expected) in [("", "queue=kinhin"), (", labels: [queue=big]", "queue=big")] {
         let more = format!("isolation: shared, forge: buildkite{labels}");
         let connected = fixture.connect("main", &more).await.unwrap();
@@ -232,9 +232,90 @@ async fn a_buildkite_account_is_connected_with_a_token_for_its_agents() {
     let more = "isolation: shared, forge: buildkite, labels: [queue=no]";
     let refused = fixture.connect("main", more).await.err().unwrap().to_string();
     assert!(refused.contains("has no queue 'no' (it has: kinhin, big)"), "{refused}");
-    fixture.connector.buildkite = Some("nowhere".to_owned());
+    fixture.connector.hosted = Some("nowhere".to_owned());
     let refused = fixture.connect("main", more).await.err().unwrap().to_string();
     assert!(refused.starts_with("invalid Buildkite scope 'acme/api'"), "{refused}");
+}
+
+#[tokio::test]
+async fn an_azure_account_is_connected_to_its_pool() {
+    let server = MockServer::start().await;
+    for (at, body) in [
+        (
+            "/acme/_apis/distributedtask/pools",
+            r#"{"value": [{"id": 12, "name": "Pool"}]}"#,
+        ),
+        ("/acme/_apis/distributedtask/pools/12/agents", r#"{"value": []}"#),
+    ] {
+        // `:token-of-main` in Base64
+        Mock::given(path(at))
+            .and(header("Authorization", "Basic OnRva2VuLW9mLW1haW4="))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+    }
+    let fixture = Fixture::new();
+    let more = |instance: &str| {
+        let account =
+            format!("{{name: main, forge: azuredevops, scope: Pool, labels: [mine], instance: '{instance}'}}");
+        settings_of(&account, "")
+    };
+    let settings = more(&format!("{}/acme", server.uri()));
+    // Every reload connects again.
+    for _ in 0..2 {
+        let connected = fixture
+            .connector
+            .connect(&settings.accounts[0], &settings, None)
+            .await
+            .unwrap();
+        assert_eq!(connected.id(), ForgeId::AzureDevOps);
+        assert_eq!(connected.account().as_str(), "main");
+        assert_eq!(connected.labels(), ["mine"]);
+    }
+    assert_eq!(fixture.log.recent(10).len(), 1, "the warning about the empty pool");
+    server.reset().await;
+    fixture
+        .connector
+        .connect(&settings.accounts[0], &settings, None)
+        .await
+        .err()
+        .unwrap();
+    let mut settings = settings;
+    settings.accounts[0].account.instance = None;
+    let refused = fixture.connector.connect(&settings.accounts[0], &settings, None).await;
+    let text = refused.err().unwrap().to_string();
+    assert!(text.starts_with("invalid Azure DevOps organization URL"), "{text}");
+}
+
+#[tokio::test]
+async fn a_bitbucket_account_is_connected_with_the_labels_of_the_pools() {
+    let server = MockServer::start().await;
+    for (at, body) in [
+        ("/2.0/repositories/acme/api", r#"{"uuid": "{repo}"}"#),
+        ("/2.0/workspaces/acme", r#"{"uuid": "{ws}"}"#),
+    ] {
+        Mock::given(path(at))
+            .and(header("Authorization", "Bearer token-of-main"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+    }
+    let mut fixture = Fixture::new();
+    fixture.connector.hosted = Some(server.uri());
+    for (labels, expected) in [("", &[][..]), (", labels: [big]", &["big"])] {
+        let more = format!("isolation: shared, forge: bitbucket{labels}");
+        let connected = fixture.connect("main", &more).await.unwrap();
+        assert_eq!(connected.id(), ForgeId::Bitbucket);
+        assert_eq!(connected.account().as_str(), "main");
+        assert_eq!(connected.labels(), expected);
+    }
+    server.reset().await;
+    let more = "isolation: shared, forge: bitbucket";
+    let unknown = fixture.connect("main", more).await.err().unwrap().to_string();
+    assert!(unknown.contains("'repository acme/api'"), "{unknown}");
+    fixture.connector.hosted = Some("nowhere".to_owned());
+    let refused = fixture.connect("main", more).await.err().unwrap().to_string();
+    assert!(refused.starts_with("invalid Bitbucket scope 'acme/api'"), "{refused}");
 }
 
 #[tokio::test]

@@ -8,14 +8,19 @@
 
 mod actions;
 mod adoption;
+mod capabilities;
+mod claims;
 mod connector;
 mod control;
 mod eta;
 mod failures;
 mod forge;
+mod guests;
 mod healer;
 mod healing;
+mod held;
 mod host;
+mod images;
 mod own_tokens;
 mod pipelines;
 mod reclaim;

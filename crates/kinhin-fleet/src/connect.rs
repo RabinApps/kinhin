@@ -1,5 +1,4 @@
-//! Connects accounts to GitHub, GitLab, Gitea, Forgejo and Buildkite. The parts of `ForgeDescriptor` and `AccountConfig` this engine
-//! needs.
+//! Connects accounts to their forges. The parts of `ForgeDescriptor` and `AccountConfig` this engine needs.
 
 use std::sync::Arc;
 
@@ -8,6 +7,10 @@ use kinhin_config::Account;
 use kinhin_core::credentials::CredentialError;
 use kinhin_core::host;
 use kinhin_domain::{AccountName, Forge, ForgeId, Secret};
+use kinhin_forges::azure_devops::{
+    AzureDevOpsClient, AzureDevOpsCredentials, AzureDevOpsForge, AzureDevOpsSettings, PoolAdvice,
+};
+use kinhin_forges::bitbucket::{BitbucketClient, BitbucketCredentials, BitbucketForge, BitbucketSettings};
 use kinhin_forges::buildkite::{
     BuildkiteClient, BuildkiteCredentials, BuildkiteForge, BuildkiteSettings, EngineProcess,
 };
@@ -39,8 +42,10 @@ pub struct HttpConnector {
     http: ForgeHttp,
     services: Services,
     tokens: Arc<dyn TokenSource>,
-    /// Where Buildkite is, for the tests. It has one address, which no config can change.
-    buildkite: Option<String>,
+    /// Which Azure pools it has warned about. A reload connects again.
+    advice: Arc<PoolAdvice>,
+    /// Where Buildkite and Bitbucket are, for the tests. Each has one address, which no config can change.
+    hosted: Option<String>,
 }
 
 impl HttpConnector {
@@ -54,7 +59,8 @@ impl HttpConnector {
             http,
             services,
             tokens,
-            buildkite: None,
+            advice: Arc::default(),
+            hosted: None,
         })
         .map_err(ConnectError::from)
     }
@@ -97,12 +103,13 @@ impl ForgeConnector for HttpConnector {
         };
         self.warn_about_plain_http(account, account.instance.as_deref().unwrap_or_default());
         match account.forge {
-            // The settings refuse every forge that is not named here.
             ForgeId::Forgejo => self.gitea(GiteaServer::Forgejo, account, settings, token).await,
             ForgeId::GitHub => self.github(account, settings, token).await,
             ForgeId::GitLab => self.gitlab(account, settings, token).await,
             ForgeId::Buildkite => self.buildkite(account, token).await,
-            _ => self.gitea(GiteaServer::Gitea, account, settings, token).await,
+            ForgeId::AzureDevOps => self.azure_devops(account, token).await,
+            ForgeId::Bitbucket => self.bitbucket(account, settings, token).await,
+            ForgeId::Gitea => self.gitea(GiteaServer::Gitea, account, settings, token).await,
         }
     }
 }
@@ -153,7 +160,7 @@ impl HttpConnector {
     }
 
     async fn buildkite(&self, account: &Account, token: Secret<String>) -> Result<Arc<dyn Forge>, ConnectError> {
-        let credentials = BuildkiteCredentials::new(token, account.scope.clone(), self.buildkite.as_deref());
+        let credentials = BuildkiteCredentials::new(token, account.scope.clone(), self.hosted.as_deref());
         let client = credentials.and_then(|it| BuildkiteClient::new(self.http.clone(), it))?;
         let forge_settings = BuildkiteSettings {
             account: account.name.clone(),
@@ -165,6 +172,39 @@ impl HttpConnector {
             },
         };
         Ok(Arc::new(BuildkiteForge::connect(client, forge_settings).await?))
+    }
+
+    async fn azure_devops(&self, account: &Account, token: Secret<String>) -> Result<Arc<dyn Forge>, ConnectError> {
+        let credentials = AzureDevOpsCredentials::new(
+            token,
+            account.scope.clone(),
+            account.instance.as_deref().unwrap_or_default(),
+            account.allow_insecure_http,
+            &*self.services.redactor,
+        );
+        let client = credentials.and_then(|it| AzureDevOpsClient::new(self.http.clone(), it))?;
+        let forge_settings = AzureDevOpsSettings {
+            account: account.name.clone(),
+            labels: account.labels.clone().unwrap_or_default(),
+            advice: Arc::clone(&self.advice),
+        };
+        Ok(Arc::new(AzureDevOpsForge::connect(client, forge_settings).await?))
+    }
+
+    async fn bitbucket(
+        &self,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let credentials = BitbucketCredentials::new(token, account.scope.clone(), self.hosted.as_deref());
+        let client = credentials.and_then(|it| BitbucketClient::new(self.http.clone(), it))?;
+        let forge_settings = BitbucketSettings {
+            account: account.name.clone(),
+            labels: account.labels.clone().unwrap_or_default(),
+            pool_labels: settings.all_labels(),
+        };
+        Ok(Arc::new(BitbucketForge::connect(client, forge_settings).await?))
     }
 
     async fn gitea(

@@ -186,10 +186,9 @@ impl Line {
             Ok((stream, _)) => {
                 stream.set_nonblocking(false).unwrap();
                 let mut name = String::new();
-                BufReader::new(stream.try_clone().unwrap())
-                    .read_line(&mut name)
-                    .unwrap();
-                Some((name.trim().to_owned(), stream))
+                let read = BufReader::new(stream.try_clone().unwrap()).read_line(&mut name);
+                // One that was ended before it said its name is not there any more.
+                read.ok().map(|_| (name.trim().to_owned(), stream))
             }
             Err(error) => {
                 assert_eq!(error.kind(), ErrorKind::WouldBlock);

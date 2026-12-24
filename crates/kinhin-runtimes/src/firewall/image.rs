@@ -48,7 +48,7 @@ impl HelperImage {
         host: &Host,
         cancel: &CancellationToken,
     ) -> Result<String, RuntimeError> {
-        let tag = tag(&SOURCES);
+        let tag = firewall_image();
         if is_present(tool, &tag, cancel).await? {
             return Ok(tag);
         }
@@ -66,6 +66,13 @@ impl HelperImage {
         }
         Ok(tag)
     }
+}
+
+/// The tag of the image that strict containers need now. A `kinhin-firewall` image with any other tag is from another
+/// version of kinhin.
+#[must_use]
+pub fn firewall_image() -> String {
+    tag(&SOURCES)
 }
 
 async fn is_present(tool: &Tool, tag: &str, cancel: &CancellationToken) -> Result<bool, RuntimeError> {

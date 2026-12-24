@@ -1,6 +1,9 @@
 //! One instance from its start to the end of its job. `FleetLifecycle.swift`.
 
+mod claim;
 mod follow;
+mod guest;
+mod held;
 mod register;
 mod verdict;
 mod watch;
@@ -167,6 +170,7 @@ impl Worker {
                 }
                 takes_job = phase == VmPhase::Busy && record.phase != phase;
                 record.phase = phase;
+                record.awaiting_job = None;
             }
         });
         if takes_job {

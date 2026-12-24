@@ -13,6 +13,15 @@ impl RunnerVersion {
     /// The Gitea runner to install when the release feed cannot be read. Its commit is pinned too.
     pub const PINNED_GITEA: Self = Self(Cow::Borrowed("3.5.0"));
 
+    /// The same for GitHub's runner.
+    pub const PINNED_GITHUB: Self = Self(Cow::Borrowed("2.325.0"));
+    /// The same for GitLab's runner.
+    pub const PINNED_GITLAB: Self = Self(Cow::Borrowed("19.4.1"));
+    /// The same for Buildkite's agent.
+    pub const PINNED_BUILDKITE: Self = Self(Cow::Borrowed("4.0.9"));
+    /// The same for the Azure Pipelines agent.
+    pub const PINNED_AZURE: Self = Self(Cow::Borrowed("5.279.0"));
+
     /// Checks a version from a release feed.
     ///
     /// # Errors
@@ -70,7 +79,14 @@ mod tests {
                 Err(BootstrapError::InvalidVersion(version.to_owned()))
             );
         }
-        let pinned = RunnerVersion::PINNED_GITEA;
-        assert_eq!(RunnerVersion::new(pinned.as_str()), Ok(pinned));
+        for pinned in [
+            RunnerVersion::PINNED_GITEA,
+            RunnerVersion::PINNED_GITHUB,
+            RunnerVersion::PINNED_GITLAB,
+            RunnerVersion::PINNED_BUILDKITE,
+            RunnerVersion::PINNED_AZURE,
+        ] {
+            assert_eq!(RunnerVersion::new(pinned.as_str()), Ok(pinned));
+        }
     }
 }

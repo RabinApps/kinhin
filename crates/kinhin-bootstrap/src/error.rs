@@ -28,6 +28,16 @@ pub enum BootstrapError {
     /// Buildkite: the token is good for the job with this id only, and there are several agents.
     #[error("a token for job {0} registers one runner, not several")]
     SharedBuildkiteJob(String),
+    /// Azure DevOps: `isolation: strict` holds the job of the instance's one agent. Nothing does that for several agents, or
+    /// for one in a sandbox.
+    #[error("a strict Azure DevOps instance runs one unsandboxed runner")]
+    StrictAzureShares,
+    /// Bitbucket: every process of the guest can read the runner's secret, so `isolation: strict` keeps the runner outside.
+    #[error("a strict Bitbucket runner stays outside its guest")]
+    StrictBitbucket,
+    /// Bitbucket: the forge made no credential for the runner with this name.
+    #[error("no Bitbucket credential bundle for {0}")]
+    MissingBitbucketBundle(String),
     /// A folder whose name is not text, which no setting of an agent can hold.
     #[error("{} has a name that is not text, so the runner cannot use it", .0.display())]
     UnreadablePath(PathBuf),
@@ -85,6 +95,18 @@ mod tests {
             (
                 BootstrapError::SharedBuildkiteJob("j-1".to_owned()),
                 "a token for job j-1 registers one runner, not several",
+            ),
+            (
+                BootstrapError::StrictAzureShares,
+                "a strict Azure DevOps instance runs one unsandboxed runner",
+            ),
+            (
+                BootstrapError::StrictBitbucket,
+                "a strict Bitbucket runner stays outside its guest",
+            ),
+            (
+                BootstrapError::MissingBitbucketBundle("kinhin-1".to_owned()),
+                "no Bitbucket credential bundle for kinhin-1",
             ),
             (
                 BootstrapError::UnreadablePath("runs".into()),

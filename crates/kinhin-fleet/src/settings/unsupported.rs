@@ -1,7 +1,7 @@
 //! Which settings this engine cannot do yet.
 
 use kinhin_config::{
-    Account, Config, Docker, Fleet, Guest, ImageUpdates, Placement, Storage, TartCache, Telemetry, ToolchainCache, Vm,
+    Account, Config, Docker, Fleet, Guest, Placement, Storage, TartCache, Telemetry, ToolchainCache, Vm,
 };
 use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
 
@@ -11,8 +11,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, \
-     Forgejo and Buildkite accounts, and this config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or, for Gitea and Forgejo accounts, on the machine itself, and this \
+     config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -23,7 +23,8 @@ pub(super) fn check(config: &Config) -> Result<&Docker, Unsupported> {
     let mut found = forges(config);
     found.extend(sections(config));
     found.extend(limits(&config.fleet, &config.guest));
-    found.extend(docker.into_iter().flat_map(images));
+    let disk = docker.is_some_and(|docker| docker.disk_gb.is_some());
+    found.extend(in_use([(disk, "docker.disk_gb")]));
     match docker {
         Some(docker) if found.is_empty() => Ok(docker),
         Some(_) => Err(Unsupported(found)),
@@ -46,17 +47,14 @@ fn forges(config: &Config) -> Vec<String> {
     let (accounts, uses_host) = (&config.accounts, config.uses_host());
     let problem = |account: &Account| match account.forge {
         ForgeId::GitHub if account.scale_set.is_some() => Some("scale_set".to_owned()),
-        ForgeId::GitHub | ForgeId::GitLab if uses_host => Some(format!(
-            "forge: {}, with a route to runtime: host",
-            account.forge.as_str()
-        )),
-        // A strict agent gets a token for one job, which this engine cannot reserve yet. With the token of the cluster its
-        // job could start more agents.
-        ForgeId::Buildkite if config.required_isolation(account) == IsolationMode::Strict => {
-            Some("forge: buildkite without isolation: shared or none".to_owned())
+        ForgeId::Gitea | ForgeId::Forgejo => None,
+        forge if uses_host => Some(format!("forge: {}, with a route to runtime: host", forge.as_str())),
+        // The runner holds a key that is good for many steps, so a strict one runs outside the container of its step.
+        // This engine cannot do that yet.
+        ForgeId::Bitbucket if config.required_isolation(account) == IsolationMode::Strict => {
+            Some("forge: bitbucket without isolation: shared or none".to_owned())
         }
-        ForgeId::GitHub | ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo | ForgeId::Buildkite => None,
-        other => Some(format!("forge: {}", other.as_str())),
+        _ => None,
     };
     let found = accounts
         .iter()
@@ -109,7 +107,6 @@ fn sections(config: &Config) -> Vec<String> {
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),
         (config.telemetry != Telemetry::default(), "telemetry"),
-        (config.image_updates != ImageUpdates::default(), "image_updates"),
         (!config.tasks.is_empty(), "tasks"),
         (config.placement != Placement::default(), "placement"),
         (config.storage != Storage::default(), "storage"),
@@ -129,17 +126,6 @@ fn limits(fleet: &Fleet, guest: &Guest) -> Vec<String> {
         (fleet.token_ttl != default.token_ttl, "token_ttl"),
         (guest.tart_path.is_some(), "tart_path"),
         (guest.softnet && !is_strict, "tart_softnet"),
-        (guest.image_bake_timeout.is_some(), "image_bake_timeout"),
         (guest.tart != default_guest.tart, "tart"),
-    ])
-}
-
-/// How the image is made is not up to the engine, but a runner has labels for the toolchains in it.
-fn images(docker: &Docker) -> Vec<String> {
-    in_use([
-        (docker.disk_gb.is_some(), "docker.disk_gb"),
-        (docker.toolchains.is_some(), "docker.toolchains"),
-        (docker.base_image.is_some(), "docker.base_image"),
-        (docker.provision_script.is_some(), "docker.provision_script"),
     ])
 }

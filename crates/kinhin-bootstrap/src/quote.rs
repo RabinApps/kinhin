@@ -2,7 +2,8 @@
 
 /// `value` as one single-quoted word: whatever it holds, a shell reads it back unchanged. Not enough inside double
 /// quotes, where single quotes protect nothing.
-pub(crate) fn shell_quote(value: &str) -> String {
+#[must_use]
+pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 

@@ -14,6 +14,8 @@ use tempfile::TempDir;
 use crate::golden::GOLDEN;
 use crate::request::Case;
 
+mod azure;
+mod bitbucket;
 mod buildkite;
 mod gitlab;
 
