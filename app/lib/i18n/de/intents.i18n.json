@@ -1,0 +1,66 @@
+{
+  "status": {
+    "stopped": "Die Flotte ist gestoppt.",
+    "paused": "Die Flotte ist pausiert.",
+    "running": "Die Flotte läuft.",
+    "autoResume": "Auto-Resume ist an – es gibt die Flotte frei, sobald die Warteschlange leer ist.",
+    "active": "{active} von {capacity} VMs aktiv.",
+    "queued": {
+      "one": "{n} Job in der Warteschlange.",
+      "other": "{n} Jobs in der Warteschlange."
+    },
+    "lastError": "Letzter Fehler: {error}"
+  },
+  "pause": {
+    "notRunning": "Die Flotte läuft nicht, daher gibt es nichts zu pausieren.",
+    "already": "Die Flotte ist bereits pausiert.",
+    "done": "Pausiert. Laufende Jobs werden beendet, aber es starten keine neuen VMs."
+  },
+  "resume": {
+    "notRunning": "Die Flotte läuft nicht, daher gibt es nichts fortzusetzen.",
+    "already": "Die Flotte ist nicht pausiert.",
+    "done": "Fortgesetzt."
+  },
+  "start": {
+    "already": "Die Flotte läuft bereits.",
+    "done": "Gestartet. Wartende Jobs können beginnen.",
+    "uncertain": "Der Start läuft – prüfe gleich den Flottenstatus."
+  },
+  "stop": {
+    "already": "Die Flotte ist bereits gestoppt.",
+    "done": "Gestoppt. Es starten keine neuen VMs.",
+    "uncertain": "Das Stoppen läuft – prüfe gleich den Flottenstatus."
+  },
+  "vm": {
+    "notChosen": "Es wurde keine VM gewählt.",
+    "unknown": "In der Flotte gibt es keine VM namens {id}.",
+    "deleted": "VM {id} gelöscht.",
+    "deletedAutoResume": "VM {id} gelöscht. Die Flotte ist pausiert; Auto-Resume gibt sie frei, sobald die Warteschlange leer ist.",
+    "deletedPaused": "VM {id} gelöscht. Die Flotte ist pausiert, daher wird sie erst nach dem Fortsetzen neu erstellt.",
+    "deleting": "{id} wird gerade gelöscht – prüfe gleich den Flottenstatus."
+  },
+  "diagnosis": {
+    "cloning": "VM {id} wird noch geklont.",
+    "booting": "VM {id} bootet.",
+    "registering": "VM {id} registriert sich.",
+    "warm": "VM {id} ist vorgewärmt und wartet darauf, einem Job zugewiesen zu werden.",
+    "ready": "VM {id} ist bereit und wartet auf einen Job.",
+    "busy": "VM {id} führt einen Job aus.",
+    "deleting": "VM {id} wird gelöscht.",
+    "failed": "VM {id} ist fehlgeschlagen.",
+    "job": "Sie arbeitet am Job {job}.",
+    "lastJob": "Ihr letzter Job war {job}.",
+    "lastError": "Letzter Fehler: {error}."
+  },
+  "autoResume": {
+    "alreadyOn": "Auto-Resume ist bereits an.",
+    "alreadyOff": "Auto-Resume ist bereits aus.",
+    "on": "Auto-Resume ist an. Eine pausierte Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.",
+    "off": "Auto-Resume ist aus. Eine Pause bleibt bestehen, bis du die Flotte fortsetzt."
+  },
+  "doctor": {
+    "ready": "Alles in Ordnung.",
+    "notReady": "kinhin ist nicht vollständig bereit. Öffne die Diagnose für Details.",
+    "problems": "{title}: {detail} (und {more} weitere)"
+  }
+}

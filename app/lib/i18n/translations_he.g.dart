@@ -61,6 +61,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$he fleet = _Translations$fleet$he._(_root);
   @override
+  late final _Translations$intents$he intents = _Translations$intents$he._(_root);
+  @override
   late final _Translations$isolation$he isolation = _Translations$isolation$he._(_root);
   @override
   late final _Translations$menu$he menu = _Translations$menu$he._(_root);
@@ -291,6 +293,33 @@ class _Translations$fleet$he extends Translations$fleet$en {
   String get daemonBadge => 'daemon ברקע';
   @override
   late final _Translations$fleet$eta$he eta = _Translations$fleet$eta$he._(_root);
+}
+
+// Path: intents
+class _Translations$intents$he extends Translations$intents$en {
+  _Translations$intents$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$he status = _Translations$intents$status$he._(_root);
+  @override
+  late final _Translations$intents$pause$he pause = _Translations$intents$pause$he._(_root);
+  @override
+  late final _Translations$intents$resume$he resume = _Translations$intents$resume$he._(_root);
+  @override
+  late final _Translations$intents$start$he start = _Translations$intents$start$he._(_root);
+  @override
+  late final _Translations$intents$stop$he stop = _Translations$intents$stop$he._(_root);
+  @override
+  late final _Translations$intents$vm$he vm = _Translations$intents$vm$he._(_root);
+  @override
+  late final _Translations$intents$diagnosis$he diagnosis = _Translations$intents$diagnosis$he._(_root);
+  @override
+  late final _Translations$intents$autoResume$he autoResume = _Translations$intents$autoResume$he._(_root);
+  @override
+  late final _Translations$intents$doctor$he doctor = _Translations$intents$doctor$he._(_root);
 }
 
 // Path: isolation
@@ -1521,6 +1550,181 @@ class _Translations$fleet$eta$he extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'כבוי';
+}
+
+// Path: intents.status
+class _Translations$intents$status$he extends Translations$intents$status$en {
+  _Translations$intents$status$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'הצי נעצר.';
+  @override
+  String get paused => 'הצי מושהה.';
+  @override
+  String get running => 'הצי פועל.';
+  @override
+  String get autoResume => 'החידוש האוטומטי פועל — הצי ישוחרר כשהתור יתרוקן.';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} מתוך ${capacity} VM פעילים.';
+  @override
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many: '${n} משימות בתור.',
+    one: '${n} משימה בתור.',
+    other: '${n} משימות בתור.',
+    two: '${n} משימות בתור.',
+  );
+  @override
+  String lastError({required Object error}) => 'שגיאה אחרונה: ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$he extends Translations$intents$pause$en {
+  _Translations$intents$pause$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'הצי לא פועל, ולכן אין מה להשהות.';
+  @override
+  String get already => 'הצי כבר מושהה.';
+  @override
+  String get done => 'הצי מושהה. משימות רצות יסתיימו, אך VM חדשים לא יופעלו.';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$he extends Translations$intents$resume$en {
+  _Translations$intents$resume$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'הצי לא פועל, ולכן אין מה לחדש.';
+  @override
+  String get already => 'הצי לא מושהה.';
+  @override
+  String get done => 'הצי חודש.';
+}
+
+// Path: intents.start
+class _Translations$intents$start$he extends Translations$intents$start$en {
+  _Translations$intents$start$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'הצי כבר פועל.';
+  @override
+  String get done => 'הצי הופעל. משימות בתור יכולות להתחיל.';
+  @override
+  String get uncertain => 'ההפעלה מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$he extends Translations$intents$stop$en {
+  _Translations$intents$stop$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'הצי כבר נעצר.';
+  @override
+  String get done => 'הצי נעצר. VM חדשים לא יופעלו.';
+  @override
+  String get uncertain => 'העצירה מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$he extends Translations$intents$vm$en {
+  _Translations$intents$vm$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'לא נבחר VM.';
+  @override
+  String unknown({required Object id}) => 'אין VM בשם ${id} בצי.';
+  @override
+  String deleted({required Object id}) => 'ה-VM‏ ${id} נמחק.';
+  @override
+  String deletedAutoResume({required Object id}) =>
+      'ה-VM‏ ${id} נמחק. הצי מושהה; החידוש האוטומטי ישחרר אותו כשהתור יתרוקן.';
+  @override
+  String deletedPaused({required Object id}) => 'ה-VM‏ ${id} נמחק. הצי מושהה, ולכן הוא לא ייווצר מחדש עד שתחדשו.';
+  @override
+  String deleting({required Object id}) => 'המחיקה של ${id} מתבצעת — בדקו את מצב הצי בעוד רגע.';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$he extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'ה-VM‏ ${id} עדיין משוכפל.';
+  @override
+  String booting({required Object id}) => 'ה-VM‏ ${id} מאותחל.';
+  @override
+  String registering({required Object id}) => 'ה-VM‏ ${id} נרשם.';
+  @override
+  String warm({required Object id}) => 'ה-VM‏ ${id} חם וממתין להיות מוקצה למשימה.';
+  @override
+  String ready({required Object id}) => 'ה-VM‏ ${id} מוכן וממתין למשימה.';
+  @override
+  String busy({required Object id}) => 'ה-VM‏ ${id} מריץ משימה.';
+  @override
+  String deleting({required Object id}) => 'ה-VM‏ ${id} נמחק.';
+  @override
+  String failed({required Object id}) => 'ה-VM‏ ${id} נכשל.';
+  @override
+  String job({required Object job}) => 'הוא עובד על המשימה ${job}.';
+  @override
+  String lastJob({required Object job}) => 'המשימה האחרונה שלו הייתה ${job}.';
+  @override
+  String lastError({required Object error}) => 'שגיאה אחרונה: ${error}.';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$he extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => 'החידוש האוטומטי כבר פועל.';
+  @override
+  String get alreadyOff => 'החידוש האוטומטי כבר כבוי.';
+  @override
+  String get on => 'החידוש האוטומטי פועל. צי מושהה משתחרר מעצמו כשהתור ריק.';
+  @override
+  String get off => 'החידוש האוטומטי כבוי. השהיה נמשכת עד שתחדשו את הצי.';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$he extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => 'הכול נראה תקין.';
+  @override
+  String get notReady => 'kinhin לא מוכן לגמרי. פתחו את האבחון לפרטים.';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (ועוד ${more})';
 }
 
 // Path: isolation.banner

@@ -1,0 +1,67 @@
+{
+  "status": {
+    "stopped": "La flotte est arrêtée.",
+    "paused": "La flotte est en pause.",
+    "running": "La flotte tourne.",
+    "autoResume": "La reprise automatique est activée — elle libérera la flotte lorsque la file sera vide.",
+    "active": "{active} VM actives sur {capacity}.",
+    "queued": {
+      "many": "{n} jobs en file.",
+      "one": "{n} job en file.",
+      "other": "{n} jobs en file."
+    },
+    "lastError": "Dernière erreur : {error}"
+  },
+  "pause": {
+    "notRunning": "La flotte ne tourne pas, il n’y a donc rien à mettre en pause.",
+    "already": "La flotte est déjà en pause.",
+    "done": "En pause. Les jobs en cours se terminent, mais aucune nouvelle VM ne démarrera."
+  },
+  "resume": {
+    "notRunning": "La flotte ne tourne pas, il n’y a donc rien à reprendre.",
+    "already": "La flotte n’est pas en pause.",
+    "done": "Repris."
+  },
+  "start": {
+    "already": "La flotte tourne déjà.",
+    "done": "Démarrée. Les jobs en file peuvent commencer.",
+    "uncertain": "Le démarrage est en cours — vérifiez l’état de la flotte dans un instant."
+  },
+  "stop": {
+    "already": "La flotte est déjà arrêtée.",
+    "done": "Arrêtée. Aucune nouvelle VM ne démarrera.",
+    "uncertain": "L’arrêt est en cours — vérifiez l’état de la flotte dans un instant."
+  },
+  "vm": {
+    "notChosen": "Aucune VM n’a été choisie.",
+    "unknown": "Aucune VM nommée {id} dans la flotte.",
+    "deleted": "VM {id} supprimée.",
+    "deletedAutoResume": "VM {id} supprimée. La flotte est en pause ; la reprise automatique la libérera lorsque la file sera vide.",
+    "deletedPaused": "VM {id} supprimée. La flotte est en pause ; elle ne sera pas recréée avant la reprise.",
+    "deleting": "La suppression de {id} est en cours — vérifiez l’état de la flotte dans un instant."
+  },
+  "diagnosis": {
+    "cloning": "La VM {id} est encore en cours de clonage.",
+    "booting": "La VM {id} démarre.",
+    "registering": "La VM {id} s’enregistre.",
+    "warm": "La VM {id} est chaude et attend d’être attribuée à un job.",
+    "ready": "La VM {id} est prête et attend un job.",
+    "busy": "La VM {id} exécute un job.",
+    "deleting": "La VM {id} est en cours de suppression.",
+    "failed": "La VM {id} a échoué.",
+    "job": "Elle traite le job {job}.",
+    "lastJob": "Son dernier job était {job}.",
+    "lastError": "Dernière erreur : {error}."
+  },
+  "autoResume": {
+    "alreadyOn": "La reprise automatique est déjà activée.",
+    "alreadyOff": "La reprise automatique est déjà désactivée.",
+    "on": "La reprise automatique est activée. Une flotte en pause se libère d’elle-même lorsque la file est vide.",
+    "off": "La reprise automatique est désactivée. Une pause dure jusqu’à ce que vous repreniez la flotte."
+  },
+  "doctor": {
+    "ready": "Tout est en ordre.",
+    "notReady": "kinhin n’est pas tout à fait prêt. Ouvrez le diagnostic pour plus de détails.",
+    "problems": "{title} : {detail} (et {more} de plus)"
+  }
+}

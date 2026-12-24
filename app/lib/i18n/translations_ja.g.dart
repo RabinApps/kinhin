@@ -61,6 +61,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$ja fleet = _Translations$fleet$ja._(_root);
   @override
+  late final _Translations$intents$ja intents = _Translations$intents$ja._(_root);
+  @override
   late final _Translations$isolation$ja isolation = _Translations$isolation$ja._(_root);
   @override
   late final _Translations$menu$ja menu = _Translations$menu$ja._(_root);
@@ -291,6 +293,33 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   String get daemonBadge => 'バックグラウンドデーモン';
   @override
   late final _Translations$fleet$eta$ja eta = _Translations$fleet$eta$ja._(_root);
+}
+
+// Path: intents
+class _Translations$intents$ja extends Translations$intents$en {
+  _Translations$intents$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$ja status = _Translations$intents$status$ja._(_root);
+  @override
+  late final _Translations$intents$pause$ja pause = _Translations$intents$pause$ja._(_root);
+  @override
+  late final _Translations$intents$resume$ja resume = _Translations$intents$resume$ja._(_root);
+  @override
+  late final _Translations$intents$start$ja start = _Translations$intents$start$ja._(_root);
+  @override
+  late final _Translations$intents$stop$ja stop = _Translations$intents$stop$ja._(_root);
+  @override
+  late final _Translations$intents$vm$ja vm = _Translations$intents$vm$ja._(_root);
+  @override
+  late final _Translations$intents$diagnosis$ja diagnosis = _Translations$intents$diagnosis$ja._(_root);
+  @override
+  late final _Translations$intents$autoResume$ja autoResume = _Translations$intents$autoResume$ja._(_root);
+  @override
+  late final _Translations$intents$doctor$ja doctor = _Translations$intents$doctor$ja._(_root);
 }
 
 // Path: isolation
@@ -1484,6 +1513,175 @@ class _Translations$fleet$eta$ja extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'オフ';
+}
+
+// Path: intents.status
+class _Translations$intents$status$ja extends Translations$intents$status$en {
+  _Translations$intents$status$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'フリートは停止しています。';
+  @override
+  String get paused => 'フリートは一時停止中です。';
+  @override
+  String get running => 'フリートは実行中です。';
+  @override
+  String get autoResume => '自動再開はオンです — キューが空になるとフリートを解放します。';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} 台中 ${capacity} 台の VM がアクティブです。';
+  @override
+  String queued({required num n}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 件のジョブが待機中です。');
+  @override
+  String lastError({required Object error}) => '最後のエラー: ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$ja extends Translations$intents$pause$en {
+  _Translations$intents$pause$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'フリートが実行されていないため、一時停止するものがありません。';
+  @override
+  String get already => 'フリートはすでに一時停止中です。';
+  @override
+  String get done => '一時停止しました。実行中のジョブは完了しますが、新しい VM は起動しません。';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$ja extends Translations$intents$resume$en {
+  _Translations$intents$resume$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'フリートが実行されていないため、再開するものがありません。';
+  @override
+  String get already => 'フリートは一時停止していません。';
+  @override
+  String get done => '再開しました。';
+}
+
+// Path: intents.start
+class _Translations$intents$start$ja extends Translations$intents$start$en {
+  _Translations$intents$start$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'フリートはすでに実行中です。';
+  @override
+  String get done => '開始しました。待機中のジョブを開始できます。';
+  @override
+  String get uncertain => '開始処理中です — しばらくしてからフリートの状態を確認してください。';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$ja extends Translations$intents$stop$en {
+  _Translations$intents$stop$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'フリートはすでに停止しています。';
+  @override
+  String get done => '停止しました。新しい VM は起動しません。';
+  @override
+  String get uncertain => '停止処理中です — しばらくしてからフリートの状態を確認してください。';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$ja extends Translations$intents$vm$en {
+  _Translations$intents$vm$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'VM が選択されていません。';
+  @override
+  String unknown({required Object id}) => 'VM ${id} はフリートにありません。';
+  @override
+  String deleted({required Object id}) => 'VM ${id} を削除しました。';
+  @override
+  String deletedAutoResume({required Object id}) => 'VM ${id} を削除しました。フリートは一時停止中です。キューが空になると自動再開で解放されます。';
+  @override
+  String deletedPaused({required Object id}) => 'VM ${id} を削除しました。フリートは一時停止中のため、再開するまで再作成されません。';
+  @override
+  String deleting({required Object id}) => '${id} を削除中です — しばらくしてからフリートの状態を確認してください。';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$ja extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'VM ${id} はまだクローン中です。';
+  @override
+  String booting({required Object id}) => 'VM ${id} は起動中です。';
+  @override
+  String registering({required Object id}) => 'VM ${id} は登録中です。';
+  @override
+  String warm({required Object id}) => 'VM ${id} はウォーム状態で、ジョブへの割り当てを待っています。';
+  @override
+  String ready({required Object id}) => 'VM ${id} は準備完了で、ジョブを待機しています。';
+  @override
+  String busy({required Object id}) => 'VM ${id} はジョブを実行中です。';
+  @override
+  String deleting({required Object id}) => 'VM ${id} は削除中です。';
+  @override
+  String failed({required Object id}) => 'VM ${id} は失敗しました。';
+  @override
+  String job({required Object job}) => 'ジョブ ${job} を処理中です。';
+  @override
+  String lastJob({required Object job}) => '直前のジョブは ${job} でした。';
+  @override
+  String lastError({required Object error}) => '最後のエラー: ${error}。';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$ja extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => '自動再開はすでにオンです。';
+  @override
+  String get alreadyOff => '自動再開はすでにオフです。';
+  @override
+  String get on => '自動再開をオンにしました。一時停止中のフリートは、キューが空になると自動的に解放されます。';
+  @override
+  String get off => '自動再開をオフにしました。一時停止は、フリートを再開するまで続きます。';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$ja extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => '問題ありません。';
+  @override
+  String get notReady => 'kinhin の準備が完全には整っていません。詳細は診断で確認してください。';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (ほか ${more} 件)';
 }
 
 // Path: isolation.banner

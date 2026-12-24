@@ -61,6 +61,8 @@ class TranslationsFr extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$fr fleet = _Translations$fleet$fr._(_root);
   @override
+  late final _Translations$intents$fr intents = _Translations$intents$fr._(_root);
+  @override
   late final _Translations$isolation$fr isolation = _Translations$isolation$fr._(_root);
   @override
   late final _Translations$menu$fr menu = _Translations$menu$fr._(_root);
@@ -291,6 +293,33 @@ class _Translations$fleet$fr extends Translations$fleet$en {
   String get daemonBadge => 'daemon en arrière-plan';
   @override
   late final _Translations$fleet$eta$fr eta = _Translations$fleet$eta$fr._(_root);
+}
+
+// Path: intents
+class _Translations$intents$fr extends Translations$intents$en {
+  _Translations$intents$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$fr status = _Translations$intents$status$fr._(_root);
+  @override
+  late final _Translations$intents$pause$fr pause = _Translations$intents$pause$fr._(_root);
+  @override
+  late final _Translations$intents$resume$fr resume = _Translations$intents$resume$fr._(_root);
+  @override
+  late final _Translations$intents$start$fr start = _Translations$intents$start$fr._(_root);
+  @override
+  late final _Translations$intents$stop$fr stop = _Translations$intents$stop$fr._(_root);
+  @override
+  late final _Translations$intents$vm$fr vm = _Translations$intents$vm$fr._(_root);
+  @override
+  late final _Translations$intents$diagnosis$fr diagnosis = _Translations$intents$diagnosis$fr._(_root);
+  @override
+  late final _Translations$intents$autoResume$fr autoResume = _Translations$intents$autoResume$fr._(_root);
+  @override
+  late final _Translations$intents$doctor$fr doctor = _Translations$intents$doctor$fr._(_root);
 }
 
 // Path: isolation
@@ -1526,6 +1555,183 @@ class _Translations$fleet$eta$fr extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'Désactivé';
+}
+
+// Path: intents.status
+class _Translations$intents$status$fr extends Translations$intents$status$en {
+  _Translations$intents$status$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'La flotte est arrêtée.';
+  @override
+  String get paused => 'La flotte est en pause.';
+  @override
+  String get running => 'La flotte tourne.';
+  @override
+  String get autoResume => 'La reprise automatique est activée — elle libérera la flotte lorsque la file sera vide.';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} VM actives sur ${capacity}.';
+  @override
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('fr'))(
+    n,
+    many: '${n} jobs en file.',
+    one: '${n} job en file.',
+    other: '${n} jobs en file.',
+  );
+  @override
+  String lastError({required Object error}) => 'Dernière erreur : ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$fr extends Translations$intents$pause$en {
+  _Translations$intents$pause$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'La flotte ne tourne pas, il n’y a donc rien à mettre en pause.';
+  @override
+  String get already => 'La flotte est déjà en pause.';
+  @override
+  String get done => 'En pause. Les jobs en cours se terminent, mais aucune nouvelle VM ne démarrera.';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$fr extends Translations$intents$resume$en {
+  _Translations$intents$resume$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'La flotte ne tourne pas, il n’y a donc rien à reprendre.';
+  @override
+  String get already => 'La flotte n’est pas en pause.';
+  @override
+  String get done => 'Repris.';
+}
+
+// Path: intents.start
+class _Translations$intents$start$fr extends Translations$intents$start$en {
+  _Translations$intents$start$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'La flotte tourne déjà.';
+  @override
+  String get done => 'Démarrée. Les jobs en file peuvent commencer.';
+  @override
+  String get uncertain => 'Le démarrage est en cours — vérifiez l’état de la flotte dans un instant.';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$fr extends Translations$intents$stop$en {
+  _Translations$intents$stop$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'La flotte est déjà arrêtée.';
+  @override
+  String get done => 'Arrêtée. Aucune nouvelle VM ne démarrera.';
+  @override
+  String get uncertain => 'L’arrêt est en cours — vérifiez l’état de la flotte dans un instant.';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$fr extends Translations$intents$vm$en {
+  _Translations$intents$vm$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'Aucune VM n’a été choisie.';
+  @override
+  String unknown({required Object id}) => 'Aucune VM nommée ${id} dans la flotte.';
+  @override
+  String deleted({required Object id}) => 'VM ${id} supprimée.';
+  @override
+  String deletedAutoResume({required Object id}) =>
+      'VM ${id} supprimée. La flotte est en pause ; la reprise automatique la libérera lorsque la file sera vide.';
+  @override
+  String deletedPaused({required Object id}) =>
+      'VM ${id} supprimée. La flotte est en pause ; elle ne sera pas recréée avant la reprise.';
+  @override
+  String deleting({required Object id}) =>
+      'La suppression de ${id} est en cours — vérifiez l’état de la flotte dans un instant.';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$fr extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'La VM ${id} est encore en cours de clonage.';
+  @override
+  String booting({required Object id}) => 'La VM ${id} démarre.';
+  @override
+  String registering({required Object id}) => 'La VM ${id} s’enregistre.';
+  @override
+  String warm({required Object id}) => 'La VM ${id} est chaude et attend d’être attribuée à un job.';
+  @override
+  String ready({required Object id}) => 'La VM ${id} est prête et attend un job.';
+  @override
+  String busy({required Object id}) => 'La VM ${id} exécute un job.';
+  @override
+  String deleting({required Object id}) => 'La VM ${id} est en cours de suppression.';
+  @override
+  String failed({required Object id}) => 'La VM ${id} a échoué.';
+  @override
+  String job({required Object job}) => 'Elle traite le job ${job}.';
+  @override
+  String lastJob({required Object job}) => 'Son dernier job était ${job}.';
+  @override
+  String lastError({required Object error}) => 'Dernière erreur : ${error}.';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$fr extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => 'La reprise automatique est déjà activée.';
+  @override
+  String get alreadyOff => 'La reprise automatique est déjà désactivée.';
+  @override
+  String get on =>
+      'La reprise automatique est activée. Une flotte en pause se libère d’elle-même lorsque la file est vide.';
+  @override
+  String get off => 'La reprise automatique est désactivée. Une pause dure jusqu’à ce que vous repreniez la flotte.';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$fr extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => 'Tout est en ordre.';
+  @override
+  String get notReady => 'kinhin n’est pas tout à fait prêt. Ouvrez le diagnostic pour plus de détails.';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title} : ${detail} (et ${more} de plus)';
 }
 
 // Path: isolation.banner

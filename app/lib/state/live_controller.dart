@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../rpc/rpc_failure.dart';
@@ -65,21 +67,47 @@ abstract class LiveController<T extends Object> extends ChangeNotifier {
 
   /// Asks once. The latest question wins: an older answer that arrives after it is dropped.
   Future<void> refresh() async {
+    try {
+      await look();
+    } on RpcFailure {
+      // It is in [failure], unless a newer look came after it.
+    }
+  }
+
+  /// Asks once, like [refresh], and gives the answer to who asked, also when a newer question made it too old to keep.
+  /// Throws an [RpcFailure].
+  Future<T> look() async {
     final look = ++_lastLook;
-    T? fresh;
-    RpcFailure? failure;
+    final T fresh;
     try {
       fresh = await fetch();
-    } on RpcFailure catch (error) {
-      failure = error;
+    } on RpcFailure catch (failure) {
+      if (!_disposed && look == _lastLook) {
+        _failure = failure;
+        notifyListeners();
+      }
+      rethrow;
     }
-    if (_disposed || look != _lastLook) return;
-    _failure = failure;
-    if (fresh != null) {
+    if (!_disposed && look == _lastLook) {
+      _failure = null;
       _value = fresh;
       onAnswer(fresh);
+      notifyListeners();
     }
-    notifyListeners();
+    return fresh;
+  }
+
+  /// Completes the next time the listeners are told something. To wait for the end of an action, look at [pending]
+  /// again after each one: another action may have started.
+  Future<void> nextChange() {
+    final changed = Completer<void>();
+    void onChange() {
+      removeListener(onChange);
+      changed.complete();
+    }
+
+    addListener(onChange);
+    return changed.future;
   }
 
   /// Performs an action and then asks again. It throws an [RpcFailure] when the daemon does not do it. It does nothing

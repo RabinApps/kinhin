@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'app_intents.dart';
 import 'app_menu.dart';
 import 'app_window.dart';
 import 'keep_awake.dart';
@@ -107,6 +108,15 @@ final class FakeAppWindow implements AppWindow {
     _onQuit();
     hasQuit = true;
   }
+}
+
+/// Shortcuts and Siri for tests.
+final class FakeAppIntents implements AppIntents {
+  /// What the app does for them. Not set until it is ready.
+  late IntentActions actions;
+
+  @override
+  void connect(IntentActions actions) => this.actions = actions;
 }
 
 /// The menu bar of macOS for tests.

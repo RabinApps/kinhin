@@ -61,6 +61,8 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$fleet$ar fleet = _Translations$fleet$ar._(_root);
   @override
+  late final _Translations$intents$ar intents = _Translations$intents$ar._(_root);
+  @override
   late final _Translations$isolation$ar isolation = _Translations$isolation$ar._(_root);
   @override
   late final _Translations$menu$ar menu = _Translations$menu$ar._(_root);
@@ -291,6 +293,33 @@ class _Translations$fleet$ar extends Translations$fleet$en {
   String get daemonBadge => 'daemon الخلفية';
   @override
   late final _Translations$fleet$eta$ar eta = _Translations$fleet$eta$ar._(_root);
+}
+
+// Path: intents
+class _Translations$intents$ar extends Translations$intents$en {
+  _Translations$intents$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$intents$status$ar status = _Translations$intents$status$ar._(_root);
+  @override
+  late final _Translations$intents$pause$ar pause = _Translations$intents$pause$ar._(_root);
+  @override
+  late final _Translations$intents$resume$ar resume = _Translations$intents$resume$ar._(_root);
+  @override
+  late final _Translations$intents$start$ar start = _Translations$intents$start$ar._(_root);
+  @override
+  late final _Translations$intents$stop$ar stop = _Translations$intents$stop$ar._(_root);
+  @override
+  late final _Translations$intents$vm$ar vm = _Translations$intents$vm$ar._(_root);
+  @override
+  late final _Translations$intents$diagnosis$ar diagnosis = _Translations$intents$diagnosis$ar._(_root);
+  @override
+  late final _Translations$intents$autoResume$ar autoResume = _Translations$intents$autoResume$ar._(_root);
+  @override
+  late final _Translations$intents$doctor$ar doctor = _Translations$intents$doctor$ar._(_root);
 }
 
 // Path: isolation
@@ -1534,6 +1563,184 @@ class _Translations$fleet$eta$ar extends Translations$fleet$eta$en {
   // Translations
   @override
   String get off => 'متوقف';
+}
+
+// Path: intents.status
+class _Translations$intents$status$ar extends Translations$intents$status$en {
+  _Translations$intents$status$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stopped => 'الأسطول متوقف.';
+  @override
+  String get paused => 'الأسطول متوقف مؤقتًا.';
+  @override
+  String get running => 'الأسطول قيد التشغيل.';
+  @override
+  String get autoResume => 'الاستئناف التلقائي قيد التشغيل — سيحرّر الأسطول عندما يصبح الطابور فارغًا.';
+  @override
+  String active({required Object active, required Object capacity}) => '${active} من ${capacity} VMs نشطة.';
+  @override
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    few: '${n} مهام في الطابور.',
+    many: '${n} مهمة في الطابور.',
+    one: 'مهمة واحدة في الطابور.',
+    other: '${n} مهمة في الطابور.',
+    two: 'مهمتان في الطابور.',
+    zero: '${n} مهمة في الطابور.',
+  );
+  @override
+  String lastError({required Object error}) => 'آخر خطأ: ${error}';
+}
+
+// Path: intents.pause
+class _Translations$intents$pause$ar extends Translations$intents$pause$en {
+  _Translations$intents$pause$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'الأسطول لا يعمل، فلا شيء لإيقافه مؤقتًا.';
+  @override
+  String get already => 'الأسطول متوقف مؤقتًا بالفعل.';
+  @override
+  String get done => 'تم الإيقاف المؤقت. تنتهي المهام الجارية، لكن لن تبدأ VMs جديدة.';
+}
+
+// Path: intents.resume
+class _Translations$intents$resume$ar extends Translations$intents$resume$en {
+  _Translations$intents$resume$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'الأسطول لا يعمل، فلا شيء لاستئنافه.';
+  @override
+  String get already => 'الأسطول ليس متوقفًا مؤقتًا.';
+  @override
+  String get done => 'تم الاستئناف.';
+}
+
+// Path: intents.start
+class _Translations$intents$start$ar extends Translations$intents$start$en {
+  _Translations$intents$start$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'الأسطول قيد التشغيل بالفعل.';
+  @override
+  String get done => 'تم البدء. يمكن للمهام المنتظرة أن تبدأ.';
+  @override
+  String get uncertain => 'البدء قيد التنفيذ — تحقق من حالة الأسطول بعد قليل.';
+}
+
+// Path: intents.stop
+class _Translations$intents$stop$ar extends Translations$intents$stop$en {
+  _Translations$intents$stop$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get already => 'الأسطول متوقف بالفعل.';
+  @override
+  String get done => 'تم الإيقاف. لن تبدأ VMs جديدة.';
+  @override
+  String get uncertain => 'الإيقاف قيد التنفيذ — تحقق من حالة الأسطول بعد قليل.';
+}
+
+// Path: intents.vm
+class _Translations$intents$vm$ar extends Translations$intents$vm$en {
+  _Translations$intents$vm$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notChosen => 'لم يُختر أي VM.';
+  @override
+  String unknown({required Object id}) => 'لا يوجد VM باسم ${id} في الأسطول.';
+  @override
+  String deleted({required Object id}) => 'تم حذف VM ${id}.';
+  @override
+  String deletedAutoResume({required Object id}) =>
+      'تم حذف VM ${id}. الأسطول متوقف مؤقتًا؛ سيحرّره الاستئناف التلقائي عندما يصبح الطابور فارغًا.';
+  @override
+  String deletedPaused({required Object id}) =>
+      'تم حذف VM ${id}. الأسطول متوقف مؤقتًا، لذا لن يُعاد إنشاؤه حتى تستأنفه.';
+  @override
+  String deleting({required Object id}) => 'جارٍ حذف ${id} — تحقق من حالة الأسطول بعد قليل.';
+}
+
+// Path: intents.diagnosis
+class _Translations$intents$diagnosis$ar extends Translations$intents$diagnosis$en {
+  _Translations$intents$diagnosis$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String cloning({required Object id}) => 'VM ${id} لا يزال قيد الاستنساخ.';
+  @override
+  String booting({required Object id}) => 'VM ${id} قيد الإقلاع.';
+  @override
+  String registering({required Object id}) => 'VM ${id} قيد التسجيل.';
+  @override
+  String warm({required Object id}) => 'VM ${id} جاهز ومهيّأ وينتظر أن تُسند إليه مهمة.';
+  @override
+  String ready({required Object id}) => 'VM ${id} جاهز وينتظر مهمة.';
+  @override
+  String busy({required Object id}) => 'VM ${id} يشغّل مهمة.';
+  @override
+  String deleting({required Object id}) => 'VM ${id} قيد الحذف.';
+  @override
+  String failed({required Object id}) => 'فشل VM ${id}.';
+  @override
+  String job({required Object job}) => 'إنها تعمل على المهمة ${job}.';
+  @override
+  String lastJob({required Object job}) => 'كانت مهمتها الأخيرة ${job}.';
+  @override
+  String lastError({required Object error}) => 'آخر خطأ: ${error}.';
+}
+
+// Path: intents.autoResume
+class _Translations$intents$autoResume$ar extends Translations$intents$autoResume$en {
+  _Translations$intents$autoResume$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get alreadyOn => 'الاستئناف التلقائي قيد التشغيل بالفعل.';
+  @override
+  String get alreadyOff => 'الاستئناف التلقائي متوقف بالفعل.';
+  @override
+  String get on => 'الاستئناف التلقائي قيد التشغيل. الأسطول الموقوف مؤقتًا يحرّر نفسه عندما يصبح الطابور فارغًا.';
+  @override
+  String get off => 'الاستئناف التلقائي متوقف. يبقى الإيقاف المؤقت قائمًا حتى تستأنف الأسطول.';
+}
+
+// Path: intents.doctor
+class _Translations$intents$doctor$ar extends Translations$intents$doctor$en {
+  _Translations$intents$doctor$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get ready => 'كل شيء يبدو جيدًا.';
+  @override
+  String get notReady => 'kinhin ليس جاهزًا تمامًا. افتح التشخيص للتفاصيل.';
+  @override
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (و${more} أخرى)';
 }
 
 // Path: isolation.banner

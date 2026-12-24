@@ -28,6 +28,7 @@ class MainFlutterWindow: NSWindow {
     let engine = flutterViewController.engine
     RegisterGeneratedPlugins(registry: flutterViewController)
     LoginItemChannel.register(with: flutterViewController.engine.binaryMessenger)
+    IntentChannel.shared.register(with: engine.binaryMessenger)
     appMenu = AppMenu(messenger: engine.binaryMessenger)
     let channel = FlutterMethodChannel(name: "kinhin/window", binaryMessenger: engine.binaryMessenger)
     channel.setMethodCallHandler { [weak self] _, result in

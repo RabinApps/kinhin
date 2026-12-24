@@ -1,0 +1,74 @@
+{
+  "status": {
+    "stopped": "The fleet is stopped.",
+    "paused": "The fleet is paused.",
+    "running": "The fleet is running.",
+    "autoResume": "Auto-resume is on — it will release the fleet when the queue is empty.",
+    "autoResumeCadence": "Auto-resume is on — it re-checks the queue every {seconds}s and resumes once it's empty.",
+    "active": "{active} of {capacity} VMs active.",
+    "queued": {
+      "one": "{n} job queued.",
+      "other": "{n} jobs queued."
+    },
+    "lastError": "Last error: {error}"
+  },
+  "pause": {
+    "notRunning": "The fleet isn't running, so there is nothing to pause.",
+    "already": "The fleet is already paused.",
+    "done": "Paused. Running jobs finish, but no new VMs will start."
+  },
+  "resume": {
+    "notRunning": "The fleet isn't running, so there is nothing to resume.",
+    "already": "The fleet isn't paused.",
+    "done": "Resumed."
+  },
+  "start": {
+    "already": "The fleet is already running.",
+    "done": "Started. Queued jobs can begin.",
+    "uncertain": "The start is in progress — check the fleet status in a moment."
+  },
+  "stop": {
+    "already": "The fleet is already stopped.",
+    "done": "Stopped. No new VMs will start.",
+    "uncertain": "The stop is in progress — check the fleet status in a moment."
+  },
+  "vm": {
+    "notChosen": "No VM was chosen.",
+    "unknown": "No VM named {id} is in the fleet.",
+    "deleted": "Deleted VM {id}.",
+    "deletedAutoResume": "Deleted VM {id}. The fleet is paused; auto-resume will release it when the queue is empty.",
+    "deletedPaused": "Deleted VM {id}. The fleet is paused, so it won't be recreated until you resume.",
+    "deleting": "Deleting {id} is in progress — check the fleet status in a moment."
+  },
+  "diagnosis": {
+    "cloning": "VM {id} is still cloning.",
+    "booting": "VM {id} is booting.",
+    "registering": "VM {id} is registering.",
+    "warm": "VM {id} is warm and waiting to be claimed for a job.",
+    "ready": "VM {id} is ready and waiting for a job.",
+    "busy": "VM {id} is running a job.",
+    "deleting": "VM {id} is being deleted.",
+    "failed": "VM {id} failed.",
+    "unknownPhase": "VM {id}: {phase}.",
+    "job": "It is working on job {job}.",
+    "lastJob": "Its last job was {job}.",
+    "lastError": "Last error: {error}."
+  },
+  "autoResume": {
+    "alreadyOn": "Auto-resume is already on.",
+    "alreadyOff": "Auto-resume is already off.",
+    "on": "Auto-resume is on. A paused fleet releases itself once the queue is empty.",
+    "off": "Auto-resume is off. A pause holds until you resume the fleet."
+  },
+  "doctor": {
+    "ready": "Everything looks good.",
+    "notReady": "kinhin isn't fully ready. Open Diagnostics for details.",
+    "problem": "{title}: {detail}",
+    "problems": "{title}: {detail} (and {more} more)"
+  },
+  "failed": {
+    "notSetUp": "kinhin isn't set up yet. Open kinhin to finish setup.",
+    "busy": "The fleet is already starting or stopping. Try again in a moment.",
+    "tooOld": "This action needs a newer daemon. Update the daemon to use it."
+  }
+}

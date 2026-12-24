@@ -6,6 +6,10 @@ import '../../schema/doctor_report.dart';
 /// The checks of the design's Health and Isolation frames.
 const demoReport = DoctorReport(
   host: HostCheck(cores: 10, memoryGb: 32, freeDiskGb: 210, arm64: true),
+  checklist: [
+    ChecklistItem(title: 'Tart', ok: true, detail: '0.31.0'),
+    ChecklistItem(title: 'Apple container', ok: false, detail: 'image not found: kinhin-linux'),
+  ],
   commandLineTools: ToolCheck(ok: true, state: 'Installed', version: '16.1'),
   tart: ToolCheck(ok: true, state: 'healthy', version: '0.31.0'),
   baseImage: BaseImageCheck(

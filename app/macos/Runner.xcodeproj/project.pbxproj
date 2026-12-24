@@ -21,6 +21,11 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		4B1D0B012F00000000A10001 /* IntentChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B112F00000000A10001 /* IntentChannel.swift */; };
+		4B1D0B022F00000000A10001 /* FleetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B122F00000000A10001 /* FleetIntents.swift */; };
+		4B1D0B032F00000000A10001 /* VMIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B132F00000000A10001 /* VMIntents.swift */; };
+		4B1D0B042F00000000A10001 /* KinhinShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */; };
+		4B1D0B052F00000000A10001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4B1D0B152F00000000A10001 /* Localizable.xcstrings */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
@@ -63,6 +68,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4B1D0B112F00000000A10001 /* IntentChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentChannel.swift; sourceTree = "<group>"; };
+		4B1D0B122F00000000A10001 /* FleetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FleetIntents.swift; sourceTree = "<group>"; };
+		4B1D0B132F00000000A10001 /* VMIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMIntents.swift; sourceTree = "<group>"; };
+		4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KinhinShortcuts.swift; sourceTree = "<group>"; };
+		4B1D0B152F00000000A10001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
@@ -105,6 +115,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		4B1D0B202F00000000A10001 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				4B1D0B112F00000000A10001 /* IntentChannel.swift */,
+				4B1D0B122F00000000A10001 /* FleetIntents.swift */,
+				4B1D0B132F00000000A10001 /* VMIntents.swift */,
+				4B1D0B142F00000000A10001 /* KinhinShortcuts.swift */,
+				4B1D0B152F00000000A10001 /* Localizable.xcstrings */,
+			);
+			path = Intents;
+			sourceTree = "<group>";
+		};
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -170,6 +192,7 @@
 		33FAB671232836740065AC1E /* Runner */ = {
 			isa = PBXGroup;
 			children = (
+				4B1D0B202F00000000A10001 /* Intents */,
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11142044C0100003C045 /* AppMenu.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
@@ -271,6 +294,13 @@
 			knownRegions = (
 				en,
 				Base,
+				ar,
+				de,
+				es,
+				fr,
+				he,
+				it,
+				ja,
 			);
 			mainGroup = 33CC10E42044A3C60003C045;
 			packageReferences = (
@@ -299,6 +329,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4B1D0B052F00000000A10001 /* Localizable.xcstrings in Resources */,
 				33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */,
 				33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */,
 			);
@@ -360,6 +391,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4B1D0B012F00000000A10001 /* IntentChannel.swift in Sources */,
+				4B1D0B022F00000000A10001 /* FleetIntents.swift in Sources */,
+				4B1D0B032F00000000A10001 /* VMIntents.swift in Sources */,
+				4B1D0B042F00000000A10001 /* KinhinShortcuts.swift in Sources */,
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				4B1D0A012F00000000A10001 /* LoginItemChannel.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,

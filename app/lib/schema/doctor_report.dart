@@ -5,6 +5,8 @@ final class DoctorReport {
   const DoctorReport({
     required this.host,
     required this.toolchainCache,
+    this.ready = false,
+    this.checklist = const [],
     this.commandLineTools,
     this.tart,
     this.baseImage,
@@ -23,6 +25,12 @@ final class DoctorReport {
 
   /// The machine.
   final HostCheck host;
+
+  /// Whether everything on the [checklist] is done and every account has its token: `ready` in `kinhin doctor --json`.
+  final bool ready;
+
+  /// What must be in place before jobs can run: `checks` in `kinhin doctor --json`.
+  final List<ChecklistItem> checklist;
 
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;
@@ -68,6 +76,21 @@ final class DoctorReport {
 
   /// The cache of Docker Hub images; null when it is off.
   final RegistryCacheCheck? registryCache;
+}
+
+/// One thing that must be in place before jobs can run.
+final class ChecklistItem {
+  /// Creates the item.
+  const ChecklistItem({required this.title, required this.ok, required this.detail});
+
+  /// What it is, in the daemon's words.
+  final String title;
+
+  /// Whether it is in place.
+  final bool ok;
+
+  /// What was found, in the daemon's words.
+  final String detail;
 }
 
 /// The size of the machine.

@@ -55,6 +55,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$accounts$en accounts = Translations$accounts$en.internal(_root);
   late final Translations$diagnostics$en diagnostics = Translations$diagnostics$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
+  late final Translations$intents$en intents = Translations$intents$en.internal(_root);
   late final Translations$isolation$en isolation = Translations$isolation$en.internal(_root);
   late final Translations$menu$en menu = Translations$menu$en.internal(_root);
   late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
@@ -408,6 +409,25 @@ class Translations$fleet$en {
   String get daemonBadge => 'background daemon';
 
   late final Translations$fleet$eta$en eta = Translations$fleet$eta$en.internal(_root);
+}
+
+// Path: intents
+class Translations$intents$en {
+  Translations$intents$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$intents$status$en status = Translations$intents$status$en.internal(_root);
+  late final Translations$intents$pause$en pause = Translations$intents$pause$en.internal(_root);
+  late final Translations$intents$resume$en resume = Translations$intents$resume$en.internal(_root);
+  late final Translations$intents$start$en start = Translations$intents$start$en.internal(_root);
+  late final Translations$intents$stop$en stop = Translations$intents$stop$en.internal(_root);
+  late final Translations$intents$vm$en vm = Translations$intents$vm$en.internal(_root);
+  late final Translations$intents$diagnosis$en diagnosis = Translations$intents$diagnosis$en.internal(_root);
+  late final Translations$intents$autoResume$en autoResume = Translations$intents$autoResume$en.internal(_root);
+  late final Translations$intents$doctor$en doctor = Translations$intents$doctor$en.internal(_root);
+  late final Translations$intents$failed$en failed = Translations$intents$failed$en.internal(_root);
 }
 
 // Path: isolation
@@ -2346,6 +2366,251 @@ class Translations$fleet$eta$en {
 
   late final Translations$fleet$eta$confidence$en confidence = Translations$fleet$eta$confidence$en.internal(_root);
   late final Translations$fleet$eta$help$en help = Translations$fleet$eta$help$en.internal(_root);
+}
+
+// Path: intents.status
+class Translations$intents$status$en {
+  Translations$intents$status$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is stopped.'
+  String get stopped => 'The fleet is stopped.';
+
+  /// en: 'The fleet is paused.'
+  String get paused => 'The fleet is paused.';
+
+  /// en: 'The fleet is running.'
+  String get running => 'The fleet is running.';
+
+  /// en: 'Auto-resume is on — it will release the fleet when the queue is empty.'
+  String get autoResume => 'Auto-resume is on — it will release the fleet when the queue is empty.';
+
+  /// en: 'Auto-resume is on — it re-checks the queue every {seconds}s and resumes once it's empty.'
+  String autoResumeCadence({required Object seconds}) =>
+      'Auto-resume is on — it re-checks the queue every ${seconds}s and resumes once it\'s empty.';
+
+  /// en: '{active} of {capacity} VMs active.'
+  String active({required Object active, required Object capacity}) => '${active} of ${capacity} VMs active.';
+
+  /// en: '(one) {{n} job queued.} (other) {{n} jobs queued.}'
+  String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: '${n} job queued.',
+    other: '${n} jobs queued.',
+  );
+
+  /// en: 'Last error: {error}'
+  String lastError({required Object error}) => 'Last error: ${error}';
+}
+
+// Path: intents.pause
+class Translations$intents$pause$en {
+  Translations$intents$pause$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet isn't running, so there is nothing to pause.'
+  String get notRunning => 'The fleet isn\'t running, so there is nothing to pause.';
+
+  /// en: 'The fleet is already paused.'
+  String get already => 'The fleet is already paused.';
+
+  /// en: 'Paused. Running jobs finish, but no new VMs will start.'
+  String get done => 'Paused. Running jobs finish, but no new VMs will start.';
+}
+
+// Path: intents.resume
+class Translations$intents$resume$en {
+  Translations$intents$resume$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet isn't running, so there is nothing to resume.'
+  String get notRunning => 'The fleet isn\'t running, so there is nothing to resume.';
+
+  /// en: 'The fleet isn't paused.'
+  String get already => 'The fleet isn\'t paused.';
+
+  /// en: 'Resumed.'
+  String get done => 'Resumed.';
+}
+
+// Path: intents.start
+class Translations$intents$start$en {
+  Translations$intents$start$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is already running.'
+  String get already => 'The fleet is already running.';
+
+  /// en: 'Started. Queued jobs can begin.'
+  String get done => 'Started. Queued jobs can begin.';
+
+  /// en: 'The start is in progress — check the fleet status in a moment.'
+  String get uncertain => 'The start is in progress — check the fleet status in a moment.';
+}
+
+// Path: intents.stop
+class Translations$intents$stop$en {
+  Translations$intents$stop$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'The fleet is already stopped.'
+  String get already => 'The fleet is already stopped.';
+
+  /// en: 'Stopped. No new VMs will start.'
+  String get done => 'Stopped. No new VMs will start.';
+
+  /// en: 'The stop is in progress — check the fleet status in a moment.'
+  String get uncertain => 'The stop is in progress — check the fleet status in a moment.';
+}
+
+// Path: intents.vm
+class Translations$intents$vm$en {
+  Translations$intents$vm$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'No VM was chosen.'
+  String get notChosen => 'No VM was chosen.';
+
+  /// en: 'No VM named {id} is in the fleet.'
+  String unknown({required Object id}) => 'No VM named ${id} is in the fleet.';
+
+  /// en: 'Deleted VM {id}.'
+  String deleted({required Object id}) => 'Deleted VM ${id}.';
+
+  /// en: 'Deleted VM {id}. The fleet is paused; auto-resume will release it when the queue is empty.'
+  String deletedAutoResume({required Object id}) =>
+      'Deleted VM ${id}. The fleet is paused; auto-resume will release it when the queue is empty.';
+
+  /// en: 'Deleted VM {id}. The fleet is paused, so it won't be recreated until you resume.'
+  String deletedPaused({required Object id}) =>
+      'Deleted VM ${id}. The fleet is paused, so it won\'t be recreated until you resume.';
+
+  /// en: 'Deleting {id} is in progress — check the fleet status in a moment.'
+  String deleting({required Object id}) => 'Deleting ${id} is in progress — check the fleet status in a moment.';
+}
+
+// Path: intents.diagnosis
+class Translations$intents$diagnosis$en {
+  Translations$intents$diagnosis$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'VM {id} is still cloning.'
+  String cloning({required Object id}) => 'VM ${id} is still cloning.';
+
+  /// en: 'VM {id} is booting.'
+  String booting({required Object id}) => 'VM ${id} is booting.';
+
+  /// en: 'VM {id} is registering.'
+  String registering({required Object id}) => 'VM ${id} is registering.';
+
+  /// en: 'VM {id} is warm and waiting to be claimed for a job.'
+  String warm({required Object id}) => 'VM ${id} is warm and waiting to be claimed for a job.';
+
+  /// en: 'VM {id} is ready and waiting for a job.'
+  String ready({required Object id}) => 'VM ${id} is ready and waiting for a job.';
+
+  /// en: 'VM {id} is running a job.'
+  String busy({required Object id}) => 'VM ${id} is running a job.';
+
+  /// en: 'VM {id} is being deleted.'
+  String deleting({required Object id}) => 'VM ${id} is being deleted.';
+
+  /// en: 'VM {id} failed.'
+  String failed({required Object id}) => 'VM ${id} failed.';
+
+  /// en: 'VM {id}: {phase}.'
+  String unknownPhase({required Object id, required Object phase}) => 'VM ${id}: ${phase}.';
+
+  /// en: 'It is working on job {job}.'
+  String job({required Object job}) => 'It is working on job ${job}.';
+
+  /// en: 'Its last job was {job}.'
+  String lastJob({required Object job}) => 'Its last job was ${job}.';
+
+  /// en: 'Last error: {error}.'
+  String lastError({required Object error}) => 'Last error: ${error}.';
+}
+
+// Path: intents.autoResume
+class Translations$intents$autoResume$en {
+  Translations$intents$autoResume$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Auto-resume is already on.'
+  String get alreadyOn => 'Auto-resume is already on.';
+
+  /// en: 'Auto-resume is already off.'
+  String get alreadyOff => 'Auto-resume is already off.';
+
+  /// en: 'Auto-resume is on. A paused fleet releases itself once the queue is empty.'
+  String get on => 'Auto-resume is on. A paused fleet releases itself once the queue is empty.';
+
+  /// en: 'Auto-resume is off. A pause holds until you resume the fleet.'
+  String get off => 'Auto-resume is off. A pause holds until you resume the fleet.';
+}
+
+// Path: intents.doctor
+class Translations$intents$doctor$en {
+  Translations$intents$doctor$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Everything looks good.'
+  String get ready => 'Everything looks good.';
+
+  /// en: 'kinhin isn't fully ready. Open Diagnostics for details.'
+  String get notReady => 'kinhin isn\'t fully ready. Open Diagnostics for details.';
+
+  /// en: '{title}: {detail}'
+  String problem({required Object title, required Object detail}) => '${title}: ${detail}';
+
+  /// en: '{title}: {detail} (and {more} more)'
+  String problems({required Object title, required Object detail, required Object more}) =>
+      '${title}: ${detail} (and ${more} more)';
+}
+
+// Path: intents.failed
+class Translations$intents$failed$en {
+  Translations$intents$failed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin isn't set up yet. Open kinhin to finish setup.'
+  String get notSetUp => 'kinhin isn\'t set up yet. Open kinhin to finish setup.';
+
+  /// en: 'The fleet is already starting or stopping. Try again in a moment.'
+  String get busy => 'The fleet is already starting or stopping. Try again in a moment.';
+
+  /// en: 'This action needs a newer daemon. Update the daemon to use it.'
+  String get tooOld => 'This action needs a newer daemon. Update the daemon to use it.';
 }
 
 // Path: isolation.banner

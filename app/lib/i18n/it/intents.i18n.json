@@ -1,0 +1,67 @@
+{
+  "status": {
+    "stopped": "La flotta è arrestata.",
+    "paused": "La flotta è in pausa.",
+    "running": "La flotta è in esecuzione.",
+    "autoResume": "La ripresa automatica è attiva: rilascerà la flotta quando la coda sarà vuota.",
+    "active": "{active} di {capacity} VM attive.",
+    "queued": {
+      "many": "{n} job in coda.",
+      "one": "{n} job in coda.",
+      "other": "{n} job in coda."
+    },
+    "lastError": "Ultimo errore: {error}"
+  },
+  "pause": {
+    "notRunning": "La flotta non è in esecuzione, quindi non c'è nulla da mettere in pausa.",
+    "already": "La flotta è già in pausa.",
+    "done": "In pausa. I job in esecuzione terminano, ma non verranno avviate nuove VM."
+  },
+  "resume": {
+    "notRunning": "La flotta non è in esecuzione, quindi non c'è nulla da riprendere.",
+    "already": "La flotta non è in pausa.",
+    "done": "Ripresa."
+  },
+  "start": {
+    "already": "La flotta è già in esecuzione.",
+    "done": "Avviata. I job in coda possono iniziare.",
+    "uncertain": "L'avvio è in corso — controllare lo stato della flotta tra poco."
+  },
+  "stop": {
+    "already": "La flotta è già arrestata.",
+    "done": "Arrestata. Non verranno avviate nuove VM.",
+    "uncertain": "L'arresto è in corso — controllare lo stato della flotta tra poco."
+  },
+  "vm": {
+    "notChosen": "Nessuna VM scelta.",
+    "unknown": "Nessuna VM di nome {id} è nella flotta.",
+    "deleted": "VM {id} eliminata.",
+    "deletedAutoResume": "VM {id} eliminata. La flotta è in pausa; la ripresa automatica la rilascerà quando la coda sarà vuota.",
+    "deletedPaused": "VM {id} eliminata. La flotta è in pausa, quindi non verrà ricreata finché non viene ripresa.",
+    "deleting": "Eliminazione di {id} in corso: controllare lo stato della flotta tra poco."
+  },
+  "diagnosis": {
+    "cloning": "La VM {id} è ancora in clonazione.",
+    "booting": "La VM {id} è in avvio.",
+    "registering": "La VM {id} è in registrazione.",
+    "warm": "La VM {id} è pronta (warm) e in attesa di essere assegnata a un job.",
+    "ready": "La VM {id} è pronta e in attesa di un job.",
+    "busy": "La VM {id} sta eseguendo un job.",
+    "deleting": "La VM {id} è in eliminazione.",
+    "failed": "VM {id} non riuscita.",
+    "job": "Sta lavorando al job {job}.",
+    "lastJob": "Il suo ultimo job era {job}.",
+    "lastError": "Ultimo errore: {error}."
+  },
+  "autoResume": {
+    "alreadyOn": "La ripresa automatica è già attiva.",
+    "alreadyOff": "La ripresa automatica è già disattivata.",
+    "on": "La ripresa automatica è attiva. Una flotta in pausa si rilascia da sola quando la coda è vuota.",
+    "off": "La ripresa automatica è disattivata. Una pausa resta attiva finché non si riprende la flotta."
+  },
+  "doctor": {
+    "ready": "Tutto a posto.",
+    "notReady": "kinhin non è del tutto pronto. Aprire Diagnostica per i dettagli.",
+    "problems": "{title}: {detail} (e altri {more})"
+  }
+}

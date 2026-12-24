@@ -75,6 +75,19 @@ if [[ $build -eq 1 ]]; then
     esac
     stage "build ($system)"
     flutter build "$system" --debug
+    if [[ $system == macos ]]; then
+        stage "the actions for Shortcuts and Siri are in the app"
+        # Without this metadata, which Xcode extracts from macos/Runner/Intents, the system does not know them.
+        resources=build/macos/Build/Products/Debug/kinhin_app.app/Contents/Resources
+        for name in $(sed -n 's/^struct \([A-Za-z]*\): AppIntent {$/\1/p' macos/Runner/Intents/*.swift); do
+            grep -q "\"$name\"" "$resources/Metadata.appintents/extract.actionsdata" ||
+                { echo "app check: $name is missing from Metadata.appintents" >&2; exit 1; }
+        done
+        for language in ar de es fr he it ja; do
+            [[ -f "$resources/$language.lproj/Localizable.strings" ]] ||
+                { echo "app check: the actions have no words in $language" >&2; exit 1; }
+        done
+    fi
 fi
 
 echo ""

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'channel_app_intents.dart';
 import 'channel_app_menu.dart';
 import 'keep_awake.dart';
 import 'native_login_item.dart';
@@ -13,6 +14,7 @@ import 'windows_keep_awake.dart';
 /// What the app uses of the system it runs on.
 SystemServices nativeServices() => SystemServices(
   window: NativeWindow(),
+  intents: Platform.isMacOS ? const ChannelAppIntents() : null,
   menu: Platform.isMacOS ? ChannelAppMenu() : null,
   tray: NativeTray(),
   notifier: NativeNotifier(),
