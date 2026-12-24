@@ -73,7 +73,8 @@ class AppButton extends StatelessWidget {
         disabledForegroundColor: colors.textMuted,
         disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
         textStyle: Theme.of(context).textTheme.labelLarge,
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: small ? 5 : 7),
+        // An icon is higher than the words, and does not make the button higher.
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: (small ? 5 : 7) - (icon == null ? 0 : 1)),
         minimumSize: Size(0, small ? 28 : 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
@@ -147,8 +148,8 @@ class StatusDot extends StatelessWidget {
 
 /// The grey box of one instance or job inside a card.
 class RowBox extends StatelessWidget {
-  /// Creates a row around [child]; [highlighted] tints it.
-  const RowBox({super.key, required this.child, this.highlighted = false});
+  /// Creates a row around [child]; [highlighted] tints it, and a click on it does [onTap].
+  const RowBox({super.key, required this.child, this.highlighted = false, this.onTap, this.pointerOnly = false});
 
   /// What is in the row.
   final Widget child;
@@ -156,17 +157,36 @@ class RowBox extends StatelessWidget {
   /// Whether it stands out from the rows around it.
   final bool highlighted;
 
+  /// Does what a click on the row does.
+  final VoidCallback? onTap;
+
+  /// Whether the keyboard and a screen reader pass over [onTap], because something in the row does the same.
+  final bool pointerOnly;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: highlighted ? context.colors.accent.withValues(alpha: 0.1) : context.colors.surfaceMuted,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: SizedBox(width: double.infinity, child: child),
+    );
+    final corners = BorderRadius.circular(8);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: highlighted ? context.colors.accent.withValues(alpha: 0.1) : context.colors.surfaceMuted,
+        borderRadius: corners,
+        child: onTap == null
+            ? content
+            : InkWell(
+                onTap: onTap,
+                canRequestFocus: !pointerOnly,
+                excludeFromSemantics: pointerOnly,
+                borderRadius: corners,
+                child: content,
+              ),
+      ),
+    );
+  }
 }
 
 /// A line of small text under or between the parts of a card, which can be selected. [color] marks a warning or an error.

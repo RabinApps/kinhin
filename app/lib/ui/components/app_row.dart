@@ -80,6 +80,8 @@ class AppRow extends StatelessWidget {
     Widget selectable(Widget words) => (onTap ?? onClick) == null ? Selectable(child: words) : words;
     final row = RowBox(
       highlighted: highlighted,
+      onTap: onTap ?? onClick,
+      pointerOnly: onTap == null,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final beside = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(_roomBeside);
@@ -146,19 +148,6 @@ class AppRow extends StatelessWidget {
         },
       ),
     );
-    if (onClick case final onClick?) {
-      return InkWell(
-        onTap: onClick,
-        canRequestFocus: false,
-        excludeFromSemantics: true,
-        borderRadius: BorderRadius.circular(8),
-        child: row,
-      );
-    }
-    if (onTap == null) return row;
-    return Semantics(
-      button: true,
-      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: row),
-    );
+    return onTap == null ? row : Semantics(button: true, child: row);
   }
 }

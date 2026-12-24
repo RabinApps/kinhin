@@ -119,6 +119,77 @@ void main() {
     expect((find.text('z').evaluate().length, find.text('gone').evaluate().length), (1, 1));
   });
 
+  // Flutter packs the controls of a desktop app tighter, unless the theme says otherwise.
+  testWidgets('a field is as high as a select beside it', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          for (final mono in [false, true])
+            for (final secret in [false, true])
+              AppTextField(
+                label: '',
+                semanticLabel: 'Name',
+                value: '',
+                hint: 'x',
+                mono: mono,
+                secret: secret,
+                onChanged: (_) {},
+              ),
+          const AppSelect<String>(label: '', semanticLabel: 'Forge', value: 'a', options: {}, onChanged: null),
+        ],
+      ),
+    );
+    expect(tester.getSize(find.byType(AppSelect<String>)).height, 36);
+    for (final field in find.byType(TextField).evaluate()) {
+      expect(field.size!.height, moreOrLessEquals(36, epsilon: 0.5));
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS}));
+
+  testWidgets('the list of a wide select is as wide as the select', (tester) async {
+    await showWidget(
+      tester,
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: AppSelect(label: 'Image', value: 'a', options: const {'a': 'Alpha', 'b': 'Beta'}, onChanged: (_) {}),
+      ),
+    );
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    // What is outside this box is cut off.
+    final box = find.ancestor(of: find.text('Beta'), matching: find.byType(UnconstrainedBox)).first;
+    expect(tester.getSize(find.byType(MenuItemButton).last).width, 660);
+    expect(tester.getSize(box).width, greaterThanOrEqualTo(660));
+  });
+
+  testWidgets('an icon does not make a button higher', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppButton('Add', icon: LineIcon.plus, onPressed: () {}),
+          AppButton('Add', small: true, icon: LineIcon.plus, onPressed: () {}),
+        ],
+      ),
+    );
+    expect([for (final button in find.byType(TextButton).evaluate()) button.size!.height], [32, 28]);
+  });
+
+  testWidgets('a row lights up under the pointer, and not the gap above it', (tester) async {
+    var clicks = 0;
+    await showWidget(tester, AppRow(title: 'nightly', onTap: () => clicks++));
+    final row = tester.getRect(find.byType(AppRow));
+    final light = tester.getRect(find.byType(InkWell));
+    expect((light.top, light.bottom), (row.top + 8, row.bottom));
+    // It is on the box of the row, which would hide it otherwise.
+    expect(
+      tester.widget<Material>(find.ancestor(of: find.byType(InkWell), matching: find.byType(Material)).first).color,
+      isNotNull,
+    );
+    await tester.tap(find.text('nightly'));
+    expect(clicks, 1);
+  });
+
   testWidgets('a stepper stays between its ends', (tester) async {
     final values = await control(
       tester,

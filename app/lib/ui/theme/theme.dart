@@ -51,6 +51,8 @@ ThemeData kinhinTheme(Brightness brightness) {
     fontFamily: 'Inter',
     textTheme: _textTheme(colors),
     splashFactory: NoSplash.splashFactory,
+    // Flutter packs controls tighter on a desktop than the design does.
+    visualDensity: VisualDensity.standard,
     extensions: [colors],
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,9 @@ class Labelled extends StatelessWidget {
   }
 }
 
+/// How high a control of one line is at the normal text size.
+const _height = 36.0;
+
 /// The box that fields and selects are drawn in.
 BoxDecoration _box(BuildContext context, {required bool error}) => BoxDecoration(
   color: context.colors.surface,
@@ -79,7 +84,7 @@ InputDecoration fieldDecoration(
     hintText: hint,
     hintStyle: style.copyWith(color: colors.textMuted),
     hintMaxLines: 1,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: (_height - style.fontSize! * style.height!) / 2),
     border: rest,
     enabledBorder: rest,
     disabledBorder: rest,
@@ -277,7 +282,8 @@ class AppSelect<T> extends StatelessWidget {
           style: MenuStyle(
             backgroundColor: WidgetStatePropertyAll(colors.surface),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            maximumSize: const WidgetStatePropertyAll(Size(480, 320)),
+            // As wide as the field, and wider where a name needs it.
+            maximumSize: WidgetStatePropertyAll(Size(max(480, constraints.maxWidth), 320)),
             side: WidgetStatePropertyAll(BorderSide(color: colors.line)),
           ),
           menuChildren: [
@@ -308,7 +314,7 @@ class AppSelect<T> extends StatelessWidget {
               onTap: enabled ? () => menu.isOpen ? menu.close() : menu.open() : null,
               borderRadius: BorderRadius.circular(8),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 36),
+                constraints: const BoxConstraints(minHeight: _height),
                 padding: const EdgeInsetsDirectional.only(start: 14, end: 9, top: 6, bottom: 6),
                 decoration: _box(context, error: error != null),
                 child: Row(
