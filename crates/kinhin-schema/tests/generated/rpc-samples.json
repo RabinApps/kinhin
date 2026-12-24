@@ -1,0 +1,3251 @@
+{
+  "AccountTokenReplaceRequest": {
+    "filled": {
+      "account": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "account": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "token": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "account": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "account": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    }
+  },
+  "AttachedForge": {
+    "filled": {
+      "account": "text / \"quoted\" 🦀",
+      "attributesByRepo": true,
+      "forge": "github"
+    },
+    "future": {
+      "account": "text / \"quoted\" 🦀",
+      "attributesByRepo": true,
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "account": "text / \"quoted\" 🦀",
+      "attributesByRepo": true,
+      "forge": "value-from-the-future"
+    },
+    "minimal": {
+      "account": "text / \"quoted\" 🦀",
+      "attributesByRepo": true,
+      "forge": "github"
+    }
+  },
+  "BenchStartReply": {
+    "filled": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "runID": "text / \"quoted\" 🦀"
+    }
+  },
+  "BenchStatusRequest": {
+    "filled": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "BenchmarkOptions": {
+    "filled": {
+      "allToolchains": true,
+      "confirmed": true,
+      "force": true,
+      "includeHost": true,
+      "intensity": "quick",
+      "iterations": -3,
+      "keep": true,
+      "networkURL": "text / \"quoted\" 🦀",
+      "projectPath": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "tart"
+      ],
+      "suites": [
+        "boot"
+      ],
+      "toolchains": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "allToolchains": true,
+      "confirmed": true,
+      "force": true,
+      "includeHost": true,
+      "intensity": "value-from-the-future",
+      "iterations": -3,
+      "keep": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "networkURL": "text / \"quoted\" 🦀",
+      "projectPath": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "value-from-the-future"
+      ],
+      "suites": [
+        "value-from-the-future"
+      ],
+      "toolchains": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "allToolchains": true,
+      "confirmed": true,
+      "force": true,
+      "includeHost": true,
+      "intensity": "value-from-the-future",
+      "iterations": -3,
+      "keep": true,
+      "networkURL": "text / \"quoted\" 🦀",
+      "projectPath": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "value-from-the-future"
+      ],
+      "suites": [
+        "value-from-the-future"
+      ],
+      "toolchains": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "allToolchains": true,
+      "confirmed": true,
+      "force": true,
+      "includeHost": true,
+      "intensity": "quick",
+      "keep": true,
+      "suites": [],
+      "toolchains": []
+    }
+  },
+  "BenchmarkOptionsIntensity": {
+    "filled": "quick",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "quick"
+  },
+  "BenchmarkOptionsSuite": {
+    "filled": "boot",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "boot"
+  },
+  "BenchmarkOutcome": {
+    "filled": "ran",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "ran"
+  },
+  "BenchmarkProgress": {
+    "filled": {
+      "completed": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "ran",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "ran",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ],
+      "phase": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "step": "text / \"quoted\" 🦀",
+      "suite": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "completed": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "value-from-the-future",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "phase": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "step": "text / \"quoted\" 🦀",
+      "suite": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "completed": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "value-from-the-future",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ],
+      "phase": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "step": "text / \"quoted\" 🦀",
+      "suite": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "completed": [],
+      "phase": "text / \"quoted\" 🦀"
+    }
+  },
+  "BenchmarkReport": {
+    "filled": {
+      "finishedAt": "2026-12-20T16:41:32Z",
+      "host": {
+        "arm64": true,
+        "chip": "text / \"quoted\" 🦀",
+        "cores": -3,
+        "freeDiskGB": -3,
+        "memoryGB": -3,
+        "os": "text / \"quoted\" 🦀"
+      },
+      "intensity": "text / \"quoted\" 🦀",
+      "kinhinVersion": "text / \"quoted\" 🦀",
+      "runID": "text / \"quoted\" 🦀",
+      "setup": {
+        "containerImage": "text / \"quoted\" 🦀",
+        "dockerImage": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "runtimes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "softnet": true,
+        "vmCPU": -3,
+        "vmMemoryGB": -3
+      },
+      "startedAt": "2026-12-20T16:41:32Z",
+      "suites": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "ran",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "ran",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "future": {
+      "finishedAt": "2026-12-20T16:41:32Z",
+      "host": {
+        "arm64": true,
+        "chip": "text / \"quoted\" 🦀",
+        "cores": -3,
+        "freeDiskGB": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryGB": -3,
+        "os": "text / \"quoted\" 🦀"
+      },
+      "intensity": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kinhinVersion": "text / \"quoted\" 🦀",
+      "runID": "text / \"quoted\" 🦀",
+      "setup": {
+        "containerImage": "text / \"quoted\" 🦀",
+        "dockerImage": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "runtimes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "softnet": true,
+        "vmCPU": -3,
+        "vmMemoryGB": -3
+      },
+      "startedAt": "2026-12-20T16:41:32Z",
+      "suites": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "value-from-the-future",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "futureRead": {
+      "finishedAt": "2026-12-20T16:41:32Z",
+      "host": {
+        "arm64": true,
+        "chip": "text / \"quoted\" 🦀",
+        "cores": -3,
+        "freeDiskGB": -3,
+        "memoryGB": -3,
+        "os": "text / \"quoted\" 🦀"
+      },
+      "intensity": "text / \"quoted\" 🦀",
+      "kinhinVersion": "text / \"quoted\" 🦀",
+      "runID": "text / \"quoted\" 🦀",
+      "setup": {
+        "containerImage": "text / \"quoted\" 🦀",
+        "dockerImage": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "runtimes": [
+          "text / \"quoted\" 🦀"
+        ],
+        "softnet": true,
+        "vmCPU": -3,
+        "vmMemoryGB": -3
+      },
+      "startedAt": "2026-12-20T16:41:32Z",
+      "suites": [
+        {
+          "error": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "notes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "steps": [
+            {
+              "durationMs": 1.5,
+              "maxMs": 1.5,
+              "minMs": 1.5,
+              "name": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "samples": -3,
+              "skipped": true,
+              "throughput": 1.5
+            }
+          ],
+          "toolchains": [
+            {
+              "installMs": 1.5,
+              "installer": "text / \"quoted\" 🦀",
+              "note": "text / \"quoted\" 🦀",
+              "platform": "text / \"quoted\" 🦀",
+              "runtime": "text / \"quoted\" 🦀",
+              "skipReason": "text / \"quoted\" 🦀",
+              "status": "value-from-the-future",
+              "tool": "text / \"quoted\" 🦀",
+              "verifyMs": 1.5,
+              "workload": "text / \"quoted\" 🦀",
+              "workloadMs": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    "minimal": {
+      "finishedAt": "2026-12-20T16:41:32Z",
+      "host": {
+        "arm64": true,
+        "chip": "text / \"quoted\" 🦀",
+        "cores": -3,
+        "freeDiskGB": -3,
+        "memoryGB": -3,
+        "os": "text / \"quoted\" 🦀"
+      },
+      "intensity": "text / \"quoted\" 🦀",
+      "kinhinVersion": "text / \"quoted\" 🦀",
+      "runID": "text / \"quoted\" 🦀",
+      "setup": {
+        "image": "text / \"quoted\" 🦀",
+        "runtimes": [],
+        "softnet": true,
+        "vmCPU": -3,
+        "vmMemoryGB": -3
+      },
+      "startedAt": "2026-12-20T16:41:32Z",
+      "suites": []
+    }
+  },
+  "BenchmarkReportHost": {
+    "filled": {
+      "arm64": true,
+      "chip": "text / \"quoted\" 🦀",
+      "cores": -3,
+      "freeDiskGB": -3,
+      "memoryGB": -3,
+      "os": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "arm64": true,
+      "chip": "text / \"quoted\" 🦀",
+      "cores": -3,
+      "freeDiskGB": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryGB": -3,
+      "os": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "arm64": true,
+      "chip": "text / \"quoted\" 🦀",
+      "cores": -3,
+      "freeDiskGB": -3,
+      "memoryGB": -3,
+      "os": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "arm64": true,
+      "chip": "text / \"quoted\" 🦀",
+      "cores": -3,
+      "freeDiskGB": -3,
+      "memoryGB": -3,
+      "os": "text / \"quoted\" 🦀"
+    }
+  },
+  "BenchmarkReportSetup": {
+    "filled": {
+      "containerImage": "text / \"quoted\" 🦀",
+      "dockerImage": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "softnet": true,
+      "vmCPU": -3,
+      "vmMemoryGB": -3
+    },
+    "future": {
+      "containerImage": "text / \"quoted\" 🦀",
+      "dockerImage": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runtimes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "softnet": true,
+      "vmCPU": -3,
+      "vmMemoryGB": -3
+    },
+    "futureRead": {
+      "containerImage": "text / \"quoted\" 🦀",
+      "dockerImage": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "softnet": true,
+      "vmCPU": -3,
+      "vmMemoryGB": -3
+    },
+    "minimal": {
+      "image": "text / \"quoted\" 🦀",
+      "runtimes": [],
+      "softnet": true,
+      "vmCPU": -3,
+      "vmMemoryGB": -3
+    }
+  },
+  "BenchmarkRunStatus": {
+    "filled": {
+      "elapsedSeconds": 1.5,
+      "error": "text / \"quoted\" 🦀",
+      "progress": {
+        "completed": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "ran",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "ran",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ],
+        "phase": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "step": "text / \"quoted\" 🦀",
+        "suite": "text / \"quoted\" 🦀"
+      },
+      "report": {
+        "finishedAt": "2026-12-20T16:41:32Z",
+        "host": {
+          "arm64": true,
+          "chip": "text / \"quoted\" 🦀",
+          "cores": -3,
+          "freeDiskGB": -3,
+          "memoryGB": -3,
+          "os": "text / \"quoted\" 🦀"
+        },
+        "intensity": "text / \"quoted\" 🦀",
+        "kinhinVersion": "text / \"quoted\" 🦀",
+        "runID": "text / \"quoted\" 🦀",
+        "setup": {
+          "containerImage": "text / \"quoted\" 🦀",
+          "dockerImage": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "runtimes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "softnet": true,
+          "vmCPU": -3,
+          "vmMemoryGB": -3
+        },
+        "startedAt": "2026-12-20T16:41:32Z",
+        "suites": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "ran",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "ran",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "running"
+    },
+    "future": {
+      "elapsedSeconds": 1.5,
+      "error": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "progress": {
+        "completed": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "value-from-the-future",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "value-from-the-future",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "phase": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "step": "text / \"quoted\" 🦀",
+        "suite": "text / \"quoted\" 🦀"
+      },
+      "report": {
+        "finishedAt": "2026-12-20T16:41:32Z",
+        "host": {
+          "arm64": true,
+          "chip": "text / \"quoted\" 🦀",
+          "cores": -3,
+          "freeDiskGB": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "memoryGB": -3,
+          "os": "text / \"quoted\" 🦀"
+        },
+        "intensity": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "kinhinVersion": "text / \"quoted\" 🦀",
+        "runID": "text / \"quoted\" 🦀",
+        "setup": {
+          "containerImage": "text / \"quoted\" 🦀",
+          "dockerImage": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "runtimes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "softnet": true,
+          "vmCPU": -3,
+          "vmMemoryGB": -3
+        },
+        "startedAt": "2026-12-20T16:41:32Z",
+        "suites": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "value-from-the-future",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "value-from-the-future",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "elapsedSeconds": 1.5,
+      "error": "text / \"quoted\" 🦀",
+      "progress": {
+        "completed": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "value-from-the-future",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "value-from-the-future",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ],
+        "phase": "text / \"quoted\" 🦀",
+        "runtime": "text / \"quoted\" 🦀",
+        "step": "text / \"quoted\" 🦀",
+        "suite": "text / \"quoted\" 🦀"
+      },
+      "report": {
+        "finishedAt": "2026-12-20T16:41:32Z",
+        "host": {
+          "arm64": true,
+          "chip": "text / \"quoted\" 🦀",
+          "cores": -3,
+          "freeDiskGB": -3,
+          "memoryGB": -3,
+          "os": "text / \"quoted\" 🦀"
+        },
+        "intensity": "text / \"quoted\" 🦀",
+        "kinhinVersion": "text / \"quoted\" 🦀",
+        "runID": "text / \"quoted\" 🦀",
+        "setup": {
+          "containerImage": "text / \"quoted\" 🦀",
+          "dockerImage": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "runtimes": [
+            "text / \"quoted\" 🦀"
+          ],
+          "softnet": true,
+          "vmCPU": -3,
+          "vmMemoryGB": -3
+        },
+        "startedAt": "2026-12-20T16:41:32Z",
+        "suites": [
+          {
+            "error": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "notes": [
+              "text / \"quoted\" 🦀"
+            ],
+            "platform": "text / \"quoted\" 🦀",
+            "runtime": "text / \"quoted\" 🦀",
+            "skipReason": "text / \"quoted\" 🦀",
+            "status": "value-from-the-future",
+            "steps": [
+              {
+                "durationMs": 1.5,
+                "maxMs": 1.5,
+                "minMs": 1.5,
+                "name": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "samples": -3,
+                "skipped": true,
+                "throughput": 1.5
+              }
+            ],
+            "toolchains": [
+              {
+                "installMs": 1.5,
+                "installer": "text / \"quoted\" 🦀",
+                "note": "text / \"quoted\" 🦀",
+                "platform": "text / \"quoted\" 🦀",
+                "runtime": "text / \"quoted\" 🦀",
+                "skipReason": "text / \"quoted\" 🦀",
+                "status": "value-from-the-future",
+                "tool": "text / \"quoted\" 🦀",
+                "verifyMs": 1.5,
+                "workload": "text / \"quoted\" 🦀",
+                "workloadMs": 1.5
+              }
+            ]
+          }
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "elapsedSeconds": 1.5,
+      "progress": {
+        "completed": [],
+        "phase": "text / \"quoted\" 🦀"
+      },
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "running"
+    }
+  },
+  "BenchmarkRunStatusState": {
+    "filled": "running",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "running"
+  },
+  "BenchmarkStep": {
+    "filled": {
+      "durationMs": 1.5,
+      "maxMs": 1.5,
+      "minMs": 1.5,
+      "name": "text / \"quoted\" 🦀",
+      "note": "text / \"quoted\" 🦀",
+      "samples": -3,
+      "skipped": true,
+      "throughput": 1.5
+    },
+    "future": {
+      "durationMs": 1.5,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "maxMs": 1.5,
+      "minMs": 1.5,
+      "name": "text / \"quoted\" 🦀",
+      "note": "text / \"quoted\" 🦀",
+      "samples": -3,
+      "skipped": true,
+      "throughput": 1.5
+    },
+    "futureRead": {
+      "durationMs": 1.5,
+      "maxMs": 1.5,
+      "minMs": 1.5,
+      "name": "text / \"quoted\" 🦀",
+      "note": "text / \"quoted\" 🦀",
+      "samples": -3,
+      "skipped": true,
+      "throughput": 1.5
+    },
+    "minimal": {
+      "durationMs": 1.5,
+      "name": "text / \"quoted\" 🦀"
+    }
+  },
+  "BenchmarkSuiteResult": {
+    "filled": {
+      "error": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "ran",
+      "steps": [
+        {
+          "durationMs": 1.5,
+          "maxMs": 1.5,
+          "minMs": 1.5,
+          "name": "text / \"quoted\" 🦀",
+          "note": "text / \"quoted\" 🦀",
+          "samples": -3,
+          "skipped": true,
+          "throughput": 1.5
+        }
+      ],
+      "toolchains": [
+        {
+          "installMs": 1.5,
+          "installer": "text / \"quoted\" 🦀",
+          "note": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "ran",
+          "tool": "text / \"quoted\" 🦀",
+          "verifyMs": 1.5,
+          "workload": "text / \"quoted\" 🦀",
+          "workloadMs": 1.5
+        }
+      ]
+    },
+    "future": {
+      "error": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "value-from-the-future",
+      "steps": [
+        {
+          "durationMs": 1.5,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "maxMs": 1.5,
+          "minMs": 1.5,
+          "name": "text / \"quoted\" 🦀",
+          "note": "text / \"quoted\" 🦀",
+          "samples": -3,
+          "skipped": true,
+          "throughput": 1.5
+        }
+      ],
+      "toolchains": [
+        {
+          "installMs": 1.5,
+          "installer": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "note": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "tool": "text / \"quoted\" 🦀",
+          "verifyMs": 1.5,
+          "workload": "text / \"quoted\" 🦀",
+          "workloadMs": 1.5
+        }
+      ]
+    },
+    "futureRead": {
+      "error": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "value-from-the-future",
+      "steps": [
+        {
+          "durationMs": 1.5,
+          "maxMs": 1.5,
+          "minMs": 1.5,
+          "name": "text / \"quoted\" 🦀",
+          "note": "text / \"quoted\" 🦀",
+          "samples": -3,
+          "skipped": true,
+          "throughput": 1.5
+        }
+      ],
+      "toolchains": [
+        {
+          "installMs": 1.5,
+          "installer": "text / \"quoted\" 🦀",
+          "note": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀",
+          "runtime": "text / \"quoted\" 🦀",
+          "skipReason": "text / \"quoted\" 🦀",
+          "status": "value-from-the-future",
+          "tool": "text / \"quoted\" 🦀",
+          "verifyMs": 1.5,
+          "workload": "text / \"quoted\" 🦀",
+          "workloadMs": 1.5
+        }
+      ]
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "notes": [],
+      "runtime": "text / \"quoted\" 🦀",
+      "status": "ran",
+      "steps": []
+    }
+  },
+  "FleetJobsReportEntry": {
+    "filled": {
+      "enqueuedAt": 800000000.5,
+      "forge": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "pinned": true,
+      "pool": "text / \"quoted\" 🦀",
+      "position": -3,
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "unservable": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "enqueuedAt": 800000000.5,
+      "forge": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "pinned": true,
+      "pool": "text / \"quoted\" 🦀",
+      "position": -3,
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "unservable": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "enqueuedAt": 800000000.5,
+      "forge": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "pinned": true,
+      "pool": "text / \"quoted\" 🦀",
+      "position": -3,
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "unservable": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "forge": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀"
+    }
+  },
+  "FleetStatus": {
+    "filled": {
+      "alerts": [
+        {
+          "message": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ],
+      "autoResume": true,
+      "capacityByRuntime": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "capacityCap": -3,
+      "currentPollInterval": -3,
+      "desired": -3,
+      "diskPressureNotice": "text / \"quoted\" 🦀",
+      "draining": true,
+      "forges": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "attributesByRepo": true,
+          "forge": "github"
+        }
+      ],
+      "healing": {
+        "advisor": "text / \"quoted\" 🦀",
+        "automatic": true,
+        "enabled": true,
+        "events": [
+          {
+            "createdAt": 800000000.5,
+            "detail": "text / \"quoted\" 🦀",
+            "explanation": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "outcome": "pending",
+            "remediation": {
+              "kind": "recycle_instance",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "signal": {
+              "detail": "text / \"quoted\" 🦀",
+              "evidence": "instance_stopped",
+              "kind": "instance_gone",
+              "setupAction": "text / \"quoted\" 🦀",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "source": "playbook",
+            "updatedAt": 800000000.5
+          }
+        ]
+      },
+      "host": {
+        "cpuPercent": 1.5,
+        "memoryTotalGB": 1.5,
+        "memoryUsedGB": 1.5
+      },
+      "imageNotice": "text / \"quoted\" 🦀",
+      "jobCapacity": -3,
+      "lastError": "text / \"quoted\" 🦀",
+      "paused": true,
+      "pollInterval": -3,
+      "pollSlowdown": "text / \"quoted\" 🦀",
+      "queueByForge": {
+        "some/key": -3
+      },
+      "queueByRepo": {
+        "some/key": -3
+      },
+      "queueDepth": -3,
+      "queuePolledAt": 800000000.5,
+      "queuedJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "forge": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "pinned": true,
+          "pool": "text / \"quoted\" 🦀",
+          "position": -3,
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "unservable": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "rateLimitResetAt": 800000000.5,
+      "records": [
+        {
+          "awaitingJob": true,
+          "cpus": -3,
+          "createdAt": 800000000.5,
+          "error": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "ip": "text / \"quoted\" 🦀",
+          "isolation": "text / \"quoted\" 🦀",
+          "job": "text / \"quoted\" 🦀",
+          "memoryGB": -3,
+          "outsideRunner": true,
+          "phase": "cloning",
+          "platform": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "pooled": true,
+          "repos": [
+            "text / \"quoted\" 🦀"
+          ],
+          "retiring": true,
+          "runnerName": "text / \"quoted\" 🦀",
+          "runnerSudo": true,
+          "runners": -3,
+          "runningJobs": [
+            {
+              "enqueuedAt": 800000000.5,
+              "job": "text / \"quoted\" 🦀",
+              "repo": "text / \"quoted\" 🦀",
+              "runner": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5
+            }
+          ],
+          "runtime": "text / \"quoted\" 🦀",
+          "sandbox": true,
+          "softnet": true,
+          "unattributedReason": "text / \"quoted\" 🦀",
+          "updatedAt": 800000000.5,
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "running": true,
+      "runningByRepo": {
+        "some/key": -3
+      },
+      "runningTasks": -3,
+      "runtime": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5
+    },
+    "future": {
+      "alerts": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "message": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ],
+      "autoResume": true,
+      "capacityByRuntime": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "capacityCap": -3,
+      "currentPollInterval": -3,
+      "desired": -3,
+      "diskPressureNotice": "text / \"quoted\" 🦀",
+      "draining": true,
+      "forges": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "attributesByRepo": true,
+          "forge": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          }
+        }
+      ],
+      "healing": {
+        "advisor": "text / \"quoted\" 🦀",
+        "automatic": true,
+        "enabled": true,
+        "events": [
+          {
+            "createdAt": 800000000.5,
+            "detail": "text / \"quoted\" 🦀",
+            "explanation": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "outcome": "value-from-the-future",
+            "remediation": {
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "kind": "value-from-the-future",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "signal": {
+              "detail": "text / \"quoted\" 🦀",
+              "evidence": "value-from-the-future",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "kind": "value-from-the-future",
+              "setupAction": "text / \"quoted\" 🦀",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "source": "value-from-the-future",
+            "updatedAt": 800000000.5
+          }
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        }
+      },
+      "host": {
+        "cpuPercent": 1.5,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryTotalGB": 1.5,
+        "memoryUsedGB": 1.5
+      },
+      "imageNotice": "text / \"quoted\" 🦀",
+      "jobCapacity": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "lastError": "text / \"quoted\" 🦀",
+      "paused": true,
+      "pollInterval": -3,
+      "pollSlowdown": "text / \"quoted\" 🦀",
+      "queueByForge": {
+        "some/key": -3
+      },
+      "queueByRepo": {
+        "some/key": -3
+      },
+      "queueDepth": -3,
+      "queuePolledAt": 800000000.5,
+      "queuedJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "forge": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "pinned": true,
+          "pool": "text / \"quoted\" 🦀",
+          "position": -3,
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "unservable": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "rateLimitResetAt": 800000000.5,
+      "records": [
+        {
+          "awaitingJob": true,
+          "cpus": -3,
+          "createdAt": 800000000.5,
+          "error": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "ip": "text / \"quoted\" 🦀",
+          "isolation": "text / \"quoted\" 🦀",
+          "job": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "memoryGB": -3,
+          "outsideRunner": true,
+          "phase": "value-from-the-future",
+          "platform": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "pooled": true,
+          "repos": [
+            "text / \"quoted\" 🦀"
+          ],
+          "retiring": true,
+          "runnerName": "text / \"quoted\" 🦀",
+          "runnerSudo": true,
+          "runners": -3,
+          "runningJobs": [
+            {
+              "enqueuedAt": 800000000.5,
+              "job": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "repo": "text / \"quoted\" 🦀",
+              "runner": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5
+            }
+          ],
+          "runtime": "text / \"quoted\" 🦀",
+          "sandbox": true,
+          "softnet": true,
+          "unattributedReason": "text / \"quoted\" 🦀",
+          "updatedAt": 800000000.5,
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "running": true,
+      "runningByRepo": {
+        "some/key": -3
+      },
+      "runningTasks": -3,
+      "runtime": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5
+    },
+    "futureRead": {
+      "alerts": [
+        {
+          "message": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ],
+      "autoResume": true,
+      "capacityByRuntime": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "capacityCap": -3,
+      "currentPollInterval": -3,
+      "desired": -3,
+      "diskPressureNotice": "text / \"quoted\" 🦀",
+      "draining": true,
+      "forges": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "attributesByRepo": true,
+          "forge": "value-from-the-future"
+        }
+      ],
+      "healing": {
+        "advisor": "text / \"quoted\" 🦀",
+        "automatic": true,
+        "enabled": true,
+        "events": [
+          {
+            "createdAt": 800000000.5,
+            "detail": "text / \"quoted\" 🦀",
+            "explanation": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "outcome": "value-from-the-future",
+            "remediation": {
+              "kind": "value-from-the-future",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "signal": {
+              "detail": "text / \"quoted\" 🦀",
+              "evidence": "value-from-the-future",
+              "kind": "value-from-the-future",
+              "setupAction": "text / \"quoted\" 🦀",
+              "subject": "text / \"quoted\" 🦀"
+            },
+            "source": "value-from-the-future",
+            "updatedAt": 800000000.5
+          }
+        ]
+      },
+      "host": {
+        "cpuPercent": 1.5,
+        "memoryTotalGB": 1.5,
+        "memoryUsedGB": 1.5
+      },
+      "imageNotice": "text / \"quoted\" 🦀",
+      "jobCapacity": -3,
+      "lastError": "text / \"quoted\" 🦀",
+      "paused": true,
+      "pollInterval": -3,
+      "pollSlowdown": "text / \"quoted\" 🦀",
+      "queueByForge": {
+        "some/key": -3
+      },
+      "queueByRepo": {
+        "some/key": -3
+      },
+      "queueDepth": -3,
+      "queuePolledAt": 800000000.5,
+      "queuedJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "forge": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "pinned": true,
+          "pool": "text / \"quoted\" 🦀",
+          "position": -3,
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "unservable": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "rateLimitResetAt": 800000000.5,
+      "records": [
+        {
+          "awaitingJob": true,
+          "cpus": -3,
+          "createdAt": 800000000.5,
+          "error": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "ip": "text / \"quoted\" 🦀",
+          "isolation": "text / \"quoted\" 🦀",
+          "job": "text / \"quoted\" 🦀",
+          "memoryGB": -3,
+          "outsideRunner": true,
+          "phase": "value-from-the-future",
+          "platform": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "pooled": true,
+          "repos": [
+            "text / \"quoted\" 🦀"
+          ],
+          "retiring": true,
+          "runnerName": "text / \"quoted\" 🦀",
+          "runnerSudo": true,
+          "runners": -3,
+          "runningJobs": [
+            {
+              "enqueuedAt": 800000000.5,
+              "job": "text / \"quoted\" 🦀",
+              "repo": "text / \"quoted\" 🦀",
+              "runner": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5
+            }
+          ],
+          "runtime": "text / \"quoted\" 🦀",
+          "sandbox": true,
+          "softnet": true,
+          "unattributedReason": "text / \"quoted\" 🦀",
+          "updatedAt": 800000000.5,
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "running": true,
+      "runningByRepo": {
+        "some/key": -3
+      },
+      "runningTasks": -3,
+      "runtime": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5
+    },
+    "minimal": {
+      "capacityCap": -3,
+      "desired": -3,
+      "jobCapacity": -3,
+      "paused": true,
+      "queueDepth": -3,
+      "records": [],
+      "running": true,
+      "updatedAt": 800000000.5
+    }
+  },
+  "FleetStatusAlert": {
+    "filled": {
+      "message": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "message": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "message": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "message": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀"
+    }
+  },
+  "ForgeID": {
+    "filled": "github",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "github"
+  },
+  "ForgeJobsRequest": {
+    "filled": {
+      "forge": "github"
+    },
+    "future": {
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "forge": "value-from-the-future"
+    },
+    "minimal": {
+      "forge": "github"
+    }
+  },
+  "ForgejoTokenReplaceRequest": {
+    "filled": {
+      "token": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "token": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "token": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "token": "text / \"quoted\" 🦀"
+    }
+  },
+  "GiteaTokenReplaceRequest": {
+    "filled": {
+      "token": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "token": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "token": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "token": "text / \"quoted\" 🦀"
+    }
+  },
+  "HealingEvent": {
+    "filled": {
+      "createdAt": 800000000.5,
+      "detail": "text / \"quoted\" 🦀",
+      "explanation": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "outcome": "pending",
+      "remediation": {
+        "kind": "recycle_instance",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "signal": {
+        "detail": "text / \"quoted\" 🦀",
+        "evidence": "instance_stopped",
+        "kind": "instance_gone",
+        "setupAction": "text / \"quoted\" 🦀",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "source": "playbook",
+      "updatedAt": 800000000.5
+    },
+    "future": {
+      "createdAt": 800000000.5,
+      "detail": "text / \"quoted\" 🦀",
+      "explanation": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "outcome": "value-from-the-future",
+      "remediation": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "kind": "value-from-the-future",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "signal": {
+        "detail": "text / \"quoted\" 🦀",
+        "evidence": "value-from-the-future",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "kind": "value-from-the-future",
+        "setupAction": "text / \"quoted\" 🦀",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "source": "value-from-the-future",
+      "updatedAt": 800000000.5
+    },
+    "futureRead": {
+      "createdAt": 800000000.5,
+      "detail": "text / \"quoted\" 🦀",
+      "explanation": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "outcome": "value-from-the-future",
+      "remediation": {
+        "kind": "value-from-the-future",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "signal": {
+        "detail": "text / \"quoted\" 🦀",
+        "evidence": "value-from-the-future",
+        "kind": "value-from-the-future",
+        "setupAction": "text / \"quoted\" 🦀",
+        "subject": "text / \"quoted\" 🦀"
+      },
+      "source": "value-from-the-future",
+      "updatedAt": 800000000.5
+    },
+    "minimal": {
+      "createdAt": 800000000.5,
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "outcome": "pending",
+      "signal": {
+        "detail": "text / \"quoted\" 🦀",
+        "kind": "instance_gone"
+      },
+      "source": "playbook",
+      "updatedAt": 800000000.5
+    }
+  },
+  "HealingEventOutcome": {
+    "filled": "pending",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "pending"
+  },
+  "HealingEventRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "HealingEventSource": {
+    "filled": "playbook",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "playbook"
+  },
+  "HealingSignal": {
+    "filled": {
+      "detail": "text / \"quoted\" 🦀",
+      "evidence": "instance_stopped",
+      "kind": "instance_gone",
+      "setupAction": "text / \"quoted\" 🦀",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "detail": "text / \"quoted\" 🦀",
+      "evidence": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kind": "value-from-the-future",
+      "setupAction": "text / \"quoted\" 🦀",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "detail": "text / \"quoted\" 🦀",
+      "evidence": "value-from-the-future",
+      "kind": "value-from-the-future",
+      "setupAction": "text / \"quoted\" 🦀",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "detail": "text / \"quoted\" 🦀",
+      "kind": "instance_gone"
+    }
+  },
+  "HealingSignalEvidence": {
+    "filled": "instance_stopped",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "instance_stopped"
+  },
+  "HealingSignalKind": {
+    "filled": "instance_gone",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "instance_gone"
+  },
+  "HealingSnapshot": {
+    "filled": {
+      "advisor": "text / \"quoted\" 🦀",
+      "automatic": true,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 800000000.5,
+          "detail": "text / \"quoted\" 🦀",
+          "explanation": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "outcome": "pending",
+          "remediation": {
+            "kind": "recycle_instance",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "signal": {
+            "detail": "text / \"quoted\" 🦀",
+            "evidence": "instance_stopped",
+            "kind": "instance_gone",
+            "setupAction": "text / \"quoted\" 🦀",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "source": "playbook",
+          "updatedAt": 800000000.5
+        }
+      ]
+    },
+    "future": {
+      "advisor": "text / \"quoted\" 🦀",
+      "automatic": true,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 800000000.5,
+          "detail": "text / \"quoted\" 🦀",
+          "explanation": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "outcome": "value-from-the-future",
+          "remediation": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "kind": "value-from-the-future",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "signal": {
+            "detail": "text / \"quoted\" 🦀",
+            "evidence": "value-from-the-future",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "kind": "value-from-the-future",
+            "setupAction": "text / \"quoted\" 🦀",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "source": "value-from-the-future",
+          "updatedAt": 800000000.5
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "advisor": "text / \"quoted\" 🦀",
+      "automatic": true,
+      "enabled": true,
+      "events": [
+        {
+          "createdAt": 800000000.5,
+          "detail": "text / \"quoted\" 🦀",
+          "explanation": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "outcome": "value-from-the-future",
+          "remediation": {
+            "kind": "value-from-the-future",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "signal": {
+            "detail": "text / \"quoted\" 🦀",
+            "evidence": "value-from-the-future",
+            "kind": "value-from-the-future",
+            "setupAction": "text / \"quoted\" 🦀",
+            "subject": "text / \"quoted\" 🦀"
+          },
+          "source": "value-from-the-future",
+          "updatedAt": 800000000.5
+        }
+      ]
+    },
+    "minimal": {
+      "automatic": true,
+      "enabled": true,
+      "events": []
+    }
+  },
+  "HostUsage": {
+    "filled": {
+      "cpuPercent": 1.5,
+      "memoryTotalGB": 1.5,
+      "memoryUsedGB": 1.5
+    },
+    "future": {
+      "cpuPercent": 1.5,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryTotalGB": 1.5,
+      "memoryUsedGB": 1.5
+    },
+    "futureRead": {
+      "cpuPercent": 1.5,
+      "memoryTotalGB": 1.5,
+      "memoryUsedGB": 1.5
+    },
+    "minimal": {
+      "memoryTotalGB": 1.5,
+      "memoryUsedGB": 1.5
+    }
+  },
+  "LogEntries": {
+    "filled": [
+      {
+        "component": "text / \"quoted\" 🦀",
+        "level": "text / \"quoted\" 🦀",
+        "message": "text / \"quoted\" 🦀",
+        "seq": 9223372036854775807,
+        "timestamp": 800000000.5
+      }
+    ],
+    "future": [
+      {
+        "component": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "level": "text / \"quoted\" 🦀",
+        "message": "text / \"quoted\" 🦀",
+        "seq": 9223372036854775807,
+        "timestamp": 800000000.5
+      }
+    ],
+    "futureRead": [
+      {
+        "component": "text / \"quoted\" 🦀",
+        "level": "text / \"quoted\" 🦀",
+        "message": "text / \"quoted\" 🦀",
+        "seq": 9223372036854775807,
+        "timestamp": 800000000.5
+      }
+    ],
+    "minimal": []
+  },
+  "LogEntry": {
+    "filled": {
+      "component": "text / \"quoted\" 🦀",
+      "level": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "seq": 9223372036854775807,
+      "timestamp": 800000000.5
+    },
+    "future": {
+      "component": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "level": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "seq": 9223372036854775807,
+      "timestamp": 800000000.5
+    },
+    "futureRead": {
+      "component": "text / \"quoted\" 🦀",
+      "level": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "seq": 9223372036854775807,
+      "timestamp": 800000000.5
+    },
+    "minimal": {
+      "component": "text / \"quoted\" 🦀",
+      "level": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "seq": 9223372036854775807,
+      "timestamp": 800000000.5
+    }
+  },
+  "PingReply": {
+    "filled": {
+      "capabilities": [
+        "text / \"quoted\" 🦀"
+      ],
+      "pong": true,
+      "protocol": -3,
+      "version": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "capabilities": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "pong": true,
+      "protocol": -3,
+      "version": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "capabilities": [
+        "text / \"quoted\" 🦀"
+      ],
+      "pong": true,
+      "protocol": -3,
+      "version": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "pong": true
+    }
+  },
+  "PipelineDetail": {
+    "filled": {
+      "fetchedAt": 800000000.5,
+      "forge": "github",
+      "granularity": "step",
+      "jobs": [
+        {
+          "finishedAt": 800000000.5,
+          "id": "text / \"quoted\" 🦀",
+          "isCurrent": true,
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "runnerName": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "pending",
+          "steps": [
+            {
+              "finishedAt": 800000000.5,
+              "logRef": "text / \"quoted\" 🦀",
+              "name": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5,
+              "state": "pending"
+            }
+          ],
+          "url": "text / \"quoted\" 🦀"
+        }
+      ],
+      "ref": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "sha": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "pending",
+      "title": "text / \"quoted\" 🦀",
+      "url": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fetchedAt": 800000000.5,
+      "forge": "value-from-the-future",
+      "granularity": "value-from-the-future",
+      "jobs": [
+        {
+          "finishedAt": 800000000.5,
+          "id": "text / \"quoted\" 🦀",
+          "isCurrent": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "runnerName": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "value-from-the-future",
+          "steps": [
+            {
+              "finishedAt": 800000000.5,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "logRef": "text / \"quoted\" 🦀",
+              "name": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5,
+              "state": "value-from-the-future"
+            }
+          ],
+          "url": "text / \"quoted\" 🦀"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ref": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "sha": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future",
+      "title": "text / \"quoted\" 🦀",
+      "url": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fetchedAt": 800000000.5,
+      "forge": "value-from-the-future",
+      "granularity": "value-from-the-future",
+      "jobs": [
+        {
+          "finishedAt": 800000000.5,
+          "id": "text / \"quoted\" 🦀",
+          "isCurrent": true,
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "runnerName": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "value-from-the-future",
+          "steps": [
+            {
+              "finishedAt": 800000000.5,
+              "logRef": "text / \"quoted\" 🦀",
+              "name": "text / \"quoted\" 🦀",
+              "startedAt": 800000000.5,
+              "state": "value-from-the-future"
+            }
+          ],
+          "url": "text / \"quoted\" 🦀"
+        }
+      ],
+      "ref": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "sha": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future",
+      "title": "text / \"quoted\" 🦀",
+      "url": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "fetchedAt": 800000000.5,
+      "forge": "github",
+      "granularity": "step",
+      "jobs": [],
+      "state": "pending",
+      "title": "text / \"quoted\" 🦀"
+    }
+  },
+  "PipelineGranularity": {
+    "filled": "step",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "step"
+  },
+  "PipelineJob": {
+    "filled": {
+      "finishedAt": 800000000.5,
+      "id": "text / \"quoted\" 🦀",
+      "isCurrent": true,
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runnerName": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "pending",
+      "steps": [
+        {
+          "finishedAt": 800000000.5,
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "pending"
+        }
+      ],
+      "url": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "finishedAt": 800000000.5,
+      "id": "text / \"quoted\" 🦀",
+      "isCurrent": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runnerName": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future",
+      "steps": [
+        {
+          "finishedAt": 800000000.5,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "value-from-the-future"
+        }
+      ],
+      "url": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "finishedAt": 800000000.5,
+      "id": "text / \"quoted\" 🦀",
+      "isCurrent": true,
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runnerName": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future",
+      "steps": [
+        {
+          "finishedAt": 800000000.5,
+          "logRef": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5,
+          "state": "value-from-the-future"
+        }
+      ],
+      "url": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "isCurrent": true,
+      "name": "text / \"quoted\" 🦀",
+      "state": "pending",
+      "steps": []
+    }
+  },
+  "PipelineLog": {
+    "filled": {
+      "fetchedAt": 800000000.5,
+      "scope": "step",
+      "text": "text / \"quoted\" 🦀",
+      "truncated": true
+    },
+    "future": {
+      "fetchedAt": 800000000.5,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "scope": "value-from-the-future",
+      "text": "text / \"quoted\" 🦀",
+      "truncated": true
+    },
+    "futureRead": {
+      "fetchedAt": 800000000.5,
+      "scope": "value-from-the-future",
+      "text": "text / \"quoted\" 🦀",
+      "truncated": true
+    },
+    "minimal": {
+      "fetchedAt": 800000000.5,
+      "scope": "step",
+      "text": "text / \"quoted\" 🦀",
+      "truncated": true
+    }
+  },
+  "PipelineLogRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "jobID": "text / \"quoted\" 🦀",
+      "stepIndex": -3
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "jobID": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "stepIndex": -3
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "jobID": "text / \"quoted\" 🦀",
+      "stepIndex": -3
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "jobID": "text / \"quoted\" 🦀"
+    }
+  },
+  "PipelineLogScope": {
+    "filled": "step",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "step"
+  },
+  "PipelineStep": {
+    "filled": {
+      "finishedAt": 800000000.5,
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "pending"
+    },
+    "future": {
+      "finishedAt": 800000000.5,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "finishedAt": 800000000.5,
+      "logRef": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5,
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "state": "pending"
+    }
+  },
+  "PipelineStepState": {
+    "filled": "pending",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "pending"
+  },
+  "QueuedJobRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "index": -3
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "index": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "index": -3
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "RPCMethod": {
+    "filled": "status",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "status"
+  },
+  "RPCRequest": {
+    "filled": {
+      "id": -3,
+      "method": "status",
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "future": {
+      "id": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "method": "value-from-the-future",
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "futureRead": {
+      "id": -3,
+      "method": "value-from-the-future",
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "minimal": {
+      "id": -3,
+      "method": "status"
+    }
+  },
+  "RPCResponse": {
+    "filled": {
+      "error": "text / \"quoted\" 🦀",
+      "id": -3,
+      "ok": true,
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "future": {
+      "error": "text / \"quoted\" 🦀",
+      "id": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "futureRead": {
+      "error": "text / \"quoted\" 🦀",
+      "id": -3,
+      "ok": true,
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+    },
+    "minimal": {
+      "id": -3,
+      "ok": true
+    }
+  },
+  "Remediation": {
+    "filled": {
+      "kind": "recycle_instance",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kind": "value-from-the-future",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "kind": "value-from-the-future",
+      "subject": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "kind": "recycle_instance"
+    }
+  },
+  "RemediationKind": {
+    "filled": "recycle_instance",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "recycle_instance"
+  },
+  "ResourceUsage": {
+    "filled": {
+      "cpuPercent": 1.5,
+      "diskUsedGB": -3,
+      "memoryLimitMB": -3,
+      "memoryUsedMB": -3
+    },
+    "future": {
+      "cpuPercent": 1.5,
+      "diskUsedGB": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryLimitMB": -3,
+      "memoryUsedMB": -3
+    },
+    "futureRead": {
+      "cpuPercent": 1.5,
+      "diskUsedGB": -3,
+      "memoryLimitMB": -3,
+      "memoryUsedMB": -3
+    },
+    "minimal": {}
+  },
+  "RunningJobStamp": {
+    "filled": {
+      "enqueuedAt": 800000000.5,
+      "job": "text / \"quoted\" 🦀",
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5
+    },
+    "future": {
+      "enqueuedAt": 800000000.5,
+      "job": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5
+    },
+    "futureRead": {
+      "enqueuedAt": 800000000.5,
+      "job": "text / \"quoted\" 🦀",
+      "repo": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀",
+      "startedAt": 800000000.5
+    },
+    "minimal": {
+      "job": "text / \"quoted\" 🦀",
+      "runner": "text / \"quoted\" 🦀"
+    }
+  },
+  "RuntimeID": {
+    "filled": "tart",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "tart"
+  },
+  "StatusRequest": {
+    "filled": {
+      "includeUsage": true
+    },
+    "future": {
+      "includeUsage": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "includeUsage": true
+    },
+    "minimal": {
+      "includeUsage": true
+    }
+  },
+  "TelemetryStatus": {
+    "filled": {
+      "enabled": true,
+      "endpoints": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "exportFailures": -3,
+      "jobAttributes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "lastFailure": "text / \"quoted\" 🦀",
+      "lastFailureAt": 800000000.5,
+      "otlpProtocol": "text / \"quoted\" 🦀",
+      "persist": true,
+      "prometheus": "text / \"quoted\" 🦀",
+      "samplingRatio": 1.5,
+      "signals": [
+        "text / \"quoted\" 🦀"
+      ],
+      "startedAt": 800000000.5
+    },
+    "future": {
+      "enabled": true,
+      "endpoints": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "exportFailures": -3,
+      "jobAttributes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "lastFailure": "text / \"quoted\" 🦀",
+      "lastFailureAt": 800000000.5,
+      "otlpProtocol": "text / \"quoted\" 🦀",
+      "persist": true,
+      "prometheus": "text / \"quoted\" 🦀",
+      "samplingRatio": 1.5,
+      "signals": [
+        "text / \"quoted\" 🦀"
+      ],
+      "startedAt": 800000000.5
+    },
+    "futureRead": {
+      "enabled": true,
+      "endpoints": {
+        "some/key": "text / \"quoted\" 🦀"
+      },
+      "exportFailures": -3,
+      "jobAttributes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "lastFailure": "text / \"quoted\" 🦀",
+      "lastFailureAt": 800000000.5,
+      "otlpProtocol": "text / \"quoted\" 🦀",
+      "persist": true,
+      "prometheus": "text / \"quoted\" 🦀",
+      "samplingRatio": 1.5,
+      "signals": [
+        "text / \"quoted\" 🦀"
+      ],
+      "startedAt": 800000000.5
+    },
+    "minimal": {
+      "enabled": true,
+      "endpoints": {},
+      "exportFailures": -3,
+      "jobAttributes": [],
+      "signals": []
+    }
+  },
+  "TokenReplaceRequest": {
+    "filled": {
+      "pat": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "pat": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "pat": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "pat": "text / \"quoted\" 🦀"
+    }
+  },
+  "ToolchainBenchRow": {
+    "filled": {
+      "installMs": 1.5,
+      "installer": "text / \"quoted\" 🦀",
+      "note": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "ran",
+      "tool": "text / \"quoted\" 🦀",
+      "verifyMs": 1.5,
+      "workload": "text / \"quoted\" 🦀",
+      "workloadMs": 1.5
+    },
+    "future": {
+      "installMs": 1.5,
+      "installer": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "note": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "value-from-the-future",
+      "tool": "text / \"quoted\" 🦀",
+      "verifyMs": 1.5,
+      "workload": "text / \"quoted\" 🦀",
+      "workloadMs": 1.5
+    },
+    "futureRead": {
+      "installMs": 1.5,
+      "installer": "text / \"quoted\" 🦀",
+      "note": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "skipReason": "text / \"quoted\" 🦀",
+      "status": "value-from-the-future",
+      "tool": "text / \"quoted\" 🦀",
+      "verifyMs": 1.5,
+      "workload": "text / \"quoted\" 🦀",
+      "workloadMs": 1.5
+    },
+    "minimal": {
+      "installer": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "text / \"quoted\" 🦀",
+      "status": "ran",
+      "tool": "text / \"quoted\" 🦀"
+    }
+  },
+  "VMDeleteRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "VMPhase": {
+    "filled": "cloning",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "cloning"
+  },
+  "VMRecord": {
+    "filled": {
+      "awaitingJob": true,
+      "cpus": -3,
+      "createdAt": 800000000.5,
+      "error": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "ip": "text / \"quoted\" 🦀",
+      "isolation": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
+      "memoryGB": -3,
+      "outsideRunner": true,
+      "phase": "cloning",
+      "platform": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "pooled": true,
+      "repos": [
+        "text / \"quoted\" 🦀"
+      ],
+      "retiring": true,
+      "runnerName": "text / \"quoted\" 🦀",
+      "runnerSudo": true,
+      "runners": -3,
+      "runningJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "job": "text / \"quoted\" 🦀",
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5
+        }
+      ],
+      "runtime": "text / \"quoted\" 🦀",
+      "sandbox": true,
+      "softnet": true,
+      "unattributedReason": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5,
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "future": {
+      "awaitingJob": true,
+      "cpus": -3,
+      "createdAt": 800000000.5,
+      "error": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "ip": "text / \"quoted\" 🦀",
+      "isolation": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryGB": -3,
+      "outsideRunner": true,
+      "phase": "value-from-the-future",
+      "platform": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "pooled": true,
+      "repos": [
+        "text / \"quoted\" 🦀"
+      ],
+      "retiring": true,
+      "runnerName": "text / \"quoted\" 🦀",
+      "runnerSudo": true,
+      "runners": -3,
+      "runningJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "job": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5
+        }
+      ],
+      "runtime": "text / \"quoted\" 🦀",
+      "sandbox": true,
+      "softnet": true,
+      "unattributedReason": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5,
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "futureRead": {
+      "awaitingJob": true,
+      "cpus": -3,
+      "createdAt": 800000000.5,
+      "error": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "ip": "text / \"quoted\" 🦀",
+      "isolation": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
+      "memoryGB": -3,
+      "outsideRunner": true,
+      "phase": "value-from-the-future",
+      "platform": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "pooled": true,
+      "repos": [
+        "text / \"quoted\" 🦀"
+      ],
+      "retiring": true,
+      "runnerName": "text / \"quoted\" 🦀",
+      "runnerSudo": true,
+      "runners": -3,
+      "runningJobs": [
+        {
+          "enqueuedAt": 800000000.5,
+          "job": "text / \"quoted\" 🦀",
+          "repo": "text / \"quoted\" 🦀",
+          "runner": "text / \"quoted\" 🦀",
+          "startedAt": 800000000.5
+        }
+      ],
+      "runtime": "text / \"quoted\" 🦀",
+      "sandbox": true,
+      "softnet": true,
+      "unattributedReason": "text / \"quoted\" 🦀",
+      "updatedAt": 800000000.5,
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "minimal": {
+      "createdAt": 800000000.5,
+      "id": "text / \"quoted\" 🦀",
+      "phase": "cloning",
+      "updatedAt": 800000000.5
+    }
+  }
+}

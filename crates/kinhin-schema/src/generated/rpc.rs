@@ -1,0 +1,2198 @@
+// Generated from docs/schema/rpc.schema.json by tests/codegen. Do not edit.
+//! The daemon's RPC messages: `docs/schema/rpc.schema.json`.
+#![allow(clippy::struct_excessive_bools, reason = "the fields mirror the schema")]
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Base64Json, Iso8601Date, MethodSpec, PayloadSpec, ReferenceDate, SecretText};
+
+/// `AccountTokenReplaceRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AccountTokenReplaceRequest {
+    /// `account`.
+    pub account: String,
+    /// `token`.
+    pub token: SecretText,
+}
+
+/// `AttachedForge`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AttachedForge {
+    /// `account`.
+    pub account: String,
+    /// `attributesByRepo`.
+    #[serde(rename = "attributesByRepo")]
+    pub attributes_by_repo: bool,
+    /// `forge`.
+    pub forge: ForgeId,
+}
+
+/// `BenchStartReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchStartReply {
+    /// `runID`.
+    #[serde(rename = "runID")]
+    pub run_id: String,
+}
+
+/// `BenchStatusRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct BenchStatusRequest {
+    /// `runID`.
+    #[serde(rename = "runID", skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+}
+
+/// `BenchmarkOptions`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkOptions {
+    /// `allToolchains`.
+    #[serde(rename = "allToolchains")]
+    pub all_toolchains: bool,
+    /// `confirmed`.
+    pub confirmed: bool,
+    /// `force`.
+    pub force: bool,
+    /// `includeHost`.
+    #[serde(rename = "includeHost")]
+    pub include_host: bool,
+    /// `intensity`.
+    pub intensity: BenchmarkOptionsIntensity,
+    /// `iterations`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<i64>,
+    /// `keep`.
+    pub keep: bool,
+    /// `networkURL`.
+    #[serde(rename = "networkURL", skip_serializing_if = "Option::is_none")]
+    pub network_url: Option<String>,
+    /// `projectPath`.
+    #[serde(rename = "projectPath", skip_serializing_if = "Option::is_none")]
+    pub project_path: Option<String>,
+    /// `runtimes`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtimes: Option<Vec<RuntimeId>>,
+    /// `suites`.
+    pub suites: Vec<BenchmarkOptionsSuite>,
+    /// `toolchains`.
+    pub toolchains: Vec<String>,
+}
+
+/// `BenchmarkOptionsIntensity`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum BenchmarkOptionsIntensity {
+    /// `quick`.
+    Quick,
+    /// `thorough`.
+    Thorough,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl BenchmarkOptionsIntensity {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Quick, Self::Thorough];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Quick => "quick",
+            Self::Thorough => "thorough",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for BenchmarkOptionsIntensity {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "quick" => Self::Quick,
+            "thorough" => Self::Thorough,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<BenchmarkOptionsIntensity> for String {
+    fn from(value: BenchmarkOptionsIntensity) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `BenchmarkOptionsSuite`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum BenchmarkOptionsSuite {
+    /// `boot`.
+    Boot,
+    /// `casual`.
+    Casual,
+    /// `xcode`.
+    Xcode,
+    /// `large`.
+    Large,
+    /// `toolchains`.
+    Toolchains,
+    /// `video`.
+    Video,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl BenchmarkOptionsSuite {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Boot,
+        Self::Casual,
+        Self::Xcode,
+        Self::Large,
+        Self::Toolchains,
+        Self::Video,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Boot => "boot",
+            Self::Casual => "casual",
+            Self::Xcode => "xcode",
+            Self::Large => "large",
+            Self::Toolchains => "toolchains",
+            Self::Video => "video",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for BenchmarkOptionsSuite {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "boot" => Self::Boot,
+            "casual" => Self::Casual,
+            "xcode" => Self::Xcode,
+            "large" => Self::Large,
+            "toolchains" => Self::Toolchains,
+            "video" => Self::Video,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<BenchmarkOptionsSuite> for String {
+    fn from(value: BenchmarkOptionsSuite) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `BenchmarkOutcome`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum BenchmarkOutcome {
+    /// `ran`.
+    Ran,
+    /// `skipped`.
+    Skipped,
+    /// `failed`.
+    Failed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl BenchmarkOutcome {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Ran, Self::Skipped, Self::Failed];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Ran => "ran",
+            Self::Skipped => "skipped",
+            Self::Failed => "failed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for BenchmarkOutcome {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "ran" => Self::Ran,
+            "skipped" => Self::Skipped,
+            "failed" => Self::Failed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<BenchmarkOutcome> for String {
+    fn from(value: BenchmarkOutcome) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `BenchmarkProgress`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkProgress {
+    /// `completed`.
+    pub completed: Vec<BenchmarkSuiteResult>,
+    /// `phase`.
+    pub phase: String,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// `step`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// `suite`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suite: Option<String>,
+}
+
+/// `BenchmarkReport`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkReport {
+    /// `finishedAt`.
+    #[serde(rename = "finishedAt")]
+    pub finished_at: Iso8601Date,
+    /// `host`.
+    pub host: BenchmarkReportHost,
+    /// `intensity`.
+    pub intensity: String,
+    /// `kinhinVersion`.
+    #[serde(rename = "kinhinVersion")]
+    pub kinhin_version: String,
+    /// `runID`.
+    #[serde(rename = "runID")]
+    pub run_id: String,
+    /// `setup`.
+    pub setup: BenchmarkReportSetup,
+    /// `startedAt`.
+    #[serde(rename = "startedAt")]
+    pub started_at: Iso8601Date,
+    /// `suites`.
+    pub suites: Vec<BenchmarkSuiteResult>,
+}
+
+/// `BenchmarkReportHost`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkReportHost {
+    /// `arm64`.
+    pub arm64: bool,
+    /// `chip`.
+    pub chip: String,
+    /// `cores`.
+    pub cores: i64,
+    /// `freeDiskGB`.
+    #[serde(rename = "freeDiskGB")]
+    pub free_disk_gb: i64,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB")]
+    pub memory_gb: i64,
+    /// `os`.
+    pub os: String,
+}
+
+/// `BenchmarkReportSetup`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkReportSetup {
+    /// `containerImage`.
+    #[serde(rename = "containerImage", skip_serializing_if = "Option::is_none")]
+    pub container_image: Option<String>,
+    /// `dockerImage`.
+    #[serde(rename = "dockerImage", skip_serializing_if = "Option::is_none")]
+    pub docker_image: Option<String>,
+    /// `image`.
+    pub image: String,
+    /// `runtimes`.
+    pub runtimes: Vec<String>,
+    /// `softnet`.
+    pub softnet: bool,
+    /// `vmCPU`.
+    #[serde(rename = "vmCPU")]
+    pub vm_cpu: i64,
+    /// `vmMemoryGB`.
+    #[serde(rename = "vmMemoryGB")]
+    pub vm_memory_gb: i64,
+}
+
+/// `BenchmarkRunStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkRunStatus {
+    /// `elapsedSeconds`.
+    #[serde(rename = "elapsedSeconds")]
+    pub elapsed_seconds: f64,
+    /// `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// `progress`.
+    pub progress: BenchmarkProgress,
+    /// `report`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report: Option<BenchmarkReport>,
+    /// `runID`.
+    #[serde(rename = "runID")]
+    pub run_id: String,
+    /// `startedAt`.
+    #[serde(rename = "startedAt")]
+    pub started_at: Iso8601Date,
+    /// `state`.
+    pub state: BenchmarkRunStatusState,
+}
+
+/// `BenchmarkRunStatusState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum BenchmarkRunStatusState {
+    /// `running`.
+    Running,
+    /// `finished`.
+    Finished,
+    /// `failed`.
+    Failed,
+    /// `cancelled`.
+    Cancelled,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl BenchmarkRunStatusState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Running, Self::Finished, Self::Failed, Self::Cancelled];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Running => "running",
+            Self::Finished => "finished",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for BenchmarkRunStatusState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "running" => Self::Running,
+            "finished" => Self::Finished,
+            "failed" => Self::Failed,
+            "cancelled" => Self::Cancelled,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<BenchmarkRunStatusState> for String {
+    fn from(value: BenchmarkRunStatusState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `BenchmarkStep`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkStep {
+    /// `durationMs`.
+    #[serde(rename = "durationMs")]
+    pub duration_ms: f64,
+    /// `maxMs`.
+    #[serde(rename = "maxMs", skip_serializing_if = "Option::is_none")]
+    pub max_ms: Option<f64>,
+    /// `minMs`.
+    #[serde(rename = "minMs", skip_serializing_if = "Option::is_none")]
+    pub min_ms: Option<f64>,
+    /// `name`.
+    pub name: String,
+    /// `note`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// `samples`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub samples: Option<i64>,
+    /// `skipped`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<bool>,
+    /// `throughput`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub throughput: Option<f64>,
+}
+
+/// `BenchmarkSuiteResult`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchmarkSuiteResult {
+    /// `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `notes`.
+    pub notes: Vec<String>,
+    /// `platform`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    /// `runtime`.
+    pub runtime: String,
+    /// `skipReason`.
+    #[serde(rename = "skipReason", skip_serializing_if = "Option::is_none")]
+    pub skip_reason: Option<String>,
+    /// `status`.
+    pub status: BenchmarkOutcome,
+    /// `steps`.
+    pub steps: Vec<BenchmarkStep>,
+    /// `toolchains`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub toolchains: Option<Vec<ToolchainBenchRow>>,
+}
+
+/// `FleetJobsReportEntry`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FleetJobsReportEntry {
+    /// `enqueuedAt`.
+    #[serde(rename = "enqueuedAt", skip_serializing_if = "Option::is_none")]
+    pub enqueued_at: Option<ReferenceDate>,
+    /// `forge`.
+    pub forge: String,
+    /// `id`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `pinned`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<bool>,
+    /// `pool`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<String>,
+    /// `position`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
+    /// `repo`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// `runner`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runner: Option<String>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+    /// `unservable`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unservable: Option<String>,
+    /// `vm`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm: Option<String>,
+}
+
+/// `FleetStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FleetStatus {
+    /// `alerts`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alerts: Option<Vec<FleetStatusAlert>>,
+    /// `autoResume`.
+    #[serde(rename = "autoResume", skip_serializing_if = "Option::is_none")]
+    pub auto_resume: Option<bool>,
+    /// `capacityByRuntime`.
+    #[serde(rename = "capacityByRuntime", skip_serializing_if = "Option::is_none")]
+    pub capacity_by_runtime: Option<BTreeMap<String, String>>,
+    /// `capacityCap`.
+    #[serde(rename = "capacityCap")]
+    pub capacity_cap: i64,
+    /// `currentPollInterval`.
+    #[serde(rename = "currentPollInterval", skip_serializing_if = "Option::is_none")]
+    pub current_poll_interval: Option<i64>,
+    /// `desired`.
+    pub desired: i64,
+    /// `diskPressureNotice`.
+    #[serde(rename = "diskPressureNotice", skip_serializing_if = "Option::is_none")]
+    pub disk_pressure_notice: Option<String>,
+    /// `draining`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draining: Option<bool>,
+    /// `forges`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forges: Option<Vec<AttachedForge>>,
+    /// `healing`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub healing: Option<HealingSnapshot>,
+    /// `host`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<HostUsage>,
+    /// `imageNotice`.
+    #[serde(rename = "imageNotice", skip_serializing_if = "Option::is_none")]
+    pub image_notice: Option<String>,
+    /// `jobCapacity`.
+    #[serde(rename = "jobCapacity")]
+    pub job_capacity: i64,
+    /// `lastError`.
+    #[serde(rename = "lastError", skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// `paused`.
+    pub paused: bool,
+    /// `pollInterval`.
+    #[serde(rename = "pollInterval", skip_serializing_if = "Option::is_none")]
+    pub poll_interval: Option<i64>,
+    /// `pollSlowdown`.
+    #[serde(rename = "pollSlowdown", skip_serializing_if = "Option::is_none")]
+    pub poll_slowdown: Option<String>,
+    /// `queueByForge`.
+    #[serde(rename = "queueByForge", skip_serializing_if = "Option::is_none")]
+    pub queue_by_forge: Option<BTreeMap<String, i64>>,
+    /// `queueByRepo`.
+    #[serde(rename = "queueByRepo", skip_serializing_if = "Option::is_none")]
+    pub queue_by_repo: Option<BTreeMap<String, i64>>,
+    /// `queueDepth`.
+    #[serde(rename = "queueDepth")]
+    pub queue_depth: i64,
+    /// `queuePolledAt`.
+    #[serde(rename = "queuePolledAt", skip_serializing_if = "Option::is_none")]
+    pub queue_polled_at: Option<ReferenceDate>,
+    /// `queuedJobs`.
+    #[serde(rename = "queuedJobs", skip_serializing_if = "Option::is_none")]
+    pub queued_jobs: Option<Vec<FleetJobsReportEntry>>,
+    /// `rateLimitResetAt`.
+    #[serde(rename = "rateLimitResetAt", skip_serializing_if = "Option::is_none")]
+    pub rate_limit_reset_at: Option<ReferenceDate>,
+    /// `records`.
+    pub records: Vec<VmRecord>,
+    /// `running`.
+    pub running: bool,
+    /// `runningByRepo`.
+    #[serde(rename = "runningByRepo", skip_serializing_if = "Option::is_none")]
+    pub running_by_repo: Option<BTreeMap<String, i64>>,
+    /// `runningTasks`.
+    #[serde(rename = "runningTasks", skip_serializing_if = "Option::is_none")]
+    pub running_tasks: Option<i64>,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// `updatedAt`.
+    #[serde(rename = "updatedAt")]
+    pub updated_at: ReferenceDate,
+}
+
+/// `FleetStatusAlert`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct FleetStatusAlert {
+    /// `message`.
+    pub message: String,
+    /// `source`.
+    pub source: String,
+}
+
+/// `ForgeID`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ForgeId {
+    /// `github`.
+    Github,
+    /// `gitlab`.
+    Gitlab,
+    /// `gitea`.
+    Gitea,
+    /// `forgejo`.
+    Forgejo,
+    /// `buildkite`.
+    Buildkite,
+    /// `azuredevops`.
+    Azuredevops,
+    /// `bitbucket`.
+    Bitbucket,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ForgeId {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Github,
+        Self::Gitlab,
+        Self::Gitea,
+        Self::Forgejo,
+        Self::Buildkite,
+        Self::Azuredevops,
+        Self::Bitbucket,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Github => "github",
+            Self::Gitlab => "gitlab",
+            Self::Gitea => "gitea",
+            Self::Forgejo => "forgejo",
+            Self::Buildkite => "buildkite",
+            Self::Azuredevops => "azuredevops",
+            Self::Bitbucket => "bitbucket",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ForgeId {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "github" => Self::Github,
+            "gitlab" => Self::Gitlab,
+            "gitea" => Self::Gitea,
+            "forgejo" => Self::Forgejo,
+            "buildkite" => Self::Buildkite,
+            "azuredevops" => Self::Azuredevops,
+            "bitbucket" => Self::Bitbucket,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ForgeId> for String {
+    fn from(value: ForgeId) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ForgeJobsRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ForgeJobsRequest {
+    /// `forge`.
+    pub forge: ForgeId,
+}
+
+/// `ForgejoTokenReplaceRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ForgejoTokenReplaceRequest {
+    /// `token`.
+    pub token: SecretText,
+}
+
+/// `GiteaTokenReplaceRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct GiteaTokenReplaceRequest {
+    /// `token`.
+    pub token: SecretText,
+}
+
+/// `HealingEvent`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HealingEvent {
+    /// `createdAt`.
+    #[serde(rename = "createdAt")]
+    pub created_at: ReferenceDate,
+    /// `detail`.
+    pub detail: String,
+    /// `explanation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<String>,
+    /// `id`.
+    pub id: String,
+    /// `outcome`.
+    pub outcome: HealingEventOutcome,
+    /// `remediation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remediation: Option<Remediation>,
+    /// `signal`.
+    pub signal: HealingSignal,
+    /// `source`.
+    pub source: HealingEventSource,
+    /// `updatedAt`.
+    #[serde(rename = "updatedAt")]
+    pub updated_at: ReferenceDate,
+}
+
+/// `HealingEventOutcome`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum HealingEventOutcome {
+    /// `pending`.
+    Pending,
+    /// `running`.
+    Running,
+    /// `succeeded`.
+    Succeeded,
+    /// `failed`.
+    Failed,
+    /// `surfaced`.
+    Surfaced,
+    /// `dismissed`.
+    Dismissed,
+    /// `resolved`.
+    Resolved,
+    /// `expired`.
+    Expired,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl HealingEventOutcome {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Pending,
+        Self::Running,
+        Self::Succeeded,
+        Self::Failed,
+        Self::Surfaced,
+        Self::Dismissed,
+        Self::Resolved,
+        Self::Expired,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Pending => "pending",
+            Self::Running => "running",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Surfaced => "surfaced",
+            Self::Dismissed => "dismissed",
+            Self::Resolved => "resolved",
+            Self::Expired => "expired",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for HealingEventOutcome {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "pending" => Self::Pending,
+            "running" => Self::Running,
+            "succeeded" => Self::Succeeded,
+            "failed" => Self::Failed,
+            "surfaced" => Self::Surfaced,
+            "dismissed" => Self::Dismissed,
+            "resolved" => Self::Resolved,
+            "expired" => Self::Expired,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<HealingEventOutcome> for String {
+    fn from(value: HealingEventOutcome) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `HealingEventRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HealingEventRequest {
+    /// `id`.
+    pub id: String,
+}
+
+/// `HealingEventSource`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum HealingEventSource {
+    /// `playbook`.
+    Playbook,
+    /// `advisor`.
+    Advisor,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl HealingEventSource {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Playbook, Self::Advisor];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Playbook => "playbook",
+            Self::Advisor => "advisor",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for HealingEventSource {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "playbook" => Self::Playbook,
+            "advisor" => Self::Advisor,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<HealingEventSource> for String {
+    fn from(value: HealingEventSource) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `HealingSignal`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HealingSignal {
+    /// `detail`.
+    pub detail: String,
+    /// `evidence`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<HealingSignalEvidence>,
+    /// `kind`.
+    pub kind: HealingSignalKind,
+    /// `setupAction`.
+    #[serde(rename = "setupAction", skip_serializing_if = "Option::is_none")]
+    pub setup_action: Option<String>,
+    /// `subject`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+}
+
+/// `HealingSignalEvidence`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum HealingSignalEvidence {
+    /// `instance_stopped`.
+    InstanceStopped,
+    /// `runtime_missing`.
+    RuntimeMissing,
+    /// `runtime_broken`.
+    RuntimeBroken,
+    /// `container_system_stopped`.
+    ContainerSystemStopped,
+    /// `tart_killed_on_launch`.
+    TartKilledOnLaunch,
+    /// `tart_broken`.
+    TartBroken,
+    /// `auth_rejected`.
+    AuthRejected,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl HealingSignalEvidence {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::InstanceStopped,
+        Self::RuntimeMissing,
+        Self::RuntimeBroken,
+        Self::ContainerSystemStopped,
+        Self::TartKilledOnLaunch,
+        Self::TartBroken,
+        Self::AuthRejected,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InstanceStopped => "instance_stopped",
+            Self::RuntimeMissing => "runtime_missing",
+            Self::RuntimeBroken => "runtime_broken",
+            Self::ContainerSystemStopped => "container_system_stopped",
+            Self::TartKilledOnLaunch => "tart_killed_on_launch",
+            Self::TartBroken => "tart_broken",
+            Self::AuthRejected => "auth_rejected",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for HealingSignalEvidence {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "instance_stopped" => Self::InstanceStopped,
+            "runtime_missing" => Self::RuntimeMissing,
+            "runtime_broken" => Self::RuntimeBroken,
+            "container_system_stopped" => Self::ContainerSystemStopped,
+            "tart_killed_on_launch" => Self::TartKilledOnLaunch,
+            "tart_broken" => Self::TartBroken,
+            "auth_rejected" => Self::AuthRejected,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<HealingSignalEvidence> for String {
+    fn from(value: HealingSignalEvidence) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `HealingSignalKind`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum HealingSignalKind {
+    /// `instance_gone`.
+    InstanceGone,
+    /// `teardown_stuck`.
+    TeardownStuck,
+    /// `disk_pressure`.
+    DiskPressure,
+    /// `spawn_failures`.
+    SpawnFailures,
+    /// `account_detached`.
+    AccountDetached,
+    /// `credentials`.
+    Credentials,
+    /// `queue_unreadable`.
+    QueueUnreadable,
+    /// `reconcile_failing`.
+    ReconcileFailing,
+    /// `setup_check`.
+    SetupCheck,
+    /// `image_stale`.
+    ImageStale,
+    /// `host_pressure`.
+    HostPressure,
+    /// `fleet_idle`.
+    FleetIdle,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl HealingSignalKind {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::InstanceGone,
+        Self::TeardownStuck,
+        Self::DiskPressure,
+        Self::SpawnFailures,
+        Self::AccountDetached,
+        Self::Credentials,
+        Self::QueueUnreadable,
+        Self::ReconcileFailing,
+        Self::SetupCheck,
+        Self::ImageStale,
+        Self::HostPressure,
+        Self::FleetIdle,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InstanceGone => "instance_gone",
+            Self::TeardownStuck => "teardown_stuck",
+            Self::DiskPressure => "disk_pressure",
+            Self::SpawnFailures => "spawn_failures",
+            Self::AccountDetached => "account_detached",
+            Self::Credentials => "credentials",
+            Self::QueueUnreadable => "queue_unreadable",
+            Self::ReconcileFailing => "reconcile_failing",
+            Self::SetupCheck => "setup_check",
+            Self::ImageStale => "image_stale",
+            Self::HostPressure => "host_pressure",
+            Self::FleetIdle => "fleet_idle",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for HealingSignalKind {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "instance_gone" => Self::InstanceGone,
+            "teardown_stuck" => Self::TeardownStuck,
+            "disk_pressure" => Self::DiskPressure,
+            "spawn_failures" => Self::SpawnFailures,
+            "account_detached" => Self::AccountDetached,
+            "credentials" => Self::Credentials,
+            "queue_unreadable" => Self::QueueUnreadable,
+            "reconcile_failing" => Self::ReconcileFailing,
+            "setup_check" => Self::SetupCheck,
+            "image_stale" => Self::ImageStale,
+            "host_pressure" => Self::HostPressure,
+            "fleet_idle" => Self::FleetIdle,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<HealingSignalKind> for String {
+    fn from(value: HealingSignalKind) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `HealingSnapshot`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HealingSnapshot {
+    /// `advisor`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisor: Option<String>,
+    /// `automatic`.
+    pub automatic: bool,
+    /// `enabled`.
+    pub enabled: bool,
+    /// `events`.
+    pub events: Vec<HealingEvent>,
+}
+
+/// `HostUsage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HostUsage {
+    /// `cpuPercent`.
+    #[serde(rename = "cpuPercent", skip_serializing_if = "Option::is_none")]
+    pub cpu_percent: Option<f64>,
+    /// `memoryTotalGB`.
+    #[serde(rename = "memoryTotalGB")]
+    pub memory_total_gb: f64,
+    /// `memoryUsedGB`.
+    #[serde(rename = "memoryUsedGB")]
+    pub memory_used_gb: f64,
+}
+
+/// `LogEntries`.
+pub type LogEntries = Vec<LogEntry>;
+
+/// `LogEntry`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LogEntry {
+    /// `component`.
+    pub component: String,
+    /// `level`.
+    pub level: String,
+    /// `message`.
+    pub message: String,
+    /// `seq`.
+    pub seq: u64,
+    /// `timestamp`.
+    pub timestamp: ReferenceDate,
+}
+
+/// `PingReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PingReply {
+    /// `capabilities`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Vec<String>>,
+    /// `pong`.
+    pub pong: bool,
+    /// `protocol`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<i64>,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+}
+
+/// `PipelineDetail`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PipelineDetail {
+    /// `fetchedAt`.
+    #[serde(rename = "fetchedAt")]
+    pub fetched_at: ReferenceDate,
+    /// `forge`.
+    pub forge: ForgeId,
+    /// `granularity`.
+    pub granularity: PipelineGranularity,
+    /// `jobs`.
+    pub jobs: Vec<PipelineJob>,
+    /// `ref`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
+    /// `repository`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// `sha`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha: Option<String>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+    /// `state`.
+    pub state: PipelineStepState,
+    /// `title`.
+    pub title: String,
+    /// `url`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// `PipelineGranularity`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum PipelineGranularity {
+    /// `step`.
+    Step,
+    /// `job`.
+    Job,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl PipelineGranularity {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Step, Self::Job];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Step => "step",
+            Self::Job => "job",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for PipelineGranularity {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "step" => Self::Step,
+            "job" => Self::Job,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<PipelineGranularity> for String {
+    fn from(value: PipelineGranularity) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `PipelineJob`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PipelineJob {
+    /// `finishedAt`.
+    #[serde(rename = "finishedAt", skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<ReferenceDate>,
+    /// `id`.
+    pub id: String,
+    /// `isCurrent`.
+    #[serde(rename = "isCurrent")]
+    pub is_current: bool,
+    /// `logRef`.
+    #[serde(rename = "logRef", skip_serializing_if = "Option::is_none")]
+    pub log_ref: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `runnerName`.
+    #[serde(rename = "runnerName", skip_serializing_if = "Option::is_none")]
+    pub runner_name: Option<String>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+    /// `state`.
+    pub state: PipelineStepState,
+    /// `steps`.
+    pub steps: Vec<PipelineStep>,
+    /// `url`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// `PipelineLog`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PipelineLog {
+    /// `fetchedAt`.
+    #[serde(rename = "fetchedAt")]
+    pub fetched_at: ReferenceDate,
+    /// `scope`.
+    pub scope: PipelineLogScope,
+    /// `text`.
+    pub text: String,
+    /// `truncated`.
+    pub truncated: bool,
+}
+
+/// `PipelineLogRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PipelineLogRequest {
+    /// `id`.
+    pub id: String,
+    /// `jobID`.
+    #[serde(rename = "jobID")]
+    pub job_id: String,
+    /// `stepIndex`.
+    #[serde(rename = "stepIndex", skip_serializing_if = "Option::is_none")]
+    pub step_index: Option<i64>,
+}
+
+/// `PipelineLogScope`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum PipelineLogScope {
+    /// `step`.
+    Step,
+    /// `job`.
+    Job,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl PipelineLogScope {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Step, Self::Job];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Step => "step",
+            Self::Job => "job",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for PipelineLogScope {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "step" => Self::Step,
+            "job" => Self::Job,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<PipelineLogScope> for String {
+    fn from(value: PipelineLogScope) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `PipelineStep`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PipelineStep {
+    /// `finishedAt`.
+    #[serde(rename = "finishedAt", skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<ReferenceDate>,
+    /// `logRef`.
+    #[serde(rename = "logRef", skip_serializing_if = "Option::is_none")]
+    pub log_ref: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+    /// `state`.
+    pub state: PipelineStepState,
+}
+
+/// `PipelineStepState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum PipelineStepState {
+    /// `pending`.
+    Pending,
+    /// `running`.
+    Running,
+    /// `succeeded`.
+    Succeeded,
+    /// `failed`.
+    Failed,
+    /// `skipped`.
+    Skipped,
+    /// `cancelled`.
+    Cancelled,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl PipelineStepState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Pending,
+        Self::Running,
+        Self::Succeeded,
+        Self::Failed,
+        Self::Skipped,
+        Self::Cancelled,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Pending => "pending",
+            Self::Running => "running",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Skipped => "skipped",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for PipelineStepState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "pending" => Self::Pending,
+            "running" => Self::Running,
+            "succeeded" => Self::Succeeded,
+            "failed" => Self::Failed,
+            "skipped" => Self::Skipped,
+            "cancelled" => Self::Cancelled,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<PipelineStepState> for String {
+    fn from(value: PipelineStepState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `QueuedJobRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct QueuedJobRequest {
+    /// `id`.
+    pub id: String,
+    /// `index`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index: Option<i64>,
+}
+
+/// `RPCMethod`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum RpcMethod {
+    /// `status`.
+    Status,
+    /// `start`.
+    Start,
+    /// `stop`.
+    Stop,
+    /// `pause`.
+    Pause,
+    /// `resume`.
+    Resume,
+    /// `drain`.
+    Drain,
+    /// `undrain`.
+    Undrain,
+    /// `cancel_tasks`.
+    CancelTasks,
+    /// `delete_vm`.
+    DeleteVm,
+    /// `pipeline_detail`.
+    PipelineDetail,
+    /// `pipeline_log`.
+    PipelineLog,
+    /// `requeue_queued_jobs`.
+    RequeueQueuedJobs,
+    /// `skip_queued_jobs`.
+    SkipQueuedJobs,
+    /// `pin_queued_job`.
+    PinQueuedJob,
+    /// `unpin_queued_job`.
+    UnpinQueuedJob,
+    /// `replace_token`.
+    ReplaceToken,
+    /// `replace_gitea_token`.
+    ReplaceGiteaToken,
+    /// `replace_forgejo_token`.
+    ReplaceForgejoToken,
+    /// `replace_account_token`.
+    ReplaceAccountToken,
+    /// `reload_config`.
+    ReloadConfig,
+    /// `logs`.
+    Logs,
+    /// `ping`.
+    Ping,
+    /// `bench_start`.
+    BenchStart,
+    /// `bench_status`.
+    BenchStatus,
+    /// `bench_cancel`.
+    BenchCancel,
+    /// `healing_status`.
+    HealingStatus,
+    /// `healing_approve`.
+    HealingApprove,
+    /// `healing_dismiss`.
+    HealingDismiss,
+    /// `telemetry_status`.
+    TelemetryStatus,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl RpcMethod {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Status,
+        Self::Start,
+        Self::Stop,
+        Self::Pause,
+        Self::Resume,
+        Self::Drain,
+        Self::Undrain,
+        Self::CancelTasks,
+        Self::DeleteVm,
+        Self::PipelineDetail,
+        Self::PipelineLog,
+        Self::RequeueQueuedJobs,
+        Self::SkipQueuedJobs,
+        Self::PinQueuedJob,
+        Self::UnpinQueuedJob,
+        Self::ReplaceToken,
+        Self::ReplaceGiteaToken,
+        Self::ReplaceForgejoToken,
+        Self::ReplaceAccountToken,
+        Self::ReloadConfig,
+        Self::Logs,
+        Self::Ping,
+        Self::BenchStart,
+        Self::BenchStatus,
+        Self::BenchCancel,
+        Self::HealingStatus,
+        Self::HealingApprove,
+        Self::HealingDismiss,
+        Self::TelemetryStatus,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Status => "status",
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Pause => "pause",
+            Self::Resume => "resume",
+            Self::Drain => "drain",
+            Self::Undrain => "undrain",
+            Self::CancelTasks => "cancel_tasks",
+            Self::DeleteVm => "delete_vm",
+            Self::PipelineDetail => "pipeline_detail",
+            Self::PipelineLog => "pipeline_log",
+            Self::RequeueQueuedJobs => "requeue_queued_jobs",
+            Self::SkipQueuedJobs => "skip_queued_jobs",
+            Self::PinQueuedJob => "pin_queued_job",
+            Self::UnpinQueuedJob => "unpin_queued_job",
+            Self::ReplaceToken => "replace_token",
+            Self::ReplaceGiteaToken => "replace_gitea_token",
+            Self::ReplaceForgejoToken => "replace_forgejo_token",
+            Self::ReplaceAccountToken => "replace_account_token",
+            Self::ReloadConfig => "reload_config",
+            Self::Logs => "logs",
+            Self::Ping => "ping",
+            Self::BenchStart => "bench_start",
+            Self::BenchStatus => "bench_status",
+            Self::BenchCancel => "bench_cancel",
+            Self::HealingStatus => "healing_status",
+            Self::HealingApprove => "healing_approve",
+            Self::HealingDismiss => "healing_dismiss",
+            Self::TelemetryStatus => "telemetry_status",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for RpcMethod {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "status" => Self::Status,
+            "start" => Self::Start,
+            "stop" => Self::Stop,
+            "pause" => Self::Pause,
+            "resume" => Self::Resume,
+            "drain" => Self::Drain,
+            "undrain" => Self::Undrain,
+            "cancel_tasks" => Self::CancelTasks,
+            "delete_vm" => Self::DeleteVm,
+            "pipeline_detail" => Self::PipelineDetail,
+            "pipeline_log" => Self::PipelineLog,
+            "requeue_queued_jobs" => Self::RequeueQueuedJobs,
+            "skip_queued_jobs" => Self::SkipQueuedJobs,
+            "pin_queued_job" => Self::PinQueuedJob,
+            "unpin_queued_job" => Self::UnpinQueuedJob,
+            "replace_token" => Self::ReplaceToken,
+            "replace_gitea_token" => Self::ReplaceGiteaToken,
+            "replace_forgejo_token" => Self::ReplaceForgejoToken,
+            "replace_account_token" => Self::ReplaceAccountToken,
+            "reload_config" => Self::ReloadConfig,
+            "logs" => Self::Logs,
+            "ping" => Self::Ping,
+            "bench_start" => Self::BenchStart,
+            "bench_status" => Self::BenchStatus,
+            "bench_cancel" => Self::BenchCancel,
+            "healing_status" => Self::HealingStatus,
+            "healing_approve" => Self::HealingApprove,
+            "healing_dismiss" => Self::HealingDismiss,
+            "telemetry_status" => Self::TelemetryStatus,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<RpcMethod> for String {
+    fn from(value: RpcMethod) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `RPCRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RpcRequest {
+    /// `id`.
+    pub id: i64,
+    /// `method`.
+    pub method: RpcMethod,
+    /// `payload`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payload: Option<Base64Json>,
+}
+
+/// `RPCResponse`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RpcResponse {
+    /// `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// `id`.
+    pub id: i64,
+    /// `ok`.
+    pub ok: bool,
+    /// `payload`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub payload: Option<Base64Json>,
+}
+
+/// `Remediation`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Remediation {
+    /// `kind`.
+    pub kind: RemediationKind,
+    /// `subject`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+}
+
+/// `RemediationKind`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum RemediationKind {
+    /// `recycle_instance`.
+    RecycleInstance,
+    /// `retry_forge_attach`.
+    RetryForgeAttach,
+    /// `prune_toolchain_cache`.
+    PruneToolchainCache,
+    /// `prune_tart_cache`.
+    PruneTartCache,
+    /// `start_container_system`.
+    StartContainerSystem,
+    /// `prune_images`.
+    PruneImages,
+    /// `repair_runtime`.
+    RepairRuntime,
+    /// `repair_tart`.
+    RepairTart,
+    /// `replace_token`.
+    ReplaceToken,
+    /// `prepare_image`.
+    PrepareImage,
+    /// `inspect_instance`.
+    InspectInstance,
+    /// `review_setup`.
+    ReviewSetup,
+    /// `update_image`.
+    UpdateImage,
+    /// `reclaim_idle_instances`.
+    ReclaimIdleInstances,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl RemediationKind {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::RecycleInstance,
+        Self::RetryForgeAttach,
+        Self::PruneToolchainCache,
+        Self::PruneTartCache,
+        Self::StartContainerSystem,
+        Self::PruneImages,
+        Self::RepairRuntime,
+        Self::RepairTart,
+        Self::ReplaceToken,
+        Self::PrepareImage,
+        Self::InspectInstance,
+        Self::ReviewSetup,
+        Self::UpdateImage,
+        Self::ReclaimIdleInstances,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::RecycleInstance => "recycle_instance",
+            Self::RetryForgeAttach => "retry_forge_attach",
+            Self::PruneToolchainCache => "prune_toolchain_cache",
+            Self::PruneTartCache => "prune_tart_cache",
+            Self::StartContainerSystem => "start_container_system",
+            Self::PruneImages => "prune_images",
+            Self::RepairRuntime => "repair_runtime",
+            Self::RepairTart => "repair_tart",
+            Self::ReplaceToken => "replace_token",
+            Self::PrepareImage => "prepare_image",
+            Self::InspectInstance => "inspect_instance",
+            Self::ReviewSetup => "review_setup",
+            Self::UpdateImage => "update_image",
+            Self::ReclaimIdleInstances => "reclaim_idle_instances",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for RemediationKind {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "recycle_instance" => Self::RecycleInstance,
+            "retry_forge_attach" => Self::RetryForgeAttach,
+            "prune_toolchain_cache" => Self::PruneToolchainCache,
+            "prune_tart_cache" => Self::PruneTartCache,
+            "start_container_system" => Self::StartContainerSystem,
+            "prune_images" => Self::PruneImages,
+            "repair_runtime" => Self::RepairRuntime,
+            "repair_tart" => Self::RepairTart,
+            "replace_token" => Self::ReplaceToken,
+            "prepare_image" => Self::PrepareImage,
+            "inspect_instance" => Self::InspectInstance,
+            "review_setup" => Self::ReviewSetup,
+            "update_image" => Self::UpdateImage,
+            "reclaim_idle_instances" => Self::ReclaimIdleInstances,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<RemediationKind> for String {
+    fn from(value: RemediationKind) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ResourceUsage`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ResourceUsage {
+    /// `cpuPercent`.
+    #[serde(rename = "cpuPercent", skip_serializing_if = "Option::is_none")]
+    pub cpu_percent: Option<f64>,
+    /// `diskUsedGB`.
+    #[serde(rename = "diskUsedGB", skip_serializing_if = "Option::is_none")]
+    pub disk_used_gb: Option<i64>,
+    /// `memoryLimitMB`.
+    #[serde(rename = "memoryLimitMB", skip_serializing_if = "Option::is_none")]
+    pub memory_limit_mb: Option<i64>,
+    /// `memoryUsedMB`.
+    #[serde(rename = "memoryUsedMB", skip_serializing_if = "Option::is_none")]
+    pub memory_used_mb: Option<i64>,
+}
+
+/// `RunningJobStamp`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RunningJobStamp {
+    /// `enqueuedAt`.
+    #[serde(rename = "enqueuedAt", skip_serializing_if = "Option::is_none")]
+    pub enqueued_at: Option<ReferenceDate>,
+    /// `job`.
+    pub job: String,
+    /// `repo`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// `runner`.
+    pub runner: String,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+}
+
+/// `RuntimeID`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum RuntimeId {
+    /// `tart`.
+    Tart,
+    /// `appleContainer`.
+    AppleContainer,
+    /// `docker`.
+    Docker,
+    /// `host`.
+    Host,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl RuntimeId {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Tart, Self::AppleContainer, Self::Docker, Self::Host];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Tart => "tart",
+            Self::AppleContainer => "appleContainer",
+            Self::Docker => "docker",
+            Self::Host => "host",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for RuntimeId {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "tart" => Self::Tart,
+            "appleContainer" => Self::AppleContainer,
+            "docker" => Self::Docker,
+            "host" => Self::Host,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<RuntimeId> for String {
+    fn from(value: RuntimeId) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `StatusRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct StatusRequest {
+    /// `includeUsage`.
+    #[serde(rename = "includeUsage")]
+    pub include_usage: bool,
+}
+
+/// `TelemetryStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TelemetryStatus {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `endpoints`.
+    pub endpoints: BTreeMap<String, String>,
+    /// `exportFailures`.
+    #[serde(rename = "exportFailures")]
+    pub export_failures: i64,
+    /// `jobAttributes`.
+    #[serde(rename = "jobAttributes")]
+    pub job_attributes: Vec<String>,
+    /// `lastFailure`.
+    #[serde(rename = "lastFailure", skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<String>,
+    /// `lastFailureAt`.
+    #[serde(rename = "lastFailureAt", skip_serializing_if = "Option::is_none")]
+    pub last_failure_at: Option<ReferenceDate>,
+    /// `otlpProtocol`.
+    #[serde(rename = "otlpProtocol", skip_serializing_if = "Option::is_none")]
+    pub otlp_protocol: Option<String>,
+    /// `persist`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub persist: Option<bool>,
+    /// `prometheus`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prometheus: Option<String>,
+    /// `samplingRatio`.
+    #[serde(rename = "samplingRatio", skip_serializing_if = "Option::is_none")]
+    pub sampling_ratio: Option<f64>,
+    /// `signals`.
+    pub signals: Vec<String>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt", skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<ReferenceDate>,
+}
+
+/// `TokenReplaceRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TokenReplaceRequest {
+    /// `pat`.
+    pub pat: SecretText,
+}
+
+/// `ToolchainBenchRow`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainBenchRow {
+    /// `installMs`.
+    #[serde(rename = "installMs", skip_serializing_if = "Option::is_none")]
+    pub install_ms: Option<f64>,
+    /// `installer`.
+    pub installer: String,
+    /// `note`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// `platform`.
+    pub platform: String,
+    /// `runtime`.
+    pub runtime: String,
+    /// `skipReason`.
+    #[serde(rename = "skipReason", skip_serializing_if = "Option::is_none")]
+    pub skip_reason: Option<String>,
+    /// `status`.
+    pub status: BenchmarkOutcome,
+    /// `tool`.
+    pub tool: String,
+    /// `verifyMs`.
+    #[serde(rename = "verifyMs", skip_serializing_if = "Option::is_none")]
+    pub verify_ms: Option<f64>,
+    /// `workload`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workload: Option<String>,
+    /// `workloadMs`.
+    #[serde(rename = "workloadMs", skip_serializing_if = "Option::is_none")]
+    pub workload_ms: Option<f64>,
+}
+
+/// `VMDeleteRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VmDeleteRequest {
+    /// `id`.
+    pub id: String,
+}
+
+/// `VMPhase`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum VmPhase {
+    /// `cloning`.
+    Cloning,
+    /// `booting`.
+    Booting,
+    /// `registering`.
+    Registering,
+    /// `warm`.
+    Warm,
+    /// `ready`.
+    Ready,
+    /// `busy`.
+    Busy,
+    /// `deleting`.
+    Deleting,
+    /// `failed`.
+    Failed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl VmPhase {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Cloning,
+        Self::Booting,
+        Self::Registering,
+        Self::Warm,
+        Self::Ready,
+        Self::Busy,
+        Self::Deleting,
+        Self::Failed,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Cloning => "cloning",
+            Self::Booting => "booting",
+            Self::Registering => "registering",
+            Self::Warm => "warm",
+            Self::Ready => "ready",
+            Self::Busy => "busy",
+            Self::Deleting => "deleting",
+            Self::Failed => "failed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for VmPhase {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "cloning" => Self::Cloning,
+            "booting" => Self::Booting,
+            "registering" => Self::Registering,
+            "warm" => Self::Warm,
+            "ready" => Self::Ready,
+            "busy" => Self::Busy,
+            "deleting" => Self::Deleting,
+            "failed" => Self::Failed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<VmPhase> for String {
+    fn from(value: VmPhase) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `VMRecord`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VmRecord {
+    /// `awaitingJob`.
+    #[serde(rename = "awaitingJob", skip_serializing_if = "Option::is_none")]
+    pub awaiting_job: Option<bool>,
+    /// `cpus`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpus: Option<i64>,
+    /// `createdAt`.
+    #[serde(rename = "createdAt")]
+    pub created_at: ReferenceDate,
+    /// `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// `id`.
+    pub id: String,
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `ip`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ip: Option<String>,
+    /// `isolation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub isolation: Option<String>,
+    /// `job`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB", skip_serializing_if = "Option::is_none")]
+    pub memory_gb: Option<i64>,
+    /// `outsideRunner`.
+    #[serde(rename = "outsideRunner", skip_serializing_if = "Option::is_none")]
+    pub outside_runner: Option<bool>,
+    /// `phase`.
+    pub phase: VmPhase,
+    /// `platform`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    /// `pool`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<String>,
+    /// `pooled`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pooled: Option<bool>,
+    /// `repos`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repos: Option<Vec<String>>,
+    /// `retiring`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retiring: Option<bool>,
+    /// `runnerName`.
+    #[serde(rename = "runnerName", skip_serializing_if = "Option::is_none")]
+    pub runner_name: Option<String>,
+    /// `runnerSudo`.
+    #[serde(rename = "runnerSudo", skip_serializing_if = "Option::is_none")]
+    pub runner_sudo: Option<bool>,
+    /// `runners`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runners: Option<i64>,
+    /// `runningJobs`.
+    #[serde(rename = "runningJobs", skip_serializing_if = "Option::is_none")]
+    pub running_jobs: Option<Vec<RunningJobStamp>>,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// `sandbox`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<bool>,
+    /// `softnet`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub softnet: Option<bool>,
+    /// `unattributedReason`.
+    #[serde(rename = "unattributedReason", skip_serializing_if = "Option::is_none")]
+    pub unattributed_reason: Option<String>,
+    /// `updatedAt`.
+    #[serde(rename = "updatedAt")]
+    pub updated_at: ReferenceDate,
+    /// `usage`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ResourceUsage>,
+}
+
+/// The protocol number these types describe.
+pub const PROTOCOL: i64 = 1;
+
+/// Every method, by name.
+pub const METHODS: &[MethodSpec] = &[
+    MethodSpec {
+        method: RpcMethod::BenchCancel,
+        gated: false,
+        request: Some(PayloadSpec::optional("BenchStatusRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::BenchStart,
+        gated: true,
+        request: Some(PayloadSpec::required("BenchmarkOptions")),
+        response: Some(PayloadSpec::required("BenchStartReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::BenchStatus,
+        gated: false,
+        request: Some(PayloadSpec::optional("BenchStatusRequest")),
+        response: Some(PayloadSpec::required("BenchmarkRunStatus")),
+    },
+    MethodSpec {
+        method: RpcMethod::CancelTasks,
+        gated: false,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::DeleteVm,
+        gated: true,
+        request: Some(PayloadSpec::required("VMDeleteRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Drain,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::HealingApprove,
+        gated: true,
+        request: Some(PayloadSpec::required("HealingEventRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::HealingDismiss,
+        gated: true,
+        request: Some(PayloadSpec::required("HealingEventRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::HealingStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("HealingSnapshot")),
+    },
+    MethodSpec {
+        method: RpcMethod::Logs,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("LogEntries")),
+    },
+    MethodSpec {
+        method: RpcMethod::Pause,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::PinQueuedJob,
+        gated: true,
+        request: Some(PayloadSpec::required("QueuedJobRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Ping,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("PingReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::PipelineDetail,
+        gated: false,
+        request: Some(PayloadSpec::required("VMDeleteRequest")),
+        response: Some(PayloadSpec::optional("PipelineDetail")),
+    },
+    MethodSpec {
+        method: RpcMethod::PipelineLog,
+        gated: false,
+        request: Some(PayloadSpec::required("PipelineLogRequest")),
+        response: Some(PayloadSpec::optional("PipelineLog")),
+    },
+    MethodSpec {
+        method: RpcMethod::ReloadConfig,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ReplaceAccountToken,
+        gated: true,
+        request: Some(PayloadSpec::required("AccountTokenReplaceRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ReplaceForgejoToken,
+        gated: true,
+        request: Some(PayloadSpec::required("ForgejoTokenReplaceRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ReplaceGiteaToken,
+        gated: true,
+        request: Some(PayloadSpec::required("GiteaTokenReplaceRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ReplaceToken,
+        gated: true,
+        request: Some(PayloadSpec::required("TokenReplaceRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::RequeueQueuedJobs,
+        gated: true,
+        request: Some(PayloadSpec::required("ForgeJobsRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Resume,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::SkipQueuedJobs,
+        gated: true,
+        request: Some(PayloadSpec::required("ForgeJobsRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Start,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Status,
+        gated: false,
+        request: Some(PayloadSpec::optional("StatusRequest")),
+        response: Some(PayloadSpec::required("FleetStatus")),
+    },
+    MethodSpec {
+        method: RpcMethod::Stop,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::TelemetryStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("TelemetryStatus")),
+    },
+    MethodSpec {
+        method: RpcMethod::Undrain,
+        gated: true,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::UnpinQueuedJob,
+        gated: true,
+        request: Some(PayloadSpec::required("QueuedJobRequest")),
+        response: None,
+    },
+];
