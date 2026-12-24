@@ -29,7 +29,9 @@ final class NativeTray implements Tray {
 
   @override
   void show(TrayMenu menu) {
-    if (_shown case final shown? when menu.hasShapeOf(shown)) {
+    // On Linux the library does not tell the panel that a row changed: the panel would show the old words, and a click
+    // would do what the new ones say.
+    if (_shown case final shown? when !Platform.isLinux && menu.hasShapeOf(shown)) {
       _change(menu);
       return;
     }

@@ -141,7 +141,9 @@ done, as in the Swift app. Elsewhere Ctrl+, opens the settings. Not tried on a M
 **Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
 controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is outside the coverage gate, like `native_window.dart`.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
-(2026-12-24, with a test panel), not yet on macOS and Windows. While the menu is open it can change what its rows say, but not which rows there are: a menu with other rows waits until it closes.
+(2026-12-24, with a test panel), not yet on macOS and Windows. While the menu is open it can
+change what its rows say on macOS and Windows, but not which rows there are: a menu with other rows waits until it closes. On Linux every change waits, because nativeapi does not tell the
+panel of a changed row.
 The status lines are those of `FleetStatusFormatter.summary` in the Swift app; `ui/tray/tray_text.dart` has them.
 
 **Notifications.** `state/fleet_alerts.dart` finds what is new in each answer of the fleet, `ui/system/alerts_host.dart` finds the words and where a click goes, and
