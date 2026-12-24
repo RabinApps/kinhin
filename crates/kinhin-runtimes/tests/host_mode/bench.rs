@@ -154,7 +154,9 @@ pub fn runner(number: usize, run: &[&str]) -> HostRunner {
         config: Some(file("config.yaml", "log: {}\n")),
         token: Some(file(".kinhin-token", "TOKEN")),
         register: Some(arguments(&["register"])),
+        refusal: None,
         run: arguments(run),
+        removal: None,
     }
 }
 

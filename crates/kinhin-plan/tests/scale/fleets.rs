@@ -206,12 +206,12 @@ pub fn input() -> impl Strategy<Value = Input> {
         warm(),
         containers(),
         option::of(borrow()),
-        outside(),
+        (outside(), btree_set((name(&ACCOUNTS), runtime()), 0..2)),
     );
     (records(), queue, limits(), members, runtime()).prop_map(|(records, queue, limits, members, default_runtime)| {
         let (demand, includes_running, attached, failed_accounts, queue_dates, per_account, image_demand, pins) = queue;
         let (bounds, runtimes, runtime_caps, held_runtimes, shapes) = limits;
-        let (runners_per_vm, single_runner, min_idle, warm, containers, borrow, outside) = members;
+        let (runners_per_vm, single_runner, min_idle, warm, containers, borrow, (outside, refused)) = members;
         Input {
             now: at(60.0),
             records,
@@ -239,6 +239,7 @@ pub fn input() -> impl Strategy<Value = Input> {
             containers,
             borrow,
             outside,
+            refused,
         }
     })
 }

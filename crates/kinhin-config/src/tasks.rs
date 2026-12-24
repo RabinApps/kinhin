@@ -8,9 +8,10 @@ use crate::alerts::keychain_name;
 use crate::cron::CronExpression;
 use crate::error::{ConfigError, Result};
 use crate::facts::Facts;
+use crate::read_rules::ReadRules;
 use crate::text::{is_tame, is_word, trim_spaces};
 use crate::value::{Choice, choose_listed};
-use crate::{read_rules, task_hosts, written};
+use crate::{task_hosts, written};
 
 choice! {
     /// How far a run is kept from this host.
@@ -137,6 +138,9 @@ pub struct TaskSecret {
 }
 
 impl Task {
+    /// `timeout` without one, in seconds.
+    pub(crate) const USUAL_TIMEOUT: i64 = 3600;
+
     /// Whether it runs on the host in a sandbox.
     #[must_use]
     pub const fn is_sandboxed(&self) -> bool {
@@ -164,7 +168,7 @@ pub(crate) fn read(written: &[written::Task], facts: &Facts) -> Result<Vec<Task>
     entries.collect()
 }
 
-fn read_one(written: &written::Task, key: &str, facts: &Facts) -> Result<Task> {
+pub(crate) fn read_one(written: &written::Task, key: &str, facts: &Facts) -> Result<Task> {
     let name = name(written.name.as_deref().unwrap_or_default(), key)?;
     let run = written.run.as_deref().map(str::trim).unwrap_or_default();
     if run.is_empty() {
@@ -215,7 +219,7 @@ fn read_one(written: &written::Task, key: &str, facts: &Facts) -> Result<Task> {
         image: image.map(str::to_owned),
         isolation,
         profile,
-        timeout: timeout.unwrap_or(3600),
+        timeout: timeout.unwrap_or(Task::USUAL_TIMEOUT),
         retries,
         concurrency: concurrency.unwrap_or(TaskConcurrency::Forbid),
         missed: missed.unwrap_or(MissedRuns::Skip),
@@ -355,7 +359,13 @@ fn read_path(raw: &str, key: &str, facts: &Facts) -> Result<String> {
     if !expanded.starts_with('/') || has_dots || path.contains(['*', '?', '[', ']']) {
         invalid!("{key} has '{raw}': use an absolute path or ~/…, without '..' or wildcards");
     }
-    if let Some(reason) = read_rules::refusal(&expanded, facts) {
+    let rules = ReadRules {
+        os: facts.host.os,
+        home: facts.home,
+        support_directory: facts.support_directory,
+        probe: facts.probe,
+    };
+    if let Some(reason) = rules.refusal(&expanded) {
         invalid!("{key} has '{raw}': {reason}");
     }
     Ok(path.to_owned())

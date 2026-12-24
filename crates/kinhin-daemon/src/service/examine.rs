@@ -12,8 +12,9 @@ use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
 
+use super::isolation::{self, used_docker};
 use super::{Fleet, Service};
-use crate::doctor::{ConfigFound, Exam, FORGES, TokenFindings, TokenState, probed, report};
+use crate::doctor::{ConfigFound, Exam, FORGES, IsolationFindings, TokenFindings, TokenState, probed, report};
 use crate::workshop::Gap;
 use crate::{Answer, Refusal, SetupError, Workshop};
 
@@ -22,6 +23,7 @@ struct OnDisk {
     host: HostResources,
     config: ConfigFound,
     tokens: TokenFindings,
+    isolation: Option<isolation::OnDisk>,
 }
 
 impl Service {
@@ -105,10 +107,21 @@ impl Workshop {
     /// Looks at everything. `gap` is why there is no fleet.
     async fn look_around(&self, gap: Option<Gap>, check_tokens: bool) -> Result<DoctorReply, JoinError> {
         let workshop = self.clone();
-        let OnDisk { host, config, tokens } = spawn_blocking(move || workshop.examine()).await?;
-        let used = config.config().and_then(|config| config.docker.as_ref());
-        let docker = used.filter(|docker| docker.enabled);
-        let docker = self.outside.examine_docker(docker).await;
+        let found = spawn_blocking(move || workshop.examine()).await?;
+        let OnDisk {
+            host,
+            config,
+            tokens,
+            isolation,
+        } = found;
+        let docker = self
+            .outside
+            .examine_docker(config.config().and_then(used_docker).as_ref())
+            .await;
+        let isolation = match config.config().zip(isolation) {
+            Some((config, found)) => self.examine_isolation(config, found, &docker).await,
+            None => IsolationFindings::default(),
+        };
         let token_checks = match config.config() {
             Some(config) if check_tokens => Some(self.ask_forges(config, &host).await?),
             Some(_) | None => None,
@@ -124,6 +137,7 @@ impl Workshop {
             config,
             no_fleet,
             docker,
+            isolation,
             tokens,
             token_checks,
         }))
@@ -136,14 +150,17 @@ impl Workshop {
             Err(SetupError::NoConfig(_)) => ConfigFound::Missing,
             Err(error) => ConfigFound::Invalid(self.without_secrets(&error.to_string(), None)),
         };
+        let host = self.outside.resources();
+        let ours = config.config();
         OnDisk {
-            host: self.outside.resources(),
+            isolation: ours.map(|config| self.isolation_on_disk(config, &host)),
+            host,
             tokens: self.examine_tokens(config.config()),
             config,
         }
     }
 
-    fn examine_tokens(&self, config: Option<&Config>) -> TokenFindings {
+    pub(super) fn examine_tokens(&self, config: Option<&Config>) -> TokenFindings {
         let state = |account: &credentials::Account| self.token_state(account);
         let of_forge = |forge, name: &AccountName| state(&credentials::Account::forge(forge, name));
         let accounts = config.into_iter().flat_map(|config| &config.accounts);

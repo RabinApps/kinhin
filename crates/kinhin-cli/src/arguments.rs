@@ -1,6 +1,9 @@
 //! The command line. `CommandCatalog` for the commands that are ported.
 
+mod auth;
 mod image;
+mod sandbox;
+mod task;
 
 use std::ffi::OsString;
 
@@ -9,7 +12,10 @@ use clap::{Args, Parser, Subcommand};
 
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
+pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
 pub(crate) use image::{ImageCommand, Prepare};
+pub(crate) use sandbox::SandboxCommand;
+pub(crate) use task::{SecretsCommand, TaskCommand};
 
 /// Run and control kinhin's fleet of CI runners.
 ///
@@ -98,6 +104,16 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: Option<TelemetryCommand>,
     },
+    /// Store, check and remove the tokens and accounts of the forges
+    ///
+    /// `kinhin auth` alone is `kinhin auth set`.
+    #[command(args_conflicts_with_subcommands = true)]
+    Auth {
+        #[command(flatten)]
+        set: SetToken,
+        #[command(subcommand)]
+        command: Option<AuthCommand>,
+    },
     /// Create the config file
     #[command(args_conflicts_with_subcommands = true)]
     Config {
@@ -122,6 +138,16 @@ pub(crate) enum Command {
     Image {
         #[command(subcommand)]
         command: ImageCommand,
+    },
+    /// Look at the sandbox that keeps tasks from this machine
+    Sandbox {
+        #[command(subcommand)]
+        command: SandboxCommand,
+    },
+    /// Store and check the secrets of `tasks:`
+    Task {
+        #[command(subcommand)]
+        command: TaskCommand,
     },
     /// Install what is missing
     Setup {
@@ -243,8 +269,9 @@ pub(crate) enum SetupCommand {
 pub(crate) enum RepairTarget {
     /// Install the runner agent for host runs
     ///
-    /// Host runs are unisolated, on this machine. The agent is Gitea's runner, which also serves Forgejo. It comes from
-    /// gitea.com and has to have the SHA-256 that its release publishes. One that is installed already is kept.
+    /// Host runs are unisolated: a job runs on this machine as your user and can read its files. On Linux and Windows
+    /// it can also read kinhin's tokens. Each forge in the config has an agent of its own, which comes from the maker of
+    /// that forge and has to have the SHA-256 that its release publishes. One that is installed already is kept.
     HostAgent,
 }
 
@@ -302,13 +329,16 @@ impl Command {
                     .json
             }
             Self::Image { command } => command.is_json(),
+            Self::Sandbox { command } => command.is_json(),
+            Self::Auth { command, .. } => command.as_ref().is_some_and(AuthCommand::is_json),
             Self::Daemon { .. }
             | Self::Start
             | Self::Logs { .. }
             | Self::Alerts { .. }
             | Self::Config { .. }
             | Self::Reset { .. }
-            | Self::Setup { .. } => false,
+            | Self::Setup { .. }
+            | Self::Task { .. } => false,
         }
     }
 }

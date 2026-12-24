@@ -13,7 +13,7 @@ use tokio::time::Instant;
 
 use self::claim::{Claim, claim};
 use self::decide::{Decision, Finding, Listing, decide, needs_listing};
-use self::sort::{Listed, sort, unclaimed};
+use self::sort::{Listed, sort};
 use crate::fleet::{Fleet, Forges};
 use crate::lifecycle::Entry;
 use crate::lock::lock;
@@ -34,7 +34,8 @@ impl Fleet {
                 }
             }
         }
-        let sorted = sort(self.store.all(), &listed, &self.parts.naming, self.now.get());
+        let new = |id: &InstanceId, runtime| self.unclaimed(id, runtime);
+        let sorted = sort(self.store.all(), &listed, &self.parts.naming, new);
         for note in &sorted.notes {
             self.warn("engine", note);
         }
@@ -47,8 +48,17 @@ impl Fleet {
 
     /// Holds an instance on `runtime` that has no record until the forges say whether it runs a job.
     pub(crate) fn hold_unclaimed(&self, id: InstanceId, runtime: RuntimeId) {
-        self.store.upsert(unclaimed(&id, runtime, self.now.get()));
+        self.store.upsert(self.unclaimed(&id, runtime));
         lock(&self.held).insert(id, Instant::now());
+    }
+
+    /// A record for an instance that has lost its own: which account it is for, and how it was built, is not known.
+    fn unclaimed(&self, id: &InstanceId, runtime: RuntimeId) -> VmRecord {
+        let mut record = VmRecord::new(id.as_str(), VmPhase::Registering, self.now.get());
+        record.set_runtime_id(Some(runtime));
+        let mode = self.parts.settings.lost_mode(runtime);
+        record.isolation = mode.map(|mode| mode.as_str().to_owned());
+        record
     }
 
     /// Looks at every held instance again. The pass does it before the plan, which counts them.
@@ -63,6 +73,7 @@ impl Fleet {
             .filter_map(|(id, since)| self.store.get(id.as_str()).map(|record| (id, since, record)))
             .collect();
         let listings = self.listings(records.iter().map(|(.., record)| record), &forges).await;
+        let refusals = self.refusals();
         for (id, since, record) in records {
             let decision = match &record.platform {
                 Some(account) => decide(&Finding {
@@ -70,6 +81,7 @@ impl Fleet {
                     account,
                     names: self.runner_names(&record),
                     settings: &self.parts.settings,
+                    refusals: &refusals,
                     timings: &self.parts.timings,
                     forge: forges.get(account),
                     listing: listings.get(account),

@@ -37,7 +37,7 @@ use tokio::task::{JoinError, spawn_blocking};
 
 use crate::Programs;
 
-pub(crate) use config_file::labels;
+pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
 pub use images::Images;
 pub use machine::ThisMachine;
@@ -178,6 +178,9 @@ pub trait Outside: Send + Sync {
     /// Looks for the programs that run jobs or install others. It waits for the disk.
     fn programs(&self) -> Programs;
 
+    /// Whether gVisor, the kernel of `docker.runtime_sandbox`, is installed. It waits for the disk.
+    fn has_gvisor(&self) -> bool;
+
     /// Whether all of `agents`, which run jobs on the machine itself, are installed, or why nobody can tell.
     async fn has_host_agents(&self, agents: &[HostAgent]) -> Result<bool, String>;
 
@@ -298,7 +301,7 @@ impl Workshop {
         self.with_facts(|facts| outline(&text, facts))
     }
 
-    fn with_facts<T>(&self, check: impl FnOnce(&Facts) -> T) -> T {
+    pub(crate) fn with_facts<T>(&self, check: impl FnOnce(&Facts) -> T) -> T {
         check(&Facts {
             host: host::facts(),
             naming: &self.naming,

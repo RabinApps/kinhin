@@ -51,7 +51,7 @@ Only a real GitHub can show: whether it offers a job again whose message was ack
 What the Rust engine does not do yet for GitLab, Buildkite, Azure DevOps and Bitbucket. It refuses such a config and names the setting.
 
 - Bitbucket under `isolation: strict`: its runner has to run outside the container, which is `kinhin-outside`.
-- Runners on the machine itself, which Gitea, Forgejo and GitHub have ([how](05-runtimes-images.md#host-mode-in-rust)). GitLab's comes next. `gitlab-runner run-single` takes its token from `CI_SERVER_TOKEN` and its server from `CI_SERVER_URL`, so nothing is registered. Its programs for every system and a `release.sha256` are at `gitlab-runner-downloads.s3.amazonaws.com/v<version>/`. What is missing is the step after the job: the process that looks after the runner has to delete it on the server (`DELETE /api/v4/runners` with the token in the body, as the script for containers does), or the fleet takes an instance that did its job for a lost one.
+- Buildkite, Azure DevOps and Bitbucket runners on the machine itself. The others have them ([how](05-runtimes-images.md#host-mode-in-rust)). GitLab's (`gitlab-runner run-single`) takes its token from `CI_SERVER_TOKEN`, so nothing is registered. The process that looks after it removes the runner on the server after the job (`DELETE /api/v4/runners`). The runner hands its environment on to the job, so a job can read the token until then. That is why a strict GitLab account is refused on the host; Swift lets it through.
 - Images. `kinhin-bootstrap` has the scripts that install both agents in a Linux image, and nothing runs them yet ([05](05-runtimes-images.md)). Until then `docker.image` has to be one that Swift baked.
 
 Where Rust differs from Swift:

@@ -70,7 +70,7 @@ impl GiteaForge {
             one_job: OneJobSupport::default(),
             is_forgejo_as_gitea: AtomicBool::new(false),
         };
-        shared.read_release().await;
+        shared.ask_one_job().await;
         let forge = Self {
             settings,
             shared: Arc::new(shared),
@@ -132,9 +132,16 @@ impl GiteaForge {
 }
 
 impl Shared {
-    async fn read_release(&self) {
+    /// Reads the release. One that cannot be read leaves nothing known.
+    async fn ask_one_job(&self) {
+        let supported = self.read_release().await;
+        self.one_job.record(supported, self.client.services().clock.elapsed());
+    }
+
+    /// Whether the server holds a runner to one job; `None` when its release cannot be read.
+    async fn read_release(&self) -> Option<bool> {
         let server = self.client.credentials().server;
-        let supported = match self.client.server_version().await {
+        match self.client.server_version().await {
             Ok(version) => {
                 let is_mistaken = server == GiteaServer::Gitea && is_forgejo(&version);
                 self.is_forgejo_as_gitea.store(is_mistaken, Ordering::Relaxed);
@@ -144,8 +151,7 @@ impl Shared {
                 self.client.note(&format!("could not read the server version: {error}"));
                 None
             }
-        };
-        self.one_job.record(supported, self.client.services().clock.elapsed());
+        }
     }
 
     /// The runner list; `None` when the server has none.
@@ -212,6 +218,10 @@ impl Forge for GiteaForge {
         true
     }
 
+    async fn read_one_job_support(&self) {
+        self.shared.ask_one_job().await;
+    }
+
     fn mark_runners_not_limited_to_one_job(&self) {
         let now = self.client().services().clock.elapsed();
         self.shared.one_job.record(Some(false), now);
@@ -276,7 +286,9 @@ impl Forge for GiteaForge {
     async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
         let client = self.client();
         if self.shared.one_job.needs_recheck(client.services().clock.elapsed()) {
-            self.shared.read_release().await;
+            let supported = self.shared.read_release().await;
+            let now = client.services().clock.elapsed();
+            self.shared.one_job.recheck(supported, now);
         }
         // Servers without a queue fail here, each in its own way. An empty queue may also be one that was not filled in.
         let queue = client.queued_jobs(&self.demand_labels()).await;

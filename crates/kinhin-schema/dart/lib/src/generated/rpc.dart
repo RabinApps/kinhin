@@ -10,6 +10,7 @@ const int protocol = 1;
 
 /// Every method, by name.
 const List<MethodSpec> methods = [
+  MethodSpec(RpcMethod.allowOwnUserSandbox, gated: true, request: PayloadSpec('AllowOwnUserSandboxRequest', optional: false)),
   MethodSpec(RpcMethod.benchCancel, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true)),
   MethodSpec(RpcMethod.benchStart, gated: true, request: PayloadSpec('BenchmarkOptions', optional: false), response: PayloadSpec('BenchStartReply', optional: false)),
   MethodSpec(RpcMethod.benchStatus, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true), response: PayloadSpec('BenchmarkRunStatus', optional: false)),
@@ -31,6 +32,7 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.healingDismiss, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
   MethodSpec(RpcMethod.healingStatus, gated: false, response: PayloadSpec('HealingSnapshot', optional: false)),
   MethodSpec(RpcMethod.hostInfo, gated: false, response: PayloadSpec('HostInfoReply', optional: false)),
+  MethodSpec(RpcMethod.isolationStatus, gated: false, response: PayloadSpec('IsolationStatusReply', optional: false)),
   MethodSpec(RpcMethod.logs, gated: false, response: PayloadSpec('LogEntries', optional: false)),
   MethodSpec(RpcMethod.pause, gated: true),
   MethodSpec(RpcMethod.pinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
@@ -54,7 +56,9 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.taskDetail, gated: false, request: PayloadSpec('TaskNameRequest', optional: false), response: PayloadSpec('TaskDetailReply', optional: false)),
   MethodSpec(RpcMethod.taskList, gated: false, response: PayloadSpec('TaskListReply', optional: false)),
   MethodSpec(RpcMethod.taskLog, gated: false, request: PayloadSpec('TaskRunIDRequest', optional: false), response: PayloadSpec('TaskLogReply', optional: false)),
+  MethodSpec(RpcMethod.taskPreview, gated: false, request: PayloadSpec('TaskPreviewRequest', optional: false), response: PayloadSpec('TaskPreviewReply', optional: false)),
   MethodSpec(RpcMethod.taskRun, gated: false, request: PayloadSpec('TaskNameRequest', optional: false)),
+  MethodSpec(RpcMethod.taskSave, gated: true, request: PayloadSpec('TaskSaveRequest', optional: false)),
   MethodSpec(RpcMethod.taskSetEnabled, gated: true, request: PayloadSpec('TaskEnabledRequest', optional: false)),
   MethodSpec(RpcMethod.telemetryStatus, gated: false, response: PayloadSpec('TelemetryStatus', optional: false)),
   MethodSpec(RpcMethod.undrain, gated: true),
@@ -89,6 +93,31 @@ final class AccountTokenReplaceRequest {
   Map<String, Object?> toJson() => {
     'account': account,
     'token': token,
+  };
+}
+
+/// `AllowOwnUserSandboxRequest`.
+final class AllowOwnUserSandboxRequest {
+  /// Creates the value from its fields.
+  const AllowOwnUserSandboxRequest({
+    required this.allowed,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory AllowOwnUserSandboxRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return AllowOwnUserSandboxRequest(
+      allowed: readField(object, 'allowed', readBool),
+    );
+  }
+
+  /// `allowed`.
+  final bool allowed;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allowed': allowed,
   };
 }
 
@@ -1588,14 +1617,18 @@ final class DoctorReply {
   const DoctorReply({
     this.alerts,
     required this.auth,
+    required this.blockedTasks,
     this.capacity,
     required this.checks,
     this.diskPressure,
     this.docker,
     required this.dockerAvailability,
     required this.host,
+    this.hostRuntime,
     required this.notChecked,
     required this.ready,
+    this.sandbox,
+    this.security,
     this.setupProblem,
     this.tokenChecks,
   });
@@ -1607,14 +1640,18 @@ final class DoctorReply {
     return DoctorReply(
       alerts: readOptional(object, 'alerts', DoctorReplyAlerts.fromJson),
       auth: readField(object, 'auth', DoctorReplyAuth.fromJson),
+      blockedTasks: readField(object, 'blockedTasks', listOf(DoctorReplyBlockedTask.fromJson)),
       capacity: readOptional(object, 'capacity', DoctorReplyCapacity.fromJson),
       checks: readField(object, 'checks', listOf(DoctorReplyCheck.fromJson)),
       diskPressure: readOptional(object, 'diskPressure', DoctorReplyDiskPressure.fromJson),
       docker: readOptional(object, 'docker', DoctorReplyDocker.fromJson),
       dockerAvailability: readField(object, 'dockerAvailability', DoctorReplyDockerAvailability.fromJson),
       host: readField(object, 'host', DoctorReplyHost.fromJson),
+      hostRuntime: readOptional(object, 'hostRuntime', DoctorReplyHostRuntime.fromJson),
       notChecked: readField(object, 'notChecked', listOf(readString)),
       ready: readField(object, 'ready', readBool),
+      sandbox: readOptional(object, 'sandbox', DoctorReplySandbox.fromJson),
+      security: readOptional(object, 'security', DoctorReplySecurity.fromJson),
       setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
       tokenChecks: readOptional(object, 'tokenChecks', listOf(DoctorReplyTokenCheck.fromJson)),
     );
@@ -1625,6 +1662,9 @@ final class DoctorReply {
 
   /// `auth`.
   final DoctorReplyAuth auth;
+
+  /// `blockedTasks`.
+  final List<DoctorReplyBlockedTask> blockedTasks;
 
   /// `capacity`.
   final DoctorReplyCapacity? capacity;
@@ -1644,11 +1684,20 @@ final class DoctorReply {
   /// `host`.
   final DoctorReplyHost host;
 
+  /// `hostRuntime`.
+  final DoctorReplyHostRuntime? hostRuntime;
+
   /// `notChecked`.
   final List<String> notChecked;
 
   /// `ready`.
   final bool ready;
+
+  /// `sandbox`.
+  final DoctorReplySandbox? sandbox;
+
+  /// `security`.
+  final DoctorReplySecurity? security;
 
   /// `setupProblem`.
   final SetupProblem? setupProblem;
@@ -1660,14 +1709,18 @@ final class DoctorReply {
   Map<String, Object?> toJson() => {
     'alerts': ?alerts,
     'auth': auth,
+    'blockedTasks': blockedTasks,
     'capacity': ?capacity,
     'checks': checks,
     'diskPressure': ?diskPressure,
     'docker': ?docker,
     'dockerAvailability': dockerAvailability,
     'host': host,
+    'hostRuntime': ?hostRuntime,
     'notChecked': notChecked,
     'ready': ready,
+    'sandbox': ?sandbox,
+    'security': ?security,
     'setupProblem': ?setupProblem,
     'tokenChecks': ?tokenChecks,
   };
@@ -1921,6 +1974,37 @@ final class DoctorReplyAuthForge {
     'instance': ?instance,
     'scope': ?scope,
     'stored': stored,
+  };
+}
+
+/// `DoctorReplyBlockedTask`.
+final class DoctorReplyBlockedTask {
+  /// Creates the value from its fields.
+  const DoctorReplyBlockedTask({
+    required this.name,
+    required this.problem,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyBlockedTask.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyBlockedTask(
+      name: readField(object, 'name', readString),
+      problem: readField(object, 'problem', readString),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `problem`.
+  final String problem;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'problem': problem,
   };
 }
 
@@ -2258,6 +2342,202 @@ final class DoctorReplyHost {
     'freeDiskGB': freeDiskGb,
     'logicalCores': logicalCores,
     'memoryGB': memoryGb,
+  };
+}
+
+/// `DoctorReplyHostRuntime`.
+final class DoctorReplyHostRuntime {
+  /// Creates the value from its fields.
+  const DoctorReplyHostRuntime({
+    this.fix,
+    required this.ok,
+    required this.routes,
+    required this.state,
+    required this.warning,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyHostRuntime.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyHostRuntime(
+      fix: readOptional(object, 'fix', readString),
+      ok: readField(object, 'ok', readBool),
+      routes: readField(object, 'routes', listOf(readString)),
+      state: readField(object, 'state', readString),
+      warning: readField(object, 'warning', readString),
+    );
+  }
+
+  /// `fix`.
+  final String? fix;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `routes`.
+  final List<String> routes;
+
+  /// `state`.
+  final String state;
+
+  /// `warning`.
+  final String warning;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fix': ?fix,
+    'ok': ok,
+    'routes': routes,
+    'state': state,
+    'warning': warning,
+  };
+}
+
+/// `DoctorReplySandbox`.
+final class DoctorReplySandbox {
+  /// Creates the value from its fields.
+  const DoctorReplySandbox({
+    required this.checks,
+    this.fix,
+    required this.hostWouldBlock,
+    required this.ok,
+    required this.required,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplySandbox.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplySandbox(
+      checks: readField(object, 'checks', listOf(IsolationEngineCheck.fromJson)),
+      fix: readOptional(object, 'fix', readString),
+      hostWouldBlock: readField(object, 'hostWouldBlock', listOf(readString)),
+      ok: readField(object, 'ok', readBool),
+      required: readField(object, 'required', readBool),
+    );
+  }
+
+  /// `checks`.
+  final List<IsolationEngineCheck> checks;
+
+  /// `fix`.
+  final String? fix;
+
+  /// `hostWouldBlock`.
+  final List<String> hostWouldBlock;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `required`.
+  final bool required;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'checks': checks,
+    'fix': ?fix,
+    'hostWouldBlock': hostWouldBlock,
+    'ok': ok,
+    'required': required,
+  };
+}
+
+/// `DoctorReplySecurity`.
+final class DoctorReplySecurity {
+  /// Creates the value from its fields.
+  const DoctorReplySecurity({
+    required this.insecureHttpAccounts,
+    required this.isolation,
+    required this.ok,
+    required this.refusedAccounts,
+    required this.warnings,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplySecurity.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplySecurity(
+      insecureHttpAccounts: readField(object, 'insecureHTTPAccounts', listOf(readString)),
+      isolation: readField(object, 'isolation', DoctorReplySecurityIsolation.fromJson),
+      ok: readField(object, 'ok', readBool),
+      refusedAccounts: readField(object, 'refusedAccounts', listOf(readString)),
+      warnings: readField(object, 'warnings', listOf(readString)),
+    );
+  }
+
+  /// `insecureHTTPAccounts`.
+  final List<String> insecureHttpAccounts;
+
+  /// `isolation`.
+  final DoctorReplySecurityIsolation isolation;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `refusedAccounts`.
+  final List<String> refusedAccounts;
+
+  /// `warnings`.
+  final List<String> warnings;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'insecureHTTPAccounts': insecureHttpAccounts,
+    'isolation': isolation,
+    'ok': ok,
+    'refusedAccounts': refusedAccounts,
+    'warnings': warnings,
+  };
+}
+
+/// `DoctorReplySecurityIsolation`.
+final class DoctorReplySecurityIsolation {
+  /// Creates the value from its fields.
+  const DoctorReplySecurityIsolation({
+    this.fleetMode,
+    required this.overrides,
+    required this.runnerSandbox,
+    required this.unisolated,
+    required this.untrustedDefault,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplySecurityIsolation.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplySecurityIsolation(
+      fleetMode: readOptional(object, 'fleetMode', readString),
+      overrides: readField(object, 'overrides', mapOf(readString)),
+      runnerSandbox: readField(object, 'runnerSandbox', readBool),
+      unisolated: readField(object, 'unisolated', listOf(readString)),
+      untrustedDefault: readField(object, 'untrustedDefault', readString),
+    );
+  }
+
+  /// `fleetMode`.
+  final String? fleetMode;
+
+  /// `overrides`.
+  final Map<String, String> overrides;
+
+  /// `runnerSandbox`.
+  final bool runnerSandbox;
+
+  /// `unisolated`.
+  final List<String> unisolated;
+
+  /// `untrustedDefault`.
+  final String untrustedDefault;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fleetMode': ?fleetMode,
+    'overrides': overrides,
+    'runnerSandbox': runnerSandbox,
+    'unisolated': unisolated,
+    'untrustedDefault': untrustedDefault,
   };
 }
 
@@ -2876,6 +3156,7 @@ final class ForgeProbeReply {
     this.check,
     this.problem,
     this.repositories,
+    this.strictRefusal,
     this.visible,
   });
 
@@ -2887,6 +3168,7 @@ final class ForgeProbeReply {
       check: readOptional(object, 'check', ForgeProbeCheck.fromJson),
       problem: readOptional(object, 'problem', readString),
       repositories: readOptional(object, 'repositories', listOf(readString)),
+      strictRefusal: readOptional(object, 'strictRefusal', readString),
       visible: readOptional(object, 'visible', readInt),
     );
   }
@@ -2900,6 +3182,9 @@ final class ForgeProbeReply {
   /// `repositories`.
   final List<String>? repositories;
 
+  /// `strictRefusal`.
+  final String? strictRefusal;
+
   /// `visible`.
   final int? visible;
 
@@ -2908,6 +3193,7 @@ final class ForgeProbeReply {
     'check': ?check,
     'problem': ?problem,
     'repositories': ?repositories,
+    'strictRefusal': ?strictRefusal,
     'visible': ?visible,
   };
 }
@@ -3520,6 +3806,257 @@ final class InstallChoice {
     'needsHomebrew': needsHomebrew,
     'needsTerminal': needsTerminal,
     'title': title,
+  };
+}
+
+/// `IsolationEngineCheck`.
+final class IsolationEngineCheck {
+  /// Creates the value from its fields.
+  const IsolationEngineCheck({
+    required this.detail,
+    this.minimum,
+    required this.name,
+    required this.ok,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationEngineCheck.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationEngineCheck(
+      detail: readField(object, 'detail', readString),
+      minimum: readOptional(object, 'minimum', readString),
+      name: readField(object, 'name', readString),
+      ok: readField(object, 'ok', readBool),
+    );
+  }
+
+  /// `detail`.
+  final String detail;
+
+  /// `minimum`.
+  final String? minimum;
+
+  /// `name`.
+  final String name;
+
+  /// `ok`.
+  final bool ok;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'detail': detail,
+    'minimum': ?minimum,
+    'name': name,
+    'ok': ok,
+  };
+}
+
+/// `IsolationProfile`.
+final class IsolationProfile {
+  /// Creates the value from its fields.
+  const IsolationProfile({
+    required this.hosts,
+    required this.name,
+    required this.opensSharedTemp,
+    required this.unreadable,
+    required this.writable,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationProfile.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationProfile(
+      hosts: readField(object, 'hosts', listOf(readString)),
+      name: readField(object, 'name', readString),
+      opensSharedTemp: readField(object, 'opensSharedTemp', readBool),
+      unreadable: readField(object, 'unreadable', listOf(readString)),
+      writable: readField(object, 'writable', listOf(readString)),
+    );
+  }
+
+  /// `hosts`.
+  final List<String> hosts;
+
+  /// `name`.
+  final String name;
+
+  /// `opensSharedTemp`.
+  final bool opensSharedTemp;
+
+  /// `unreadable`.
+  final List<String> unreadable;
+
+  /// `writable`.
+  final List<String> writable;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'hosts': hosts,
+    'name': name,
+    'opensSharedTemp': opensSharedTemp,
+    'unreadable': unreadable,
+    'writable': writable,
+  };
+}
+
+/// `IsolationStatusReply`.
+final class IsolationStatusReply {
+  /// Creates the value from its fields.
+  const IsolationStatusReply({
+    required this.engine,
+    this.engineInstallCommand,
+    this.gvisorInstalled,
+    required this.ownUserAllowed,
+    required this.profiles,
+    required this.refusedAccounts,
+    this.users,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationStatusReply(
+      engine: readField(object, 'engine', listOf(IsolationEngineCheck.fromJson)),
+      engineInstallCommand: readOptional(object, 'engineInstallCommand', readString),
+      gvisorInstalled: readOptional(object, 'gvisorInstalled', readBool),
+      ownUserAllowed: readField(object, 'ownUserAllowed', readBool),
+      profiles: readField(object, 'profiles', listOf(IsolationProfile.fromJson)),
+      refusedAccounts: readField(object, 'refusedAccounts', listOf(readString)),
+      users: readOptional(object, 'users', IsolationUsers.fromJson),
+    );
+  }
+
+  /// `engine`.
+  final List<IsolationEngineCheck> engine;
+
+  /// `engineInstallCommand`.
+  final String? engineInstallCommand;
+
+  /// `gvisorInstalled`.
+  final bool? gvisorInstalled;
+
+  /// `ownUserAllowed`.
+  final bool ownUserAllowed;
+
+  /// `profiles`.
+  final List<IsolationProfile> profiles;
+
+  /// `refusedAccounts`.
+  final List<String> refusedAccounts;
+
+  /// `users`.
+  final IsolationUsers? users;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'engine': engine,
+    'engineInstallCommand': ?engineInstallCommand,
+    'gvisorInstalled': ?gvisorInstalled,
+    'ownUserAllowed': ownUserAllowed,
+    'profiles': profiles,
+    'refusedAccounts': refusedAccounts,
+    'users': ?users,
+  };
+}
+
+/// `IsolationUser`.
+final class IsolationUser {
+  /// Creates the value from its fields.
+  const IsolationUser({
+    required this.busy,
+    required this.name,
+    required this.uid,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationUser.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationUser(
+      busy: readField(object, 'busy', readBool),
+      name: readField(object, 'name', readString),
+      uid: readField(object, 'uid', readInt),
+    );
+  }
+
+  /// `busy`.
+  final bool busy;
+
+  /// `name`.
+  final String name;
+
+  /// `uid`.
+  final int uid;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'busy': busy,
+    'name': name,
+    'uid': uid,
+  };
+}
+
+/// `IsolationUsers`.
+final class IsolationUsers {
+  /// Creates the value from its fields.
+  const IsolationUsers({
+    this.fix,
+    required this.installed,
+    required this.ok,
+    this.perTaskUsers,
+    required this.problems,
+    required this.toolProblems,
+    required this.users,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationUsers.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationUsers(
+      fix: readOptional(object, 'fix', readString),
+      installed: readField(object, 'installed', readBool),
+      ok: readField(object, 'ok', readBool),
+      perTaskUsers: readOptional(object, 'perTaskUsers', readBool),
+      problems: readField(object, 'problems', listOf(readString)),
+      toolProblems: readField(object, 'toolProblems', listOf(readString)),
+      users: readField(object, 'users', listOf(IsolationUser.fromJson)),
+    );
+  }
+
+  /// `fix`.
+  final String? fix;
+
+  /// `installed`.
+  final bool installed;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `perTaskUsers`.
+  final bool? perTaskUsers;
+
+  /// `problems`.
+  final List<String> problems;
+
+  /// `toolProblems`.
+  final List<String> toolProblems;
+
+  /// `users`.
+  final List<IsolationUser> users;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fix': ?fix,
+    'installed': installed,
+    'ok': ok,
+    'perTaskUsers': ?perTaskUsers,
+    'problems': problems,
+    'toolProblems': toolProblems,
+    'users': users,
   };
 }
 
@@ -4182,6 +4719,8 @@ extension type const RpcMethod(String raw) {
   static const healingDismiss = RpcMethod('healing_dismiss');
   /// `telemetry_status`.
   static const telemetryStatus = RpcMethod('telemetry_status');
+  /// `allow_own_user_sandbox`.
+  static const allowOwnUserSandbox = RpcMethod('allow_own_user_sandbox');
   /// `config_edit`.
   static const configEdit = RpcMethod('config_edit');
   /// `config_get`.
@@ -4206,6 +4745,8 @@ extension type const RpcMethod(String raw) {
   static const forgeProbe = RpcMethod('forge_probe');
   /// `host_info`.
   static const hostInfo = RpcMethod('host_info');
+  /// `isolation_status`.
+  static const isolationStatus = RpcMethod('isolation_status');
   /// `runtimes_status`.
   static const runtimesStatus = RpcMethod('runtimes_status');
   /// `setup_status`.
@@ -4218,13 +4759,17 @@ extension type const RpcMethod(String raw) {
   static const taskList = RpcMethod('task_list');
   /// `task_log`.
   static const taskLog = RpcMethod('task_log');
+  /// `task_preview`.
+  static const taskPreview = RpcMethod('task_preview');
   /// `task_run`.
   static const taskRun = RpcMethod('task_run');
+  /// `task_save`.
+  static const taskSave = RpcMethod('task_save');
   /// `task_set_enabled`.
   static const taskSetEnabled = RpcMethod('task_set_enabled');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, runtimesStatus, setupStatus, taskCancel, taskDetail, taskList, taskLog, taskRun, taskSetEnabled];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, runtimesStatus, setupStatus, taskCancel, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5214,6 +5759,86 @@ final class TaskNameRequest {
   };
 }
 
+/// `TaskPreviewReply`.
+final class TaskPreviewReply {
+  /// Creates the value from its fields.
+  const TaskPreviewReply({
+    required this.nextRuns,
+    this.placeProblem,
+    this.problem,
+    this.secretsProblem,
+    required this.storedSecrets,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskPreviewReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskPreviewReply(
+      nextRuns: readField(object, 'nextRuns', listOf(Iso8601Date.fromJson)),
+      placeProblem: readOptional(object, 'placeProblem', readString),
+      problem: readOptional(object, 'problem', readString),
+      secretsProblem: readOptional(object, 'secretsProblem', readString),
+      storedSecrets: readField(object, 'storedSecrets', listOf(readString)),
+    );
+  }
+
+  /// `nextRuns`.
+  final List<Iso8601Date> nextRuns;
+
+  /// `placeProblem`.
+  final String? placeProblem;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `secretsProblem`.
+  final String? secretsProblem;
+
+  /// `storedSecrets`.
+  final List<String> storedSecrets;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'nextRuns': nextRuns,
+    'placeProblem': ?placeProblem,
+    'problem': ?problem,
+    'secretsProblem': ?secretsProblem,
+    'storedSecrets': storedSecrets,
+  };
+}
+
+/// `TaskPreviewRequest`.
+final class TaskPreviewRequest {
+  /// Creates the value from its fields.
+  const TaskPreviewRequest({
+    this.replaces,
+    required this.task,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskPreviewRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskPreviewRequest(
+      replaces: readOptional(object, 'replaces', readString),
+      task: readField(object, 'task', ConfiguredTask.fromJson),
+    );
+  }
+
+  /// `replaces`.
+  final String? replaces;
+
+  /// `task`.
+  final ConfiguredTask task;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'replaces': ?replaces,
+    'task': task,
+  };
+}
+
 /// `TaskRunIDRequest`.
 final class TaskRunIdRequest {
   /// Creates the value from its fields.
@@ -5485,6 +6110,74 @@ extension type const TaskRunRecordTrigger(String raw) {
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
+}
+
+/// `TaskSaveRequest`.
+final class TaskSaveRequest {
+  /// Creates the value from its fields.
+  const TaskSaveRequest({
+    this.replaces,
+    this.secretValues,
+    required this.task,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskSaveRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskSaveRequest(
+      replaces: readOptional(object, 'replaces', readString),
+      secretValues: readOptional(object, 'secretValues', listOf(TaskSecretValue.fromJson)),
+      task: readField(object, 'task', ConfiguredTask.fromJson),
+    );
+  }
+
+  /// `replaces`.
+  final String? replaces;
+
+  /// `secretValues`.
+  final List<TaskSecretValue>? secretValues;
+
+  /// `task`.
+  final ConfiguredTask task;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'replaces': ?replaces,
+    'secretValues': ?secretValues,
+    'task': task,
+  };
+}
+
+/// `TaskSecretValue`.
+final class TaskSecretValue {
+  /// Creates the value from its fields.
+  const TaskSecretValue({
+    required this.item,
+    required this.secret,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskSecretValue.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskSecretValue(
+      item: readField(object, 'item', readString),
+      secret: readField(object, 'secret', readString),
+    );
+  }
+
+  /// `item`.
+  final String item;
+
+  /// `secret`.
+  final String secret;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'item': item,
+    'secret': secret,
+  };
 }
 
 /// `TelemetryStatus`.

@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "AllowOwnUserSandboxRequest": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowed"
+      ]
+    },
     "ConfigEditReply": {
       "type": "object",
       "properties": {
@@ -327,6 +338,12 @@
         "auth": {
           "$ref": "#/$defs/DoctorReplyAuth"
         },
+        "blockedTasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DoctorReplyBlockedTask"
+          }
+        },
         "capacity": {
           "$ref": "#/$defs/DoctorReplyCapacity"
         },
@@ -348,6 +365,9 @@
         "host": {
           "$ref": "#/$defs/DoctorReplyHost"
         },
+        "hostRuntime": {
+          "$ref": "#/$defs/DoctorReplyHostRuntime"
+        },
         "notChecked": {
           "type": "array",
           "items": {
@@ -356,6 +376,12 @@
         },
         "ready": {
           "type": "boolean"
+        },
+        "sandbox": {
+          "$ref": "#/$defs/DoctorReplySandbox"
+        },
+        "security": {
+          "$ref": "#/$defs/DoctorReplySecurity"
         },
         "setupProblem": {
           "$ref": "#/$defs/SetupProblem"
@@ -369,6 +395,7 @@
       },
       "required": [
         "auth",
+        "blockedTasks",
         "checks",
         "dockerAvailability",
         "host",
@@ -517,6 +544,21 @@
         "detail",
         "id",
         "stored"
+      ]
+    },
+    "DoctorReplyBlockedTask": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "problem"
       ]
     },
     "DoctorReplyCapacity": {
@@ -692,6 +734,135 @@
         "memoryGB"
       ]
     },
+    "DoctorReplyHostRuntime": {
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "routes",
+        "state",
+        "warning"
+      ]
+    },
+    "DoctorReplySandbox": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IsolationEngineCheck"
+          }
+        },
+        "fix": {
+          "type": "string"
+        },
+        "hostWouldBlock": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "checks",
+        "hostWouldBlock",
+        "ok",
+        "required"
+      ]
+    },
+    "DoctorReplySecurity": {
+      "type": "object",
+      "properties": {
+        "insecureHTTPAccounts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isolation": {
+          "$ref": "#/$defs/DoctorReplySecurityIsolation"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "refusedAccounts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "insecureHTTPAccounts",
+        "isolation",
+        "ok",
+        "refusedAccounts",
+        "warnings"
+      ]
+    },
+    "DoctorReplySecurityIsolation": {
+      "type": "object",
+      "properties": {
+        "fleetMode": {
+          "type": "string"
+        },
+        "overrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "runnerSandbox": {
+          "type": "boolean"
+        },
+        "unisolated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "untrustedDefault": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "overrides",
+        "runnerSandbox",
+        "unisolated",
+        "untrustedDefault"
+      ]
+    },
     "DoctorReplyTokenCheck": {
       "type": "object",
       "properties": {
@@ -815,6 +986,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "strictRefusal": {
+          "type": "string"
         },
         "visible": {
           "type": "integer"
@@ -1301,6 +1475,166 @@
         "item"
       ]
     },
+    "IsolationEngineCheck": {
+      "type": "object",
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "minimum": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "detail",
+        "name",
+        "ok"
+      ]
+    },
+    "IsolationProfile": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "opensSharedTemp": {
+          "type": "boolean"
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "writable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "hosts",
+        "name",
+        "opensSharedTemp",
+        "unreadable",
+        "writable"
+      ]
+    },
+    "IsolationStatusReply": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IsolationEngineCheck"
+          }
+        },
+        "engineInstallCommand": {
+          "type": "string"
+        },
+        "gvisorInstalled": {
+          "type": "boolean"
+        },
+        "ownUserAllowed": {
+          "type": "boolean"
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IsolationProfile"
+          }
+        },
+        "refusedAccounts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "users": {
+          "$ref": "#/$defs/IsolationUsers"
+        }
+      },
+      "required": [
+        "engine",
+        "ownUserAllowed",
+        "profiles",
+        "refusedAccounts"
+      ]
+    },
+    "IsolationUser": {
+      "type": "object",
+      "properties": {
+        "busy": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "busy",
+        "name",
+        "uid"
+      ]
+    },
+    "IsolationUsers": {
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "perTaskUsers": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "toolProblems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IsolationUser"
+          }
+        }
+      },
+      "required": [
+        "installed",
+        "ok",
+        "problems",
+        "toolProblems",
+        "users"
+      ]
+    },
     "TaskDetailReply": {
       "type": "object",
       "properties": {
@@ -1456,6 +1790,50 @@
         "name"
       ]
     },
+    "TaskPreviewReply": {
+      "type": "object",
+      "properties": {
+        "nextRuns": {
+          "type": "array",
+          "items": {
+            "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+          }
+        },
+        "placeProblem": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "secretsProblem": {
+          "type": "string"
+        },
+        "storedSecrets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "nextRuns",
+        "storedSecrets"
+      ]
+    },
+    "TaskPreviewRequest": {
+      "type": "object",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/ConfiguredTask"
+        }
+      },
+      "required": [
+        "task"
+      ]
+    },
     "TaskRunIDRequest": {
       "type": "object",
       "properties": {
@@ -1588,6 +1966,41 @@
         "check"
       ],
       "type": "string"
+    },
+    "TaskSaveRequest": {
+      "type": "object",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "secretValues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskSecretValue"
+          }
+        },
+        "task": {
+          "$ref": "#/$defs/ConfiguredTask"
+        }
+      },
+      "required": [
+        "task"
+      ]
+    },
+    "TaskSecretValue": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "secret"
+      ]
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -1607,6 +2020,10 @@
     }
   },
   "x-methods": {
+    "allow_own_user_sandbox": {
+      "gated": true,
+      "request": "AllowOwnUserSandboxRequest"
+    },
     "config_edit": {
       "gated": true,
       "request": "ConfigEditRequest",
@@ -1663,6 +2080,10 @@
       "gated": false,
       "response": "HostInfoReply"
     },
+    "isolation_status": {
+      "gated": false,
+      "response": "IsolationStatusReply"
+    },
     "runtimes_status": {
       "gated": false,
       "response": "RuntimesStatusReply"
@@ -1689,9 +2110,18 @@
       "request": "TaskRunIDRequest",
       "response": "TaskLogReply"
     },
+    "task_preview": {
+      "gated": false,
+      "request": "TaskPreviewRequest",
+      "response": "TaskPreviewReply"
+    },
     "task_run": {
       "gated": false,
       "request": "TaskNameRequest"
+    },
+    "task_save": {
+      "gated": true,
+      "request": "TaskSaveRequest"
     },
     "task_set_enabled": {
       "gated": true,

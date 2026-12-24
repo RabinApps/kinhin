@@ -21,7 +21,7 @@ fn facts(os: HostOs) -> HostFacts {
 /// A machine on which nobody has set up anything.
 fn nothing() -> Value {
     json!({
-        "ready": false, "auth": {"accounts": [], "allGood": false, "forges": []},
+        "ready": false, "blockedTasks": [], "auth": {"accounts": [], "allGood": false, "forges": []},
         "checks": [
             {"id": "arch", "title": "Host", "ok": true, "detail": "fine"},
             {"id": "config", "title": "Config created", "ok": false, "detail": "not created yet"},
@@ -184,4 +184,77 @@ fn the_room_and_the_webhooks_come_last() {
     ];
     let alerts = json!({"enabled": true, "ok": false, "webhooks": webhooks});
     assert_eq!(added(json!({"alerts": alerts})), expected);
+}
+
+#[test]
+fn what_runs_on_the_machine_itself_is_looked_at() {
+    let host = |state: &str, fix: Value| {
+        let host = json!({"ok": fix.is_null(), "state": state, "fix": fix, "routes": ["a/b"], "warning": "w"});
+        added(json!({"hostRuntime": host})).concat()
+    };
+    assert_eq!(
+        host("ready", Value::Null),
+        "  host:       runner agent installed ✓ (routes run UNISOLATED on this machine)"
+    );
+    assert_eq!(
+        host("missing", json!("a command")),
+        "  host:       agent NOT INSTALLED ✗ — install with: a command"
+    );
+    assert_eq!(
+        host("broken", json!("it asks")),
+        "  host:       no runner starts ✗ — it asks"
+    );
+
+    let checks = json!([
+        {"name": "node", "ok": true, "detail": "24"}, {"name": "srt", "ok": false, "detail": "not installed"},
+    ]);
+    let sandbox = |more: Value| {
+        let mut sandbox = json!({"ok": false, "required": true, "checks": checks, "hostWouldBlock": []});
+        sandbox
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        added(json!({"sandbox": sandbox}))
+    };
+    assert_eq!(sandbox(json!({})), ["  sandbox:    node ✓, srt ✗ (not installed)"]);
+    let lines = sandbox(json!({"fix": "a command", "hostWouldBlock": ["one thing"]}));
+    assert_eq!(
+        lines[1..],
+        [
+            "              install with: a command",
+            "              ⚠ host routes run unisolated for now; the sandbox would block:",
+            "                one thing",
+        ]
+    );
+    let blocked = json!({"blockedTasks": [{"name": "nightly", "problem": "no Docker"}]});
+    assert_eq!(added(blocked), ["  task:       nightly cannot run ✗ — no Docker"]);
+}
+
+#[test]
+fn the_isolation_and_its_weak_places_are_shown() {
+    let security = |isolation: Value, warnings: &[&str]| {
+        let mut whole =
+            json!({"overrides": {}, "runnerSandbox": false, "unisolated": [], "untrustedDefault": "strict"});
+        whole
+            .as_object_mut()
+            .unwrap()
+            .extend(isolation.as_object().unwrap().clone());
+        added(json!({"security": {
+            "ok": true, "warnings": warnings, "insecureHTTPAccounts": [], "refusedAccounts": [], "isolation": whole,
+        }}))
+    };
+    let unset = [
+        "  isolation:  unset, so strict for every container",
+        "  security:   no advisories ✓",
+    ];
+    assert_eq!(security(json!({}), &[]), unset);
+    let shared = json!({"fleetMode": "shared", "runnerSandbox": true});
+    assert_eq!(
+        security(shared, &["one", "two"]),
+        [
+            "  isolation:  shared fleet-wide, runner_sandbox on",
+            "  security:   ⚠ one",
+            "              ⚠ two",
+        ]
+    );
 }

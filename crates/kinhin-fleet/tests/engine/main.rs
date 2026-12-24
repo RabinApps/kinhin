@@ -29,6 +29,7 @@ mod runtime;
 mod scale_sets;
 mod scaling;
 mod starting;
+mod strict_host;
 mod sweeps;
 mod swift_files;
 mod telemetry;

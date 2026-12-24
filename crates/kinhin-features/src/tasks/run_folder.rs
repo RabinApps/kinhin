@@ -6,11 +6,11 @@ use std::path::Path;
 use kinhin_core::os::{FileKind, Os};
 
 /// Which volume holds a path, without following a link at its end.
-pub(super) type VolumeOf = fn(&Path) -> io::Result<u64>;
+pub(crate) type VolumeOf = fn(&Path) -> io::Result<u64>;
 
 /// The volume on this machine.
 #[cfg(unix)]
-pub(super) fn volume_of(path: &Path) -> io::Result<u64> {
+pub(crate) fn volume_of(path: &Path) -> io::Result<u64> {
     use std::os::unix::fs::MetadataExt;
 
     std::fs::symlink_metadata(path).map(|info| info.dev())
@@ -19,7 +19,7 @@ pub(super) fn volume_of(path: &Path) -> io::Result<u64> {
 /// Tasks do not run on Windows itself, so nothing is mounted in the folder of a run there.
 #[cfg(windows)]
 #[allow(clippy::unnecessary_wraps, reason = "asking can fail on the other systems")]
-pub(super) fn volume_of(_: &Path) -> io::Result<u64> {
+pub(crate) fn volume_of(_: &Path) -> io::Result<u64> {
     Ok(0)
 }
 
@@ -27,7 +27,7 @@ pub(super) fn volume_of(_: &Path) -> io::Result<u64> {
 ///
 /// It refuses when a volume is mounted in there: what is on that volume is not of the run. A folder that the task closed
 /// is opened first.
-pub(super) fn remove(os: &dyn Os, folder: &Path, volume_of: VolumeOf) -> io::Result<()> {
+pub(crate) fn remove(os: &dyn Os, folder: &Path, volume_of: VolumeOf) -> io::Result<()> {
     if os.symlink_metadata(folder).is_err() {
         return Ok(());
     }

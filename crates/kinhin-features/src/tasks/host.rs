@@ -22,19 +22,19 @@ use super::store::COMPONENT;
 use super::{Attempt, Execution, Executor, LostError, StartError, artifacts, run_folder};
 
 /// The variable that says where the files with the secrets are.
-pub(super) const SECRETS_VARIABLE: &str = "KINHIN_SECRETS_DIR";
+pub(crate) const SECRETS_VARIABLE: &str = "KINHIN_SECRETS_DIR";
 /// Their folder in that of the run.
 const SECRETS: &str = "secrets";
 /// The folder that the command starts in.
 const WORK: &str = "work";
 /// Locked for as long as the process that has the run lives.
-const OWNER: &str = "owner.lock";
+pub(crate) const OWNER: &str = "owner.lock";
 /// The variable that tells which processes are of a run.
 const RUN_VARIABLE: &str = "KINHIN_TASK_RUN_ID";
 /// The runner of the task keeps the time. This is only not for ever.
-const NO_LIMIT: Duration = Duration::from_hours(24 * 365 * 10);
+pub(super) const NO_LIMIT: Duration = Duration::from_hours(24 * 365 * 10);
 /// How much of the output is kept beside the log.
-const RETAINED: usize = 64 * 1024;
+pub(super) const RETAINED: usize = 64 * 1024;
 /// How often processes are looked for that go on after a stop. Those that were just starting others need a second look.
 const LOOKS: usize = 5;
 /// A listing of all processes is no larger.
@@ -217,17 +217,8 @@ impl Execution for HostExecution {
     }
 
     async fn collect(&self, patterns: &[String], destination: &Path) -> Result<Vec<String>, String> {
-        let (os, source) = (Arc::clone(&self.executor.os), self.folder.join(WORK));
-        let (patterns, destination) = (patterns.to_vec(), destination.to_path_buf());
-        let copying =
-            spawn_blocking(move || artifacts::copy(&*os, &patterns, &source, &destination, artifacts::MOST_BYTES));
-        let copied = copying.await.map_err(io::Error::from).map_err(kinhin_core::Error::Os);
-        let copied = copied.and_then(|copied| copied).map_err(|error| error.to_string())?;
-        if let Some(file) = copied.left_out {
-            let text = format!("artifact limit reached; {file} and later files were not collected");
-            self.executor.log.warn(COMPONENT, &text);
-        }
-        Ok(copied.files)
+        let source = self.folder.join(WORK);
+        collect(&self.executor.os, &self.executor.log, source, patterns, destination).await
     }
 
     async fn destroy(&self) -> Result<(), String> {
@@ -242,6 +233,26 @@ impl Execution for HostExecution {
     }
 }
 
+/// Copies the files that match `patterns` from `source`, where nothing of the run goes on.
+pub(super) async fn collect(
+    os: &Arc<dyn Os>,
+    log: &Log,
+    source: PathBuf,
+    patterns: &[String],
+    destination: &Path,
+) -> Result<Vec<String>, String> {
+    let (os, patterns, destination) = (Arc::clone(os), patterns.to_vec(), destination.to_path_buf());
+    let copying =
+        spawn_blocking(move || artifacts::copy(&*os, &patterns, &source, &destination, artifacts::MOST_BYTES));
+    let copied = copying.await.map_err(io::Error::from).map_err(kinhin_core::Error::Os);
+    let copied = copied.and_then(|copied| copied).map_err(|error| error.to_string())?;
+    if let Some(file) = copied.left_out {
+        let text = format!("artifact limit reached; {file} and later files were not collected");
+        log.warn(COMPONENT, &text);
+    }
+    Ok(copied.files)
+}
+
 /// The ids of the processes in `listing` that have the variable of `run`.
 fn processes_of(run: &str, listing: &str) -> Vec<String> {
     let variable = format!("{RUN_VARIABLE}={run}");
@@ -251,7 +262,7 @@ fn processes_of(run: &str, listing: &str) -> Vec<String> {
 }
 
 /// `value` as one word of a shell.
-pub(super) fn quoted(value: &str) -> String {
+pub(crate) fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 

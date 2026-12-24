@@ -1,5 +1,6 @@
 //! What `tasks[].allow_read` may name.
 
+use kinhin_config::{ReadRules, expand_home};
 use kinhin_domain::HostOs;
 
 use crate::support::{Disk, load_with};
@@ -135,4 +136,27 @@ fn another_name_on_the_disk_does_not_help() {
             ("/.vol/1/9", None),
         ],
     );
+}
+
+// The sandbox asks the same rules when a task runs.
+#[test]
+fn a_folder_holds_the_home_folder_whatever_its_case() {
+    let disk = Disk::default();
+    let rules = ReadRules {
+        os: HostOs::MacOs,
+        home: "/Users/me",
+        support_directory: "/Users/me/support",
+        probe: &disk,
+    };
+    for (path, holds_home) in [
+        ("/", true),
+        ("/users/ME/", true),
+        ("/Users/me/bin", false),
+        ("/Users/m", false),
+    ] {
+        assert_eq!(rules.holds_home(path), holds_home, "{path}");
+    }
+    assert_eq!(rules.keys(), ["/Users/me/.ssh", "/Users/me/Library/Keychains"]);
+    assert_eq!(expand_home("~/bin", rules.home), "/Users/me/bin");
+    assert_eq!(expand_home("~you/bin", rules.home), "~you/bin");
 }

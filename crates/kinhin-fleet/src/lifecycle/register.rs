@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use kinhin_core::telemetry::Phase;
 use kinhin_domain::{
-    Forge, ForgeError, ForgeRegistration, RegistrationRequest, RepoRoute, RuntimeId, Secret, ShellResult, VmPhase,
+    Forge, ForgeError, ForgeRegistration, IsolationMode, IsolationPolicy, JobOrigin, RegistrationRequest, RepoRoute,
+    RuntimeId, Secret, ShellResult, VmPhase,
 };
 
 use super::Worker;
@@ -14,6 +15,7 @@ use super::claim::Claim;
 use crate::error::LifecycleError;
 use crate::isolation::{policy, runtime_of};
 use crate::one_job::refusal_in;
+use crate::refusals::{OneJob, Refusal};
 
 /// How long the registration script may take.
 const TIMEOUT: Duration = Duration::from_mins(10);
@@ -44,6 +46,7 @@ impl Worker {
             .as_ref()
             .map_or_else(|| self.forge(), |claim| Arc::clone(&claim.forge));
         self.require_host_scope(&*forge)?;
+        self.require_one_job(&*forge).await?;
         let (token, runner_tokens) = if let Some(Claim { job, .. }) = claim {
             self.conceal(&job.token);
             // The script reads there which job the token is for.
@@ -68,7 +71,11 @@ impl Worker {
             self.conceal(&token);
             (token, BTreeMap::new())
         };
-        let route = self.route();
+        let mut route = self.route();
+        if self.needs_one_job_server() {
+            // Its job can read the credential, so the runner registers for that job alone.
+            route.isolation = IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown);
+        }
         self.fleet.update(&self.id, |record| {
             record.sandbox = Some(route.runner_sandbox);
             record.runner_sudo = Some(route.runner_user_sudo);
@@ -112,6 +119,27 @@ impl Worker {
             forge.account(),
             forge.scope()
         );
+        Err(ForgeError::registration_failed(&self.id, self.fleet.redacted(&problem)))
+    }
+
+    /// Whether the credential of this instance's runner must be good for one job only: a job on the machine itself can
+    /// read it.
+    fn needs_one_job_server(&self) -> bool {
+        runtime_of(&self.record) == RuntimeId::Host && self.has_strict_account()
+    }
+
+    /// Asks the server once more, right before a runner relies on it: it may be another one than when the instance was
+    /// planned.
+    async fn require_one_job(&self, forge: &dyn Forge) -> Result<(), ForgeError> {
+        if !self.needs_one_job_server() || !forge.one_job_depends_on_release() {
+            return Ok(());
+        }
+        forge.read_one_job_support().await;
+        let one_job = OneJob::of(forge);
+        if one_job == OneJob::Held {
+            return Ok(());
+        }
+        let problem = Refusal::on_host(one_job).to_string();
         Err(ForgeError::registration_failed(&self.id, self.fleet.redacted(&problem)))
     }
 

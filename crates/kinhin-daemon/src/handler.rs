@@ -78,7 +78,9 @@ impl Refusal {
         &self.0
     }
 
-    pub(crate) fn into_reason(self) -> String {
+    /// The reason.
+    #[must_use]
+    pub fn into_reason(self) -> String {
         self.0
     }
 }

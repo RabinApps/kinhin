@@ -47,6 +47,8 @@ pub struct TestForge {
     pub makes_runners: AtomicBool,
     /// The server says that its scope has many repositories.
     pub covers_many: AtomicBool,
+    /// The server says that it does not hold a runner to one job when it is asked next.
+    pub is_downgraded: AtomicBool,
     /// What only some forges can do.
     pub can: Capabilities,
     /// It hands out its jobs, as GitHub does with scale sets.
@@ -65,6 +67,7 @@ impl TestForge {
             deregisters: AtomicBool::new(false),
             makes_runners: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
+            is_downgraded: AtomicBool::new(false),
             can: Capabilities::default(),
             is_scale_set: AtomicBool::new(false),
             scale_set: ScaleSet::new(account),
@@ -255,6 +258,16 @@ impl Forge for TestForge {
 
     fn runners_limited_to_one_job(&self) -> Option<bool> {
         self.fake.runners_limited_to_one_job()
+    }
+
+    fn one_job_depends_on_release(&self) -> bool {
+        !self.deregisters.load(Ordering::SeqCst)
+    }
+
+    async fn read_one_job_support(&self) {
+        if self.is_downgraded.load(Ordering::SeqCst) {
+            self.fake.set_limited_to_one_job(Some(false));
+        }
     }
 
     fn mark_runners_not_limited_to_one_job(&self) {

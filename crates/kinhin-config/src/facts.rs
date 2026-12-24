@@ -51,9 +51,15 @@ pub struct FileId {
 impl Facts<'_> {
     /// `path` with the home folder for a leading `~`.
     pub(crate) fn expand(&self, path: &str) -> String {
-        match path.strip_prefix('~') {
-            Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", self.home),
-            _ => path.to_owned(),
-        }
+        expand_home(path, self.home)
+    }
+}
+
+/// `path` with `home` for a leading `~`.
+#[must_use]
+pub fn expand_home(path: &str, home: &str) -> String {
+    match path.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{home}{rest}"),
+        _ => path.to_owned(),
     }
 }

@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeError, InstanceState, IsolationMode, JobAcquisition, RuntimeId, VmPhase};
+use kinhin_domain::{Forge, ForgeError, InstanceState, JobAcquisition, RuntimeId, VmPhase};
 use tokio::time::Instant;
 
 use super::Worker;
@@ -131,9 +131,7 @@ impl Worker {
 
     /// Whether the runner of this instance must not be able to take more than one job that is named to it.
     fn needs_named_job(&self) -> bool {
-        let settings = self.fleet.parts.settings.account(self.forge.account().as_str());
-        let is_strict_account = settings.is_some_and(|account| account.isolation == IsolationMode::Strict);
-        is_strict_account || runtime_of(&self.record) != RuntimeId::Host && is_strict(&self.record)
+        self.has_strict_account() || runtime_of(&self.record) != RuntimeId::Host && is_strict(&self.record)
     }
 
     /// Whether the instance runs, so that it can use a job. One that is gone several times in a row is lost.

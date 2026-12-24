@@ -1,9 +1,9 @@
 //! What a forge says to a token, before anything about it is saved. `ForgeConnectionModel.listRepos` and the checks of
 //! `TokenHealthCheck.swift`.
 
-use kinhin_config::{Account, Edit, EntryList, LINUX_IMAGE, Setting, edit};
+use kinhin_config::{Account, Config, Edit, EntryList, LINUX_IMAGE, Setting, edit};
 use kinhin_core::credentials;
-use kinhin_domain::{Redactor, Secret};
+use kinhin_domain::{AccountName, ForgeId, IsolationMode, Redactor, Secret};
 use kinhin_fleet::Settings;
 use kinhin_schema::rpc::{ForgeProbeCheck, ForgeProbeReply};
 
@@ -16,7 +16,9 @@ use crate::{Answer, ProbeTarget, Refusal, Workshop};
 const MOST_NAMES: usize = 300;
 
 /// A config with one account that has nothing else in the way, so that a check only speaks about the account.
-const ALONE: &str = "isolation: shared\nruntimes: {default: docker, tart: {enabled: false}}\n";
+const ALONE: &str = "runtimes: {default: docker, tart: {enabled: false}}\n";
+/// Every forge takes this for a scope.
+const ANY_SCOPE: &str = "any/scope";
 
 impl Service {
     /// Lets the forge list what the token sees, and checks it against the scope if there is one. A token that is of no use
@@ -24,7 +26,7 @@ impl Service {
     pub(super) async fn probe_forge(&self, target: ProbeTarget) -> Result<Answer, Refusal> {
         let token = match &target.token {
             Some(token) => usable(token),
-            None => self.stored_token(&target).await,
+            None => self.workshop.stored_token(target.forge, &target.name).await,
         };
         let token = match token {
             Ok(token) => token,
@@ -42,10 +44,17 @@ impl Service {
             scale_set: None,
             isolation: None,
         };
-        let outside = &self.workshop.outside;
-        let (listed, check) = tokio::join!(
-            outside.repositories(&account, token.clone()),
+        let list = async {
+            // Before anything is sent. The forge's own error does not name the setting that allows it.
+            match account.plain_http_problem() {
+                Some(why) => Err(why),
+                None => self.workshop.outside.repositories(&account, token.clone()).await,
+            }
+        };
+        let (listed, check, strict_refusal) = tokio::join!(
+            list,
             self.workshop.try_token(&account, token.clone()),
+            self.workshop.strict_refusal(&account),
         );
         let works = check.as_ref().is_some_and(|check| check.ok);
         let (names, problem) = match listed {
@@ -65,18 +74,9 @@ impl Service {
             check,
             problem,
             repositories,
+            strict_refusal,
             visible,
         })
-    }
-
-    async fn stored_token(&self, target: &ProbeTarget) -> Result<Secret<String>, Refusal> {
-        let name = target.name.clone();
-        let account = credentials::Account::forge(target.forge, &name);
-        let read = move |workshop: &Workshop| {
-            let token = workshop.with_store(|store| store.get(&account))?;
-            token.ok_or_else(|| Refusal::new(format!("no token is stored for the account '{name}'")))
-        };
-        self.workshop.away(read).await.flatten()
     }
 }
 
@@ -85,11 +85,21 @@ fn only_problem(why: &str) -> Result<Answer, Refusal> {
         check: None,
         problem: Some(why.to_owned()),
         repositories: None,
+        strict_refusal: None,
         visible: None,
     })
 }
 
 impl Workshop {
+    pub(super) async fn stored_token(&self, forge: ForgeId, name: &AccountName) -> Result<Secret<String>, Refusal> {
+        let (account, name) = (credentials::Account::forge(forge, name), name.clone());
+        let read = move |workshop: &Self| {
+            let token = workshop.with_store(|store| store.get(&account))?;
+            token.ok_or_else(|| Refusal::new(format!("no token is stored for the account '{name}'")))
+        };
+        self.away(read).await.flatten()
+    }
+
     /// Lets `account` connect with `token` as the engine does. `None` without a scope: there is nothing to check yet.
     async fn try_token(&self, account: &Account, token: Secret<String>) -> Option<ForgeProbeCheck> {
         if account.scope.is_empty() {
@@ -103,10 +113,34 @@ impl Workshop {
         })
     }
 
-    async fn connect_alone(&self, account: &Account, token: Secret<String>) -> Result<(), Refusal> {
+    pub(super) async fn connect_alone(&self, account: &Account, token: Secret<String>) -> Result<(), Refusal> {
+        let (config, settings) = self.alone(account, IsolationMode::Shared).await?;
+        let connector = self.connector(config).await?;
+        for account in settings.accounts() {
+            connector.connect(account, &settings, Some(token.clone())).await?;
+        }
+        Ok(())
+    }
+
+    /// Why `isolation: strict` would start no runner for `account` on this machine, if it would not. `StrictRefusal`. That
+    /// does not depend on the token, nor on the scope, which need not be chosen yet.
+    async fn strict_refusal(&self, account: &Account) -> Option<String> {
+        let mut account = account.clone();
+        if account.scope.is_empty() {
+            ANY_SCOPE.clone_into(&mut account.scope);
+        }
+        // One that cannot be in a config has another problem, which the check names.
+        let (_, settings) = self.alone(&account, IsolationMode::Strict).await.ok()?;
+        let refused = settings.strict_refusals(|_| false).accounts;
+        refused.into_iter().next().map(|(_, why)| why)
+    }
+
+    /// A config with nothing but `account`, whose runners are isolated as `isolation` says.
+    async fn alone(&self, account: &Account, isolation: IsolationMode) -> Result<(Config, Settings), Refusal> {
         // The loader has the rules for scopes and addresses, so it reads the account as if it were in the config file.
+        let isolation = isolation.as_str();
         let alone = edit(
-            &format!("docker: {{image: {LINUX_IMAGE}}}\n{ALONE}"),
+            &format!("docker: {{image: {LINUX_IMAGE}}}\nisolation: {isolation}\n{ALONE}"),
             &[Edit::Add {
                 list: EntryList::Accounts,
                 name: account.name.to_string(),
@@ -122,25 +156,20 @@ impl Workshop {
                     settings.map(|settings| (config, settings)).map_err(Refusal::from)
                 })
         };
-        let (config, settings) = self.away(read).await.flatten()?;
-        let connector = self.connector(config).await?;
-        for account in settings.accounts() {
-            connector.connect(account, &settings, Some(token.clone())).await?;
-        }
-        Ok(())
+        self.away(read).await.flatten()
     }
 }
 
 /// `account` as an entry of the config.
-fn values(account: &Account) -> Vec<(String, Option<Setting>)> {
+pub(super) fn values(account: &Account) -> Vec<(String, Option<Setting>)> {
     let text = |key: &str, text: &str| (key.to_owned(), Some(Setting::Text(text.to_owned())));
     let instance = account.instance.iter().map(|instance| text("instance", instance));
+    // The loader refuses this key, whatever it says, for a forge that has no servers of its own.
+    let is_http_allowed = account.allow_insecure_http.then_some(Setting::Flag(true));
+    let insecure = is_http_allowed.map(|flag| ("allow_insecure_http".to_owned(), Some(flag)));
     [text("forge", account.forge.as_str()), text("scope", &account.scope)]
         .into_iter()
         .chain(instance)
-        .chain([(
-            "allow_insecure_http".to_owned(),
-            Some(Setting::Flag(account.allow_insecure_http)),
-        )])
+        .chain(insecure)
         .collect()
 }

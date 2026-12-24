@@ -7,6 +7,7 @@
 mod accounts;
 mod alerts;
 mod docker;
+mod isolation;
 mod room;
 
 use kinhin_config::Config;
@@ -14,25 +15,17 @@ use kinhin_core::host::HostResources;
 use kinhin_domain::{HostArch, HostOs};
 use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyTokenCheck};
 
-pub(crate) use accounts::{FORGES, TokenFindings, TokenState, probed};
+pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
+pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, start_problem, task_problem};
 
 use crate::DockerFindings;
 use crate::workshop::{Gap, labels};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
-const NOT_CHECKED: &[&str] = &[
-    "hostRuntime",
-    "imagePrune",
-    "imageTotalGB",
-    "install",
-    "sandbox",
-    "security",
-    "storage",
-    "toolchainCache",
-];
+const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage", "toolchainCache"];
 /// Those that only a Mac has.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "sandboxUser", "tart", "tartBaseImage"];
+const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "sandboxUser", "softnet", "tart", "tartBaseImage"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -65,6 +58,7 @@ pub(crate) struct Exam {
     /// Why there is no fleet, if there is none. The reason has no secrets.
     pub(crate) no_fleet: Option<Gap>,
     pub(crate) docker: DockerFindings,
+    pub(crate) isolation: IsolationFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
     pub(crate) token_checks: Option<Vec<DoctorReplyTokenCheck>>,
@@ -73,7 +67,7 @@ pub(crate) struct Exam {
 /// The answer to `doctor`.
 pub(crate) fn report(exam: Exam) -> DoctorReply {
     let config = exam.config.config();
-    let auth = accounts::auth(config, &exam.tokens);
+    let auth = auth(config, &exam.tokens);
     let mut checks = vec![
         host(exam.os, &exam.host),
         config_file(&exam),
@@ -93,11 +87,22 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     });
     let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
     let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
+    let findings = &exam.isolation;
+    let security = config.map(|config| isolation::security(config, findings, &exam.docker));
+    let is_secure = security.as_ref().is_none_or(|security| security.ok);
+    let host = config.zip(findings.host.as_ref());
+    let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));
+    let host_works = host_runtime.as_ref().is_none_or(|host| host.ok);
+    let sandbox = config.zip(findings.sandbox.as_ref());
+    let sandbox = sandbox.map(|(config, checks)| isolation::sandbox(exam.os, config, checks, findings.host.as_ref()));
+    let blocked_tasks = isolation::blocked_tasks(findings);
+    let is_isolated = is_secure && host_works && blocked_tasks.is_empty();
     let tokens_work = exam.token_checks.iter().flatten().all(|check| check.ok);
     DoctorReply {
-        ready: checks.iter().all(|check| check.ok) && auth.all_good && tokens_work && alerts_work,
+        ready: checks.iter().all(|check| check.ok) && auth.all_good && tokens_work && alerts_work && is_isolated,
         alerts,
         auth,
+        blocked_tasks,
         capacity: config.and_then(|config| room::capacity(config, &exam.host)),
         checks,
         disk_pressure: config.and_then(|config| room::disk_pressure(config, &exam.host)),
@@ -109,7 +114,10 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
             logical_cores: exam.host.logical_cores.into(),
             memory_gb: exam.host.memory_gb.into(),
         },
+        host_runtime,
         not_checked: not_checked.map(|name| (*name).to_owned()).collect(),
+        sandbox,
+        security,
         setup_problem: exam.no_fleet.map(|gap| gap.problem),
         token_checks: exam.token_checks,
     }
@@ -176,4 +184,4 @@ fn fleet(missing: Option<&Gap>) -> DoctorReplyCheck {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -9,7 +9,7 @@ use std::path::Path;
 use kinhin_domain::{ForgeId, HostOs, RegistrationGuest, RegistrationRequest, Secret};
 use serde::{Deserialize, Serialize};
 
-use crate::{BootstrapError, gitea, github};
+use crate::{BootstrapError, gitea, github, gitlab};
 
 /// The label that every runner on the machine itself has, so that a workflow can ask for one.
 pub const HOST_MARKER: &str = "kinhin-host";
@@ -24,6 +24,8 @@ pub enum HostAgent {
     Gitea,
     /// GitHub's: a folder of programs, where a runner also keeps its registration. So each runner has a copy.
     GitHub,
+    /// GitLab's: a single program, which takes one job and ends.
+    GitLab,
 }
 
 impl HostAgent {
@@ -33,7 +35,8 @@ impl HostAgent {
         match forge {
             ForgeId::Gitea | ForgeId::Forgejo => Some(Self::Gitea),
             ForgeId::GitHub => Some(Self::GitHub),
-            ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => None,
+            ForgeId::GitLab => Some(Self::GitLab),
+            ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => None,
         }
     }
 
@@ -43,6 +46,7 @@ impl HostAgent {
         match self {
             Self::Gitea => "gitea-runner",
             Self::GitHub => "actions-runner",
+            Self::GitLab => "gitlab-runner",
         }
     }
 
@@ -50,7 +54,7 @@ impl HostAgent {
     #[must_use]
     pub const fn folder(self) -> Option<&'static str> {
         match self {
-            Self::Gitea => None,
+            Self::Gitea | Self::GitLab => None,
             Self::GitHub => Some("actions-runner"),
         }
     }
@@ -64,6 +68,8 @@ impl HostAgent {
             (Self::Gitea, HostOs::Linux | HostOs::MacOs) => "gitea-runner",
             (Self::GitHub, HostOs::Windows) => "bin/Runner.Listener.exe",
             (Self::GitHub, HostOs::Linux | HostOs::MacOs) => "bin/Runner.Listener",
+            (Self::GitLab, HostOs::Windows) => "gitlab-runner.exe",
+            (Self::GitLab, HostOs::Linux | HostOs::MacOs) => "gitlab-runner",
         }
     }
 }
@@ -94,8 +100,30 @@ pub struct HostRunner {
     pub token: Option<HostFile>,
     /// What registers it. `None` when the forge has made it already.
     pub register: Option<HostCommand>,
+    /// What the registration may say that keeps the runner from starting, although it succeeded.
+    pub refusal: Option<HostRefusal>,
     /// What runs it until it is stopped.
     pub run: HostCommand,
+    /// What removes it from its server once it has ended. `None` when it does that itself.
+    pub removal: Option<HostRemoval>,
+}
+
+/// The request that removes a runner from its server: a `DELETE` with JSON. It holds the runner's token.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostRemoval {
+    /// Its address.
+    pub url: String,
+    /// Its body.
+    pub body: String,
+}
+
+/// A registration that a runner must not start with.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostRefusal {
+    /// What the agent then says.
+    pub said: String,
+    /// Why no runner starts, for the user.
+    pub why: String,
 }
 
 /// How a program of the agent is called.
@@ -123,8 +151,9 @@ pub struct HostFile {
 ///
 /// # Errors
 /// [`BootstrapError::NotPorted`] for a forge whose runners do not run on the machine itself yet,
-/// [`BootstrapError::UnreadablePath`] when the agent's settings cannot name `folder`, and
-/// [`BootstrapError::MissingJitConfig`] when a runner of a scale set has none.
+/// or not under `isolation: strict`, [`BootstrapError::UnreadablePath`] when the agent's settings cannot name `folder`,
+/// [`BootstrapError::MissingJitConfig`] when a runner of a scale set has none, and
+/// [`BootstrapError::MissingRunnerToken`] when one of GitLab has none.
 pub fn host_registration(
     request: &RegistrationRequest<'_>,
     folder: &Path,
@@ -134,6 +163,7 @@ pub fn host_registration(
     match HostAgent::of(forge) {
         Some(HostAgent::Gitea) => gitea::host_registration(request, folder, os),
         Some(HostAgent::GitHub) => github::host_registration(request, os),
+        Some(HostAgent::GitLab) => gitlab::host_registration(request, folder, os),
         None => Err(BootstrapError::NotPorted {
             forge,
             guest: RegistrationGuest::Host,

@@ -46,7 +46,7 @@ const HANDWRITTEN: [(&str, Ty); 3] = [
 const CONFIG: &str = "config.schema.json";
 
 /// Request fields that hold a token. The schema does not mark them.
-const SECRETS: [&str; 2] = ["pat", "token"];
+const SECRETS: [&str; 3] = ["pat", "secret", "token"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ty {

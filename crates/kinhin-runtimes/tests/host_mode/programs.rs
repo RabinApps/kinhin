@@ -46,6 +46,11 @@ pub fn run() -> bool {
             let (address, name) = settings.split_once(' ').unwrap();
             live(address, name);
         }
+        ("gitlab-runner", ["run-single", rest @ ..]) => {
+            assert_eq!(rest[..4], ["--description", "kinhin-1", "--executor", "shell"]);
+            assert_eq!(env::var("CI_SERVER_TOKEN").unwrap(), "glrt-1");
+            assert!(Path::new("builds").exists() && Path::new("cache").exists());
+        }
         ("quits", _) => {}
         ("silent", _) => sleep(Duration::from_mins(1)),
         ("junk", _) => {
@@ -75,6 +80,7 @@ fn register(arguments: &[&str]) {
             eprintln!("the forge says no");
             std::process::exit(3);
         }
+        ["says", words] => eprintln!("level=warning msg=\"{words}\""),
         ["makes-folder", name] => fs::create_dir(name).unwrap(),
         // Then it is not there to run. A program that runs can be renamed on every system, but not removed.
         ["moves-away"] => {

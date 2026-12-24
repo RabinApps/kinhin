@@ -82,15 +82,18 @@ impl TestHost {
 
     /// Sends every job to this machine itself, for a fleet with `isolation` and a route with `settings`.
     pub fn configure_machine(&self, isolation: &str, settings: &str) {
-        let scope = &self.repository.scope;
-        let routes = format!(", routes: [{{pattern: {scope}, runtime: host, consent: true{settings}}}]");
-        self.write_config(
-            &variable("KINHIN_LIVE_URL"),
-            isolation,
-            1,
-            ", isolation: shared",
-            &routes,
-        );
+        self.route_to_machine(isolation, ", isolation: shared", &self.repository.scope, settings);
+    }
+
+    /// Sends the jobs of `workflow` to this machine itself, in an account that is strict for all others.
+    pub fn configure_strict_machine(&self, workflow: &str) {
+        let pattern = format!("{}@{workflow}", self.repository.scope);
+        self.route_to_machine("strict", "", &pattern, ", isolation: none");
+    }
+
+    fn route_to_machine(&self, isolation: &str, account: &str, pattern: &str, settings: &str) {
+        let routes = format!(", routes: [{{pattern: '{pattern}', runtime: host, consent: true{settings}}}]");
+        self.write_config(&variable("KINHIN_LIVE_URL"), isolation, 1, account, &routes);
     }
 
     pub fn configure(&self, url: &str, isolation: &str, runners: usize) {
@@ -279,11 +282,7 @@ poll_interval: 10
 
     /// Stops the fleet and the daemon, and checks that nothing is left and that no log shows the token.
     pub async fn finish(&self, daemon: Daemon) {
-        let stop = self.command(&["stop"]).status().await.unwrap();
-        assert!(stop.success(), "{}", self.log());
-        self.until_empty().await;
-        assert_eq!(daemon.end(Signal::TERM).await, Some(0));
-        assert!(!self.log().contains(&self.repository.token), "the log shows the token");
+        self.stop(daemon).await;
         if !self.repository.lists_runners() {
             // Nobody can remove them: a server that learns to has to be treated as one that lists them.
             let refusal = self.repository.runners().unwrap_err();
@@ -292,6 +291,22 @@ poll_interval: 10
             assert!(!kept.is_empty());
             self.say(&format!("the server cannot remove runners and keeps {}", kept.len()));
         }
+    }
+
+    /// The same for a fleet that must not have registered a single runner.
+    pub async fn finish_without_runners(&self, daemon: Daemon) {
+        self.stop(daemon).await;
+        if !self.repository.lists_runners() {
+            assert_eq!(self.repository.kept_runners(), Vec::<String>::new());
+        }
+    }
+
+    async fn stop(&self, daemon: Daemon) {
+        let stop = self.command(&["stop"]).status().await.unwrap();
+        assert!(stop.success(), "{}", self.log());
+        self.until_empty().await;
+        assert_eq!(daemon.end(Signal::TERM).await, Some(0));
+        assert!(!self.log().contains(&self.repository.token), "the log shows the token");
     }
 }
 

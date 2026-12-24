@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError,
-    RuntimeHealth, RuntimeId, Secret, ShellResult,
+    InstanceId, InstanceState, IsolationMode, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime,
+    RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
 };
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
 use tokio::sync::Notify;
@@ -26,6 +26,8 @@ pub struct TestRuntime {
     /// The next call of this operation panics.
     pub panics: Mutex<Option<RuntimeOperation>>,
     pub teardowns: Teardowns,
+    /// The isolation each registration was asked for.
+    pub modes: Mutex<Vec<IsolationMode>>,
     /// A stream of output goes on after what there is, until it is cancelled.
     pub keeps_streams: AtomicBool,
     /// How many streams have delivered what there is.
@@ -152,6 +154,7 @@ impl Runtime for TestRuntime {
     }
 
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
+        self.modes.lock().unwrap().push(request.route.isolation.mode);
         self.fake.registration_script(request).await
     }
 

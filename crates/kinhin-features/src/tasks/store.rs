@@ -353,10 +353,10 @@ impl TaskStore {
     }
 }
 
-/// Logs that something could not be removed. What is not there needs no removing.
+/// Logs that something could not be removed. What is not there needs no removing, nor what would be in a file.
 pub(super) fn report(log: &Log, what: &str, result: io::Result<()>) {
     if let Err(error) = result
-        && error.kind() != io::ErrorKind::NotFound
+        && ![io::ErrorKind::NotFound, io::ErrorKind::NotADirectory].contains(&error.kind())
     {
         log.warn(COMPONENT, &format!("{what} failed: {error}"));
     }
@@ -371,7 +371,7 @@ fn failed(file: &Path, error: kinhin_core::Error) -> StoreError {
 }
 
 /// `bytes` random bytes in hexadecimal digits.
-pub(super) fn random_id(os: &dyn Os, bytes: usize) -> io::Result<String> {
+pub(crate) fn random_id(os: &dyn Os, bytes: usize) -> io::Result<String> {
     let mut random = vec![0; bytes];
     os.random(&mut random)?;
     let mut id = String::new();

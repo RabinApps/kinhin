@@ -3,14 +3,22 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use kinhin_domain::{HostOs, RegistrationRequest};
+use kinhin_domain::{HostOs, IsolationMode, RegistrationRequest};
 
 use crate::BootstrapError;
-use crate::host::{HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRegistration, HostRunner};
+use crate::host::{
+    HOST_JOB_LOGS, HOST_MARKER, HostAgent, HostCommand, HostFile, HostRefusal, HostRegistration, HostRunner,
+};
 use crate::registration::runner_names;
 
 const CONFIG: &str = "config.yaml";
 const TOKEN: &str = ".kinhin-token";
+/// What the agent says when the server does not hold the runner to one job. The registration succeeds all the same.
+const NOT_EPHEMERAL: &str = "cannot register new runner as ephemeral";
+/// The start is the one of the script for containers, by which the fleet knows it.
+const REFUSAL: &str = "kinhin: isolation: strict starts no runner here: this server ignores --ephemeral, and a job on the \
+                       host could read the runner's credential and take other jobs; upgrade the server (Gitea 1.24+, \
+                       Forgejo 15+) or set isolation: shared";
 
 pub(crate) fn host_registration(
     request: &RegistrationRequest<'_>,
@@ -24,11 +32,13 @@ pub(crate) fn host_registration(
         .map_or_else(|| request.forge.labels(), <[String]>::to_vec);
     let labels = host_labels(&labels).join(",");
     let url = request.forge.registration_url();
+    let is_one_job = request.route.isolation.mode == IsolationMode::Strict;
     let runner = |(index, name): (usize, String)| {
         let own = format!("gitea-{index}");
-        let register = [
-            "register",
-            "--no-interactive",
+        let mut register = vec!["register", "--no-interactive"];
+        // Swift never asks for this on the machine itself, so there a job can read a credential that outlives it.
+        register.extend(is_one_job.then_some("--ephemeral"));
+        register.extend([
             "--instance",
             &url,
             "--token-file",
@@ -37,7 +47,7 @@ pub(crate) fn host_registration(
             &name,
             "--labels",
             &labels,
-        ];
+        ]);
         HostRunner {
             config: Some(HostFile {
                 name: CONFIG.to_owned(),
@@ -50,7 +60,12 @@ pub(crate) fn host_registration(
                 content: request.token.expose().clone(),
             }),
             register: Some(command(&register, os)),
+            refusal: is_one_job.then(|| HostRefusal {
+                said: NOT_EPHEMERAL.to_owned(),
+                why: REFUSAL.to_owned(),
+            }),
             run: command(&["daemon"], os),
+            removal: None,
         }
     };
     Ok(HostRegistration {

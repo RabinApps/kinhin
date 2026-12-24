@@ -63,6 +63,8 @@ impl Place {
         let source = HostAgentSource {
             github: releases.clone(),
             github_api: releases.clone(),
+            gitlab: releases.clone(),
+            gitlab_api: format!("{releases}/api/v4"),
             releases,
             os,
             arch,
@@ -412,4 +414,42 @@ pub async fn github_has_no_pinned_version() {
         assert!(error.contains(expected), "{error}");
         assert_eq!(place.files(), [""; 0]);
     }
+}
+
+pub async fn gitlab_s_runner_is_checked_against_the_list_of_its_release() {
+    for (feed, version) in [
+        (text(r#"{"tag_name": "v19.9.9"}"#), "19.9.9"),
+        (ResponseTemplate::new(503), "19.4.1"),
+    ] {
+        let (place, server) = (Place::new(), MockServer::start().await);
+        let latest = "/api/v4/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest";
+        serve(&server, latest, feed).await;
+        let program = "binaries/gitlab-runner-linux-arm64";
+        let list = format!("{}\t{program}\n", digest(PROGRAM));
+        serve(&server, &format!("/v{version}/release.sha256"), text(list)).await;
+        serve(&server, &format!("/v{version}/{program}"), text(PROGRAM)).await;
+        let installer = place.installer_of(vec![HostAgent::GitLab], server.uri(), HostOs::Linux, HostArch::Arm64);
+        let done = installer.install().await.unwrap();
+        assert_eq!(done.to_string(), format!("gitlab-runner {version}"));
+        assert!(installer.is_installed().await.unwrap());
+        // It alone is enough for a fleet of GitLab.
+        assert_eq!(place.bench.runtime().health().await, RuntimeHealth::Ready);
+    }
+}
+
+pub async fn a_runner_of_gitlab_that_was_not_published_is_refused() {
+    let (place, server) = (Place::new(), MockServer::start().await);
+    let installer = place.installer_of(vec![HostAgent::GitLab], server.uri(), HostOs::Windows, HostArch::X86_64);
+    let error = installer.install().await.unwrap_err().to_string();
+    assert!(error.contains("/v19.4.1/release.sha256: "), "{error}");
+    let program = "binaries/gitlab-runner-windows-amd64.exe";
+    let list = format!("{}\t{program}\n", digest(b"the real one"));
+    serve(&server, "/v19.4.1/release.sha256", text(list)).await;
+    serve(&server, &format!("/v19.4.1/{program}"), text(PROGRAM)).await;
+    let error = installer.install().await.unwrap_err().to_string();
+    assert!(
+        error.starts_with(&format!("SHA-256 mismatch for {program} ")),
+        "{error}"
+    );
+    assert_eq!(place.files(), [""; 0]);
 }

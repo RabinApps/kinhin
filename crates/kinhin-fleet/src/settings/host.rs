@@ -57,6 +57,14 @@ fn split(pattern: &str) -> (&str, Option<&str>) {
     (repository, Some(workflow).filter(|workflow| !workflow.is_empty()))
 }
 
+/// Whether `route` sends jobs of `scope`, a repository or an organization, to the machine itself.
+/// `KinhinConfig.hasHostRoute`.
+pub(super) fn sends_to_host(route: &Route, scope: &str) -> bool {
+    let (pattern, scope) = (route.pattern.to_lowercase(), scope.to_lowercase());
+    let rest = pattern.strip_prefix(&scope);
+    route.runtime == RuntimeId::Host && rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '@']))
+}
+
 impl Settings {
     /// What the runtime of the machine itself has to do about isolation.
     #[must_use]

@@ -258,6 +258,14 @@ async fn a_probe_lists_what_a_token_sees() {
         .unwrap();
     let works = "Token works against acme/api @ https://git.example.com";
     assert_eq!((checked.ok, checked.message.as_str()), (true, works));
+    // One without servers of its own.
+    let hosted = ForgeProbeRequest {
+        forge: rpc::ForgeId::Github,
+        instance: None,
+        ..target("acme/api", Some(SECRET))
+    };
+    let checked = probe(&daemon.client, &hosted).await.check.unwrap();
+    assert!(checked.ok, "{}", checked.message);
     end_without_a_trace(&world, daemon).await;
 }
 
@@ -316,6 +324,19 @@ async fn a_probe_only_checks_what_the_config_can_have() {
         let check = probe(&daemon.client, &asked).await.check.unwrap();
         assert!(!check.ok && check.message.contains(expected), "{}", check.message);
     }
+    // Before anything is sent, also while no scope is chosen. The forges' own error only says to use https.
+    let asked_before = world.outside.asked.lock().unwrap().len();
+    let http = |is_allowed| ForgeProbeRequest {
+        allow_insecure_http: is_allowed,
+        instance: Some("http://git.example.com".to_owned()),
+        ..on(rpc::ForgeId::Gitea, "")
+    };
+    let answer = probe(&daemon.client, &http(None)).await;
+    let problem = answer.problem.unwrap();
+    assert!(problem.contains("allow_insecure_http: true"), "{problem}");
+    assert_eq!(world.outside.asked.lock().unwrap().len(), asked_before);
+    let answer = probe(&daemon.client, &http(Some(true))).await;
+    assert_eq!((answer.problem, answer.visible), (None, Some(1)));
     // There is nothing at all to say about this one, which must not look like a token that works.
     *world.outside.repositories.lock().unwrap() = Ok(None);
     let answer = probe(&daemon.client, &on(rpc::ForgeId::Bitbucket, "")).await;
@@ -326,5 +347,33 @@ async fn a_probe_only_checks_what_the_config_can_have() {
     world.outside.has_no_connector.store(true, Ordering::SeqCst);
     let check = probe(&daemon.client, &on(rpc::ForgeId::Gitea, "acme/api")).await.check;
     assert!(check.unwrap().message.contains("no certificates"));
+    daemon.end().await.unwrap();
+}
+
+/// Otherwise a setup would end with a fleet that never runs a job.
+#[tokio::test]
+async fn a_probe_says_that_strict_would_refuse_the_account() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    let on = |instance: &str, scope| ForgeProbeRequest {
+        instance: Some(instance.to_owned()),
+        ..target(scope, Some(SECRET))
+    };
+    for scope in ["", "acme/api"] {
+        let answer = probe(&daemon.client, &on("https://10.0.0.7", scope)).await;
+        let why = answer.strict_refusal.unwrap();
+        assert!(
+            why.contains("isolation: strict refuses this: 10.0.0.7 is on this machine"),
+            "{why}"
+        );
+        assert_eq!(answer.problem, None, "the token itself is good");
+    }
+    // Docker elsewhere keeps all containers in one VM, which strict does not accept from any account.
+    let why = probe(&daemon.client, &on("https://git.example.com", ""))
+        .await
+        .strict_refusal;
+    assert_eq!(why.is_none(), cfg!(target_os = "linux"), "{why:?}");
+    let invalid = probe(&daemon.client, &on("https://10.0.0.7/path", "")).await;
+    assert_eq!(invalid.strict_refusal, None);
     daemon.end().await.unwrap();
 }

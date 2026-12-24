@@ -111,6 +111,33 @@ async fn the_release_is_read_again_when_it_does_not_limit_runners() {
     assert_eq!(connected.forge.runners_limited_to_one_job(), Some(true));
     connected.forge.mark_runners_not_limited_to_one_job();
     assert_eq!(connected.forge.runners_limited_to_one_job(), Some(false));
+    connected.forge.read_one_job_support().await;
+    assert_eq!(connected.forge.runners_limited_to_one_job(), Some(true));
+    // Another server may have taken its place.
+    connected.rig.clock.advance(Duration::from_mins(10));
+    connected.forge.queued_jobs().await.unwrap();
+    assert_eq!(connected.requests().await, [VERSION_PATH, VERSION_PATH, QUEUE]);
+}
+
+/// A server that is down for a moment costs no runner that waits, and gets none registered.
+#[tokio::test]
+async fn a_known_release_stays_until_a_runner_relies_on_it() {
+    let rig = Rig::new();
+    let server = routes(&[
+        (TOKEN_PATH, 200, r#"{"token":"t"}"#),
+        (VERSION_PATH, 200, r#"{"version":"1.24.0"}"#),
+        (QUEUE, 200, r#"{"jobs":[{"name":"a"}]}"#),
+    ])
+    .await;
+    let forge = GiteaForge::connect(rig.client(&server.uri()), settings(0))
+        .await
+        .unwrap();
+    server.reset().await;
+    rig.clock.advance(Duration::from_mins(10));
+    assert!(forge.queued_jobs().await.is_err());
+    assert_eq!(forge.runners_limited_to_one_job(), Some(true));
+    forge.read_one_job_support().await;
+    assert_eq!(forge.runners_limited_to_one_job(), None);
 }
 
 // ForgeTests.testGiteaQueuedJobsUseTheJobsEndpointWhenTheServerHasIt, testGitea126QueuedJobShapeCarriesRepositoryRefAndSha

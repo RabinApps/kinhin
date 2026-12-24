@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
+use std::path::PathBuf;
 
 use kinhin_daemon::Error;
 use kinhin_schema::rpc::{
@@ -10,7 +11,7 @@ use kinhin_schema::rpc::{
 };
 use kinhin_testkit::os::Call;
 
-use crate::world::{CONFIG, Running, World};
+use crate::world::{CONFIG, Running, World, until};
 
 /// With a webhook, whose address is a secret.
 fn with_webhook() -> String {
@@ -473,7 +474,7 @@ async fn the_first_edit_makes_the_file() {
     // The same request again comes too late, and so does an edit of a file that is gone.
     let again = edit_at(&daemon, "none", vec![account("gitea")]).await.unwrap();
     // The template of a Mac has an example of a webhook, whose address looks like a secret.
-    let shown = text.replace("hooks.slack.com/services/XXX", "hooks.slack.com/services/[REDACTED]");
+    let shown = text.replace("hooks.slack.com/services/XXX", "hooks.slack.com/[REDACTED]");
     assert_eq!(
         (again.outcome, again.config.text),
         (ConfigEditReplyOutcome::Conflict, shown)
@@ -502,6 +503,16 @@ async fn the_first_edit_makes_the_file() {
 async fn a_first_file_does_not_replace_one_that_just_appeared() {
     let world = World::empty();
     let daemon = world.start().await;
+    // The daemon answers before its start is over, which looks at the file too. The ledger is the last thing it opens.
+    let is_ledger = |path: &PathBuf| path.ends_with("ledger.lock");
+    let is_up = async || {
+        world
+            .os
+            .calls()
+            .iter()
+            .any(|call| call.path.as_ref().is_some_and(is_ledger))
+    };
+    until("the start is over", is_up).await;
     // The first look at the file finds none, the second one theirs.
     let path = world.file("config.yaml");
     world.os.before(Call::Open, 2, move || fs::write(path, CONFIG).unwrap());

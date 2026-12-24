@@ -63,11 +63,13 @@ pub(crate) fn host_registration(
             config: None,
             token: None,
             register: (!is_made).then(|| register(name)),
+            refusal: None,
             run: HostCommand {
                 program: program.to_owned(),
                 arguments: Vec::new(),
                 environment,
             },
+            removal: None,
         }
     };
     Ok(HostRegistration {

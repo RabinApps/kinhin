@@ -1,0 +1,210 @@
+//! What keeps jobs and tasks apart on this machine, looked at for the doctor and for the page about it.
+
+use kinhin_config::{Config, Docker, Task};
+use kinhin_core::credentials::Account;
+use kinhin_core::host::{self, HostResources};
+use kinhin_domain::{HostOs, HostSandboxMode, Redactor};
+use kinhin_features::sandbox::ProfileReach;
+use kinhin_features::tasks::{DockerSource, MissingSecret, Placement, TaskProblem, placement};
+use kinhin_fleet::{Settings, StrictRefusals, is_one_job_unenforced};
+use kinhin_schema::rpc::{IsolationProfile, IsolationStatusReply};
+use tokio::task::spawn_blocking;
+
+use super::Service;
+use super::accounts::offers_encryption;
+use crate::doctor::{HostFindings, IsolationFindings, TokenState, engine_check, start_problem, task_problem};
+use crate::tasks::{ConfigFile, sandbox, usual_docker};
+use crate::{Answer, DockerFindings, Refusal, SetupError, Workshop, host_agents};
+
+/// What the disk says about a config.
+pub(super) struct OnDisk {
+    refused: StrictRefusals,
+    /// What the routes to the machine itself ask for, and why nothing starts there.
+    host: Option<(HostSandboxMode, Option<String>)>,
+    has_plain_tokens: bool,
+    /// What each task lacks, in the order of the config.
+    tasks: Vec<Option<String>>,
+}
+
+/// The Docker of `config`, if something uses it. Tasks do that also when no job does.
+pub(super) fn used_docker(config: &Config) -> Option<Docker> {
+    let docker = config.docker.as_ref();
+    let is_used = docker.is_some_and(|docker| docker.enabled) || config.tasks.iter().any(uses_docker);
+    is_used.then(|| docker.cloned().unwrap_or_else(usual_docker))
+}
+
+fn uses_docker(task: &Task) -> bool {
+    placement(task, host::OS) == Ok(Placement::Docker)
+}
+
+/// Why nobody can change here whether sandboxed tasks run as the user themselves. `SandboxCommand.setOwnUser`.
+#[must_use]
+pub const fn own_user_refusal(os: HostOs) -> &'static str {
+    match os {
+        HostOs::MacOs => {
+            "this version of kinhin cannot change yet whether sandboxed tasks run as your own user: that needs an \
+             administrator"
+        }
+        HostOs::Linux => {
+            "sandboxed tasks always run as your own user on Linux: only macOS asks an administrator for it"
+        }
+        HostOs::Windows => "Windows has no sandbox for tasks",
+    }
+}
+
+fn profile(reach: ProfileReach) -> IsolationProfile {
+    IsolationProfile {
+        hosts: reach.hosts,
+        name: reach.profile.as_str().to_owned(),
+        opens_shared_temp: reach.opens_shared_temp,
+        unreadable: reach.unreadable,
+        writable: reach.writable,
+    }
+}
+
+impl Service {
+    pub(super) async fn isolation_status(&self) -> Result<Answer, Refusal> {
+        Answer::with(&self.workshop.isolation_status().await?)
+    }
+}
+
+impl Workshop {
+    /// Whether tasks can run in the sandbox here, what it allows, and which accounts `strict` cannot serve. It needs no
+    /// daemon.
+    ///
+    /// # Errors
+    /// When looking breaks down.
+    pub async fn isolation_status(&self) -> Result<IsolationStatusReply, SetupError> {
+        let workshop = self.clone();
+        let look = move || {
+            // Without a good config nobody knows which accounts there are. The page is about the machine then.
+            let refused = workshop.config().map(|config| workshop.refused_accounts(&config));
+            (refused.unwrap_or_default(), workshop.outside.has_gvisor())
+        };
+        let (refused_accounts, has_gvisor) = spawn_blocking(look).await?;
+        let status = sandbox(self).status().await;
+        Ok(IsolationStatusReply {
+            engine: status.checks.iter().map(engine_check).collect(),
+            engine_install_command: status.install_command.map(str::to_owned),
+            // The containers of another system cannot use it.
+            gvisor_installed: (host::OS == HostOs::Linux).then_some(has_gvisor),
+            own_user_allowed: status.own_user_allowed,
+            profiles: status.profiles.into_iter().map(profile).collect(),
+            refused_accounts,
+            // Only a Mac has them, and this version cannot use them yet.
+            users: None,
+        })
+    }
+
+    /// Looks at all that isolates the jobs and tasks of `config` here. `found` and `docker` were looked at before.
+    pub(super) async fn examine_isolation(
+        &self,
+        config: &Config,
+        found: OnDisk,
+        docker: &DockerFindings,
+    ) -> IsolationFindings {
+        let sandboxed = config.tasks.iter().any(Task::is_sandboxed);
+        let checks = if sandboxed {
+            Some(sandbox(self).status().await.checks)
+        } else if config.uses_host() {
+            // Nothing would run in it, so it is not tried.
+            Some(sandbox(self).requirements().await.0)
+        } else {
+            None
+        };
+        let host = match found.host {
+            Some((mode, refusal)) => Some(HostFindings {
+                mode,
+                refusal,
+                has_agents: self.outside.has_host_agents(&host_agents(Some(config))).await,
+            }),
+            None => None,
+        };
+        let blocked = config.tasks.iter().zip(found.tasks).filter_map(|(task, lacks)| {
+            let machine = task_problem(task, host::OS, checks.as_deref(), docker.health.as_ref());
+            let problem = machine.or(lacks)?;
+            Some((task.name.clone(), self.redactor.redact(&problem)))
+        });
+        IsolationFindings {
+            refused: found.refused,
+            host,
+            blocked: blocked.collect(),
+            sandbox: checks,
+            has_plain_tokens: found.has_plain_tokens,
+        }
+    }
+
+    pub(super) fn isolation_on_disk(&self, config: &Config, host: &HostResources) -> OnDisk {
+        // Without settings there is no fleet either, and the report says why.
+        let settings = Settings::new(config, host).ok();
+        let uses_host = settings.as_ref().filter(|_| config.uses_host());
+        OnDisk {
+            refused: self.refused(settings.as_ref()),
+            host: uses_host.map(|settings| (settings.host_sandbox(), settings.host_refusal())),
+            has_plain_tokens: offers_encryption(&self.credentials),
+            tasks: config.tasks.iter().map(|task| self.task_lacks(task)).collect(),
+        }
+    }
+
+    /// What `strict` refuses, with what a fleet learned about the servers.
+    fn refused(&self, settings: Option<&Settings>) -> StrictRefusals {
+        let state = self.paths.state();
+        let is_unenforced = |account: &str| is_one_job_unenforced(&*self.os, &state, account);
+        settings
+            .map(|settings| settings.strict_refusals(is_unenforced))
+            .unwrap_or_default()
+    }
+
+    /// The accounts of `config` that get no runner, because `strict` cannot serve them.
+    fn refused_accounts(&self, config: &Config) -> Vec<String> {
+        let settings = Settings::new(config, &self.outside.resources()).ok();
+        let refused = self.refused(settings.as_ref()).accounts;
+        refused.into_iter().map(|(name, _)| name).collect()
+    }
+
+    /// What `task` needs that is not here: its secrets, and room for its container.
+    fn task_lacks(&self, task: &Task) -> Option<String> {
+        let missing = task.secrets.iter().filter_map(|(env, secret)| {
+            let detail = match self.token_state(&Account::task(&secret.keychain)) {
+                TokenState::Stored => return None,
+                TokenState::Missing => None,
+                TokenState::Unreadable(why) => Some(why),
+            };
+            let (env, item) = (env.clone(), secret.keychain.clone());
+            Some(MissingSecret { env, item, detail })
+        });
+        let secrets: Vec<_> = missing.collect();
+        if !secrets.is_empty() {
+            return Some(TaskProblem::SecretsMissing { secrets }.describe());
+        }
+        let place = uses_docker(task).then(|| ConfigFile::new(self.clone()).place(task))?;
+        place.err().map(|why| start_problem(&why))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doctor::tests::config_with;
+
+    #[test]
+    fn docker_is_looked_at_when_a_job_or_a_task_uses_it() {
+        let account = "{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+        let image = |more: &str| used_docker(&config_with(HostOs::MacOs, account, more)).map(|docker| docker.image);
+        let task = "tasks: [{name: a, run: ls, isolation: shared, runtime: docker}]";
+        let off = "docker: {enabled: false, image: runner}";
+        assert_eq!(image("docker: {image: runner}").as_deref(), Some("runner"));
+        assert_eq!(image(off), None);
+        assert_eq!(image(&format!("{off}\n{task}")).as_deref(), Some("runner"));
+        // Nobody needs `docker:` for a task in a container.
+        assert_eq!(image(task), Some(usual_docker().image));
+    }
+
+    #[test]
+    fn every_system_says_why_the_own_user_cannot_be_chosen() {
+        let texts = [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(own_user_refusal);
+        assert!(
+            texts[0].contains("cannot change yet") && texts[1].contains("on Linux") && texts[2].contains("Windows")
+        );
+    }
+}

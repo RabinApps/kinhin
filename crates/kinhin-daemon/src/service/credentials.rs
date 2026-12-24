@@ -10,10 +10,22 @@ use crate::doctor::TokenState;
 use crate::{Answer, Refusal, TokenOwner, Workshop};
 
 impl TokenOwner {
-    fn account(&self) -> credentials::Account {
+    pub(super) fn account(&self) -> credentials::Account {
         match self {
             Self::Account { forge, name } => credentials::Account::forge(*forge, name),
             Self::Webhook(name) => credentials::Account::alerts(name),
+        }
+    }
+
+    /// The forge and the name of the account, or the webhook, as the methods about tokens have them.
+    pub(crate) fn on_the_wire(&self) -> (Option<rpc::ForgeId>, Option<String>, Option<String>) {
+        match self {
+            Self::Account { forge, name } => (
+                Some(rpc::ForgeId::from(forge.as_str().to_owned())),
+                Some(name.to_string()),
+                None,
+            ),
+            Self::Webhook(name) => (None, None, Some(name.clone())),
         }
     }
 }
@@ -31,6 +43,15 @@ pub(super) fn usable(token: &SecretText) -> Result<Secret<String>, Refusal> {
         ));
     }
     Ok(Secret::new(token.to_owned()))
+}
+
+/// `state` and its reason.
+pub(super) fn on_the_wire(state: TokenState) -> (CredentialState, Option<String>) {
+    match state {
+        TokenState::Stored => (CredentialState::Present, None),
+        TokenState::Missing => (CredentialState::Missing, None),
+        TokenState::Unreadable(why) => (CredentialState::Locked, Some(why)),
+    }
 }
 
 impl Service {
@@ -122,19 +143,8 @@ impl Workshop {
         names.dedup();
         let owners = owners.chain(names.into_iter().map(TokenOwner::Webhook));
         let credential = |owner: TokenOwner| {
-            let (state, problem) = match self.token_state(&owner.account()) {
-                TokenState::Stored => (CredentialState::Present, None),
-                TokenState::Missing => (CredentialState::Missing, None),
-                TokenState::Unreadable(why) => (CredentialState::Locked, Some(why)),
-            };
-            let (forge, name, webhook) = match owner {
-                TokenOwner::Account { forge, name } => (
-                    Some(rpc::ForgeId::from(forge.as_str().to_owned())),
-                    Some(name.to_string()),
-                    None,
-                ),
-                TokenOwner::Webhook(name) => (None, None, Some(name)),
-            };
+            let (state, problem) = on_the_wire(self.token_state(&owner.account()));
+            let (forge, name, webhook) = owner.on_the_wire();
             StoredCredential {
                 forge,
                 name,

@@ -230,19 +230,4 @@ impl Fleet {
         self.recover().await;
         Ok(())
     }
-
-    /// Shows which accounts get no runner.
-    fn show_refusals(&self) {
-        let accounts = self.parts.settings.accounts.iter();
-        let refused: Vec<_> = accounts
-            .filter(|account| account.refusal.is_some())
-            .map(|account| format!("accounts.{}", account.name()))
-            .collect();
-        let message = format!(
-            "isolation: strict refuses {}; jobs that need strict wait there (kinhin doctor says why; isolation: shared \
-             lets them run)",
-            refused.join(", ")
-        );
-        self.board.alert("isolation", (!refused.is_empty()).then_some(message));
-    }
 }

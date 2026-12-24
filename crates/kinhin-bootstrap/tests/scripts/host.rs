@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use kinhin_bootstrap::{BootstrapError, HostAgent, HostFile, HostRegistration, HostRunner};
-use kinhin_domain::{ForgeId, HostOs, RegistrationGuest, Secret};
+use kinhin_domain::{ForgeId, HostOs, IsolationMode, RegistrationGuest, Secret};
 
 use crate::request::{Case, strings};
 
@@ -22,6 +22,33 @@ fn registers(runner: &HostRunner) -> &[String] {
 /// `path` in quotes, as the settings have it.
 fn quoted(path: &Path) -> String {
     format!("\"{}\"", path.display().to_string().replace('\\', r"\\"))
+}
+
+/// A job can read the credential of its runner, so a strict one asks the server for a runner that takes one job, and
+/// does not start when the server has not given one.
+#[test]
+fn a_strict_runner_registers_for_one_job() {
+    let case = Case {
+        isolation: IsolationMode::Strict,
+        ..Case::default()
+    };
+    let registration = on_host(&case);
+    let [runner] = registration.runners.as_slice() else {
+        panic!("{} runners", registration.runners.len());
+    };
+    assert_eq!(
+        registers(runner)[2..6],
+        ["register", "--no-interactive", "--ephemeral", "--instance"]
+    );
+    let refusal = runner.refusal.as_ref().unwrap();
+    // What gitea-runner 3.5.0 says on Gitea before 1.24.
+    let said = "poller: cannot register new runner as ephemeral upgrade Gitea to gain security, run-once will be used \
+                automatically";
+    assert!(said.contains(&refusal.said));
+    let start = "kinhin: isolation: strict starts no runner here: this server ignores --ephemeral";
+    assert!(refusal.why.starts_with(start), "{}", refusal.why);
+    let shared = on_host(&Case::default());
+    assert!(shared.runners.iter().all(|runner| runner.refusal.is_none()));
 }
 
 // HostRuntimeTests.testGiteaRegistrationScript
@@ -131,10 +158,10 @@ fn a_forge_without_host_runners_is_refused() {
     for &forge in ForgeId::ALL {
         let case = Case {
             forge,
-            ..Case::default()
+            ..Case::gitlab()
         };
         let guest = RegistrationGuest::Host;
-        let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo | ForgeId::GitHub);
+        let is_ported = !matches!(forge, ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket);
         let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
         assert_eq!(case.on_host(Path::new(FOLDER)).err(), expected, "{forge:?}");
     }
@@ -153,6 +180,7 @@ fn a_github_runner_registers_without_a_shell_and_without_its_token_as_an_argumen
     for (agent, name, folder) in [
         (HostAgent::Gitea, "gitea-runner", None),
         (HostAgent::GitHub, "actions-runner", Some("actions-runner")),
+        (HostAgent::GitLab, "gitlab-runner", None),
     ] {
         assert_eq!((agent.name(), agent.folder()), (name, folder));
     }
@@ -210,6 +238,68 @@ fn a_runner_of_a_scale_set_only_starts() {
     };
     let refusal = case.on_host(Path::new(FOLDER)).err();
     assert_eq!(refusal, Some(BootstrapError::MissingJitConfig("kinhin-1".to_owned())));
+}
+
+// HostRuntime+GitLab.swift
+#[test]
+fn a_gitlab_runner_takes_one_job_and_is_removed_afterwards() {
+    let registration = on_host(&Case::two_on_gitlab());
+    assert_eq!(registration.agent, HostAgent::GitLab);
+    for (runner, number) in registration.runners.iter().zip(1..) {
+        let (name, token) = (format!("kinhin-1-r{number}"), format!("glrt-{number}"));
+        assert_eq!(runner.folder, format!("gitlab-{number}"));
+        assert_eq!(runner.folders, ["builds", "cache"]);
+        assert!(runner.register.is_none() && runner.config.is_none() && runner.token.is_none());
+        let place = |folder: &str| {
+            Path::new(FOLDER)
+                .join(&runner.folder)
+                .join(folder)
+                .display()
+                .to_string()
+        };
+        let expected = [
+            "run-single",
+            "--description",
+            &name,
+            "--executor",
+            "shell",
+            "--builds-dir",
+            &place("builds"),
+            "--cache-dir",
+            &place("cache"),
+            "--max-builds",
+            "1",
+        ];
+        assert_eq!(runner.run.arguments, expected);
+        assert_eq!(runner.run.program, "gitlab-runner");
+        let variables: Vec<_> = runner.run.environment.values().collect();
+        assert_eq!(variables, [&token, "https://gitlab.example.com/sub"]);
+        let removal = runner.removal.as_ref().unwrap();
+        assert_eq!(removal.url, "https://gitlab.example.com/sub/api/v4/runners");
+        assert_eq!(removal.body, format!("{{\"token\":\"{token}\"}}"));
+    }
+    let on_windows = Case::gitlab().on(HostOs::Windows, Path::new(FOLDER)).unwrap();
+    assert_eq!(on_windows.runners[0].run.program, "gitlab-runner.exe");
+}
+
+#[test]
+fn a_gitlab_runner_without_what_it_needs_is_refused() {
+    let strict = Case {
+        isolation: IsolationMode::Strict,
+        ..Case::gitlab()
+    };
+    let (forge, guest) = (ForgeId::GitLab, RegistrationGuest::Host);
+    let refusal = strict.on_host(Path::new(FOLDER)).err();
+    assert_eq!(refusal, Some(BootstrapError::NotPorted { forge, guest }));
+    let without = Case {
+        runner_tokens: [].into(),
+        ..Case::gitlab()
+    };
+    let refusal = without.on_host(Path::new(FOLDER)).err();
+    assert_eq!(refusal, Some(BootstrapError::MissingRunnerToken("kinhin-1".to_owned())));
+    let folder = PathBuf::from(not_text());
+    let refusal = Case::gitlab().on_host(&folder).err();
+    assert_eq!(refusal, Some(BootstrapError::UnreadablePath(folder)));
 }
 
 #[cfg(unix)]

@@ -136,7 +136,7 @@ gives each method's request and response type. Types marked * are defined in the
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild` and `task_set_enabled` change something and take the gate; the others do not.
+`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save` and `task_set_enabled` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
@@ -146,11 +146,12 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `credential_status` | none | `CredentialStatusReply`: `{"place", "credentials"}` | Which tokens are stored: `present`, `missing` or `locked`, the last with a `problem`. Never a token |
 | `credential_set` | `{"forge", "name", "token"}` or `{"webhook", "token"}` | `CredentialSetReply`: `{"problem"?}` | Stores a token and lets the fleet use it ([below](#tokens)) |
 | `credential_delete` | `{"forge", "name"}` or `{"webhook"}` | none | Removes a stored token. One that is not there is no error |
-| `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "repositories"?, "visible"?, "check"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
+| `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "repositories"?, "visible"?, "check"?, "strictRefusal"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
 | `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load. Without a file, or one that cannot be read, the `revision` is `none` |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error. `unsupported` names the settings that this engine does not have: with one of them a config is `valid`, but no fleet starts from it |
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
 | `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
+| `isolation_status` | none | `IsolationStatusReply` | What isolates jobs and tasks on this machine ([below](#isolation)) |
 | `eta_status` | none | `ETAStatus` | When the queue will be clear and how long each running and waiting job still takes, from how long finished jobs took. `enabled: false` without `eta:` in the config; no estimates below `minSamples` jobs |
 | `eta_clear` | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
 | `eta_rebuild` | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
@@ -161,6 +162,8 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `task_run` | `{"name"}` | none | Runs a task now, or lines it up. Answers once that is decided. A task that is running and has `concurrency: forbid` is an error |
 | `task_cancel` | `{"id"}` | none | Stops a run of this daemon and does not wait for its end. Any other id is an error |
 | `task_set_enabled` | `{"name", "enabled"}` | none | Lets the schedule start a task, or not |
+| `task_save` | `{"task", "replaces"?, "secretValues"?}` | none | Adds a task to `config.yaml`, or puts it in the place of the one that `replaces` names ([below](#saving-a-task)) |
+| `task_preview` | `{"task", "replaces"?}` | `TaskPreviewReply`: `{"problem"?, "nextRuns", "storedSecrets", "secretsProblem"?, "placeProblem"?}` | What saving it would come to. Changes nothing |
 
 - **Tasks:** they need no engine, only a config that loads. While it does not load, the tasks of the last good one go on. A change of `tasks:` counts within seconds, without
   `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
@@ -179,6 +182,9 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
   `setupProblem` is the same reason as in `host_info`.
+- **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
+  accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
+- **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.
 - **`alerts` in `doctor`:** whether each webhook has the token that it names. Absent while `alerts.enabled` is off. `kinhin-rs doctor --json` prints the whole document
   without asking a daemon.
 - **Labels in `config_validate`:** without `labels:` in the config they are those of the machine: `macos` and its architecture on a Mac, the labels of the Linux
@@ -220,6 +226,28 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 - **`forge_probe`** stores nothing, and a token that does not work is an answer. Without `token` it takes the stored one. `problem`: the token is of no use at all, or nothing can be said
   about it. `repositories`: at most 300 names, and `visible` how many there are; both are absent when the forge did not list them. `check` comes with a `scope` only: whether the
   account could serve it, by the rules of the config file and then by connecting as the engine does.
+- **Plain http:** without `allowInsecureHTTP` a server at an `http` address gets no token. `problem` then names `allow_insecure_http`. A server on this machine needs no consent.
+- **`strictRefusal`:** why `isolation: strict` would give this account no runner here. A setup that ignores it ends with a fleet that runs no job, so offer `isolation: shared`.
+
+### Isolation
+`isolation_status` looks at the machine and at `config.yaml` each time. It also works without a config.
+
+- **`engine`:** what the [task sandbox](tasks.md) needs, one check each, with the version that is there and the oldest that works. `engineInstallCommand` installs what is missing, and is absent when nothing is.
+- **`profiles`:** what a task may reach with each profile: where it can write, what it cannot read, and which hosts it reaches.
+- **`refusedAccounts`:** the accounts that get no runner here, because `strict` cannot hold for them.
+- **`gvisorInstalled`:** absent where gVisor cannot run.
+- **`users` and `ownUserAllowed`:** the sandbox users and the consent to the user's own account belong to macOS. This daemon has neither yet: `users` is absent and `ownUserAllowed` is false.
+  `allow_own_user_sandbox` is refused, and `capabilities` does not name it.
+
+### Saving a task
+`task` has the shape of a task in `task_list`, with every field that is required there.
+
+- **All or nothing:** the task is checked first, then the values of its secrets are stored, then the file is written. When one step fails, the values that were there before are back.
+- **`secretValues`:** `{"item", "secret"}` for each value, by the name of its Keychain item. The task has to name the item. A value is never sent back; `storedSecrets` says which items have one.
+- **What was hidden:** a `run` or a value in `env` that comes back just as `task_list` showed it, with `[REDACTED]`, keeps what the file has. Anywhere else the mask is an error.
+- **The file:** only the keys that say something else now are written, so comments stay. `reload_config` is not needed.
+- **A new name:** a task that was switched off stays off. Its earlier runs stay under the old name.
+- **`problem`** in a preview is why `task_save` would refuse it. `placeProblem`: it can be saved, but not run on this machine. `nextRuns` has the next three times at most.
 
 ### Editing the config
 `config_edit` changes the file that `revision` names, the one of the last `config_get`. It takes either `edits`, which are made in order and saved all together or

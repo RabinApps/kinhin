@@ -24,6 +24,29 @@ impl HostOs {
         }
     }
 
+    /// Where a job without isolation runs, in a message: "jobs run directly on your Mac".
+    #[must_use]
+    pub const fn machine(self) -> &'static str {
+        match self {
+            Self::MacOs => "your Mac",
+            Self::Linux => "this Linux host",
+            Self::Windows => "this Windows PC",
+        }
+    }
+
+    /// What a job without isolation can do, as a sentence for whoever allows it. `None` on a Mac, whose Keychain keeps
+    /// kinhin's tokens from other programs and where the texts are those of Swift.
+    #[must_use]
+    pub const fn host_job_rights(self) -> Option<&'static str> {
+        match self {
+            Self::MacOs => None,
+            Self::Linux | Self::Windows => Some(
+                "Such a job runs as the user that runs kinhin: it can read all files of that user, also kinhin's \
+                 tokens, and use Docker if that user can",
+            ),
+        }
+    }
+
     /// What runs a strict task on a host, in a message: "A runner VM cannot see…".
     #[must_use]
     pub const fn task_runner(self) -> &'static str {
@@ -96,6 +119,17 @@ mod tests {
             (HostOs::Windows.noun(), HostOs::Windows.task_runner()),
             ("Windows PC", "Docker container")
         );
+    }
+
+    #[test]
+    fn only_a_keychain_keeps_the_tokens_from_a_job() {
+        assert_eq!(HostOs::MacOs.machine(), "your Mac");
+        assert_eq!(HostOs::MacOs.host_job_rights(), None);
+        for (os, machine) in [(HostOs::Linux, "this Linux host"), (HostOs::Windows, "this Windows PC")] {
+            assert_eq!(os.machine(), machine);
+            let rights = os.host_job_rights().unwrap();
+            assert!(rights.contains("also kinhin's tokens, and use Docker"), "{rights}");
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@
 
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
 
+use crate::refusals::Refusals;
 use crate::settings::Settings;
 
 /// Why an instance that [`Settings::accepts`] refuses is removed.
@@ -62,9 +63,9 @@ pub(crate) fn instance_of_runner(name: &str) -> &str {
 impl Settings {
     /// Whether `record`'s instance is isolated enough for the jobs of its account. Without a configured account that is
     /// for the jobs of any.
-    pub(crate) fn accepts(&self, record: &VmRecord) -> bool {
+    pub(crate) fn accepts(&self, record: &VmRecord, refusals: &Refusals) -> bool {
         let account = record.platform.as_deref().and_then(|name| self.account(name));
-        let is_refused = account.map_or(!self.serves_any(), |account| account.refusal.is_some());
+        let is_refused = refusals.refuse_record(record);
         let strictest = || self.accounts.iter().map(|account| account.isolation).min();
         let required = account.map(|account| account.isolation).or_else(strictest);
         // The modes are ordered from the strictest.
@@ -75,6 +76,14 @@ impl Settings {
             return !is_refused && !is_foreign && self.runs(RuntimeId::Host);
         }
         !is_refused && is_enough && !is_foreign && (is_strict(record) || self.meets_guest_settings(record))
+    }
+
+    /// The mode of a container on `runtime` whose record is lost. It can only have been built without isolation where
+    /// some account asks for that, and then it counts as such.
+    pub(crate) fn lost_mode(&self, runtime: RuntimeId) -> Option<IsolationMode> {
+        let mut modes = self.accounts.iter().map(|account| account.isolation);
+        let has_none = runtime != RuntimeId::Host && modes.any(|mode| mode == IsolationMode::Off);
+        has_none.then_some(IsolationMode::Off)
     }
 
     /// Writes into the record of a new instance on `runtime` what it is built with. `account` is the isolation of the
@@ -103,6 +112,7 @@ mod tests {
     use kinhin_domain::{Timestamp, VmPhase};
 
     use super::*;
+    use crate::refusals::OneJob;
     use crate::settings::tests::settings_of;
 
     fn record(account: Option<&str>, isolation: Option<&str>) -> VmRecord {
@@ -125,6 +135,7 @@ mod tests {
             account("lax", "isolation: shared"),
         ];
         let settings = settings_of(&entries.join(", "), "");
+        let refusals = settings.refusals(|_| OneJob::Held);
         for (account, isolation, fits) in [
             (Some("main"), Some("strict"), true),
             (Some("main"), Some("shared"), false),
@@ -137,7 +148,7 @@ mod tests {
             (None, Some("strict"), true),
         ] {
             assert_eq!(
-                settings.accepts(&record(account, isolation)),
+                settings.accepts(&record(account, isolation), &refusals),
                 fits,
                 "{account:?} {isolation:?}"
             );
@@ -146,7 +157,20 @@ mod tests {
             outside_runner: Some(true),
             ..record(Some("main"), Some("strict"))
         };
-        assert!(!settings.accepts(&outside));
+        assert!(!settings.accepts(&outside, &refusals));
+    }
+
+    /// `FleetEngine.adoptedStamp`: a container whose record is lost counts as what the loosest account builds.
+    #[test]
+    fn a_lost_container_is_only_as_isolated_as_it_must_have_been() {
+        let account = |isolation: &str| {
+            format!("{{name: a, forge: gitea, scope: a/b, instance: 'https://a.org', isolation: {isolation}}}")
+        };
+        for (isolation, expected) in [("strict", None), ("shared", None), ("none", Some(IsolationMode::Off))] {
+            let settings = settings_of(&account(isolation), "");
+            assert_eq!(settings.lost_mode(RuntimeId::Docker), expected, "{isolation}");
+            assert_eq!(settings.lost_mode(RuntimeId::Host), None, "{isolation}");
+        }
     }
 
     #[test]

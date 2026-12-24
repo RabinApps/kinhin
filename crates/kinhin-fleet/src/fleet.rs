@@ -25,10 +25,11 @@ use crate::jobs::Jobs;
 use crate::live_log::LiveLogs;
 use crate::lock::lock;
 use crate::now::Now;
-use crate::one_job::OneJobMarks;
+use crate::one_job::{MARKS, OneJobMarks};
 use crate::pacer::Pacer;
 use crate::parts::Parts;
 use crate::pipeline::PipelineCache;
+use crate::refusals::Refusal;
 use crate::runners::Directory;
 use crate::store::Store;
 use crate::sweep::Sightings;
@@ -56,6 +57,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `teardowns` | the instances that are being torn down | to add, find or remove one |
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
+/// | `refused` | what `isolation: strict` refused at the last look | to replace it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -93,6 +95,7 @@ pub(crate) struct Fleet {
     pub(crate) teardowns: Mutex<BTreeSet<InstanceId>>,
     pub(crate) spared: Mutex<BTreeMap<InstanceId, Instant>>,
     pub(crate) ordered: Mutex<BTreeSet<InstanceId>>,
+    pub(crate) refused: Mutex<Vec<(String, Refusal)>>,
     pub(crate) sightings: Mutex<Sightings>,
     pub(crate) tasks: TaskTracker,
     /// One permit for each teardown that may run.
@@ -126,7 +129,7 @@ impl Fleet {
             board,
             directory: Directory::new(parts.timings.runner_list),
             pacer: Pacer::new(parts.timings.spawn),
-            marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join("one-job-unenforced")),
+            marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join(MARKS)),
             hold: DrainHold::default(),
             healer: Healer::new(&parts, now.clone()),
             follower: ImageFollower::default(),
@@ -146,6 +149,7 @@ impl Fleet {
             teardowns: Mutex::default(),
             spared: Mutex::default(),
             ordered: Mutex::default(),
+            refused: Mutex::default(),
             sightings: Mutex::default(),
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),

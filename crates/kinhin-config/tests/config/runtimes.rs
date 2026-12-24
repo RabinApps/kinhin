@@ -216,6 +216,24 @@ fn a_host_without_tart_runs_jobs_in_docker() {
     for os in [Linux, Windows] {
         assert!(read_on(routed, os).unwrap().uses_host());
     }
+    // Whoever allows it has to know what they allow.
+    let refused = "docker: {image: ci}\nruntimes: {routes: [{pattern: a/b, runtime: host}]}";
+    for (os, message) in [
+        (
+            Linux,
+            "runtimes.routes entry 'a/b' targets runtime 'host' — jobs run directly on this Linux host, unisolated. \
+             Such a job runs as the user that runs kinhin: it can read all files of that user, also kinhin's tokens, \
+             and use Docker if that user can. Review the risk, then add \"consent: true\" to the route",
+        ),
+        (
+            Windows,
+            "runtimes.routes entry 'a/b' targets runtime 'host' — jobs run directly on this Windows PC, unisolated. \
+             Such a job runs as the user that runs kinhin: it can read all files of that user, also kinhin's tokens, \
+             and use Docker if that user can. Review the risk, then add \"consent: true\" to the route",
+        ),
+    ] {
+        assert_refused_on(os, &[(refused, message)]);
+    }
     let mac = "docker: {image: ci}\nruntimes: {default: tart}";
     assert!(read_on(mac, MacOs).is_ok());
     assert_refused_on(

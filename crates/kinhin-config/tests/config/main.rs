@@ -23,6 +23,7 @@ mod runtimes;
 mod shown;
 mod storage;
 mod support;
+mod task_draft;
 mod tasks;
 mod telemetry;
 mod template;

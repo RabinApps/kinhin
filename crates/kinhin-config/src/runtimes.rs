@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_domain::{HostFacts, IsolationMode, RuntimeId};
+use kinhin_domain::{HostFacts, HostOs, IsolationMode, RuntimeId};
 
 use crate::containers::Container;
 use crate::docker::Docker;
@@ -65,7 +65,7 @@ pub(crate) fn read(
             );
         }
     }
-    let routes = read_routes(written.routes.as_deref().unwrap_or_default())?;
+    let routes = read_routes(written.routes.as_deref().unwrap_or_default(), host.os)?;
     let platform_default = RuntimeId::platform_default(host);
     let default = written.default.as_deref().unwrap_or(platform_default.as_str());
     let names = budget
@@ -158,8 +158,11 @@ fn check_enabled(runtimes: &Runtimes, container: Option<&Container>, docker: Opt
     Ok(())
 }
 
-fn read_routes(written: &[written::Route]) -> Result<Vec<NamedRoute<'_>>> {
-    let routes = written.iter().map(read_route).collect::<Result<Vec<_>>>()?;
+fn read_routes(written: &[written::Route], os: HostOs) -> Result<Vec<NamedRoute<'_>>> {
+    let routes = written
+        .iter()
+        .map(|route| read_route(route, os))
+        .collect::<Result<Vec<_>>>()?;
     let mut patterns = BTreeSet::new();
     if let Some(route) = routes.iter().find(|route| !patterns.insert(route.pattern)) {
         invalid!("duplicate runtimes.routes pattern '{}'", route.pattern);
@@ -167,7 +170,7 @@ fn read_routes(written: &[written::Route]) -> Result<Vec<NamedRoute<'_>>> {
     Ok(routes)
 }
 
-fn read_route(written: &written::Route) -> Result<NamedRoute<'_>> {
+fn read_route(written: &written::Route, os: HostOs) -> Result<NamedRoute<'_>> {
     let pattern = written.pattern.as_deref().unwrap_or_default();
     if pattern.is_empty() {
         invalid!("runtimes.routes entries need a non-empty pattern");
@@ -188,9 +191,12 @@ fn read_route(written: &written::Route) -> Result<NamedRoute<'_>> {
     }
     let is_host = runtime == RuntimeId::Host.as_str();
     if is_host && written.consent != Some(true) {
+        let rights = os.host_job_rights();
+        let rights = rights.map(|rights| format!("{rights}. ")).unwrap_or_default();
         invalid!(
-            "{key} targets runtime 'host' — jobs run directly on your Mac, unisolated. Review the risk, then add \
-             \"consent: true\" to the route"
+            "{key} targets runtime 'host' — jobs run directly on {}, unisolated. {rights}Review the risk, then add \
+             \"consent: true\" to the route",
+            os.machine()
         );
     }
     if !is_host && written.consent.is_some() {

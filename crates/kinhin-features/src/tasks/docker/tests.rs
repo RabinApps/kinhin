@@ -543,10 +543,10 @@ mod scripts {
         let home = Home::new();
         let mut asked = attempt();
         asked.task.run = "cat\npwd | sed 's|.*/||'\necho \"$KEY $KINHIN_TASK $KINHIN_TASK_RUN_ID $KINHIN_TASK_ATTEMPT\"\n\
-                          od -An -c \"$KINHIN_SECRETS_DIR/BIN\" | tr -s ' '\ncat \"$KINHIN_SECRETS_DIR/KEY\" >&2\nexit 4"
+                          od -An -c \"$KINHIN_SECRETS_DIR/BIN\" | tr -d ' \\n'; echo\ncat \"$KINHIN_SECRETS_DIR/KEY\" >&2\nexit 4"
             .to_owned();
         let result = home.run(script::of(&asked)).await;
-        let expected = "kinhin-task\nit's nightly 0a1b2c3d 2\n a \\ \\0 b\nit's";
+        let expected = "kinhin-task\nit's nightly 0a1b2c3d 2\na\\\\0b\nit's";
         assert_eq!(
             (result.exit_code, result.stdout.as_str(), result.stderr.as_str()),
             (4, expected, "")

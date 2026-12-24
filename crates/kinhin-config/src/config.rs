@@ -303,7 +303,7 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
             storage::read(written),
         ),
     };
-    config.check_host_scopes(findings);
+    config.check_host_scopes(host.os, findings);
     config.check_ephemeral(findings);
     findings.keep(&(), config.check_shared_vms());
     min_idle::check(&config, findings);
@@ -349,13 +349,14 @@ impl Config {
 
     /// The runner on the host registers for all of its account's scope, whatever the routes say, so with one each
     /// account has to be a single repository. The engine also refuses a GitLab path that turns out to be a group.
-    fn check_host_scopes(&self, findings: &mut Findings) {
+    fn check_host_scopes(&self, os: HostOs, findings: &mut Findings) {
         let accounts = self.accounts.iter().filter(|_| self.uses_host());
         for Account { name, scope, .. } in accounts.filter(|account| !account.is_single_repository()) {
             findings.add(format!(
                 "account '{name}' (scope '{scope}') would expose host mode to everything in that scope: the host \
-                 runner registers at the account's scope, so any workflow there could run unisolated on your Mac. With \
-                 a runtime 'host' route, give every account a single-repository scope (owner/name)"
+                 runner registers at the account's scope, so any workflow there could run unisolated on {}. With a \
+                 runtime 'host' route, give every account a single-repository scope (owner/name)",
+                os.machine()
             ));
         }
     }

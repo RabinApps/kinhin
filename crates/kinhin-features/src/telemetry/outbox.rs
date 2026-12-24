@@ -89,7 +89,8 @@ impl Folder {
         let done = spawn_blocking(move || work(&folder)).await;
         let done = done.map_err(io::Error::from).map_err(kinhin_core::Error::from);
         done.and_then(convert::identity)
-            .map_err(|why| format!("telemetry.persist: {}: {why}", path.display()))
+            // The reason first: problems that begin the same are logged as one, and a path can be long.
+            .map_err(|why| format!("telemetry.persist: {why}: {}", path.display()))
     }
 
     /// The files, the oldest first: each is called after the time it was written.

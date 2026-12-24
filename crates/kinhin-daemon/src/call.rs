@@ -2,6 +2,7 @@
 //! `Daemon+Handler.swift`.
 
 mod config_edit;
+mod task;
 
 use std::time::Duration;
 
@@ -10,17 +11,19 @@ use kinhin_core::log::Log;
 use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, BenchStatusRequest, BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite,
-    ConfigValidateRequest, CredentialDeleteRequest, CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId,
-    ForgeJobsRequest, ForgeProbeRequest, GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest,
-    QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TaskEnabledRequest, TaskNameRequest,
-    TaskRunIdRequest, TokenReplaceRequest, VmDeleteRequest,
+    AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, BenchmarkOptions,
+    BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ConfigValidateRequest, CredentialDeleteRequest,
+    CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, ForgeProbeRequest,
+    GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest,
+    RuntimeId, StatusRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest, TokenReplaceRequest,
+    VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
 use crate::wire::describe;
 
 pub use config_edit::ConfigChange;
+pub use task::TaskChange;
 
 /// How long a drain asked for over the RPC lasts unless it is asked for again: whoever waits for it may be killed and
 /// never lift it. Far longer than the time between two requests and than the restart they are for (`DrainHold.lease`).
@@ -81,6 +84,10 @@ pub enum Call {
         /// Whether it may.
         is_enabled: bool,
     },
+    /// Adds a task to the config file or changes one, with its secrets: all of it or nothing.
+    TaskSave(Box<TaskChange>),
+    /// Says what saving a task would come to. Answers a `TaskPreviewReply`.
+    TaskPreview(Box<TaskChange>),
     /// Deletes an instance.
     DeleteVm {
         /// The instance.
@@ -159,6 +166,13 @@ pub enum Call {
     EtaRebuild,
     /// Answers a `HostInfoReply`.
     HostInfo,
+    /// Answers an `IsolationStatusReply`.
+    IsolationStatus,
+    /// Lets sandboxed tasks run as the user themselves, or not.
+    AllowOwnUserSandbox {
+        /// Whether they may.
+        is_allowed: bool,
+    },
     /// Answers a `SetupStatusReply`.
     SetupStatus,
     /// Answers a `RuntimesStatusReply`.
@@ -262,6 +276,7 @@ pub(crate) enum Undecodable {
 const NEEDS_ID: Undecodable = Undecodable::Payload(r#"expected {"id": "..."}"#);
 const NEEDS_NAME: Undecodable = Undecodable::Payload(r#"expected {"name": "..."}"#);
 const NEEDS_SWITCH: Undecodable = Undecodable::Payload(r#"expected {"name": "...", "enabled": true}"#);
+const NEEDS_TASK: Undecodable = Undecodable::Payload(r#"expected {"task": {"name": "...", "run": "...", ...}}"#);
 const NEEDS_JOB: Undecodable = Undecodable::Payload(r#"expected {"id": "...", "jobID": "..."}"#);
 const NEEDS_FORGE: Undecodable = Undecodable::Payload(r#"expected {"forge": "github"}"#);
 const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#);
@@ -277,6 +292,7 @@ const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
+const NEEDS_PERMISSION: Undecodable = Undecodable::Payload("expected {\"allowed\": bool}");
 const NEEDS_NOTHING: Undecodable = Undecodable::Payload("expected {}");
 const NEEDS_OPTIONS: Undecodable = Undecodable::Payload("expected benchmark options");
 
@@ -298,22 +314,21 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::Drain => Ok(Call::Drain { lease: DRAIN_LEASE }),
         RpcMethod::Undrain => Ok(Call::Undrain),
         RpcMethod::CancelTasks => Ok(Call::CancelTasks),
-        RpcMethod::TaskList => Ok(Call::TaskList),
-        RpcMethod::TaskDetail => payload.task().map(|name| Call::TaskDetail { name }),
-        RpcMethod::TaskRun => payload.task().map(|name| Call::TaskRun { name }),
-        RpcMethod::TaskLog => payload.run().map(|id| Call::TaskLog { id }),
-        RpcMethod::TaskCancel => payload.run().map(|id| Call::TaskCancel { id }),
-        RpcMethod::TaskSetEnabled => payload.read().map(set_enabled).ok_or(NEEDS_SWITCH),
+        RpcMethod::TaskList
+        | RpcMethod::TaskDetail
+        | RpcMethod::TaskRun
+        | RpcMethod::TaskLog
+        | RpcMethod::TaskCancel
+        | RpcMethod::TaskSetEnabled
+        | RpcMethod::TaskSave
+        | RpcMethod::TaskPreview => payload.about_tasks(),
         RpcMethod::DeleteVm => payload.instance().map(|id| Call::DeleteVm { id }),
         RpcMethod::PipelineDetail => payload.instance().map(|id| Call::PipelineDetail { id }),
         RpcMethod::PipelineLog => payload.read().map(Call::PipelineLog).ok_or(NEEDS_JOB),
         RpcMethod::RequeueQueuedJobs => payload.forge().map(|forge| Call::RequeueQueuedJobs { forge }),
         RpcMethod::SkipQueuedJobs => payload.forge().map(|forge| Call::SkipQueuedJobs { forge }),
         RpcMethod::PinQueuedJob => payload.read().map(Call::PinQueuedJob).ok_or(NEEDS_ID),
-        RpcMethod::UnpinQueuedJob => payload
-            .read()
-            .map(|job: QueuedJobRequest| Call::UnpinQueuedJob { id: job.id })
-            .ok_or(NEEDS_ID),
+        RpcMethod::UnpinQueuedJob => payload.job().map(|id| Call::UnpinQueuedJob { id }),
         RpcMethod::ReplaceToken => payload
             .read()
             .map(|swap: TokenReplaceRequest| Call::ReplaceToken { token: swap.pat })
@@ -343,6 +358,8 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::EtaClear => payload.nothing().map(|()| Call::EtaClear),
         RpcMethod::EtaRebuild => payload.nothing().map(|()| Call::EtaRebuild),
         RpcMethod::HostInfo => Ok(Call::HostInfo),
+        RpcMethod::IsolationStatus => Ok(Call::IsolationStatus),
+        RpcMethod::AllowOwnUserSandbox => payload.permission(),
         RpcMethod::SetupStatus => Ok(Call::SetupStatus),
         RpcMethod::RuntimesStatus => Ok(Call::RuntimesStatus),
         RpcMethod::CredentialStatus => Ok(Call::CredentialStatus),
@@ -413,6 +430,32 @@ impl Payload<'_> {
 
     fn run(&self) -> Result<String, Undecodable> {
         self.read().map(|asked: TaskRunIdRequest| asked.id).ok_or(NEEDS_ID)
+    }
+
+    fn job(&self) -> Result<String, Undecodable> {
+        self.read().map(|job: QueuedJobRequest| job.id).ok_or(NEEDS_ID)
+    }
+
+    /// What the `task_*` methods ask.
+    fn about_tasks(&self) -> Result<Call, Undecodable> {
+        match &self.request.method {
+            RpcMethod::TaskDetail => self.task().map(|name| Call::TaskDetail { name }),
+            RpcMethod::TaskRun => self.task().map(|name| Call::TaskRun { name }),
+            RpcMethod::TaskLog => self.run().map(|id| Call::TaskLog { id }),
+            RpcMethod::TaskCancel => self.run().map(|id| Call::TaskCancel { id }),
+            RpcMethod::TaskSetEnabled => self.read().map(set_enabled).ok_or(NEEDS_SWITCH),
+            RpcMethod::TaskSave => self.read().map(task::save).map(Call::TaskSave).ok_or(NEEDS_TASK),
+            RpcMethod::TaskPreview => self.read().map(task::preview).map(Call::TaskPreview).ok_or(NEEDS_TASK),
+            _ => Ok(Call::TaskList),
+        }
+    }
+
+    fn permission(&self) -> Result<Call, Undecodable> {
+        self.read()
+            .map(|asked: AllowOwnUserSandboxRequest| Call::AllowOwnUserSandbox {
+                is_allowed: asked.allowed,
+            })
+            .ok_or(NEEDS_PERMISSION)
     }
 
     fn nothing(&self) -> Result<(), Undecodable> {

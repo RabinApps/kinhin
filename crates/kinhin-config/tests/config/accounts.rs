@@ -494,3 +494,24 @@ fn a_route_to_the_host_needs_accounts_of_one_repository() {
         ),
     ]);
 }
+
+/// `InsecureHTTPTests`
+#[test]
+fn plain_http_shows_the_token_to_the_network() {
+    let at = |instance: &str, allowed: &str| {
+        account(&format!(
+            "{{name: a, forge: gitea, scope: me, instance: '{instance}'{allowed}}}"
+        ))
+    };
+    let mut open = at("http://git.home.lan", ", allow_insecure_http: true");
+    assert!(open.sends_token_in_cleartext());
+    assert_eq!(open.plain_http_problem(), None);
+    open.allow_insecure_http = false;
+    let problem = open.plain_http_problem().unwrap();
+    assert!(problem.contains("allow_insecure_http: true"), "{problem}");
+    for safe in ["https://git.home.lan", "http://127.0.0.1:3000"] {
+        let account = at(safe, "");
+        assert!(!account.sends_token_in_cleartext(), "{safe}");
+        assert_eq!(account.plain_http_problem(), None, "{safe}");
+    }
+}

@@ -11,6 +11,7 @@ mod lifecycle;
 mod output;
 mod programs;
 mod registration;
+mod removal;
 mod survivors;
 
 use std::env;
@@ -45,6 +46,8 @@ const TESTS: &[Test] = tests![
     installer::github_s_runner_is_unpacked_from_its_archive,
     installer::an_archive_that_is_not_a_runner_is_refused,
     installer::github_has_no_pinned_version,
+    installer::gitlab_s_runner_is_checked_against_the_list_of_its_release,
+    installer::a_runner_of_gitlab_that_was_not_published_is_refused,
     lifecycle::a_job_runs_until_its_instance_is_removed,
     lifecycle::a_runner_that_ended_takes_its_jobs_with_it,
     lifecycle::a_runner_that_does_not_end_when_asked_is_killed,
@@ -55,9 +58,12 @@ const TESTS: &[Test] = tests![
     output::only_logs_are_read,
     output::it_ends_in_time_and_when_cancelled,
     registration::a_failed_registration_starts_nothing,
+    registration::a_registration_that_is_not_what_was_asked_for_starts_nothing,
     registration::a_cancelled_registration_stops,
     registration::it_comes_from_the_request,
     registration::each_github_runner_has_its_own_agent,
+    removal::a_runner_is_removed_after_its_job,
+    removal::a_server_that_does_not_answer_keeps_the_runner,
     survivors::a_job_outlives_kinhin,
     survivors::a_process_with_the_number_of_a_runner_is_left_alone,
     survivors::a_damaged_record_is_no_runner,

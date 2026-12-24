@@ -11,12 +11,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+use kinhin_bootstrap::HostRemoval;
 use kinhin_core::os::{Os, SystemOs};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use super::folder::write_record;
 use super::processes::{self, Record, identity};
+use super::removal;
 
 /// The only argument of kinhin's command when it is to be such a process: then it has to call [`supervise_host_runner`]
 /// and nothing else.
@@ -37,6 +39,8 @@ pub(super) struct Order {
     pub(super) arguments: Vec<String>,
     /// The variables it gets besides those of kinhin.
     pub(super) environment: BTreeMap<String, String>,
+    /// What to do on the server once the runner has ended.
+    pub(super) removal: Option<HostRemoval>,
 }
 
 /// Starts the runner that `input` describes, says so on `output`, and returns when the runner and everything it started
@@ -45,15 +49,20 @@ pub fn supervise_host_runner(input: &mut dyn Read, output: &mut dyn Write) {
     let mut text = String::new();
     let order = input.read_to_string(&mut text);
     let order = order.and_then(|_| serde_json::from_str::<Order>(&text).map_err(io::Error::from));
-    let runner = order.and_then(|order| processes::enter().and_then(|()| start(&SystemOs, &order)));
+    let runner = order.and_then(|order| {
+        let runner = processes::enter().and_then(|()| start(&SystemOs, &order));
+        runner.map(|runner| (runner, order.removal))
+    });
     // Nobody listens any more when kinhin ended meanwhile. The runner stays: the next kinhin finds its record.
     let mut answer = |answer: &str| {
         let _ = writeln!(output, "{ANSWER}{answer}").and_then(|()| output.flush());
     };
     match runner {
-        Ok(runner) => {
+        Ok((runner, removal)) => {
             answer(STARTED);
             processes::wait(runner);
+            // First: the fleet removes the instance once its runner is gone from the server, and with it what is left.
+            removal.iter().for_each(removal::remove);
             // Nobody is left to hear of a process that cannot be ended.
             let _ = processes::leave();
         }

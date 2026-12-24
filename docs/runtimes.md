@@ -895,3 +895,44 @@ runtimes:
 - **The machine isn't reset between jobs.** Each runner is ephemeral and gets a work directory that is scrubbed
   afterwards, but anything a job installs outside it persists.
 - Host routes work for GitHub, Gitea, Forgejo and GitLab (the last three run live in the e2e suite).
+
+### Host mode on a Linux host
+
+> Only in the new engine, which is not released yet. The released kinhin runs the jobs of a Linux host in Docker and has no
+> agent for host mode there.
+
+Docker stays the default. Jobs run on the machine itself only where a route says so, with the same rules as on a Mac:
+`consent: true` for each route, and one repository for each account.
+
+```yaml
+runtimes:
+  default: docker
+  routes:
+    - pattern: "acme/scripts"
+      runtime: host
+      consent: true
+      isolation: none # says that you know the job is not isolated
+```
+
+**The job runs as the user that runs kinhin, and nothing holds it in.** On Linux that is more than on a Mac:
+
+- **It can read kinhin's tokens.** A Mac keeps them in the Keychain. On Linux they are in a file of your user, in
+  `~/.local/share/Kinhin`. Encrypting that file does not help here: whatever kinhin can use to open it, a program of the same
+  user can use too.
+- **It can use Docker if that user can,** and whoever can use Docker's socket is `root` on the machine.
+- **It can talk to kinhin itself,** for example to change its config.
+- **It can read and change every other file of that user,** such as `~/.ssh`, and what it installs there stays.
+
+kinhin takes its own variables (`KINHIN_*`) out of the job's environment, gives every runner an empty work folder, and ends
+every process the job started when the job is over, also those that detached themselves. That keeps jobs tidy. It does not stop a
+hostile one.
+
+So allow it only for repositories where everyone who can change a workflow may have that user's rights. To limit what such a job can
+reach, run kinhin as a user of its own, with no other files and with tokens for those repositories only. Do not run it as `root`.
+If a job needs no access to the machine, leave it in Docker.
+
+Install the agent once with `kinhin setup repair host-agent`. A restart of the service leaves running jobs alone
+(`KillMode=process` in the systemd unit). A unit from an older version does not have that line: run `kinhin daemon install` again.
+
+A `strict` account gets a host runner only when its server limits a runner to one job, because the job can read the runner's
+credential: Gitea 1.24, Forgejo 15 or later. Until the server has said so, the job waits and `kinhin status` says why.
