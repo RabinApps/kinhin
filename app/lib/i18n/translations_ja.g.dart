@@ -2053,6 +2053,8 @@ class _Translations$fleet$queue$ja extends Translations$fleet$queue$en {
   @override
   String get noForges => 'フォージが接続されていません — キューは常に空になります。';
   @override
+  String get none => '待機中のジョブはありません。';
+  @override
   String get pinnedNote => '固定したジョブは、そのランタイムが受け入れられる場合に、次の空き VM 枠で優先されます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。';
   @override
   String get dragNote => '固定したジョブをドラッグして、次の空き VM 枠でどのランタイムを優先するかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。';

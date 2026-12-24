@@ -115,6 +115,7 @@
     "waiting": "waiting {time}",
     "more": "{n} more",
     "noForges": "No forges attached — queue will always be empty.",
+    "none": "No jobs waiting.",
     "pinnedNote": "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.",
     "dragNote": "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.",
     "move": "Move {name}"

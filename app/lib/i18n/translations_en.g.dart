@@ -2510,6 +2510,9 @@ class Translations$fleet$queue$en {
   /// en: 'No forges attached — queue will always be empty.'
   String get noForges => 'No forges attached — queue will always be empty.';
 
+  /// en: 'No jobs waiting.'
+  String get none => 'No jobs waiting.';
+
   /// en: 'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.'
   String get pinnedNote =>
       'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.';

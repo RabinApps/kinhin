@@ -2119,6 +2119,8 @@ class _Translations$fleet$queue$es extends Translations$fleet$queue$en {
   @override
   String get noForges => 'No hay forjas conectadas: la cola siempre estará vacía.';
   @override
+  String get none => 'No hay trabajos en espera.';
+  @override
   String get pinnedNote =>
       'Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.';
   @override

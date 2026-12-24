@@ -2126,6 +2126,8 @@ class _Translations$fleet$queue$ar extends Translations$fleet$queue$en {
   @override
   String get noForges => 'لا توجد forges مرتبطة — الطابور سيبقى فارغًا دائمًا.';
   @override
+  String get none => 'لا توجد مهام في الانتظار.';
+  @override
   String get pinnedNote =>
       'تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
   @override

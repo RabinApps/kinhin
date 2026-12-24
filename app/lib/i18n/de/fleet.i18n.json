@@ -115,6 +115,7 @@
     "waiting": "wartet {time}",
     "more": "{n} weitere",
     "noForges": "Keine Forges verbunden – die Warteschlange bleibt immer leer.",
+    "none": "Keine wartenden Jobs.",
     "pinnedNote": "Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
     "dragNote": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
     "move": "{name} verschieben"

@@ -54,6 +54,37 @@ FleetOverview _overview({
 );
 
 void main() {
+  test('only an account with waiting jobs has something to requeue or skip', () {
+    List<String> names(int queued, Map<String, int>? counts) => [
+      for (final account in FleetOverview(
+        FleetStatus(
+          capacityCap: 1,
+          desired: 0,
+          jobCapacity: 1,
+          paused: false,
+          queueDepth: queued,
+          records: const [],
+          running: true,
+          updatedAt: _ago(Duration.zero),
+          forges: const [
+            AttachedForge(account: 'github', attributesByRepo: false, forge: ForgeId.github),
+            AttachedForge(account: 'work', attributesByRepo: false, forge: ForgeId.gitlab),
+          ],
+          queueByForge: counts,
+          queuedJobs: [for (var i = 0; i < queued; i++) const FleetJobsReportEntry(forge: 'github', name: 'a')],
+        ),
+        now: _now,
+      ).accountsWithQueue)
+        account.account,
+    ];
+    expect(names(1, {'github': 0, 'work': 1}), ['work']);
+    expect(names(1, {'work': 1}), ['github', 'work'], reason: 'one that was not counted may have some');
+    expect(names(0, {'github': 0, 'work': 0}), isEmpty);
+    expect(names(1, null), ['github', 'work'], reason: 'an older daemon does not count by account');
+    expect(names(0, null), isEmpty);
+    expect(_overview().accountsWithQueue, isEmpty);
+  });
+
   group('lanes', () {
     test('a fleet with several pools has a lane for each, in a fixed order, with its cap', () {
       final lanes = _overview(

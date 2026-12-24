@@ -117,6 +117,7 @@
     "waiting": "en espera {time}",
     "more": "{n} más",
     "noForges": "No hay forjas conectadas: la cola siempre estará vacía.",
+    "none": "No hay trabajos en espera.",
     "pinnedNote": "Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.",
     "dragNote": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner.",
     "move": "Mover {name}"

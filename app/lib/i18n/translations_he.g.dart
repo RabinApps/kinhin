@@ -2108,6 +2108,8 @@ class _Translations$fleet$queue$he extends Translations$fleet$queue$en {
   @override
   String get noForges => 'אין פורג\'ים מחוברים — התור תמיד יהיה ריק.';
   @override
+  String get none => 'אין משימות ממתינות.';
+  @override
   String get pinnedNote =>
       'משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
   @override

@@ -117,6 +117,7 @@
     "waiting": "en attente depuis {time}",
     "more": "{n} de plus",
     "noForges": "Aucune forge reliée — la file sera toujours vide.",
+    "none": "Aucun job en attente.",
     "pinnedNote": "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
     "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend.",
     "move": "Déplacer {name}"

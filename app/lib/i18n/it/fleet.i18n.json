@@ -117,6 +117,7 @@
     "waiting": "in attesa da {time}",
     "more": "altri {n}",
     "noForges": "Nessun forge collegato — la coda sarà sempre vuota.",
+    "none": "Nessun job in attesa.",
     "pinnedNote": "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
     "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner.",
     "move": "Sposta {name}"

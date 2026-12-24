@@ -2120,6 +2120,8 @@ class _Translations$fleet$queue$fr extends Translations$fleet$queue$en {
   @override
   String get noForges => 'Aucune forge reliée — la file sera toujours vide.';
   @override
+  String get none => 'Aucun job en attente.';
+  @override
   String get pinnedNote =>
       'Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.';
   @override

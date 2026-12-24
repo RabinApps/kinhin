@@ -2102,6 +2102,8 @@ class _Translations$fleet$queue$de extends Translations$fleet$queue$en {
   @override
   String get noForges => 'Keine Forges verbunden – die Warteschlange bleibt immer leer.';
   @override
+  String get none => 'Keine wartenden Jobs.';
+  @override
   String get pinnedNote =>
       'Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.';
   @override

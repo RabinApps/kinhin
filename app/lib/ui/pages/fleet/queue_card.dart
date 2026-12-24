@@ -48,8 +48,9 @@ class QueuedWorkCard extends StatelessWidget {
             _QueuedJobRow(job, left: eta?.queued[job.id], pins: pins),
         if (overview.queueOverflow case final more when more > 0) Note(t.more(n: more)),
         if (pins > 0) Note(pins > 1 ? t.dragNote : t.pinnedNote),
-        if (accounts != null && accounts.isEmpty && overview.queue.isEmpty) Note(t.noForges),
-        for (final account in accounts ?? const <AttachedForge>[]) _AccountRow(account),
+        if (overview.queue.isEmpty && overview.queueTotal == 0)
+          Note(accounts != null && accounts.isEmpty ? t.noForges : t.none),
+        for (final account in overview.accountsWithQueue) _AccountRow(account),
       ],
     );
   }

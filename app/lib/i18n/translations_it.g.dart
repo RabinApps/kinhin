@@ -2114,6 +2114,8 @@ class _Translations$fleet$queue$it extends Translations$fleet$queue$en {
   @override
   String get noForges => 'Nessun forge collegato — la coda sarà sempre vuota.';
   @override
+  String get none => 'Nessun job in attesa.';
+  @override
   String get pinnedNote =>
       'I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.';
   @override
