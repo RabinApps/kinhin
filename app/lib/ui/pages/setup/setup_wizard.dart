@@ -22,6 +22,7 @@ import '../accounts/accounts_words.dart';
 import '../accounts/config_problem.dart';
 import '../accounts/forge_card.dart';
 import '../accounts/forge_picker.dart';
+import '../isolation/account_level.dart';
 import 'machine_step.dart';
 import 'review_step.dart';
 import 'setup_words.dart';
@@ -133,7 +134,7 @@ class _SetupWizardState extends State<SetupWizard> {
                   LinuxJobsCard(_form, plan, widthClass: widthClass, enabled: enabled),
                 ],
                 SetupStep.review => [
-                  ReviewCard(_accounts, plan, widthClass: widthClass),
+                  ReviewCard(_accounts, plan, widthClass: widthClass, enabled: enabled),
                   AutostartRow(_form),
                   TuneCard(_form, plan, widthClass: widthClass, enabled: enabled),
                 ],
@@ -268,7 +269,8 @@ class _Foot extends StatelessWidget {
             excludeSemantics: true,
             child: Note(reasons.join('\n'), color: colors.warn),
           )
-        : isLast && plan != null
+        // The review says then that jobs will wait.
+        : isLast && plan != null && !hasRefusedAccounts(context)
         ? Note(t.setup.blockers.none, color: colors.ok)
         : null;
     final skip = isLast ? null : AppButton(t.setup.buttons.skip, onPressed: () => go(1));

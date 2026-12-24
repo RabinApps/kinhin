@@ -202,7 +202,17 @@ void main() {
       client.isolation.users = null;
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
-      expect(find.textContaining('The sandbox users are'), findsNothing);
+      final unknown = find.textContaining('Not checked: the daemon does not say whether the sandbox users');
+      expect(unknown, findsOneWidget);
+      client.isolation.users = const SandboxUsers(installed: true, ok: true);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(unknown, findsNothing);
+      client.isolation.isUnknown = true;
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(unknown, findsOneWidget);
+      expect(find.text('The sandbox users are installed.'), findsNothing, reason: 'it may no longer be so');
       await _tap(tester, find.descendant(of: find.byType(AppSheet), matching: find.text('VM')));
       expect(find.byType(CopyButton), findsNothing);
     });

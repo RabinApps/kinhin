@@ -2,6 +2,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
+import '../../words/common_words.dart';
 
 /// The words of the Isolation page.
 extension IsolationText on Translations {
@@ -34,7 +35,7 @@ extension IsolationText on Translations {
   String gvisorReason({required bool? installed, required bool onMac}) => switch (installed) {
     null => isolation.jobs.gvisorUnknown,
     false => onMac ? isolation.jobs.gvisorMissing : isolation.jobs.gvisorMissingMachine,
-    true => isolation.jobs.gvisorFound,
+    true => isolation.jobs.gvisorOff.withoutTicks,
   };
 
   /// What the coming sandbox would stop a job on the host from doing.

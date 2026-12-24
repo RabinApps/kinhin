@@ -11,6 +11,9 @@ final class FakeIsolationClient implements IsolationClient {
   /// Tells it to fail.
   final FakeConnection connection;
 
+  /// Whether the daemon has no answer about the sandbox, like the Rust one.
+  bool isUnknown = false;
+
   /// Whether Node, ripgrep and `srt` are there.
   bool engineInstalled = true;
 
@@ -39,6 +42,7 @@ final class FakeIsolationClient implements IsolationClient {
   @override
   Future<SandboxStatus> sandbox() async {
     connection.check();
+    if (isUnknown) throw const DaemonTooOld();
     return SandboxStatus(
       engine: engineInstalled
           ? const [

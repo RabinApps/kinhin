@@ -9,6 +9,7 @@ import '../../../schema/sandbox_status.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/isolation_controller.dart';
+import '../../../state/live_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
@@ -18,6 +19,7 @@ import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import 'account_level.dart';
 import 'fleet_isolation_cards.dart';
 import 'host_card.dart';
 import 'levels_card.dart';
@@ -73,13 +75,8 @@ class _IsolationPageState extends State<IsolationPage> {
             _HostileJobsBanner(widthClass: widthClass, onMac: onMac, ownUserAllowed: sandbox.ownUserAllowed),
         ],
         columns: [
-          if (sandbox != null && file != null && info != null)
-            for (final cards in _columns(info, sandbox, file.config))
-              [
-                for (final card in cards)
-                  // What the daemon said last stays on screen, greyed, while it does not answer.
-                  Opacity(opacity: controller.failure == null ? 1 : 0.5, child: card),
-              ],
+          if (file != null && info != null && (sandbox != null || controller.failure != null))
+            ..._columns(info, file.config, sandbox),
         ],
       ),
     );
@@ -87,7 +84,15 @@ class _IsolationPageState extends State<IsolationPage> {
 
   /// The cards of each column (`flutter-design.md`, "Desktop widths"). Without [config], which does not load, the cards
   /// about it are left out: what they would show is not what applies.
-  List<List<Widget>> _columns(HostInfo info, SandboxStatus sandbox, Config? config) {
+  ///
+  /// A daemon that cannot say anything about the [sandbox] still has the settings. They stay usable, and the sandbox
+  /// counts as not checked.
+  List<List<Widget>> _columns(HostInfo info, Config? config, SandboxStatus? sandbox) {
+    // What the daemon said last stays on screen, greyed, while it does not answer.
+    Widget greyed(Widget card, LiveController<Object> source) =>
+        Opacity(opacity: source.failure == null ? 1 : 0.5, child: card);
+    Widget written(Widget card) => greyed(card, context.read<ConfigController>());
+    Widget found(Widget card) => greyed(card, context.read<IsolationController>());
     final widthClass = widget.widthClass;
     final onMac = info.system == HostSystem.macos;
     final hasTart = info.runtimes.contains(RuntimeId.tart);
@@ -95,30 +100,44 @@ class _IsolationPageState extends State<IsolationPage> {
     final rules = [
       LevelsCard(widthClass: widthClass, system: info.system),
       if (overview != null) ...[
-        JobsCard(overview, widthClass: widthClass, onMac: onMac, gvisorInstalled: sandbox.gvisorInstalled),
+        written(
+          JobsCard(
+            overview,
+            widthClass: widthClass,
+            onMac: onMac,
+            gvisorInstalled: sandbox?.gvisorInstalled,
+            isUnchecked: sandbox == null,
+          ),
+        ),
         if (overview.accounts.isNotEmpty)
-          AccountsCard(overview, widthClass: widthClass, refused: sandbox.refusedAccounts),
+          written(AccountsCard(overview, widthClass: widthClass, refused: refusedAccounts(context, overview))),
       ],
     ];
-    final runners = [if (overview != null && hasTart) RunnersCard(overview, widthClass: widthClass)];
+    final runners = [if (overview != null && hasTart) written(RunnersCard(overview, widthClass: widthClass))];
     // There is no sandbox for Windows.
     final sandboxed = info.system != HostSystem.windows;
     final profile = [
-      if (sandboxed)
-        ProfileCard(
-          sandbox.profiles,
-          widthClass: widthClass,
-          onMac: onMac,
-          chosen: _profile,
-          onChosen: (name) => setState(() => _profile = name),
+      if (sandboxed && sandbox != null)
+        found(
+          ProfileCard(
+            sandbox.profiles,
+            widthClass: widthClass,
+            onMac: onMac,
+            chosen: _profile,
+            onChosen: (name) => setState(() => _profile = name),
+          ),
         ),
       CacheCard(widthClass: widthClass),
     ];
     final engine = [
-      if (sandboxed) EngineCard(sandbox, widthClass: widthClass, onMac: onMac),
-      if (onMac) OwnUserCard(widthClass: widthClass),
-      if (sandbox.users case final users?) SandboxUsersCard(users, widthClass: widthClass),
-      if (overview != null) HostCard(overview, widthClass: widthClass, onMac: onMac),
+      if (sandbox == null) ...[
+        if (sandboxed) UncheckedCard(widthClass: widthClass, onMac: onMac),
+      ] else ...[
+        if (sandboxed) found(EngineCard(sandbox, widthClass: widthClass, onMac: onMac)),
+        if (onMac) found(OwnUserCard(widthClass: widthClass)),
+        if (sandbox.users case final users?) found(SandboxUsersCard(users, widthClass: widthClass)),
+      ],
+      if (overview != null) written(HostCard(overview, widthClass: widthClass, onMac: onMac)),
     ];
     return switch (widthClass) {
       WidthClass.narrow || WidthClass.compact || WidthClass.regular => [

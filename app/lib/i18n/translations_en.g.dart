@@ -507,6 +507,10 @@ class Translations$isolation$en {
   /// en: 'Couldn't save the setting'
   String get saveFailed => 'Couldn\'t save the setting';
 
+  /// en: 'The daemon can't say whether sandboxed tasks can run here, so nothing in this list counts as ready.'
+  String get unchecked =>
+      'The daemon can\'t say whether sandboxed tasks can run here, so nothing in this list counts as ready.';
+
   late final Translations$isolation$banner$en banner = Translations$isolation$banner$en.internal(_root);
   late final Translations$isolation$reach$en reach = Translations$isolation$reach$en.internal(_root);
   late final Translations$isolation$levels$en levels = Translations$isolation$levels$en.internal(_root);
@@ -2941,8 +2945,12 @@ class Translations$isolation$jobs$en {
   String get gvisorMissingMachine =>
       'Unavailable: no runsc runtime was found on this machine. Install gVisor to turn this on.';
 
-  /// en: 'runsc was found, but config.yaml has no gVisor setting to turn on yet.'
-  String get gvisorFound => 'runsc was found, but config.yaml has no gVisor setting to turn on yet.';
+  /// en: 'runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.'
+  String get gvisorOff => 'runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.';
+
+  /// en: 'Not checked: the daemon does not say whether there is a runsc runtime. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.'
+  String get gvisorNotChecked =>
+      'Not checked: the daemon does not say whether there is a runsc runtime. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.';
 
   /// en: 'Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it.'
   String get unsetMeans =>
@@ -2974,6 +2982,10 @@ class Translations$isolation$accounts$en {
 
   /// en: 'Strict starts no runner for this account, so its jobs wait.'
   String get refused => 'Strict starts no runner for this account, so its jobs wait.';
+
+  /// en: '{host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.'
+  String unreachable({required Object host}) =>
+      '${host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.';
 
   /// en: '`shared` or `none` means you trust everything that account runs.'
   String get trust => '`shared` or `none` means you trust everything that account runs.';
@@ -3194,6 +3206,10 @@ class Translations$isolation$users$en {
 
   /// en: 'Checking the sandbox users…'
   String get checking => 'Checking the sandbox users…';
+
+  /// en: 'Not checked: the daemon does not say whether the sandbox users are installed. Strict sandboxed tasks are refused until they are.'
+  String get unknown =>
+      'Not checked: the daemon does not say whether the sandbox users are installed. Strict sandboxed tasks are refused until they are.';
 
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missingBanner => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';

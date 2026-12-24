@@ -13,6 +13,8 @@ import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
 import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
@@ -276,6 +278,16 @@ void main() {
     await openApp(tester, _SilentClient());
     expect(find.text('Checking the fleet…'), findsOneWidget);
     expect(find.byType(AppButton), findsNothing);
+  });
+
+  testWidgets('leads from what strict refuses to the Isolation page', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.running)..strictRefuses = 'accounts.gitea';
+    await openApp(tester, client);
+    await tester.pumpAndSettle();
+    final banner = find.widgetWithText(AppBanner, client.strictRefusal!);
+    await tester.tap(find.descendant(of: banner, matching: find.widgetWithText(AppButton, 'Isolation')));
+    await tester.pumpAndSettle();
+    expect(shellOf(tester).section, Section.isolation);
   });
 
   testWidgets('hides the disk warning when the user dismisses it', (tester) async {

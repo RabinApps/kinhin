@@ -21,6 +21,7 @@ import '../../components/live.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import '../accounts/accounts_words.dart';
 import '../isolation/sandbox_users_cards.dart';
 import 'check_report.dart';
 import 'task_rows.dart';
@@ -368,11 +369,13 @@ class _SandboxUsers extends StatelessWidget {
       builder: (context) {
         final t = context.t.isolation.users;
         final isolation = context.watch<IsolationController>();
-        final users = isolation.value?.users;
+        // What it said before it stopped answering may no longer be so.
+        final users = isolation.failure == null ? isolation.value?.users : null;
         return switch (users?.state) {
           null when isolation.value == null && isolation.failure == null => FormHelp(t.checking),
-          // The daemon does not say.
-          null => const SizedBox.shrink(),
+          // Only a Mac has them, and the answer says so.
+          null when isolation.failure == null && !context.onMac => const SizedBox.shrink(),
+          null => Note(t.unknown.withoutTicks, color: context.colors.warn),
           SandboxUsersState.ready => Text(
             t.ready,
             style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.ok),

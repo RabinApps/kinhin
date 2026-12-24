@@ -120,6 +120,9 @@ final class FakeKinhinClient implements KinhinClient {
   /// The error in the status; null when all is well.
   String? lastError;
 
+  /// What `isolation: strict` refuses, as the daemon lists it; null when that is nothing.
+  String? strictRefuses;
+
   /// The accounts the fleet serves.
   List<AttachedForge> forges = const [
     AttachedForge(account: 'github', attributesByRepo: false, forge: ForgeId.github),
@@ -150,15 +153,26 @@ final class FakeKinhinClient implements KinhinClient {
       runningByRepo: _count(busy.expand((record) => record.repos!)),
       queuedJobs: List.of(_queue),
       records: List.of(_records),
-      lastError: lastError,
+      lastError: lastError ?? strictRefusal,
       healing: diagnostics.healingSnapshot,
       alerts: switch (config.notInUse) {
         final reason? => [FleetStatusAlert(source: 'config', message: 'config.yaml is not in use: $reason')],
-        null => null,
+        null => switch (strictRefusal) {
+          final message? => [FleetStatusAlert(source: 'isolation', message: message)],
+          null => null,
+        },
       },
       updatedAt: ReferenceDate.fromDateTime(_now()),
     );
   }
+
+  /// The daemon's message about [strictRefuses].
+  String? get strictRefusal => switch (strictRefuses) {
+    final entries? =>
+      'isolation: strict refuses $entries; jobs that need strict wait there '
+          '(kinhin doctor says why; isolation: shared lets them run)',
+    null => null,
+  };
 
   static Map<String, int> _count(Iterable<String> names) {
     final counts = <String, int>{};
