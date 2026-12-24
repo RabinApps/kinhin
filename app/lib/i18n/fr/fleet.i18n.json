@@ -1,7 +1,10 @@
 {
   "state": {
     "checking": "Vérification…",
+    "unreachable": "Ne répond pas",
+    "stopped": "Arrêtée",
     "running": "En cours",
+    "paused": "En pause",
     "starting": "Démarrage…",
     "stopping": "Arrêt…"
   },
@@ -24,6 +27,8 @@
     "starting": "Démarrage de la flotte",
     "stop": "Arrêter la flotte",
     "stopping": "Arrêt de la flotte",
+    "pause": "Mettre la flotte en pause",
+    "resume": "Reprendre la flotte",
     "runNext": "Lancer {name} ensuite",
     "clearNext": "Retirer « Lancer ensuite » de {name}",
     "pipeline": "Afficher le pipeline de {id}",
@@ -38,21 +43,37 @@
     "pause": "Impossible de mettre la flotte en pause",
     "resume": "Impossible de reprendre la flotte",
     "deleteInstance": "Impossible de supprimer {id}",
+    "pinJob": "Impossible d’épingler {name}",
+    "unpinJob": "Impossible de retirer « Lancer ensuite » de {name}",
     "requeue": "Impossible de remettre en file les jobs en attente",
     "skip": "Impossible d’ignorer les jobs en attente"
   },
   "notes": {
     "checking": "Vérification de la flotte…",
+    "stopped": "La flotte est arrêtée. Démarrez-la pour prendre les jobs en file.",
     "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide.",
+    "autoResumeEvery": "La reprise automatique est activée — le moteur revérifie la file toutes les {seconds} s et reprend dès qu’elle est vide.",
+    "starting": "Démarrage de la flotte… (commandes désactivées)",
+    "stopping": "Arrêt de la flotte… (commandes désactivées)",
     "startDaemon": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.",
-    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente."
+    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
+    "updateDaemon": "Lancez `kinhin daemon install` dans Terminal pour utiliser la version de cette app."
   },
   "deleteInstance": {
     "title": "Supprimer {id} ?",
     "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé."
   },
   "summary": {
-    "host": "Hôte"
+    "counters": "File {queue} · Souhaité {desired} · Cap {cap}",
+    "jobSlots": "{n} emplacements de job",
+    "queueAge": "Âge de la file {age}",
+    "checkingEvery": "vérification toutes les {seconds} s",
+    "slowed": "vérification toutes les {seconds} s ({reason})",
+    "budgetLow": "Budget d’API faible",
+    "rateLimit": "Le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à {time}.",
+    "host": "Hôte",
+    "queued": "en file : {repos}",
+    "running": "en cours : {repos}"
   },
   "lane": {
     "idle": "inactif",
@@ -67,15 +88,25 @@
       "other": "{n} instances · cap {cap}"
     },
     "pool": "pool {name}",
+    "jobs": "{n} jobs : {names}",
+    "cpu": "CPU {percent} %",
+    "memory": "RAM {used} Go",
+    "memoryOf": "RAM {used}/{limit} Go",
+    "unisolated": "{summary} · non isolé",
     "isolation": {
       "vm": "VM",
       "container": "Conteneur",
       "none": "Non isolé"
+    },
+    "hostWarning": {
+      "mac": "Ils s’exécutent sans isolation sur ce Mac. Ouvrez Isolation pour les détails.",
+      "other": "Ils s’exécutent sans isolation sur cette machine. Ouvrez Isolation pour les détails."
     }
   },
   "jobs": {
     "title": "Jobs en cours",
-    "none": "Aucun job en cours."
+    "none": "Aucun job en cours.",
+    "unnamed": "Exécute un job"
   },
   "queue": {
     "title": "Travail en file",
@@ -83,12 +114,54 @@
     "total": "Les plus anciens d’abord · {total} en file",
     "totalPinned": "Les plus anciens d’abord · {pinned} épinglés · {total} en file",
     "next": "Suivant",
+    "waiting": "en attente depuis {time}",
+    "more": "{n} de plus",
     "noForges": "Aucune forge reliée — la file sera toujours vide.",
     "pinnedNote": "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
-    "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
+    "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend.",
+    "move": "Déplacer {name}"
   },
   "daemonBadge": "daemon en arrière-plan",
   "eta": {
-    "off": "Désactivé"
+    "title": "Délai estimé de la file",
+    "samples": {
+      "one": "D’après {n} job terminé",
+      "many": "D’après {n} jobs terminés",
+      "other": "D’après {n} jobs terminés"
+    },
+    "lookback": {
+      "one": "{n} dernier jour",
+      "many": "{n} derniers jours",
+      "other": "{n} derniers jours"
+    },
+    "building": "Collecte des échantillons",
+    "empty": "Pas encore de données",
+    "off": "Désactivé",
+    "clear": {
+      "one": "≈ {time} pour écouler {n} job en file",
+      "many": "≈ {time} pour écouler {n} jobs en file",
+      "other": "≈ {time} pour écouler {n} jobs en file"
+    },
+    "nothingToClear": "La file est vide — rien à écouler",
+    "blocked": "Aucune estimation — un job en file n’a nulle part où s’exécuter",
+    "typical": "Moyenne {mean} · médiane {median}",
+    "recorded": "{n} jobs terminés enregistrés sur {needed}",
+    "buildingHint": "L’estimation apparaît une fois {needed} jobs terminés enregistrés.",
+    "emptyHint": "Aucun job terminé enregistré pour l’instant. Les durées apparaissent à mesure que les jobs se terminent.",
+    "offHint": "Définissez eta.enabled: true dans config.yaml pour enregistrer les durées des jobs terminés.",
+    "confidence": {
+      "low": "Fiabilité faible",
+      "medium": "Fiabilité moyenne",
+      "high": "Fiabilité élevée"
+    },
+    "help": {
+      "title": "Comment le délai est estimé",
+      "recording": "kinhin enregistre la durée des jobs terminés et de leurs étapes.",
+      "mean": "Le délai estimé utilise la moyenne des échantillons réussis de la période considérée, regroupés par runtime quand il y en a assez, et soustrait le temps déjà passé par les jobs en cours.",
+      "slots": "Chaque job en file est placé dans le prochain emplacement de job libre de son runtime. Chaque job et étape en cours affiche le temps restant d’après sa durée habituelle.",
+      "steps": "Les estimations des étapes s’appuient sur les étapes terminées du même nom, de préférence celles du runtime du job.",
+      "excluded": "Les jobs en échec, annulés, ignorés ou ayant dépassé leur délai ne comptent pas comme échantillons.",
+      "confidence": "La fiabilité reflète la dispersion et la fraîcheur des échantillons ainsi que les runtimes couverts."
+    }
   }
 }

@@ -1,6 +1,9 @@
 {
   "workflow": {
+    "title": "Tester un workflow",
+    "subtitle": "Exécutez un fichier de workflow en local avant de pousser",
     "choose": "Choisir un fichier de workflow…",
+    "name": "Workflow",
     "job": "Job",
     "jobLabel": "Job de workflow",
     "allJobs": "Tous les jobs",
@@ -8,11 +11,14 @@
     "run": "Exécuter le workflow",
     "runAgain": "Relancer",
     "done": "OK",
+    "pending": "en attente",
     "running": "en cours",
     "partial": "partiel — {n} ignorés car non pris en charge",
     "failedJobs": "{n} en échec"
   },
   "video": {
+    "title": "Créer une vidéo",
+    "subtitle": "Des vidéos de lancement construites dans un conteneur",
     "chooseRepository": "Choisir un dépôt…",
     "changeRepository": "Changer de dépôt…",
     "repositoryHint": "Choisissez le dépôt dont le dossier .kinhin/videos/ contient vos vidéos.",
@@ -20,15 +26,27 @@
     "none": "Aucune vidéo pour l’instant. Créez-en une ci-dessous.",
     "newName": "Nom de la nouvelle vidéo (par défaut : launch)",
     "create": "Nouvelle vidéo",
+    "createFailed": "Impossible de créer la vidéo",
+    "openFailed": "Impossible de lire les vidéos",
+    "buildFailed": "Impossible de démarrer le build",
     "fast": "Aperçu rapide",
     "build": "Construire",
-    "show": {
-      "mac": "Afficher dans le Finder"
+    "showWhenDone": {
+      "mac": "Afficher dans le Finder à la fin",
+      "other": "Ouvrir le dossier à la fin"
     },
+    "show": {
+      "mac": "Afficher dans le Finder",
+      "other": "Ouvrir le dossier"
+    },
+    "showFailed": "Impossible d’ouvrir le dossier",
     "imageNote": "Les builds s’exécutent dans un conteneur (conteneur Apple ou Docker) ; le premier build télécharge l’image vidéo.",
+    "make": "Créer la vidéo",
+    "music": "Musique",
     "searchHint": "Rechercher de la musique libre (CC0 et domaine public)",
     "search": "Rechercher",
     "addToVideo": "Ajouter à la vidéo",
+    "builtIn": "intégrée",
     "added": "« {title} » ajouté à {video}.",
     "saved": "« {title} » enregistré. Ajoutez ceci à la config de la vidéo :\n{lines}",
     "license": "Les licences sont celles déclarées par la source. Vous êtes responsable de l’usage que vous faites d’un morceau."

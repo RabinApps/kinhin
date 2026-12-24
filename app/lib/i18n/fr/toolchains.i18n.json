@@ -1,5 +1,11 @@
 {
+  "subtitle": "Ce que chaque image de runner a d’installé.",
+  "configProblem": "config.yaml pose problème — {reason}. Corrigez-le dans Runtimes → Modifier le YAML.",
   "guide": {
+    "title": "Fonctionnement des toolchains",
+    "subtitle": "Rien ne se choisit dans cette app — les dépôts décrivent ce dont ils ont besoin.",
+    "collapse": "Réduire",
+    "expand": "Développer",
     "intro": "Chaque dépôt a besoin de ses propres toolchains, et rien ne se choisit dans cette app. Déclarez-les dans .kinhin/config.yml du dépôt (ou l’ancien .kinhin.yml ; activé par une entrée projects: avec repo_file: true dans config.yaml), ou listez-les directement sous projects[].toolchains dans config.yaml.",
     "neither": "Les dépôts sans l’un ni l’autre reçoivent l’image de base simple, sans toolchain construite. Leurs jobs peuvent toujours exécuter `kinhin-toolchain install` par job.",
     "docs": "Lire la doc : toolchains par projet",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "Dans config.yaml : respecter le fichier du dépôt",
-      "note": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac."
+      "note": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac.",
+      "noteMachine": "Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur cette machine."
     },
     "direct": {
       "title": "Dans config.yaml : toolchains listées directement",
@@ -18,7 +25,18 @@
   },
   "repos": {
     "title": "Dépôts",
+    "derived": {
+      "one": "{n} dépôt utilise des images dérivées",
+      "many": "{n} dépôts utilisent des images dérivées",
+      "other": "{n} dépôts utilisent des images dérivées"
+    },
+    "unreadable": "config.yaml n’a pas pu être lu ; voir le message ci-dessus.",
+    "others": "Autres dépôts",
+    "tools": "Outils {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
     "baseImage": "Image de base : {name}",
+    "derivedImage": "Image dérivée : {name}",
     "source": {
       "repoFile": ".kinhin/config.yml pris en compte",
       "project": "Toolchains de projet",
@@ -34,16 +52,79 @@
     }
   },
   "images": {
+    "size": "{n} Go",
     "lastUsed": "dernière utilisation {when}",
+    "justNow": "à l’instant",
+    "minutesAgo": {
+      "one": "il y a {n} minute",
+      "many": "il y a {n} minutes",
+      "other": "il y a {n} minutes"
+    },
+    "hoursAgo": {
+      "one": "il y a {n} heure",
+      "many": "il y a {n} heures",
+      "other": "il y a {n} heures"
+    },
+    "daysAgo": {
+      "one": "il y a {n} jour",
+      "many": "il y a {n} jours",
+      "other": "il y a {n} jours"
+    },
     "repoFileTitle": "Images issues des fichiers .kinhin/config.yml",
     "repoFileSubtitle": "Images dérivées qu’aucune liste de toolchains fixe ne couvre. Leurs versions proviennent de fichiers du dépôt au moment du job."
   },
   "inspect": {
-    "image": "Image"
+    "title": "Inspecter les dépôts",
+    "subtitle": "Ce dont chaque dépôt a besoin, et si sa config le déclare déjà.",
+    "start": "Inspecter les dépôts",
+    "again": "Inspecter à nouveau",
+    "failed": "Impossible d’inspecter les dépôts",
+    "never": "Pas encore inspecté.",
+    "running": "Lecture des dépôts que config.yaml sélectionne…",
+    "filter": "Filtrer les dépôts",
+    "noneSelected": "Aucun dépôt sélectionné par config.yaml.",
+    "noneMatch": "Aucun dépôt ne correspond au filtre.",
+    "repos": {
+      "one": "{n} dépôt",
+      "many": "{n} dépôts",
+      "other": "{n} dépôts"
+    },
+    "owners": {
+      "one": "{n} propriétaire",
+      "many": "{n} propriétaires",
+      "other": "{n} propriétaires"
+    },
+    "withRepoFile": "{n} avec .kinhin/config.yml",
+    "withRecommendations": "{n} avec recommandations",
+    "coveredCount": "{n} couverts",
+    "missingCount": "{n} incomplets",
+    "notInspectedCount": "{n} non inspectés",
+    "covered": "Couvert",
+    "missing": "Incomplet",
+    "noRecommendations": "Aucune recommandation",
+    "notInspected": "Non inspecté",
+    "nothingFound": "Aucun fichier de toolchain trouvé · image de base seule",
+    "allDeclared": "Recommandé : {names} · tout est déclaré",
+    "someMissing": "Recommandé : {names} · manquant : {missing}",
+    "dependencies": "Dépendances",
+    "dependenciesNote": "Ce dont les fichiers du dépôt ont besoin, avec le fichier d’où provient chaque élément.",
+    "noDependencies": "Aucun fichier de dépendances trouvé dans ce dépôt.",
+    "recommended": "Recommandé",
+    "recommendedNote": "Les toolchains que kinhin déclarerait pour ce dépôt.",
+    "nothingToRecommend": "Rien à recommander : les fichiers du dépôt ne nomment aucune toolchain que kinhin peut installer.",
+    "declared": "Déclaré",
+    "declaredInRepo": "Les toolchains que lui donne le .kinhin/config.yml du dépôt.",
+    "declaredInConfig": "Les toolchains que config.yaml donne à ce dépôt.",
+    "noneDeclared": "Aucune déclarée.",
+    "addMissing": "Manquant : {names}. Ajoutez-les à l’entrée projects: de ce dépôt.",
+    "image": "Image",
+    "imageNote": "L’image dérivée qu’utilisent les jobs de ce dépôt.",
+    "noImage": "Pas encore d’image dérivée. Le premier job de ce dépôt en construit une."
   },
   "base": {
     "title": "Images de base",
     "subtitle": "L’image de départ de chaque job. Les images par dépôt avec toolchains en sont clonées.",
+    "none": "Aucun runtime n’est encore configuré. Configurez-en un dans Runtimes.",
     "defaultImage": "par défaut",
     "macos": "Image macOS (tart)",
     "appleContainer": "Image Linux (conteneur Apple)",
@@ -52,11 +133,20 @@
     "confirmTitle": "Reconstruire {image} ?",
     "confirmMessage": "Cela remplace l’image de base par une image neuve contenant uniquement les agents de runner. Cela peut prendre 10 à 30 minutes et télécharge beaucoup de données. Les images par dépôt avec toolchains sont construites séparément, quand un job en a besoin.",
     "confirm": "Reconstruire l’image",
+    "failed": "Impossible de démarrer la reconstruction",
     "running": "Reconstruction de {image}… cela peut prendre du temps.",
     "succeeded": "{image} reconstruit ✓",
     "cancelled": "Annulé — l’image précédente est intacte"
   },
   "catalog": {
+    "title": "Catalogue",
+    "subtitle": "Ce que vous pouvez demander. Copiez une ligne dans le .kinhin/config.yml d’un dépôt.",
+    "group": "Groupe",
+    "languages": "Langages",
+    "javascript": "JavaScript",
+    "build": "Outils de build",
+    "cloud": "Cloud",
+    "stacks": "Stacks",
     "examples": "Exemples",
     "stacksNote": "Recettes fournies : plusieurs outils installés ensemble.",
     "examplesNote": "À copier dans .kinhin/config.yml d’un dépôt (ou dans config.yaml).",
