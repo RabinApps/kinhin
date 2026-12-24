@@ -69,15 +69,18 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
     return repair;
   }
 
+  /// The journal and its settings, which the fleet's status holds too.
+  HealingSnapshot get healingSnapshot => HealingSnapshot(
+    enabled: healingEnabled,
+    automatic: healingAutomatic,
+    advisor: healingAdvisor,
+    events: List.of(healingEvents),
+  );
+
   @override
   Future<HealingSnapshot> healing() async {
     connection.check();
-    return HealingSnapshot(
-      enabled: healingEnabled,
-      automatic: healingAutomatic,
-      advisor: healingAdvisor,
-      events: List.of(healingEvents),
-    );
+    return healingSnapshot;
   }
 
   @override

@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "Lancement",
-    "startFleet": "Démarrer la flotte à l’ouverture de session"
+    "show": "Afficher au lancement",
+    "shows": "Ce que kinhin affiche au lancement",
+    "modes": {
+      "windowAndMenuBar": "Fenêtre + barre des menus",
+      "windowOnly": "Fenêtre uniquement",
+      "menuBarOnly": "Barre des menus uniquement"
+    },
+    "effects": {
+      "windowAndMenuBar": "Ouvre une fenêtre de flotte et conserve le ○ dans la barre des menus.",
+      "windowOnly": "Une app normale — pas d’élément dans la barre des menus ; fermer la fenêtre quitte kinhin.",
+      "menuBarOnly": "L’app classique de barre des menus — ouvrez la fenêtre à tout moment depuis le menu."
+    },
+    "noMenuBar": "Ce bureau n’affiche pas d’éléments dans la barre des menus. Sous GNOME, l’extension AppIndicator les ajoute.",
+    "atLogin": "Lancer kinhin à l’ouverture de session",
+    "notInstalled": "S’applique à l’app kinhin.app installée.",
+    "startFleet": "Démarrer la flotte à l’ouverture de session",
+    "loginFailed": {
+      "title": "Ouverture à la connexion",
+      "needsApproval": "kinhin a besoin de votre approbation pour s’ouvrir à la connexion. Approuvez-le dans Réglages Système → Général → Éléments de connexion.",
+      "notAdded": "kinhin n’a pas pu être ajouté à vos éléments d’ouverture : {reason}",
+      "notRemoved": "kinhin n’a pas pu être retiré de vos éléments d’ouverture : {reason}"
+    }
   },
   "commandLine": {
     "title": "Outil en ligne de commande",

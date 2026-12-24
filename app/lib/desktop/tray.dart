@@ -1,20 +1,19 @@
-/// The app outside its window: the item in the menu bar of macOS, or in the tray of Windows and Linux. While it is
-/// there, closing the window only hides it.
+/// The app outside its window: the item in the menu bar of macOS, or in the tray of Windows and Linux.
 abstract interface class Tray {
   /// Puts the item there with [menu], or gives the one that is there a new menu.
   void show(TrayMenu menu);
 
-  /// Brings the window to the front, also when it was closed.
-  void openWindow();
+  /// Takes the item away. The next [show] puts it back.
+  void remove();
 
-  /// Ends the app. The daemon keeps running.
-  void quit();
+  /// Whether the user can see an item here. Some Linux desktops show none.
+  Future<bool> isReachable();
 }
 
 /// What the item shows.
 final class TrayMenu {
   /// Creates the menu.
-  const TrayMenu({required this.label, required this.entries, this.title = ''});
+  const TrayMenu({required this.label, required this.entries, required this.onOpen, this.title = ''});
 
   /// A few characters beside the icon, where the system has room for them (macOS only).
   final String title;
@@ -24,6 +23,9 @@ final class TrayMenu {
 
   /// The rows, from the top.
   final List<TrayEntry> entries;
+
+  /// Opens the app, where a click on the item does that instead of showing the rows (Windows).
+  final void Function() onOpen;
 
   /// Whether [other] looks the same. What its rows do is left out.
   bool looksLike(TrayMenu other) => title == other.title && label == other.label && _sameLooks(entries, other.entries);

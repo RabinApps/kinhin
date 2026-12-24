@@ -29,3 +29,4 @@
 | 2026-12-24 | Text in the Flutter app: slang, filled from the SwiftUI app's string catalog | ARB files with `gen_l10n`, as planned before | [Flutter architecture](flutter-architecture.md#4-text-slang) |
 | 2026-12-24 | The Flutter app is started with Fleet, on a fleet in memory, before step 1 (tray) is done | The tray prototype first | [10](10-flutter-app.md) |
 | 2026-12-24 | Tokens on Windows are in the Windows Credential Manager, through `windows-native-keyring-store` | A file sealed with DPAPI: the safe crates for it have few users, and the one that seals for a user is built on `winapi` | [03](03-core-config-state.md), [state-format.md](../../state-format.md#8-secrets) |
+| 2026-12-24 | Notifications through the `flutter_local_notifications` package; the machine is kept awake with each system's own means | A native shim of our own per system; `wakelock_plus`, which keeps the screen on | [Flutter architecture](flutter-architecture.md#6-native-code) |

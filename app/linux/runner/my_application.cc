@@ -7,13 +7,36 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* window_channel;
+  // Shows the window if Dart does not take charge of it. 0 when it did.
+  guint fallback;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-// Called when first Flutter frame received.
-static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+// How long Dart has to take charge of the window, in seconds.
+static const guint kFallbackDelay = 10;
+
+// Dart places the window and then shows it (lib/desktop/native_window.dart),
+// or leaves it hidden behind the tray. If it failed before that, a window
+// without content is better than a program that nobody sees.
+static gboolean show_anyway_cb(gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->fallback = 0;
+  GtkWindow* window = gtk_application_get_active_window(GTK_APPLICATION(self));
+  if (window != nullptr) {
+    gtk_widget_show(GTK_WIDGET(window));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+// Called when Dart takes charge of the window, which is the only message here.
+static void window_method_cb(FlMethodChannel* channel,
+                             FlMethodCall* method_call,
+                             gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  g_clear_handle_id(&self->fallback, g_source_remove);
+  fl_method_call_respond_success(method_call, nullptr, nullptr);
 }
 
 // Implements GApplication::activate.
@@ -63,11 +86,17 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
-  // Show the window when Flutter renders.
-  // Requires the view to be realized so we can start rendering.
-  g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
-                           self);
+  // The view starts Dart and renders as soon as it is realized, also while the
+  // window is hidden.
   gtk_widget_realize(GTK_WIDGET(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->window_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "kinhin/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->window_channel,
+                                            window_method_cb, self, nullptr);
+  self->fallback = g_timeout_add_seconds(kFallbackDelay, show_anyway_cb, self);
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
@@ -117,6 +146,8 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_handle_id(&self->fallback, g_source_remove);
+  g_clear_object(&self->window_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

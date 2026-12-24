@@ -117,6 +117,9 @@ final class FakeKinhinClient implements KinhinClient {
   /// The note about an image that is being made; null when none is.
   String? imageNotice = 'Baking image for acme/api (go@1.22.5), using base meanwhile';
 
+  /// The error in the status; null when all is well.
+  String? lastError;
+
   /// The accounts the fleet serves.
   List<AttachedForge> forges = const [
     AttachedForge(account: 'github', attributesByRepo: false, forge: ForgeId.github),
@@ -147,6 +150,8 @@ final class FakeKinhinClient implements KinhinClient {
       runningByRepo: _count(busy.expand((record) => record.repos!)),
       queuedJobs: List.of(_queue),
       records: List.of(_records),
+      lastError: lastError,
+      healing: diagnostics.healingSnapshot,
       updatedAt: ReferenceDate.fromDateTime(_now()),
     );
   }

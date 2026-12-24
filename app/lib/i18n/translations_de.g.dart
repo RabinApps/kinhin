@@ -63,6 +63,8 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$isolation$de isolation = _Translations$isolation$de._(_root);
   @override
+  late final _Translations$menu$de menu = _Translations$menu$de._(_root);
+  @override
   late final _Translations$pipeline$de pipeline = _Translations$pipeline$de._(_root);
   @override
   late final _Translations$runtimesPage$de runtimesPage = _Translations$runtimesPage$de._(_root);
@@ -70,6 +72,8 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$settings$de settings = _Translations$settings$de._(_root);
   @override
   late final _Translations$setup$de setup = _Translations$setup$de._(_root);
+  @override
+  late final _Translations$system$de system = _Translations$system$de._(_root);
   @override
   late final _Translations$tasks$de tasks = _Translations$tasks$de._(_root);
   @override
@@ -324,6 +328,23 @@ class _Translations$isolation$de extends Translations$isolation$en {
   late final _Translations$isolation$host$de host = _Translations$isolation$host$de._(_root);
 }
 
+// Path: menu
+class _Translations$menu$de extends Translations$menu$en {
+  _Translations$menu$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$menu$app$de app = _Translations$menu$app$de._(_root);
+  @override
+  late final _Translations$menu$edit$de edit = _Translations$menu$edit$de._(_root);
+  @override
+  late final _Translations$menu$window$de window = _Translations$menu$window$de._(_root);
+  @override
+  late final _Translations$menu$help$de help = _Translations$menu$help$de._(_root);
+}
+
 // Path: pipeline
 class _Translations$pipeline$de extends Translations$pipeline$en {
   _Translations$pipeline$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -493,6 +514,23 @@ class _Translations$setup$de extends Translations$setup$en {
   late final _Translations$setup$runsOn$de runsOn = _Translations$setup$runsOn$de._(_root);
   @override
   late final _Translations$setup$tune$de tune = _Translations$setup$tune$de._(_root);
+}
+
+// Path: system
+class _Translations$system$de extends Translations$system$en {
+  _Translations$system$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get needsAttention => 'kinhin braucht Aufmerksamkeit';
+  @override
+  String get notResponding => 'kinhin-Flotte antwortet nicht';
+  @override
+  String get fixedProblem => 'kinhin hat ein Problem behoben';
+  @override
+  String get servingJobs => 'kinhin bearbeitet CI-Jobs';
 }
 
 // Path: tasks
@@ -1727,6 +1765,74 @@ class _Translations$isolation$host$de extends Translations$isolation$host$en {
   String get blocksSimulator => 'der iOS-Simulator';
 }
 
+// Path: menu.app
+class _Translations$menu$app$de extends Translations$menu$app$en {
+  _Translations$menu$app$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get about => 'Über kinhin';
+  @override
+  String get hide => 'kinhin ausblenden';
+  @override
+  String get hideOthers => 'Andere ausblenden';
+  @override
+  String get showAll => 'Alle einblenden';
+  @override
+  String get quit => 'kinhin beenden';
+}
+
+// Path: menu.edit
+class _Translations$menu$edit$de extends Translations$menu$edit$en {
+  _Translations$menu$edit$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Bearbeiten';
+  @override
+  String get undo => 'Widerrufen';
+  @override
+  String get redo => 'Wiederholen';
+  @override
+  String get cut => 'Ausschneiden';
+  @override
+  String get copy => 'Kopieren';
+  @override
+  String get paste => 'Einsetzen';
+  @override
+  String get selectAll => 'Alles auswählen';
+}
+
+// Path: menu.window
+class _Translations$menu$window$de extends Translations$menu$window$en {
+  _Translations$menu$window$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Fenster';
+  @override
+  String get minimize => 'Im Dock ablegen';
+  @override
+  String get close => 'Schließen';
+}
+
+// Path: menu.help
+class _Translations$menu$help$de extends Translations$menu$help$en {
+  _Translations$menu$help$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Hilfe';
+}
+
 // Path: pipeline.states
 class _Translations$pipeline$states$de extends Translations$pipeline$states$en {
   _Translations$pipeline$states$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -2203,7 +2309,26 @@ class _Translations$settings$launch$de extends Translations$settings$launch$en {
   @override
   String get title => 'Start';
   @override
+  String get show => 'Beim Start anzeigen';
+  @override
+  String get shows => 'Was kinhin beim Start zeigt';
+  @override
+  late final _Translations$settings$launch$modes$de modes = _Translations$settings$launch$modes$de._(_root);
+  @override
+  late final _Translations$settings$launch$effects$de effects = _Translations$settings$launch$effects$de._(_root);
+  @override
+  String get noMenuBar =>
+      'Dieser Desktop zeigt keine Menüleistensymbole. Unter GNOME ergänzt sie die Erweiterung AppIndicator.';
+  @override
+  String get atLogin => 'kinhin bei der Anmeldung starten';
+  @override
+  String get notInstalled => 'Gilt für die installierte kinhin.app.';
+  @override
   String get startFleet => 'Flotte bei der Anmeldung starten';
+  @override
+  late final _Translations$settings$launch$loginFailed$de loginFailed = _Translations$settings$launch$loginFailed$de._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3600,6 +3725,56 @@ class _Translations$runtimesPage$addRoute$problem$de extends Translations$runtim
   @override
   String get consentMac =>
       'Host-Routen führen den Code dieses Repos direkt auf deinem Mac mit deinen Rechten aus. Setze das Häkchen zur Bestätigung oder wähle eine andere Runtime.';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$de extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Fenster + Menüleiste';
+  @override
+  String get windowOnly => 'Nur Fenster';
+  @override
+  String get menuBarOnly => 'Nur Menüleiste';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$de extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'Öffnet ein Flottenfenster und behält das ○ in der Menüleiste.';
+  @override
+  String get windowOnly => 'Eine normale App – kein Menüleistensymbol; das Schließen des Fensters beendet kinhin.';
+  @override
+  String get menuBarOnly => 'Die klassische Tray-App – öffne das Fenster jederzeit über das Menü.';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$de extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Beim Anmelden öffnen';
+  @override
+  String get needsApproval =>
+      'kinhin braucht deine Genehmigung, um bei der Anmeldung zu öffnen. Genehmige es in Systemeinstellungen → Allgemein → Anmeldeobjekte.';
+  @override
+  String notAdded({required Object reason}) =>
+      'kinhin konnte nicht zu deinen Anmeldeobjekten hinzugefügt werden: ${reason}';
+  @override
+  String notRemoved({required Object reason}) =>
+      'kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: ${reason}';
 }
 
 // Path: settings.reset.scopes

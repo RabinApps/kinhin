@@ -63,6 +63,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$isolation$ja isolation = _Translations$isolation$ja._(_root);
   @override
+  late final _Translations$menu$ja menu = _Translations$menu$ja._(_root);
+  @override
   late final _Translations$pipeline$ja pipeline = _Translations$pipeline$ja._(_root);
   @override
   late final _Translations$runtimesPage$ja runtimesPage = _Translations$runtimesPage$ja._(_root);
@@ -70,6 +72,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$settings$ja settings = _Translations$settings$ja._(_root);
   @override
   late final _Translations$setup$ja setup = _Translations$setup$ja._(_root);
+  @override
+  late final _Translations$system$ja system = _Translations$system$ja._(_root);
   @override
   late final _Translations$tasks$ja tasks = _Translations$tasks$ja._(_root);
   @override
@@ -324,6 +328,23 @@ class _Translations$isolation$ja extends Translations$isolation$en {
   late final _Translations$isolation$host$ja host = _Translations$isolation$host$ja._(_root);
 }
 
+// Path: menu
+class _Translations$menu$ja extends Translations$menu$en {
+  _Translations$menu$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$menu$app$ja app = _Translations$menu$app$ja._(_root);
+  @override
+  late final _Translations$menu$edit$ja edit = _Translations$menu$edit$ja._(_root);
+  @override
+  late final _Translations$menu$window$ja window = _Translations$menu$window$ja._(_root);
+  @override
+  late final _Translations$menu$help$ja help = _Translations$menu$help$ja._(_root);
+}
+
 // Path: pipeline
 class _Translations$pipeline$ja extends Translations$pipeline$en {
   _Translations$pipeline$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -492,6 +513,23 @@ class _Translations$setup$ja extends Translations$setup$en {
   late final _Translations$setup$runsOn$ja runsOn = _Translations$setup$runsOn$ja._(_root);
   @override
   late final _Translations$setup$tune$ja tune = _Translations$setup$tune$ja._(_root);
+}
+
+// Path: system
+class _Translations$system$ja extends Translations$system$en {
+  _Translations$system$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get needsAttention => 'kinhin の対応が必要です';
+  @override
+  String get notResponding => 'kinhin フリートが応答しません';
+  @override
+  String get fixedProblem => 'kinhin が問題を修正しました';
+  @override
+  String get servingJobs => 'kinhin が CI ジョブを処理中です';
 }
 
 // Path: tasks
@@ -1685,6 +1723,74 @@ class _Translations$isolation$host$ja extends Translations$isolation$host$en {
   String get blocksSimulator => 'iOS シミュレータ';
 }
 
+// Path: menu.app
+class _Translations$menu$app$ja extends Translations$menu$app$en {
+  _Translations$menu$app$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get about => 'kinhin について';
+  @override
+  String get hide => 'kinhin を隠す';
+  @override
+  String get hideOthers => 'ほかを隠す';
+  @override
+  String get showAll => 'すべてを表示';
+  @override
+  String get quit => 'kinhin を終了';
+}
+
+// Path: menu.edit
+class _Translations$menu$edit$ja extends Translations$menu$edit$en {
+  _Translations$menu$edit$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '編集';
+  @override
+  String get undo => '取り消す';
+  @override
+  String get redo => 'やり直し';
+  @override
+  String get cut => 'カット';
+  @override
+  String get copy => 'コピー';
+  @override
+  String get paste => 'ペースト';
+  @override
+  String get selectAll => 'すべてを選択';
+}
+
+// Path: menu.window
+class _Translations$menu$window$ja extends Translations$menu$window$en {
+  _Translations$menu$window$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ウインドウ';
+  @override
+  String get minimize => '最小化';
+  @override
+  String get close => '閉じる';
+}
+
+// Path: menu.help
+class _Translations$menu$help$ja extends Translations$menu$help$en {
+  _Translations$menu$help$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ヘルプ';
+}
+
 // Path: pipeline.states
 class _Translations$pipeline$states$ja extends Translations$pipeline$states$en {
   _Translations$pipeline$states$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -2150,7 +2256,25 @@ class _Translations$settings$launch$ja extends Translations$settings$launch$en {
   @override
   String get title => '起動';
   @override
+  String get show => '起動時に表示';
+  @override
+  String get shows => 'kinhin が起動時に表示する内容';
+  @override
+  late final _Translations$settings$launch$modes$ja modes = _Translations$settings$launch$modes$ja._(_root);
+  @override
+  late final _Translations$settings$launch$effects$ja effects = _Translations$settings$launch$effects$ja._(_root);
+  @override
+  String get noMenuBar => 'このデスクトップにはメニューバー項目が表示されません。GNOME では AppIndicator 拡張機能で表示できます。';
+  @override
+  String get atLogin => 'ログイン時に kinhin を起動';
+  @override
+  String get notInstalled => 'インストール済みの kinhin.app に適用されます。';
+  @override
   String get startFleet => 'ログイン時にフリートを開始';
+  @override
+  late final _Translations$settings$launch$loginFailed$ja loginFailed = _Translations$settings$launch$loginFailed$ja._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3499,6 +3623,53 @@ class _Translations$runtimesPage$addRoute$problem$ja extends Translations$runtim
   String exists({required Object pattern}) => '「${pattern}」のルートはすでに存在します。';
   @override
   String get consentMac => 'ホストルートは、このリポジトリのコードをあなたの権限で Mac 上で直接実行します。確認するにはチェックを入れるか、別のランタイムを選択してください。';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$ja extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'ウインドウ + メニューバー';
+  @override
+  String get windowOnly => 'ウインドウのみ';
+  @override
+  String get menuBarOnly => 'メニューバーのみ';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$ja extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'フリートのウインドウを開き、メニューバーに ○ を残します。';
+  @override
+  String get windowOnly => '通常のアプリです。メニューバー項目はなく、ウインドウを閉じると kinhin が終了します。';
+  @override
+  String get menuBarOnly => '従来のトレイアプリ — メニューからいつでもウインドウを開けます。';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$ja extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ログイン時に起動';
+  @override
+  String get needsApproval => 'kinhin がログイン時に開くには、承認が必要です。システム設定 → 一般 → ログイン項目 で承認してください。';
+  @override
+  String notAdded({required Object reason}) => 'kinhin をログイン項目に追加できませんでした: ${reason}';
+  @override
+  String notRemoved({required Object reason}) => 'kinhin をログイン項目から削除できませんでした: ${reason}';
 }
 
 // Path: settings.reset.scopes

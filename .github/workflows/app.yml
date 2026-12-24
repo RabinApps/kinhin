@@ -71,6 +71,16 @@ jobs:
           fi
 
       - name: Checks, tests, coverage and a build
-        # Well under the job's limit: a step that hangs keeps its log only if the step is what times out.
-        timeout-minutes: 25
-        run: bash scripts/app-check.sh --build
+        # Under the job's limit: a step that hangs keeps its log only if the step is what times out.
+        timeout-minutes: 35
+        run: |
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            exec bash scripts/app-check.sh --build
+          fi
+          # On Windows a program that the build leaves behind keeps the step's output open, and then the step never ends
+          # and its log is lost. So it writes to a file, which the step prints.
+          log="$RUNNER_TEMP/app-check.log"
+          status=0
+          timeout --kill-after=30 30m bash scripts/app-check.sh --build > "$log" 2>&1 < /dev/null || status=$?
+          cat "$log"
+          exit "$status"

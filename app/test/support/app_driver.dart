@@ -3,7 +3,7 @@ import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/desktop/desktop.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
-import 'package:kinhin_app/desktop/tray.dart';
+import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
@@ -22,7 +22,7 @@ Future<void> openApp(
   AppLocale locale = AppLocale.en,
   Desktop? desktop,
   PreferencesStore? preferences,
-  Tray? tray,
+  SystemServices services = const SystemServices(),
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -34,7 +34,7 @@ Future<void> openApp(
   await tester.runAsync(() => LocaleSettings.setLocale(locale));
   addTearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
   await tester.pumpWidget(
-    KinhinApp(client: client, desktop: desktop ?? FakeDesktop(), preferences: preferences, tray: tray),
+    KinhinApp(client: client, desktop: desktop ?? FakeDesktop(), preferences: preferences, services: services),
   );
   // Without its state the app has no timers, which a test may not leave behind.
   addTearDown(() => tester.pumpWidget(const SizedBox()));
@@ -92,7 +92,12 @@ const layoutSizes = [
 /// out of the window or are too small to hit.
 ///
 /// [open] goes from the open app to what is tested.
-void testLayout(String what, KinhinClient Function() client, {Future<void> Function(WidgetTester tester)? open}) {
+void testLayout(
+  String what,
+  KinhinClient Function() client, {
+  Future<void> Function(WidgetTester tester)? open,
+  SystemServices Function() services = SystemServices.new,
+}) {
   for (final (locale, brightness, textScale) in const [
     (AppLocale.en, Brightness.light, 1.0),
     (AppLocale.de, Brightness.dark, 1.0),
@@ -107,6 +112,7 @@ void testLayout(String what, KinhinClient Function() client, {Future<void> Funct
         locale: locale,
         brightness: brightness,
         textScale: textScale,
+        services: services(),
       );
       await open?.call(tester);
       for (final size in layoutSizes) {

@@ -159,7 +159,7 @@ function diagnostics(os = "macOS", tab = 0) {
 function settings(os = "macOS") {
   return scr("Settings", os, 1000, 2300, (c, cw) => {
     let y = head(c, "Settings", null);
-    y = sec(c, y, "Launch", null, (k, w, by) => { by = item(k, by, w, "Show at launch", { sub: "Window only hides the menu bar item and quits when you close the window.", lw: w - 500, h: 64 }); segmented(k, ["Window + menu bar", "Window only", "Menu bar only"], 0, w - 16 - 8 - 400, by - 8 - 64 + 16, { iw: 132 }); by = item(k, by, w, "Launch kinhin at login", { toggle: true }); by = item(k, by, w, "Start the fleet at login", { toggle: true }); return note(k, by, w, "Applies to the installed kinhin.app — no effect while running from swift run."); });
+    y = launchSec(c, y, { low: true });
     y = sec(c, y, "Updates", null, (k, w, by) => item(k, by, w, "kinhin 0.9.2 — last checked today 09:10", { sub: "Update available — kinhin 0.9.3 (you have 0.9.2).", btn: "Check for Updates…", lw: 400 }));
     y = sec(c, y, "Command line tool", "Use `kinhin` in Terminal.", (k, w, by) => item(k, by, w, "Installed", { sub: "/opt/homebrew/bin/kinhin" }));
     y = sec(c, y, "Files", "Everything here is saved in config.yaml — open it for settings that have no control.", (k, w, by) => { by = item(k, by, w, "config.yaml", { btn: "Open config file" }); return item(k, by, w, "Logs", { btn: "Open logs folder" }); });

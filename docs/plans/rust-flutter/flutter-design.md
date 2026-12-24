@@ -148,9 +148,9 @@ drawer's footer fit without scrolling. Each frame named `min window` in the `.fi
 |---|---|---|
 | Minimum | **350 × 500** | 650 × 480 |
 | Default | 1000 × 680, reduced to fit the screen, never below the minimum | Same |
-| Remembered | Size, position and maximized state; moved back on screen if a display is gone | Not today; see [open questions](#8-open-questions) |
+| Remembered | Size, position and maximized state; moved back on screen if a display is gone | No |
 
-Sizes are logical pixels for the whole window with its title bar, which the app draws itself. Set the minimum in each native runner, not from Dart, so it holds
+Sizes are logical pixels for the whole window with its title bar. On Linux they are without it, because its height is not known before the window is on screen. Set the minimum in each native runner, not from Dart, so it holds
 before the first frame and needs no plugin:
 
 | OS | Where | How |
@@ -158,6 +158,18 @@ before the first frame and needs no plugin:
 | macOS | `MainFlutterWindow.swift` | `minSize` |
 | Windows | `runner/win32_window.cpp` | `WM_GETMINMAXINFO`, scaled by the monitor's DPI and updated when the window changes monitor |
 | Linux | `runner/my_application.cc` | GTK geometry hints (minimum size) |
+
+**Remembering it:** the place is kept half a second after the user stops moving or resizing, and before the window hides or the app quits. A move that the system makes while the window
+opens is not kept. A maximized window keeps the size it goes back to; a minimized or full-screen one keeps what it had. At the start a window stays where it was if at least 100 × 20 of its
+title bar is on a screen; otherwise it moves to the main one. Wayland tells no position, so only the size comes back there. The window is placed before it is first seen.
+
+**When it opens and what closing does:**
+
+| Launch mode | At launch | Closing the window | Dock icon (macOS) |
+|---|---|---|---|
+| Window + menu bar | Opens | Hides it; quits where no tray can be seen | Always |
+| Window only | Opens | Quits | Always |
+| Menu bar only | Stays hidden; opens while setup is unfinished, and where no tray can be seen | As in the first row | While the window is open |
 
 A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps its 350 × 500 layout and clips it; it must not throw or overflow.
 
@@ -259,5 +271,4 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 
 | Question | Default until answered |
 |---|---|
-| Remember the window's size and position? The SwiftUI app does not | Yes |
-| Launch mode "Menu bar only" on Linux | The tray uses a plugin ([architecture](flutter-architecture.md#6-native-code)). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |
+| Launch mode "Menu bar only" on Linux | Built: Settings asks the desktop whether it shows tray icons ([architecture](flutter-architecture.md#6-native-code)). Where it does not, as on GNOME without the AppIndicator extension, "Menu bar only" is not offered and a hint says why. A stored "Menu bar only" then shows as "Window + menu bar" and is kept |

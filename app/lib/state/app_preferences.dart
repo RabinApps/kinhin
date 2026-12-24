@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/window_place.dart';
 import 'preferences_store.dart';
 import 'shell_model.dart';
 
@@ -45,10 +46,6 @@ final class AppPreferences extends ChangeNotifier {
   LaunchMode get launchMode => _named(LaunchMode.values, 'launchMode') ?? LaunchMode.windowAndMenuBar;
   set launchMode(LaunchMode mode) => _set('launchMode', mode.name);
 
-  /// Whether the system opens the app at login.
-  bool get launchAtLogin => _values['launchAtLogin'] == true;
-  set launchAtLogin(bool launch) => _set('launchAtLogin', launch);
-
   /// Which releases it offers.
   UpdateChannel get updateChannel => _named(UpdateChannel.values, 'updateChannel') ?? UpdateChannel.stable;
   set updateChannel(UpdateChannel channel) => _set('updateChannel', channel.name);
@@ -68,10 +65,18 @@ final class AppPreferences extends ChangeNotifier {
   bool get sidebarFolded => _values['sidebarFolded'] == true;
   set sidebarFolded(bool folded) => _set('sidebarFolded', folded);
 
+  /// Where the window was; null when it never moved.
+  WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
+  set windowPlace(WindowPlace? place) => _set('window', place?.toJson());
+
+  /// Called after a [reset], to undo what the app itself set up in the system.
+  void Function()? onReset;
+
   /// Forgets everything, as if the app had never run.
   void reset() {
     _values.clear();
     _save();
+    onReset?.call();
   }
 
   T? _named<T extends Enum>(List<T> values, String key) => values.asNameMap()[_values[key]];

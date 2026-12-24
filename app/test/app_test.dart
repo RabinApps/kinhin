@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
-import 'package:kinhin_app/desktop/fake_tray.dart';
+import 'package:kinhin_app/desktop/only_copy.dart';
+import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/support_directory.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
@@ -22,9 +25,31 @@ void main() {
     expect(client(null), isA<RpcKinhinClient>());
   });
 
+  test('a second copy leaves at once', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final folder = Directory.systemTemp.createTempSync('kinhin-copy');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final first = OnlyCopy(folder);
+    await first.claim(onOpen: () {});
+    int? code;
+    await program.main(
+      makeServices: SystemServices.new,
+      copy: OnlyCopy(folder, lock: (_) async => null),
+      leave: (it) => code = it,
+    );
+    expect(code, 0);
+    await first.release();
+  });
+
   testWidgets('the program opens the window', (tester) async {
     await tester.runAsync(() async {
-      program.main(makeTray: FakeTray.new);
+      final folder = Directory.systemTemp.createTempSync('kinhin-copy');
+      final copy = OnlyCopy(folder);
+      addTearDown(() async {
+        await copy.release();
+        folder.deleteSync(recursive: true);
+      });
+      await program.main(makeServices: SystemServices.new, copy: copy);
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();

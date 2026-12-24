@@ -18,6 +18,7 @@ class AppRow extends StatelessWidget {
     this.trailing,
     this.buttons = const [],
     this.highlighted = false,
+    this.muted = false,
     this.onTap,
   });
 
@@ -50,6 +51,9 @@ class AppRow extends StatelessWidget {
 
   /// Whether it stands out from the rows around it.
   final bool highlighted;
+
+  /// Whether its name is grey, because what it switches cannot be changed now.
+  final bool muted;
 
   /// Opens it.
   final VoidCallback? onTap;
@@ -91,7 +95,7 @@ class AppRow extends StatelessWidget {
                       runSpacing: 2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(title, style: text.labelLarge),
+                        Text(title, style: text.labelLarge!.copyWith(color: muted ? context.colors.textMuted : null)),
                         ?badge,
                       ],
                     ),

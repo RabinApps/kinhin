@@ -6,7 +6,7 @@ import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
 import 'desktop/system_desktop.dart';
-import 'desktop/tray.dart';
+import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
@@ -37,6 +37,12 @@ import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
+import 'ui/system/alerts_host.dart';
+import 'ui/system/keep_awake_host.dart';
+import 'ui/system/login_item_host.dart';
+import 'ui/system/login_switch.dart';
+import 'ui/system/menu_host.dart';
+import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
 
@@ -64,7 +70,7 @@ class KinhinApp extends StatelessWidget {
     this.desktop = const SystemDesktop(),
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
     this.preferences,
-    this.tray,
+    this.services = const SystemServices(),
   });
 
   /// How it reaches the daemon.
@@ -79,13 +85,14 @@ class KinhinApp extends StatelessWidget {
   /// Where the app keeps its own settings.
   final PreferencesStore? preferences;
 
-  /// The menu bar or tray; null for an app that is only a window.
-  final Tray? tray;
+  /// What it uses of the system: the menu bar, notifications and so on. Without any it is only a window.
+  final SystemServices services;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: desktop),
+      Provider.value(value: services),
       Provider.value(value: version),
       ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
       ChangeNotifierProvider(create: (context) => _shellOf(context.read())),
@@ -106,6 +113,7 @@ class KinhinApp extends StatelessWidget {
           context.read<ConfigController>(),
         ]),
       ),
+      ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem)),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
       ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
@@ -130,17 +138,24 @@ class KinhinApp extends StatelessWidget {
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: LanguageFollower(
-            child: _WindowWatcher(
-              child: switch (tray) {
-                final tray? => TrayHost(tray, child: const AppShell()),
-                null => const AppShell(),
-              },
-            ),
+            child: _WindowWatcher(child: _withServices(services, const LoginItemHost(child: AppShell()))),
           ),
         ),
       ),
     ),
   );
+}
+
+/// Puts [content] under the hosts of the [services] that are there. The window comes first: the others open it.
+Widget _withServices(SystemServices services, Widget content) {
+  final SystemServices(:window, :menu, :tray, :notifier, :keepAwake) = services;
+  var hosted = content;
+  if (keepAwake != null) hosted = KeepAwakeHost(keepAwake, child: hosted);
+  if (window == null) return hosted;
+  if (notifier != null) hosted = AlertsHost(notifier, window: window, child: hosted);
+  if (tray != null) hosted = TrayHost(tray, window: window, child: hosted);
+  if (menu != null) hosted = MenuHost(menu, window: window, child: hosted);
+  return WindowHost(window, child: hosted);
 }
 
 /// The shell where the user left it. It writes each change back.

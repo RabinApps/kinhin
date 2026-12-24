@@ -1,0 +1,31 @@
+import 'app_menu.dart';
+import 'app_window.dart';
+import 'keep_awake.dart';
+import 'login_item.dart';
+import 'notifier.dart';
+import 'tray.dart';
+
+/// What the app uses of the system besides its window's content. A part that is null is not there, and the app does
+/// without it.
+final class SystemServices {
+  /// Creates the services.
+  const SystemServices({this.window, this.menu, this.tray, this.notifier, this.keepAwake, this.loginItem});
+
+  /// The window.
+  final AppWindow? window;
+
+  /// The app's menus in the menu bar of macOS.
+  final AppMenu? menu;
+
+  /// The menu bar or tray.
+  final Tray? tray;
+
+  /// Notifications.
+  final Notifier? notifier;
+
+  /// Keeps the machine awake.
+  final KeepAwake? keepAwake;
+
+  /// Opens the app at login.
+  final LoginItem? loginItem;
+}

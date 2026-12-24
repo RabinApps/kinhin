@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "Avvio",
-    "startFleet": "Avvia la flotta all’accesso"
+    "show": "Mostra all'avvio",
+    "shows": "Cosa mostra kinhin all'avvio",
+    "modes": {
+      "windowAndMenuBar": "Finestra + barra dei menu",
+      "windowOnly": "Solo finestra",
+      "menuBarOnly": "Solo barra dei menu"
+    },
+    "effects": {
+      "windowAndMenuBar": "Apre una finestra della flotta e mantiene il ○ nella barra dei menu.",
+      "windowOnly": "Un'app normale: nessuna icona nella barra dei menu; chiudendo la finestra si esce da kinhin.",
+      "menuBarOnly": "L'app classica nella barra — aprire la finestra in qualsiasi momento dal menu."
+    },
+    "noMenuBar": "Questo desktop non mostra elementi nella barra dei menu. Su GNOME li aggiunge l'estensione AppIndicator.",
+    "atLogin": "Avvia kinhin all’accesso",
+    "notInstalled": "Si applica all'app kinhin.app installata.",
+    "startFleet": "Avvia la flotta all’accesso",
+    "loginFailed": {
+      "title": "Avvio al login",
+      "needsApproval": "kinhin richiede l'approvazione per aprirsi al login. Approvarla in Impostazioni di Sistema → Generali → Elementi login.",
+      "notAdded": "Impossibile aggiungere kinhin agli elementi di login: {reason}",
+      "notRemoved": "Impossibile rimuovere kinhin dagli elementi di login: {reason}"
+    }
   },
   "commandLine": {
     "title": "Strumento da riga di comando",

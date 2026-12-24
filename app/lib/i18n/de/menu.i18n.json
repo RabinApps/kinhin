@@ -1,0 +1,26 @@
+{
+  "app": {
+    "about": "Über kinhin",
+    "hide": "kinhin ausblenden",
+    "hideOthers": "Andere ausblenden",
+    "showAll": "Alle einblenden",
+    "quit": "kinhin beenden"
+  },
+  "edit": {
+    "title": "Bearbeiten",
+    "undo": "Widerrufen",
+    "redo": "Wiederholen",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einsetzen",
+    "selectAll": "Alles auswählen"
+  },
+  "window": {
+    "title": "Fenster",
+    "minimize": "Im Dock ablegen",
+    "close": "Schließen"
+  },
+  "help": {
+    "title": "Hilfe"
+  }
+}

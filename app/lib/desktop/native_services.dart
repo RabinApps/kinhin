@@ -1,0 +1,26 @@
+import 'dart:io';
+
+import 'channel_app_menu.dart';
+import 'keep_awake.dart';
+import 'native_login_item.dart';
+import 'native_notifier.dart';
+import 'native_tray.dart';
+import 'native_window.dart';
+import 'process_keep_awake.dart';
+import 'system_services.dart';
+import 'windows_keep_awake.dart';
+
+/// What the app uses of the system it runs on.
+SystemServices nativeServices() => SystemServices(
+  window: NativeWindow(),
+  menu: Platform.isMacOS ? ChannelAppMenu() : null,
+  tray: NativeTray(),
+  notifier: NativeNotifier(),
+  keepAwake: _keepAwake(),
+  loginItem: nativeLoginItem(),
+);
+
+KeepAwake _keepAwake() {
+  if (Platform.isWindows) return WindowsKeepAwake();
+  return ProcessKeepAwake(Platform.isMacOS ? (_) => caffeinate(pid) : systemdInhibit);
+}

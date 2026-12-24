@@ -56,10 +56,12 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$diagnostics$en diagnostics = Translations$diagnostics$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
   late final Translations$isolation$en isolation = Translations$isolation$en.internal(_root);
+  late final Translations$menu$en menu = Translations$menu$en.internal(_root);
   late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
   late final Translations$runtimesPage$en runtimesPage = Translations$runtimesPage$en.internal(_root);
   late final Translations$settings$en settings = Translations$settings$en.internal(_root);
   late final Translations$setup$en setup = Translations$setup$en.internal(_root);
+  late final Translations$system$en system = Translations$system$en.internal(_root);
   late final Translations$tasks$en tasks = Translations$tasks$en.internal(_root);
   late final Translations$toolchains$en toolchains = Translations$toolchains$en.internal(_root);
   late final Translations$tools$en tools = Translations$tools$en.internal(_root);
@@ -442,6 +444,19 @@ class Translations$isolation$en {
   late final Translations$isolation$host$en host = Translations$isolation$host$en.internal(_root);
 }
 
+// Path: menu
+class Translations$menu$en {
+  Translations$menu$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$menu$app$en app = Translations$menu$app$en.internal(_root);
+  late final Translations$menu$edit$en edit = Translations$menu$edit$en.internal(_root);
+  late final Translations$menu$window$en window = Translations$menu$window$en.internal(_root);
+  late final Translations$menu$help$en help = Translations$menu$help$en.internal(_root);
+}
+
 // Path: pipeline
 class Translations$pipeline$en {
   Translations$pipeline$en.internal(this._root);
@@ -671,6 +686,27 @@ class Translations$setup$en {
   late final Translations$setup$review$en review = Translations$setup$review$en.internal(_root);
   late final Translations$setup$runsOn$en runsOn = Translations$setup$runsOn$en.internal(_root);
   late final Translations$setup$tune$en tune = Translations$setup$tune$en.internal(_root);
+}
+
+// Path: system
+class Translations$system$en {
+  Translations$system$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin needs attention'
+  String get needsAttention => 'kinhin needs attention';
+
+  /// en: 'kinhin fleet not responding'
+  String get notResponding => 'kinhin fleet not responding';
+
+  /// en: 'kinhin fixed a problem'
+  String get fixedProblem => 'kinhin fixed a problem';
+
+  /// en: 'kinhin is serving CI jobs'
+  String get servingJobs => 'kinhin is serving CI jobs';
 }
 
 // Path: tasks
@@ -2781,6 +2817,90 @@ class Translations$isolation$host$en {
   String get nothingMachine => 'Nothing is configured to run unisolated on this machine.';
 }
 
+// Path: menu.app
+class Translations$menu$app$en {
+  Translations$menu$app$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'About kinhin'
+  String get about => 'About kinhin';
+
+  /// en: 'Hide kinhin'
+  String get hide => 'Hide kinhin';
+
+  /// en: 'Hide Others'
+  String get hideOthers => 'Hide Others';
+
+  /// en: 'Show All'
+  String get showAll => 'Show All';
+
+  /// en: 'Quit kinhin'
+  String get quit => 'Quit kinhin';
+}
+
+// Path: menu.edit
+class Translations$menu$edit$en {
+  Translations$menu$edit$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Edit'
+  String get title => 'Edit';
+
+  /// en: 'Undo'
+  String get undo => 'Undo';
+
+  /// en: 'Redo'
+  String get redo => 'Redo';
+
+  /// en: 'Cut'
+  String get cut => 'Cut';
+
+  /// en: 'Copy'
+  String get copy => 'Copy';
+
+  /// en: 'Paste'
+  String get paste => 'Paste';
+
+  /// en: 'Select All'
+  String get selectAll => 'Select All';
+}
+
+// Path: menu.window
+class Translations$menu$window$en {
+  Translations$menu$window$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Window'
+  String get title => 'Window';
+
+  /// en: 'Minimize'
+  String get minimize => 'Minimize';
+
+  /// en: 'Close'
+  String get close => 'Close';
+}
+
+// Path: menu.help
+class Translations$menu$help$en {
+  Translations$menu$help$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Help'
+  String get title => 'Help';
+}
+
 // Path: pipeline.states
 class Translations$pipeline$states$en {
   Translations$pipeline$states$en.internal(this._root);
@@ -3724,8 +3844,29 @@ class Translations$settings$launch$en {
   /// en: 'Launch'
   String get title => 'Launch';
 
+  /// en: 'Show at launch'
+  String get show => 'Show at launch';
+
+  /// en: 'What kinhin shows at launch'
+  String get shows => 'What kinhin shows at launch';
+
+  late final Translations$settings$launch$modes$en modes = Translations$settings$launch$modes$en.internal(_root);
+  late final Translations$settings$launch$effects$en effects = Translations$settings$launch$effects$en.internal(_root);
+
+  /// en: 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.'
+  String get noMenuBar => 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.';
+
+  /// en: 'Launch kinhin at login'
+  String get atLogin => 'Launch kinhin at login';
+
+  /// en: 'Applies to the installed kinhin.app.'
+  String get notInstalled => 'Applies to the installed kinhin.app.';
+
   /// en: 'Start the fleet at login'
   String get startFleet => 'Start the fleet at login';
+
+  late final Translations$settings$launch$loginFailed$en loginFailed =
+      Translations$settings$launch$loginFailed$en.internal(_root);
 }
 
 // Path: settings.commandLine
@@ -6603,6 +6744,64 @@ class Translations$runtimesPage$addRoute$problem$en {
   /// en: 'Host routes run this repo's code directly on this machine with your privileges. Tick the box to confirm, or pick another runtime.'
   String get consentOther =>
       'Host routes run this repo\'s code directly on this machine with your privileges. Tick the box to confirm, or pick another runtime.';
+}
+
+// Path: settings.launch.modes
+class Translations$settings$launch$modes$en {
+  Translations$settings$launch$modes$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Window + menu bar'
+  String get windowAndMenuBar => 'Window + menu bar';
+
+  /// en: 'Window only'
+  String get windowOnly => 'Window only';
+
+  /// en: 'Menu bar only'
+  String get menuBarOnly => 'Menu bar only';
+}
+
+// Path: settings.launch.effects
+class Translations$settings$launch$effects$en {
+  Translations$settings$launch$effects$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Opens a fleet window and keeps the ○ in the menu bar.'
+  String get windowAndMenuBar => 'Opens a fleet window and keeps the ○ in the menu bar.';
+
+  /// en: 'A normal app — no menu bar item; closing the window quits kinhin.'
+  String get windowOnly => 'A normal app — no menu bar item; closing the window quits kinhin.';
+
+  /// en: 'The classic tray app — open the window any time from the menu.'
+  String get menuBarOnly => 'The classic tray app — open the window any time from the menu.';
+}
+
+// Path: settings.launch.loginFailed
+class Translations$settings$launch$loginFailed$en {
+  Translations$settings$launch$loginFailed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Launch at login'
+  String get title => 'Launch at login';
+
+  /// en: 'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.'
+  String get needsApproval =>
+      'kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.';
+
+  /// en: 'kinhin could not be added to your login items: {reason}'
+  String notAdded({required Object reason}) => 'kinhin could not be added to your login items: ${reason}';
+
+  /// en: 'kinhin could not be removed from your login items: {reason}'
+  String notRemoved({required Object reason}) => 'kinhin could not be removed from your login items: ${reason}';
 }
 
 // Path: settings.reset.scopes

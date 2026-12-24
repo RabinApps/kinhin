@@ -1,0 +1,26 @@
+{
+  "app": {
+    "about": "Acerca de kinhin",
+    "hide": "Ocultar kinhin",
+    "hideOthers": "Ocultar otros",
+    "showAll": "Mostrar todo",
+    "quit": "Salir de kinhin"
+  },
+  "edit": {
+    "title": "Edición",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "cut": "Cortar",
+    "copy": "Copiar",
+    "paste": "Pegar",
+    "selectAll": "Seleccionar todo"
+  },
+  "window": {
+    "title": "Ventana",
+    "minimize": "Minimizar",
+    "close": "Cerrar"
+  },
+  "help": {
+    "title": "Ayuda"
+  }
+}

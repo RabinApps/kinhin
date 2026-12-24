@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../desktop/app_window.dart';
 import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
 import '../../rpc/rpc_failure.dart';
+import '../../state/app_preferences.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import '../../state/shell_model.dart';
@@ -16,17 +18,20 @@ import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
 import 'tray_menu.dart';
 
-/// Keeps the menu bar or tray in step with the fleet, for as long as the app runs.
+/// Keeps the menu bar or tray in step with the fleet, for as long as the app runs and the user wants an item there.
 ///
 /// A hidden window draws no frames, so this listens to the controllers itself instead of being rebuilt by them.
 class TrayHost extends StatefulWidget {
   /// Creates the host.
-  const TrayHost(this.tray, {super.key, required this.child});
+  const TrayHost(this.tray, {super.key, required this.window, required this.child});
 
   /// The menu bar or tray.
   final Tray tray;
 
-  /// The window.
+  /// The window that its rows open.
+  final AppWindow window;
+
+  /// What is in the window.
   final Widget child;
 
   @override
@@ -40,7 +45,8 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   late final FleetController _fleet = context.read<FleetController>();
   late final HostController _host = context.read<HostController>();
   late final TasksController _tasks = context.read<TasksController>();
-  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks]);
+  late final AppPreferences _preferences = context.read<AppPreferences>();
+  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks, _preferences]);
   late final Timer _taskTimer;
   late Translations _words;
   TrayMenu? _shown;
@@ -63,6 +69,11 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   void _update() {
+    if (_preferences.launchMode == LaunchMode.windowOnly) {
+      if (_shown != null) widget.tray.remove();
+      _shown = null;
+      return;
+    }
     final menu = trayMenu(
       _words,
       fleet: _fleet,
@@ -93,7 +104,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   @override
-  void open() => widget.tray.openWindow();
+  void open() => widget.window.open();
 
   @override
   void openSettings() => _openAt((shell) => shell.select(Section.settings));
@@ -132,7 +143,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   void runTask(String name) => unawaited(_run(() => _tasks.run(name), _words.tray.runFailed));
 
   @override
-  void quit() => widget.tray.quit();
+  void quit() => widget.window.quit();
 
   @override
   void dispose() {
