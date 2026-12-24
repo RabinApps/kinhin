@@ -119,7 +119,7 @@ final class SecretRow {
   bool get isEmpty => name.trim().isEmpty && item.trim().isEmpty && value.isEmpty;
 }
 
-/// What the form can say about a draft by itself. All else the daemon knows better (`TaskPreview.problem`).
+/// What the form can say about a draft by itself. All else the daemon knows better (the `problem` of its preview).
 enum DraftProblem {
   /// The task has no name.
   noName,
@@ -144,18 +144,16 @@ enum DraftProblem {
 final class TaskDraft {
   /// Creates an empty draft for a machine with [host], whose clock is in [timeZone].
   TaskDraft({required this.host, required this.timeZone})
-    : original = null,
+    : _original = null,
       _mode = TaskMode.of(host).first,
       vmRuntime = TaskMode.vmRuntimes(host).firstOrNull ?? ConfigTaskRuntime.tart;
 
   /// Creates the draft of a change to [task].
   TaskDraft.edit(ConfiguredTask task, {required this.host, required this.timeZone})
-    : original = task,
+    : _original = task,
       _mode = TaskMode.ofTask(task),
       vmRuntime = ConfigTaskRuntime.tart,
       name = task.name,
-      // A task that has it was confirmed when it was added.
-      consent = task.level == ConfigTaskIsolation.none,
       retries = task.retries,
       concurrency = task.whenOverlapping,
       missed = task.whenMissed,
@@ -167,8 +165,10 @@ final class TaskDraft {
   /// The machine that will run it.
   final HostInfo host;
 
-  /// The task that is changed; null for a new one.
-  final ConfiguredTask? original;
+  ConfiguredTask? _original;
+
+  /// The task that is changed, as the daemon last told it; null for a new one.
+  ConfiguredTask? get original => _original;
 
   /// Its name.
   String name = '';
@@ -218,7 +218,8 @@ final class TaskDraft {
   /// What is copied out after a run. The form does not show it.
   List<String> artifacts = const [];
 
-  /// Whether the user confirmed that nothing keeps the task apart.
+  /// Whether the user confirmed that nothing keeps the task apart. It is never set for them, not even in the form of a
+  /// task that is saved that way: someone may have written that into the file.
   bool consent = false;
 
   /// How long a run may take.
@@ -288,11 +289,18 @@ final class TaskDraft {
     return item.isEmpty ? '${name.trim()}-${row.name.trim()}' : item;
   }
 
-  /// The values that were typed, by their Keychain items.
-  Map<String, String> get secretValues => {
+  /// The values that were typed, each for its Keychain item.
+  List<TaskSecretValue> get secretValues => [
     for (final row in secretRows)
-      if (row.name.trim().isNotEmpty && row.value.isNotEmpty) itemOf(row): row.value,
-  };
+      if (row.name.trim().isNotEmpty && row.value.isNotEmpty) TaskSecretValue(item: itemOf(row), secret: row.value),
+  ];
+
+  /// Goes on from [task], which is what the changed task has become in the meantime. What the form shows stays; what it
+  /// does not show comes from there.
+  void rebase(ConfiguredTask task) {
+    _original = task;
+    artifacts = task.artifacts;
+  }
 
   /// Takes over what [proposal] says. A name that the user typed stays; one from [earlier], the proposal before, does
   /// not.
@@ -345,26 +353,43 @@ final class TaskDraft {
   }
 
   /// The task as it would be saved.
-  ConfiguredTask get task {
+  ConfiguredTask get task => _task(name.trim(), command.trim());
+
+  /// The task to ask the daemon about. It says nothing of the schedule of one that lacks a name or a command, so there
+  /// is something in their place.
+  ConfiguredTask get previewed => _task(
+    name.trim().isEmpty ? original?.name ?? 'not-named-yet' : name.trim(),
+    command.trim().isEmpty ? 'true' : command.trim(),
+  );
+
+  ConfiguredTask _task(String name, String command) {
     final sandboxed = mode == TaskMode.sandboxed;
     final trimmedImage = image.trim();
+    // What the form does not show for a mode stays as it was, as long as the task keeps that mode.
+    final kept = switch (original) {
+      final task? when TaskMode.ofTask(task) == mode => task,
+      _ => null,
+    };
     return taskWith(
-      name: name.trim(),
-      run: command.trim(),
+      name: name,
+      run: command,
       schedule: switch (schedule) {
         SchedulePreset.byHand => null,
         SchedulePreset.every => ConfiguredTaskSchedule(everySeconds: intervalSeconds(every)),
         _ => ConfiguredTaskSchedule(cron: schedule.expression ?? cron.trim(), timeZone: timeZone),
       },
       runtime: switch (mode) {
-        TaskMode.virtualMachine => vmRuntime,
+        // Without a runtime it has the usual one of its mode already.
+        TaskMode.virtualMachine when vmRuntime != ConfigTaskRuntime.tart || kept == null || kept.runtime != null =>
+          vmRuntime,
         TaskMode.docker => ConfigTaskRuntime.docker,
-        TaskMode.sandboxed => ConfigTaskRuntime.sandboxed,
-        TaskMode.none => null,
+        TaskMode.sandboxed when kept == null || kept.runtime != null || isolation != ConfigTaskIsolation.shared =>
+          ConfigTaskRuntime.sandboxed,
+        _ => null,
       },
       image: trimmedImage.isEmpty || sandboxed || mode == TaskMode.none ? null : trimmedImage,
       isolation: isolation,
-      profile: sandboxed ? profile : ConfigTaskProfile.generic,
+      profile: sandboxed ? profile : kept?.allows ?? ConfigTaskProfile.generic,
       timeout: timeout,
       retries: retries,
       concurrency: concurrency,
@@ -377,11 +402,10 @@ final class TaskDraft {
         for (final row in secretRows)
           if (row.name.trim().isNotEmpty) row.name.trim(): ConfiguredTaskSecret(item: itemOf(row), env: row.env),
       },
-      network: sandboxed ? hosts : const [],
+      network: sandboxed ? hosts : kept?.network ?? const [],
       inspectTls: sandboxed && inspectTls && canInspectTls,
-      // The form does not show these, so a change keeps them.
       artifacts: artifacts,
-      allowRead: sandboxed ? original?.allowRead ?? const [] : const [],
+      allowRead: kept?.allowRead ?? const [],
       notify: original?.notify ?? true,
     );
   }

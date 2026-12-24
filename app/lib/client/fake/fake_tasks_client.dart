@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../rpc/rpc_failure.dart';
@@ -75,8 +77,11 @@ final class FakeTasksClient implements TasksClient {
   /// The saved tasks.
   List<ConfiguredTask> get saved => [for (final it in _tasks) it.task];
 
-  /// What it can do besides running tasks. The Rust daemon can do neither yet.
+  /// What it can do besides running tasks. The Rust daemon can only save them yet.
   Set<TaskWork> work = {...TaskWork.values};
+
+  /// Why the daemon could not run a task, although it can save it; null for no reason.
+  String? Function(ConfiguredTask task) displace = (_) => null;
 
   /// Why nobody can say which secrets are stored; null when that is known.
   String? secretsProblem;
@@ -243,16 +248,35 @@ final class FakeTasksClient implements TasksClient {
 
   /// Why the daemon would not save [task]; null when it would.
   String? _problem(ConfiguredTask task, String? replaces) {
+    if (!RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$').hasMatch(task.name)) {
+      return "config: task.name must be letters, digits, '.', '_' or '-' (at most 64 characters, not starting with "
+          "'.'), got '${task.name}'";
+    }
     if (task.name != replaces && _tasks.any((it) => it.task.name == task.name)) {
       return "a task named '${task.name}' already exists";
     }
     if (task.schedule case ConfiguredTaskSchedule(cron: final expression?) when expression.split(' ').length != 5) {
-      return "invalid cron expression: '$expression' needs 5 fields (minute hour day-of-month month day-of-week)";
+      return "config: task.schedule.cron: '$expression' needs 5 fields (minute hour day-of-month month day-of-week)";
+    }
+    final old = _tasks.where((it) => it.task.name == replaces).firstOrNull?.task;
+    if (_isNewMask(task.run, old?.run) || task.env.entries.any((it) => _isNewMask(it.value, old?.env[it.key]))) {
+      return '$_mask stands for a secret that was cut out, so it cannot be a new value. Type the value itself';
     }
     return refuse(task);
   }
 
-  void _accept(ConfiguredTask task, Map<String, String> values) {
+  static const _mask = '[REDACTED]';
+
+  /// Whether [text] has a mask that nobody knows the value of, because it is not where the daemon put it.
+  static bool _isNewMask(String text, String? old) => text.contains(_mask) && text != old;
+
+  /// [task] as the daemon tells it later: it still says that something in it is hidden.
+  static ConfiguredTask _told(ConfiguredTask task) => [task.run, ...task.env.values].any((text) => text.contains(_mask))
+      ? ConfiguredTask.fromJson({...jsonDecode(jsonEncode(task)) as Map<String, Object?>, 'masked': true})
+      : task;
+
+  void _accept(ConfiguredTask task, List<TaskSecretValue> given) {
+    final values = {for (final it in given) it.item: it.secret};
     for (final MapEntry(key: name, value: secret) in task.secrets.entries) {
       if (!values.containsKey(secret.item) && !secrets.containsKey(secret.item)) {
         throw DaemonRefused(
@@ -265,25 +289,29 @@ final class FakeTasksClient implements TasksClient {
   }
 
   @override
-  Future<void> save(ConfiguredTask task, {String? replaces, Map<String, String> secretValues = const {}}) async {
+  Future<void> save(TaskSaveRequest request) async {
     connection.check();
+    final TaskSaveRequest(:task, :replaces) = request;
     if (_problem(task, replaces) case final problem?) throw DaemonRefused(problem);
-    _accept(task, secretValues);
-    replaces == null ? _tasks.add(_FakeTask(task)) : _named(replaces).task = task;
+    secrets.addAll({for (final it in request.secretValues ?? const <TaskSecretValue>[]) it.item: it.secret});
+    replaces == null ? _tasks.add(_FakeTask(_told(task))) : _named(replaces).task = _told(task);
   }
 
   @override
-  Future<TaskPreview> preview(ConfiguredTask task, {String? replaces}) async {
+  Future<TaskPreviewReply> preview(TaskPreviewRequest request) async {
     connection.check();
+    final TaskPreviewRequest(:task, :replaces) = request;
     final problem = _problem(task, replaces);
     final today = DateTime(_now().year, _now().month, _now().day, 2);
-    return TaskPreview(
+    return TaskPreviewReply(
       problem: problem,
+      placeProblem: problem == null ? displace(task) : null,
+      secretsProblem: secretsProblem,
       nextRuns: [
         if (problem == null && task.schedule != null)
-          for (var day = 1; day <= 3; day++) today.add(Duration(days: day)),
+          for (var day = 1; day <= 3; day++) reportDate(today.add(Duration(days: day))),
       ],
-      storedSecrets: _stored(task),
+      storedSecrets: secretsProblem == null ? _stored(task).toList() : const [],
     );
   }
 
@@ -295,7 +323,7 @@ final class FakeTasksClient implements TasksClient {
   }
 
   @override
-  Future<String> check(ConfiguredTask task, {Map<String, String> secretValues = const {}}) async {
+  Future<String> check(ConfiguredTask task, {List<TaskSecretValue> secretValues = const []}) async {
     connection.check();
     _accept(task, secretValues);
     final id = 'check-${++_lastId}';

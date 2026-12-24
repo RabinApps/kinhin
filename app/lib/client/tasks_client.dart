@@ -4,8 +4,11 @@ import '../schema/tasks.dart';
 
 /// Lists, runs and changes tasks.
 ///
-/// The value of a secret goes in and never comes back: `secretValues` has it by the name of its Keychain item. The
-/// daemon stores the values only when it accepts the task, and all of them or none.
+/// The value of a secret goes in as a [TaskSecretValue] and never comes back. The daemon stores the values only when it
+/// accepts the task, and all of them or none.
+///
+/// What looks like a credential in a task comes back hidden (`masked`). The daemon keeps the real one when a change sends
+/// it back as it was shown, and refuses it anywhere else.
 abstract interface class TasksClient {
   /// What the daemon can do besides listing, running and stopping tasks.
   Future<Set<TaskWork>> abilities();
@@ -28,18 +31,18 @@ abstract interface class TasksClient {
   /// Lets the schedule start the task [name], or not.
   Future<void> setEnabled(String name, {required bool enabled});
 
-  /// Adds [task] to `config.yaml`, or puts it in the place of the task called [replaces].
-  Future<void> save(ConfiguredTask task, {String? replaces, Map<String, String> secretValues});
+  /// Adds the task of [request] to `config.yaml`, or puts it in the place of the one that `replaces` names.
+  Future<void> save(TaskSaveRequest request);
 
-  /// What the daemon thinks of [task] before it is saved in the place of [replaces]. It changes nothing.
-  Future<TaskPreview> preview(ConfiguredTask task, {String? replaces});
+  /// What saving the task of [request] would come to. It changes nothing.
+  Future<TaskPreviewReply> preview(TaskPreviewRequest request);
 
   /// Proposes a task made from the file or folder at [path].
   Future<TaskAnalysis> analyze(String path);
 
   /// Starts to run [task] once, with a look at the tools it uses, and returns the id of the check. The task does not
   /// have to be saved.
-  Future<String> check(ConfiguredTask task, {Map<String, String> secretValues});
+  Future<String> check(ConfiguredTask task, {List<TaskSecretValue> secretValues});
 
   /// What the check [id] found; null while it is going.
   Future<TaskCheckReport?> checkReport(String id);

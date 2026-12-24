@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/rpc_tasks_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
@@ -92,30 +94,102 @@ void main() {
   });
 
   test('knows from the names of the methods what else a daemon can do', () async {
-    expect(await client.abilities(), isEmpty);
     void can(Object? methods) => daemon.answers['ping'] = {
       'payload': {'pong': true, 'capabilities': ?methods},
     };
-    can(['task_save']);
-    expect(await client.abilities(), {TaskWork.save});
-    can(['task_check', 'task_save']);
-    expect(await client.abilities(), {...TaskWork.values});
-    can(null);
-    expect(await client.abilities(), isEmpty);
+    for (final (methods, work) in const [
+      (null, <TaskWork>{}),
+      (['task_run', 'task_preview'], <TaskWork>{}),
+      (['task_save'], {TaskWork.save}),
+      (['task_analyze', 'task_check', 'task_save'], {...TaskWork.values}),
+    ]) {
+      can(methods);
+      expect(await client.abilities(), work);
+    }
     expect(daemon.calls.map((call) => call.$1).toSet(), {'ping'}, reason: 'it tries nothing');
   });
 
   test('what no daemon has yet fails without a question', () async {
     final task = taskWith(name: 'a', run: 'b');
-    for (final work in [
-      () => client.save(task),
-      () => client.preview(task),
-      () => client.analyze('/src'),
-      () => client.check(task),
-      () => client.checkReport('c'),
-    ]) {
+    for (final work in [() => client.analyze('/src'), () => client.check(task), () => client.checkReport('c')]) {
       await expectLater(work(), throwsA(isA<DaemonTooOld>()));
     }
     expect(daemon.calls, isEmpty);
+  });
+
+  group('saving', () {
+    setUp(() {
+      daemon = RecordedDaemon('task_save');
+      client = RpcTasksClient(daemon);
+    });
+
+    test('is what this daemon can do, and checking is not', () async {
+      expect(await client.abilities(), {TaskWork.save});
+    });
+
+    test('sends the task, what it replaces, and the values of its secrets', () async {
+      final task = taskWith(
+        name: 'report',
+        run: 'make',
+        secrets: const {'T': ConfiguredTaskSecret(item: 't', env: false)},
+      );
+      await client.save(
+        TaskSaveRequest(
+          task: task,
+          replaces: 'old',
+          secretValues: const [TaskSecretValue(item: 't', secret: 'hush')],
+        ),
+      );
+      final (method, payload) = daemon.calls.single;
+      expect(method, 'task_save');
+      final sent = jsonDecode(jsonEncode(payload)) as Map<String, Object?>;
+      expect(sent.keys, unorderedEquals(['task', 'replaces', 'secretValues']));
+      expect(sent['replaces'], 'old');
+      expect(sent['secretValues'], [
+        {'item': 't', 'secret': 'hush'},
+      ]);
+      expect('${sent['task']}', allOf(contains('name: report'), contains('masked: false'), isNot(contains('hush'))));
+    });
+
+    test('previews with everything that the daemon says', () async {
+      final request = TaskPreviewRequest(
+        task: taskWith(name: 'report', run: 'make'),
+      );
+      Future<TaskPreviewReply> preview(String answer) {
+        daemon.answers['task_preview'] = daemon.answers[answer];
+        return client.preview(request);
+      }
+
+      expect((await client.preview(request)).nextRuns, hasLength(3));
+      expect((await preview('preview_stored')).storedSecrets, ['report-TOKEN']);
+      final elsewhere = await preview('preview_elsewhere');
+      expect(elsewhere.problem, isNull);
+      expect(elsewhere.placeProblem, startsWith('this Linux host has no Tart VMs'));
+      expect((await preview('preview_taken')).problem, "a task named 'report' already exists");
+      expect(daemon.calls.map((call) => call.$1).toSet(), {'task_preview'});
+    });
+
+    test('passes on why the daemon did not', () async {
+      final request = TaskSaveRequest(
+        task: taskWith(name: 'report', run: 'make'),
+      );
+      for (final (answer, reason) in const [
+        ('save_taken', "a task named 'report' already exists"),
+        (
+          'save_name',
+          "config: task.name must be letters, digits, '.', '_' or '-' (at most 64 characters, not starting with '.'), "
+              "got 'a b'",
+        ),
+        ('save_cron', "config: task.schedule.cron: '0 2' needs 5 fields (minute hour day-of-month month day-of-week)"),
+        (
+          'save_mask',
+          '[REDACTED] stands for a secret that was cut out, so it cannot be a new value. Type the value itself',
+        ),
+        ('save_gone', "no task named 'gone' in config.yaml"),
+      ]) {
+        daemon.answers['task_save'] = daemon.answers[answer];
+        await expectLater(client.save(request), refused(reason));
+      }
+    });
   });
 }

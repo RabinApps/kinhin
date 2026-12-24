@@ -23,6 +23,9 @@ final class TasksController extends LiveController<TaskListReply> {
   /// Whether the daemon can add and change tasks. Until then that is done in `config.yaml`.
   bool get canSave => _work.contains(TaskWork.save);
 
+  /// Whether the daemon can propose a task made from a file or folder.
+  bool get canAnalyze => _work.contains(TaskWork.analyze);
+
   /// Whether the daemon can try a task and say which tools it finds.
   bool get canCheck => _work.contains(TaskWork.check);
 

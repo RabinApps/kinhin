@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 // The daemon's own types say what a task and a run are: `ConfiguredTask`, `TaskListReply`, `TaskDetailReply`,
@@ -5,6 +7,9 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// The settings of a task as values that the app compares. A value that this version does not know stays as it is.
 extension TaskSettings on ConfiguredTask {
+  /// Whether [other] says the same in every field.
+  bool isSameAs(ConfiguredTask other) => jsonEncode(this) == jsonEncode(other);
+
   /// How strongly it is kept apart, as `config.yaml` asks for it. Where it really runs is its `place`.
   ConfigTaskIsolation get level => ConfigTaskIsolation(isolation);
 
@@ -109,6 +114,9 @@ enum TaskWork {
   /// Add and change tasks, with a look at one before it is saved.
   save,
 
+  /// Propose a task made from a file or folder.
+  analyze,
+
   /// Try a task, and say which of its tools are there.
   check,
 }
@@ -205,19 +213,4 @@ final class TaskAnalysis {
 
   /// What to know before adding the task, in the daemon's words.
   final List<String> warnings;
-}
-
-/// The answer of `task_preview`: what the daemon thinks of a task that is not saved.
-final class TaskPreview {
-  /// Creates the answer.
-  const TaskPreview({this.problem, this.nextRuns = const [], this.storedSecrets = const {}});
-
-  /// Why it would not be saved, in the daemon's words; null when it would.
-  final String? problem;
-
-  /// The next times it would run, at most three.
-  final List<DateTime> nextRuns;
-
-  /// Which of its Keychain items have a value already.
-  final Set<String> storedSecrets;
 }

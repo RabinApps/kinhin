@@ -6,7 +6,9 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
 import '../../../models/task_draft.dart';
 import '../../../models/task_template.dart';
+import '../../../rpc/rpc_failure.dart';
 import '../../../schema/host_info.dart';
+import '../../../schema/tasks.dart';
 import '../../../state/isolation_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/task_form_controller.dart';
@@ -78,6 +80,7 @@ class _TaskSheetState extends State<_TaskSheet> {
       final t = context.t;
       final draft = _form.draft;
       final free = _form.isFree;
+      final (canAnalyze, canCheck) = context.select((TasksController tasks) => (tasks.canAnalyze, tasks.canCheck));
       return AppSheet(
         title: widget.task == null ? t.tasks.form.newTitle : t.tasks.form.editTitle(name: widget.task!.name),
         maxWidth: 640,
@@ -91,8 +94,9 @@ class _TaskSheetState extends State<_TaskSheet> {
         ],
         children: [
           if (_form.template case final template?) TemplateFields(_form, template),
-          TaskSource(_form),
+          TaskSource(_form, enabled: canAnalyze),
           FormHeading(t.tasks.form.task),
+          if (draft.original?.masked ?? false) FormHelp(t.tasks.form.masked),
           _name(context),
           ..._schedule(context),
           ..._limits(context),
@@ -102,21 +106,27 @@ class _TaskSheetState extends State<_TaskSheet> {
           for (final problem in _form.problems)
             if (_problemText(t, problem) case final words?) FormError(words),
           if (_form.saveFailure case final failure?)
-            FormError(t.failureReason(failure))
+            FormError(failure is ConfigChanged ? t.tasks.form.problems.changed : t.failureReason(failure))
           else if (_form.refusal case final refusal?)
-            FormError(refusal),
+            FormError(refusal)
+          else if (_form.preview?.placeProblem case final problem?)
+            Note(t.tasks.form.cannotRunHere(reason: problem), color: context.colors.warn),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               FormHeading(t.tasks.check.title, help: t.tasks.form.checkSubtitle),
-              CheckResult(_form.checker, never: t.tasks.form.checkNever, isCurrent: _form.checkIsCurrent),
+              CheckResult(
+                _form.checker,
+                never: canCheck ? t.tasks.form.checkNever : t.tasks.check.needsNewer,
+                isCurrent: _form.checkIsCurrent,
+              ),
             ],
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               t.tasks.check.button,
-              onPressed: free && (draft.mode != TaskMode.none || draft.consent) ? _form.check : null,
+              onPressed: canCheck && free && (draft.mode != TaskMode.none || draft.consent) ? _form.check : null,
             ),
           ),
         ],
@@ -205,7 +215,7 @@ class _TaskSheetState extends State<_TaskSheet> {
         ],
       ),
       if (runs.isNotEmpty)
-        FormHelp(t.next(times: runs.map((time) => context.dayAndTime(time.toLocal(), now: now)).join(' · '))),
+        FormHelp(t.next(times: runs.map((time) => context.dayAndTime(time.local, now: now)).join(' · '))),
     ];
   }
 

@@ -6077,6 +6077,13 @@ class Translations$tasks$form$en {
   /// en: 'Task'
   String get task => 'Task';
 
+  /// en: 'What looks like a credential is hidden here as [REDACTED]. What you leave as it is keeps its value.'
+  String get masked =>
+      'What looks like a credential is hidden here as [REDACTED]. What you leave as it is keeps its value.';
+
+  /// en: 'It can be saved, but not run on this machine: {reason}'
+  String cannotRunHere({required Object reason}) => 'It can be saved, but not run on this machine: ${reason}';
+
   /// en: 'Name'
   String get name => 'Name';
 
@@ -8071,6 +8078,9 @@ class Translations$tasks$form$source$en {
   /// en: 'Choose a Folder…'
   String get folder => 'Choose a Folder…';
 
+  /// en: 'Reading a file or folder needs a newer daemon. Fill in the task yourself.'
+  String get needsNewer => 'Reading a file or folder needs a newer daemon. Fill in the task yourself.';
+
   /// en: 'kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.'
   String get help =>
       'kinhin reads the folder\'s manifests, or the script\'s shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.';
@@ -8123,6 +8133,10 @@ class Translations$tasks$form$problems$en {
 
   /// en: 'Confirm that this task is not isolated.'
   String get noConsent => 'Confirm that this task is not isolated.';
+
+  /// en: 'This task changed in config.yaml while the form was open. Save again to replace it with what is here, or cancel to keep it.'
+  String get changed =>
+      'This task changed in config.yaml while the form was open. Save again to replace it with what is here, or cancel to keep it.';
 }
 
 // Path: toolchains.guide.repoFile
