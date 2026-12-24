@@ -91,7 +91,8 @@ fn everything_this_engine_cannot_do_is_named() {
         ("token_ttl: 60", "token_ttl"),
         ("tart_path: /opt/tart", "tart_path"),
         ("tart_softnet: true", "tart_softnet"),
-        ("provision_script: 'true'", "provision_script"),
+        ("image_bake_timeout: 45m", "image_bake_timeout"),
+        ("tart: {linux: {provision_script: /setup.sh}}", "tart"),
     ] {
         let config = config(&gitea(&format!("{DOCKER}{more}")), HostOs::Linux);
         assert_eq!(

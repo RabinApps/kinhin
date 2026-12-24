@@ -9,7 +9,7 @@ use crate::error::Result;
 use crate::fleet::Fleet;
 use crate::image_updates::{self, ImageUpdateMode};
 use crate::text::{has_label, is_word, label_set, trim_spaces};
-use crate::value::{at_least, total};
+use crate::value::{at_least, script, total};
 use crate::{tart_image, toolchains, written};
 
 /// The image runner VMs are cloned from when `image:` is left out.
@@ -32,6 +32,8 @@ pub struct Image {
     pub update: Option<ImageUpdateMode>,
     /// `toolchains`: what is installed in it.
     pub toolchains: Option<ToolchainsConfig>,
+    /// `provision_script`: a script to run in it when it is prepared, instead of the one in `tart:`.
+    pub provision_script: Option<String>,
 }
 
 impl Image {
@@ -186,6 +188,7 @@ impl<'a> Reader<'a> {
         image.warm_pool = at_least(written.warm_pool, 0, &format!("{key}.warm_pool"), "")?.unwrap_or(0);
         image.min_idle = at_least(written.min_idle, 0, &format!("{key}.min_idle"), "")?.unwrap_or(0);
         image.update = image_updates::mode(written.update.as_deref(), &format!("{key}.update"))?;
+        image.provision_script = script(written.provision_script.as_deref(), &format!("{key}.provision_script"))?;
         Ok(image)
     }
 

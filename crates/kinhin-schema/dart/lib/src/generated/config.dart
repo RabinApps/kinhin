@@ -18,6 +18,7 @@ final class Config {
     this.docker,
     this.healing,
     this.image,
+    this.imageBakeTimeout,
     this.imageLabels,
     this.imageMinIdle,
     this.imageUpdates,
@@ -30,13 +31,13 @@ final class Config {
     this.placement,
     this.pollInterval,
     this.projects,
-    this.provisionScript,
     this.registryCachePath,
     this.reserve,
     this.runnerSandbox,
     this.runnerUserSudo,
     this.runnersPerVm,
     this.runtimes,
+    this.tart,
     this.tartCache,
     this.tartHome,
     this.tartPath,
@@ -70,6 +71,7 @@ final class Config {
       docker: readOptional(object, 'docker', ConfigDocker.fromJson),
       healing: readOptional(object, 'healing', ConfigHealing.fromJson),
       image: readOptional(object, 'image', Scalar.fromJson),
+      imageBakeTimeout: readOptional(object, 'image_bake_timeout', Scalar.fromJson),
       imageLabels: readOptional(object, 'image_labels', listOf(nullable(Scalar.fromJson))),
       imageMinIdle: readOptional(object, 'image_min_idle', readInt),
       imageUpdates: readOptional(object, 'image_updates', ConfigImageUpdates.fromJson),
@@ -82,13 +84,13 @@ final class Config {
       placement: readOptional(object, 'placement', ConfigPlacement.fromJson),
       pollInterval: readOptional(object, 'poll_interval', readInt),
       projects: readOptional(object, 'projects', listOf(ConfigProject.fromJson)),
-      provisionScript: readOptional(object, 'provision_script', Scalar.fromJson),
       registryCachePath: readOptional(object, 'registry_cache_path', readString),
       reserve: readOptional(object, 'reserve', ConfigReserve.fromJson),
       runnerSandbox: readOptional(object, 'runner_sandbox', Toggle.fromJson),
       runnerUserSudo: readOptional(object, 'runner_user_sudo', Toggle.fromJson),
       runnersPerVm: readOptional(object, 'runners_per_vm', readInt),
       runtimes: readOptional(object, 'runtimes', ConfigRuntimes.fromJson),
+      tart: readOptional(object, 'tart', ConfigTart.fromJson),
       tartCache: readOptional(object, 'tart_cache', ConfigTartCache.fromJson),
       tartHome: readOptional(object, 'tart_home', readString),
       tartPath: readOptional(object, 'tart_path', Scalar.fromJson),
@@ -140,6 +142,9 @@ final class Config {
   /// `image`.
   final Scalar? image;
 
+  /// `image_bake_timeout`.
+  final Scalar? imageBakeTimeout;
+
   /// `image_labels`.
   final List<Scalar?>? imageLabels;
 
@@ -176,9 +181,6 @@ final class Config {
   /// `projects`.
   final List<ConfigProject>? projects;
 
-  /// `provision_script`.
-  final Scalar? provisionScript;
-
   /// `registry_cache_path`.
   final String? registryCachePath;
 
@@ -196,6 +198,9 @@ final class Config {
 
   /// `runtimes`.
   final ConfigRuntimes? runtimes;
+
+  /// `tart`.
+  final ConfigTart? tart;
 
   /// `tart_cache`.
   final ConfigTartCache? tartCache;
@@ -255,6 +260,7 @@ final class Config {
     'docker': ?docker,
     'healing': ?healing,
     'image': ?image,
+    'image_bake_timeout': ?imageBakeTimeout,
     'image_labels': ?imageLabels,
     'image_min_idle': ?imageMinIdle,
     'image_updates': ?imageUpdates,
@@ -267,13 +273,13 @@ final class Config {
     'placement': ?placement,
     'poll_interval': ?pollInterval,
     'projects': ?projects,
-    'provision_script': ?provisionScript,
     'registry_cache_path': ?registryCachePath,
     'reserve': ?reserve,
     'runner_sandbox': ?runnerSandbox,
     'runner_user_sudo': ?runnerUserSudo,
     'runners_per_vm': ?runnersPerVm,
     'runtimes': ?runtimes,
+    'tart': ?tart,
     'tart_cache': ?tartCache,
     'tart_home': ?tartHome,
     'tart_path': ?tartPath,
@@ -1182,6 +1188,7 @@ final class ConfigImage {
     this.labels,
     this.minIdle,
     this.name,
+    this.provisionScript,
     this.toolchains,
     this.update,
     this.warmPool,
@@ -1196,6 +1203,7 @@ final class ConfigImage {
       labels: readOptional(object, 'labels', listOf(nullable(Scalar.fromJson))),
       minIdle: readOptional(object, 'min_idle', readInt),
       name: readOptional(object, 'name', Scalar.fromJson),
+      provisionScript: readOptional(object, 'provision_script', Scalar.fromJson),
       toolchains: readOptional(object, 'toolchains', ConfigToolchains.fromJson),
       update: readOptional(object, 'update', ConfigImageUpdatesMode.fromJson),
       warmPool: readOptional(object, 'warm_pool', readInt),
@@ -1214,6 +1222,9 @@ final class ConfigImage {
   /// `name`.
   final Scalar? name;
 
+  /// `provision_script`.
+  final Scalar? provisionScript;
+
   /// `toolchains`.
   final ConfigToolchains? toolchains;
 
@@ -1229,6 +1240,7 @@ final class ConfigImage {
     'labels': ?labels,
     'min_idle': ?minIdle,
     'name': ?name,
+    'provision_script': ?provisionScript,
     'toolchains': ?toolchains,
     'update': ?update,
     'warm_pool': ?warmPool,
@@ -1616,6 +1628,37 @@ final class ConfigRuntimesTart {
   };
 }
 
+/// `tart`.
+final class ConfigTart {
+  /// Creates the value from its fields.
+  const ConfigTart({
+    this.linux,
+    this.macos,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigTart.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigTart(
+      linux: readOptional(object, 'linux', ConfigTartLinux.fromJson),
+      macos: readOptional(object, 'macos', ConfigTartLinux.fromJson),
+    );
+  }
+
+  /// `linux`.
+  final ConfigTartLinux? linux;
+
+  /// `macos`.
+  final ConfigTartLinux? macos;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'linux': ?linux,
+    'macos': ?macos,
+  };
+}
+
 /// `tart_cache`.
 final class ConfigTartCache {
   /// Creates the value from its fields.
@@ -1644,6 +1687,31 @@ final class ConfigTartCache {
   Map<String, Object?> toJson() => {
     'max_age_days': ?maxAgeDays,
     'max_gb': ?maxGb,
+  };
+}
+
+/// `tart.linux`.
+final class ConfigTartLinux {
+  /// Creates the value from its fields.
+  const ConfigTartLinux({
+    this.provisionScript,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigTartLinux.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigTartLinux(
+      provisionScript: readOptional(object, 'provision_script', Scalar.fromJson),
+    );
+  }
+
+  /// `provision_script`.
+  final Scalar? provisionScript;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'provision_script': ?provisionScript,
   };
 }
 

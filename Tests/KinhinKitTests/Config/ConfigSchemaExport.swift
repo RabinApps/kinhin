@@ -181,6 +181,11 @@ extension ConfigSchemaExport {
         word.map { $0.isLetter ? "[\($0.uppercased())\($0)]" : String($0) }.joined()
     }
     private static let atLeastOne = integer(1)
+    /// `TaskDuration.parse`; the loader checks the range.
+    private static let duration: SchemaValue = [
+        "type": ["string", "integer", "null"], "minimum": 1,
+        "pattern": "^\\s*0*[1-9][0-9]*[smhdwSMHDW]?\\s*$|^\\s*[0-9]*[1-9][0-9]*[smhdwSMHDW]?\\s*$",
+    ]
     /// `ContainerSandbox` in any letter case, as the loader lowercases it.
     private static let runtimeSandbox = text(
         "^(\(ContainerSandbox.allCases.map { anyCase($0.rawValue) }.joined(separator: "|")))$")
@@ -227,6 +232,7 @@ extension ConfigSchemaExport {
             "image_labels": labels,
             "image_min_idle": integer(0),
             "vm_boot_timeout": integer(ConfigLoader.vmBootTimeoutRange),
+            "image_bake_timeout": duration,
             "disk_gb": integer(0),
             "tart_path": string(),
             "tart_softnet": boolean,
@@ -235,7 +241,9 @@ extension ConfigSchemaExport {
             "reserve.cpu": integer(0),
             "reserve.memory_gb": integer(0),
             "reserve.disk_gb": integer(0),
-            "provision_script": notBlank,
+            "provision_script": removed,
+            "tart.macos.provision_script": notBlank,
+            "tart.linux.provision_script": notBlank,
             "toolchain_cache.auto_prune": boolean,
             "toolchain_cache.max_age_days": integer(0),
             "toolchain_cache.max_gb": integer(0),
@@ -376,6 +384,7 @@ extension ConfigSchemaExport {
             "images[].warm_pool": integer(0),
             "images[].min_idle": integer(0),
             "images[].update": cases(ImageUpdateMode.self),
+            "images[].provision_script": notBlank,
             "projects[]": ["type": "object", "allOf": [has("pattern")]],
             "projects[].pattern": text("^[^/*@]+/(\\*|[^/*@]+)$"),
             "projects[].repo_file": boolean,
@@ -439,10 +448,6 @@ extension ConfigSchemaExport {
     }
 
     private static func tasks() -> [String: SchemaValue] {
-        let duration: SchemaValue = [
-            "type": ["string", "integer", "null"], "minimum": 1,
-            "pattern": "^\\s*0*[1-9][0-9]*[smhdwSMHDW]?\\s*$|^\\s*[0-9]*[1-9][0-9]*[smhdwSMHDW]?\\s*$",
-        ]
         let envName: SchemaValue = ["pattern": "^[\\p{L}_][\\p{L}\\p{Nd}_]*$"]
         var secret = section([has("keychain")]).object ?? [:]
         secret["type"] = ["string", "number", "boolean", "object"]

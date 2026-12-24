@@ -1,6 +1,6 @@
 //! The keys about the whole fleet, `vm:`, `reserve:` and the caches.
 
-use kinhin_config::{Eta, Fleet, Guest, Placement, Reserve, Storage, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Eta, Fleet, Guest, Placement, Reserve, Storage, Tart, TartCache, ToolchainCache, Vm};
 
 use crate::support::{assert_loads, assert_refused, config};
 
@@ -36,7 +36,8 @@ fn what_is_left_out_has_a_default() {
         softnet: false,
         runner_user_sudo: false,
         runner_sandbox: false,
-        provision_script: None,
+        image_bake_timeout: None,
+        tart: Tart::default(),
     };
     assert_eq!(config.guest, guest);
     let toolchain_cache = ToolchainCache {
@@ -155,7 +156,8 @@ fn the_fleets_limits_are_checked() {
 fn a_vm_and_what_its_users_may_do() {
     let config = config(
         "vm: {cpu: 1, memory_gb: 2, ephemeral: no, disk_gb: 80}\nvm_boot_timeout: 30\ntart_path: /opt/tart\n\
-         tart_softnet: true\nrunner_user_sudo: true\nrunner_sandbox: true\nprovision_script: /setup.sh",
+         tart_softnet: true\nrunner_user_sudo: true\nrunner_sandbox: true\nimage_bake_timeout: 45m\n\
+         tart: {macos: {provision_script: /mac.sh}, linux: {provision_script: /linux.sh}}",
     );
     let vm = Vm {
         cpu: 1,
@@ -171,7 +173,11 @@ fn a_vm_and_what_its_users_may_do() {
         softnet: true,
         runner_user_sudo: true,
         runner_sandbox: true,
-        provision_script: Some("/setup.sh".to_owned()),
+        image_bake_timeout: Some(2_700),
+        tart: Tart {
+            macos_provision_script: Some("/mac.sh".to_owned()),
+            linux_provision_script: Some("/linux.sh".to_owned()),
+        },
     };
     assert_eq!(config.guest, guest);
     assert_refused(&[
@@ -188,10 +194,28 @@ fn a_vm_and_what_its_users_may_do() {
         ),
         ("disk_gb: -1", "disk_gb must be >= 0"),
         (
-            "provision_script: ''",
-            "provision_script must not be empty (remove the key or point it at a script file)",
+            "tart: {macos: {provision_script: ''}}",
+            "tart.macos.provision_script must not be empty (remove the key or point it at a script file)",
+        ),
+        (
+            "tart: {linux: {provision_script: ''}}",
+            "tart.linux.provision_script must not be empty (remove the key or point it at a script file)",
         ),
     ]);
+}
+
+// Swift: ConfigValidationMessagesTests.testImageBakeTimeoutIsAnOptionalDurationWithARange.
+#[test]
+fn the_bake_timeout_is_a_duration_from_a_minute_to_a_day() {
+    for (raw, seconds) in [("60", 60), ("45m", 2_700), ("1d", 86_400)] {
+        let guest = config(&format!("image_bake_timeout: {raw}")).guest;
+        assert_eq!(guest.image_bake_timeout, Some(seconds), "{raw}");
+    }
+    for raw in ["0", "59s", "25h", "-5", "soon", ""] {
+        let text = format!("image_bake_timeout: '{raw}'");
+        let message = format!("image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"{raw}\"");
+        assert_refused(&[(text.as_str(), message.as_str())]);
+    }
 }
 
 #[test]

@@ -209,6 +209,7 @@
     "forgejo": null,
     "gitea": null,
     "image": "macos-ci",
+    "image_bake_timeout": "45m",
     "image_labels": [
       "macos-default"
     ],
@@ -221,6 +222,7 @@
         ],
         "min_idle": 0,
         "name": "xcode-16",
+        "provision_script": "/Users/me/xcode.sh",
         "toolchains": {
           "specs": [
             "node@22"
@@ -255,7 +257,7 @@
         "pattern": "acme/*"
       }
     ],
-    "provision_script": "/Users/me/provision.sh",
+    "provision_script": null,
     "repo": null,
     "reserve": {
       "cpu": 2,
@@ -266,6 +268,14 @@
     "runner_user_sudo": false,
     "runners_per_vm": 1,
     "strict_runners_per_vm": null,
+    "tart": {
+      "linux": {
+        "provision_script": "/Users/me/linux.sh"
+      },
+      "macos": {
+        "provision_script": "/Users/me/macos.sh"
+      }
+    },
     "tart_cache": {
       "max_age_days": 30,
       "max_gb": 50

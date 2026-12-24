@@ -75,7 +75,7 @@ pub use tasks::{
 };
 pub use telemetry::{CaFileError, JobAttribute, ListenAddress, LogFormat, LogLevel, OtlpProtocol, Signal, Telemetry};
 pub use toolchains::{advertised_labels, tool_labels};
-pub use vm::{Guest, Reserve, Vm};
+pub use vm::{Guest, Reserve, Tart, Vm};
 pub use yaml::SyntaxError;
 
 /// Ends an error about a key that an older version had.

@@ -119,6 +119,13 @@ fn a_key_that_is_gone_says_what_replaces_it() {
             "gitea:/forgejo: are gone — declare each forge as an accounts: entry (accounts: [{name: gitea, forge: \
              gitea, scope: ..., instance: ...}]). `kinhin config migrate` translates the old keys",
         ),
+        // Swift: ConfigUnknownKeysTests, "provision_script".
+        (
+            "provision_script: ''",
+            "provision_script is gone: each Tart guest OS has its own script now, tart: {macos: {provision_script: \
+             ...}, linux: {provision_script: ...}}, and an images: entry can set its own provision_script. `kinhin \
+             config migrate` translates the old keys",
+        ),
         (
             "strict_runners_per_vm: 2",
             "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. Remove it and set \

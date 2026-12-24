@@ -1870,6 +1870,15 @@
         "null"
       ]
     },
+    "image_bake_timeout" : {
+      "minimum" : 1,
+      "pattern" : "^\\s*0*[1-9][0-9]*[smhdwSMHDW]?\\s*$|^\\s*[0-9]*[1-9][0-9]*[smhdwSMHDW]?\\s*$",
+      "type" : [
+        "string",
+        "integer",
+        "null"
+      ]
+    },
     "image_labels" : {
       "items" : {
         "pattern" : "\\S",
@@ -1988,6 +1997,15 @@
               "string",
               "number",
               "boolean"
+            ]
+          },
+          "provision_script" : {
+            "pattern" : "\\S",
+            "type" : [
+              "string",
+              "number",
+              "boolean",
+              "null"
             ]
           },
           "toolchains" : {
@@ -2412,13 +2430,7 @@
       ]
     },
     "provision_script" : {
-      "pattern" : "\\S",
-      "type" : [
-        "string",
-        "number",
-        "boolean",
-        "null"
-      ]
+      "type" : "null"
     },
     "registry_cache_path" : {
       "pattern" : "^\\s*/",
@@ -2662,6 +2674,51 @@
     },
     "strict_runners_per_vm" : {
       "type" : "null"
+    },
+    "tart" : {
+      "additionalProperties" : false,
+      "properties" : {
+        "linux" : {
+          "additionalProperties" : false,
+          "properties" : {
+            "provision_script" : {
+              "pattern" : "\\S",
+              "type" : [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "type" : [
+            "object",
+            "null"
+          ]
+        },
+        "macos" : {
+          "additionalProperties" : false,
+          "properties" : {
+            "provision_script" : {
+              "pattern" : "\\S",
+              "type" : [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "type" : [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "type" : [
+        "object",
+        "null"
+      ]
     },
     "tart_cache" : {
       "additionalProperties" : false,

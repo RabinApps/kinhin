@@ -135,7 +135,10 @@ const IMAGE: Schema = Schema(&[
     ("base_image", Value),
     ("warm_pool", Value),
     ("min_idle", Value),
+    ("provision_script", Value),
 ]);
+
+const TART_GUEST: Schema = Schema(&[("provision_script", Value)]);
 
 const PROJECT: Schema = Schema(&[
     ("pattern", Value),
@@ -264,6 +267,7 @@ static ROOT: Schema = Schema(&[
     ("image_min_idle", Value),
     ("base_image", Value),
     ("vm_boot_timeout", Value),
+    ("image_bake_timeout", Value),
     ("disk_gb", Value),
     ("tart_path", Value),
     ("tart_softnet", Value),
@@ -279,6 +283,10 @@ static ROOT: Schema = Schema(&[
     ("docker", Object(DOCKER)),
     ("runtimes", Object(RUNTIMES)),
     ("provision_script", Value),
+    (
+        "tart",
+        Object(Schema(&[("macos", Object(TART_GUEST)), ("linux", Object(TART_GUEST))])),
+    ),
     ("toolchains", TOOLCHAINS),
     (
         "toolchain_cache",

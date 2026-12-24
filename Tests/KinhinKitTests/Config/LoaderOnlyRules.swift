@@ -41,6 +41,7 @@ enum LoaderOnlyRules {
             "needs runtime tart", "private and local",
             "needs a port", "use a host name", "\\.allow_read has", "must not contain NUL",
         ],
+        "image-bake-timeout": ["image_bake_timeout must be a duration"],
         "image-digest": ["base_image .*(digest|sha256)"],
         "run-flags": ["flags must not set "],
         "quoted-boolean": ["must be Bool", "must be true, false or a mapping such as"],

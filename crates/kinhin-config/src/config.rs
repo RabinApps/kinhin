@@ -129,6 +129,13 @@ fn refuse_removed_keys(written: &written::Config) -> Result<()> {
              gitea, scope: ..., instance: ...}}]). {CONFIG_MIGRATE}"
         );
     }
+    if written.provision_script.is_some() {
+        invalid!(
+            "provision_script is gone: each Tart guest OS has its own script now, tart: {{macos: {{provision_script: \
+             ...}}, linux: {{provision_script: ...}}}}, and an images: entry can set its own provision_script. \
+             {CONFIG_MIGRATE}"
+        );
+    }
     if written.strict_runners_per_vm.is_some() {
         invalid!(
             "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. Remove it and set \

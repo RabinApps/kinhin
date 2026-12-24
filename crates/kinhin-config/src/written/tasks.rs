@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::text::{is_word, trim_spaces};
 use crate::yaml::{Decode, DecodeError, Fields, Node, Path};
 
 record! {
@@ -40,6 +41,24 @@ record! {
 /// A duration as written: `6h`, `30m`, `90s`, or a bare number of seconds.
 #[derive(Debug)]
 pub(crate) struct Duration(pub(crate) String);
+
+impl Duration {
+    /// The seconds in `90s`, `30m`, `6h`, `1d`, `2w` or `90`: more than none. `None` when it is no such text.
+    pub(crate) fn seconds(&self) -> Option<i64> {
+        let text = trim_spaces(&self.0).to_lowercase();
+        let units = [("s", 1), ("m", 60), ("h", 3600), ("d", 86_400), ("w", 604_800)];
+        let with_unit = units
+            .iter()
+            .find_map(|(unit, seconds)| Some((text.strip_suffix(unit)?, *seconds)));
+        let (digits, unit) = with_unit.unwrap_or((&text, 1));
+        let is_number = |c: char| c.is_ascii_digit();
+        if !is_word(digits, is_number, is_number) || digits.bytes().all(|digit| digit == b'0') {
+            return None;
+        }
+        // Only a number that is too large does not parse now. It stays the longest time there is.
+        Some(digits.parse::<i64>().unwrap_or(i64::MAX).saturating_mul(unit))
+    }
+}
 
 impl Decode for Duration {
     fn decode(node: &Node, path: &Path) -> Result<Self, DecodeError> {
