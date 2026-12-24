@@ -44,6 +44,12 @@
   "phases": {
     "failed": "non riuscito"
   },
+  "daemonStart": {
+    "stillStarting": "Il daemon in background si sta ancora avviando. Riaprire kinhin tra un minuto.",
+    "failed": "kinhin non ha potuto avviare il daemon in background: {reason}",
+    "noAnswer": "non risponde",
+    "needsMove": "kinhin non ha potuto avviare il daemon in background: sposta kinhin nella cartella Applicazioni, poi riaprilo."
+  },
   "jobs": {
     "succeeded": "Fatto.",
     "byHand": "\nÈ possibile eseguirlo anche nel Terminale: {command}",

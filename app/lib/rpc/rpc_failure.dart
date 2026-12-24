@@ -85,3 +85,30 @@ final class ConfigChanged extends RpcFailure {
   @override
   String toString() => 'ConfigChanged';
 }
+
+/// This build of the app has no CLI, so it can do nothing about the daemon itself.
+final class CliMissing extends RpcFailure {
+  /// Creates the failure.
+  const CliMissing();
+
+  @override
+  String toString() => 'CliMissing';
+}
+
+/// The CLI in the app does not have the command yet.
+final class CliTooOld extends RpcFailure {
+  /// Creates the failure.
+  const CliTooOld();
+
+  @override
+  String toString() => 'CliTooOld';
+}
+
+/// The user stopped what the CLI in the app was doing.
+final class CliStopped extends RpcFailure {
+  /// Creates the failure.
+  const CliStopped();
+
+  @override
+  String toString() => 'CliStopped';
+}

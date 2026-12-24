@@ -22,6 +22,10 @@ void main() {
     final old = File('../Sources/kinhin-app/AppPreferences.swift').readAsStringSync();
     final key = RegExp('launchModeKey = ("[^"]+")').firstMatch(old)![1]!;
     expect(channel, contains('CFPreferencesCopyAppValue($key as CFString'));
+    for (final name in ['autoStartFleetKey', 'autoStartMigratedKey']) {
+      final key = RegExp('$name = ("[^"]+")').firstMatch(old)![1]!;
+      expect(channel, contains('CFPreferencesGetAppBooleanValue($key as CFString'));
+    }
     expect(channel, contains('"${RegExp(':-(com[^}]+)}"').firstMatch(script)![1]}"'));
   });
 

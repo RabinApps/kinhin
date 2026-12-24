@@ -8,7 +8,7 @@ import 'preferences_store.dart';
 /// Takes the launch mode of the SwiftUI app over into [store], once. [readLaunchMode] gives its name there.
 ///
 /// The login item belongs to the app's bundle id, so there is nothing to take over for it. What the SwiftUI app stored
-/// about starting the fleet belongs into `config.yaml`; see docs/plans/rust-flutter/user-migration.md.
+/// about starting the fleet goes into `config.yaml` before the first daemon is installed: `moveAutostart`.
 Future<void> takeOldPreferences(
   PreferencesStore store,
   Future<String?> Function() readLaunchMode, {

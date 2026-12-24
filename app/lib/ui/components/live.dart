@@ -5,8 +5,8 @@ import '../../rpc/rpc_failure.dart';
 import '../../state/live_controller.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
-import '../words/common_words.dart';
 import 'app_banner.dart';
+import 'daemon_banners.dart';
 
 /// Keeps [controllers] fresh while [child] is on screen and the window is in view, and lets them rest otherwise.
 class WhileShown extends StatefulWidget {
@@ -70,17 +70,17 @@ List<Widget> connectionBanners(
   required WidthClass widthClass,
 }) {
   final t = context.t;
-  final colors = context.colors;
   final failures = [for (final controller in controllers) ?controller.failure];
   return switch (failures) {
-    [DaemonTooOld(), ...] => [AppBanner(t.shell.updateDaemon, widthClass: widthClass, color: colors.warn)],
-    [final failure, ...] => [
+    [DaemonTooOld(), ...] => [
       AppBanner(
-        t.shell.notResponding(reason: t.failureReason(failure)),
+        t.shell.updateDaemon,
         widthClass: widthClass,
-        color: colors.error,
+        color: context.colors.warn,
+        action: daemonUpdateButton(context),
       ),
     ],
+    [final failure, ...] => [notRespondingBanner(context, failure, widthClass: widthClass)],
     [] when controllers.any((controller) => controller.value == null) => [
       Text(t.shell.connecting, style: Theme.of(context).textTheme.bodySmall),
     ],

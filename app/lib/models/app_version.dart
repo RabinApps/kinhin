@@ -5,7 +5,4 @@ final class AppVersion {
 
   /// The version, such as `1.8.0`.
   final String text;
-
-  /// Whether a daemon of version [daemon] belongs to another version of the app. Unknown counts as no.
-  bool differsFrom(String daemon) => text.isNotEmpty && text != daemon;
 }

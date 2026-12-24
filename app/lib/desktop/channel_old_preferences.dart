@@ -11,6 +11,13 @@ final class ChannelOldPreferences implements OldPreferences {
   static const channel = MethodChannel('kinhin/old_preferences');
 
   @override
-  Future<String?> launchMode() async =>
-      (await channel.invokeMapMethod<String, Object?>('read'))?['launchMode'] as String?;
+  Future<String?> launchMode() async => (await _read())['launchMode'] as String?;
+
+  @override
+  Future<({bool isOn, bool isMoved})> autostart() async {
+    final values = await _read();
+    return (isOn: values['autoStartFleet'] == true, isMoved: values['autoStartMigrated'] == true);
+  }
+
+  static Future<Map<String, Object?>> _read() async => await channel.invokeMapMethod('read') ?? const {};
 }

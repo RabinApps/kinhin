@@ -44,6 +44,12 @@
   "phases": {
     "failed": "失敗"
   },
+  "daemonStart": {
+    "stillStarting": "バックグラウンドデーモンはまだ起動中です。1 分後に kinhin を開き直してください。",
+    "failed": "kinhin はバックグラウンドデーモンを起動できませんでした: {reason}",
+    "noAnswer": "応答がありません",
+    "needsMove": "kinhin はバックグラウンドデーモンを起動できませんでした。kinhin をアプリケーションフォルダに移動してから開き直してください。"
+  },
   "jobs": {
     "succeeded": "完了しました。",
     "byHand": "\nTerminal でも実行できます: {command}",

@@ -3,6 +3,7 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -174,6 +175,9 @@ void main() {
       await open(tester);
       expect(find.text('Tasks are read-only until the daemon is back.'), findsOneWidget);
       expect(_button('New Task…'), findsNothing);
+      expect(_button('Start daemon'), findsOneWidget);
+      client.settings.cli = AppCli.missing;
+      await tester.pump(const Duration(seconds: 16));
       await _tap(tester, _button('Open Daemon Settings'));
       expect(shellOf(tester).section, Section.settings);
     });

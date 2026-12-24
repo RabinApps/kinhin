@@ -10,6 +10,7 @@ import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/desktop/tray.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_dialog.dart';
@@ -149,7 +150,9 @@ void main() {
     );
     expect(tray.texts, isNot(contains('Run Task')));
     expect(tray.texts, isNot(contains('Pause Fleet')));
-    // To start then leads to the page that says how, and tells why it did not work.
+    // Without the CLI in the app, to start then leads to the page that says how, and tells why it did not work.
+    client.settings.cli = AppCli.missing;
+    await tester.pump(const Duration(seconds: 16));
     shellOf(tester).select(Section.tasks);
     await choose(tester, 'Start Fleet');
     expect((shellOf(tester).section, window.opened), (Section.fleet, 3));
@@ -157,6 +160,36 @@ void main() {
       find.descendant(of: find.byType(AppDialog), matching: find.text("Couldn't start the fleet")),
       findsOneWidget,
     );
+  });
+
+  testWidgets('starts the daemon and then the fleet, and says why there is none', (tester) async {
+    final client = await open(tester, DemoFleet.idle);
+    client
+      ..failure = const DaemonNotRunning()
+      ..settings.cliProblem = 'launchctl failed';
+    await tester.pump(const Duration(seconds: 5));
+    shellOf(tester).select(Section.tasks);
+    await choose(tester, 'Start Fleet');
+    expect((shellOf(tester).section, window.opened), (Section.fleet, 1));
+    expect(tray.texts, contains("⚠ kinhin couldn't start its background daemon: launchctl failed"));
+    expect(find.byType(AppDialog), findsNothing, reason: 'the page says it');
+    client.settings
+      ..cliProblem = null
+      ..cliTime = const Duration(seconds: 2);
+    tray.choose('Start Fleet');
+    await tester.pump(const Duration(seconds: 1));
+    expect(isGrey('Start Fleet'), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains('Stop Fleet'));
+    expect(tray.texts, isNot(contains(startsWith('⚠ '))));
+  });
+
+  testWidgets('says that the daemon is another version', (tester) async {
+    final client = await open(tester);
+    client.settings.mismatch = const DaemonMismatch(daemonVersion: '1', appVersion: '2');
+    await tester.pump(const Duration(seconds: 16));
+    expect(tray.texts, contains('⚠ The background daemon runs 1, this app is 2.'));
   });
 
   testWidgets('shows that the app works on the queue, and on anything else', (tester) async {

@@ -53,6 +53,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$he phases = _Translations$phases$he._(_root);
   @override
+  late final _Translations$daemonStart$he daemonStart = _Translations$daemonStart$he._(_root);
+  @override
   late final _Translations$jobs$he jobs = _Translations$jobs$he._(_root);
   @override
   late final _Translations$accounts$he accounts = _Translations$accounts$he._(_root);
@@ -199,6 +201,23 @@ class _Translations$phases$he extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'נכשל';
+}
+
+// Path: daemonStart
+class _Translations$daemonStart$he extends Translations$daemonStart$en {
+  _Translations$daemonStart$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'ה-daemon ברקע עדיין מתחיל. פתחו את kinhin שוב בעוד דקה.';
+  @override
+  String failed({required Object reason}) => 'kinhin לא הצליח להפעיל את ה-daemon ברקע: ${reason}';
+  @override
+  String get noAnswer => 'הוא לא מגיב';
+  @override
+  String get needsMove => 'kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש.';
 }
 
 // Path: jobs
@@ -1506,9 +1525,6 @@ class _Translations$fleet$notes$he extends Translations$fleet$notes$en {
   @override
   String configProblem({required Object reason}) =>
       'שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: ${reason}. הצי עדיין משתמש בתצורה הקודמת.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'הדמון ברקע מריץ את ${daemon}, והיישום הוא ${app}.';
 }
 
 // Path: fleet.deleteInstance

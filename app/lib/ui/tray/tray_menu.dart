@@ -2,12 +2,15 @@ import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
 import '../../models/fleet_overview.dart';
+import '../../schema/settings.dart';
 import '../../schema/tasks.dart';
 import '../../state/config_controller.dart';
+import '../../state/daemon_problem.dart';
 import '../../state/fleet_controller.dart';
 import '../pages/fleet/fleet_text.dart';
 import '../pages/tasks/task_text.dart';
 import '../system/update_controller.dart';
+import '../words/common_words.dart';
 import 'tray_text.dart';
 
 /// What the rows of the menu do.
@@ -62,7 +65,9 @@ TrayMenu trayMenu(
   Translations t, {
   required FleetController fleet,
   required ConfigController config,
-  required String? daemonVersion,
+  required DaemonMismatch? mismatch,
+  required DaemonProblem? daemonProblem,
+  required bool isDaemonBusy,
   required TaskList? tasks,
   required bool needsSetup,
   required AppVersion version,
@@ -105,8 +110,8 @@ TrayMenu trayMenu(
         failure: fleet.failure,
         needsSetup: needsSetup,
         problems: [
-          if (daemonVersion != null && version.differsFrom(daemonVersion))
-            t.fleet.notes.daemonDiffers(daemon: daemonVersion, app: version.text),
+          if (daemonProblem != null) t.daemonProblem(daemonProblem),
+          if (mismatch != null) t.daemonMismatch(mismatch),
           if (config.value?.problem case final reason?) t.fleet.notes.configProblem(reason: reason),
         ],
         now: now,
@@ -129,7 +134,7 @@ TrayMenu trayMenu(
       const TraySeparator(),
       if (needsSetup || status == null || !status.running)
         // Also while the daemon does not answer: then it leads to what is missing.
-        TrayAction(t.tray.start, onChosen: fleet.pending == null ? actions.start : null, shortcut: 's')
+        TrayAction(t.tray.start, onChosen: fleet.pending == null && !isDaemonBusy ? actions.start : null, shortcut: 's')
       else ...[
         control(t.tray.stop, actions.stop, 'k'),
         if (status.paused) control(t.tray.resume, actions.resume, 'r') else control(t.tray.pause, actions.pause, 'p'),

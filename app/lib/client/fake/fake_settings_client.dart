@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../rpc/rpc_failure.dart';
@@ -52,6 +54,20 @@ final class FakeSettingsClient implements SettingsClient {
   /// What a reset's plan could not look at.
   List<String> planProblems = const [];
 
+  /// What the app can do about the daemon.
+  AppCli cli = AppCli.ready;
+
+  /// Whether the system runs a daemon that does not answer yet.
+  bool daemonStarting = false;
+
+  /// Whether a daemon that is installed ends again at once.
+  bool endsAtOnce = false;
+
+  /// The last error in the daemon's log.
+  String? daemonError;
+
+  Completer<void>? _cancelled;
+
   /// Whether the daemon is installed.
   bool daemonInstalled = true;
 
@@ -61,8 +77,8 @@ final class FakeSettingsClient implements SettingsClient {
   /// The version difference between the daemon and the app.
   DaemonMismatch? mismatch;
 
-  /// The command `kinhin`.
-  CommandLineTool commandLine = const CommandLineTool(CommandLineState.installed, path: '/opt/homebrew/bin/kinhin');
+  /// The command `kinhin`; null on a system where the app cannot link it.
+  CommandLineTool? commandLine = const CommandLineTool(CommandLineState.installed, path: '/opt/homebrew/bin/kinhin');
 
   /// The sandbox users of a Mac.
   SandboxUsers sandboxUsers = const SandboxUsers(SandboxUsersState.ready, installed: true);
@@ -137,6 +153,7 @@ final class FakeSettingsClient implements SettingsClient {
   Future<Installation> installation() async {
     _checkCli();
     return Installation(
+      cli: cli,
       daemonInstalled: daemonInstalled,
       daemonBinaryMissing: daemonBinaryMissing,
       mismatch: mismatch,
@@ -161,7 +178,7 @@ final class FakeSettingsClient implements SettingsClient {
     daemonInstalled = true;
     daemonBinaryMissing = false;
     mismatch = null;
-    connection.failure = null;
+    if (!endsAtOnce) connection.failure = null;
   }
 
   @override
@@ -170,8 +187,21 @@ final class FakeSettingsClient implements SettingsClient {
     _removeDaemon();
   }
 
+  @override
+  void cancelDaemonWork() => _cancelled?.complete();
+
+  @override
+  Future<bool> isDaemonStarting() async => daemonStarting;
+
+  @override
+  Future<String?> lastDaemonError() async => daemonError;
+
   Future<void> _work() async {
-    if (cliTime > Duration.zero) await Future<void>.delayed(cliTime);
+    final cancelled = _cancelled = Completer();
+    if (cliTime > Duration.zero) await Future.any([Future<void>.delayed(cliTime), cancelled.future]);
+    _cancelled = null;
+    if (cancelled.isCompleted) throw const CliStopped();
+    if (cli == AppCli.missing) throw const CliMissing();
     _checkCli();
   }
 

@@ -51,6 +51,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$runtimes$en runtimes = Translations$runtimes$en.internal(_root);
   late final Translations$phases$en phases = Translations$phases$en.internal(_root);
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
+  late final Translations$daemonStart$en daemonStart = Translations$daemonStart$en.internal(_root);
   late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
   late final Translations$accounts$en accounts = Translations$accounts$en.internal(_root);
   late final Translations$diagnostics$en diagnostics = Translations$diagnostics$en.internal(_root);
@@ -319,6 +320,40 @@ class Translations$failures$en {
 
   /// en: 'config.yaml changed in the meantime. It was read again; check it and try once more'
   String get configChanged => 'config.yaml changed in the meantime. It was read again; check it and try once more';
+
+  /// en: 'this build of kinhin has no command line tool in it'
+  String get cliMissing => 'this build of kinhin has no command line tool in it';
+
+  /// en: 'the command line tool in this app can't do that yet'
+  String get cliTooOld => 'the command line tool in this app can\'t do that yet';
+
+  /// en: 'it was cancelled'
+  String get stopped => 'it was cancelled';
+}
+
+// Path: daemonStart
+class Translations$daemonStart$en {
+  Translations$daemonStart$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Start daemon'
+  String get start => 'Start daemon';
+
+  /// en: 'The background daemon is still starting. Reopen kinhin in a minute.'
+  String get stillStarting => 'The background daemon is still starting. Reopen kinhin in a minute.';
+
+  /// en: 'kinhin couldn't start its background daemon: {reason}'
+  String failed({required Object reason}) => 'kinhin couldn\'t start its background daemon: ${reason}';
+
+  /// en: 'it isn't answering'
+  String get noAnswer => 'it isn\'t answering';
+
+  /// en: 'kinhin couldn't start its background daemon: move kinhin to your Applications folder, then reopen it.'
+  String get needsMove =>
+      'kinhin couldn\'t start its background daemon: move kinhin to your Applications folder, then reopen it.';
 }
 
 // Path: jobs
@@ -2238,10 +2273,6 @@ class Translations$fleet$notes$en {
   /// en: 'Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.'
   String configProblem({required Object reason}) =>
       'Your config change was saved but couldn\'t be applied: ${reason}. The fleet is still using the previous config.';
-
-  /// en: 'The background daemon runs {daemon}, this app is {app}.'
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'The background daemon runs ${daemon}, this app is ${app}.';
 
   /// en: 'Run `kinhin daemon install` in Terminal to run this app's version.'
   String get updateDaemon => 'Run `kinhin daemon install` in Terminal to run this app\'s version.';

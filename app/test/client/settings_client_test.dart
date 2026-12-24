@@ -31,6 +31,7 @@ void main() {
     expect(channel.called, RpcMethod.telemetryStatus);
     channel.answer = {'enabled': 'yes'};
     expect(client.telemetry(), throwsA(isA<UnreadableAnswer>()));
+    client.cancelDaemonWork();
     for (final call in [
       () => client.testAlert('a'),
       () => client.storeAlertToken('a', 'b'),
@@ -40,6 +41,8 @@ void main() {
       client.installDaemon,
       client.uninstallDaemon,
       client.restartDaemon,
+      client.isDaemonStarting,
+      client.lastDaemonError,
     ]) {
       expect(call(), throwsA(isA<DaemonTooOld>()));
     }

@@ -45,8 +45,7 @@
     "checking": "Flotte wird geprüft…",
     "autoResume": "Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.",
     "startDaemon": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal.",
-    "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.",
-    "daemonDiffers": "Der Hintergrunddienst läuft mit {daemon}, diese App ist {app}."
+    "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration."
   },
   "deleteInstance": {
     "title": "{id} löschen?",

@@ -44,6 +44,12 @@
   "phases": {
     "failed": "error"
   },
+  "daemonStart": {
+    "stillStarting": "El daemon en segundo plano aún se está iniciando. Vuelve a abrir kinhin en un minuto.",
+    "failed": "kinhin no pudo iniciar su daemon en segundo plano: {reason}",
+    "noAnswer": "no responde",
+    "needsMove": "kinhin no pudo iniciar su daemon en segundo plano: mueve kinhin a la carpeta Aplicaciones y vuelve a abrirlo."
+  },
   "jobs": {
     "succeeded": "Listo.",
     "byHand": "\nTambién puedes ejecutar esto en Terminal: {command}",

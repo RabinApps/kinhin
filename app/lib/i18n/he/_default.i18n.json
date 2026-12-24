@@ -44,6 +44,12 @@
   "phases": {
     "failed": "נכשל"
   },
+  "daemonStart": {
+    "stillStarting": "ה-daemon ברקע עדיין מתחיל. פתחו את kinhin שוב בעוד דקה.",
+    "failed": "kinhin לא הצליח להפעיל את ה-daemon ברקע: {reason}",
+    "noAnswer": "הוא לא מגיב",
+    "needsMove": "kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש."
+  },
   "jobs": {
     "succeeded": "בוצע.",
     "byHand": "\nאפשר גם להריץ זאת בטרמינל: {command}",

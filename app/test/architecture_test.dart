@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 const _mayImport = <String, Set<String>>{
   'schema': {},
   'rpc': {},
-  'client': {'rpc', 'schema'},
+  'client': {'desktop', 'rpc', 'schema'},
   'desktop': {},
   'models': {'schema'},
   'state': {'client', 'models', 'rpc', 'schema'},
@@ -20,7 +20,7 @@ const _mayImport = <String, Set<String>>{
 const _mayUse = <String, Set<String>>{
   'schema': {},
   'rpc': {'path'},
-  'client': {},
+  'client': {'path'},
   'desktop': {
     'dbus',
     'ffi',

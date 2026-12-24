@@ -53,6 +53,8 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$phases$ar phases = _Translations$phases$ar._(_root);
   @override
+  late final _Translations$daemonStart$ar daemonStart = _Translations$daemonStart$ar._(_root);
+  @override
   late final _Translations$jobs$ar jobs = _Translations$jobs$ar._(_root);
   @override
   late final _Translations$accounts$ar accounts = _Translations$accounts$ar._(_root);
@@ -199,6 +201,23 @@ class _Translations$phases$ar extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'فشل';
+}
+
+// Path: daemonStart
+class _Translations$daemonStart$ar extends Translations$daemonStart$en {
+  _Translations$daemonStart$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get stillStarting => 'لا يزال daemon الخلفية قيد البدء. أعد فتح kinhin بعد دقيقة.';
+  @override
+  String failed({required Object reason}) => 'تعذّر على kinhin تشغيل daemon الخلفية: ${reason}';
+  @override
+  String get noAnswer => 'لا يستجيب';
+  @override
+  String get needsMove => 'تعذّر على kinhin تشغيل daemon الخلفية: انقل kinhin إلى مجلد التطبيقات ثم أعد فتحه.';
 }
 
 // Path: jobs
@@ -1515,9 +1534,6 @@ class _Translations$fleet$notes$ar extends Translations$fleet$notes$en {
   @override
   String configProblem({required Object reason}) =>
       'تم حفظ تغيير إعداداتك لكن تعذّر تطبيقه: ${reason}. لا يزال الأسطول يستخدم الإعدادات السابقة.';
-  @override
-  String daemonDiffers({required Object daemon, required Object app}) =>
-      'تعمل خدمة الخلفية بالإصدار ${daemon}، وهذا التطبيق بالإصدار ${app}.';
 }
 
 // Path: fleet.deleteInstance

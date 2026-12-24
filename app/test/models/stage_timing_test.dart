@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/models/app_version.dart';
 import 'package:kinhin_app/models/stage_timing.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
@@ -38,11 +37,5 @@ void main() {
 
   test('a clock that is a little behind gives no negative time', () {
     expect(_times(PipelineStepState.running, started: -5), (0, null, null));
-  });
-
-  test('a build without a version belongs to every daemon', () {
-    expect(const AppVersion('').differsFrom('1.8.0'), isFalse);
-    expect(const AppVersion('1.8.0').differsFrom('1.8.0'), isFalse);
-    expect(const AppVersion('1.9.0').differsFrom('1.8.0'), isTrue);
   });
 }
