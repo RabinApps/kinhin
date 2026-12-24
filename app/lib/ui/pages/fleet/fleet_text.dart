@@ -2,8 +2,10 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/fleet_overview.dart';
+import '../../../schema/queue_eta.dart';
 import '../../../state/fleet_controller.dart';
 import '../../words/common_words.dart';
+import '../../words/pipeline_words.dart';
 
 /// The words of the Fleet page and of the fleet's state in the header. Here, because the state and the models hold no
 /// text, so they need no translations to be tested.
@@ -58,12 +60,15 @@ extension FleetText on Translations {
     ];
   }
 
-  /// The line under a runtime's name: "3 instances · cap 2", or "idle".
-  String laneSummary(RuntimeLane lane) => switch ((lane.instances.length, lane.cap)) {
-    (0, _) => fleet.lane.idle,
-    (final count, final cap?) => fleet.lane.instancesWithCap(n: count, cap: cap),
-    (final count, null) => fleet.lane.instances(n: count),
-  };
+  /// The line under a runtime's name: "3 instances · cap 2", or "idle". The host's also says that it is unisolated.
+  String laneSummary(RuntimeLane lane) {
+    final summary = switch ((lane.instances.length, lane.cap)) {
+      (0, _) => fleet.lane.idle,
+      (final count, final cap?) => fleet.lane.instancesWithCap(n: count, cap: cap),
+      (final count, null) => fleet.lane.instances(n: count),
+    };
+    return lane.runtime == RuntimeId.host ? fleet.lane.unisolated(summary: summary) : summary;
+  }
 
   /// What an instance is doing: its pool, repositories, jobs and load. Empty when there is nothing to say.
   String instanceDetail(InstanceView instance) => [
@@ -95,11 +100,46 @@ extension FleetText on Translations {
     (final total, final pinned) => fleet.queue.totalPinned(pinned: pinned, total: total),
   };
 
-  /// Where a waiting job belongs, and how long it has waited.
-  List<String> queuedJobLines(QueuedJob job) => [
+  /// The line under "Queue ETA": what the estimate rests on, or why there is none.
+  String etaSummary(QueueEta eta) => switch (eta.state) {
+    EtaState.off => fleet.eta.off,
+    EtaState.empty => fleet.eta.empty,
+    EtaState.building => fleet.eta.building,
+    EtaState.ready => [fleet.eta.samples(n: eta.samples), fleet.eta.lookback(n: eta.lookbackDays)].join(' · '),
+  };
+
+  /// The estimate itself, or how far it is; null when nothing is recorded.
+  String? etaHeadline(QueueEta eta) => switch (eta.state) {
+    EtaState.off || EtaState.empty => null,
+    EtaState.building => fleet.eta.recorded(n: eta.samples, needed: eta.minSamples),
+    EtaState.ready when eta.queueDepth == 0 => fleet.eta.nothingToClear,
+    EtaState.ready => switch (eta.clear) {
+      final clear? => fleet.eta.clear(n: eta.queueDepth, time: exactTime(clear)),
+      null => fleet.eta.blocked,
+    },
+  };
+
+  /// The small print under the estimate, or what must happen before there is one.
+  String etaHint(QueueEta eta) => switch (eta.state) {
+    EtaState.off => fleet.eta.offHint,
+    EtaState.empty => fleet.eta.emptyHint,
+    EtaState.building => fleet.eta.buildingHint(needed: eta.minSamples),
+    EtaState.ready => [
+      fleet.eta.typical(mean: exactTime(eta.mean), median: exactTime(eta.median)),
+      if (eta.jobSlots > 0) fleet.summary.jobSlots(n: eta.jobSlots),
+    ].join(' · '),
+  };
+
+  /// Where a waiting job belongs, how long it has waited, and when it will be done.
+  List<String> queuedJobLines(QueuedJob job, {Duration? left}) => [
     if ([?job.repo, if (job.runtime case final runtime?) runtimeName(runtime)] case final place when place.isNotEmpty)
       place.join(' · '),
-    if (job.waited case final waited?) fleet.queue.waiting(time: shortTime(waited)),
+    if ([
+          if (job.waited case final waited?) fleet.queue.waiting(time: shortTime(waited)),
+          if (left != null && left.inSeconds > 0) timeLeft(left),
+        ]
+        case final times when times.isNotEmpty)
+      times.join(' · '),
   ];
 }
 
