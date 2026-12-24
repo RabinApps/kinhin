@@ -122,6 +122,7 @@ impl TestHost {
         let config = format!(
             "accounts: [{{name: main, forge: gitea, scope: acme/api, instance: '{}', allow_insecure_http: true}}]
 docker: {{image: runner, cpus: 1, memory_gb: 1}}
+image_updates: {{mode: off}}
 runtimes: {{default: docker, tart: {{enabled: false}}}}
 reserve: {{cpu: 0, memory_gb: 0, disk_gb: 0}}
 isolation: shared

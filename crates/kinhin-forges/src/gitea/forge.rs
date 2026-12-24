@@ -6,16 +6,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration,
-    ForgeRunner, InstanceId, JobCorrelation, JobOutcome, JobResult, PipelineDetail, PipelineGranularity, PipelineJob,
-    PipelineStepState, Secret,
+    AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
+    ForgeJob, ForgeRegistration, ForgeRunner, InstanceId, JobCorrelation, JobOutcome, JobResult, PipelineDetail,
+    PipelineGranularity, PipelineJob, PipelineStepState, Secret, Timestamp,
 };
 
 use super::busy::{ActivityCache, BusyWatch};
 use super::models::{CompletedJob, GiteaRunner, GiteaTask};
-use super::server_support::{Absence, OneJobSupport, is_forgejo, limits_runners_to_one_job};
+use super::server_support::{OneJobSupport, is_forgejo, limits_runners_to_one_job};
 use super::{GiteaClient, GiteaServer};
 use crate::Error;
+use crate::cache::Absence;
 
 /// How the fleet uses one account.
 #[derive(Clone, Debug)]
@@ -378,5 +379,19 @@ impl Forge for GiteaForge {
         let mut forge = self.clone();
         forge.settings.pool_labels = served_labels.to_vec();
         Some(Arc::new(forge))
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        Some(self)
+    }
+}
+
+#[async_trait]
+impl FinishedJobsForge for GiteaForge {
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError> {
+        if limit == 0 {
+            return Ok(Some(Vec::new()));
+        }
+        Ok(self.client().finished_jobs(since, limit).await?)
     }
 }

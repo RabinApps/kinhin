@@ -15,12 +15,24 @@ async fn the_help_says_that_this_is_an_early_version() {
         help.stdout
     );
     for command in [
-        "daemon", "status", "start", "stop", "pause", "resume", "logs", "doctor", "heal", "reset",
+        "daemon", "status", "start", "stop", "pause", "resume", "logs", "doctor", "heal", "eta", "alerts", "config",
+        "image", "reset",
     ] {
         assert!(help.stdout.contains(&format!("\n  {command} ")), "{command}");
         let own = world.run(&[command, "--help"]).await;
         assert_eq!(own.code, 0);
         assert!(own.stdout.contains(&format!("kinhin-rs {command}")), "{command}");
+    }
+    for forge in [
+        "GitHub",
+        "GitLab",
+        "Gitea",
+        "Forgejo",
+        "Buildkite",
+        "Azure DevOps",
+        "Bitbucket",
+    ] {
+        assert!(help.stdout.contains(forge), "{forge}");
     }
     let version = world.run(&["--version"]).await;
     let text = concat!("kinhin-rs ", env!("CARGO_PKG_VERSION"), "\n");
@@ -40,7 +52,18 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
         &["daemon", "reinstall"],
         &["daemon", "install", "--force"],
         &["heal", "approve"],
+        &["eta", "bogus"],
+        &["alerts"],
+        &["alerts", "set-token"],
+        &["config", "--force", "init"],
         &["reset", "--scope"],
+        &["image"],
+        &["image", "prepare"],
+        &["image", "digest"],
+        &["image", "update", "--check", "--apply"],
+        &["image", "update", "--image", "ci", "--all"],
+        &["image", "list", "--runtime", "tart"],
+        &["image", "delete"],
     ] {
         let outcome = world.run(arguments).await;
         assert_eq!((outcome.code, outcome.stdout.as_str()), (2, ""), "{arguments:?}");

@@ -6,14 +6,14 @@ use std::sync::Arc;
 use kinhin_config::Config;
 use kinhin_core::credentials;
 use kinhin_core::host::{self, HostResources};
-use kinhin_domain::{AccountName, ForgeId, HostOs, Redactor};
+use kinhin_domain::{AccountName, HostOs, Redactor};
 use kinhin_fleet::{ForgeConnector, Settings};
 use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
 
 use super::{Fleet, Service};
-use crate::doctor::{ConfigFound, Exam, TokenFindings, TokenState, probed, report};
+use crate::doctor::{ConfigFound, Exam, FORGES, TokenFindings, TokenState, probed, report};
 use crate::workshop::Gap;
 use crate::{Answer, Refusal, SetupError, Workshop};
 
@@ -53,12 +53,11 @@ impl Service {
     }
 
     /// Answers with what `work` finds on the disk.
-    async fn look<T: Serialize + Send + 'static>(
+    pub(super) async fn look<T: Serialize + Send + 'static>(
         &self,
         work: impl FnOnce(&Workshop) -> T + Send + 'static,
     ) -> Result<Answer, Refusal> {
-        let workshop = self.workshop.clone();
-        Answer::with(&spawn_blocking(move || work(&workshop)).await?)
+        Answer::with(&self.workshop.away(work).await?)
     }
 
     /// Looks at everything. The forges are only asked with `check_tokens`, as in Swift.
@@ -92,6 +91,15 @@ impl Workshop {
         let tried = spawn_blocking(move || workshop.rehearse()).await?;
         let gap = tried.err().as_ref().map(Gap::from);
         self.look_around(gap, check_tokens).await.map_err(SetupError::from)
+    }
+
+    /// Does `work`, which can wait for the disk or the system, away from the async threads.
+    pub(super) async fn away<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Self) -> T + Send + 'static,
+    ) -> Result<T, Refusal> {
+        let workshop = self.clone();
+        Ok(spawn_blocking(move || work(&workshop)).await?)
     }
 
     /// Looks at everything. `gap` is why there is no fleet.
@@ -136,18 +144,11 @@ impl Workshop {
     }
 
     fn examine_tokens(&self, config: Option<&Config>) -> TokenFindings {
-        let state = |account: &credentials::Account| {
-            let store = credentials::open(self.credentials.clone());
-            match store.and_then(|store| store.get(account)) {
-                Ok(Some(_)) => TokenState::Stored,
-                Ok(None) => TokenState::Missing,
-                Err(error) => TokenState::Unreadable(self.redactor.redact(&error.to_string())),
-            }
-        };
+        let state = |account: &credentials::Account| self.token_state(account);
         let of_forge = |forge, name: &AccountName| state(&credentials::Account::forge(forge, name));
         let accounts = config.into_iter().flat_map(|config| &config.accounts);
         let webhooks = config.into_iter().flat_map(|config| &config.alerts.webhooks);
-        let forges = [ForgeId::GitHub, ForgeId::Gitea, ForgeId::Forgejo].into_iter();
+        let forges = FORGES.iter().copied();
         let named = forges.flat_map(|forge| AccountName::new(forge.as_str()).map(|name| (forge, name)));
         TokenFindings {
             place: self.credentials.place(),
@@ -162,6 +163,16 @@ impl Workshop {
                 .filter_map(|webhook| webhook.headers_keychain.as_ref())
                 .map(|name| (name.clone(), state(&credentials::Account::alerts(name))))
                 .collect(),
+        }
+    }
+
+    /// Whether the token of `account` is stored.
+    pub(super) fn token_state(&self, account: &credentials::Account) -> TokenState {
+        let store = credentials::open(self.credentials.clone());
+        match store.and_then(|store| store.get(account)) {
+            Ok(Some(_)) => TokenState::Stored,
+            Ok(None) => TokenState::Missing,
+            Err(error) => TokenState::Unreadable(self.redactor.redact(&error.to_string())),
         }
     }
 
@@ -195,7 +206,7 @@ impl Workshop {
         Ok(checks)
     }
 
-    async fn connector(&self, config: Config) -> Result<Arc<dyn ForgeConnector>, SetupError> {
+    pub(super) async fn connector(&self, config: Config) -> Result<Arc<dyn ForgeConnector>, SetupError> {
         let workshop = self.clone();
         let work = spawn_blocking(move || {
             let tokens = workshop.tokens(&config)?;

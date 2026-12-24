@@ -2,9 +2,11 @@
 //! answer.
 #![cfg(test)]
 
+mod acquisition;
 mod client;
 mod connect;
 mod forge;
+mod history;
 mod pipeline;
 #[path = "../support/mod.rs"]
 mod support;

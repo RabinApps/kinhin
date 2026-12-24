@@ -5,6 +5,7 @@
 mod client;
 mod connect;
 mod forge;
+mod history;
 mod logs;
 mod pipeline;
 mod queue_actions;

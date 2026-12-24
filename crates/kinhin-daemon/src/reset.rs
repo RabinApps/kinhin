@@ -208,8 +208,9 @@ fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, sandbox: 
 /// Whether `folder` can be emptied: it must not hold the user's home, as a wrong `KINHIN_SUPPORT_DIR` might. Not in Swift.
 fn is_own_folder(folder: &Path, home: &Path) -> bool {
     let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-    let folder = real(folder);
-    folder.parent().is_some() && !real(home).starts_with(folder)
+    // Also as they are written: a home that is not there has no real path.
+    let holds_home = home.starts_with(folder) || real(home).starts_with(real(folder));
+    folder.parent().is_some() && real(folder).parent().is_some() && !holds_home
 }
 
 /// The bytes in `folder`; nothing when it is empty or not there. What cannot be read does not count.

@@ -211,14 +211,14 @@ fn a_new_section_comes_last() {
         set("toolchains.brew", list(&["jq"])),
     ];
     let result = edited(MINIMAL, &edits);
-    let added = "reserve:\n  memory_gb: 4\n  cpu: 2\ntelemetry:\n  prometheus_listen: \"9464\"\nruntimes:\n  \
-                 borrow_idle: true\nautostart: false\ntoolchains:\n  brew: [\"jq\"]\n  specs: [\"go@1.24\"]\n";
+    let added = "reserve:\n  cpu: 2\n  memory_gb: 4\ntelemetry:\n  prometheus_listen: \"9464\"\nruntimes:\n  \
+                 borrow_idle: true\nautostart: false\ntoolchains:\n  specs: [\"go@1.24\"]\n  brew: [\"jq\"]\n";
     assert_eq!(result, format!("{MINIMAL}{added}"));
     config(&result);
     let edits = [set("toolchains.specs", None), set("toolchains.brew", None)];
     assert_eq!(
         edited(&result, &edits),
-        result.replace("toolchains:\n  brew: [\"jq\"]\n  specs: [\"go@1.24\"]\n", "")
+        result.replace("toolchains:\n  specs: [\"go@1.24\"]\n  brew: [\"jq\"]\n", "")
     );
 }
 
@@ -409,7 +409,7 @@ fn accounts_come_and_go() {
     ];
     let set = edited(FLEET, &[update(EntryList::Accounts, "github", &sets)]);
     assert!(
-        set.contains("\n    scale_set:\n      runner_group: \"builds\"\n      name: \"kinhin\"\n"),
+        set.contains("\n    scale_set:\n      name: \"kinhin\"\n      runner_group: \"builds\"\n"),
         "{set}"
     );
     config(&set);
@@ -565,6 +565,39 @@ fn the_old_webhook_joins_the_list_when_there_is_another() {
         result,
         format!("{MINIMAL}alerts:\n  webhooks:\n    - name: \"a\"\n      url: \"https://a.example.com\"\n")
     );
+}
+
+#[test]
+fn new_settings_stand_in_the_order_they_came_in() {
+    let old = format!("{MINIMAL}docker:\n  # ours\n  image: i\n");
+    let edits = [
+        set("docker.cpus", number(1)),
+        set("docker.memory_gb", number(3)),
+        set("max_runners", number(3)),
+        set("docker.max_slots", number(2)),
+    ];
+    let new = "docker:\n  cpus: 1\n  memory_gb: 3\n  max_slots: 2\n  # ours\n  image: i\nmax_runners: 3\n";
+    assert_eq!(edited(&old, &edits), format!("{MINIMAL}{new}"));
+}
+
+#[test]
+fn the_last_route_takes_an_empty_section_with_it() {
+    let last = [remove(EntryList::Routes, "acme/api")];
+    let with = |rest: &str| {
+        format!("{MINIMAL}runtimes:\n{rest}  routes:\n    - pattern: acme/api\n      runtime: docker\nmax_runners: 3\n")
+    };
+    assert_eq!(edited(&with(""), &last), format!("{MINIMAL}max_runners: 3\n"));
+    // What somebody wrote there stays.
+    let kept = edited(&with("  borrow_idle: true\n"), &last);
+    assert_eq!(
+        kept,
+        format!("{MINIMAL}runtimes:\n  borrow_idle: true\nmax_runners: 3\n")
+    );
+    // No comment is lost.
+    let kept = edited(&with("  # why\n"), &last);
+    assert_eq!(kept, format!("{MINIMAL}  # why\nmax_runners: 3\n"));
+    let kept = edited(&with("").replace("runtimes:", "runtimes: # why"), &last);
+    assert_eq!(kept, format!("{MINIMAL}runtimes: {{}} # why\nmax_runners: 3\n"));
 }
 
 #[test]

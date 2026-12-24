@@ -6,13 +6,14 @@ use std::collections::BTreeSet;
 
 use futures_util::future::try_join;
 use futures_util::stream::{self, StreamExt as _, TryStreamExt as _};
-use kinhin_domain::{ForgeId, ForgeJob, JobCorrelation, JobOutcome, PipelineDetail};
+use kinhin_domain::{FinishedJob, ForgeId, ForgeJob, JobCorrelation, JobOutcome, PipelineDetail, Timestamp};
 
 use super::{GitHubClient, PARALLEL_READS};
 use crate::Error;
 use crate::github::credentials::is_repository;
 use crate::github::demand::Demand;
 use crate::github::models::{Job, JobPage, PAGE_SIZE, RepositoryName, Run, RunPage};
+use crate::history::{is_since, newest};
 
 /// The most repositories of an organization whose runs are read.
 const MAX_REPOSITORIES: usize = 20;
@@ -108,6 +109,29 @@ impl GitHubClient {
             }
         }
         Ok(found)
+    }
+
+    /// The last jobs that ended at `since` or later, the newest first, at most `limit`.
+    pub(in crate::github) async fn finished_jobs(
+        &self,
+        since: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<FinishedJob>, Error> {
+        let runs = self.runs("completed").await?;
+        // Nothing in a run ends after its last change, so the jobs of an old one cost no request.
+        let recent = runs
+            .iter()
+            .filter(|run| run.updated_at.is_none_or(|updated| updated >= since));
+        let mut found = Vec::new();
+        for run in recent {
+            let jobs = self.run_jobs(run).await?;
+            let jobs = jobs.iter().filter_map(|job| job.finished(&run.repository));
+            found.extend(jobs.filter(|job| is_since(job, since)));
+            if found.len() >= limit {
+                break;
+            }
+        }
+        Ok(newest(found, since, limit))
     }
 
     /// How `job` ended. `None` when it does not say which job of which repository it is.
@@ -252,6 +276,7 @@ mod tests {
                 git_ref: None,
                 sha: None,
                 is_fork: None,
+                updated_at: None,
             };
             ids.map(run).collect()
         };

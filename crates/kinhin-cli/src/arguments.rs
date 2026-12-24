@@ -1,5 +1,7 @@
 //! The command line. `CommandCatalog` for the commands that are ported.
 
+mod image;
+
 use std::ffi::OsString;
 
 use clap::error::ErrorKind;
@@ -7,12 +9,13 @@ use clap::{Args, Parser, Subcommand};
 
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
+pub(crate) use image::{ImageCommand, Prepare};
 
 /// Run and control kinhin's fleet of CI runners.
 ///
-/// This is an early version of kinhin in Rust. It only runs jobs of GitHub, Gitea and Forgejo so far, in Docker
-/// containers or, except for GitHub, on this machine itself, and has only the commands below. Use `kinhin` for
-/// everything else.
+/// This is an early version of kinhin in Rust. It runs jobs of GitHub, GitLab, Gitea, Forgejo, Buildkite, Azure
+/// DevOps and Bitbucket, so far only in Docker containers or, for Gitea and Forgejo, on this machine itself, and has
+/// only the commands below. Use `kinhin` for everything else.
 #[derive(Debug, Parser)]
 #[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
 pub(crate) struct Arguments {
@@ -68,6 +71,32 @@ pub(crate) enum Command {
         #[command(subcommand)]
         decision: Option<Decision>,
     },
+    /// Show how long the queue will take, or change the history that says so
+    ///
+    /// The daemon keeps how long finished jobs took in `eta.sqlite`, without credentials. That is off until `eta:` in
+    /// config.yaml turns it on.
+    Eta {
+        #[command(flatten)]
+        format: Format,
+        #[command(subcommand)]
+        command: Option<EtaCommand>,
+    },
+    /// Try the webhooks of `alerts:`, or store a token for them
+    ///
+    /// The daemon sends alerts while alerts.enabled is true. `test` works before that.
+    Alerts {
+        #[command(subcommand)]
+        command: AlertsCommand,
+    },
+    /// Create the config file
+    #[command(args_conflicts_with_subcommands = true)]
+    Config {
+        /// Overwrite an existing config
+        #[arg(long, hide = true)]
+        force: bool,
+        #[command(subcommand)]
+        command: Option<ConfigCommand>,
+    },
     /// Remove what kinhin keeps on this machine, for ever
     ///
     /// It shows what goes and asks twice. Exits 1 when something was left behind.
@@ -78,6 +107,11 @@ pub(crate) enum Command {
         /// Do not ask
         #[arg(long)]
         yes: bool,
+    },
+    /// Make the image that the runners start from, keep it up to date, and clean up
+    Image {
+        #[command(subcommand)]
+        command: ImageCommand,
     },
     /// Install what is missing
     Setup {
@@ -98,6 +132,75 @@ pub(crate) enum Decision {
     Dismiss {
         /// The id of the event
         id: String,
+    },
+}
+
+/// What to do with the history of finished jobs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum EtaCommand {
+    /// Show the history's state and when the queue will be clear
+    Status(Format),
+    /// Forget how long finished jobs took
+    ///
+    /// `kinhin eta rebuild` finds what the forges still know.
+    Clear(EtaChange),
+    /// Look for finished jobs that are not in the history
+    ///
+    /// Use it after `eta:` was turned on.
+    Rebuild(EtaChange),
+}
+
+/// How the history changes.
+#[derive(Args, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct EtaChange {
+    /// Do it. Without this nothing changes
+    #[arg(long)]
+    pub(crate) yes: bool,
+    #[command(flatten)]
+    pub(crate) format: Format,
+}
+
+impl EtaCommand {
+    const fn format(self) -> Format {
+        match self {
+            Self::Status(format) => format,
+            Self::Clear(change) | Self::Rebuild(change) => change.format,
+        }
+    }
+}
+
+/// What to do with the webhooks.
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum AlertsCommand {
+    /// Send a test alert through the configured webhooks
+    ///
+    /// It ignores the `events` of a webhook. Exits 3 when there is no webhook, or none with the name, and 4 when one
+    /// does not take the message.
+    Test {
+        /// Only this webhook (default: every one)
+        #[arg(long, value_name = "NAME")]
+        webhook: Option<String>,
+    },
+    /// Store the bearer token of a webhook
+    ///
+    /// NAME is the webhook's `headers_keychain`. Without --token-stdin the token is read from a hidden prompt.
+    SetToken {
+        /// The `headers_keychain` of the webhook
+        name: String,
+        /// Read the token from standard input
+        #[arg(long)]
+        token_stdin: bool,
+    },
+}
+
+/// What to do with the config file. So far only its start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum ConfigCommand {
+    /// Write a starter config file
+    Init {
+        /// Overwrite an existing config
+        #[arg(long)]
+        force: bool,
     },
 }
 
@@ -149,8 +252,18 @@ pub(crate) struct Format {
     pub(crate) quiet: bool,
 }
 
+impl Format {
+    /// Of a command and one below it, either can have the flags.
+    pub(crate) const fn or(self, other: Self) -> Self {
+        Self {
+            json: self.json || other.json,
+            quiet: self.quiet || other.quiet,
+        }
+    }
+}
+
 impl Command {
-    pub(crate) const fn is_json(&self) -> bool {
+    pub(crate) fn is_json(&self) -> bool {
         match self {
             Self::Status(format)
             | Self::Stop(format)
@@ -158,7 +271,15 @@ impl Command {
             | Self::Resume(format)
             | Self::Doctor { format, .. }
             | Self::Heal { format, .. } => format.json,
-            Self::Daemon { .. } | Self::Start | Self::Logs { .. } | Self::Reset { .. } | Self::Setup { .. } => false,
+            Self::Eta { format, command } => format.or(command.map(EtaCommand::format).unwrap_or_default()).json,
+            Self::Image { command } => command.is_json(),
+            Self::Daemon { .. }
+            | Self::Start
+            | Self::Logs { .. }
+            | Self::Alerts { .. }
+            | Self::Config { .. }
+            | Self::Reset { .. }
+            | Self::Setup { .. } => false,
         }
     }
 }

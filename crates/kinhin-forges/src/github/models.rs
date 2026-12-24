@@ -1,7 +1,7 @@
 //! What GitHub answers. Ported from `GitHubModels.swift`.
 
 use kinhin_domain::{
-    ForgeRunner, JobCorrelation, JobOutcome, JobResult, PipelineJob, PipelineStep, PipelineStepState,
+    FinishedJob, ForgeRunner, JobCorrelation, JobOutcome, JobResult, PipelineJob, PipelineStep, PipelineStepState,
     RegistrationToken, Secret, Timestamp,
 };
 use serde::Deserialize;
@@ -58,6 +58,7 @@ pub(super) struct RunEntry {
     head_branch: Option<String>,
     head_sha: Option<String>,
     head_repository: Option<RepositoryName>,
+    updated_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +77,8 @@ pub(super) struct Run {
     pub(super) sha: Option<String>,
     /// Whether it is for a pull request from a fork; `None` when the answer does not name both repositories.
     pub(super) is_fork: Option<bool>,
+    /// When something in it changed last.
+    pub(super) updated_at: Option<Timestamp>,
 }
 
 impl RunEntry {
@@ -92,6 +95,7 @@ impl RunEntry {
             repository: base,
             git_ref: self.head_branch,
             sha: self.head_sha,
+            updated_at: date(self.updated_at.as_deref()),
         }
     }
 }
@@ -174,6 +178,15 @@ impl Job {
             completed_at: date(self.completed_at.as_deref()),
             steps: self.pipeline_steps(),
         }
+    }
+
+    /// It as a job of the past; `None` when it is not over or GitHub does not say how long it took.
+    pub(super) fn finished(&self, repository: &str) -> Option<FinishedJob> {
+        let outcome = self.outcome();
+        (outcome.started_at.is_some() && outcome.completed_at.is_some()).then(|| FinishedJob {
+            correlation: self.correlation(repository),
+            outcome,
+        })
     }
 
     /// The job as `runner` sees it, which has some job of the same run in `repository`.

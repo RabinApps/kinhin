@@ -37,16 +37,20 @@ impl Part {
     pub(super) fn start(&self) -> usize {
         self.key.as_ref().unwrap_or(&self.value).start
     }
+
+    /// The key, when it is a text.
+    pub(super) fn name(&self) -> Option<&str> {
+        match &self.key.as_ref()?.shape {
+            Shape::Leaf(name) => name.as_deref(),
+            Shape::Collection { .. } => None,
+        }
+    }
 }
 
 impl Spot {
     /// The part that holds the value of the key `name`.
     pub(super) fn position(&self, name: &str) -> Option<usize> {
-        let is_named = |part: &Part| {
-            let key = part.key.as_ref().map(|key| &key.shape);
-            matches!(key, Some(Shape::Leaf(Some(text))) if text == name)
-        };
-        self.parts().iter().position(is_named)
+        self.parts().iter().position(|part| part.name() == Some(name))
     }
 
     pub(super) fn parts(&self) -> &[Part] {

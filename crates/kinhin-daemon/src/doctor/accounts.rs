@@ -12,8 +12,8 @@ use kinhin_schema::rpc::{
 
 use super::check;
 
-/// The forges that have a row of their own in Swift's report.
-const FORGES: [ForgeId; 3] = [ForgeId::GitHub, ForgeId::Gitea, ForgeId::Forgejo];
+/// The forges that have a row of their own. Swift's report only has GitHub, Gitea and Forgejo.
+pub(crate) const FORGES: &[ForgeId] = ForgeId::ALL;
 
 /// Whether a token is there. Never what it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,6 +107,7 @@ fn forge_row(forge: ForgeId, accounts: &[Account], tokens: &TokenFindings) -> Do
         |account| tokens.of(account),
     );
     let place = tokens.place;
+    let article = if forge == ForgeId::AzureDevOps { "an" } else { "a" };
     let detail = match (state, account) {
         (TokenState::Unreadable(why), _) => why.clone(),
         (TokenState::Stored, Some(account)) => {
@@ -117,7 +118,9 @@ fn forge_row(forge: ForgeId, accounts: &[Account], tokens: &TokenFindings) -> Do
                 instance.collect::<String>()
             )
         }
-        (TokenState::Stored, None) => format!("stored in {place} — add a {id} account to config.yaml to use it"),
+        (TokenState::Stored, None) => {
+            format!("stored in {place} — add {article} {id} account to config.yaml to use it")
+        }
         (TokenState::Missing, Some(account)) => format!("no token stored — run: {}", fix(account.name.as_str())),
         (TokenState::Missing, None) => {
             let fix = if forge == ForgeId::GitHub {
@@ -125,7 +128,7 @@ fn forge_row(forge: ForgeId, accounts: &[Account], tokens: &TokenFindings) -> Do
             } else {
                 fix("NAME")
             };
-            format!("no token stored — add a {id} account to config.yaml, then run: {fix}")
+            format!("no token stored — add {article} {id} account to config.yaml, then run: {fix}")
         }
     };
     DoctorReplyAuthForge {

@@ -9,8 +9,8 @@ use super::{EditError, EntryList, Setting, Values};
 use crate::containers::is_pool_name;
 use crate::yaml::{Form, Node};
 
-/// The image that kinhin builds for Linux jobs.
-const LINUX_IMAGE: &str = "kinhin-ci-linux";
+/// The image that kinhin builds for Linux jobs when the config names no other.
+pub const LINUX_IMAGE: &str = "kinhin-ci-linux";
 
 /// The name of the webhook in `alerts.webhook:`.
 const OLD_WEBHOOK: &str = "default";
@@ -181,11 +181,17 @@ pub(super) fn remove(document: &mut Document, list: EntryList, name: &str) -> Re
         keep_image(document, name)?;
     }
     let is_old = place == steps(&OLD_WEBHOOK_KEYS);
-    document.remove(if count == 1 && !is_old {
+    let removed = document.remove(if count == 1 && !is_old {
         place.get(..list.keys().len()).unwrap_or(&place)
     } else {
         &place
-    })
+    });
+    let runtimes = steps(&["runtimes"]);
+    if list == EntryList::Routes && document.is_empty_at(&runtimes) {
+        // Without a key it means nothing. It only stays for a comment on its line.
+        document.remove_without_comments(&runtimes).unwrap_or_default();
+    }
+    removed
 }
 
 /// Without named pools the `container:` section is the only pool, which needs an image: that of the last named one if
@@ -194,7 +200,7 @@ fn keep_image(document: &mut Document, pool: &str) -> Result<(), EditError> {
     if !is_missing(document, &["container", "image"]) {
         return Ok(());
     }
-    for key in ["platform", "base_image", "image"] {
+    for key in ["image", "base_image", "platform"] {
         let text = document
             .get(&["container", "pools", pool, key])
             .filter(|text| !text.is_null());
@@ -243,14 +249,7 @@ fn write_all(
     name: &str,
     values: &Values,
 ) -> Result<(), EditError> {
-    // A new key of a pool goes above the others.
-    let is_reversed = list == EntryList::ContainerPools;
-    let ordered: Vec<_> = if is_reversed {
-        values.iter().rev().collect()
-    } else {
-        values.iter().collect()
-    };
-    for (key, setting) in ordered {
+    for (key, setting) in values {
         let kind = kind(Some(list), key)?;
         let is_on = *setting == Some(Setting::Flag(true));
         if list == EntryList::ContainerPools && is_on {

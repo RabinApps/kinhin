@@ -171,9 +171,43 @@ pub enum Error {
         /// The queues it has.
         available: Vec<String>,
     },
-    /// The next page of a list is not on Buildkite's API, and the token would go there.
-    #[error("Buildkite returned a pagination link outside its API ({0}); refusing to send the token there")]
-    UntrustedBuildkiteLink(RedactedText),
+    /// The next page of a list is not on the API of the forge, and the token would go there.
+    #[error(
+        "{} returned a pagination link outside its API ({link}); refusing to send the token there",
+        .forge.display_name()
+    )]
+    UntrustedLink {
+        /// The forge.
+        forge: ForgeId,
+        /// Where it leads.
+        link: RedactedText,
+    },
+    /// The Bitbucket account names no workspace or repository.
+    #[error("invalid Bitbucket scope '{0}': use '<workspace>' or '<workspace>/<repo-slug>'")]
+    InvalidBitbucketScope(String),
+    /// Bitbucket has no such workspace or repository, or does not show it to the token.
+    #[error("no Bitbucket workspace or repository '{0}': check the slugs and that the token can see them")]
+    UnknownBitbucketScope(String),
+    /// Bitbucket made a runner and did not show the secret it starts with.
+    #[error(
+        "Bitbucket created runner '{0}' but did not return its OAuth client secret: the secret is shown only once, so \
+         kinhin deleted the runner again and will create a new one on the next attempt"
+    )]
+    MissingBitbucketSecret(String),
+    /// The account's `instance` is no address requests can go to.
+    #[error(
+        "invalid Azure DevOps organization URL: {0}. Use https://dev.azure.com/ORG (or your server's collection URL)"
+    )]
+    InvalidAzureInstance(RedactedText),
+    /// The Azure DevOps organization has no such pool.
+    #[error("no agent pool '{0}' in this organization (create it under Organization settings → Agent pools)")]
+    UnknownAzurePool(String),
+    /// The token sees the Azure DevOps pool and cannot add or remove its agents.
+    #[error(
+        "the token cannot manage the agent pool '{0}': it needs the Agent Pools (Read & manage) scope and the \
+         Administrator role on the pool"
+    )]
+    UnmanageableAzurePool(String),
     /// The account says `forge: gitea`, but its server is Forgejo, whose waiting jobs are listed elsewhere. Swift shows an
     /// empty queue.
     #[error(
@@ -229,7 +263,13 @@ impl CategorizedError for Error {
             | Self::UnknownBuildkiteCluster { .. }
             | Self::InsufficientBuildkiteScopes(_)
             | Self::UnknownBuildkiteQueue { .. }
-            | Self::UntrustedBuildkiteLink(_) => ErrorCategory::Auth,
+            | Self::UntrustedLink { .. }
+            | Self::InvalidBitbucketScope(_)
+            | Self::UnknownBitbucketScope(_)
+            | Self::MissingBitbucketSecret(_)
+            | Self::InvalidAzureInstance(_)
+            | Self::UnknownAzurePool(_)
+            | Self::UnmanageableAzurePool(_) => ErrorCategory::Auth,
             Self::Unverified { source, .. } => source.category(),
             Self::RateLimited { .. }
             | Self::Http { .. }
@@ -455,7 +495,10 @@ mod tests {
                 ErrorCategory::Auth,
             ),
             (
-                Error::UntrustedBuildkiteLink(masked("https://t0ken.example.com")),
+                Error::UntrustedLink {
+                    forge: ForgeId::Buildkite,
+                    link: masked("https://t0ken.example.com"),
+                },
                 "Buildkite returned a pagination link outside its API (https://[REDACTED].example.com); refusing to \
                  send the token there",
                 ErrorCategory::Auth,
@@ -463,6 +506,53 @@ mod tests {
         ] {
             assert_eq!(error.to_string(), message);
             assert_eq!(error.category(), category, "{message}");
+        }
+    }
+
+    // AzureDevOpsError, and ErrorCategoryTests for it
+    #[test]
+    fn the_messages_only_azure_devops_has_match_swift() {
+        for (error, message) in [
+            (
+                Error::InvalidAzureInstance(masked("https://t0ken@h")),
+                "invalid Azure DevOps organization URL: https://[REDACTED]@h. Use https://dev.azure.com/ORG (or your \
+                 server's collection URL)",
+            ),
+            (
+                Error::UnknownAzurePool("Mac Fleet".to_owned()),
+                "no agent pool 'Mac Fleet' in this organization (create it under Organization settings → Agent pools)",
+            ),
+            (
+                Error::UnmanageableAzurePool("Mac Fleet".to_owned()),
+                "the token cannot manage the agent pool 'Mac Fleet': it needs the Agent Pools (Read & manage) scope \
+                 and the Administrator role on the pool",
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.category(), ErrorCategory::Auth, "{message}");
+        }
+    }
+
+    // BitbucketError, and ErrorCategoryTests for it
+    #[test]
+    fn the_messages_only_bitbucket_has_match_swift() {
+        for (error, message) in [
+            (
+                Error::InvalidBitbucketScope("a/b/c".to_owned()),
+                "invalid Bitbucket scope 'a/b/c': use '<workspace>' or '<workspace>/<repo-slug>'",
+            ),
+            (
+                Error::UnknownBitbucketScope("workspace acme".to_owned()),
+                "no Bitbucket workspace or repository 'workspace acme': check the slugs and that the token can see them",
+            ),
+            (
+                Error::MissingBitbucketSecret("kinhin-1".to_owned()),
+                "Bitbucket created runner 'kinhin-1' but did not return its OAuth client secret: the secret is shown \
+                 only once, so kinhin deleted the runner again and will create a new one on the next attempt",
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.category(), ErrorCategory::Auth, "{message}");
         }
     }
 

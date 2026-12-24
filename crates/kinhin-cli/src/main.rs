@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use kinhin_cli::Process;
 use kinhin_daemon::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+use tokio::runtime::Runtime;
 
 fn main() -> ExitCode {
     // The daemon starts this program again to look after a runner on the machine itself. That needs no async runtime.
@@ -21,7 +22,12 @@ fn main() -> ExitCode {
 }
 
 /// Makes the one async runtime of the process.
-#[tokio::main]
-async fn run() -> ExitCode {
-    ExitCode::from(kinhin_cli::run(Process::current()).await)
+fn run() -> ExitCode {
+    // Only a system that starts no thread any more has none.
+    Runtime::new().map_or(ExitCode::FAILURE, |runtime| {
+        let code = runtime.block_on(kinhin_cli::run(Process::current()));
+        // A thread can still wait for a line that nobody will type. The commands have waited for everything else.
+        runtime.shutdown_background();
+        ExitCode::from(code)
+    })
 }

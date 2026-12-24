@@ -6,12 +6,13 @@ use std::collections::BTreeSet;
 
 use futures_util::future::try_join;
 use futures_util::stream::{self, StreamExt as _, TryStreamExt as _};
-use kinhin_domain::Timestamp;
+use kinhin_domain::{FinishedJob, Timestamp};
 use reqwest::Method;
 
 use super::{FORGE, GitLabClient, PAGE_SIZE, encoded};
 use crate::Error;
 use crate::gitlab::models::{Job, JobEntry, JobState, Pipeline, PipelineEntry, Project, Scope};
+use crate::history::newest;
 use crate::http::{Call, MAX_RESPONSE_BYTES};
 
 /// The most projects of a group whose jobs are read.
@@ -57,7 +58,11 @@ impl GitLabClient {
 
     /// The jobs of one project of a group, or why it is left out.
     async fn group_member_jobs(&self, status: Status, project: &Project) -> Result<Result<Vec<Job>, Error>, Error> {
-        let jobs = self.project_jobs(status, project).await;
+        self.read_or_skipped(self.project_jobs(status, project).await, project)
+    }
+
+    /// `jobs`, or why `project` is left out. An error that all projects would have is no reason.
+    fn read_or_skipped<T>(&self, jobs: Result<T, Error>, project: &Project) -> Result<Result<T, Error>, Error> {
         match &jobs {
             Err(Error::Unauthorized { .. } | Error::Network { .. } | Error::TooLarge { .. }) => return jobs.map(Ok),
             Err(error) => {
@@ -77,11 +82,7 @@ impl GitLabClient {
         let mut found = Vec::new();
         let mut seen = BTreeSet::new();
         for page in 1..=MAX_JOB_PAGES {
-            let path = format!(
-                "/projects/{}/jobs?scope%5B%5D={status}&per_page={PAGE_SIZE}&page={page}",
-                project.id
-            );
-            let batch: Vec<JobEntry> = self.get("jobs", &path).await?;
+            let batch = self.job_page(project, status, page).await?;
             let is_last = batch.len() < PAGE_SIZE;
             // The pages move while jobs change their state, so one can be on two of them.
             let new = batch.into_iter().filter(|job| seen.insert(job.id));
@@ -91,6 +92,59 @@ impl GitLabClient {
             }
         }
         Ok(found)
+    }
+
+    /// The jobs of the scope that went well and ended at `since` or later, the newest first, at most `limit`. A project of
+    /// a group that cannot be read is left out as in [`jobs`](Self::jobs).
+    pub(in crate::gitlab) async fn finished_jobs(
+        &self,
+        scope: &Scope,
+        since: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<FinishedJob>, Error> {
+        let projects = match scope {
+            Scope::Project(project) => return Ok(newest(self.passed_jobs(project, since).await?, since, limit)),
+            Scope::Group(id) => self.projects(*id).await?,
+        };
+        let mut found = Vec::new();
+        let mut failure = None;
+        let mut has_read = false;
+        for project in projects.iter().take(MAX_PROJECTS) {
+            match self.read_or_skipped(self.passed_jobs(project, since).await, project)? {
+                Ok(jobs) => {
+                    has_read = true;
+                    found.extend(jobs);
+                }
+                Err(error) => failure = failure.or(Some(error)),
+            }
+        }
+        match failure.filter(|_| !has_read) {
+            Some(error) => Err(error),
+            None => Ok(newest(found, since, limit)),
+        }
+    }
+
+    async fn passed_jobs(&self, project: &Project, since: Timestamp) -> Result<Vec<FinishedJob>, Error> {
+        let mut found = Vec::new();
+        for page in 1..=MAX_JOB_PAGES {
+            let batch = self.job_page(project, "success", page).await?;
+            // The last one made is the first in the list.
+            let is_old = |job: &JobEntry| job.finished_at().is_some_and(|finished| finished < since);
+            let is_last = batch.len() < PAGE_SIZE || batch.last().is_some_and(is_old);
+            found.extend(batch.into_iter().filter_map(|job| job.into_finished(project)));
+            if is_last {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    async fn job_page(&self, project: &Project, status: &str, page: usize) -> Result<Vec<JobEntry>, Error> {
+        let path = format!(
+            "/projects/{}/jobs?scope%5B%5D={status}&per_page={PAGE_SIZE}&page={page}",
+            project.id
+        );
+        self.get("jobs", &path).await
     }
 
     /// The projects of a group and its subgroups where something happened lately. Those that are only shared with the

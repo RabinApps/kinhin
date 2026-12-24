@@ -46,7 +46,7 @@ terminal. What differs from Swift:
 - A fleet that cannot start is told again after the cooldown, and so is its end. Swift tells it once.
 - A token is read for every message, so a new one needs no restart. The same reason for a failure is logged once.
 - Without an engine that was built once, such as with no token at all, no webhook is told.
-- `kinhin-rs` has no `alerts` command yet, so on Linux and Windows no command stores a webhook's token in Rust.
+- `kinhin-rs alerts test` tries the webhooks, and `kinhin-rs alerts set-token` or `credential_set` over the RPC stores a token.
 
 ### Healing in Rust
 
@@ -58,8 +58,9 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 | Re-attach an account, reclaim idle instances, install the agent of host mode | Works. The last one needs a yes |
 | Recycle an instance that is gone | The sweep does it, healing records it |
 | Tokens, Docker images, stuck instances | Shown to the user, as in Swift |
-| Remove unused Docker images | Not available: Docker cannot say yet which ones are kinhin's |
-| Install Docker, everything for Tart and Apple container, the toolchain cache, image updates | Not available. An event says so when it would have been the repair |
+| Remove unused Docker images | Not available as a repair. `kinhin image prune` does it |
+| A newer version of what the Docker image is made from | Makes the image again once the user agrees, with `image_updates.mode: approve` |
+| Install Docker, everything for Tart and Apple container, the toolchain cache | Not available. An event says so when it would have been the repair |
 
 - The pressure on CPU and memory is not measured, so it is no signal.
 - Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.

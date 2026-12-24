@@ -7,6 +7,7 @@
 //! | `watch` | Looks at the problems again and again, with a task for each webhook |
 //! | `event` | One message, and what each service wants it to look like |
 //! | `http` | Posts it |
+//! | `trial` | The message with which a user tries the webhooks |
 //!
 //! A message that does not arrive is only logged. It never becomes a problem of the fleet, which would then have to be
 //! told the same way.
@@ -14,6 +15,7 @@
 mod event;
 mod history;
 mod http;
+mod trial;
 mod watch;
 
 use async_trait::async_trait;
@@ -22,6 +24,7 @@ use kinhin_domain::DateError;
 
 pub use event::{Event, State};
 pub use http::{HttpDelivery, ReadToken};
+pub use trial::{Trial, send_test};
 pub use watch::{Situation, Watch};
 
 /// Why a message did not arrive. None of them has the address, whose path or query is often the secret of the webhook.

@@ -75,6 +75,12 @@ impl Restored {
         &self.text
     }
 
+    /// `shown`, which has masks, written as [`Restored::readable`] is.
+    #[must_use]
+    pub fn without_masks(shown: &str) -> String {
+        shown.replace(MASK, STAND_IN)
+    }
+
     /// Hides what stands for a mask in what is said about [`Restored::readable`].
     #[must_use]
     pub fn with_masks(said: &str) -> String {
@@ -108,7 +114,7 @@ impl Shown {
     /// # Errors
     /// [`RestoreError`] when a mask is not where it was, or what it is in has changed.
     pub fn restore(&self, text: &str) -> Result<Restored, RestoreError> {
-        let readable = text.replace(MASK, STAND_IN);
+        let readable = Restored::without_masks(text);
         let syntax = |error: SyntaxError| RestoreError::Syntax(Restored::with_masks(&error.to_string()));
         let scan = Scan::read(&readable).map_err(syntax)?;
         let new = New { text, scan: &scan };

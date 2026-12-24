@@ -4809,6 +4809,169 @@
       "scope": "text / \"quoted\" 🦀"
     }
   },
+  "Credential": {
+    "filled": {
+      "forge": "github",
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "present",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "forge": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "state": "present"
+    }
+  },
+  "CredentialDeleteRequest": {
+    "filled": {
+      "forge": "github",
+      "name": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "forge": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "CredentialSetReply": {
+    "filled": {
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "CredentialSetRequest": {
+    "filled": {
+      "forge": "github",
+      "name": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "forge": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "forge": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀",
+      "webhook": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "token": "text / \"quoted\" 🦀"
+    }
+  },
+  "CredentialState": {
+    "filled": "present",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "present"
+  },
+  "CredentialStatusReply": {
+    "filled": {
+      "credentials": [
+        {
+          "forge": "github",
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "state": "present",
+          "webhook": "text / \"quoted\" 🦀"
+        }
+      ],
+      "place": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "credentials": [
+        {
+          "forge": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future",
+          "webhook": "text / \"quoted\" 🦀"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "place": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "credentials": [
+        {
+          "forge": "value-from-the-future",
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future",
+          "webhook": "text / \"quoted\" 🦀"
+        }
+      ],
+      "place": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "credentials": [],
+      "place": "text / \"quoted\" 🦀"
+    }
+  },
   "DoctorReply": {
     "filled": {
       "alerts": {
@@ -6605,6 +6768,114 @@
       "forge": "github"
     }
   },
+  "ForgeProbeCheck": {
+    "filled": {
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "futureRead": {
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "minimal": {
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    }
+  },
+  "ForgeProbeReply": {
+    "filled": {
+      "check": {
+        "message": "text / \"quoted\" 🦀",
+        "ok": true
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "repositories": [
+        "text / \"quoted\" 🦀"
+      ],
+      "visible": -3
+    },
+    "future": {
+      "check": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "message": "text / \"quoted\" 🦀",
+        "ok": true
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "repositories": [
+        "text / \"quoted\" 🦀"
+      ],
+      "visible": -3
+    },
+    "futureRead": {
+      "check": {
+        "message": "text / \"quoted\" 🦀",
+        "ok": true
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "repositories": [
+        "text / \"quoted\" 🦀"
+      ],
+      "visible": -3
+    },
+    "minimal": {}
+  },
+  "ForgeProbeRequest": {
+    "filled": {
+      "allowInsecureHTTP": true,
+      "forge": "github",
+      "instance": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "allowInsecureHTTP": true,
+      "forge": "value-from-the-future",
+      "instance": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "allowInsecureHTTP": true,
+      "forge": "value-from-the-future",
+      "instance": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "token": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "forge": "github",
+      "name": "text / \"quoted\" 🦀"
+    }
+  },
   "ForgejoTokenReplaceRequest": {
     "filled": {
       "token": "text / \"quoted\" 🦀"
@@ -7014,6 +7285,52 @@
     "minimal": {
       "memoryTotalGB": 1.5,
       "memoryUsedGB": 1.5
+    }
+  },
+  "InstallOption": {
+    "filled": {
+      "command": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "manualURL": "text / \"quoted\" 🦀",
+      "method": "text / \"quoted\" 🦀",
+      "needsHomebrew": true,
+      "needsTerminal": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "command": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "manualURL": "text / \"quoted\" 🦀",
+      "method": "text / \"quoted\" 🦀",
+      "needsHomebrew": true,
+      "needsTerminal": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "command": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "manualURL": "text / \"quoted\" 🦀",
+      "method": "text / \"quoted\" 🦀",
+      "needsHomebrew": true,
+      "needsTerminal": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "method": "text / \"quoted\" 🦀",
+      "needsHomebrew": true,
+      "needsTerminal": true,
+      "title": "text / \"quoted\" 🦀"
     }
   },
   "LogEntries": {
@@ -7686,6 +8003,39 @@
     },
     "minimal": {}
   },
+  "RunnerImage": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "missing"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "state": "missing"
+    }
+  },
+  "RunnerImageState": {
+    "filled": "missing",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "missing"
+  },
   "RunningJobETA": {
     "filled": {
       "estimatedRemainingSeconds": 1.5,
@@ -7752,11 +8102,496 @@
     "futureRead": "value-from-the-future",
     "minimal": "tart"
   },
+  "RuntimeTool": {
+    "filled": {
+      "appPath": "text / \"quoted\" 🦀",
+      "blocked": "text / \"quoted\" 🦀",
+      "builtImages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "health": "ready",
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "missing"
+      },
+      "installOptions": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "appPath": "text / \"quoted\" 🦀",
+      "blocked": "text / \"quoted\" 🦀",
+      "builtImages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "health": "value-from-the-future",
+      "image": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "value-from-the-future"
+      },
+      "installOptions": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "appPath": "text / \"quoted\" 🦀",
+      "blocked": "text / \"quoted\" 🦀",
+      "builtImages": [
+        "text / \"quoted\" 🦀"
+      ],
+      "health": "value-from-the-future",
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "value-from-the-future"
+      },
+      "installOptions": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "source": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "health": "ready",
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "state": "missing"
+      },
+      "installOptions": [],
+      "labels": [],
+      "runtime": "tart"
+    }
+  },
+  "RuntimeToolHealth": {
+    "filled": "ready",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "ready"
+  },
+  "RuntimesStatusReply": {
+    "filled": {
+      "homebrew": true,
+      "tools": [
+        {
+          "appPath": "text / \"quoted\" 🦀",
+          "blocked": "text / \"quoted\" 🦀",
+          "builtImages": [
+            "text / \"quoted\" 🦀"
+          ],
+          "health": "ready",
+          "image": {
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "missing"
+          },
+          "installOptions": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "tart",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "future": {
+      "homebrew": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "tools": [
+        {
+          "appPath": "text / \"quoted\" 🦀",
+          "blocked": "text / \"quoted\" 🦀",
+          "builtImages": [
+            "text / \"quoted\" 🦀"
+          ],
+          "health": "value-from-the-future",
+          "image": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          },
+          "installOptions": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "futureRead": {
+      "homebrew": true,
+      "tools": [
+        {
+          "appPath": "text / \"quoted\" 🦀",
+          "blocked": "text / \"quoted\" 🦀",
+          "builtImages": [
+            "text / \"quoted\" 🦀"
+          ],
+          "health": "value-from-the-future",
+          "image": {
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          },
+          "installOptions": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "source": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "minimal": {
+      "homebrew": true,
+      "tools": []
+    }
+  },
   "SetupProblem": {
     "filled": "config_missing",
     "future": "value-from-the-future",
     "futureRead": "value-from-the-future",
     "minimal": "config_missing"
+  },
+  "SetupStatusReply": {
+    "filled": {
+      "homebrew": true,
+      "tools": [
+        {
+          "image": {
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "missing"
+          },
+          "options": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "tart",
+          "state": "missing"
+        }
+      ]
+    },
+    "future": {
+      "homebrew": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "tools": [
+        {
+          "image": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          },
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "options": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "state": "value-from-the-future"
+        }
+      ]
+    },
+    "futureRead": {
+      "homebrew": true,
+      "tools": [
+        {
+          "image": {
+            "name": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          },
+          "options": [
+            {
+              "command": "text / \"quoted\" 🦀",
+              "detail": "text / \"quoted\" 🦀",
+              "id": "text / \"quoted\" 🦀",
+              "manualURL": "text / \"quoted\" 🦀",
+              "method": "text / \"quoted\" 🦀",
+              "needsHomebrew": true,
+              "needsTerminal": true,
+              "title": "text / \"quoted\" 🦀"
+            }
+          ],
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "state": "value-from-the-future"
+        }
+      ]
+    },
+    "minimal": {
+      "homebrew": true,
+      "tools": []
+    }
+  },
+  "SetupTool": {
+    "filled": {
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "missing"
+      },
+      "options": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "state": "missing"
+    },
+    "future": {
+      "image": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "value-from-the-future"
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "options": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "state": "value-from-the-future"
+      },
+      "options": [
+        {
+          "command": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "manualURL": "text / \"quoted\" 🦀",
+          "method": "text / \"quoted\" 🦀",
+          "needsHomebrew": true,
+          "needsTerminal": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "image": {
+        "name": "text / \"quoted\" 🦀",
+        "state": "missing"
+      },
+      "options": [],
+      "runtime": "tart",
+      "state": "missing"
+    }
+  },
+  "SetupToolState": {
+    "filled": "missing",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "missing"
   },
   "StatusRequest": {
     "filled": {

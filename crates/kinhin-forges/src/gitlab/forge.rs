@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit,
-    ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail, PipelineGranularity, PipelineJob,
-    PipelineLog, PipelineLogScope, PipelineStep, RedactedText, Secret,
+    AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
+    ForgeJob, ForgeRateLimit, ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail,
+    PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, RedactedText, Secret, Timestamp,
 };
 
 use super::GitLabClient;
@@ -320,5 +320,21 @@ impl Forge for GitLabForge {
         let mut forge = self.clone();
         forge.settings.pool_labels = served_labels.to_vec();
         Some(Arc::new(forge))
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        Some(self)
+    }
+}
+
+#[async_trait]
+impl FinishedJobsForge for GitLabForge {
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError> {
+        if limit == 0 {
+            return Ok(Some(Vec::new()));
+        }
+        Ok(Some(
+            self.client().finished_jobs(&self.shared.scope, since, limit).await?,
+        ))
     }
 }

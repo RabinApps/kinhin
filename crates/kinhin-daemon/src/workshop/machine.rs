@@ -6,23 +6,25 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::Docker;
+use kinhin_config::{Account, Docker};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime};
+use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime, Secret};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
+use kinhin_images::{BakedImages, DockerImages, RunnerFeeds};
 use kinhin_runtimes::{
     ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgentInstaller, HostAgentSource, HostRuntime,
     HostSettings, system_interfaces,
 };
 
-use super::{DockerFindings, Outside};
+use super::{DockerFindings, Outside, repositories};
+use crate::Programs;
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
 const ALERT_RETRY: Duration = Duration::from_secs(1);
@@ -55,6 +57,8 @@ pub struct ThisMachine {
     pub naming: InstanceNaming,
     /// Where the runner agent of host mode is downloaded from.
     pub agent_source: HostAgentSource,
+    /// Where the newest versions of the runner agents for images are found.
+    pub runner_feeds: RunnerFeeds,
 }
 
 impl ThisMachine {
@@ -80,6 +84,15 @@ impl ThisMachine {
         HostAgentInstaller::new(&self.support, source, files, self.log.clone())
     }
 
+    fn forge_services(&self) -> kinhin_forges::Services {
+        kinhin_forges::Services {
+            redactor: Arc::clone(&self.redactor),
+            clock: Arc::clone(&self.clock),
+            pacer: Arc::new(SystemPacer),
+            log: self.log.clone(),
+        }
+    }
+
     fn services(&self) -> kinhin_runtimes::Services {
         kinhin_runtimes::Services {
             runner: Arc::clone(&self.runner),
@@ -103,6 +116,17 @@ impl Outside for ThisMachine {
         Arc::new(self.docker_runtime(docker))
     }
 
+    fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
+        DockerImages::new(
+            Arc::new(self.docker_runtime(docker)),
+            Arc::clone(&self.os),
+            self.home.clone(),
+            Arc::clone(&self.clock),
+            self.runner_feeds.clone(),
+            baked,
+        )
+    }
+
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
         let settings = HostSettings::new(self.support.clone(), self.supervisor.clone(), sandbox);
         let files = Arc::clone(&self.os);
@@ -111,6 +135,15 @@ impl Outside for ThisMachine {
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {
         self.docker_findings(docker).await
+    }
+
+    fn programs(&self) -> Programs {
+        let app = PathBuf::from("/Applications/Docker.app");
+        Programs {
+            docker: self.tool("docker", self.docker.as_deref()),
+            docker_app: Some(app).filter(|app| self.os.metadata(app).is_ok()),
+            homebrew: self.tool("brew", None),
+        }
     }
 
     async fn has_host_agent(&self) -> Result<bool, String> {
@@ -125,14 +158,13 @@ impl Outside for ThisMachine {
     }
 
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
-        let services = kinhin_forges::Services {
-            redactor: Arc::clone(&self.redactor),
-            clock: Arc::clone(&self.clock),
-            pacer: Arc::new(SystemPacer),
-            log: self.log.clone(),
-        };
-        let connector = HttpConnector::new(services, tokens);
+        let connector = HttpConnector::new(self.forge_services(), tokens);
         connector.map(|connector| -> Arc<dyn ForgeConnector> { Arc::new(connector) })
+    }
+
+    async fn repositories(&self, account: &Account, token: Secret<String>) -> Result<Option<Vec<String>>, String> {
+        let found = repositories::visible(self.forge_services(), account, token, None).await;
+        found.map_err(|error| error.to_string())
     }
 
     fn alerts(&self, read_token: Arc<ReadToken>, item: &'static str) -> Result<Arc<dyn Delivery>, alerts::Error> {

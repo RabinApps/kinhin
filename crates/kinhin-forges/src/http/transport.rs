@@ -129,6 +129,14 @@ impl Transport {
             },
             error,
         })?;
+        if self.style.shows_sign_in && is_sign_in(&answer) {
+            return Err(Failure {
+                retry: Retry::Never,
+                error: Error::Unauthorized {
+                    forge: self.style.forge,
+                },
+            });
+        }
         self.style.note_budget(&answer.headers);
         if let Some(known) = known.filter(|_| answer.status == StatusCode::NOT_MODIFIED) {
             answer.body = known.body.to_vec();
@@ -192,6 +200,17 @@ impl Transport {
                 body: excerpt(),
             },
         }
+    }
+}
+
+/// Whether a server that signs people in sent its page for that, or the way there. That is on another host, where the
+/// request did not follow.
+fn is_sign_in(answer: &Answer) -> bool {
+    let kind = answer.headers.get(CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
+    let is_page = kind.is_some_and(|kind| kind.to_lowercase().contains("text/html"));
+    match answer.status.as_u16() {
+        203 | 301 | 302 | 303 | 307 | 308 => true,
+        _ => answer.status.is_success() && is_page,
     }
 }
 

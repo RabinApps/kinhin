@@ -47,6 +47,28 @@ choice! {
     }
 }
 
+impl Docker {
+    /// `docker:` with only an image and a platform, which has the usual rest.
+    #[must_use]
+    pub const fn new(image: String, platform: LinuxPlatform) -> Self {
+        Self {
+            image,
+            base_image: None,
+            cpus: 2,
+            memory_gb: 4,
+            disk_gb: None,
+            max_slots: 8,
+            min_idle: 0,
+            platform,
+            fleet_labels: true,
+            enabled: true,
+            provision_script: None,
+            toolchains: None,
+            runtime_sandbox: None,
+        }
+    }
+}
+
 /// Reads `docker:`. `native` is the architecture of the host.
 pub(crate) fn read(written: &written::Docker, native: LinuxPlatform) -> Result<Docker> {
     let image = written.image.as_deref().unwrap_or_default();
@@ -54,32 +76,33 @@ pub(crate) fn read(written: &written::Docker, native: LinuxPlatform) -> Result<D
         invalid!("docker.image must not be empty (a Linux OCI image baked with runner agents)");
     }
     let image = oci::runner_image(image, "docker.image")?;
-    let cpus = at_least(written.cpus, 1, "docker.cpus", "")?.unwrap_or(2);
-    let memory_gb = at_least(written.memory_gb, 1, "docker.memory_gb", "")?.unwrap_or(4);
-    let max_slots = at_least(written.max_slots, 1, "docker.max_slots", "")?.unwrap_or(8);
-    let min_idle = at_least(written.min_idle, 0, "docker.min_idle", "")?.unwrap_or(0);
+    let usual = Docker::new(image, native);
+    let cpus = at_least(written.cpus, 1, "docker.cpus", "")?.unwrap_or(usual.cpus);
+    let memory_gb = at_least(written.memory_gb, 1, "docker.memory_gb", "")?.unwrap_or(usual.memory_gb);
+    let max_slots = at_least(written.max_slots, 1, "docker.max_slots", "")?.unwrap_or(usual.max_slots);
+    let min_idle = at_least(written.min_idle, 0, "docker.min_idle", "")?.unwrap_or(usual.min_idle);
     if min_idle > max_slots {
         invalid!("docker.min_idle ({min_idle}) must be <= docker.max_slots ({max_slots})");
     }
     let base_image = oci::base_image(written.base_image.as_deref(), "docker.base_image")?;
-    let platform = platform(written.platform.as_deref(), "docker.platform")?.unwrap_or(native);
+    let platform = platform(written.platform.as_deref(), "docker.platform")?;
     let provision_script = script(written.provision_script.as_deref(), "docker.provision_script")?;
     let linux = ToolchainPlatform::Linux;
     let toolchains = toolchains::read_target(written.toolchains.as_ref(), "docker.toolchains", linux)?;
     Ok(Docker {
-        image,
         base_image,
         cpus,
         memory_gb,
         max_slots,
         min_idle,
-        platform,
-        fleet_labels: written.fleet_labels.unwrap_or(true),
-        enabled: written.enabled.unwrap_or(true),
+        platform: platform.unwrap_or(native),
+        fleet_labels: written.fleet_labels.unwrap_or(usual.fleet_labels),
+        enabled: written.enabled.unwrap_or(usual.enabled),
         provision_script,
         toolchains,
         runtime_sandbox: sandbox(written.runtime_sandbox.as_deref())?,
         disk_gb: at_least(written.disk_gb, 1, "docker.disk_gb", "")?,
+        ..usual
     })
 }
 

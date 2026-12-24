@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kinhin_domain::{AccountName, ForgeId, IsolationMode};
 
 use crate::error::{ConfigError, Result};
+use crate::findings::Findings;
 use crate::text::{is_word, trim_spaces};
 use crate::url::Url;
 use crate::value::{isolation, listed};
@@ -59,12 +60,15 @@ impl Account {
     }
 }
 
-pub(crate) fn read(written: &[written::Account]) -> Result<Vec<Account>> {
+/// Reads the accounts that are good. What is wrong with the others is noted in `findings`.
+pub(crate) fn read(written: &[written::Account], findings: &mut Findings) -> Vec<Account> {
     let mut names = BTreeSet::new();
     let entries = written.iter().enumerate();
-    entries
-        .map(|(index, entry)| read_one(entry, index, &mut names))
-        .collect()
+    let accounts = entries.map(|(index, entry)| {
+        let account = read_one(entry, index, &mut names).map(Some);
+        findings.keep(entry, account)
+    });
+    accounts.flatten().collect()
 }
 
 fn read_one(written: &written::Account, index: usize, names: &mut BTreeSet<AccountName>) -> Result<Account> {

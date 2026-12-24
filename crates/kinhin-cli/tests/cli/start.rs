@@ -92,7 +92,9 @@ async fn a_daemon_that_refuses_or_breaks_is_a_failure() {
 }
 
 pub const ACCOUNT: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'http://127.0.0.1:1', allow_insecure_http: true}]\n";
-pub const DOCKER: &str = "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\n";
+/// Nothing asks a registry about newer images.
+pub const DOCKER: &str =
+    "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\nimage_updates: {mode: off}\n";
 
 /// Without a daemon the fleet runs in the terminal. There is no Docker and no forge here, so it is told to end at once.
 #[tokio::test]
@@ -191,12 +193,16 @@ async fn nothing_runs_without_a_way_to_mask_credentials() {
 async fn a_wrong_instance_prefix_stops_every_command_that_makes_instances() {
     let mut world = World::new();
     world.set("KINHIN_INSTANCE_PREFIX", "Not OK");
+    world.answers = "a-secret-token\n".to_owned();
     for command in [
         &["start"][..],
         &["daemon"],
         &["status"],
         &["daemon", "restart"],
         &["setup", "repair", "host-agent"],
+        &["config", "init"],
+        &["alerts", "test"],
+        &["alerts", "set-token", "ops", "--token-stdin"],
     ] {
         let outcome = world.run(command).await;
         assert_eq!(outcome.code, 1);

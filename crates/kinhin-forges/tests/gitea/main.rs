@@ -5,6 +5,7 @@
 mod busy;
 mod client;
 mod forge;
+mod history;
 mod live;
 mod outcomes;
 mod raw;

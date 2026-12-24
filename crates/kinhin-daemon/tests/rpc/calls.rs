@@ -6,7 +6,8 @@ use std::time::{Duration, SystemTime};
 
 use kinhin_config::{Edit, EntryList, Setting};
 use kinhin_core::clock::{Clock, SystemClock};
-use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, Refusal};
+use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, ProbeTarget, Refusal, TokenOwner};
+use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
@@ -70,6 +71,9 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
         (RpcMethod::EtaStatus, Call::EtaStatus),
         (RpcMethod::HostInfo, Call::HostInfo),
+        (RpcMethod::SetupStatus, Call::SetupStatus),
+        (RpcMethod::RuntimesStatus, Call::RuntimesStatus),
+        (RpcMethod::CredentialStatus, Call::CredentialStatus),
         (RpcMethod::ConfigGet, Call::ConfigGet),
         (RpcMethod::ConfigValidate, Call::ConfigValidate { text: None }),
         (RpcMethod::Doctor, Call::Doctor { check_tokens: false }),
@@ -84,6 +88,59 @@ fn config_text() -> (RpcMethod, Option<Value>, Call) {
     };
     let asked = json!({"revision": "1", "text": "accounts: []"});
     (RpcMethod::ConfigEdit, Some(asked), call)
+}
+
+/// The ones about tokens.
+fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
+    let work = || TokenOwner::Account {
+        forge: kinhin_domain::ForgeId::GitHub,
+        name: AccountName::new("work").unwrap(),
+    };
+    let ops = || TokenOwner::Webhook(id("ops"));
+    let target = ProbeTarget {
+        forge: kinhin_domain::ForgeId::Gitea,
+        name: AccountName::new("work").unwrap(),
+        scope: id("acme/api"),
+        instance: None,
+        allow_insecure_http: true,
+        token: Some(token("t")),
+    };
+    [
+        (
+            RpcMethod::CredentialSet,
+            Some(json!({"forge": "github", "name": "work", "token": "t"})),
+            Call::CredentialSet {
+                owner: work(),
+                token: token("t"),
+            },
+        ),
+        (
+            RpcMethod::CredentialSet,
+            Some(json!({"webhook": "ops", "token": "t"})),
+            Call::CredentialSet {
+                owner: ops(),
+                token: token("t"),
+            },
+        ),
+        (
+            RpcMethod::CredentialDelete,
+            Some(json!({"forge": "github", "name": "work"})),
+            Call::CredentialDelete { owner: work() },
+        ),
+        (
+            RpcMethod::CredentialDelete,
+            Some(json!({"webhook": "ops"})),
+            Call::CredentialDelete { owner: ops() },
+        ),
+        (
+            RpcMethod::ForgeProbe,
+            Some(json!({
+                "forge": "gitea", "name": "work", "scope": " acme/api ", "instance": " ", "allowInsecureHTTP": true,
+                "token": "t",
+            })),
+            Call::ForgeProbe(target),
+        ),
+    ]
 }
 
 /// The methods that take parameters, with some and the call that the engine gets.
@@ -194,6 +251,7 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
 async fn every_method_reaches_the_engine_with_its_parameters() {
     let daemon = Daemon::start();
     let mut cases = calls_with_parameters();
+    cases.extend(calls_about_tokens());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
     for method in RpcMethod::KNOWN {
@@ -427,6 +485,48 @@ async fn a_text_to_check_has_to_be_a_text() {
     let daemon = Daemon::start();
     let answer = daemon.call(RpcMethod::ConfigValidate, Some(json!({"text": 1})));
     assert_eq!(shown(&answer.await.unwrap()), refused(r#"expected {"text": "..."}"#));
+    assert_eq!(daemon.engine.calls(), []);
+}
+
+/// Nothing may be stored or removed for somebody else than the client meant.
+#[tokio::test]
+async fn a_token_belongs_to_an_account_or_a_webhook() {
+    let daemon = Daemon::start();
+    let owners = [
+        json!({}),
+        json!({"forge": "github"}),
+        json!({"name": "work"}),
+        json!({"forge": "nope", "name": "work"}),
+        json!({"forge": "github", "name": "a b"}),
+        json!({"forge": "github", "name": "work", "webhook": "ops"}),
+        json!({"webhook": "a b"}),
+    ];
+    for owner in owners {
+        let mut with_token = owner.clone();
+        with_token["token"] = json!("a-secret-token");
+        let hint =
+            r#"expected {"forge": "github", "name": "...", "token": "..."} or {"webhook": "...", "token": "..."}"#;
+        let answer = daemon.call(RpcMethod::CredentialSet, Some(with_token)).await.unwrap();
+        assert_eq!(shown(&answer), refused(hint));
+        let hint = r#"expected {"forge": "github", "name": "..."} or {"webhook": "..."}"#;
+        let answer = daemon.call(RpcMethod::CredentialDelete, Some(owner)).await.unwrap();
+        assert_eq!(shown(&answer), refused(hint));
+    }
+    for target in [
+        json!({"forge": "github"}),
+        json!({"forge": "nope", "name": "work"}),
+        json!({"forge": "github", "name": "a b"}),
+    ] {
+        let answer = daemon.call(RpcMethod::ForgeProbe, Some(target)).await.unwrap();
+        assert_eq!(
+            shown(&answer),
+            refused(r#"expected {"forge": "github", "name": "..."}"#)
+        );
+    }
+    // A log line about wrong parameters does not have them.
+    let wrong = json!({"forge": "github", "name": 1, "token": "a-secret-token"});
+    daemon.call(RpcMethod::CredentialSet, Some(wrong)).await.unwrap();
+    assert!(!lines(&daemon.log).join("\n").contains("a-secret-token"));
     assert_eq!(daemon.engine.calls(), []);
 }
 

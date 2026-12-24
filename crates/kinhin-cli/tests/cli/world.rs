@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::future::poll_fn;
 use std::io::{self, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 
@@ -13,7 +14,7 @@ use kinhin_cli::{EndRequest, Process};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, Connect, Error, HostAgentSource, Stream};
+use kinhin_daemon::{Client, Connect, Error, HostAgentSource, RunnerFeeds, Stream};
 use kinhin_domain::BuildKind;
 use kinhin_testkit::command::FakeRunner;
 use serde_json::{Value, json};
@@ -121,6 +122,15 @@ impl Outcome {
     }
 }
 
+/// Shows what is typed again when it goes.
+struct Shown(Arc<AtomicBool>);
+
+impl Drop for Shown {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 /// The folder of one user.
 pub struct World {
     pub folder: TempDir,
@@ -141,6 +151,8 @@ pub struct World {
     /// What the user types.
     pub answers: String,
     pub is_interactive: bool,
+    /// Whether the terminal hides what the user types now. `None` when it cannot.
+    pub is_hidden: Option<Arc<AtomicBool>>,
 }
 
 impl World {
@@ -163,6 +175,7 @@ impl World {
             log: Buffer::default(),
             answers: String::new(),
             is_interactive: false,
+            is_hidden: Some(Arc::default()),
             folder,
         };
         let support = world.support().into_os_string();
@@ -197,7 +210,7 @@ impl World {
         let (stdout, stderr) = (Buffer::default(), Buffer::default());
         let daemon = self.daemon.clone();
         let (interrupts, is_deaf) = (self.interrupts.clone(), self.is_deaf);
-        let code = kinhin_cli::run(Process {
+        let code = Box::pin(kinhin_cli::run(Process {
             arguments: ["kinhin-rs"].iter().chain(arguments).map(OsString::from).collect(),
             environment: self.environment.clone(),
             home: self.folder.path().join("home"),
@@ -221,13 +234,27 @@ impl World {
                     None => Poll::Pending,
                 })))
             }),
+            hide_input: {
+                let is_hidden = self.is_hidden.clone();
+                Box::new(move || {
+                    let is_hidden = is_hidden.clone()?;
+                    is_hidden.store(true, Ordering::SeqCst);
+                    Some(Box::new(Shown(is_hidden)))
+                })
+            },
             platform: self.platform,
             build: self.build,
             executable: self.executable,
             runner: self.runner.clone(),
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
             agent_source: self.agent_source.clone(),
-        })
+            // Nobody is there, so the versions that kinhin knows are taken.
+            runner_feeds: RunnerFeeds {
+                github: "http://127.0.0.1:1".to_owned(),
+                gitea: "http://127.0.0.1:1".to_owned(),
+                gitlab: "http://127.0.0.1:1".to_owned(),
+            },
+        }))
         .await;
         Outcome {
             code,

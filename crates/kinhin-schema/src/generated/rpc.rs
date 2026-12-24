@@ -739,6 +739,119 @@ pub struct ConfigValidationAccount {
     pub scope: String,
 }
 
+/// `Credential`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Credential {
+    /// `forge`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forge: Option<ForgeId>,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `state`.
+    pub state: CredentialState,
+    /// `webhook`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<String>,
+}
+
+/// `CredentialDeleteRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct CredentialDeleteRequest {
+    /// `forge`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forge: Option<ForgeId>,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `webhook`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<String>,
+}
+
+/// `CredentialSetReply`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct CredentialSetReply {
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+/// `CredentialSetRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CredentialSetRequest {
+    /// `forge`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forge: Option<ForgeId>,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `token`.
+    pub token: SecretText,
+    /// `webhook`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<String>,
+}
+
+/// `CredentialState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum CredentialState {
+    /// `present`.
+    Present,
+    /// `missing`.
+    Missing,
+    /// `locked`.
+    Locked,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl CredentialState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Present, Self::Missing, Self::Locked];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Present => "present",
+            Self::Missing => "missing",
+            Self::Locked => "locked",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for CredentialState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "present" => Self::Present,
+            "missing" => Self::Missing,
+            "locked" => Self::Locked,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<CredentialState> for String {
+    fn from(value: CredentialState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `CredentialStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CredentialStatusReply {
+    /// `credentials`.
+    pub credentials: Vec<Credential>,
+    /// `place`.
+    pub place: String,
+}
+
 /// `DoctorReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoctorReply {
@@ -1312,6 +1425,53 @@ pub struct ForgeJobsRequest {
     pub forge: ForgeId,
 }
 
+/// `ForgeProbeCheck`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ForgeProbeCheck {
+    /// `message`.
+    pub message: String,
+    /// `ok`.
+    pub ok: bool,
+}
+
+/// `ForgeProbeReply`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ForgeProbeReply {
+    /// `check`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub check: Option<ForgeProbeCheck>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `repositories`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repositories: Option<Vec<String>>,
+    /// `visible`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visible: Option<i64>,
+}
+
+/// `ForgeProbeRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ForgeProbeRequest {
+    /// `allowInsecureHTTP`.
+    #[serde(rename = "allowInsecureHTTP", skip_serializing_if = "Option::is_none")]
+    pub allow_insecure_http: Option<bool>,
+    /// `forge`.
+    pub forge: ForgeId,
+    /// `instance`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `scope`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    /// `token`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<SecretText>,
+}
+
 /// `ForgejoTokenReplaceRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ForgejoTokenReplaceRequest {
@@ -1766,6 +1926,31 @@ pub struct HostUsage {
     pub memory_used_gb: f64,
 }
 
+/// `InstallOption`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct InstallOption {
+    /// `command`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// `detail`.
+    pub detail: String,
+    /// `id`.
+    pub id: String,
+    /// `manualURL`.
+    #[serde(rename = "manualURL", skip_serializing_if = "Option::is_none")]
+    pub manual_url: Option<String>,
+    /// `method`.
+    pub method: String,
+    /// `needsHomebrew`.
+    #[serde(rename = "needsHomebrew")]
+    pub needs_homebrew: bool,
+    /// `needsTerminal`.
+    #[serde(rename = "needsTerminal")]
+    pub needs_terminal: bool,
+    /// `title`.
+    pub title: String,
+}
+
 /// `LogEntries`.
 pub type LogEntries = Vec<LogEntry>;
 
@@ -2184,6 +2369,12 @@ pub enum RpcMethod {
     ConfigGet,
     /// `config_validate`.
     ConfigValidate,
+    /// `credential_delete`.
+    CredentialDelete,
+    /// `credential_set`.
+    CredentialSet,
+    /// `credential_status`.
+    CredentialStatus,
     /// `doctor`.
     Doctor,
     /// `eta_clear`.
@@ -2192,8 +2383,14 @@ pub enum RpcMethod {
     EtaRebuild,
     /// `eta_status`.
     EtaStatus,
+    /// `forge_probe`.
+    ForgeProbe,
     /// `host_info`.
     HostInfo,
+    /// `runtimes_status`.
+    RuntimesStatus,
+    /// `setup_status`.
+    SetupStatus,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -2233,11 +2430,17 @@ impl RpcMethod {
         Self::ConfigEdit,
         Self::ConfigGet,
         Self::ConfigValidate,
+        Self::CredentialDelete,
+        Self::CredentialSet,
+        Self::CredentialStatus,
         Self::Doctor,
         Self::EtaClear,
         Self::EtaRebuild,
         Self::EtaStatus,
+        Self::ForgeProbe,
         Self::HostInfo,
+        Self::RuntimesStatus,
+        Self::SetupStatus,
     ];
 
     /// The value as it is written.
@@ -2276,11 +2479,17 @@ impl RpcMethod {
             Self::ConfigEdit => "config_edit",
             Self::ConfigGet => "config_get",
             Self::ConfigValidate => "config_validate",
+            Self::CredentialDelete => "credential_delete",
+            Self::CredentialSet => "credential_set",
+            Self::CredentialStatus => "credential_status",
             Self::Doctor => "doctor",
             Self::EtaClear => "eta_clear",
             Self::EtaRebuild => "eta_rebuild",
             Self::EtaStatus => "eta_status",
+            Self::ForgeProbe => "forge_probe",
             Self::HostInfo => "host_info",
+            Self::RuntimesStatus => "runtimes_status",
+            Self::SetupStatus => "setup_status",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2321,11 +2530,17 @@ impl From<String> for RpcMethod {
             "config_edit" => Self::ConfigEdit,
             "config_get" => Self::ConfigGet,
             "config_validate" => Self::ConfigValidate,
+            "credential_delete" => Self::CredentialDelete,
+            "credential_set" => Self::CredentialSet,
+            "credential_status" => Self::CredentialStatus,
             "doctor" => Self::Doctor,
             "eta_clear" => Self::EtaClear,
             "eta_rebuild" => Self::EtaRebuild,
             "eta_status" => Self::EtaStatus,
+            "forge_probe" => Self::ForgeProbe,
             "host_info" => Self::HostInfo,
+            "runtimes_status" => Self::RuntimesStatus,
+            "setup_status" => Self::SetupStatus,
             _ => Self::Unknown(raw),
         }
     }
@@ -2497,6 +2712,65 @@ pub struct ResourceUsage {
     pub memory_used_mb: Option<i64>,
 }
 
+/// `RunnerImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RunnerImage {
+    /// `name`.
+    pub name: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `state`.
+    pub state: RunnerImageState,
+}
+
+/// `RunnerImageState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum RunnerImageState {
+    /// `missing`.
+    Missing,
+    /// `ready`.
+    Ready,
+    /// `unclear`.
+    Unclear,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl RunnerImageState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Missing, Self::Ready, Self::Unclear];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Missing => "missing",
+            Self::Ready => "ready",
+            Self::Unclear => "unclear",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for RunnerImageState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "missing" => Self::Missing,
+            "ready" => Self::Ready,
+            "unclear" => Self::Unclear,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<RunnerImageState> for String {
+    fn from(value: RunnerImageState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `RunningJobETA`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct RunningJobEta {
@@ -2578,6 +2852,96 @@ impl From<RuntimeId> for String {
     }
 }
 
+/// `RuntimeTool`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RuntimeTool {
+    /// `appPath`.
+    #[serde(rename = "appPath", skip_serializing_if = "Option::is_none")]
+    pub app_path: Option<String>,
+    /// `blocked`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+    /// `builtImages`.
+    #[serde(rename = "builtImages", skip_serializing_if = "Option::is_none")]
+    pub built_images: Option<Vec<String>>,
+    /// `health`.
+    pub health: RuntimeToolHealth,
+    /// `image`.
+    pub image: RunnerImage,
+    /// `installOptions`.
+    #[serde(rename = "installOptions")]
+    pub install_options: Vec<InstallOption>,
+    /// `labels`.
+    pub labels: Vec<String>,
+    /// `path`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `source`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+/// `RuntimeToolHealth`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum RuntimeToolHealth {
+    /// `ready`.
+    Ready,
+    /// `missing`.
+    Missing,
+    /// `broken`.
+    Broken,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl RuntimeToolHealth {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Ready, Self::Missing, Self::Broken];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Ready => "ready",
+            Self::Missing => "missing",
+            Self::Broken => "broken",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for RuntimeToolHealth {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "ready" => Self::Ready,
+            "missing" => Self::Missing,
+            "broken" => Self::Broken,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<RuntimeToolHealth> for String {
+    fn from(value: RuntimeToolHealth) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `RuntimesStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RuntimesStatusReply {
+    /// `homebrew`.
+    pub homebrew: bool,
+    /// `tools`.
+    pub tools: Vec<RuntimeTool>,
+}
+
 /// `SetupProblem`.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(from = "String", into = "String")]
@@ -2640,6 +3004,82 @@ impl From<String> for SetupProblem {
 
 impl From<SetupProblem> for String {
     fn from(value: SetupProblem) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `SetupStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct SetupStatusReply {
+    /// `homebrew`.
+    pub homebrew: bool,
+    /// `tools`.
+    pub tools: Vec<SetupTool>,
+}
+
+/// `SetupTool`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct SetupTool {
+    /// `image`.
+    pub image: RunnerImage,
+    /// `options`.
+    pub options: Vec<InstallOption>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `state`.
+    pub state: SetupToolState,
+}
+
+/// `SetupToolState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum SetupToolState {
+    /// `missing`.
+    Missing,
+    /// `stopped`.
+    Stopped,
+    /// `installed`.
+    Installed,
+    /// `unsupported`.
+    Unsupported,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl SetupToolState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Missing, Self::Stopped, Self::Installed, Self::Unsupported];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Missing => "missing",
+            Self::Stopped => "stopped",
+            Self::Installed => "installed",
+            Self::Unsupported => "unsupported",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for SetupToolState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "missing" => Self::Missing,
+            "stopped" => Self::Stopped,
+            "installed" => Self::Installed,
+            "unsupported" => Self::Unsupported,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<SetupToolState> for String {
+    fn from(value: SetupToolState) -> Self {
         value.as_str().to_owned()
     }
 }
@@ -2945,6 +3385,24 @@ pub const METHODS: &[MethodSpec] = &[
         response: Some(PayloadSpec::required("ConfigValidation")),
     },
     MethodSpec {
+        method: RpcMethod::CredentialDelete,
+        gated: true,
+        request: Some(PayloadSpec::required("CredentialDeleteRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::CredentialSet,
+        gated: true,
+        request: Some(PayloadSpec::required("CredentialSetRequest")),
+        response: Some(PayloadSpec::required("CredentialSetReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::CredentialStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("CredentialStatusReply")),
+    },
+    MethodSpec {
         method: RpcMethod::DeleteVm,
         gated: true,
         request: Some(PayloadSpec::required("VMDeleteRequest")),
@@ -2979,6 +3437,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: Some(PayloadSpec::required("ETAStatus")),
+    },
+    MethodSpec {
+        method: RpcMethod::ForgeProbe,
+        gated: false,
+        request: Some(PayloadSpec::required("ForgeProbeRequest")),
+        response: Some(PayloadSpec::required("ForgeProbeReply")),
     },
     MethodSpec {
         method: RpcMethod::HealingApprove,
@@ -3081,6 +3545,18 @@ pub const METHODS: &[MethodSpec] = &[
         gated: true,
         request: None,
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::RuntimesStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("RuntimesStatusReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::SetupStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("SetupStatusReply")),
     },
     MethodSpec {
         method: RpcMethod::SkipQueuedJobs,

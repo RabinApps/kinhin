@@ -26,7 +26,11 @@ async fn changes_run_one_after_another_and_nothing_else_waits_for_them() {
     }
     for method in RpcMethod::KNOWN {
         let own_turn = method_spec(method).unwrap().gated;
-        if !own_turn && !matches!(method, RpcMethod::PipelineDetail | RpcMethod::PipelineLog) {
+        let needs_parameters = matches!(
+            method,
+            RpcMethod::PipelineDetail | RpcMethod::PipelineLog | RpcMethod::ForgeProbe
+        );
+        if !own_turn && !needs_parameters {
             assert!(daemon.call(method.clone(), None).await.unwrap().ok, "{method:?}");
         }
     }

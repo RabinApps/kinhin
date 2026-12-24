@@ -11,6 +11,7 @@ mod spot;
 mod surgery;
 mod value;
 
+pub use entries::LINUX_IMAGE;
 use std::collections::BTreeMap;
 
 use crate::yaml::SyntaxError;

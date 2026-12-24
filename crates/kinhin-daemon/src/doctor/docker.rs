@@ -13,7 +13,7 @@ use crate::{DockerFindings, ImageFound};
 const DESKTOP_MEMORY_GB: u32 = 4;
 
 /// Whether Docker is and can be installed, whatever the config says.
-pub(super) fn availability(os: HostOs, memory_gb: u32, is_installed: bool) -> DoctorReplyDockerAvailability {
+pub(crate) fn availability(os: HostOs, memory_gb: u32, is_installed: bool) -> DoctorReplyDockerAvailability {
     let is_short = os == HostOs::Windows && memory_gb < DESKTOP_MEMORY_GB;
     let reason = is_short
         .then(|| format!("Docker Desktop needs at least {DESKTOP_MEMORY_GB} GB of RAM (this PC has {memory_gb} GB)."));
@@ -82,6 +82,19 @@ fn image_fix(docker: &Docker, image: Option<&ImageFound>) -> Option<String> {
         }),
         Some(ImageFound::Unknown(why)) => Some(unknown(docker, why)),
         Some(ImageFound::No) | None => Some(prepare),
+    }
+}
+
+/// What is wrong with the image that was found, or why nobody knows. One that is only missing has no problem.
+pub(crate) fn image_problem(docker: &Docker, image: Option<&ImageFound>) -> Option<String> {
+    match image {
+        Some(ImageFound::Yes(architecture)) => is_mismatch(docker, architecture).then(|| {
+            let platform = docker.platform.as_str();
+            format!("image is {architecture} but docker.platform is {platform}")
+        }),
+        Some(ImageFound::No) => None,
+        Some(ImageFound::Unknown(why)) => Some(unknown(docker, why)),
+        None => Some(unknown(docker, "Docker does not answer")),
     }
 }
 

@@ -200,13 +200,13 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Page | Has | Needs |
 |---|---|---|
 | All | `ping`; Rust: `host_info` | A code for why setup is not complete |
-| Setup wizard | none | `setup_status`, `setup_finish` |
+| Setup wizard | Rust: `setup_status` | `setup_finish` |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
-| Runtimes | none | `runtimes_status`, `start_container_service`, `pin_image` |
+| Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
 | Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
-| Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
+| Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
@@ -215,16 +215,16 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor` and `healing_*`. Their types are in
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
-- **Still open in `config_get`:** the settings of a file that can be read but is refused. The setup wizard needs them on Linux, where a file without `docker:` is refused.
+- **Done in the Rust daemon, not yet used by the app:** `setup_status`, `runtimes_status`, `credential_*` and `forge_probe`. `config_get` also gives the settings of a file that is refused,
+  and `config_edit` makes the first file and saves a setup step by step ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)).
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
   its place.
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
 - **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
-- **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `credential_set` must also take
-  the token of a webhook. `runtimes_status` and `setup_status` both say what is installed, and their install jobs take different arguments: agree on one before the daemon
-  gets them.
+- **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `runtimes_status` and
+  `setup_status` offer the same ways to install a tool, so an install job can take the `runtime` and the `method` of one.
 - **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, and a reset of the daemon or of everything. The daemon cannot
   finish a job that removes it, so the app runs the CLI for these.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.

@@ -1,7 +1,9 @@
 //! What Gitea and Forgejo answer. The shapes differ between releases, so a field that can be missing is optional: a job
 //! that names no repository is still a job. Ported from `GiteaModels.swift` and the decoders of `GiteaClient.swift`.
 
-use kinhin_domain::{ForgeJob, JobCorrelation, JobOutcome, JobResult, Timestamp};
+use kinhin_domain::{
+    FinishedJob, ForgeJob, JobCorrelation, JobOutcome, JobResult, PipelineStep, PipelineStepState, Timestamp,
+};
 use percent_encoding::percent_decode_str;
 use serde::Deserialize;
 
@@ -201,21 +203,26 @@ impl QueuedJob {
 
     /// `scope` is the repository all jobs of the account belong to, when it serves only one: Forgejo names none.
     pub(super) fn into_forge_job(self, scope: Option<&str>) -> ForgeJob {
-        let named = match self.repository {
-            Some(RepositoryField::Name(name)) => Some(name),
-            Some(RepositoryField::Object { full_name }) => full_name,
-            None => None,
-        };
         ForgeJob {
-            repository: named
-                .or_else(|| repository_in(self.url.as_deref()?))
-                .or_else(|| scope.map(str::to_owned)),
+            repository: repository_of(self.repository, self.url.as_deref(), scope),
             labels: self.labels.or(self.runs_on),
             git_ref: self.git_ref.or(self.head_branch),
             sha: self.sha.or(self.head_sha),
             ..ForgeJob::new(self.name.unwrap_or_else(|| "job".to_owned()))
         }
     }
+}
+
+/// The repository of a job, from the first that says it: its own field, its address and the scope of the account.
+fn repository_of(field: Option<RepositoryField>, url: Option<&str>, scope: Option<&str>) -> Option<String> {
+    let named = match field {
+        Some(RepositoryField::Name(name)) => Some(name),
+        Some(RepositoryField::Object { full_name }) => full_name,
+        None => None,
+    };
+    named
+        .or_else(|| repository_in(url?))
+        .or_else(|| scope.map(str::to_owned))
 }
 
 /// `owner/name` from the address of a job, `…/api/v1/repos/<owner>/<name>/actions/jobs/<id>`.
@@ -258,6 +265,75 @@ impl CompletedJob {
             started_at: date(self.started_at.as_deref()),
             completed_at: date(self.updated_at.as_deref()),
             ..JobOutcome::default()
+        }
+    }
+}
+
+/// A job in the list of those that went well.
+#[derive(Deserialize)]
+pub(super) struct PassedJob {
+    pub(super) id: Option<i64>,
+    run_id: Option<i64>,
+    name: Option<String>,
+    status: Option<String>,
+    conclusion: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    repository: Option<RepositoryField>,
+    url: Option<String>,
+    created_at: Option<String>,
+    started_at: Option<String>,
+    completed_at: Option<String>,
+    steps: Option<Vec<PassedStep>>,
+}
+
+#[derive(Deserialize)]
+struct PassedStep {
+    name: String,
+    number: Option<i64>,
+    status: Option<String>,
+    conclusion: Option<String>,
+    started_at: Option<String>,
+    completed_at: Option<String>,
+}
+
+impl PassedJob {
+    /// It as a job of the past; `None` when the server does not say which it is or how long it took. `scope` is as in
+    /// [`QueuedJob::into_forge_job`].
+    pub(super) fn into_finished(self, scope: Option<&str>) -> Option<FinishedJob> {
+        let started_at = date(self.started_at.as_deref());
+        let completed_at = date(self.completed_at.as_deref());
+        let id = self.id.filter(|_| started_at.is_some() && completed_at.is_some())?;
+        let mut steps = self.steps.unwrap_or_default();
+        steps.sort_by_key(|step| step.number.unwrap_or_default());
+        Some(FinishedJob {
+            correlation: JobCorrelation {
+                run_id: self.run_id.map(|id| id.to_string()),
+                job_id: Some(id.to_string()),
+                job_name: self.name,
+                repository: repository_of(self.repository, self.url.as_deref(), scope),
+                enqueued_at: date(self.created_at.as_deref()),
+                started_at,
+                completed_at,
+                ..JobCorrelation::default()
+            },
+            outcome: JobOutcome {
+                result: JobResult::from_gitea(self.conclusion.as_deref().or(self.status.as_deref())),
+                started_at,
+                completed_at,
+                steps: steps.into_iter().map(Into::into).collect(),
+            },
+        })
+    }
+}
+
+impl From<PassedStep> for PipelineStep {
+    fn from(step: PassedStep) -> Self {
+        let status = step.status.as_deref();
+        let state = PipelineStepState::from_status(status, step.conclusion.as_deref().or(status));
+        Self {
+            started_at: date(step.started_at.as_deref()).map(Into::into),
+            finished_at: date(step.completed_at.as_deref()).map(Into::into),
+            ..Self::new(step.name, state)
         }
     }
 }

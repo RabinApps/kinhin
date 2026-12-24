@@ -5,6 +5,7 @@
 mod client;
 mod connect;
 mod forge;
+mod history;
 mod jobs;
 mod pipeline;
 mod repositories;

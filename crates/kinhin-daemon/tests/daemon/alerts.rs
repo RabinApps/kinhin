@@ -2,7 +2,10 @@
 
 use std::sync::atomic::Ordering;
 
+use kinhin_daemon::{AlertTestError, SetupError};
+use kinhin_domain::{CategorizedError, ErrorCategory};
 use kinhin_schema::rpc::{DoctorReply, RpcMethod};
+use kinhin_testkit::os::Call;
 
 use crate::world::{CONFIG, World, until};
 
@@ -59,4 +62,26 @@ async fn a_machine_that_can_send_nothing_still_has_a_fleet() {
     assert!(daemon.status().await.running);
     assert!(daemon.logged("alerts are off: "));
     daemon.end().await.unwrap();
+}
+
+/// The rest of `alerts test` has its tests with the command.
+#[tokio::test]
+async fn a_machine_that_cannot_send_or_breaks_down_says_so() {
+    let world = World::empty();
+    let hook = "alerts: {webhooks: [{name: ops, url: 'https://h.example.com/x'}]}\n";
+    world.configure(&format!("{CONFIG}{hook}"));
+    let (workshop, _writer) = world.workshop();
+    let tested = workshop.test_alerts(None).await.unwrap();
+    assert_eq!(tested.lines, ["test alert sent to ops (https://h.example.com)"]);
+    assert!(!tested.is_enabled);
+    world.outside.has_no_webhooks.store(true, Ordering::SeqCst);
+    let error = workshop.test_alerts(None).await.unwrap_err();
+    assert_eq!(error.category(), ErrorCategory::Runtime);
+    assert!(matches!(error, AlertTestError::CannotSend(_)));
+    world.os.before(Call::Open, 1, || panic!("the disk is gone"));
+    let error = workshop.test_alerts(None).await.unwrap_err();
+    assert!(
+        matches!(&error, AlertTestError::Setup(SetupError::Broken(_))),
+        "{error}"
+    );
 }

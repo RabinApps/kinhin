@@ -14,8 +14,8 @@ use kinhin_core::host::HostResources;
 use kinhin_domain::{HostArch, HostOs};
 use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyTokenCheck};
 
-pub(crate) use accounts::{TokenFindings, TokenState, probed};
-pub(crate) use docker::checks as docker_checks;
+pub(crate) use accounts::{FORGES, TokenFindings, TokenState, probed};
+pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 
 use crate::DockerFindings;
 use crate::workshop::{Gap, labels};

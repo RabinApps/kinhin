@@ -256,9 +256,6 @@ async fn a_wrong_config_is_not_written() {
     assert!(!daemon.logged("hidden") && !daemon.logged("secret"));
     assert_eq!(on_disk(&world), with_webhook());
 
-    fs::remove_file(world.file("config.yaml")).unwrap();
-    let gone = edit(&daemon, Vec::new()).await.unwrap_err();
-    assert!(gone.contains("config not found"), "{gone}");
     world.write("config.yaml", b"\xff");
     let not_text = edit(&daemon, Vec::new()).await.unwrap_err();
     assert!(not_text.contains("config could not be read"), "{not_text}");
@@ -395,6 +392,132 @@ async fn an_engine_that_refuses_the_new_file_is_no_failed_save() {
     daemon.end().await.unwrap();
 }
 
+fn account(name: &str) -> ConfigEditRequestEdit {
+    let values = vec![
+        text("forge", "gitea"),
+        text("scope", "acme/api"),
+        text("instance", "https://git.example.com"),
+    ];
+    ConfigEditRequestEdit {
+        list: Some(ConfigEditRequestEditList::Accounts),
+        ..webhook(ConfigEditRequestEditAction::Add, name, values)
+    }
+}
+
+/// A Mac needs no Docker, so there the file loads from the start.
+#[cfg(not(target_os = "macos"))]
+#[tokio::test]
+async fn a_setup_is_saved_step_by_step() {
+    let world = World::empty();
+    world.configure("accounts: []\n");
+    let daemon = world.start().await;
+    let shown = get(&daemon).await;
+    assert!(shown.problem.unwrap().contains("add a docker: section"));
+    assert_eq!(shown.config.unwrap().accounts, Some(Vec::new()));
+
+    let reply = edit(&daemon, vec![account("gitea")]).await.unwrap();
+    assert_eq!(reply.outcome, ConfigEditReplyOutcome::Saved);
+    assert!(reply.config.problem.unwrap().contains("add a docker: section"));
+    assert!(reply.reload_problem.unwrap().contains("add a docker: section"));
+    assert_eq!(reply.config.config.unwrap().accounts.unwrap().len(), 1);
+    // A step into another mistake is none.
+    let before = on_disk(&world);
+    let worse = edit(&daemon, vec![set(vec![number("max_runners", 0)])]).await;
+    assert!(worse.unwrap_err().contains("max_runners must be"));
+    assert_eq!(on_disk(&world), before);
+
+    let docker = ConfigEditRequestEditValue {
+        flag: Some(true),
+        ..key("docker.enabled")
+    };
+    let reply = edit(&daemon, vec![set(vec![docker])]).await.unwrap();
+    assert_eq!((reply.config.problem, reply.reload_problem), (None, None));
+    assert!(daemon.status().await.running);
+    // Now that it loads, it stays that way.
+    let text = "accounts: []\n";
+    assert!(replace(&daemon, text).await.unwrap_err().contains("nothing was saved"));
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_first_edit_makes_the_file() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    let shown = get(&daemon).await;
+    assert_eq!((shown.revision.as_str(), shown.config), ("none", None));
+    for (wrong, expected) in [
+        (replace(&daemon, "max_runners: 0").await, "max_runners must be"),
+        (replace(&daemon, "labels: ['[REDACTED]']").await, "cut out"),
+        (
+            edit(&daemon, vec![set(vec![number("max_runners", 0)])]).await,
+            "max_runners must be",
+        ),
+    ] {
+        let why = wrong.unwrap_err();
+        assert!(why.contains(expected), "{why}");
+        assert!(!world.file("config.yaml").exists());
+    }
+
+    let reply = edit(&daemon, vec![account("gitea")]).await.unwrap();
+    assert_eq!(reply.outcome, ConfigEditReplyOutcome::Saved);
+    assert_eq!(reply.config.problem, None);
+    let text = on_disk(&world);
+    assert!(text.starts_with("# kinhin configuration\n") && text.contains("name: \"gitea\""));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(world.file("config.yaml")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    // The same request again comes too late, and so does an edit of a file that is gone.
+    let again = edit_at(&daemon, "none", vec![account("gitea")]).await.unwrap();
+    assert_eq!(
+        (again.outcome, again.config.text),
+        (ConfigEditReplyOutcome::Conflict, text)
+    );
+    fs::remove_file(world.file("config.yaml")).unwrap();
+    let gone = edit_at(&daemon, &reply.config.revision, vec![account("b")]).await;
+    assert_eq!(gone.unwrap().outcome, ConfigEditReplyOutcome::Conflict);
+    assert!(!world.file("config.yaml").exists());
+
+    // No change at all makes the file that `config init` does. A whole text needs no template.
+    assert_eq!(
+        edit(&daemon, Vec::new()).await.unwrap().outcome,
+        ConfigEditReplyOutcome::Saved
+    );
+    assert!(on_disk(&world).starts_with("# kinhin configuration\n"));
+    fs::remove_file(world.file("config.yaml")).unwrap();
+    assert_eq!(
+        replace(&daemon, CONFIG).await.unwrap().outcome,
+        ConfigEditReplyOutcome::Saved
+    );
+    assert_eq!(on_disk(&world), CONFIG);
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_first_file_does_not_replace_one_that_just_appeared() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    // The first look at the file finds none, the second one theirs.
+    let path = world.file("config.yaml");
+    world.os.before(Call::Open, 2, move || fs::write(path, CONFIG).unwrap());
+    let reply = edit_at(&daemon, "none", vec![account("gitea")]).await.unwrap();
+    assert_eq!(
+        (reply.outcome, reply.config.text.as_str()),
+        (ConfigEditReplyOutcome::Conflict, CONFIG)
+    );
+    assert_eq!(on_disk(&world), CONFIG);
+
+    fs::remove_file(world.file("config.yaml")).unwrap();
+    world.os.fail(Call::Rename, 1, ErrorKind::StorageFull);
+    let why = edit_at(&daemon, "none", Vec::new()).await.unwrap_err();
+    assert!(why.starts_with("config could not be written: "), "{why}");
+    assert!(!world.file("config.yaml").exists());
+    daemon.end().await.unwrap();
+}
+
 /// Setting kinhin up in the app ends with the first edit that lets it work.
 #[tokio::test]
 async fn an_edit_can_end_the_setup_mode() {
@@ -403,19 +526,7 @@ async fn an_edit_can_end_the_setup_mode() {
     world.configure(&format!("accounts: []\n{rest}"));
     let daemon = world.start().await;
     assert!(!daemon.status().await.running);
-    let account = ConfigEditRequestEdit {
-        list: Some(ConfigEditRequestEditList::Accounts),
-        ..webhook(
-            ConfigEditRequestEditAction::Add,
-            "gitea",
-            vec![
-                text("forge", "gitea"),
-                text("scope", "acme/api"),
-                text("instance", "https://git.example.com"),
-            ],
-        )
-    };
-    let reply = edit(&daemon, vec![account]).await.unwrap();
+    let reply = edit(&daemon, vec![account("gitea")]).await.unwrap();
     assert_eq!(
         (reply.outcome, reply.reload_problem),
         (ConfigEditReplyOutcome::Saved, None)
@@ -552,7 +663,9 @@ async fn a_file_that_does_not_load_can_be_mended_with_its_masks() {
     let key = "'https://hooks.example.com/T2/secret': 1\n";
     world.configure(&format!("{}{key}", with_webhook()));
     let shown = get(&daemon).await;
-    assert!(shown.problem.is_some() && shown.config.is_none());
+    let alerts = shown.config.unwrap().alerts.unwrap();
+    let url = alerts.webhooks.unwrap().remove(0).url.unwrap();
+    assert!(shown.problem.is_some() && url == "https://hooks.example.com/[REDACTED]");
     let newer = replace(&daemon, &format!("{}version: 2\n", shown.text))
         .await
         .unwrap_err();
@@ -569,11 +682,24 @@ async fn a_file_that_does_not_load_can_be_mended_with_its_masks() {
     assert_eq!(on_disk(&world), format!("{same}version: 2\n"));
     assert!(daemon.logged("is newer than this") && !daemon.logged("secret"));
 
-    // Why it still does not load is said without what is hidden.
-    world.configure(&format!("{}{key}", with_webhook()));
-    let still = replace(&daemon, &format!("{}max_runners: 3\n", shown.text))
+    // Something else can be changed first. The answer says what is still wrong.
+    let wrong = format!("{}{key}", with_webhook());
+    world.configure(&wrong);
+    let more = replace(&daemon, &format!("{}max_runners: 3\n", shown.text))
         .await
-        .unwrap_err();
+        .unwrap();
+    assert_eq!(more.outcome, ConfigEditReplyOutcome::Saved);
+    assert_eq!(on_disk(&world), format!("{wrong}max_runners: 3\n"));
+    for problem in [more.config.problem, more.reload_problem].map(Option::unwrap) {
+        assert!(
+            problem.contains("Unknown keys") && !problem.contains("secret"),
+            "{problem}"
+        );
+    }
+
+    // Why it may not get worse is said without what is hidden.
+    world.configure(&wrong);
+    let still = replace(&daemon, &format!("{}more: 3\n", shown.text)).await.unwrap_err();
     assert!(still.contains("Unknown keys") && !still.contains("secret"), "{still}");
     assert!(still.contains("[REDACTED]") && !still.contains("_REDACTED_"), "{still}");
     let lines: Vec<_> = shown.text.lines().filter(|line| !line.starts_with("'https")).collect();
@@ -584,7 +710,8 @@ async fn a_file_that_does_not_load_can_be_mended_with_its_masks() {
     let instance = format!("{CONFIG}alerts: {{webhooks: [{{name: chat, url: 'ftp://h/secret'}}]}}\n");
     world.configure(&instance);
     let shown = get(&daemon).await;
-    let wrong = replace(&daemon, &format!("{}# more\n", shown.text)).await.unwrap_err();
+    let edited = shown.text.replace("name: chat", "name: chat, format: slack");
+    let wrong = replace(&daemon, &edited).await.unwrap_err();
     assert!(
         wrong.contains("nothing was saved") && !wrong.contains("secret"),
         "{wrong}"
@@ -598,4 +725,29 @@ async fn a_file_that_does_not_load_can_be_mended_with_its_masks() {
     let unclear = replace(&daemon, &format!("{}]", shown.text)).await.unwrap_err();
     assert!(unclear.contains("cannot be put back into this file"), "{unclear}");
     daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_file_that_cannot_be_read_is_not_edited() {
+    let world = World::empty();
+    std::fs::create_dir_all(world.file("config.yaml")).unwrap();
+    let daemon = world.start().await;
+    let revision = get(&daemon).await.revision;
+    let refused = edit_at(&daemon, &revision, vec![set(vec![number("max_runners", 2)])]).await;
+    assert!(refused.unwrap_err().contains("config could not be read"));
+    daemon.end().await.unwrap();
+}
+
+/// `ConfigCommands.configInit`
+#[test]
+fn a_first_config_only_replaces_another_one_when_it_has_to() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    assert!(workshop.init_config(false).unwrap());
+    let first = on_disk(&world);
+    world.configure("mine: 1");
+    assert!(!workshop.init_config(false).unwrap());
+    assert_eq!(on_disk(&world), "mine: 1");
+    assert!(workshop.init_config(true).unwrap());
+    assert_eq!(on_disk(&world), first);
 }

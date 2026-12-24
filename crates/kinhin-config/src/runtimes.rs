@@ -7,6 +7,7 @@ use kinhin_domain::{HostFacts, IsolationMode, RuntimeId};
 use crate::containers::Container;
 use crate::docker::Docker;
 use crate::error::{ConfigError, Result};
+use crate::findings::Findings;
 use crate::value::{double, isolation, listed};
 use crate::{suggestion, written};
 
@@ -223,16 +224,19 @@ pub(crate) fn for_host(
     container: Option<&Container>,
     docker: Option<&Docker>,
     host: &HostFacts,
-) -> Result<Option<Runtimes>> {
+    findings: &mut Findings,
+) -> Option<Runtimes> {
     if RuntimeId::Tart.is_available(host) {
-        return Ok(runtimes);
+        return runtimes;
     }
     let noun = host.os.noun();
     if container.is_some() {
-        invalid!("container: is Mac only — use a docker: section on a {noun}");
+        findings.add(format!("container: is Mac only — use a docker: section on a {noun}"));
     }
     if !docker.is_some_and(|docker| docker.enabled) {
-        invalid!("a {noun} runs jobs in Docker — add a docker: section with an image");
+        findings.add(format!(
+            "a {noun} runs jobs in Docker — add a docker: section with an image"
+        ));
     }
     let runtimes = runtimes.unwrap_or(Runtimes {
         default: RuntimeId::Docker,
@@ -245,7 +249,10 @@ pub(crate) fn for_host(
     let tart = runtimes.tart_enabled.then_some(RuntimeId::Tart);
     let mut used = [runtimes.default].into_iter().chain(routed).chain(tart);
     if let Some(missing) = used.find(|runtime| !runtime.is_available(host)) {
-        invalid!("runtimes: '{}' is Mac only — a {noun} runs 'docker'", missing.as_str());
+        findings.add(format!(
+            "runtimes: '{}' is Mac only — a {noun} runs 'docker'",
+            missing.as_str()
+        ));
     }
-    Ok(Some(runtimes))
+    Some(runtimes)
 }

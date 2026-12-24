@@ -7,9 +7,10 @@ use crate::alerts::{self, Alerts};
 use crate::caches::{self, TartCache, ToolchainCache};
 use crate::containers::{self, Container, Pool};
 use crate::docker::{self, Docker};
-use crate::error::{ConfigError, Result};
+use crate::error::ConfigError;
 use crate::eta::{self, Eta};
 use crate::facts::Facts;
+use crate::findings::Findings;
 use crate::fleet::{self, Fleet};
 use crate::healing::{self, Healing};
 use crate::image_updates::{self, ImageUpdates};
@@ -95,12 +96,43 @@ pub struct Loaded {
 /// # Errors
 /// [`ConfigError`] with the first thing that is wrong.
 pub fn load(text: &str, facts: &Facts) -> std::result::Result<Loaded, ConfigError> {
+    let (loaded, findings) = examine(text, facts)?;
+    findings.into_first().map_or(Ok(loaded), Err)
+}
+
+/// Checks whether a file with the text `old` may be replaced with one with the text `new`.
+///
+/// A file that loads may only become another one that loads. One that is refused already, as an unfinished setup is, may
+/// also become one that still is, so that it can be put right one step at a time: what is wrong with it then has to have
+/// been wrong before.
+///
+/// # Errors
+/// [`ConfigError`] with the first thing that is wrong with `new` and was not with `old`. A text that is not YAML, or has
+/// a value of the wrong kind, is always refused, as nobody could tell what else is wrong with it.
+pub fn check_change(old: &str, new: &str, facts: &Facts) -> std::result::Result<(), ConfigError> {
+    let (_, findings) = examine(new, facts)?;
+    let known = examine(old, facts).map(|(_, findings)| findings).unwrap_or_default();
+    findings.into_first_besides(&known).map_or(Ok(()), Err)
+}
+
+/// What there is to know from a file that may not load, such as that of an unfinished setup. What is wrong is as if it
+/// were left out: an account, or a whole section. `None` when it cannot be read at all.
+///
+/// Only to look at. A fleet needs what [`load`] gives.
+#[must_use]
+pub fn outline(text: &str, facts: &Facts) -> Option<Config> {
+    examine(text, facts).ok().map(|(loaded, _)| loaded.config)
+}
+
+/// Reads a config file and finds everything that is wrong with it, in the order Swift looks.
+fn examine(text: &str, facts: &Facts) -> std::result::Result<(Loaded, Findings), ConfigError> {
     let document = yaml::parse(text)?;
     let document = document.ok_or_else(|| DecodeError::mismatch(&Path::Root, "Mapping"))?;
     let written = written::Config::decode(&document, &Path::Root)?;
-    refuse_removed_keys(&written)?;
-    let warnings = check_schema(&written, &document)?;
-    let config = read(&written, facts)?;
+    let mut findings = Findings::default();
+    refuse_removed_keys(&written, &mut findings);
+    let warnings = check_schema(&written, &document, &mut findings);
+    let config = read(&written, facts, &mut findings);
     let mut notes = Vec::new();
     // Swift says so on Linux too, where there are no macOS runners.
     if written.image.is_none() && facts.host.os == HostOs::MacOs {
@@ -110,94 +142,127 @@ pub fn load(text: &str, facts: &Facts) -> std::result::Result<Loaded, ConfigErro
         ));
     }
     notes.extend(config.sharing_notes());
-    Ok(Loaded {
+    let loaded = Loaded {
         config,
         warnings,
         notes,
-    })
+    };
+    Ok((loaded, findings))
 }
 
-fn refuse_removed_keys(written: &written::Config) -> Result<()> {
+fn refuse_removed_keys(written: &written::Config, findings: &mut Findings) {
     if written.repo.is_some() {
-        invalid!(
+        findings.add(format!(
             "repo: is gone — declare the forge as an accounts: entry: accounts: [{{name: github, forge: github, scope: \
              owner/name}}]. {CONFIG_MIGRATE}"
-        );
+        ));
     }
     if written.gitea.is_some() || written.forgejo.is_some() {
-        invalid!(
+        findings.add(format!(
             "gitea:/forgejo: are gone — declare each forge as an accounts: entry (accounts: [{{name: gitea, forge: \
              gitea, scope: ..., instance: ...}}]). {CONFIG_MIGRATE}"
-        );
+        ));
     }
     if written.provision_script.is_some() {
-        invalid!(
+        findings.add(format!(
             "provision_script is gone: each Tart guest OS has its own script now, tart: {{macos: {{provision_script: \
              ...}}, linux: {{provision_script: ...}}}}, and an images: entry can set its own provision_script. \
              {CONFIG_MIGRATE}"
-        );
+        ));
     }
     if written.strict_runners_per_vm.is_some() {
-        invalid!(
+        findings.add(
             "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. Remove it and set \
              runners_per_vm: N"
+                .to_owned(),
         );
     }
-    Ok(())
 }
 
 /// Refuses unknown keys. In a file for a newer kinhin they are fine, and give the warnings that are returned.
-fn check_schema(written: &written::Config, document: &Node) -> Result<Vec<String>> {
+fn check_schema(written: &written::Config, document: &Node, findings: &mut Findings) -> Vec<String> {
     let version = written.version.unwrap_or(1);
     if version < 1 {
-        invalid!("version must be a positive integer (the current schema is {SCHEMA_VERSION})");
+        findings.add(format!(
+            "version must be a positive integer (the current schema is {SCHEMA_VERSION})"
+        ));
     }
     let unknown = schema::unknown_keys(document);
     if version > SCHEMA_VERSION {
         let warning = |key: &String| {
             format!("{key} (config version {version} is newer than this kinhin's {SCHEMA_VERSION}; ignoring)")
         };
-        return Ok(unknown.iter().map(warning).collect());
+        return unknown.iter().map(warning).collect();
     }
-    if !unknown.is_empty() {
-        invalid!(
-            "{}. Unknown keys are rejected so a typo cannot silently fall back to a default; remove the key, or prefix \
-             a top-level note with 'x-'",
-            unknown.join("; ")
+    let all = unknown.join("; ");
+    for key in unknown {
+        let text = format!(
+            "{all}. Unknown keys are rejected so a typo cannot silently fall back to a default; remove the key, or \
+             prefix a top-level note with 'x-'"
         );
+        findings.add_marked(key, ConfigError::Invalid(text));
     }
-    Ok(unknown)
+    Vec::new()
 }
 
-/// Reads the sections in the order Swift does, so that of several errors the same one is reported.
-fn read(written: &written::Config, facts: &Facts) -> Result<Config> {
-    let native = LinuxPlatform::native(facts.host.arch);
-    let accounts = accounts::read(written.accounts.as_deref().unwrap_or_default())?;
-    let fleet = fleet::read(written)?;
-    let vm = vm::read(written.vm.as_ref())?;
+/// Reads the sections in the order Swift does, so that of several errors the same one comes first. A section that is
+/// wrong counts as left out for the checks after it.
+fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Config {
+    let host = &facts.host;
+    let native = LinuxPlatform::native(host.arch);
+    let accounts = accounts::read(written.accounts.as_deref().unwrap_or_default(), findings);
+    let fleet_keys = (
+        (&written.labels, &written.min_runners, &written.max_runners),
+        (
+            &written.warm_pool,
+            &written.warm_max_age_minutes,
+            &written.runners_per_vm,
+        ),
+        (&written.isolation, &written.poll_interval, &written.token_ttl),
+    );
+    let fleet = findings.keep(&fleet_keys, fleet::read(written));
+    let vm = findings.keep(&written.vm, vm::read(written.vm.as_ref()));
     let platform = images::platform(written.base_image.as_deref());
-    let toolchains = toolchains::read_target(written.toolchains.as_ref(), "toolchains", platform)?;
-    let (image, images) = images::read(written, toolchains, &fleet, facts.naming)?;
-    let guest = vm::read_guest(written, &vm, fleet.isolation == Some(IsolationMode::Strict))?;
-    images::check_default(&image, &images, &fleet)?;
-    let toolchain_cache = caches::read_toolchain_cache(written.toolchain_cache.as_ref())?;
-    let tart_cache = caches::read_tart_cache(written.tart_cache.as_ref())?;
-    let max_project_images = at_least(written.max_project_images, 1, "max_project_images", "")?;
-    let projects = projects::read(written.projects.as_deref().unwrap_or_default())?;
-    let container = written
-        .container
-        .as_ref()
-        .map(|written| containers::read(written, native))
-        .transpose()?;
-    let docker = written
-        .docker
-        .as_ref()
-        .map(|written| docker::read(written, native))
-        .transpose()?;
+    let toolchains = toolchains::read_target(written.toolchains.as_ref(), "toolchains", platform);
+    let toolchains = findings.keep(&(&written.toolchains, &written.base_image), toolchains);
+    let image_keys = (
+        (&written.image, &written.base_image, &written.toolchains),
+        (&written.image_labels, &written.image_min_idle, &written.images),
+        &fleet_keys,
+    );
+    let images = images::read(written, toolchains, &fleet, facts.naming);
+    let (image, images) = findings.keep(&image_keys, images);
+    let guest = vm::read_guest(written, &vm, fleet.isolation == Some(IsolationMode::Strict));
+    let guest_keys = (
+        (&written.tart, &written.vm, &written.disk_gb),
+        (&written.vm_boot_timeout, &written.image_bake_timeout),
+    );
+    let guest = findings.keep(&guest_keys, guest);
+    findings.keep(&image_keys, images::check_default(&image, &images, &fleet));
+    let toolchain_cache = caches::read_toolchain_cache(written.toolchain_cache.as_ref());
+    let toolchain_cache = findings.keep(&written.toolchain_cache, toolchain_cache);
+    let tart_cache = caches::read_tart_cache(written.tart_cache.as_ref());
+    let tart_cache = findings.keep(&written.tart_cache, tart_cache);
+    let max_project_images = at_least(written.max_project_images, 1, "max_project_images", "");
+    let max_project_images = findings.keep(&written.max_project_images, max_project_images);
+    let projects = projects::read(written.projects.as_deref().unwrap_or_default());
+    let projects = findings.keep(&written.projects, projects);
+    let container = written.container.as_ref();
+    let container = container.map(|written| containers::read(written, native)).transpose();
+    let container = findings.keep(&written.container, container);
+    let docker = written.docker.as_ref();
+    let docker = docker.map(|written| docker::read(written, native)).transpose();
+    let docker = findings.keep(&written.docker, docker);
     let runtimes = written.runtimes.as_ref();
-    let runtimes = runtimes.map(|written| runtimes::read(written, container.as_ref(), docker.as_ref(), &facts.host));
-    let runtimes = runtimes::for_host(runtimes.transpose()?, container.as_ref(), docker.as_ref(), &facts.host)?;
-    let has_tart = RuntimeId::Tart.is_available(&facts.host);
+    let runtimes = runtimes.map(|written| runtimes::read(written, container.as_ref(), docker.as_ref(), host));
+    // They can only name what these two sections have.
+    let sections = (
+        container.as_ref().map(|container| container.enabled_pools().count()),
+        docker.as_ref().map(|docker| docker.enabled),
+    );
+    let runtimes = findings.keep(&(&written.runtimes, sections), runtimes.transpose());
+    let runtimes = runtimes::for_host(runtimes, container.as_ref(), docker.as_ref(), host, findings);
+    let has_tart = RuntimeId::Tart.is_available(host);
     let config = Config {
         accounts,
         fleet,
@@ -213,21 +278,36 @@ fn read(written: &written::Config, facts: &Facts) -> Result<Config> {
         docker,
         tart_enabled: runtimes.as_ref().map_or(has_tart, |runtimes| runtimes.tart_enabled),
         runtimes,
-        reserve: vm::read_reserve(written.reserve.as_ref())?,
-        healing: healing::read(written.healing.as_ref(), facts.host.os.noun())?,
-        telemetry: telemetry::read(written.telemetry.as_ref(), facts)?,
-        alerts: alerts::read(written.alerts.as_ref())?,
-        image_updates: image_updates::read(written.image_updates.as_ref())?,
-        tasks: tasks::read(written.tasks.as_deref().unwrap_or_default(), facts)?,
-        placement: placement::read(written.placement.as_ref())?,
-        eta: eta::read(written.eta.as_ref())?,
-        storage: storage::read(written)?,
+        reserve: findings.keep(&written.reserve, vm::read_reserve(written.reserve.as_ref())),
+        healing: findings.keep(
+            &written.healing,
+            healing::read(written.healing.as_ref(), host.os.noun()),
+        ),
+        telemetry: findings.keep(&written.telemetry, telemetry::read(written.telemetry.as_ref(), facts)),
+        alerts: findings.keep(&written.alerts, alerts::read(written.alerts.as_ref())),
+        image_updates: findings.keep(
+            &written.image_updates,
+            image_updates::read(written.image_updates.as_ref()),
+        ),
+        tasks: findings.keep(
+            &written.tasks,
+            tasks::read(written.tasks.as_deref().unwrap_or_default(), facts),
+        ),
+        placement: findings.keep(&written.placement, placement::read(written.placement.as_ref())),
+        eta: findings.keep(&written.eta, eta::read(written.eta.as_ref())),
+        storage: findings.keep(
+            &(
+                (&written.tart_home, &written.container_app_root),
+                (&written.registry_cache_path, &written.toolchain_cache_path),
+            ),
+            storage::read(written),
+        ),
     };
-    config.check_host_scopes()?;
-    config.check_ephemeral()?;
-    config.check_shared_vms()?;
-    min_idle::check(&config)?;
-    Ok(config)
+    config.check_host_scopes(findings);
+    config.check_ephemeral(findings);
+    findings.keep(&(), config.check_shared_vms());
+    min_idle::check(&config, findings);
+    config
 }
 
 impl Config {
@@ -269,28 +349,25 @@ impl Config {
 
     /// The runner on the host registers for all of its account's scope, whatever the routes say, so with one each
     /// account has to be a single repository. The engine also refuses a GitLab path that turns out to be a group.
-    fn check_host_scopes(&self) -> Result<()> {
-        let mut accounts = self.accounts.iter().filter(|_| self.uses_host());
-        if let Some(Account { name, scope, .. }) = accounts.find(|account| !account.is_single_repository()) {
-            invalid!(
+    fn check_host_scopes(&self, findings: &mut Findings) {
+        let accounts = self.accounts.iter().filter(|_| self.uses_host());
+        for Account { name, scope, .. } in accounts.filter(|account| !account.is_single_repository()) {
+            findings.add(format!(
                 "account '{name}' (scope '{scope}') would expose host mode to everything in that scope: the host \
                  runner registers at the account's scope, so any workflow there could run unisolated on your Mac. With \
                  a runtime 'host' route, give every account a single-repository scope (owner/name)"
-            );
+            ));
         }
-        Ok(())
     }
 
     /// A GitLab runner takes one job and is gone, so a VM that is kept would stay empty.
-    fn check_ephemeral(&self) -> Result<()> {
-        let mut accounts = self.accounts.iter().filter(|_| !self.vm.ephemeral);
-        if let Some(account) = accounts.find(|account| account.forge == ForgeId::GitLab) {
-            invalid!(
-                "account '{}': GitLab runners take one job and delete themselves, so vm.ephemeral must be true (a \
-                 persistent VM would sit idle after its first job)",
-                account.name
-            );
+    fn check_ephemeral(&self, findings: &mut Findings) {
+        let accounts = self.accounts.iter().filter(|_| !self.vm.ephemeral);
+        for Account { name, .. } in accounts.filter(|account| account.forge == ForgeId::GitLab) {
+            findings.add(format!(
+                "account '{name}': GitLab runners take one job and delete themselves, so vm.ephemeral must be true (a \
+                 persistent VM would sit idle after its first job)"
+            ));
         }
-        Ok(())
     }
 }

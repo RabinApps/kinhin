@@ -204,6 +204,12 @@ fn events(raw: Option<&[String]>, key: &str) -> Result<Option<BTreeSet<AlertEven
     Ok(Some(kinds))
 }
 
+/// The name that a token can be stored under for `headers_keychain`, or `None` when `raw` is none.
+#[must_use]
+pub fn token_name(raw: &str) -> Option<String> {
+    keychain_name(raw, "").ok()
+}
+
 /// A name that a secret can be stored under.
 pub(crate) fn keychain_name(raw: &str, key: &str) -> Result<String> {
     let name = trim_spaces(raw);

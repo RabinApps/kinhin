@@ -1,5 +1,6 @@
 //! The requests kinhin sends to Gitea and Forgejo. Ported from `GiteaClient.swift`.
 
+mod history;
 mod jobs;
 mod repositories;
 mod runners;

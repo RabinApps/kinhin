@@ -207,7 +207,8 @@ async fn a_token_is_swapped() {
 #[tokio::test]
 async fn a_github_token_is_for_the_first_account_of_github() {
     let account = |name: &str| format!("{{name: {name}, forge: github, scope: acme/{name}}}");
-    let docker = "docker: {image: runner}\nhealing: {enabled: false}";
+    let docker =
+        "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\nhealing: {enabled: false}";
     let pat = TokenReplaceRequest {
         pat: SecretText::new("a-pat".to_owned()),
     };

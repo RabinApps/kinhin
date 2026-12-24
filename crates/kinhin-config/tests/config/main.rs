@@ -3,6 +3,7 @@
 
 mod accounts;
 mod alerts;
+mod change;
 mod containers;
 mod corpus;
 mod cron;
@@ -24,4 +25,5 @@ mod storage;
 mod support;
 mod tasks;
 mod telemetry;
+mod template;
 mod toolchains;

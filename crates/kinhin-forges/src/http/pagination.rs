@@ -3,11 +3,28 @@
 
 use std::ops::RangeInclusive;
 
+use kinhin_domain::{ForgeId, RedactedText, Redactor};
+use reqwest::Url;
+
+use crate::Error;
+
 /// The pages any one paginated read follows at most.
 pub(crate) const PAGES: RangeInclusive<u32> = 1..=20;
 
 /// The most placeholders that are made from a count alone.
 const MAX_REPORTED_COUNT: i64 = 1_000;
+
+/// The address `link` of the next page. The token goes there, so it has to be on the server `api`.
+pub(crate) fn trusted(forge: ForgeId, api: &Url, link: &str, redactor: &dyn Redactor) -> Result<Url, Error> {
+    let is_api = |url: &Url| url.origin() == api.origin() && url.username().is_empty() && url.password().is_none();
+    Url::parse(link)
+        .ok()
+        .filter(is_api)
+        .ok_or_else(|| Error::UntrustedLink {
+            forge,
+            link: RedactedText::new(link, redactor),
+        })
+}
 
 /// A count the server reports, within `0..=1000`.
 pub(crate) fn clamped_count(reported: i64) -> usize {

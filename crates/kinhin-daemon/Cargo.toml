@@ -18,6 +18,7 @@ kinhin-domain.workspace = true
 kinhin-features.workspace = true
 kinhin-fleet.workspace = true
 kinhin-forges.workspace = true
+kinhin-images.workspace = true
 kinhin-plan.workspace = true
 kinhin-runtimes.workspace = true
 kinhin-schema.workspace = true

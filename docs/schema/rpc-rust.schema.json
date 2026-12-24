@@ -1,5 +1,31 @@
 {
   "$defs": {
+    "ConfigEditReply": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/ConfigReply"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ConfigEditReplyOutcome"
+        },
+        "reloadProblem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "outcome"
+      ]
+    },
+    "ConfigEditReplyOutcome": {
+      "enum": [
+        "saved",
+        "unchanged",
+        "conflict"
+      ],
+      "type": "string"
+    },
     "ConfigEditRequest": {
       "type": "object",
       "properties": {
@@ -96,32 +122,6 @@
       "required": [
         "key"
       ]
-    },
-    "ConfigEditReply": {
-      "type": "object",
-      "properties": {
-        "config": {
-          "$ref": "#/$defs/ConfigReply"
-        },
-        "outcome": {
-          "$ref": "#/$defs/ConfigEditReplyOutcome"
-        },
-        "reloadProblem": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "config",
-        "outcome"
-      ]
-    },
-    "ConfigEditReplyOutcome": {
-      "enum": [
-        "saved",
-        "unchanged",
-        "conflict"
-      ],
-      "type": "string"
     },
     "ConfigReply": {
       "type": "object",
@@ -227,13 +227,96 @@
         "scope"
       ]
     },
-    "DoctorRequest": {
+    "Credential": {
       "type": "object",
       "properties": {
-        "checkTokens": {
-          "type": "boolean"
+        "forge": {
+          "$ref": "rpc.schema.json#/$defs/ForgeID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/CredentialState"
+        },
+        "webhook": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "CredentialDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "forge": {
+          "$ref": "rpc.schema.json#/$defs/ForgeID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "webhook": {
+          "type": "string"
         }
       }
+    },
+    "CredentialSetReply": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "type": "string"
+        }
+      }
+    },
+    "CredentialSetRequest": {
+      "type": "object",
+      "properties": {
+        "forge": {
+          "$ref": "rpc.schema.json#/$defs/ForgeID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "webhook": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "CredentialState": {
+      "type": "string",
+      "enum": [
+        "present",
+        "missing",
+        "locked"
+      ]
+    },
+    "CredentialStatusReply": {
+      "type": "object",
+      "properties": {
+        "credentials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Credential"
+          }
+        },
+        "place": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "credentials",
+        "place"
+      ]
     },
     "DoctorReply": {
       "type": "object",
@@ -635,69 +718,13 @@
         "ok"
       ]
     },
-    "HostInfoReply": {
+    "DoctorRequest": {
       "type": "object",
       "properties": {
-        "chip": {
-          "type": "string"
-        },
-        "cpus": {
-          "type": "integer"
-        },
-        "daemonVersion": {
-          "type": "string"
-        },
-        "memoryGB": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "runtimes": {
-          "type": "array",
-          "items": {
-            "$ref": "rpc.schema.json#/$defs/RuntimeID"
-          }
-        },
-        "setupComplete": {
+        "checkTokens": {
           "type": "boolean"
-        },
-        "setupProblem": {
-          "$ref": "#/$defs/SetupProblem"
-        },
-        "system": {
-          "$ref": "#/$defs/HostInfoReplySystem"
         }
-      },
-      "required": [
-        "chip",
-        "cpus",
-        "daemonVersion",
-        "memoryGB",
-        "name",
-        "runtimes",
-        "setupComplete",
-        "system"
-      ]
-    },
-    "HostInfoReplySystem": {
-      "type": "string",
-      "enum": [
-        "linux",
-        "macos",
-        "windows"
-      ]
-    },
-    "SetupProblem": {
-      "type": "string",
-      "enum": [
-        "config_missing",
-        "no_accounts",
-        "config_invalid",
-        "unsupported",
-        "no_token",
-        "other"
-      ]
+      }
     },
     "ETAConfidence": {
       "type": "string",
@@ -759,6 +786,158 @@
       "type": "object",
       "properties": {}
     },
+    "ForgeProbeCheck": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message",
+        "ok"
+      ]
+    },
+    "ForgeProbeReply": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/ForgeProbeCheck"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visible": {
+          "type": "integer"
+        }
+      }
+    },
+    "ForgeProbeRequest": {
+      "type": "object",
+      "properties": {
+        "allowInsecureHTTP": {
+          "type": "boolean"
+        },
+        "forge": {
+          "$ref": "rpc.schema.json#/$defs/ForgeID"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "forge",
+        "name"
+      ]
+    },
+    "HostInfoReply": {
+      "type": "object",
+      "properties": {
+        "chip": {
+          "type": "string"
+        },
+        "cpus": {
+          "type": "integer"
+        },
+        "daemonVersion": {
+          "type": "string"
+        },
+        "memoryGB": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "runtimes": {
+          "type": "array",
+          "items": {
+            "$ref": "rpc.schema.json#/$defs/RuntimeID"
+          }
+        },
+        "setupComplete": {
+          "type": "boolean"
+        },
+        "setupProblem": {
+          "$ref": "#/$defs/SetupProblem"
+        },
+        "system": {
+          "$ref": "#/$defs/HostInfoReplySystem"
+        }
+      },
+      "required": [
+        "chip",
+        "cpus",
+        "daemonVersion",
+        "memoryGB",
+        "name",
+        "runtimes",
+        "setupComplete",
+        "system"
+      ]
+    },
+    "HostInfoReplySystem": {
+      "type": "string",
+      "enum": [
+        "linux",
+        "macos",
+        "windows"
+      ]
+    },
+    "InstallOption": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "manualURL": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "needsHomebrew": {
+          "type": "boolean"
+        },
+        "needsTerminal": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail",
+        "id",
+        "method",
+        "needsHomebrew",
+        "needsTerminal",
+        "title"
+      ]
+    },
     "QueueClearETA": {
       "type": "object",
       "properties": {
@@ -807,6 +986,32 @@
         }
       }
     },
+    "RunnerImage": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/RunnerImageState"
+        }
+      },
+      "required": [
+        "name",
+        "state"
+      ]
+    },
+    "RunnerImageState": {
+      "type": "string",
+      "enum": [
+        "missing",
+        "ready",
+        "unclear"
+      ]
+    },
     "RunningJobETA": {
       "type": "object",
       "properties": {
@@ -823,6 +1028,153 @@
       "required": [
         "runner",
         "vm"
+      ]
+    },
+    "RuntimeTool": {
+      "type": "object",
+      "properties": {
+        "appPath": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "builtImages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "health": {
+          "$ref": "#/$defs/RuntimeToolHealth"
+        },
+        "image": {
+          "$ref": "#/$defs/RunnerImage"
+        },
+        "installOptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InstallOption"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "path": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "health",
+        "image",
+        "installOptions",
+        "labels",
+        "runtime"
+      ]
+    },
+    "RuntimeToolHealth": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "missing",
+        "broken"
+      ]
+    },
+    "RuntimesStatusReply": {
+      "type": "object",
+      "properties": {
+        "homebrew": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeTool"
+          }
+        }
+      },
+      "required": [
+        "homebrew",
+        "tools"
+      ]
+    },
+    "SetupProblem": {
+      "type": "string",
+      "enum": [
+        "config_missing",
+        "no_accounts",
+        "config_invalid",
+        "unsupported",
+        "no_token",
+        "other"
+      ]
+    },
+    "SetupStatusReply": {
+      "type": "object",
+      "properties": {
+        "homebrew": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SetupTool"
+          }
+        }
+      },
+      "required": [
+        "homebrew",
+        "tools"
+      ]
+    },
+    "SetupTool": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/RunnerImage"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InstallOption"
+          }
+        },
+        "problem": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "state": {
+          "$ref": "#/$defs/SetupToolState"
+        }
+      },
+      "required": [
+        "image",
+        "options",
+        "runtime",
+        "state"
+      ]
+    },
+    "SetupToolState": {
+      "type": "string",
+      "enum": [
+        "missing",
+        "stopped",
+        "installed",
+        "unsupported"
       ]
     }
   },
@@ -858,6 +1210,19 @@
       "requestOptional": true,
       "response": "ConfigValidation"
     },
+    "credential_delete": {
+      "gated": true,
+      "request": "CredentialDeleteRequest"
+    },
+    "credential_set": {
+      "gated": true,
+      "request": "CredentialSetRequest",
+      "response": "CredentialSetReply"
+    },
+    "credential_status": {
+      "gated": false,
+      "response": "CredentialStatusReply"
+    },
     "doctor": {
       "gated": false,
       "request": "DoctorRequest",
@@ -877,9 +1242,22 @@
       "gated": false,
       "response": "ETAStatus"
     },
+    "forge_probe": {
+      "gated": false,
+      "request": "ForgeProbeRequest",
+      "response": "ForgeProbeReply"
+    },
     "host_info": {
       "gated": false,
       "response": "HostInfoReply"
+    },
+    "runtimes_status": {
+      "gated": false,
+      "response": "RuntimesStatusReply"
+    },
+    "setup_status": {
+      "gated": false,
+      "response": "SetupStatusReply"
     }
   },
   "x-protocol": 1

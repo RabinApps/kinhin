@@ -298,6 +298,7 @@ fn what_would_change_something_else_is_refused() {
         ("a: | # x\n  text\n", "a"),
         ("a: b\n", "a.b"),
         ("a: [b]\n", "a.b"),
+        ("a:\n  ? [b]\n  : 1\n", "a.c"),
         ("a: |+\n  text\n\n", "b"),
         ("a: 1\n...\n", "b"),
         ("{}\n", "a"),

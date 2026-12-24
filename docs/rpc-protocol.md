@@ -136,11 +136,17 @@ gives each method's request and response type. Types marked * are defined in the
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `eta_clear` and `eta_rebuild` change something and take the gate; the others do not.
+`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear` and `eta_rebuild` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
 | `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine. Without one, `setupProblem` says what is missing ([below](#why-there-is-no-engine)) |
+| `setup_status` | none | `SetupStatusReply`: `{"homebrew", "tools"}` | For the setup wizard: how far each tool that runs jobs is (`missing`, `stopped`, `installed`, `unsupported`), its image, and the ways to install it ([below](#tools-and-images)) |
+| `runtimes_status` | none | `RuntimesStatusReply`: `{"homebrew", "tools"}` | The same for the page about the runtimes, with paths, labels and health |
+| `credential_status` | none | `CredentialStatusReply`: `{"place", "credentials"}` | Which tokens are stored: `present`, `missing` or `locked`, the last with a `problem`. Never a token |
+| `credential_set` | `{"forge", "name", "token"}` or `{"webhook", "token"}` | `CredentialSetReply`: `{"problem"?}` | Stores a token and lets the fleet use it ([below](#tokens)) |
+| `credential_delete` | `{"forge", "name"}` or `{"webhook"}` | none | Removes a stored token. One that is not there is no error |
+| `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "repositories"?, "visible"?, "check"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
 | `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load. Without a file, or one that cannot be read, the `revision` is `none` |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error. `unsupported` names the settings that this engine does not have: with one of them a config is `valid`, but no fleet starts from it |
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
@@ -157,8 +163,8 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   looks like a credential is masked. While the config does not load, every address is cut. `[REDACTED]` stands for each of them, and `masked` is then true. Values and comments
   are masked one by one: under a key such as `password` or `api_token` a value is hidden to its end, and so is all that is in it.
 - **`config` in `ConfigReply`:** what the file says, by the keys of [config.schema.json](schema/config.schema.json); `docs/schema/README.md` says how the YAML is read. It holds
-  only what is in the file: a key that is left out, and so has its default, is absent. Its strings are masked as in `text`. It is absent when there is a `problem`, and in one rare
-  case without one: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
+  only what is in the file: a key that is left out, and so has its default, is absent. Its strings are masked as in `text`. It is there beside a `problem` too, as long as the
+  file is YAML with a value of the right kind under each key, so that a setup or a repair can go on from it. Otherwise it is absent, and in one rare case without a `problem`: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
   `setupProblem` is the same reason as in `host_info`.
@@ -182,6 +188,28 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 When the file breaks while an engine runs, the engine goes on with the config it has. `status` then has an alert with the source `config`, until the file is good again or
 the change is undone. `lastError` stays that of the engine if it has one. This alert is not sent to the webhooks.
 
+### Tools and images
+`setup_status` and `runtimes_status` look at the machine each time. Both work without a config; then the image and the labels are the usual ones, or empty.
+
+- **`tools`:** one entry per tool this engine can use on this system. Today that is `docker`. Jobs on the machine itself need no tool before the first one, so they have no entry.
+- **`image`:** the image of the runners. `ready`; `missing`, also when the one that is there is for another processor, which `problem` then says; `unclear` when nobody could
+  look, always with a `problem`. An answer never shows what is not known as fine.
+- **`blocked`** and `unsupported`: the tool cannot run on this machine, and the text says why.
+- **`options` and `installOptions`:** the same ways to install the tool, the best one first. `method` is what `kinhin setup repair docker --method` takes. `command` is absent when only the user can
+  install it, from `manualURL`. `needsHomebrew` belongs to `command`; `homebrew` in the answer says whether it is there. `needsTerminal`: it asks for a password.
+
+### Tokens
+A token goes in and never comes out: no answer, error or log line has one, not even its first characters.
+
+- **Whose:** an account, by its forge and name, or the webhooks with a `headers_keychain`, by that name. The account need not be in the config yet. `credential_status` lists the tokens of
+  every account and webhook in the config, and for each forge that of the account with the forge's own name.
+- **`credential_set`:** white space around the token is cut off. One that is empty or has white space in it is an error, and so is a store that does not take it. `problem` says that
+  the token is stored but not in use, for example because the forge refused it. Do not call `replace_account_token` after it. A daemon without an engine tries to make one.
+- **`credential_delete`:** an account that the fleet has attached goes on with the token it has until the fleet starts again.
+- **`forge_probe`** stores nothing, and a token that does not work is an answer. Without `token` it takes the stored one. `problem`: the token is of no use at all, or nothing can be said
+  about it. `repositories`: at most 300 names, and `visible` how many there are; both are absent when the forge did not list them. `check` comes with a `scope` only: whether the
+  account could serve it, by the rules of the config file and then by connecting as the engine does.
+
 ### Editing the config
 `config_edit` changes the file that `revision` names, the one of the last `config_get`. It takes either `edits`, which are made in order and saved all together or
 not at all, or `text`, the whole new file.
@@ -197,10 +225,14 @@ not at all, or `text`, the whole new file.
 - **Values:** a `key` as in `config.yaml`, with dots between the levels, and one of `flag`, `number`, `text`, `list` and `shares`. Without a value the key is removed.
   Which keys can be edited is in `crates/kinhin-config/src/edit/keys.rs`; any other is an error.
 - **What stays:** comments, order, quotes, line ends and unknown keys. An edit that cannot be made without changing something else is an error.
-- **No file:** `config_edit` changes a file and does not create one. With the `revision` `none` it is an error.
+- **No file:** with the `revision` `none` the edits are made in the file that `kinhin config init` writes, and the result becomes the first `config.yaml`, which only its owner can
+  read. A `text` is saved as it is. When a file has appeared meanwhile the answer is a `conflict`. With any other `revision` a missing file is a `conflict` too.
+- **A file that is refused already**, such as one without `docker:` on Linux, can be mended or filled step by step. A change of it is saved when it brings in no new problem, although
+  others stay: `config.problem` in the answer then says what is still wrong, and `reloadProblem` that it is not in use. A section that the change touches and that is still
+  wrong is refused, because it could hide a second mistake.
 - **`outcome`:** `saved`; `unchanged` when the file already says so; `conflict` when the file is no longer the one that `revision` names, and then nothing was
   written. `config` is always the file as it is now, in the form of `config_get`.
-- **Errors:** a result that does not load is never written. Neither is a new value in `edits` with `[REDACTED]`, which stands for a secret that `config_get` cut out.
+- **Errors:** a file that loads is never replaced by one that does not. A new value in `edits` with `[REDACTED]` is refused as well: it stands for a secret that `config_get` cut out.
 - **`text` with `[REDACTED]`:** the text of `config_get` can be changed and sent back with its masks. The daemon puts each secret back where it was, or refuses the
   whole text with an error that names the place. A mask has to be:
   - under the same keys, and in a list in the entry with the same `name` or `pattern`. Other entries can come, go and change places;

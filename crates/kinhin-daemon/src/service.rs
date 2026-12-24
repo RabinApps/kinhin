@@ -4,8 +4,11 @@
 //! `status` says what is missing, and everything that may have changed that tries again (`reload_config`, a new token,
 //! `start`). That is setup mode.
 
+mod credentials;
 mod examine;
+mod probe;
 mod reload;
+mod tools;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -308,6 +311,12 @@ impl Handler for Service {
             Call::EtaClear => self.engine()?.eta_clear().await?,
             Call::EtaRebuild => return self.rebuild_eta().await,
             Call::HostInfo => return self.host_info().await,
+            Call::SetupStatus => return self.setup_status().await,
+            Call::RuntimesStatus => return self.runtimes_status().await,
+            Call::CredentialStatus => return self.credential_status().await,
+            Call::CredentialSet { owner, token } => return self.set_credential(owner, token).await,
+            Call::CredentialDelete { owner } => return self.delete_credential(owner).await,
+            Call::ForgeProbe(target) => return self.probe_forge(target).await,
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,
             Call::ConfigEdit { revision, change } => return self.edit_config(revision, change).await,

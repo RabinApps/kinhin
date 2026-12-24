@@ -2,6 +2,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use kinhin_domain::{ForgeId, ForgeRateLimit, Secret};
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
 
@@ -19,6 +21,8 @@ pub(crate) struct Style {
     pub(super) excerpt_bytes: usize,
     /// What was read before, for a forge that does not charge for an answer that did not change.
     pub(super) read_before: Option<ConditionalCache>,
+    /// Whether the forge answers a token it does not take with its sign-in page, or the way there, instead of a 401.
+    pub(super) shows_sign_in: bool,
     /// The API budget that the last answer reported.
     pub(super) rate_limit: Mutex<Option<ForgeRateLimit>>,
 }
@@ -27,15 +31,21 @@ impl Style {
     /// `Authorization: token <token>`, for Gitea and Forgejo. `None` when the token holds characters no header can,
     /// such as a line break.
     pub(crate) fn gitea(forge: ForgeId, token: &Secret<String>) -> Option<Self> {
+        credential("token", token).map(|credential| Self::json(forge, credential))
+    }
+
+    /// A forge that takes `credential` and answers with JSON.
+    fn json(forge: ForgeId, credential: HeaderValue) -> Self {
         let accept = (ACCEPT, HeaderValue::from_static("application/json"));
-        Some(Self {
+        Self {
             forge,
-            headers: HeaderMap::from_iter([(AUTHORIZATION, credential("token", token)?), accept]),
+            headers: HeaderMap::from_iter([(AUTHORIZATION, credential), accept]),
             retries: 2,
             excerpt_bytes: 300,
             read_before: None,
+            shows_sign_in: false,
             rate_limit: Mutex::default(),
-        })
+        }
     }
 
     /// `Authorization: Bearer <token>` and the version of the API. `None` as for [`gitea`](Self::gitea).
@@ -54,6 +64,7 @@ impl Style {
             retries: 3,
             excerpt_bytes: 500,
             read_before: Some(ConditionalCache::default()),
+            shows_sign_in: false,
             rate_limit: Mutex::default(),
         })
     }
@@ -72,20 +83,29 @@ impl Style {
             retries: 2,
             excerpt_bytes: 300,
             read_before: None,
+            shows_sign_in: false,
             rate_limit: Mutex::default(),
         })
     }
 
-    /// `Authorization: Bearer <token>`, for Buildkite. `None` as for [`gitea`](Self::gitea).
-    pub(crate) fn buildkite(token: &Secret<String>) -> Option<Self> {
-        let accept = (ACCEPT, HeaderValue::from_static("application/json"));
-        Some(Self {
-            forge: ForgeId::Buildkite,
-            headers: HeaderMap::from_iter([(AUTHORIZATION, credential("Bearer", token)?), accept]),
-            retries: 2,
-            excerpt_bytes: 300,
-            read_before: None,
-            rate_limit: Mutex::default(),
+    /// `Authorization: Bearer <token>`, for Buildkite and Bitbucket. `None` as for [`gitea`](Self::gitea).
+    pub(crate) fn bearer(forge: ForgeId, token: &Secret<String>) -> Option<Self> {
+        credential("Bearer", token).map(|credential| Self::json(forge, credential))
+    }
+
+    /// `Authorization: Token <token>`, for the API that Buildkite has for agents. `None` as for [`gitea`](Self::gitea).
+    pub(crate) fn buildkite_agents(token: &Secret<String>) -> Option<Self> {
+        credential("Token", token).map(|credential| Self::json(ForgeId::Buildkite, credential))
+    }
+
+    /// HTTP Basic with the token as the password of nobody, for Azure DevOps. A token that no header can hold is refused
+    /// here too, although Base64 would hide it: it cannot be a real one.
+    pub(crate) fn azure_devops(token: &Secret<String>) -> Option<Self> {
+        credential("", token)?;
+        let encoded = Secret::new(BASE64_STANDARD.encode(format!(":{}", token.expose())));
+        credential("Basic", &encoded).map(|credential| Self {
+            shows_sign_in: true,
+            ..Self::json(ForgeId::AzureDevOps, credential)
         })
     }
 

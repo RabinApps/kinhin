@@ -36,6 +36,8 @@ RPC for daemon-backed commands; in-process crate calls for offline commands (con
 as Swift's, so installing one replaces the other. What differs from Swift:
 
 - `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. There is no `--bundle` yet.
+- `image` has `prepare`, `digest`, `update`, `list`, `delete` and `prune`, for Docker only, so `prepare` needs `--docker`. There is no `rollback`, which Swift
+  has for Tart alone. A config that is wrong ends each of them, where Swift goes on without it in the last three.
 - `heal` without a daemon shows no old events, because they are read over the RPC.
 - `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
   them. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
@@ -45,6 +47,10 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - On Windows the three commands refuse with exit code 4 until the service exists ([below](#the-daemon-on-windows)).
 - `status` does not say yet that the daemon has another version than the command.
 - The systemd unit has `KillMode=process`, so that a restart of the service leaves the runners of [host mode](13-linux-host.md) alone.
+- `eta status`, `clear` and `rebuild` are those of pull request 284 ([rust-core](rust-core.md#queue-eta)). The flags can also come before the subcommand.
+- `alerts test` and `alerts set-token` work without a daemon. `set-token` does not offer to encrypt the token file; that comes with `auth set`. A Ctrl-C at its prompt ends with 130 and
+  shows again what is typed. On Windows the prompt cannot hide the token yet, so it asks for `--token-stdin`.
+- Of `config` there is only `config init`. Its file ends with a line break, and the one for Windows talks about Windows.
 - Of `setup` there is only `setup repair host-agent`. It installs Gitea's runner on every system; Swift's does that on macOS only.
 
 ### The daemon on Windows

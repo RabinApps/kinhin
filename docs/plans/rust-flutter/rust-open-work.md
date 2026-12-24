@@ -54,11 +54,11 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 | Package | Work | Crates |
 |---|---|---|
 | F1 GitHub, classic runners written | Done in Docker, against a mock server. Still to do: a real GitHub, scale sets with JIT, and host mode | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, Buildkite under `strict`, and host mode ([what is left](04-forges.md#gitlab-and-buildkite-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
-| F3 Azure DevOps, Bitbucket | Both adapters. Bitbucket under `strict` needs `kinhin-outside` | `kinhin-forges`, after F2 |
+| F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server, and host mode ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
+| F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Still to do: both on a real server, host mode, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | R1 Host mode, done for Gitea and Forgejo | Still to do: a real download of the agent, which the build machine could not reach, and a real job on macOS and Windows (Linux is done). Each other forge brings its own registration | `kinhin-runtimes`, `kinhin-bootstrap` |
 | R2 Apple container, Tart | Needs a Mac to try | `kinhin-runtimes`, after R1 |
-| R3 Images | Preparing, toolchains, baked store, `provision_script`, `image_bake_timeout` | `kinhin-images` |
+| R3 Images, done for Docker | Still to do: toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Tart and Apple container ([what differs](05-runtimes-images.md#docker-images-in-rust)) | `kinhin-images`, after R2 |
 
 The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 
@@ -67,7 +67,7 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | Package | Work | Crates |
 |---|---|---|
 | E1 Healing, written | Done: checks, repairs, approval over RPC, Ollama. What it cannot do yet is in [07](07-features.md#healing-in-rust). Still to do: a real Ollama, and a real download of the agent | `kinhin-fleet`, `kinhin-features` |
-| E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Still to do: `finished_jobs` of each forge, without which a rebuild finds nothing new, and `kinhin eta` ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
+| E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs. Still to do: `eta` in the document of `kinhin status` ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
 | E3 Tasks | Cron, executors, secrets, the templates of develop | `kinhin-features` |
 | E4 Telemetry and alerts | Same names as Swift. The webhooks are done; `kinhin alerts` (test, set-token) and telemetry are not | `kinhin-features`, `kinhin-cli` |
 | E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked`, and its `--bundle` | `kinhin-features` |
@@ -79,8 +79,8 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | Package | Work | Crates |
 |---|---|---|
 | X1 Daemon as a service | `daemon install`, `restart` and `uninstall`: LaunchAgent, systemd user unit, Windows. Waits for the daemon's answer and prints why it failed. Done but for [Windows](08-cli.md#the-daemon-on-windows) | `kinhin-cli` |
-| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused" | `kinhin-daemon`, after E6 |
-| X3 Usage and image notices | Done: the CPU and memory in use by the machine and the containers, in `status`. Still to do: `ImageUpdateChecker` with `imageNotice` | `kinhin-fleet`, `kinhin-daemon` |
+| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused". Done up to `credential_*`, `setup_status`, `runtimes_status` and `forge_probe`; next are `setup_finish` and `job_*` | `kinhin-daemon`, after E6 |
+| X3 Usage and image notices | Done: the CPU and memory in use by the machine and the containers, in `status`. And newer versions of the image, as the alert `image-update`, a repair or a bake of its own. `imageNotice` is about project images, in Swift too, so it waits for those | `kinhin-fleet`, `kinhin-daemon` |
 | X4 Update | `kinhin update` with `--check --json` and `--yes --json`, as [11](11-packaging-release.md#linux-and-windows) says | `kinhin-core`, `kinhin-cli` |
 | X5 Support | `config export` and `import`, `issue`, the support bundle, `keychain-verify` | `kinhin-config`, `kinhin-cli` |
 | X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |

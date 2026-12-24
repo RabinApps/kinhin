@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit,
-    ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail, PipelineJob, PipelineLog,
-    PipelineLogScope, PipelineStep, QueueActionsForge, RedactedText, RegistrationToken, Secret,
+    AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
+    ForgeJob, ForgeRateLimit, ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail, PipelineJob,
+    PipelineLog, PipelineLogScope, PipelineStep, QueueActionsForge, RedactedText, RegistrationToken, Secret, Timestamp,
 };
 
 use super::GitHubClient;
@@ -239,6 +239,20 @@ impl Forge for GitHubForge {
 
     fn queue_actions(&self) -> Option<&dyn QueueActionsForge> {
         Some(self)
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        Some(self)
+    }
+}
+
+#[async_trait]
+impl FinishedJobsForge for GitHubForge {
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError> {
+        if limit == 0 {
+            return Ok(Some(Vec::new()));
+        }
+        Ok(Some(self.shared.client.finished_jobs(since, limit).await?))
     }
 }
 

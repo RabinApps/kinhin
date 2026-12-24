@@ -28,6 +28,8 @@ pub(super) struct Document {
     root: Rc<Node>,
     spots: Spot,
     newline: &'static str,
+    /// The places of the keys that were added.
+    fresh: BTreeSet<String>,
 }
 
 /// The nearest thing to a place in a document.
@@ -86,6 +88,7 @@ impl Document {
             root,
             spots,
             newline: if is_windows { "\r\n" } else { "\n" },
+            fresh: BTreeSet::new(),
         })
     }
 
@@ -104,12 +107,17 @@ impl Document {
         let found = self.find(place)?;
         if let [name, inner @ ..] = found.missing.as_slice() {
             let value = wrapped(inner, value);
+            let section = place.get(..place.len() - found.missing.len()).unwrap_or_default();
             let operation = if is_hollow(&found.node) {
                 self.replacement(&found, &wrapped(&[name], &value))
             } else {
-                Some(self.insertion(&found, name, &value))
+                Some(self.insertion(&found, section, name, &value))
             };
-            return self.apply(place, operation);
+            let added = (section.len()..place.len()).filter_map(|last| place.get(..=last));
+            let added: Vec<_> = added.map(|place| format!("{place:?}")).collect();
+            self.apply(place, operation)?;
+            self.fresh.extend(added);
+            return Ok(());
         }
         if value.is_same(&found.node) {
             return Ok(());
@@ -295,8 +303,8 @@ impl Document {
         })
     }
 
-    /// Adds an entry to the mapping that is found, which has some.
-    fn insertion(&self, found: &Found, name: &str, value: &Value) -> Operation {
+    /// Adds an entry to the mapping that is found at `section`, which has some.
+    fn insertion(&self, found: &Found, section: &[Step], name: &str, value: &Value) -> Operation {
         let parts = found.spot.parts();
         let end = found.spot.end;
         let first = parts.iter().find_map(|part| part.key.as_ref()).unwrap_or(found.spot);
@@ -309,10 +317,15 @@ impl Document {
         } else {
             let column = self.column(first.start);
             let end = match header {
-                // Settings go to the top of a section, above its longer parts.
+                // Settings go to the top of a section, above its longer parts and below those that were just added.
                 Some(header) if value.is_small() => {
-                    index = 0;
-                    header
+                    let is_fresh = |part: &&Part| {
+                        let name = part.name().map(Step::Key);
+                        name.is_some_and(|name| self.fresh.contains(&format!("{:?}", below(section, name))))
+                    };
+                    let above: Vec<_> = parts.iter().take_while(is_fresh).collect();
+                    index = above.len();
+                    above.last().map_or(header, |last| self.line_end(last.value.end))
                 }
                 _ if found.holder.is_none() => self.text.trim_end().len(),
                 _ => self.line_end(end),
@@ -379,7 +392,9 @@ impl Document {
                 && old.map(|(_, comment)| comment).eq(new.map(|(_, comment)| comment));
             is_as_asked.then_some(changed)
         });
+        let fresh = std::mem::take(&mut self.fresh);
         *self = changed.ok_or_else(|| refused(place))?;
+        self.fresh = fresh;
         Ok(())
     }
 

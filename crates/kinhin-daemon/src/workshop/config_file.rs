@@ -3,11 +3,11 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use kinhin_config::{
-    Config, ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit,
+    Config, ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit, template,
 };
 use kinhin_core::host;
 use kinhin_core::os::FileKind;
-use kinhin_core::private_file::{PRIVATE_FILE_MODE, write_private_file};
+use kinhin_core::private_file::{PRIVATE_FILE_MODE, create_private_directory, write_private_file};
 use kinhin_core::redact::MASK;
 use kinhin_domain::HostOs;
 use kinhin_fleet::{Settings, Unsupported, docker_labels};
@@ -39,7 +39,7 @@ pub(crate) enum ChangeError {
     NotHidden,
     #[error(transparent)]
     Edit(#[from] EditError),
-    /// What an edit makes of the file does not load.
+    /// What an edit makes of the file does not load, because of the edit.
     #[error(transparent)]
     Invalid(ConfigError),
     /// The new text does not load.
@@ -54,6 +54,10 @@ impl Workshop {
     /// Changes the config file, if it still is the one that `expected` names. `ConfigFileEdit.apply` and
     /// `ConfigEditor.save`.
     ///
+    /// A file that loads stays one that does. One that is refused already may stay refused for the same reasons, so that a
+    /// setup can go on step by step. With [`NO_REVISION`] a missing file is made: the one of `config init`, with the
+    /// change.
+    ///
     /// The server lets one change run at a time. Another process has no lock to take, as in Swift, but its change is seen
     /// up to the moment before the new file takes the place of the old one.
     pub(crate) fn change_config(
@@ -61,26 +65,19 @@ impl Workshop {
         expected: &str,
         change: &ConfigChange,
     ) -> Result<ConfigEditReplyOutcome, ChangeError> {
-        let bytes = self.config_bytes()?;
+        let bytes = match self.config_bytes() {
+            Ok(bytes) => bytes,
+            Err(SetupError::NoConfig(_)) if expected == NO_REVISION => return self.create_config(change),
+            Err(SetupError::NoConfig(_)) => return Ok(ConfigEditReplyOutcome::Conflict),
+            Err(error) => return Err(error.into()),
+        };
         if revision(&bytes) != expected {
             return Ok(ConfigEditReplyOutcome::Conflict);
         }
         let old = self.config_text(bytes)?;
         let new = match change {
-            ConfigChange::Edits(edits) => {
-                if edits.iter().any(has_mask) {
-                    return Err(ChangeError::Masked);
-                }
-                let new = edit(&old, edits)?;
-                self.load(&new).map_err(ChangeError::Invalid)?;
-                new
-            }
             ConfigChange::Text(text) if text.contains(MASK) => self.with_secrets(&old, text)?,
-            ConfigChange::Text(text) => {
-                self.load(text)
-                    .map_err(|error| ChangeError::Rejected(error.to_string()))?;
-                text.clone()
-            }
+            ConfigChange::Text(_) | ConfigChange::Edits(_) => self.changed(&old, change)?,
         };
         if new == old {
             return Ok(ConfigEditReplyOutcome::Unchanged);
@@ -102,6 +99,57 @@ impl Workshop {
         Ok(ConfigEditReplyOutcome::Saved)
     }
 
+    /// Makes the config file, which is missing.
+    fn create_config(&self, change: &ConfigChange) -> Result<ConfigEditReplyOutcome, ChangeError> {
+        let new = self.changed(&template(&host::facts()), change)?;
+        // Somebody else can have made one meanwhile, also one that cannot be read.
+        if !matches!(self.config_bytes(), Err(SetupError::NoConfig(_))) {
+            return Ok(ConfigEditReplyOutcome::Conflict);
+        }
+        self.write_new_config(&new)?;
+        Ok(ConfigEditReplyOutcome::Saved)
+    }
+
+    /// Writes the config file a setup starts from, over the one there is only with `force`. Returns whether it did.
+    /// `ConfigCommands.configInit`.
+    ///
+    /// # Errors
+    /// When the disk refuses, or the folder belongs to someone else.
+    pub fn init_config(&self, force: bool) -> Result<bool, kinhin_core::Error> {
+        if !force && !matches!(self.config_bytes(), Err(SetupError::NoConfig(_))) {
+            return Ok(false);
+        }
+        self.write_new_config(&template(&host::facts())).map(|()| true)
+    }
+
+    /// The first run has no support folder yet.
+    fn write_new_config(&self, text: &str) -> Result<(), kinhin_core::Error> {
+        create_private_directory(&*self.os, self.paths.support())
+            .and_then(|()| write_private_file(&*self.os, text.as_bytes(), &self.paths.config()))
+    }
+
+    /// `old` with `change`, which has no masks.
+    fn changed(&self, old: &str, change: &ConfigChange) -> Result<String, ChangeError> {
+        match change {
+            ConfigChange::Edits(edits) => {
+                if edits.iter().any(has_mask) {
+                    return Err(ChangeError::Masked);
+                }
+                let new = edit(old, edits)?;
+                self.check_change(old, &new).map_err(ChangeError::Invalid)?;
+                Ok(new)
+            }
+            ConfigChange::Text(text) => {
+                if text.contains(MASK) {
+                    return Err(ChangeError::Masked);
+                }
+                self.check_change(old, text)
+                    .map_err(|error| ChangeError::Rejected(error.to_string()))?;
+                Ok(text.clone())
+            }
+        }
+    }
+
     /// `text`, which a client made from what it was shown of `old`, with the secrets that were cut out. Each one goes back
     /// to where it was or the text is refused, so that this cannot bring one to a place where it is shown.
     fn with_secrets(&self, old: &str, text: &str) -> Result<String, ChangeError> {
@@ -112,13 +160,16 @@ impl Workshop {
         }
         let shown = shown.parts().ok_or(ChangeError::Unclear)?;
         let restored = shown.restore(text)?;
-        let loaded = self.load(restored.text()).map_err(|_| {
-            // The reason can quote a secret, whole or in part. So it is asked of the text that has none.
-            let error = self.load(restored.readable()).err().map(|error| error.to_string());
+        self.check_change(old, restored.text()).map_err(|_| {
+            // The reason can quote a secret, whole or in part. So it is asked of the texts that have none.
+            let old = Restored::without_masks(shown.text());
+            let error = self.check_change(&old, restored.readable()).err();
+            let error = error.map(|error| error.to_string());
             let unknown = "a value that is hidden here does not fit to the rest of the new text";
             ChangeError::Rejected(Restored::with_masks(error.as_deref().unwrap_or(unknown)))
         })?;
-        let now = self.view(restored.text(), Some(&loaded.config));
+        let loaded = self.load(restored.text()).ok();
+        let now = self.view(restored.text(), loaded.as_ref().map(|loaded| &loaded.config));
         let is_hidden = now.parts().is_some_and(|now| restored.is_hidden_in(shown, now));
         is_hidden
             .then(|| restored.text().to_owned())
@@ -149,8 +200,8 @@ impl Workshop {
         let config = loaded.as_ref().ok().map(|loaded| &loaded.config);
         let shown = self.view(&text, config);
         ConfigReply {
-            // It would only say half of what a file that does not load means.
-            config: config.and(shown.parts()).and_then(Shown::read),
+            // Also of a file that does not load, so that a client can show what there is to mend.
+            config: shown.parts().and_then(Shown::read),
             masked: shown.text() != text,
             path,
             problem: loaded.err().map(|error| self.without_secrets(&error.to_string(), None)),
@@ -270,7 +321,7 @@ pub(crate) fn labels(os: HostOs, config: &Config) -> Vec<String> {
     )
 }
 
-/// The revision of a file that is not there.
+/// The revision of a file that is not there, or cannot be read.
 const NO_REVISION: &str = "none";
 
 /// Changes with every change of the file.

@@ -23,6 +23,7 @@ mod docker;
 mod edit;
 mod eta;
 mod facts;
+mod findings;
 mod fleet;
 mod healing;
 mod image_updates;
@@ -45,6 +46,7 @@ mod tart_image;
 mod task_hosts;
 mod tasks;
 mod telemetry;
+mod template;
 mod text;
 mod toolchains;
 mod url;
@@ -52,14 +54,14 @@ mod vm;
 mod written;
 
 pub use accounts::{Account, ScaleSet};
-pub use alerts::{AlertEventKind, AlertSeverity, Alerts, Webhook, WebhookFormat};
+pub use alerts::{AlertEventKind, AlertSeverity, Alerts, Webhook, WebhookFormat, token_name};
 pub use caches::{TartCache, ToolchainCache};
 pub use catalog::ToolchainPlatform;
-pub use config::{Config, Loaded, load};
+pub use config::{Config, Loaded, check_change, load, outline};
 pub use containers::{Container, InnerDocker, Pool};
 pub use cron::{CronError, CronExpression, CronField, CronFieldProblem};
 pub use docker::{ContainerSandbox, Docker};
-pub use edit::{Edit, EditError, EntryList, NewSize, Setting, Values, edit, resize};
+pub use edit::{Edit, EditError, EntryList, LINUX_IMAGE, NewSize, Setting, Values, edit, resize};
 pub use error::ConfigError;
 pub use eta::Eta;
 pub use facts::{Facts, FileId, HostProbe};
@@ -78,8 +80,9 @@ pub use tasks::{
     MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,
 };
 pub use telemetry::{CaFileError, JobAttribute, ListenAddress, LogFormat, LogLevel, OtlpProtocol, Signal, Telemetry};
+pub use template::template;
 pub use toolchains::{advertised_labels, tool_labels};
-pub use vm::{Guest, Reserve, Tart, Vm};
+pub use vm::{Guest, Reserve, Tart, Vm, bake_timeout};
 pub use yaml::SyntaxError;
 
 /// Ends an error about a key that an older version had.

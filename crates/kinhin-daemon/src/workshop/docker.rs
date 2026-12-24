@@ -69,7 +69,7 @@ impl ThisMachine {
         findings
     }
 
-    fn tool(&self, name: &str, configured: Option<&Path>) -> Option<PathBuf> {
+    pub(super) fn tool(&self, name: &str, configured: Option<&Path>) -> Option<PathBuf> {
         let mut extra = installer_directories(name, &self.home);
         extra.push(PathBuf::from("/opt/gvisor"));
         find(&*self.os, name, configured, self.path.as_deref(), &extra)

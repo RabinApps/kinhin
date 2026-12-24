@@ -1,8 +1,8 @@
 //! What Buildkite answers. Ported from `BuildkiteModels.swift`.
 
 use kinhin_domain::{
-    ForgeId, ForgeJob, ForgeRunner, JobCorrelation, JobOutcome, JobResult, PipelineDetail, PipelineGranularity,
-    PipelineJob, PipelineStepState, Timestamp,
+    FinishedJob, ForgeId, ForgeJob, ForgeRunner, JobCorrelation, JobOutcome, JobResult, PipelineDetail,
+    PipelineGranularity, PipelineJob, PipelineStepState, Timestamp,
 };
 use serde::{Deserialize, Serialize};
 
@@ -216,6 +216,42 @@ impl BuildJob {
         self.job.state() == "scheduled"
     }
 
+    /// Whether it waits for the agent that a stack holds it for.
+    pub(super) fn is_reserved(&self) -> bool {
+        self.job.state() == "reserved"
+    }
+
+    pub(super) fn id(&self) -> &str {
+        &self.job.id
+    }
+
+    /// It as a job of the past; `None` unless it passed and Buildkite says how long it took.
+    pub(super) fn into_passed(self) -> Option<FinishedJob> {
+        let outcome = self.job.outcome();
+        outcome.started_at?;
+        let correlation = JobCorrelation {
+            completed_at: Some(outcome.completed_at?),
+            ..self.into_correlation()
+        };
+        (outcome.result == Some(JobResult::Success)).then_some(FinishedJob { correlation, outcome })
+    }
+
+    /// The slug of the pipeline stands for the repository and for the workflow: Buildkite says neither.
+    pub(super) fn into_correlation(self) -> JobCorrelation {
+        let Self { job, pipeline, build } = self;
+        let waits_since = date(job.runnable_at.as_deref()).or_else(|| date(job.created_at.as_deref()));
+        JobCorrelation {
+            run_id: build.map(|number| number.to_string()),
+            job_name: Some(job.name()),
+            job_id: Some(job.id),
+            workflow: Some(pipeline.clone()),
+            repository: Some(pipeline),
+            enqueued_at: waits_since,
+            started_at: date(job.started_at.as_deref()),
+            ..JobCorrelation::default()
+        }
+    }
+
     /// Whether an agent has it and is not done with it.
     pub(super) fn is_running(&self) -> bool {
         matches!(self.job.state(), "assigned" | "accepted" | "running") && self.job.agent_name().is_some()
@@ -229,24 +265,14 @@ impl BuildJob {
 }
 
 impl From<BuildJob> for ForgeJob {
-    /// The slug of the pipeline stands for the repository and for the workflow: Buildkite says neither.
-    fn from(BuildJob { job, pipeline, build }: BuildJob) -> Self {
-        let name = job.name();
-        let waits_since = date(job.runnable_at.as_deref()).or_else(|| date(job.created_at.as_deref()));
+    fn from(mut job: BuildJob) -> Self {
+        let name = job.job.name();
+        let rules = job.job.agent_query_rules.take().unwrap_or_default();
         Self {
-            runner_name: job.agent.and_then(|agent| agent.name),
-            labels: Some(routing_labels(job.agent_query_rules.unwrap_or_default())),
-            correlation: Some(JobCorrelation {
-                run_id: build.map(|number| number.to_string()),
-                job_id: Some(job.id),
-                workflow: Some(pipeline.clone()),
-                job_name: Some(name.clone()),
-                repository: Some(pipeline.clone()),
-                enqueued_at: waits_since,
-                started_at: date(job.started_at.as_deref()),
-                ..JobCorrelation::default()
-            }),
-            repository: Some(pipeline),
+            runner_name: job.job.agent_name().map(str::to_owned),
+            labels: Some(routing_labels(rules)),
+            repository: Some(job.pipeline.clone()),
+            correlation: Some(job.into_correlation()),
             ..Self::new(name)
         }
     }

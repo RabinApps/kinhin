@@ -8,9 +8,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use super::models::GiteaRunner;
-use super::server_support::{Absence, lock};
+use super::server_support::lock;
 use super::{GiteaClient, GiteaServer};
 use crate::Error;
+use crate::cache::Absence;
 
 /// How long a runner that was busy counts as busy after it reads idle: longer than the gap between two reports, which
 /// polls far apart could otherwise land in twice.

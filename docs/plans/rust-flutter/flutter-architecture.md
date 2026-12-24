@@ -301,8 +301,8 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
     capabilities in `ping` decide.
 - **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, also for a mistake in the config or a missing token. `RpcHostClient` therefore looks at the
   config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error, although the daemon has a code for them now, `setupProblem`, which the app does not read yet. The wizard needs
-  `setup_status`; until a daemon has it, the app shows its pages instead. On Linux it also needs the settings of a file that does not load yet: there a file without `docker:` is
-  refused, so `config_get` gives none, and adding the first account is refused too.
+  `setup_status`, which the Rust daemon has now; until the app asks for it, the app shows its pages instead. The daemon also gives the settings of a file that is refused, such as one without `docker:` on
+  Linux, makes the first file, and saves such a file step by step.
 - **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, and what it refuses), without
   Docker and without a real forge. Not the Swift daemon, and no job has run. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.

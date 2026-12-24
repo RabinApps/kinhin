@@ -5,13 +5,15 @@ mod config_edit;
 
 use std::time::Duration;
 
+use kinhin_config::token_name;
 use kinhin_core::log::Log;
+use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStatusRequest, BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite,
-    ConfigValidateRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, GiteaTokenReplaceRequest,
-    HealingEventRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest,
-    TokenReplaceRequest, VmDeleteRequest,
+    ConfigValidateRequest, CredentialDeleteRequest, CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId,
+    ForgeJobsRequest, ForgeProbeRequest, GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest,
+    QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TokenReplaceRequest, VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -127,6 +129,26 @@ pub enum Call {
     EtaRebuild,
     /// Answers a `HostInfoReply`.
     HostInfo,
+    /// Answers a `SetupStatusReply`.
+    SetupStatus,
+    /// Answers a `RuntimesStatusReply`.
+    RuntimesStatus,
+    /// Answers a `CredentialStatusReply`.
+    CredentialStatus,
+    /// Stores a token and lets the fleet use it. Answers a `CredentialSetReply`.
+    CredentialSet {
+        /// Whose token it is.
+        owner: TokenOwner,
+        /// The token.
+        token: SecretText,
+    },
+    /// Removes a stored token.
+    CredentialDelete {
+        /// Whose token it is.
+        owner: TokenOwner,
+    },
+    /// Lets a forge say what a token can do. Answers a `ForgeProbeReply`.
+    ForgeProbe(ProbeTarget),
     /// Answers a `ConfigReply`.
     ConfigGet,
     /// Answers a `ConfigValidation`.
@@ -146,6 +168,45 @@ pub enum Call {
         /// Whether to ask the forges about the tokens.
         check_tokens: bool,
     },
+}
+
+/// The account that a token is tried for. It need not be in the config.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProbeTarget {
+    /// The forge.
+    pub forge: kinhin_domain::ForgeId,
+    /// The name of the account.
+    pub name: AccountName,
+    /// What it covers, or nothing while that is not chosen.
+    pub scope: String,
+    /// The address of the forge's server, or `None` for the hosted one.
+    pub instance: Option<String>,
+    /// The token may be sent over plain http.
+    pub allow_insecure_http: bool,
+    /// The token, or `None` for the one that is stored for the account.
+    pub token: Option<SecretText>,
+}
+
+/// What a stored token is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TokenOwner {
+    /// An account of a forge.
+    Account {
+        /// The forge.
+        forge: kinhin_domain::ForgeId,
+        /// The name of the account.
+        name: AccountName,
+    },
+    /// The webhooks that have this name as `headers_keychain`.
+    Webhook(String),
+}
+
+impl TokenOwner {
+    /// The webhooks with this `headers_keychain`, or `None` when it cannot have that value.
+    #[must_use]
+    pub fn webhook(name: &str) -> Option<Self> {
+        token_name(name).map(Self::Webhook)
+    }
 }
 
 /// Who answers a request.
@@ -174,6 +235,12 @@ const NEEDS_FORGE: Undecodable = Undecodable::Payload(r#"expected {"forge": "git
 const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#);
 const NEEDS_TOKEN: Undecodable = Undecodable::Payload(r#"expected {"token": "..."}"#);
 const NEEDS_ACCOUNT: Undecodable = Undecodable::Payload(r#"expected {"account": "...", "token": "..."}"#);
+const NEEDS_OWNER: Undecodable =
+    Undecodable::Payload(r#"expected {"forge": "github", "name": "..."} or {"webhook": "..."}"#);
+const NEEDS_OWNER_AND_TOKEN: Undecodable = Undecodable::Payload(
+    r#"expected {"forge": "github", "name": "...", "token": "..."} or {"webhook": "...", "token": "..."}"#,
+);
+const NEEDS_TARGET: Undecodable = Undecodable::Payload(r#"expected {"forge": "github", "name": "..."}"#);
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
@@ -238,6 +305,31 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::EtaClear => payload.nothing().map(|()| Call::EtaClear),
         RpcMethod::EtaRebuild => payload.nothing().map(|()| Call::EtaRebuild),
         RpcMethod::HostInfo => Ok(Call::HostInfo),
+        RpcMethod::SetupStatus => Ok(Call::SetupStatus),
+        RpcMethod::RuntimesStatus => Ok(Call::RuntimesStatus),
+        RpcMethod::CredentialStatus => Ok(Call::CredentialStatus),
+        RpcMethod::CredentialSet => payload
+            .read()
+            .and_then(|asked: CredentialSetRequest| {
+                let owner = owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())?;
+                Some(Call::CredentialSet {
+                    owner,
+                    token: asked.token,
+                })
+            })
+            .ok_or(NEEDS_OWNER_AND_TOKEN),
+        RpcMethod::CredentialDelete => payload
+            .read()
+            .and_then(|asked: CredentialDeleteRequest| {
+                owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())
+            })
+            .map(|owner| Call::CredentialDelete { owner })
+            .ok_or(NEEDS_OWNER),
+        RpcMethod::ForgeProbe => payload
+            .read()
+            .and_then(target)
+            .map(Call::ForgeProbe)
+            .ok_or(NEEDS_TARGET),
         RpcMethod::ConfigGet => Ok(Call::ConfigGet),
         // Wrong parameters are no reason to check another text than the client meant.
         RpcMethod::ConfigValidate if request.payload.is_some() => payload
@@ -300,6 +392,31 @@ impl Payload<'_> {
                 token: swap.token,
             })
             .ok_or(NEEDS_TOKEN)
+    }
+}
+
+fn target(asked: ForgeProbeRequest) -> Option<ProbeTarget> {
+    // An empty field of a form says as much as none.
+    let text = |text: Option<String>| text.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
+    Some(ProbeTarget {
+        forge: kinhin_domain::ForgeId::from_raw(asked.forge.as_str())?,
+        name: AccountName::new(&asked.name).ok()?,
+        scope: text(asked.scope).unwrap_or_default(),
+        instance: text(asked.instance),
+        allow_insecure_http: asked.allow_insecure_http.unwrap_or_default(),
+        token: asked.token,
+    })
+}
+
+/// Whose token a client means: that of an account or of a webhook, not both.
+fn owner(forge: Option<&ForgeId>, name: Option<&str>, webhook: Option<&str>) -> Option<TokenOwner> {
+    match (forge, name, webhook) {
+        (Some(forge), Some(name), None) => Some(TokenOwner::Account {
+            forge: kinhin_domain::ForgeId::from_raw(forge.as_str())?,
+            name: AccountName::new(name).ok()?,
+        }),
+        (None, None, Some(webhook)) => TokenOwner::webhook(webhook),
+        _ => None,
     }
 }
 

@@ -3,7 +3,9 @@
 
 mod config_file;
 mod docker;
+mod images;
 mod machine;
+mod repositories;
 mod secrets;
 
 use std::path::PathBuf;
@@ -11,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, load};
+use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, check_change, load, outline};
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, CredentialError};
 use kinhin_core::host::{self, HostResources, UsageProbe};
@@ -27,11 +29,15 @@ use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
+use kinhin_images::{BakedImages, DockerImages};
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
+use crate::Programs;
+
 pub(crate) use config_file::labels;
 pub use docker::{DockerFindings, ImageFound};
+pub use images::Images;
 pub use machine::ThisMachine;
 
 /// The largest config file that is read. A real one has a few kilobytes.
@@ -151,11 +157,17 @@ pub trait Outside: Send + Sync {
     /// Runs the containers `docker` describes.
     fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime>;
 
+    /// The images of the Docker that `docker` describes. The bakes are recorded in `baked`.
+    fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages;
+
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;
 
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
+
+    /// Looks for the programs that run jobs or install others. It waits for the disk.
+    fn programs(&self) -> Programs;
 
     /// Whether what runs jobs on the machine itself is installed, or why nobody can tell.
     async fn has_host_agent(&self) -> Result<bool, String>;
@@ -168,6 +180,10 @@ pub trait Outside: Send + Sync {
     /// # Errors
     /// When this machine cannot reach any.
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError>;
+
+    /// The names of the repositories, groups or clusters that `token` sees on the forge of `account`, whatever its scope.
+    /// `None` for a forge that cannot be asked.
+    async fn repositories(&self, account: &Account, token: Secret<String>) -> Result<Option<Vec<String>>, String>;
 
     /// Sends messages to the webhooks of `alerts:`, with the tokens that `read_token` has. `item` is what an entry of
     /// their store is called.
@@ -257,7 +273,23 @@ impl Workshop {
 
     /// Checks `text` as a config file of this machine.
     pub(crate) fn load(&self, text: &str) -> Result<Loaded, ConfigError> {
-        let facts = Facts {
+        self.with_facts(|facts| load(text, facts))
+    }
+
+    /// Checks whether a config file with the text `old` may become `new`: a good one has to stay good, and one that does
+    /// not load may not get worse.
+    pub(crate) fn check_change(&self, old: &str, new: &str) -> Result<(), ConfigError> {
+        self.with_facts(|facts| check_change(old, new, facts))
+    }
+
+    /// What there is to know from the config file, also when it does not load. `None` without one that can be read.
+    pub(crate) fn outline(&self) -> Option<Config> {
+        let text = self.config_bytes().and_then(|bytes| self.config_text(bytes)).ok()?;
+        self.with_facts(|facts| outline(&text, facts))
+    }
+
+    fn with_facts<T>(&self, check: impl FnOnce(&Facts) -> T) -> T {
+        check(&Facts {
             host: host::facts(),
             naming: &self.naming,
             home: &self.home.to_string_lossy(),
@@ -265,8 +297,7 @@ impl Workshop {
             // Only `tasks:` uses it, which this engine refuses.
             time_zone: "UTC",
             probe: &Machine,
-        };
-        load(text, &facts)
+        })
     }
 
     /// What the config file holds.
@@ -308,6 +339,7 @@ impl Workshop {
             run_stamp: self.run_stamp(),
             timings: self.timings,
             healing: self.healing(config),
+            images: Arc::new(Images::new(self, Some(config.clone()), docker)),
         })
     }
 
@@ -527,6 +559,12 @@ mod tests {
         // An account of another forge has a token of its own.
         let other = tokens.token(ForgeId::Forgejo, &account("stored").name);
         assert!(other.unwrap().is_none());
+        // An image without its agent would be of no use.
+        assert!(tokens.forges().is_err());
+        assert_eq!(
+            self::tokens(&["stored", "empty"]).forges().unwrap(),
+            [ForgeId::Gitea].into()
+        );
         assert!(token("locked").unwrap_err().to_string().contains("cannot keep tokens"));
     }
 }

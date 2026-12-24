@@ -2,15 +2,18 @@
 //!
 //! [`ForgeHttp`] holds what all of them share: one HTTP client with its timeouts and redirect rules, the retry policy, and
 //! the redactor every error text goes through. [`gitea`] serves Gitea and Forgejo, [`github`] GitHub,
-//! [`gitlab`] GitLab and [`buildkite`] Buildkite.
+//! [`gitlab`] GitLab, [`buildkite`] Buildkite, [`azure_devops`] Azure DevOps and [`bitbucket`] Bitbucket.
 #![forbid(unsafe_code)]
 
+pub mod azure_devops;
+pub mod bitbucket;
 pub mod buildkite;
 mod cache;
 mod error;
 pub mod gitea;
 pub mod github;
 pub mod gitlab;
+mod history;
 mod http;
 mod json;
 mod log_text;

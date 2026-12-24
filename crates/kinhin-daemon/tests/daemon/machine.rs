@@ -5,8 +5,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kinhin_daemon::{HostAgentSource, ImageFound, Outside, ThisMachine, Workshop};
-use kinhin_domain::{HostArch, HostOs, RuntimeHealth, RuntimeId};
+use kinhin_config::Account;
+use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, ThisMachine, Workshop};
+use kinhin_domain::{AccountName, ForgeId, HostArch, HostOs, RuntimeHealth, RuntimeId, Secret};
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
 use wiremock::matchers::path;
@@ -15,7 +16,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use crate::world::{CONFIG, World};
 
 /// This machine, but `runner` answers for its programs.
-fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> ThisMachine {
+pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> ThisMachine {
     ThisMachine {
         support: world.folder.path().to_owned(),
         home: workshop.home.clone(),
@@ -30,11 +31,17 @@ fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> 
         redactor: workshop.redactor.clone(),
         naming: workshop.naming.clone(),
         agent_source: HostAgentSource::default(),
+        // Nobody is there, so the versions that kinhin knows are taken.
+        runner_feeds: RunnerFeeds {
+            github: "http://127.0.0.1:1".to_owned(),
+            gitea: "http://127.0.0.1:1".to_owned(),
+            gitlab: "http://127.0.0.1:1".to_owned(),
+        },
     }
 }
 
 /// A program that is only found, never run.
-fn install(folder: &Path, name: &str) -> PathBuf {
+pub fn install(folder: &Path, name: &str) -> PathBuf {
     let program = folder.join(format!("{name}{EXE_SUFFIX}"));
     std::fs::write(&program, "").unwrap();
     #[cfg(unix)]
@@ -160,4 +167,54 @@ async fn a_daemon_can_be_made_for_this_machine() {
     assert_eq!(built.parts.host.id(), RuntimeId::Host);
     assert!(!built.engine.status().running);
     let _ = (built.parts.free_disk_gb)();
+}
+
+#[tokio::test]
+async fn the_programs_that_are_installed_are_found() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    let folder = world.folder.path();
+    machine.path = Some(folder.into());
+    machine.docker = Some(install(folder, "docker"));
+    install(folder, "brew");
+    let found = machine.programs();
+    assert_eq!(found.docker, machine.docker);
+    // This machine can have another one in a usual folder, which comes first.
+    assert!(found.homebrew.is_some());
+    assert_eq!(
+        found.docker_app.is_some(),
+        Path::new("/Applications/Docker.app").exists()
+    );
+}
+
+/// Nothing has to be configured for it.
+#[tokio::test]
+async fn a_forge_lists_what_a_token_sees() {
+    let server = MockServer::start().await;
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    let account = Account {
+        name: AccountName::new("work").unwrap(),
+        forge: ForgeId::Gitea,
+        scope: String::new(),
+        instance: Some(server.uri()),
+        labels: None,
+        allow_insecure_http: true,
+        scale_set: None,
+        isolation: None,
+    };
+    let ask = async || {
+        let token = Secret::new("a-token".to_owned());
+        machine.repositories(&account, token).await
+    };
+    assert!(ask().await.unwrap_err().contains("404"));
+    let body = r#"{"ok": true, "data": [{"full_name": "acme/api"}]}"#;
+    let answer = ResponseTemplate::new(200).set_body_string(body);
+    Mock::given(path("/api/v1/repos/search"))
+        .respond_with(answer)
+        .mount(&server)
+        .await;
+    assert_eq!(ask().await, Ok(Some(vec!["acme/api".to_owned()])));
 }

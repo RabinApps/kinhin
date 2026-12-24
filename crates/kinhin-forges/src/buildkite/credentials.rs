@@ -8,12 +8,15 @@ use crate::http::address::server_root;
 
 /// Where the REST API is.
 const API: &str = "https://api.buildkite.com";
+/// Where the API for agents is, which also hands out single jobs.
+const AGENT_API: &str = "https://agent.buildkite.com";
 
 /// A token, and the cluster of an organization that it is used on.
 #[derive(Clone, Debug)]
 pub struct BuildkiteCredentials {
     pub(super) unified: ForgeCredentials,
     pub(super) api: Url,
+    pub(super) agent_api: Url,
 }
 
 impl BuildkiteCredentials {
@@ -26,7 +29,8 @@ impl BuildkiteCredentials {
     pub fn new(token: Secret<String>, scope: impl Into<String>, server: Option<&str>) -> Result<Self, Error> {
         let scope = scope.into();
         let is_usable = scope.is_empty() || parts(&scope).is_some();
-        let Some(api) = server_root(server.unwrap_or(API), false).filter(|_| is_usable) else {
+        let apis = server_root(server.unwrap_or(API), false).zip(server_root(server.unwrap_or(AGENT_API), false));
+        let Some((api, agent_api)) = apis.filter(|_| is_usable) else {
             return Err(Error::InvalidBuildkiteScope(scope));
         };
         Ok(Self {
@@ -37,6 +41,7 @@ impl BuildkiteCredentials {
                 instance: None,
             },
             api,
+            agent_api,
         })
     }
 
@@ -83,6 +88,7 @@ mod tests {
             assert_eq!(credentials.parts().unwrap(), (organization, cluster));
             assert_eq!(credentials.organization(), organization);
             assert_eq!(credentials.api.as_str(), "https://api.buildkite.com/");
+            assert_eq!(credentials.agent_api.as_str(), "https://agent.buildkite.com/");
         }
         for bad in ["acme", "acme/ ", "Acme/default", "/default", "ac.me/default"] {
             let error = credentials(bad, None).unwrap_err();

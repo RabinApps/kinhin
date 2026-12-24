@@ -1,16 +1,21 @@
 //! What the engine asks of Buildkite. Ported from `BuildkiteForge.swift`.
 
+use std::collections::BTreeSet;
+
 use async_trait::async_trait;
+use kinhin_bootstrap::buildkite_tags;
 use kinhin_domain::{
-    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRegistration,
-    ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep,
-    Secret,
+    AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
+    ForgeJob, ForgeRegistration, ForgeRunner, JobAcquisition, JobAcquisitionForge, JobCorrelation, JobOutcome,
+    PipelineDetail, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, Secret, Timestamp,
 };
 
+use super::claims::JobClaims;
 use super::models::{Build, BuildJob, Cluster, Job};
 use super::rules::{queue_of, satisfies};
 use super::{BuildkiteClient, EngineProcess};
 use crate::Error;
+use crate::history::newest;
 use crate::log_text::clean_log;
 
 /// The queue without a name in a cluster that does not say which one it is.
@@ -38,6 +43,7 @@ pub struct BuildkiteForge {
     /// The queue of jobs and agents that name none.
     default_queue: String,
     agent_token: Secret<String>,
+    claims: JobClaims,
 }
 
 impl BuildkiteForge {
@@ -79,6 +85,7 @@ impl BuildkiteForge {
         let agent_token = client
             .create_agent_token(&cluster, &engine.description(&account))
             .await?;
+        let claims = JobClaims::new(client.stacks(&agent_token)?, &account, &engine.host);
         Ok(Self {
             client,
             account,
@@ -86,6 +93,7 @@ impl BuildkiteForge {
             cluster: cluster.id,
             default_queue,
             agent_token,
+            claims,
         })
     }
 
@@ -97,6 +105,12 @@ impl BuildkiteForge {
         };
         let jobs = self.client.builds().await?.into_iter().flat_map(Build::into_jobs);
         Ok(jobs.filter(is_ours))
+    }
+
+    /// The job `id` when it is not over. A pool can take jobs that the account's own labels do not.
+    async fn job(&self, id: &str) -> Result<Option<BuildJob>, Error> {
+        let mut jobs = self.client.builds().await?.into_iter().flat_map(Build::into_jobs);
+        Ok(jobs.find(|job| job.id() == id))
     }
 }
 
@@ -173,12 +187,20 @@ impl Forge for BuildkiteForge {
         self.runners().await
     }
 
+    /// A short job can start and end between two reads of the agents.
+    async fn runners_reported_finished(&self, names: &[String]) -> BTreeSet<String> {
+        self.claims.finished(names).await
+    }
+
     async fn delete_runner(&self, id: &str) -> Result<(), ForgeError> {
         Ok(self.client.stop_agent(id).await?)
     }
 
     async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
-        let queued = self.jobs().await?.filter(BuildJob::is_queued);
+        let held = self.claims.held();
+        // Until its runner has it, a job that is held still waits. The instance for it would look like one too many.
+        let waits = |job: &BuildJob| job.is_queued() || job.is_reserved() && held.contains(job.id());
+        let queued = self.jobs().await?.filter(waits);
         Ok(queued.map(Into::into).collect())
     }
 
@@ -229,5 +251,53 @@ impl Forge for BuildkiteForge {
             truncated,
             fetched_at: now.into(),
         }))
+    }
+
+    fn job_acquisition(&self) -> Option<&dyn JobAcquisitionForge> {
+        Some(self)
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        Some(self)
+    }
+}
+
+/// A `strict` runner starts with a token for one job. The token of the cluster could register more agents, which take any
+/// job. See <https://buildkite.com/docs/agent/self-hosted/job-acquisition-tokens>.
+#[async_trait]
+impl JobAcquisitionForge for BuildkiteForge {
+    async fn acquire_job(
+        &self,
+        runner_name: &str,
+        labels: Option<&[String]>,
+    ) -> Result<Option<JobAcquisition>, ForgeError> {
+        let tags = buildkite_tags(&self.labels, labels.unwrap_or_default());
+        let queue = queue_of(&tags, &self.default_queue);
+        let can_take = |rules: &[String]| satisfies(&tags, rules, &self.default_queue);
+        Ok(self.claims.acquire(runner_name, queue, can_take).await?)
+    }
+
+    async fn job_correlation(&self, job_id: &str) -> Result<Option<JobCorrelation>, ForgeError> {
+        let mut job = self.job(job_id).await?;
+        if job.is_none() {
+            // The builds that are remembered can be older than the job.
+            self.client.forget_builds();
+            job = self.job(job_id).await?;
+        }
+        Ok(job.map(BuildJob::into_correlation))
+    }
+}
+
+#[async_trait]
+impl FinishedJobsForge for BuildkiteForge {
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError> {
+        if limit == 0 {
+            return Ok(Some(Vec::new()));
+        }
+        let builds = self.client.passed_builds(since).await?.into_iter();
+        let jobs = builds
+            .flat_map(Build::into_jobs)
+            .filter(|job| job.rules_in(&self.cluster).is_some());
+        Ok(Some(newest(jobs.filter_map(BuildJob::into_passed), since, limit)))
     }
 }

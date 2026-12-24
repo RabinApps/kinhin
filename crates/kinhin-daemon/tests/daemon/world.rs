@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::{Docker, Webhook};
+use kinhin_config::{Account, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::credentials::{self, Environment};
 use kinhin_core::host::HostResources;
@@ -17,16 +17,18 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     Client, Connect, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming, Listen, Outside,
-    Stream, Terminal, Workshop,
+    Programs, Stream, Terminal, ThisMachine, Workshop,
 };
 use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret};
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
-use kinhin_schema::rpc::FleetStatus;
+use kinhin_images::{BakedImages, DockerImages};
+use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::{FakeForge, FakeQueue};
 use kinhin_testkit::os::FaultyOs;
 use kinhin_testkit::runtime::FakeRuntime;
+use serde::de::DeserializeOwned;
 use tempfile::TempDir;
 use tokio::io::duplex;
 use tokio::sync::{mpsc, oneshot};
@@ -38,6 +40,7 @@ pub const CONFIG: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api
 docker: {image: runner, max_slots: 20}
 runtimes: {default: docker, tart: {enabled: false}}
 isolation: shared
+image_updates: {mode: off}
 ";
 /// A reason to [`refuse`](World::refuse) that makes the forge panic instead.
 pub const PANIC: &str = "panic";
@@ -63,6 +66,13 @@ pub struct TestOutside {
     /// What the webhooks were told, with the token that was there.
     pub told: Arc<Mutex<Vec<String>>>,
     pub has_no_webhooks: AtomicBool,
+    pub programs: Mutex<Programs>,
+    /// What each token sees on its forge, or why it sees nothing.
+    pub repositories: Mutex<Result<Option<Vec<String>>, String>>,
+    /// Has the images of Docker, for a test that is about them.
+    pub images: Mutex<Option<ThisMachine>>,
+    /// The accounts and tokens that were asked about.
+    pub asked: Mutex<Vec<(Account, String)>>,
 }
 
 struct TestDelivery {
@@ -101,6 +111,10 @@ impl Outside for TestOutside {
         self.runtime.clone()
     }
 
+    fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
+        self.images.lock().unwrap().as_ref().unwrap().images(docker, baked)
+    }
+
     fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
         self.host.clone()
     }
@@ -109,6 +123,16 @@ impl Outside for TestOutside {
         let mut findings = self.docker.lock().unwrap().clone();
         findings.health = findings.health.filter(|_| docker.is_some());
         findings
+    }
+
+    fn programs(&self) -> Programs {
+        self.programs.lock().unwrap().clone()
+    }
+
+    async fn repositories(&self, account: &Account, token: Secret<String>) -> Result<Option<Vec<String>>, String> {
+        let asked = (account.clone(), token.expose().clone());
+        self.asked.lock().unwrap().push(asked);
+        self.repositories.lock().unwrap().clone()
     }
 
     async fn has_host_agent(&self) -> Result<bool, String> {
@@ -296,6 +320,10 @@ impl World {
                 agent_problem: Mutex::default(),
                 told: Arc::default(),
                 has_no_webhooks: AtomicBool::new(false),
+                programs: Mutex::default(),
+                repositories: Mutex::new(Ok(Some(vec!["acme/api".to_owned()]))),
+                images: Mutex::default(),
+                asked: Mutex::default(),
             }),
             door: Arc::default(),
             redactor: Arc::new(LogRedactor::new().unwrap()),
@@ -476,4 +504,15 @@ pub async fn until(what: &str, is_so: impl AsyncFn() -> bool) {
         }
     };
     assert!(timeout(LIMIT, wait).await.is_ok(), "never: {what}");
+}
+
+/// The answer's payload.
+pub fn read<T: DeserializeOwned>(answer: RpcResponse) -> T {
+    serde_json::from_slice(answer.payload.unwrap().document()).unwrap()
+}
+
+/// Asks for something that needs no parameters.
+pub async fn ask<T: DeserializeOwned>(client: &Client, method: RpcMethod) -> T {
+    let answer = client.command(method, None).await.unwrap();
+    read(answer)
 }

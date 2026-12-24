@@ -142,7 +142,7 @@ async fn the_token_does_not_follow_a_link_elsewhere() {
             .mount(&server)
             .await;
         let error = Rig::new().client("", &own).list_scopes().await.unwrap_err();
-        assert!(matches!(error, Error::UntrustedBuildkiteLink(_)), "{error}");
+        assert!(matches!(error, Error::UntrustedLink { .. }), "{error}");
         assert_masked(&error);
     }
 }

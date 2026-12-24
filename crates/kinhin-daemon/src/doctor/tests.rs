@@ -273,11 +273,31 @@ fn each_forge_has_a_row() {
         [
             ("github", "stored in the token file · scope: acme/hub", true),
             (
+                "gitlab",
+                "no token stored — add a gitlab account to config.yaml, then run: kinhin auth set --account NAME",
+                false
+            ),
+            (
                 "gitea",
                 "stored in the token file · scope: acme/api @ https://b.example.com",
                 true
             ),
             ("forgejo", "locked", false),
+            (
+                "buildkite",
+                "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
+                false
+            ),
+            (
+                "azuredevops",
+                "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
+                false
+            ),
+            (
+                "bitbucket",
+                "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
+                false
+            ),
         ]
     );
 }
@@ -293,8 +313,12 @@ fn a_forge_without_an_account_says_what_to_add() {
         details,
         [
             "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+            "no token stored — add a gitlab account to config.yaml, then run: kinhin auth set --account NAME",
             "no token stored — add a gitea account to config.yaml, then run: kinhin auth set --account NAME",
             "stored in the token file — add a forgejo account to config.yaml to use it",
+            "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
+            "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
+            "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
         ]
     );
     assert!(rows.iter().all(|row| !row.configured && row.scope.is_none()));
@@ -303,7 +327,7 @@ fn a_forge_without_an_account_says_what_to_add() {
         tokens: tokens(TokenState::Missing),
         ..healthy()
     });
-    let gitea = &missing.auth.forges[1];
+    let gitea = &missing.auth.forges[2];
     assert_eq!(gitea.detail, "no token stored — run: kinhin auth set --account gitea");
     assert_eq!(
         (gitea.scope.as_deref(), gitea.instance.as_deref(), gitea.configured),

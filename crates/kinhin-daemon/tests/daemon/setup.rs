@@ -41,13 +41,9 @@ async fn assert_reason(world: World, problem: SetupProblem, expected: &str) {
 async fn the_status_says_what_is_in_the_way() {
     let configs = [
         ("accounts: [", SetupProblem::ConfigInvalid, "config: not valid YAML"),
+        ("max_runners: many\n", SetupProblem::ConfigInvalid, "config: "),
         (
-            "max_runners: 2\nmax_runner: 3\n",
-            SetupProblem::ConfigInvalid,
-            "config: ",
-        ),
-        (
-            "docker: {image: runner}\n",
+            "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\n",
             SetupProblem::NoAccounts,
             "no forge ready — add an account under `accounts:`",
         ),

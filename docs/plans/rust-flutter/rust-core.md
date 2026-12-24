@@ -118,10 +118,10 @@ they merge. The Rust parts:
 |---|---|---|---|
 | Typical times per runtime and step, queue and job estimates, confidence | `kinhin-plan`, module `eta` | 06 step 1 | Done |
 | `eta:` settings, their limits and messages | `kinhin-config` | 03 step 4 | Done |
-| `finishedJobs`, as the trait `FinishedJobsForge` behind `Forge::history`. GitHub, GitLab, Gitea 1.25 or newer, Buildkite, Azure DevOps and Bitbucket have it; Forgejo does not | `kinhin-domain`, `kinhin-forges` | 04 steps 3 to 5, Gitea first | The trait is there and a rebuild uses it. No forge has it yet, so a rebuild only knows the jobs this engine saw |
+| `finishedJobs`, as the trait `FinishedJobsForge` behind `Forge::history`. GitHub, GitLab, Gitea 1.25 or newer, Buildkite, Azure DevOps and Bitbucket have it; Forgejo does not | `kinhin-domain`, `kinhin-forges` | 04 steps 3 to 5, Gitea first | Done, against mock servers |
 | `eta.sqlite`, recording a finished job, merging histories in a rebuild | `kinhin-fleet`, module `eta` | 06 step 9 | Done |
 | `eta_status`, `eta_clear`, `eta_rebuild`, and `estimatedDurationSeconds` on pipeline jobs and steps | `kinhin-schema`, `kinhin-daemon` | 06 step 9 | Done, in `rpc-rust.schema.json`: the pull requests do not add them to `rpc.schema.json`. Once they do, they move there |
-| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | Not started |
+| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | The three commands are done. `eta` in the status document is not |
 
 - **Same database file.** Both engines read and write `eta.sqlite` with the tables Swift creates, so a switch keeps the history. `daemon.lock` already
   allows one engine at a time. The file joins [state-format.md](../../state-format.md) and gets a fixture once the pull requests merge.

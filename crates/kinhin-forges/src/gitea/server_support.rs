@@ -15,25 +15,6 @@ pub(super) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// An endpoint the server may lack. A 404 is remembered, so that it is not asked for on every poll.
-#[derive(Default)]
-pub(super) struct Absence {
-    since: Mutex<Option<Duration>>,
-}
-
-impl Absence {
-    /// Whether the endpoint is known to be missing at `now`.
-    pub(super) fn is_known(&self, now: Duration) -> bool {
-        let mut since = lock(&self.since);
-        *since = since.filter(|since| now.saturating_sub(*since) < RECHECK_AFTER);
-        since.is_some()
-    }
-
-    pub(super) fn record(&self, now: Duration) {
-        *lock(&self.since) = Some(now);
-    }
-}
-
 /// Whether the server can hold a `strict` runner to one job: Gitea from 1.24 and Forgejo from 15 register it as ephemeral.
 /// An older one ignores the flag and keeps the runner's credentials good for any later job, also after its instance is
 /// deleted, so `strict` starts no runner for it.
@@ -103,17 +84,6 @@ mod tests {
 
     const fn secs(seconds: u64) -> Duration {
         Duration::from_secs(seconds)
-    }
-
-    // UnlistedRunnerWatchTests, the memory of the 404
-    #[test]
-    fn a_missing_endpoint_is_asked_for_again_after_ten_minutes() {
-        let absence = Absence::default();
-        assert!(!absence.is_known(secs(5)));
-        absence.record(secs(5));
-        assert!(absence.is_known(secs(604)));
-        assert!(!absence.is_known(secs(605)));
-        assert!(!absence.is_known(secs(5)), "the answer is forgotten, not only old");
     }
 
     // OneJobRunnerTests, the version table

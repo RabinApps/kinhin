@@ -1,8 +1,12 @@
 //! The commands. `RunCommands.swift`.
 
+mod alerts;
+mod config;
 mod control;
 mod doctor;
+mod eta;
 mod heal;
+mod image;
 mod reset;
 mod service;
 mod setup;
@@ -12,7 +16,7 @@ mod status;
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::{Command, SetupCommand};
+use crate::arguments::{Command, ConfigCommand, SetupCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -40,6 +44,13 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
             decision: Some(decision),
             ..
         } => heal::decide(&machine, &decision, output).await,
+        Command::Eta { format, command } => eta::run(&machine, format, command, output).await,
+        Command::Image { command } => image::run(machine, command, output).await,
+        Command::Alerts { command } => alerts::run(machine, command, output).await,
+        Command::Config { force, command } => {
+            let force = command.map_or(force, |ConfigCommand::Init { force }| force);
+            config::init(machine, force, output).await
+        }
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Setup {
             command: SetupCommand::Repair { target },

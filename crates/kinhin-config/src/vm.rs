@@ -102,15 +102,22 @@ pub(crate) fn read_guest(written: &written::Config, vm: &Vm, is_strict: bool) ->
     })
 }
 
-/// A minute to a day: no install finishes sooner, and a stuck one must end.
 fn read_bake_timeout(written: &written::Duration) -> Result<i64> {
-    match written.seconds() {
-        Some(seconds) if (60..=86_400).contains(&seconds) => Ok(seconds),
-        _ => invalid!(
+    match bake_timeout(&written.0) {
+        Some(seconds) => Ok(seconds),
+        None => invalid!(
             "image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"{}\"",
             written.0
         ),
     }
+}
+
+/// The seconds of a value of `image_bake_timeout`, such as `45m`. `None` unless it is from a minute to a day: no install
+/// finishes sooner, and a stuck one must end.
+#[must_use]
+pub fn bake_timeout(text: &str) -> Option<i64> {
+    let seconds = written::Duration(text.to_owned()).seconds();
+    seconds.filter(|seconds| (60..=86_400).contains(seconds))
 }
 
 fn read_tart(written: &written::Tart) -> Result<Tart> {

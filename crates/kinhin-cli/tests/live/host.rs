@@ -101,6 +101,7 @@ impl TestHost {
         let config = format!(
             "accounts: [{{name: live, forge: {forge}, scope: {scope}, instance: '{url}', allow_insecure_http: true{account}}}]
 docker: {{image: {image}, cpus: 1, memory_gb: 1}}
+image_updates: {{mode: off}}
 runtimes: {{default: docker, tart: {{enabled: false}}{routes}}}
 reserve: {{cpu: 0, memory_gb: 0, disk_gb: 0}}
 disk_gb: 1

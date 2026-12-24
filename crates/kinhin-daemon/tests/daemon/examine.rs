@@ -8,26 +8,16 @@ use kinhin_daemon::Client;
 use kinhin_domain::HostOs;
 use kinhin_schema::rpc::{
     ConfigReply, ConfigValidateRequest, ConfigValidation, DoctorReply, DoctorRequest, HostInfoReply,
-    HostInfoReplySystem, RpcMethod, RpcResponse, RuntimeId, SetupProblem,
+    HostInfoReplySystem, RpcMethod, RuntimeId, SetupProblem,
 };
-use serde::de::DeserializeOwned;
 use serde_json::json;
 
-use crate::world::{CONFIG, PANIC, World};
+use crate::world::{CONFIG, PANIC, World, ask, read};
 
 /// What `kinhin config init` leaves: a file nobody has filled in.
 fn without_accounts() -> String {
     let rest = CONFIG.split_once('\n').unwrap().1;
     format!("accounts: []\n{rest}")
-}
-
-fn read<T: DeserializeOwned>(answer: RpcResponse) -> T {
-    serde_json::from_slice(answer.payload.unwrap().document()).unwrap()
-}
-
-async fn ask<T: DeserializeOwned>(client: &Client, method: RpcMethod) -> T {
-    let answer = client.command(method, None).await.unwrap();
-    read(answer)
 }
 
 async fn validate(client: &Client, text: &str) -> ConfigValidation {
@@ -126,6 +116,11 @@ async fn the_config_comes_as_values_too() {
     assert!(!keys.contains(&"max_runners") && !keys.contains(&"x-more"), "{keys:?}");
 
     world.configure(&format!("{CONFIG}max_runners: -1\n"));
+    let wrong = get().await;
+    // It is there to be mended.
+    let bounds = wrong.config.map(|config| config.max_runners);
+    assert!(wrong.problem.is_some() && bounds.is_some_and(|most| most.is_some()));
+    world.configure(&format!("{CONFIG}max_runners: many\n"));
     let wrong = get().await;
     assert!(wrong.problem.is_some() && wrong.config.is_none());
     daemon.end().await.unwrap();

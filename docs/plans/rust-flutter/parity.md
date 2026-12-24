@@ -36,7 +36,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The app's config methods, setup methods, credentials and jobs over RPC | X2 |
+| The rest of the app's methods over RPC: `setup_finish`, `job_*` and what `setup_status`, `runtimes_status` and `credential_*` do not cover | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | X4 |
 | `config export` and `import`, `issue` and the support bundle, `keychain-verify` | X5 |

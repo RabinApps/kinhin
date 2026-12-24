@@ -5,7 +5,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::future::Future;
-use std::io::{self, BufRead, BufReader, IsTerminal, Write};
+use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::mem;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -20,14 +20,15 @@ use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, ServiceError,
-    ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
+    ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, RunnerFeeds,
+    ServiceError, ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
 };
 use kinhin_domain::{BuildKind, InstanceNaming};
 use tokio::task::spawn_blocking;
 
 use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
 use crate::output::Output;
+use crate::terminal::{Hidden, hide_input};
 
 /// Where the sandbox users of a Mac have their homes. `SandboxUser` in Swift.
 const SANDBOX_HOMES: &str = "/private/var/kinhin-sandbox";
@@ -65,6 +66,8 @@ pub struct Process {
     pub listen: fn() -> io::Result<EndRequest>,
     /// The same, also for the terminal being closed. For a command that has something to put back.
     pub listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
+    /// Hides what is typed into standard input, if that is possible.
+    pub hide_input: Box<dyn Fn() -> Option<Hidden> + Send + Sync>,
     /// The system.
     pub platform: Platform,
     /// How this program was built.
@@ -77,6 +80,8 @@ pub struct Process {
     pub connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
     /// Where the runner agent of host mode is downloaded from.
     pub agent_source: HostAgentSource,
+    /// Where the newest versions of the runner agents for images are found.
+    pub runner_feeds: RunnerFeeds,
 }
 
 impl Process {
@@ -99,12 +104,14 @@ impl Process {
             redactor: LogRedactor::new,
             listen,
             listen_in_terminal: Box::new(listen_in_terminal),
+            hide_input: Box::new(hide_input),
             platform: Platform::CURRENT,
             build: BuildKind::CURRENT,
             executable,
             runner: Arc::new(SystemRunner::new(Reach::Process)),
             connect: Box::new(Client::new),
             agent_source: HostAgentSource::default(),
+            runner_feeds: RunnerFeeds::default(),
         }
     }
 
@@ -122,12 +129,14 @@ impl Process {
             redactor: self.redactor,
             listen: self.listen,
             listen_in_terminal: self.listen_in_terminal,
+            hide_input: self.hide_input,
             platform: self.platform,
             build: self.build,
             executable: self.executable,
             runner: self.runner,
             connect: self.connect,
             agent_source: self.agent_source,
+            runner_feeds: self.runner_feeds,
         };
         (machine, Output::new(self.stdout, self.stderr))
     }
@@ -145,18 +154,22 @@ fn executable() -> io::Result<PathBuf> {
     env::current_exe().and_then(fs::canonicalize)
 }
 
+/// The most bytes of a line that is read. Anything a person types, or a token, is far shorter.
+const MAX_LINE: u64 = 1024 * 1024;
+
 /// Standard input, line by line.
 pub(crate) struct Input(Arc<Mutex<Box<dyn BufRead + Send>>>);
 
 impl Input {
-    /// The next line without the spaces around it, or `None` at the end.
+    /// The next line without the spaces around it, or `None` at the end or when it does not end.
     pub(crate) async fn line(&self) -> Option<String> {
         let input = Arc::clone(&self.0);
         let read = spawn_blocking(move || {
             let mut line = String::new();
             let mut input = input.lock().unwrap_or_else(PoisonError::into_inner);
-            let read = input.read_line(&mut line);
-            read.ok().filter(|bytes| *bytes > 0).map(|_| line.trim().to_owned())
+            let read = (&mut *input).take(MAX_LINE).read_line(&mut line);
+            let is_whole = |bytes: &usize| *bytes > 0 && u64::try_from(*bytes).is_ok_and(|bytes| bytes < MAX_LINE);
+            read.ok().filter(is_whole).map(|_| line.trim().to_owned())
         });
         read.await.unwrap_or_default()
     }
@@ -185,12 +198,14 @@ pub(crate) struct Machine {
     redactor: fn() -> Result<LogRedactor, regex::Error>,
     listen: fn() -> io::Result<EndRequest>,
     listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
+    pub(crate) hide_input: Box<dyn Fn() -> Option<Hidden> + Send + Sync>,
     pub(crate) platform: Platform,
     build: BuildKind,
     executable: fn() -> io::Result<PathBuf>,
     runner: Arc<dyn CommandRunner>,
     connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
     pub(crate) agent_source: HostAgentSource,
+    runner_feeds: RunnerFeeds,
 }
 
 impl Machine {
@@ -317,7 +332,7 @@ impl Machine {
             home: self.home.clone(),
             path,
             docker,
-            runner: Arc::new(SystemRunner::new(Reach::Process)),
+            runner: self.runner,
             supervisor,
             temporary_directory: self.temporary_directory,
             os: Arc::clone(&os),
@@ -326,6 +341,7 @@ impl Machine {
             redactor: Arc::clone(&redactor),
             naming: naming.clone(),
             agent_source: self.agent_source,
+            runner_feeds: self.runner_feeds,
         };
         let credentials = credentials::Settings {
             os: Arc::clone(&os),

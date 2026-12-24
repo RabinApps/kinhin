@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use kinhin_domain::{ForgeId, RedactedText, Secret};
+use kinhin_domain::{ForgeId, Secret, Timestamp};
 use percent_encoding::utf8_percent_encode;
 use reqwest::header::LINK;
 use reqwest::{Method, Url};
@@ -14,8 +14,9 @@ use super::BuildkiteCredentials;
 use super::models::{
     Agent, AgentToken, Build, Cluster, CreatedAgentToken, JobLog, NewAgentToken, Organization, Queue, TokenInfo,
 };
+use super::stacks::StacksClient;
 use crate::cache::SharedList;
-use crate::http::encoding::QUERY_VALUE;
+use crate::http::encoding::{QUERY_VALUE, identifier, segment};
 use crate::http::{Answer, Call, MAX_RESPONSE_BYTES, Services, Style, Transport, pagination};
 use crate::json::decode;
 use crate::{Error, ForgeHttp, RepoRef};
@@ -49,7 +50,7 @@ impl BuildkiteClient {
     pub fn new(http: ForgeHttp, credentials: BuildkiteCredentials) -> Result<Self, Error> {
         let token = &credentials.unified.token;
         http.services().redactor.register_secret(token.expose());
-        let Some(style) = Style::buildkite(token) else {
+        let Some(style) = Style::bearer(FORGE, token) else {
             return Err(Error::Unauthorized { forge: FORGE });
         };
         Ok(Self {
@@ -66,6 +67,25 @@ impl BuildkiteClient {
 
     pub(super) const fn services(&self) -> &Services {
         self.transport.http().services()
+    }
+
+    /// The API for agents, as one that has `token`.
+    pub(super) fn stacks(&self, token: &Secret<String>) -> Result<StacksClient, Error> {
+        StacksClient::new(self.transport.http().clone(), token, self.credentials.agent_api.clone())
+    }
+
+    /// Has the next [`builds`](Self::builds) ask Buildkite.
+    pub(super) fn forget_builds(&self) {
+        self.builds.invalidate();
+    }
+
+    /// The builds that passed at `since` or later, with their jobs, newest first.
+    pub(super) async fn passed_builds(&self, since: Timestamp) -> Result<Vec<Build>, Error> {
+        let path = format!("{}/builds", self.organization_path());
+        let since = since.to_iso8601();
+        let since = utf8_percent_encode(&since, QUERY_VALUE);
+        self.paged("builds", &path, &format!("state=passed&finished_from={since}&"))
+            .await
     }
 
     /// Refuses a token that lacks a scope.
@@ -94,7 +114,7 @@ impl BuildkiteClient {
                 cluster: wanted.to_owned(),
             });
         };
-        identifier(&cluster.id, "the cluster id is not a plain identifier")?;
+        identifier(FORGE, &cluster.id, "the cluster id is not a plain identifier")?;
         Ok(cluster)
     }
 
@@ -153,7 +173,7 @@ impl BuildkiteClient {
     }
 
     pub(super) async fn delete_agent_token(&self, cluster: &Cluster, token: &AgentToken) -> Result<(), Error> {
-        let id = identifier(&token.id, "the agent token id is not a plain identifier")?;
+        let id = identifier(FORGE, &token.id, "the agent token id is not a plain identifier")?;
         let url = self.url(&format!("{}/tokens/{id}", self.cluster_path(cluster)));
         let deleted = self.transport.send(Method::DELETE, url, MAX_RESPONSE_BYTES).await;
         deleted.map(drop)
@@ -173,7 +193,7 @@ impl BuildkiteClient {
 
     /// Stops an agent and whatever it runs. One that is not connected any more is as good as stopped.
     pub(super) async fn stop_agent(&self, id: &str) -> Result<(), Error> {
-        let id = identifier(id, "the agent id is not a plain identifier")?;
+        let id = identifier(FORGE, id, "the agent id is not a plain identifier")?;
         let url = self.url(&format!("{}/agents/{id}/stop", self.organization_path()));
         let call = Call::new(Method::PUT, url, MAX_RESPONSE_BYTES).with_json(r#"{"force":true}"#.to_owned());
         let stopped = self.transport.call(call).await;
@@ -240,20 +260,9 @@ impl BuildkiteClient {
             let next = link.and_then(next_page).filter(|_| !batch.is_empty());
             found.extend(batch);
             let Some(next) = next else { break };
-            url = self.trusted(next)?;
+            url = pagination::trusted(FORGE, &self.credentials.api, next, &*self.services().redactor)?;
         }
         Ok(found)
-    }
-
-    /// The address of the next page. The token goes there, so it has to be on the server of the first one.
-    fn trusted(&self, link: &str) -> Result<Url, Error> {
-        let is_api = |url: &Url| {
-            url.origin() == self.credentials.api.origin() && url.username().is_empty() && url.password().is_none()
-        };
-        Url::parse(link).ok().filter(is_api).ok_or_else(|| {
-            let link = RedactedText::new(link, &*self.services().redactor);
-            Error::UntrustedBuildkiteLink(link)
-        })
     }
 
     /// Reads the JSON at `path`. `what` names it in an error.
@@ -270,22 +279,9 @@ impl BuildkiteClient {
     }
 }
 
-/// `name` as one part of a path. An address drops the parts `.` and `..`, however they are written.
+/// `name` as one part of a path.
 fn encoded(name: &str) -> Result<String, Error> {
-    if matches!(name, "" | "." | "..") {
-        let what = "a name in the answer is not usable in an address";
-        return Err(Error::UnusableAnswer { forge: FORGE, what });
-    }
-    Ok(utf8_percent_encode(name, QUERY_VALUE).to_string())
-}
-
-/// `id`, which has letters, digits, `-` and `_`. `what` says what is wrong otherwise.
-fn identifier<'a>(id: &'a str, what: &'static str) -> Result<&'a str, Error> {
-    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_');
-    if id.is_empty() || !id.bytes().all(is_plain) {
-        return Err(Error::UnusableAnswer { forge: FORGE, what });
-    }
-    Ok(id)
+    segment(FORGE, name)
 }
 
 /// The target of the `rel="next"` entry of a `Link` header (RFC 8288).
@@ -322,19 +318,6 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(next_page(link), target, "{link}");
-        }
-    }
-
-    // ForgePathIDTests, and BuildkiteClient.url
-    #[test]
-    fn what_an_answer_names_cannot_lead_elsewhere() {
-        assert_eq!(encoded("a b/../c?#%").unwrap(), "a%20b%2F..%2Fc%3F%23%25");
-        for bad in ["", ".", ".."] {
-            assert!(encoded(bad).is_err(), "{bad}");
-        }
-        assert_eq!(identifier("0190-a_B", "").unwrap(), "0190-a_B");
-        for bad in ["", "a/b", "..", "a%2fb", "é"] {
-            assert!(identifier(bad, "").is_err(), "{bad}");
         }
     }
 }

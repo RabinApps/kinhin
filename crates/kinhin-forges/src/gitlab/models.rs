@@ -1,7 +1,8 @@
 //! What GitLab answers. Ported from `GitLabModels.swift`.
 
 use kinhin_domain::{
-    ForgeJob, JobCorrelation, JobOutcome, JobResult, PipelineJob, PipelineStepState, ReferenceDate, Timestamp,
+    FinishedJob, ForgeJob, JobCorrelation, JobOutcome, JobResult, PipelineJob, PipelineStepState, ReferenceDate,
+    Timestamp,
 };
 use serde::{Deserialize, Serialize};
 
@@ -128,6 +129,7 @@ pub(super) struct JobEntry {
     pipeline: Option<PipelineName>,
     created_at: Option<String>,
     started_at: Option<String>,
+    finished_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +169,28 @@ pub(super) struct Job {
 }
 
 impl JobEntry {
+    pub(super) fn finished_at(&self) -> Option<Timestamp> {
+        date(self.finished_at.as_deref())
+    }
+
+    /// It as a job of the past that went well; `None` when GitLab does not say when it ended.
+    pub(super) fn into_finished(self, project: &Project) -> Option<FinishedJob> {
+        let completed_at = Some(self.finished_at()?);
+        let job = self.read_from(project);
+        Some(FinishedJob {
+            outcome: JobOutcome {
+                result: Some(JobResult::Success),
+                started_at: job.started_at,
+                completed_at,
+                ..JobOutcome::default()
+            },
+            correlation: JobCorrelation {
+                completed_at,
+                ..job.correlation()
+            },
+        })
+    }
+
     pub(super) fn read_from(self, project: &Project) -> Job {
         let (pipeline, source, pipeline_ref) = self
             .pipeline
@@ -193,19 +217,25 @@ impl JobEntry {
     }
 }
 
+impl Job {
+    fn correlation(&self) -> JobCorrelation {
+        JobCorrelation {
+            run_id: self.pipeline.map(|id| id.to_string()),
+            job_id: Some(self.id.to_string()),
+            job_name: Some(self.name.clone()),
+            repository: Some(self.project.path.clone()),
+            enqueued_at: self.created_at,
+            started_at: self.started_at,
+            ..JobCorrelation::default()
+        }
+    }
+}
+
 impl From<Job> for ForgeJob {
     /// The ref of a merge request can hold a fork's code, so its jobs count as those of a fork.
     fn from(job: Job) -> Self {
         Self {
-            correlation: Some(JobCorrelation {
-                run_id: job.pipeline.map(|id| id.to_string()),
-                job_id: Some(job.id.to_string()),
-                job_name: Some(job.name.clone()),
-                repository: Some(job.project.path.clone()),
-                enqueued_at: job.created_at,
-                started_at: job.started_at,
-                ..JobCorrelation::default()
-            }),
+            correlation: Some(job.correlation()),
             repository: Some(job.project.path),
             labels: Some(job.tags),
             is_fork: job.is_merge_request,

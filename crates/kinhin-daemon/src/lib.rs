@@ -54,6 +54,7 @@
 //! | `alerting` | Tells the webhooks of `alerts:` about the problems of the fleet |
 //! | `reset` | Removes what kinhin keeps on this machine |
 //! | `run` | The daemon from its start to its end |
+//! | `tools` | Says what runs jobs on this machine, and how to install what is missing |
 //! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
 
@@ -75,6 +76,7 @@ mod run;
 mod server;
 mod service;
 mod signals;
+mod tools;
 mod transport;
 mod wire;
 mod workshop;
@@ -83,7 +85,8 @@ use std::path::PathBuf;
 
 use kinhin_core::paths::Paths;
 
-pub use call::{Call, ConfigChange, DRAIN_LEASE};
+pub use alerting::{AlertTestError, Tested};
+pub use call::{Call, ConfigChange, DRAIN_LEASE, ProbeTarget, TokenOwner};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
@@ -93,15 +96,24 @@ pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use signals::EndRequests;
+pub use tools::Programs;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
+pub use kinhin_fleet::ImageSource;
 pub use kinhin_fleet::Timings;
 pub use kinhin_fleet::healing::HealingTimings;
+// For `kinhin image`, which needs no daemon.
+pub use kinhin_images::{
+    BaseImage, Candidate, DockerBake, ImageError, InstalledImage, Refusal as ImageRefusal, Registry, RunnerFeeds,
+    UpdateStatus, base_image_problem, is_installed, plan_prune,
+};
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 // For the command that installs the runner agent of host mode, which needs no daemon.
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
-pub use workshop::{ALERT_INTERVAL, Built, DockerFindings, ImageFound, Outside, SetupError, ThisMachine, Workshop};
+pub use workshop::{
+    ALERT_INTERVAL, Built, DockerFindings, ImageFound, Images, Outside, SetupError, ThisMachine, Workshop,
+};
 
 /// The daemon's socket.
 #[must_use]

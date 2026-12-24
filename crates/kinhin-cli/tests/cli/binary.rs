@@ -82,3 +82,42 @@ fn a_daemon_and_its_clients_talk() {
     let after = kinhin(folder.path(), &["status"]);
     assert_eq!((after.0, after.1.as_str()), (Some(1), "daemon: not running\n"));
 }
+
+/// Ctrl-C at the hidden prompt: the process ends although nobody typed anything, and the terminal shows what is typed.
+#[cfg(unix)]
+#[test]
+fn an_interrupted_prompt_leaves_the_terminal_as_it_was() {
+    use std::fs::File;
+    use std::io::{BufRead, BufReader};
+
+    use rustix::process::{Pid, Signal, kill_process};
+    use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
+    use rustix::termios::{LocalModes, tcgetattr};
+
+    let controller = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).unwrap();
+    grantpt(&controller).unwrap();
+    unlockpt(&controller).unwrap();
+    let name = ptsname(&controller, Vec::new()).unwrap();
+    let terminal = File::options()
+        .read(true)
+        .write(true)
+        .open(name.to_str().unwrap())
+        .unwrap();
+    let shows = || tcgetattr(&terminal).unwrap().local_modes.contains(LocalModes::ECHO);
+
+    let folder = tempfile::tempdir().unwrap();
+    let mut asking = command(folder.path(), &["alerts", "set-token", "ops"])
+        .stdin(terminal.try_clone().unwrap())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut prompt = String::new();
+    let mut stdout = BufReader::new(asking.stdout.take().unwrap());
+    stdout.read_line(&mut prompt).unwrap();
+    assert!(prompt.starts_with("Paste the token for 'ops'"), "{prompt}");
+    assert!(!shows());
+    kill_process(Pid::from_child(&asking), Signal::INT).unwrap();
+    assert_eq!(asking.wait().unwrap().code(), Some(130));
+    assert!(shows());
+}

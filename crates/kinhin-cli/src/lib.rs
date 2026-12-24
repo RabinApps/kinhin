@@ -12,6 +12,7 @@
 //! | `output` | Text and JSON that cannot drive the terminal |
 //! | `findings` | What the doctor found, for a person |
 //! | `report` | The fleet's status for a person |
+//! | `terminal` | Hides what a person types |
 #![forbid(unsafe_code)]
 
 mod arguments;
@@ -21,8 +22,10 @@ mod findings;
 mod output;
 mod process;
 mod report;
+mod terminal;
 
 pub use process::{EndRequest, Process};
+pub use terminal::Hidden;
 
 use arguments::parse;
 

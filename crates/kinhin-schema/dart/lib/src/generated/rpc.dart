@@ -17,12 +17,16 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.configEdit, gated: true, request: PayloadSpec('ConfigEditRequest', optional: false), response: PayloadSpec('ConfigEditReply', optional: false)),
   MethodSpec(RpcMethod.configGet, gated: false, response: PayloadSpec('ConfigReply', optional: false)),
   MethodSpec(RpcMethod.configValidate, gated: false, request: PayloadSpec('ConfigValidateRequest', optional: true), response: PayloadSpec('ConfigValidation', optional: false)),
+  MethodSpec(RpcMethod.credentialDelete, gated: true, request: PayloadSpec('CredentialDeleteRequest', optional: false)),
+  MethodSpec(RpcMethod.credentialSet, gated: true, request: PayloadSpec('CredentialSetRequest', optional: false), response: PayloadSpec('CredentialSetReply', optional: false)),
+  MethodSpec(RpcMethod.credentialStatus, gated: false, response: PayloadSpec('CredentialStatusReply', optional: false)),
   MethodSpec(RpcMethod.deleteVm, gated: true, request: PayloadSpec('VMDeleteRequest', optional: false)),
   MethodSpec(RpcMethod.doctor, gated: false, request: PayloadSpec('DoctorRequest', optional: true), response: PayloadSpec('DoctorReply', optional: false)),
   MethodSpec(RpcMethod.drain, gated: true),
   MethodSpec(RpcMethod.etaClear, gated: true, request: PayloadSpec('ETAStoreRequest', optional: false)),
   MethodSpec(RpcMethod.etaRebuild, gated: true, request: PayloadSpec('ETAStoreRequest', optional: false), response: PayloadSpec('ETARebuildReply', optional: false)),
   MethodSpec(RpcMethod.etaStatus, gated: false, response: PayloadSpec('ETAStatus', optional: false)),
+  MethodSpec(RpcMethod.forgeProbe, gated: false, request: PayloadSpec('ForgeProbeRequest', optional: false), response: PayloadSpec('ForgeProbeReply', optional: false)),
   MethodSpec(RpcMethod.healingApprove, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
   MethodSpec(RpcMethod.healingDismiss, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
   MethodSpec(RpcMethod.healingStatus, gated: false, response: PayloadSpec('HealingSnapshot', optional: false)),
@@ -40,6 +44,8 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.replaceToken, gated: true, request: PayloadSpec('TokenReplaceRequest', optional: false)),
   MethodSpec(RpcMethod.requeueQueuedJobs, gated: true, request: PayloadSpec('ForgeJobsRequest', optional: false)),
   MethodSpec(RpcMethod.resume, gated: true),
+  MethodSpec(RpcMethod.runtimesStatus, gated: false, response: PayloadSpec('RuntimesStatusReply', optional: false)),
+  MethodSpec(RpcMethod.setupStatus, gated: false, response: PayloadSpec('SetupStatusReply', optional: false)),
   MethodSpec(RpcMethod.skipQueuedJobs, gated: true, request: PayloadSpec('ForgeJobsRequest', optional: false)),
   MethodSpec(RpcMethod.start, gated: true),
   MethodSpec(RpcMethod.status, gated: false, request: PayloadSpec('StatusRequest', optional: true), response: PayloadSpec('FleetStatus', optional: false)),
@@ -1209,6 +1215,212 @@ final class ConfigValidationAccount {
     'forge': forge,
     'name': name,
     'scope': scope,
+  };
+}
+
+/// `Credential`.
+final class Credential {
+  /// Creates the value from its fields.
+  const Credential({
+    this.forge,
+    this.name,
+    this.problem,
+    required this.state,
+    this.webhook,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory Credential.fromJson(Object? json) {
+    final object = readObject(json);
+    return Credential(
+      forge: readOptional(object, 'forge', ForgeId.fromJson),
+      name: readOptional(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      state: readField(object, 'state', CredentialState.fromJson),
+      webhook: readOptional(object, 'webhook', readString),
+    );
+  }
+
+  /// `forge`.
+  final ForgeId? forge;
+
+  /// `name`.
+  final String? name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `state`.
+  final CredentialState state;
+
+  /// `webhook`.
+  final String? webhook;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'forge': ?forge,
+    'name': ?name,
+    'problem': ?problem,
+    'state': state,
+    'webhook': ?webhook,
+  };
+}
+
+/// `CredentialDeleteRequest`.
+final class CredentialDeleteRequest {
+  /// Creates the value from its fields.
+  const CredentialDeleteRequest({
+    this.forge,
+    this.name,
+    this.webhook,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory CredentialDeleteRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return CredentialDeleteRequest(
+      forge: readOptional(object, 'forge', ForgeId.fromJson),
+      name: readOptional(object, 'name', readString),
+      webhook: readOptional(object, 'webhook', readString),
+    );
+  }
+
+  /// `forge`.
+  final ForgeId? forge;
+
+  /// `name`.
+  final String? name;
+
+  /// `webhook`.
+  final String? webhook;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'forge': ?forge,
+    'name': ?name,
+    'webhook': ?webhook,
+  };
+}
+
+/// `CredentialSetReply`.
+final class CredentialSetReply {
+  /// Creates the value from its fields.
+  const CredentialSetReply({
+    this.problem,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory CredentialSetReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return CredentialSetReply(
+      problem: readOptional(object, 'problem', readString),
+    );
+  }
+
+  /// `problem`.
+  final String? problem;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'problem': ?problem,
+  };
+}
+
+/// `CredentialSetRequest`.
+final class CredentialSetRequest {
+  /// Creates the value from its fields.
+  const CredentialSetRequest({
+    this.forge,
+    this.name,
+    required this.token,
+    this.webhook,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory CredentialSetRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return CredentialSetRequest(
+      forge: readOptional(object, 'forge', ForgeId.fromJson),
+      name: readOptional(object, 'name', readString),
+      token: readField(object, 'token', readString),
+      webhook: readOptional(object, 'webhook', readString),
+    );
+  }
+
+  /// `forge`.
+  final ForgeId? forge;
+
+  /// `name`.
+  final String? name;
+
+  /// `token`.
+  final String token;
+
+  /// `webhook`.
+  final String? webhook;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'forge': ?forge,
+    'name': ?name,
+    'token': token,
+    'webhook': ?webhook,
+  };
+}
+
+/// `CredentialState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const CredentialState(String raw) {
+  /// Reads the JSON form.
+  factory CredentialState.fromJson(Object? json) => CredentialState(readString(json));
+
+  /// `present`.
+  static const present = CredentialState('present');
+  /// `missing`.
+  static const missing = CredentialState('missing');
+  /// `locked`.
+  static const locked = CredentialState('locked');
+
+  /// Every value this version knows.
+  static const List<CredentialState> known = [present, missing, locked];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `CredentialStatusReply`.
+final class CredentialStatusReply {
+  /// Creates the value from its fields.
+  const CredentialStatusReply({
+    required this.credentials,
+    required this.place,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory CredentialStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return CredentialStatusReply(
+      credentials: readField(object, 'credentials', listOf(Credential.fromJson)),
+      place: readField(object, 'place', readString),
+    );
+  }
+
+  /// `credentials`.
+  final List<Credential> credentials;
+
+  /// `place`.
+  final String place;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'credentials': credentials,
+    'place': place,
   };
 }
 
@@ -2468,6 +2680,135 @@ final class ForgeJobsRequest {
   };
 }
 
+/// `ForgeProbeCheck`.
+final class ForgeProbeCheck {
+  /// Creates the value from its fields.
+  const ForgeProbeCheck({
+    required this.message,
+    required this.ok,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ForgeProbeCheck.fromJson(Object? json) {
+    final object = readObject(json);
+    return ForgeProbeCheck(
+      message: readField(object, 'message', readString),
+      ok: readField(object, 'ok', readBool),
+    );
+  }
+
+  /// `message`.
+  final String message;
+
+  /// `ok`.
+  final bool ok;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'message': message,
+    'ok': ok,
+  };
+}
+
+/// `ForgeProbeReply`.
+final class ForgeProbeReply {
+  /// Creates the value from its fields.
+  const ForgeProbeReply({
+    this.check,
+    this.problem,
+    this.repositories,
+    this.visible,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ForgeProbeReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return ForgeProbeReply(
+      check: readOptional(object, 'check', ForgeProbeCheck.fromJson),
+      problem: readOptional(object, 'problem', readString),
+      repositories: readOptional(object, 'repositories', listOf(readString)),
+      visible: readOptional(object, 'visible', readInt),
+    );
+  }
+
+  /// `check`.
+  final ForgeProbeCheck? check;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `repositories`.
+  final List<String>? repositories;
+
+  /// `visible`.
+  final int? visible;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'check': ?check,
+    'problem': ?problem,
+    'repositories': ?repositories,
+    'visible': ?visible,
+  };
+}
+
+/// `ForgeProbeRequest`.
+final class ForgeProbeRequest {
+  /// Creates the value from its fields.
+  const ForgeProbeRequest({
+    this.allowInsecureHttp,
+    required this.forge,
+    this.instance,
+    required this.name,
+    this.scope,
+    this.token,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ForgeProbeRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ForgeProbeRequest(
+      allowInsecureHttp: readOptional(object, 'allowInsecureHTTP', readBool),
+      forge: readField(object, 'forge', ForgeId.fromJson),
+      instance: readOptional(object, 'instance', readString),
+      name: readField(object, 'name', readString),
+      scope: readOptional(object, 'scope', readString),
+      token: readOptional(object, 'token', readString),
+    );
+  }
+
+  /// `allowInsecureHTTP`.
+  final bool? allowInsecureHttp;
+
+  /// `forge`.
+  final ForgeId forge;
+
+  /// `instance`.
+  final String? instance;
+
+  /// `name`.
+  final String name;
+
+  /// `scope`.
+  final String? scope;
+
+  /// `token`.
+  final String? token;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allowInsecureHTTP': ?allowInsecureHttp,
+    'forge': forge,
+    'instance': ?instance,
+    'name': name,
+    'scope': ?scope,
+    'token': ?token,
+  };
+}
+
 /// `ForgejoTokenReplaceRequest`.
 final class ForgejoTokenReplaceRequest {
   /// Creates the value from its fields.
@@ -2954,6 +3295,73 @@ final class HostUsage {
     'cpuPercent': ?cpuPercent,
     'memoryTotalGB': memoryTotalGb,
     'memoryUsedGB': memoryUsedGb,
+  };
+}
+
+/// `InstallOption`.
+final class InstallOption {
+  /// Creates the value from its fields.
+  const InstallOption({
+    this.command,
+    required this.detail,
+    required this.id,
+    this.manualUrl,
+    required this.method,
+    required this.needsHomebrew,
+    required this.needsTerminal,
+    required this.title,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory InstallOption.fromJson(Object? json) {
+    final object = readObject(json);
+    return InstallOption(
+      command: readOptional(object, 'command', readString),
+      detail: readField(object, 'detail', readString),
+      id: readField(object, 'id', readString),
+      manualUrl: readOptional(object, 'manualURL', readString),
+      method: readField(object, 'method', readString),
+      needsHomebrew: readField(object, 'needsHomebrew', readBool),
+      needsTerminal: readField(object, 'needsTerminal', readBool),
+      title: readField(object, 'title', readString),
+    );
+  }
+
+  /// `command`.
+  final String? command;
+
+  /// `detail`.
+  final String detail;
+
+  /// `id`.
+  final String id;
+
+  /// `manualURL`.
+  final String? manualUrl;
+
+  /// `method`.
+  final String method;
+
+  /// `needsHomebrew`.
+  final bool needsHomebrew;
+
+  /// `needsTerminal`.
+  final bool needsTerminal;
+
+  /// `title`.
+  final String title;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'command': ?command,
+    'detail': detail,
+    'id': id,
+    'manualURL': ?manualUrl,
+    'method': method,
+    'needsHomebrew': needsHomebrew,
+    'needsTerminal': needsTerminal,
+    'title': title,
   };
 }
 
@@ -3622,6 +4030,12 @@ extension type const RpcMethod(String raw) {
   static const configGet = RpcMethod('config_get');
   /// `config_validate`.
   static const configValidate = RpcMethod('config_validate');
+  /// `credential_delete`.
+  static const credentialDelete = RpcMethod('credential_delete');
+  /// `credential_set`.
+  static const credentialSet = RpcMethod('credential_set');
+  /// `credential_status`.
+  static const credentialStatus = RpcMethod('credential_status');
   /// `doctor`.
   static const doctor = RpcMethod('doctor');
   /// `eta_clear`.
@@ -3630,11 +4044,17 @@ extension type const RpcMethod(String raw) {
   static const etaRebuild = RpcMethod('eta_rebuild');
   /// `eta_status`.
   static const etaStatus = RpcMethod('eta_status');
+  /// `forge_probe`.
+  static const forgeProbe = RpcMethod('forge_probe');
   /// `host_info`.
   static const hostInfo = RpcMethod('host_info');
+  /// `runtimes_status`.
+  static const runtimesStatus = RpcMethod('runtimes_status');
+  /// `setup_status`.
+  static const setupStatus = RpcMethod('setup_status');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, doctor, etaClear, etaRebuild, etaStatus, hostInfo];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, runtimesStatus, setupStatus];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -3837,6 +4257,64 @@ final class ResourceUsage {
   };
 }
 
+/// `RunnerImage`.
+final class RunnerImage {
+  /// Creates the value from its fields.
+  const RunnerImage({
+    required this.name,
+    this.problem,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RunnerImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return RunnerImage(
+      name: readField(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      state: readField(object, 'state', RunnerImageState.fromJson),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `state`.
+  final RunnerImageState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'problem': ?problem,
+    'state': state,
+  };
+}
+
+/// `RunnerImageState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RunnerImageState(String raw) {
+  /// Reads the JSON form.
+  factory RunnerImageState.fromJson(Object? json) => RunnerImageState(readString(json));
+
+  /// `missing`.
+  static const missing = RunnerImageState('missing');
+  /// `ready`.
+  static const ready = RunnerImageState('ready');
+  /// `unclear`.
+  static const unclear = RunnerImageState('unclear');
+
+  /// Every value this version knows.
+  static const List<RunnerImageState> known = [missing, ready, unclear];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
 /// `RunningJobETA`.
 final class RunningJobEta {
   /// Creates the value from its fields.
@@ -3946,6 +4424,143 @@ extension type const RuntimeId(String raw) {
   bool get isKnown => known.contains(this);
 }
 
+/// `RuntimeTool`.
+final class RuntimeTool {
+  /// Creates the value from its fields.
+  const RuntimeTool({
+    this.appPath,
+    this.blocked,
+    this.builtImages,
+    required this.health,
+    required this.image,
+    required this.installOptions,
+    required this.labels,
+    this.path,
+    this.problem,
+    required this.runtime,
+    this.source,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RuntimeTool.fromJson(Object? json) {
+    final object = readObject(json);
+    return RuntimeTool(
+      appPath: readOptional(object, 'appPath', readString),
+      blocked: readOptional(object, 'blocked', readString),
+      builtImages: readOptional(object, 'builtImages', listOf(readString)),
+      health: readField(object, 'health', RuntimeToolHealth.fromJson),
+      image: readField(object, 'image', RunnerImage.fromJson),
+      installOptions: readField(object, 'installOptions', listOf(InstallOption.fromJson)),
+      labels: readField(object, 'labels', listOf(readString)),
+      path: readOptional(object, 'path', readString),
+      problem: readOptional(object, 'problem', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      source: readOptional(object, 'source', readString),
+    );
+  }
+
+  /// `appPath`.
+  final String? appPath;
+
+  /// `blocked`.
+  final String? blocked;
+
+  /// `builtImages`.
+  final List<String>? builtImages;
+
+  /// `health`.
+  final RuntimeToolHealth health;
+
+  /// `image`.
+  final RunnerImage image;
+
+  /// `installOptions`.
+  final List<InstallOption> installOptions;
+
+  /// `labels`.
+  final List<String> labels;
+
+  /// `path`.
+  final String? path;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `source`.
+  final String? source;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'appPath': ?appPath,
+    'blocked': ?blocked,
+    'builtImages': ?builtImages,
+    'health': health,
+    'image': image,
+    'installOptions': installOptions,
+    'labels': labels,
+    'path': ?path,
+    'problem': ?problem,
+    'runtime': runtime,
+    'source': ?source,
+  };
+}
+
+/// `RuntimeToolHealth`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RuntimeToolHealth(String raw) {
+  /// Reads the JSON form.
+  factory RuntimeToolHealth.fromJson(Object? json) => RuntimeToolHealth(readString(json));
+
+  /// `ready`.
+  static const ready = RuntimeToolHealth('ready');
+  /// `missing`.
+  static const missing = RuntimeToolHealth('missing');
+  /// `broken`.
+  static const broken = RuntimeToolHealth('broken');
+
+  /// Every value this version knows.
+  static const List<RuntimeToolHealth> known = [ready, missing, broken];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `RuntimesStatusReply`.
+final class RuntimesStatusReply {
+  /// Creates the value from its fields.
+  const RuntimesStatusReply({
+    required this.homebrew,
+    required this.tools,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RuntimesStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return RuntimesStatusReply(
+      homebrew: readField(object, 'homebrew', readBool),
+      tools: readField(object, 'tools', listOf(RuntimeTool.fromJson)),
+    );
+  }
+
+  /// `homebrew`.
+  final bool homebrew;
+
+  /// `tools`.
+  final List<RuntimeTool> tools;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'homebrew': homebrew,
+    'tools': tools,
+  };
+}
+
 /// `SetupProblem`.
 ///
 /// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
@@ -3968,6 +4583,109 @@ extension type const SetupProblem(String raw) {
 
   /// Every value this version knows.
   static const List<SetupProblem> known = [configMissing, noAccounts, configInvalid, unsupported, noToken, other];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `SetupStatusReply`.
+final class SetupStatusReply {
+  /// Creates the value from its fields.
+  const SetupStatusReply({
+    required this.homebrew,
+    required this.tools,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory SetupStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return SetupStatusReply(
+      homebrew: readField(object, 'homebrew', readBool),
+      tools: readField(object, 'tools', listOf(SetupTool.fromJson)),
+    );
+  }
+
+  /// `homebrew`.
+  final bool homebrew;
+
+  /// `tools`.
+  final List<SetupTool> tools;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'homebrew': homebrew,
+    'tools': tools,
+  };
+}
+
+/// `SetupTool`.
+final class SetupTool {
+  /// Creates the value from its fields.
+  const SetupTool({
+    required this.image,
+    required this.options,
+    this.problem,
+    required this.runtime,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory SetupTool.fromJson(Object? json) {
+    final object = readObject(json);
+    return SetupTool(
+      image: readField(object, 'image', RunnerImage.fromJson),
+      options: readField(object, 'options', listOf(InstallOption.fromJson)),
+      problem: readOptional(object, 'problem', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      state: readField(object, 'state', SetupToolState.fromJson),
+    );
+  }
+
+  /// `image`.
+  final RunnerImage image;
+
+  /// `options`.
+  final List<InstallOption> options;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `state`.
+  final SetupToolState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'image': image,
+    'options': options,
+    'problem': ?problem,
+    'runtime': runtime,
+    'state': state,
+  };
+}
+
+/// `SetupToolState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const SetupToolState(String raw) {
+  /// Reads the JSON form.
+  factory SetupToolState.fromJson(Object? json) => SetupToolState(readString(json));
+
+  /// `missing`.
+  static const missing = SetupToolState('missing');
+  /// `stopped`.
+  static const stopped = SetupToolState('stopped');
+  /// `installed`.
+  static const installed = SetupToolState('installed');
+  /// `unsupported`.
+  static const unsupported = SetupToolState('unsupported');
+
+  /// Every value this version knows.
+  static const List<SetupToolState> known = [missing, stopped, installed, unsupported];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
