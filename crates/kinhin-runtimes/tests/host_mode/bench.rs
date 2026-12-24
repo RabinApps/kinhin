@@ -156,6 +156,8 @@ pub fn runner(number: usize, run: &[&str]) -> HostRunner {
         register: Some(arguments(&["register"])),
         refusal: None,
         run: arguments(run),
+        input: None,
+        settles: false,
         removal: None,
     }
 }

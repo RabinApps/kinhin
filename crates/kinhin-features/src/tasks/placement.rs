@@ -20,6 +20,18 @@ pub enum Placement {
     Docker,
 }
 
+impl Placement {
+    /// In the words of the docs and the command, on a host with `os`. `TaskDefinition.runsIn`
+    #[must_use]
+    pub fn describe(self, os: HostOs) -> String {
+        match self {
+            Self::Host => format!("this {}, unisolated", os.noun()),
+            Self::Sandbox => "sandbox".to_owned(),
+            Self::Docker => "Docker container".to_owned(),
+        }
+    }
+}
+
 /// Where `task` runs on a host with `os`.
 ///
 /// # Errors
@@ -38,10 +50,7 @@ pub fn placement(task: &Task, os: HostOs) -> Result<Placement, StartError> {
         }))
     };
     if task.isolation == TaskIsolation::None {
-        return match os {
-            HostOs::MacOs | HostOs::Linux => Ok(Placement::Host),
-            HostOs::Windows => missing("tasks with isolation: none on Windows are"),
-        };
+        return Ok(Placement::Host);
     }
     if task.is_sandboxed() {
         return match os {
@@ -124,11 +133,7 @@ mod tests {
         let sandbox = "the sandbox (runtime: sandboxed) is not";
         let on_linux = "this Linux host has no Tart VMs";
         for (isolation, runtime, expected) in [
-            (
-                none,
-                None,
-                ["Host", "Host", "tasks with isolation: none on Windows are not"],
-            ),
+            (none, None, ["Host"; 3]),
             (shared, None, [sandbox, "Sandbox", sandbox]),
             (shared, Some(TaskRuntime::Sandboxed), [sandbox, "Sandbox", sandbox]),
             (strict, Some(TaskRuntime::Sandboxed), ["the sandbox user", "", sandbox]),
@@ -151,6 +156,12 @@ mod tests {
                 assert!(place.contains(expected), "{place}");
             }
         }
+    }
+
+    #[test]
+    fn a_place_has_a_name() {
+        let names = [Placement::Host, Placement::Sandbox, Placement::Docker].map(|place| place.describe(HostOs::Linux));
+        assert_eq!(names, ["this Linux host, unisolated", "sandbox", "Docker container"]);
     }
 
     #[test]

@@ -1,0 +1,196 @@
+//! The instance's own disk: a sparse file with an ext4 file system that `fuse2fs` mounts as this user, so that no start
+//! needs root. `OutsideRunnerVolume+Fuse2fs.swift`. What the machine needs once, as root: `fuse2fs`, and
+//! `user_allow_other` in `/etc/fuse.conf`.
+//!
+//! Every folder that a guest or the runner can write to is on it, so a write past the limit fails with "No space left on
+//! device" instead of reaching the machine's disk, however fast the step is. It does not give back what is deleted on it.
+
+use std::fs::{self, File, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use kinhin_core::command::{Command, CommandRunner};
+use kinhin_core::os::{Os as _, SystemOs};
+use rustix::process::{getegid, geteuid};
+use tokio_util::sync::CancellationToken;
+
+use super::empty::empty_in_place;
+use crate::Error;
+use crate::disk::{make_file_system_arguments, mount_arguments};
+use crate::layout::Layout;
+use crate::mount_table::{Mount, parse};
+
+const MAKE_TIME: Duration = Duration::from_mins(2);
+const UNMOUNT_TIME: Duration = Duration::from_mins(1);
+/// The most of a tool's answer that a reason shows.
+const EXCERPT: usize = 500;
+
+/// What the machine says about its mounts.
+pub trait Mounts: Send + Sync {
+    /// The mount table of this process.
+    ///
+    /// # Errors
+    /// It cannot be read.
+    fn table(&self) -> io::Result<String>;
+
+    /// What is left on the disk that is mounted at `volume`; `None` when nothing is, but the folder is on the disk of
+    /// `root` or missing.
+    ///
+    /// # Errors
+    /// The disk does not answer.
+    fn left(&self, volume: &str, root: &str) -> io::Result<Option<u64>>;
+}
+
+/// Those of this machine.
+#[derive(Clone, Copy, Debug)]
+pub struct SystemMounts;
+
+impl Mounts for SystemMounts {
+    fn table(&self) -> io::Result<String> {
+        fs::read_to_string("/proc/self/mountinfo")
+    }
+
+    fn left(&self, volume: &str, root: &str) -> io::Result<Option<u64>> {
+        let mounted = match fs::symlink_metadata(volume) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            other => other,
+        };
+        let is_mounted = mounted.and_then(|info| fs::symlink_metadata(root).map(|root| root.dev() != info.dev()));
+        is_mounted.and_then(|is_mounted| {
+            let space = is_mounted.then(|| SystemOs.disk_space(volume.as_ref()));
+            space.map(|space| space.map(|space| space.available)).transpose()
+        })
+    }
+}
+
+/// The programs that make, mount and unmount the disk.
+#[derive(Clone, Debug)]
+pub struct VolumeTools {
+    /// `mkfs.ext4`.
+    pub make: PathBuf,
+    /// `fuse2fs`.
+    pub mount: PathBuf,
+    /// `fusermount3`.
+    pub unmount: PathBuf,
+}
+
+/// The disk of one instance.
+#[derive(Clone)]
+pub struct Volume {
+    /// Where it is.
+    pub layout: Layout,
+    /// The programs.
+    pub tools: VolumeTools,
+    /// Runs them.
+    pub runner: Arc<dyn CommandRunner>,
+    /// What is mounted.
+    pub mounts: Arc<dyn Mounts>,
+}
+
+impl Volume {
+    /// A new, empty disk of `bytes`, mounted. What an earlier one held is gone.
+    ///
+    /// # Errors
+    /// The disk cannot be made or mounted.
+    pub async fn create(&self, bytes: u64) -> Result<(), Error> {
+        self.remove().await?;
+        self.make_files(bytes)?;
+        let (user, group) = (geteuid().as_raw(), getegid().as_raw());
+        let make = make_file_system_arguments(&self.layout, user, group);
+        self.run(&self.tools.make, make, "making the runner's disk").await?;
+        // It returns once the disk is mounted and goes on in the background.
+        let mount = mount_arguments(&self.layout);
+        self.run(&self.tools.mount, mount, "mounting the runner's disk").await?;
+        let volume = self.layout.volume();
+        match self.mounts.left(&volume, self.layout.root())? {
+            Some(_) => fs::set_permissions(volume, Permissions::from_mode(0o700)).map_err(Error::from),
+            None => Err(self.unavailable("its disk was not mounted")),
+        }
+    }
+
+    /// The folder that the disk is mounted on, and its image, which takes only what is written.
+    fn make_files(&self, bytes: u64) -> io::Result<()> {
+        let volume = self.layout.volume();
+        // What was written into the folder while nothing was mounted on it.
+        let emptied = match fs::symlink_metadata(&volume) {
+            Ok(_) => empty_in_place(&volume),
+            // Closed while nothing is mounted on it, so that nothing lands on the machine's disk through it: the runner
+            // may write below it, and could not open it again.
+            Err(_) => fs::DirBuilder::new().mode(0o500).create(&volume),
+        };
+        emptied
+            .and_then(|()| fs::set_permissions(&volume, Permissions::from_mode(0o500)))
+            .and_then(|()| {
+                let mut new = File::options();
+                new.write(true).create_new(true).mode(0o600).open(self.layout.image())
+            })
+            .and_then(|image| image.set_len(bytes))
+    }
+
+    /// Unmounts the disk and deletes it. Nothing when there is none.
+    ///
+    /// # Errors
+    /// It is still mounted. Its image stays then.
+    pub async fn remove(&self) -> Result<(), Error> {
+        // The last mounted first: it is the one on top. One at a time, for two on the same folder.
+        for mount in self.own_mounts()?.into_iter().rev() {
+            self.unmount(&mount.point).await?;
+        }
+        let left = self.mounts.left(&self.layout.volume(), self.layout.root())?;
+        if left.is_some() || !self.own_mounts()?.is_empty() {
+            return Err(self.unavailable("its disk could not be unmounted"));
+        }
+        match fs::remove_file(self.layout.image()) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Where the image is mounted, also by a `fuse2fs` that was killed, and what else is on its folder.
+    fn own_mounts(&self) -> io::Result<Vec<Mount>> {
+        let (volume, image) = (self.layout.volume(), self.layout.image());
+        let is_own = |mount: &Mount| mount.point == volume || (mount.kind.starts_with("fuse") && mount.source == image);
+        let table = self.mounts.table();
+        table.map(|table| parse(&table).into_iter().filter(is_own).collect())
+    }
+
+    async fn unmount(&self, point: &str) -> Result<(), Error> {
+        // A file that a process of the runner still had open keeps it busy for a moment. Without waiting for that, it
+        // goes once the file is closed.
+        let ways: [&[&str]; 2] = [&["-u", "-q", point], &["-u", "-z", "-q", point]];
+        for way in ways {
+            let command = Command {
+                timeout: UNMOUNT_TIME,
+                ..Command::new(&self.tools.unmount, way.iter().copied())
+            };
+            // Not cancelled: a disk that stays mounted takes its space for good.
+            let done = self.runner.run(&command, &CancellationToken::new()).await;
+            if done.map_err(|error| self.unavailable(error.to_string()))?.succeeded() {
+                break;
+            }
+        }
+        // Whether it is gone, the table says.
+        Ok(())
+    }
+
+    async fn run(&self, program: &PathBuf, arguments: Vec<String>, what: &str) -> Result<(), Error> {
+        let command = Command {
+            timeout: MAKE_TIME,
+            ..Command::new(program, arguments)
+        };
+        let done = self.runner.run(&command, &CancellationToken::new()).await;
+        let why = match done {
+            Ok(result) if result.succeeded() => return Ok(()),
+            Ok(result) => result.stderr.trim().chars().take(EXCERPT).collect(),
+            Err(error) => error.to_string(),
+        };
+        Err(self.unavailable(format!("{what} failed: {why}")))
+    }
+
+    fn unavailable(&self, reason: impl Into<String>) -> Error {
+        Error::unavailable(self.layout.instance().as_str(), reason)
+    }
+}

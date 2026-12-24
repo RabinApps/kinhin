@@ -1,6 +1,7 @@
 use kinhin_config::{Facts, ImageUpdateMode, Machine, ScaleSet, load};
 use kinhin_domain::{
-    ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp, VmPhase,
+    ForgeId, ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp,
+    VmPhase,
 };
 
 use super::*;
@@ -64,6 +65,8 @@ pub(crate) fn settings_on(os: HostOs, entries: &str, more: &str) -> Settings {
     Settings::on(os, &config(&text, HostOs::Linux), &host()).unwrap()
 }
 
+const PROJECTS: &str = "projects with toolchains, repo_file or share_cache";
+
 #[test]
 fn everything_this_engine_cannot_do_is_named() {
     for (more, name) in [
@@ -76,7 +79,12 @@ fn everything_this_engine_cannot_do_is_named() {
         ("vm: {cpu: 6}", "the size in vm"),
         ("image_labels: [big]", "the settings of the Tart image"),
         ("images: [{name: other, labels: [other]}]", "images"),
-        ("projects: [{pattern: acme/api, isolation: shared}]", "projects"),
+        ("projects: [{pattern: acme/api, toolchains: {specs: [go]}}]", PROJECTS),
+        ("projects: [{pattern: acme/*, repo_file: true}]", PROJECTS),
+        (
+            "projects: [{pattern: acme/web}, {pattern: acme/api, share_cache: true}]",
+            PROJECTS,
+        ),
         ("max_project_images: 3", "max_project_images"),
         ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
         ("tart_cache: {max_gb: 5}", "tart_cache"),
@@ -98,12 +106,30 @@ fn everything_this_engine_cannot_do_is_named() {
     }
 }
 
+/// It is for the runners outside a container. The plan goes by `disk_gb`, as a container has no limit.
 #[test]
-fn settings_of_the_docker_section_are_named_too() {
-    let config = config(&gitea("docker: {image: runner, disk_gb: 9}"), HostOs::Linux);
-    // On any system.
-    let refusal = Settings::new(&config, &host()).unwrap_err();
-    assert_eq!(refusal, Unsupported(vec!["docker.disk_gb".to_owned()]));
+fn the_disk_in_the_docker_section_does_not_change_the_plan() {
+    let sized = config(&gitea("docker: {image: runner, disk_gb: 9}"), HostOs::Linux);
+    let plain = config(&gitea("docker: {image: runner}"), HostOs::Linux);
+    assert_eq!(Settings::new(&sized, &host()), Settings::new(&plain, &host()));
+}
+
+#[test]
+fn a_project_can_make_the_runners_of_its_account_stricter() {
+    let isolation = |fleet: &str, project: &str| {
+        let more = format!("isolation: {fleet}\nprojects: [{{pattern: acme/api, isolation: {project}}}]");
+        settings_on(
+            HostOs::Linux,
+            "{name: lab, forge: gitea, instance: 'https://git.example.com', scope: acme}",
+            &more,
+        )
+        .accounts[0]
+            .isolation
+    };
+    assert_eq!(isolation("shared", "strict"), IsolationMode::Strict);
+    // The jobs of the other repositories can land on the same runner.
+    assert_eq!(isolation("strict", "none"), IsolationMode::Strict);
+    assert_eq!(isolation("shared", "shared"), IsolationMode::Shared);
 }
 
 // ToolchainLabelsTests
@@ -129,10 +155,10 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this \
-         config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket without isolation: shared or \
-         none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
-         settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on \
+         the machine itself, and this config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket \
+         without isolation: shared or none), container, Tart VMs (runtimes.tart.enabled), runtimes.default, \
+         runtimes.routes to a VM or an Apple container. Remove these settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
     let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
@@ -153,14 +179,28 @@ fn what_is_missing_for_a_forge_is_refused_by_name() {
             bucket.clone() + DOCKER,
             "account 'bucket' (forge: bitbucket without isolation: shared or none)",
         ),
-        (
-            bucket.clone() + DOCKER + "isolation: shared\n" + to_host,
-            "account 'bucket' (forge: bitbucket, with a route to runtime: host)",
-        ),
     ] {
         let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::Linux), &host()).unwrap_err();
         assert_eq!(refusal.0, [expected]);
     }
+    let on_host = config(
+        &(bucket.clone() + DOCKER + "isolation: shared\n" + to_host),
+        HostOs::Linux,
+    );
+    assert!(
+        Settings::on(HostOs::Linux, &on_host, &host()).is_ok()
+            && Settings::on(HostOs::MacOs, &on_host, &host()).is_ok()
+    );
+    assert_eq!(
+        Settings::on(HostOs::Windows, &on_host, &host()).unwrap_err().0,
+        ["account 'bucket' (forge: bitbucket, with a route to runtime: host on Windows)"]
+    );
+    let mut cluster = on_host;
+    cluster.accounts[0].forge = ForgeId::Buildkite;
+    assert_eq!(
+        Settings::on(HostOs::Linux, &cluster, &host()).unwrap_err().0,
+        ["account 'bucket' (forge: buildkite, with a route to runtime: host)"]
+    );
     let lab = accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER;
     for (text, is_on_host) in [
         (hub("") + to_host, true),

@@ -113,6 +113,9 @@ pub use kinhin_images::{
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+// For the same program, which on Windows also has to be the process that looks after a task.
+#[cfg(windows)]
+pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
 // For the command that installs the runner agent of host mode, which needs no daemon.
 pub use healing::host_agents;
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};

@@ -26,6 +26,7 @@ impl Rig {
             system,
             work: folder.path().join("work"),
             home: PathBuf::from("/home/me"),
+            supervisor: PathBuf::from("kinhin"),
             log: log(&redactor()),
         };
         Self {
@@ -80,6 +81,20 @@ async fn nothing_of_the_task_is_an_argument() {
     asked.secrets.clear();
     let execution = rig.start(asked).await.unwrap();
     assert_eq!(execution.run(&runs(), &mut ignore).await, Ok(0));
+}
+
+/// `powershell.rs` has the script.
+#[tokio::test]
+async fn on_windows_kinhin_itself_looks_after_the_shell() {
+    let rig = Rig::new(HostOs::Windows);
+    rig.fake.on(TASK_SUPERVISOR_ARGUMENT, [Reply::says(""), Reply::Hangs]);
+    let execution = rig.start(attempt("1")).await.unwrap();
+    assert_eq!(execution.run(&runs(), &mut ignore).await, Ok(0));
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    assert_eq!(execution.run(&cancel, &mut ignore).await, Err(LostError::Cancelled));
+    // Nothing is looked for afterwards.
+    assert_eq!(rig.fake.calls(), [["kinhin", TASK_SUPERVISOR_ARGUMENT]; 2]);
 }
 
 #[tokio::test]
@@ -278,7 +293,7 @@ mod real {
         assert_eq!(ended, Err(LostError::Cancelled));
         let id = fs::read_to_string(file).unwrap();
         let stat = fs::read_to_string(format!("/proc/{}/stat", id.trim())).unwrap_or_default();
-        // Nobody may have asked how it ended yet.
-        assert!(stat.is_empty() || stat.contains(") Z"));
+        // Nobody may have asked how it ended yet, so it can still be there, as a zombie.
+        assert_eq!(stat.split(") ").nth(1).map_or("Z", |rest| &rest[..1]), "Z");
     }
 }

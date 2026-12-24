@@ -88,7 +88,7 @@ impl Settings {
     /// # Errors
     /// As for [`new`](Self::new).
     pub fn on(os: HostOs, config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
-        let docker = unsupported::check(config)?;
+        let docker = unsupported::check(os, config)?;
         let accounts: Vec<_> = config
             .accounts
             .iter()

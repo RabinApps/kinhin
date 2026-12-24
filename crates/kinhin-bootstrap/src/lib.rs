@@ -9,7 +9,8 @@
 //! The machine itself takes no script: [`host_registration`] gives the programs to run there, and [`gitea_runner_asset`]
 //! names the one to install first.
 //!
-//! Ported so far: every forge in Linux containers, and Gitea, Forgejo, GitHub and GitLab on the machine itself. Everything else is a
+//! Ported so far: every forge in Linux containers, and Gitea, Forgejo, GitHub, GitLab and Bitbucket on the
+//! machine itself. Everything else is a
 //! [`BootstrapError::NotPorted`].
 //!
 //! Nothing here runs a script or reads anything from outside.
@@ -33,7 +34,11 @@ mod user_agents;
 mod version;
 
 pub use azure::{AZURE_NOT_HELD_EXIT, AZURE_RELEASE_SCRIPT, azure_agent_install_script};
-pub use bitbucket::bitbucket_runner_install_script;
+pub use bitbucket::{
+    BITBUCKET_LOG_HEADER, BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, BITBUCKET_STEP_COMPLETED,
+    BITBUCKET_STEP_FINISHED, BITBUCKET_STEP_LINES, BITBUCKET_STEP_STARTED, BitbucketRunnerParts,
+    bitbucket_runner_install_script, bitbucket_runner_parts,
+};
 pub use buildkite::{buildkite_agent_install_script, buildkite_tags};
 pub use error::BootstrapError;
 pub use gitea::{

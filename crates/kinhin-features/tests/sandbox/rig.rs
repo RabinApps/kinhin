@@ -50,7 +50,10 @@ impl Rig {
     }
 
     pub fn with(runner: FakeRunner) -> Self {
-        let folder = TempDir::new().unwrap();
+        // Windows can name its folder for temporary files in a short form, which is not what the path leads to.
+        let temporary = fs::canonicalize(std::env::temp_dir()).unwrap();
+        let temporary = text(&temporary).trim_start_matches(r"\\?\").to_owned();
+        let folder = TempDir::new_in(temporary).unwrap();
         let base = folder.path().to_owned();
         let package = base.join("npm/lib/srt");
         for (path, text) in [

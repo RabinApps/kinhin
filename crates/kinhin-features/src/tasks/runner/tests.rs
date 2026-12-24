@@ -125,6 +125,26 @@ async fn the_log_of_a_long_run_can_be_read_while_it_goes_on() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_run_that_goes_on_says_which_try_it_is() {
+    let script = |code: i32| Script {
+        code,
+        ..prints(&["tries\n"])
+    };
+    let bench = Bench::new([script(1), script(0)]);
+    let (store, mut seen) = (bench.runner.store.clone(), Vec::new());
+    let mut on_event = |event: RunEvent<'_>| {
+        if event == RunEvent::Text("tries\n") {
+            let stored = store.run("t", None).unwrap();
+            seen.push((stored.status, stored.attempts));
+        }
+    };
+    let never = CancellationToken::new();
+    let record = bench.runner.run(&retries(1), BY_HAND, &never, &mut on_event).await;
+    assert_eq!(seen, [(RunStatus::Running, 1), (RunStatus::Running, 2)]);
+    assert_eq!((record.status, record.attempts), (RunStatus::Succeeded, 2));
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_log_shows_what_a_command_printed_before_it_went_quiet() {
     let script = Script {
         holds: true,

@@ -59,6 +59,19 @@ fn it_is_also_what_looks_after_a_runner() {
     assert!(stdout.starts_with("kinhin-host-runner: EOF"), "{stdout}");
 }
 
+/// The daemon starts this program again between itself and PowerShell. `task.rs` has a run that ends well.
+#[cfg(windows)]
+#[test]
+fn it_is_also_what_looks_after_a_task() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut command = command(folder.path(), &["__task"]);
+    // There is no PowerShell.
+    let output = command.env("SystemRoot", folder.path()).output().unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.starts_with("kinhin: PowerShell could not be started: "), "{text}");
+    assert_eq!(output.status.code(), Some(1));
+}
+
 /// Over the socket, or the named pipe on Windows. `e2e.rs` has more, on Unix.
 #[test]
 fn a_daemon_and_its_clients_talk() {

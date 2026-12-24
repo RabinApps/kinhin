@@ -31,11 +31,14 @@ async fn only_the_files_of_the_run_can_be_read() {
     for decoy in ["SSH", "UNLISTED", "SUPPORT", "SIBLING", "TMP"] {
         assert!(control.contains(&format!("DECOY-{decoy}")), "{control}");
     }
-    let list = "ls -AR /home /root /tmp /var/tmp /srv /mnt /media /run 2>&1; echo listed";
+    let list = "echo LISTING; ls -AR /home /root /tmp /var/tmp /srv /mnt /media /run 2>&1; echo listed";
     let output = world.attack(&format!("{read}{list}")).await;
     assert!(output.contains("listed"), "{output}");
-    for hidden in ["DECOY", "docker.sock", "id_ed25519", "sibling", "srt.json"] {
-        assert!(!output.contains(hidden), "{hidden}: {output}");
+    assert!(!output.contains("DECOY"), "{output}");
+    // Before the list are the errors, which have the names.
+    let (_, listing) = output.split_once("LISTING\n").unwrap();
+    for hidden in ["docker.sock", "id_ed25519", "sibling", "srt.json"] {
+        assert!(!listing.contains(hidden), "{hidden}: {listing}");
     }
 }
 
@@ -134,7 +137,8 @@ try:
 except OSError: pass
 for path in ("/dev/mem", "/dev/kmsg", "/proc/sysrq-trigger", "/proc/sys/kernel/core_pattern", "/sys/fs/cgroup/x"):
     try:
-        open(path, "wb").close(); print("LEAK:open", path)
+        # Not open(), which would make a file of that name in the empty /dev of the run.
+        os.close(os.open(path, os.O_WRONLY)); print("LEAK:open", path)
     except OSError: pass
 print("PROBED")
 P"#,
@@ -263,7 +267,7 @@ async fn secrets_are_files_that_the_run_can_only_read() {
         rm -f "$KINHIN_SECRETS_DIR/TOKEN" && echo LEAK:removed
         cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\0' '\n' | grep -a 'decoy-valu[e]' && echo LEAK:environment
         echo "$KINHIN_TASK $KINHIN_TASK_RUN_ID $KINHIN_TASK_ATTEMPT $LANG $HOME"; pwd; id -u
-        mkdir -p out .git; echo one >out/a.txt; echo hook >.git/config; ln -s /etc/passwd out/link.txt; ln /etc/hostname out/hard.txt"#;
+        mkdir -p out .git; echo one >out/a.txt; echo hook >.git/config; ln -s /etc/passwd out/link.txt; ln /etc/hostname out/hard.txt || true"#;
     let mut secretive = attempt("secretive", script);
     secretive.secrets = secret("TOKEN", "decoy-value");
     let execution = world.start(secretive).await.unwrap();

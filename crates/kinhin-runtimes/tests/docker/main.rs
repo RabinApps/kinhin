@@ -8,6 +8,7 @@ mod lifecycle;
 mod live;
 mod networks;
 mod registration;
+mod step;
 mod strict;
 mod usage;
 

@@ -35,7 +35,8 @@ async fn status(machine: Machine, format: Format, output: &mut Output) -> Result
     let (workshop, _) = machine.workshop()?;
     let found = workshop.isolation_status().await;
     let show = |found: IsolationStatusReply| {
-        let is_usable = found.engine.iter().all(|check| check.ok);
+        let mut checks = found.engine.iter().flatten();
+        let is_usable = found.engine.is_some() && checks.all(|check| check.ok);
         if format.quiet {
             // The exit code is the answer.
         } else if format.json {
@@ -59,13 +60,13 @@ fn text(found: &IsolationStatusReply, is_usable: bool) -> String {
         "tasks cannot run in the sandbox here"
     };
     let mut lines = vec![title.to_owned()];
-    lines.extend(found.engine.iter().map(|check| {
+    lines.extend(found.engine.iter().flatten().map(|check| {
         let mark = if check.ok { "✓" } else { "✗" };
         format!("  {mark} {}: {}", check.name, check.detail)
     }));
     let install = found.engine_install_command.iter().filter(|_| !is_usable);
     lines.extend(install.map(|command| format!("install with: {command}")));
-    lines.extend(found.profiles.iter().map(profile));
+    lines.extend(found.profiles.iter().flatten().map(profile));
     let refused = &found.refused_accounts;
     if !refused.is_empty() {
         let names = refused.join(", ");
@@ -101,16 +102,17 @@ mod tests {
             writable: vec!["<run>/work".to_owned(), "<run>/tmp".to_owned()],
         };
         IsolationStatusReply {
-            engine: vec![IsolationEngineCheck {
+            account_refusals: None,
+            engine: Some(vec![IsolationEngineCheck {
                 detail: "24.1.0".to_owned(),
                 minimum: None,
                 name: "node".to_owned(),
                 ok: is_ok,
-            }],
+            }]),
             engine_install_command: Some("apt-get install".to_owned()),
             gvisor_installed: None,
-            own_user_allowed: true,
-            profiles: vec![profile("generic", &[]), profile("node", &["registry.npmjs.org"])],
+            own_user_allowed: Some(true),
+            profiles: Some(vec![profile("generic", &[]), profile("node", &["registry.npmjs.org"])]),
             refused_accounts: refused.iter().copied().map(str::to_owned).collect(),
             users: None,
         }

@@ -194,7 +194,12 @@ impl Case {
 
     /// The same on a machine with `os`.
     pub fn on(&self, os: HostOs, folder: &Path) -> Result<HostRegistration, BootstrapError> {
-        self.with_request(|request| host_registration(request, folder, os))
+        self.with_agents(os, folder, Path::new("agents"))
+    }
+
+    /// The same with the runner agents in the folder `agents`.
+    pub fn with_agents(&self, os: HostOs, folder: &Path, agents: &Path) -> Result<HostRegistration, BootstrapError> {
+        self.with_request(|request| host_registration(request, folder, agents, os))
     }
 
     fn with_request<T>(&self, use_it: impl FnOnce(&RegistrationRequest<'_>) -> T) -> T {

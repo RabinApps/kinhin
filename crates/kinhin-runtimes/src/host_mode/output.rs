@@ -1,19 +1,29 @@
 //! What jobs on this machine print, read from the copies the runner agent keeps of their logs. In a container a script
-//! does this; the output has the same form as that of the script.
+//! does this; the output has the same form as that of the script. And what an agent logged about the jobs of its runner,
+//! for a forge that does not tell.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use kinhin_bootstrap::HOST_JOB_LOGS;
+use kinhin_bootstrap::{BITBUCKET_LOG_HEADER, BITBUCKET_STEP_LINES, HOST_JOB_LOGS};
 use kinhin_core::os::{FileKind, Os};
+
+use super::supervisor::LOG;
 
 /// In place of a script for [`stream_exec`](kinhin_domain::Runtime::stream_exec): all output of the jobs.
 pub const HOST_OUTPUT: &str = "kinhin-host-output";
 /// The same, without what is in the logs already.
 pub const HOST_OUTPUT_AGAIN: &str = "kinhin-host-output again";
+
+/// In place of the script of [`guest_jobs_script`](kinhin_domain::GuestJobsForge::guest_jobs_script), for
+/// [`exec_registration`](kinhin_domain::Runtime::exec_registration).
+pub const HOST_GUEST_JOBS: &str = "kinhin-host-guest-jobs";
+/// The most lines about steps of a runner's log, and the most characters of each. The script in a container has the same.
+const STEP_LINES: usize = 60;
+const STEP_CHARACTERS: usize = 200;
 
 /// Starts the line that names the log which follows. No job can print it.
 const MARK: char = '\u{1e}';
@@ -32,6 +42,40 @@ pub(super) struct Tail {
     current: Option<PathBuf>,
     /// The logs that are there now count as read.
     skips: bool,
+}
+
+/// What the logs of the runners of an instance say about steps, as the script in a container prints it. The first line is
+/// how far the times are from UTC: that is what those runners use here.
+pub(super) fn guest_jobs(os: &dyn Os, instance: &Path) -> io::Result<String> {
+    os.read_dir(instance).map(|runners| {
+        let logs = runners
+            .iter()
+            .filter_map(|runner| step_lines(&instance.join(runner).join(LOG)).ok());
+        let logs = logs.map(|lines| format!("{BITBUCKET_LOG_HEADER}\n{lines}"));
+        format!("+0000\n{}", logs.collect::<String>())
+    })
+}
+
+/// The last lines about steps in a runner's log. They start with their time in brackets.
+fn step_lines(log: &Path) -> io::Result<String> {
+    let is_about_step = |line: &String| {
+        let message = line.strip_prefix('[').and_then(|line| line.split_once("] "));
+        let starts = |(_, message): (&str, &str)| BITBUCKET_STEP_LINES.iter().any(|start| message.starts_with(start));
+        message.is_some_and(starts)
+    };
+    File::open(log).map(|file| {
+        let mut last = VecDeque::new();
+        // A log that cannot be read further ends there.
+        let lines = BufReader::new(file).split(b'\n').map_while(Result::ok);
+        let lines = lines.map(|line| String::from_utf8_lossy(&line).chars().take(STEP_CHARACTERS).collect());
+        for line in lines.filter(is_about_step) {
+            last.push_back(line + "\n");
+            if last.len() > STEP_LINES {
+                last.pop_front();
+            }
+        }
+        last.into_iter().collect()
+    })
 }
 
 #[derive(Clone, Copy)]

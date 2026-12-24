@@ -12,7 +12,7 @@ async fn the_status_needs_no_daemon_and_no_config() {
     assert!(shown.stdout.starts_with("tasks can"), "{}", shown.stderr);
     let json = world.run(&["sandbox", "status", "--json"]).await;
     let found: IsolationStatusReply = serde_json::from_str(&json.stdout).unwrap();
-    let is_usable = found.engine.iter().all(|check| check.ok);
+    let is_usable = found.engine.unwrap().iter().all(|check| check.ok);
     let quiet = world.run(&["sandbox", "status", "-q"]).await;
     assert_eq!((quiet.code == 0, quiet.stdout.as_str()), (is_usable, ""));
     assert_eq!([shown.code, json.code], [quiet.code; 2]);

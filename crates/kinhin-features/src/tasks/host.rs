@@ -1,7 +1,10 @@
 //! Runs a task on this machine, as the user of kinhin: `isolation: none`. `HostTaskExecutor.swift`.
 //!
 //! The script and every value reach the shell on its standard input, never as an argument, which `ps` shows to every user
-//! of the machine. The shell starts from an empty environment, so that no token of the daemon gets into a task.
+//! of the machine. The shell starts from an empty environment, so that no token of the daemon gets into a task. On Windows,
+//! which the Swift engine does not have, the shell is PowerShell.
+
+mod powershell;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,6 +23,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::store::COMPONENT;
 use super::{Attempt, Execution, Executor, LostError, StartError, artifacts, run_folder};
+
+pub use powershell::TASK_SUPERVISOR_ARGUMENT;
+#[cfg(windows)]
+pub use powershell::supervise_task;
 
 /// The variable that says where the files with the secrets are.
 pub(crate) const SECRETS_VARIABLE: &str = "KINHIN_SECRETS_DIR";
@@ -53,6 +60,8 @@ pub struct HostExecutor {
     pub work: PathBuf,
     /// The home of the user.
     pub home: PathBuf,
+    /// kinhin's own command, which looks after the shell on Windows.
+    pub supervisor: PathBuf,
     /// kinhin's own log.
     pub log: Log,
 }
@@ -84,12 +93,14 @@ impl HostExecutor {
     }
 
     /// Ends the processes of a run that left the process group of its shell. They have the variable of the run, whoever
-    /// started them. macOS does not show it for its own programs, so one of those can go on there.
+    /// started them. macOS does not show it for its own programs, so one of those can go on there. On Windows nothing is
+    /// left: all of them were in one job object.
     async fn kill_rest(&self, run: &str) {
         // A listing holds the variables of other processes too: it must not get into any message.
         let list = match self.system {
             HostOs::MacOs => ["-axEww", "-o", "pid=,command="],
-            HostOs::Linux | HostOs::Windows => ["axeww", "-o", "pid=,args="],
+            HostOs::Linux => ["axeww", "-o", "pid=,args="],
+            HostOs::Windows => return,
         };
         for _ in 0..LOOKS {
             let mut list = Command::new("ps", list);
@@ -165,6 +176,24 @@ struct HostExecution {
 
 impl HostExecution {
     fn command(&self) -> Command {
+        let shell = match self.executor.system {
+            HostOs::MacOs | HostOs::Linux => self.shell(),
+            HostOs::Windows => Command::new(&self.executor.supervisor, [TASK_SUPERVISOR_ARGUMENT]),
+        };
+        let script = match self.executor.system {
+            HostOs::MacOs | HostOs::Linux => self.script(),
+            HostOs::Windows => powershell::script(&self.attempt, &self.folder),
+        };
+        Command {
+            input: Some(Secret::new(script.into_bytes())),
+            directory: Some(self.folder.join(WORK)),
+            timeout: NO_LIMIT,
+            retained_output: Some(RETAINED),
+            ..shell
+        }
+    }
+
+    fn shell(&self) -> Command {
         let home = format!("HOME={}", self.executor.home.display());
         // Nothing here is secret or comes from the task.
         let arguments = [
@@ -175,13 +204,7 @@ impl HostExecution {
             "/bin/sh",
             "-s",
         ];
-        Command {
-            input: Some(Secret::new(self.script().into_bytes())),
-            directory: Some(self.folder.join(WORK)),
-            timeout: NO_LIMIT,
-            retained_output: Some(RETAINED),
-            ..Command::new("/usr/bin/env", arguments)
-        }
+        Command::new("/usr/bin/env", arguments)
     }
 
     /// What the shell reads: both outputs into one, the variables, and the command of the task.

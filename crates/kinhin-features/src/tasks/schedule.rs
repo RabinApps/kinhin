@@ -66,6 +66,17 @@ pub fn describe_seconds(seconds: i64) -> String {
     )
 }
 
+/// `time` as the clock of this machine shows it, such as `2026-06-10 03:00`, for a person. `TaskCommand.shortDate`
+#[must_use]
+pub fn local_time(time: Timestamp) -> String {
+    time_in(&TimeZone::system(), time)
+}
+
+fn time_in(zone: &TimeZone, time: Timestamp) -> String {
+    let shown = exact(time).map(|time| zone.to_datetime(time).strftime("%Y-%m-%d %H:%M").to_string());
+    shown.unwrap_or_default()
+}
+
 fn exact(time: Timestamp) -> Option<jiff::Timestamp> {
     let since = SignedDuration::try_from_secs_f64(time.unix_seconds()).ok();
     since.and_then(|since| jiff::Timestamp::from_duration(since).ok())
@@ -242,6 +253,13 @@ mod tests {
         ] {
             assert_eq!(describe_seconds(seconds), expected);
         }
+    }
+
+    #[test]
+    fn a_person_reads_the_time_of_this_machine() {
+        let time = date("2026-06-10T01:59:59Z");
+        assert_eq!(time_in(&TimeZone::get(LONDON).unwrap(), time), "2026-06-10 02:59");
+        assert_eq!(local_time(time), time_in(&TimeZone::system(), time));
     }
 
     proptest! {

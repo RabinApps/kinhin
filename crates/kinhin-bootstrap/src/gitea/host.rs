@@ -65,6 +65,8 @@ pub(crate) fn host_registration(
                 why: REFUSAL.to_owned(),
             }),
             run: command(&["daemon"], os),
+            input: None,
+            settles: false,
             removal: None,
         }
     };

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use kinhin_core::host::OS;
 use kinhin_domain::{
     AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
     ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, PipelineDetail, PipelineJob,
@@ -170,7 +171,7 @@ impl Forge for BitbucketForge {
         runner_names: &[String],
         labels: &[String],
     ) -> Result<BTreeMap<String, Secret<String>>, ForgeError> {
-        let labels = labels::of_runner(&self.settings.labels, labels);
+        let labels = labels::of_runner(&self.settings.labels, labels, OS);
         self.remove_stale(runner_names).await;
         let mut created = Vec::new();
         let mut tokens = BTreeMap::new();

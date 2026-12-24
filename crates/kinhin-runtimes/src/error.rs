@@ -91,6 +91,14 @@ pub enum Error {
         .0.display()
     )]
     HostAgentMissing(PathBuf),
+    /// kinhin's own program, which looks after each runner on the machine itself, is not where it was when the daemon
+    /// started.
+    #[error(
+        "kinhin's own program is not at {} any more, as after an update, and every runner on this machine needs it. \
+         Restart the daemon: kinhin daemon restart",
+        .0.display()
+    )]
+    SupervisorMissing(PathBuf),
     /// The machine refused something that a runner on it needs.
     #[error("host: {what} failed: {source}")]
     HostFailed {

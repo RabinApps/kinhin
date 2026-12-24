@@ -8083,8 +8083,49 @@
       "writable": []
     }
   },
+  "IsolationRefusalCode": {
+    "filled": "privateServer",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "privateServer"
+  },
+  "IsolationRefusedAccount": {
+    "filled": {
+      "code": "privateServer",
+      "name": "text / \"quoted\" 🦀",
+      "reason": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "code": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "reason": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "code": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "reason": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "code": "privateServer",
+      "name": "text / \"quoted\" 🦀",
+      "reason": "text / \"quoted\" 🦀"
+    }
+  },
   "IsolationStatusReply": {
     "filled": {
+      "accountRefusals": [
+        {
+          "code": "privateServer",
+          "name": "text / \"quoted\" 🦀",
+          "reason": "text / \"quoted\" 🦀"
+        }
+      ],
       "engine": [
         {
           "detail": "text / \"quoted\" 🦀",
@@ -8135,6 +8176,19 @@
       }
     },
     "future": {
+      "accountRefusals": [
+        {
+          "code": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "reason": "text / \"quoted\" 🦀"
+        }
+      ],
       "engine": [
         {
           "detail": "text / \"quoted\" 🦀",
@@ -8215,6 +8269,13 @@
       }
     },
     "futureRead": {
+      "accountRefusals": [
+        {
+          "code": "value-from-the-future",
+          "name": "text / \"quoted\" 🦀",
+          "reason": "text / \"quoted\" 🦀"
+        }
+      ],
       "engine": [
         {
           "detail": "text / \"quoted\" 🦀",
@@ -8265,9 +8326,6 @@
       }
     },
     "minimal": {
-      "engine": [],
-      "ownUserAllowed": true,
-      "profiles": [],
       "refusedAccounts": []
     }
   },

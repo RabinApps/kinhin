@@ -2,6 +2,8 @@
 //!
 //! The runner is the one of the Linux image, so there is nothing to run on another system.
 
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::time::Duration;
 
 use kinhin_schema::rpc::VmPhase;
@@ -100,6 +102,35 @@ async fn a_job_on_the_machine_outlives_its_daemon() {
     assert_eq!(host.until_ended("long", "success").await.runner, instance);
     host.until_empty().await;
     host.finish(second).await;
+}
+
+/// An update removes the program that runs. The daemon goes on with the new one for its runners, or says what to do.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn an_update_of_kinhin_costs_no_job_on_the_machine() {
+    let Some(mut host) = on_machine("updated").await else {
+        return;
+    };
+    for name in ["before", "after"] {
+        commit(&host, name, "sleep 1");
+    }
+    let versions = host.install();
+    let daemon = host.daemon().await;
+    host.repository.dispatch("before");
+    host.until_ended("before", "success").await;
+    host.until_empty().await;
+
+    fs::rename(versions.join("1"), versions.join("2")).unwrap();
+    host.repository.dispatch("after");
+    let is_said = async || host.log().contains("Restart the daemon: kinhin daemon restart");
+    host.until("the log says to restart the daemon", is_said).await;
+    assert_eq!(host.repository.job("after").runner, Job::default().runner);
+    symlink(versions.join("2"), versions.with_file_name("current")).unwrap();
+    host.until_ended("after", "success").await;
+    host.until_empty().await;
+    // The command that stops it is the new one too.
+    symlink(versions.join("2"), versions.join("1")).unwrap();
+    host.finish(daemon).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

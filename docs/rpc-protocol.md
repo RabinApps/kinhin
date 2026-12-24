@@ -155,11 +155,10 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `eta_status` | none | `ETAStatus` | When the queue will be clear and how long each running and waiting job still takes, from how long finished jobs took. `enabled: false` without `eta:` in the config; no estimates below `minSamples` jobs |
 | `eta_clear` | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
 | `eta_rebuild` | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
-
 | `task_list` | none | `TaskListReply` | The tasks of the config in its order, each with its settings, where it runs here, its next and last run. Also how the runs of the last 24 hours went, and the time zones a schedule can use |
 | `task_detail` | `{"name"}` | `TaskDetailReply`: `{"summary", "runs", "storedSecrets", "secretsProblem"?}` | One task with its last 50 runs, the newest first, and which of its Keychain items have a value |
 | `task_log` | `{"id"}` | `TaskLogReply`: `{"lines", "truncated"}` | The newest 500 lines of a run, also while it goes on. Empty for a run that printed nothing |
-| `task_run` | `{"name"}` | none | Runs a task now, or lines it up. Answers once that is decided. A task that is running and has `concurrency: forbid` is an error |
+| `task_run` | `{"name"}` | none | Runs a task now, or lines it up. Answers once that is decided. A task that is running and has `concurrency: forbid` is an error, and so is one that is `unavailable` here, with its `placeProblem` and without a run |
 | `task_cancel` | `{"id"}` | none | Stops a run of this daemon and does not wait for its end. Any other id is an error |
 | `task_set_enabled` | `{"name", "enabled"}` | none | Lets the schedule start a task, or not |
 | `task_save` | `{"task", "replaces"?, "secretValues"?}` | none | Adds a task to `config.yaml`, or puts it in the place of the one that `replaces` names ([below](#saving-a-task)) |
@@ -167,7 +166,7 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 
 - **Tasks:** they need no engine, only a config that loads. While it does not load, the tasks of the last good one go on. A change of `tasks:` counts within seconds, without
   `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
-  `place` says where the task really runs on this machine. `unavailable` comes with a `placeProblem`.
+  `place` says where the task really runs on this machine. `unavailable` comes with a `placeProblem`. `attempts` of a run that goes on is the try it is at.
   `reason.message` is for the user, and `reason.kind` with its numbers for a client that has words of its own.
 - **`eta_*`:** the names and types are those of the Swift engine, which has them in an open pull request. An `eta.sqlite` that cannot be used is an error of `eta_clear` and
   `eta_rebuild`; `eta_status` then has no samples.
@@ -230,13 +229,16 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 - **`strictRefusal`:** why `isolation: strict` would give this account no runner here. A setup that ignores it ends with a fleet that runs no job, so offer `isolation: shared`.
 
 ### Isolation
-`isolation_status` looks at the machine and at `config.yaml` each time. It also works without a config.
+`isolation_status` looks at the machine and at `config.yaml` each time. It also works without a config. A part that is absent was not checked, or is nothing that this system has: say so, and do not guess.
 
-- **`engine`:** what the [task sandbox](tasks.md) needs, one check each, with the version that is there and the oldest that works. `engineInstallCommand` installs what is missing, and is absent when nothing is.
-- **`profiles`:** what a task may reach with each profile: where it can write, what it cannot read, and which hosts it reaches.
-- **`refusedAccounts`:** the accounts that get no runner here, because `strict` cannot hold for them.
+- **`engine`:** what the [task sandbox](tasks.md) needs, one check each, with the version that is there and the oldest that works. `engineInstallCommand` installs all of it, and is absent where there is no sandbox.
+- **`profiles`:** what a task may reach with each profile: where it can write, what it cannot read, and which hosts it reaches. Absent on Windows, which has no sandbox.
+- **`refusedAccounts`:** the names of the accounts that get no runner here, because `strict` cannot hold for them.
+- **`accountRefusals`:** the same accounts, each with the `reason` in words and a `code`: `privateServer` (a strict container cannot reach the server), `sharedVirtualMachine` (all
+  containers here share one) or `noOneJobLimit` (the server lets a runner take more than one job). Absent when `config.yaml` does not load, as nobody knows the accounts then.
 - **`gvisorInstalled`:** absent where gVisor cannot run.
-- **`users` and `ownUserAllowed`:** the sandbox users and the consent to the user's own account belong to macOS. This daemon has neither yet: `users` is absent and `ownUserAllowed` is false.
+- **`users`:** the sandbox users of macOS. This daemon has none yet, so it is absent.
+- **`ownUserAllowed`:** whether a task may run in the sandbox as the user themselves. Always true on Linux, the consent of an administrator on a Mac, and absent on Windows.
   `allow_own_user_sandbox` is refused, and `capabilities` does not name it.
 
 ### Saving a task

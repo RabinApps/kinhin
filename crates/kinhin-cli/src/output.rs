@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use kinhin_core::terminal::sanitize;
+use kinhin_core::terminal::{TerminalSanitizer, sanitize};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -16,6 +16,8 @@ pub(crate) struct Output {
     stderr: Box<dyn Write + Send>,
     /// `--json` was given, so failures are documents too.
     is_json: bool,
+    /// Makes the text of a task harmless for the terminal it goes to. `None` when it goes to a file or a pipe.
+    sanitizer: Option<TerminalSanitizer>,
 }
 
 /// What a failed command prints under `--json`.
@@ -26,11 +28,12 @@ struct ErrorDocument<'a> {
 }
 
 impl Output {
-    pub(crate) fn new(stdout: Box<dyn Write + Send>, stderr: Box<dyn Write + Send>) -> Self {
+    pub(crate) fn new(stdout: Box<dyn Write + Send>, stderr: Box<dyn Write + Send>, shows_in_terminal: bool) -> Self {
         Self {
             stdout,
             stderr,
             is_json: false,
+            sanitizer: shows_in_terminal.then(TerminalSanitizer::default),
         }
     }
 
@@ -46,6 +49,22 @@ impl Output {
     /// Prints `text` and stays behind it, for the answer.
     pub(crate) fn ask(&mut self, text: &str) {
         write(&mut *self.stdout, &sanitize(text));
+    }
+
+    /// Prints a piece of what a task wrote. A terminal gets its colours, but nothing that drives it. A pipe gets the text as
+    /// it is. `TaskTerminalOutput.append`
+    pub(crate) fn print_task_text(&mut self, text: &str) {
+        match &mut self.sanitizer {
+            Some(sanitizer) => write(&mut *self.stdout, &sanitizer.append(text)),
+            None => write(&mut *self.stdout, text),
+        }
+    }
+
+    /// Ends the text of a task, whose colours end with it. `TaskTerminalOutput.finish`
+    pub(crate) fn end_task_text(&mut self) {
+        if let Some(sanitizer) = &mut self.sanitizer {
+            write(&mut *self.stdout, sanitizer.finish());
+        }
     }
 
     /// Prints `text` for the user, not for a script that reads the output.

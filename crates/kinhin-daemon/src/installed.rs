@@ -29,6 +29,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use crate::handoff::HandoffError;
 pub use binary::service_binary;
+pub(crate) use binary::stable_path;
 pub use launch_agent::TartHome;
 pub use restart::Patience;
 

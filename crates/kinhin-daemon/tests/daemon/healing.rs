@@ -165,6 +165,10 @@ fn each_forge_has_its_own_agent() {
         (lab.clone(), vec![HostAgent::GitLab]),
         (kite.to_owned(), vec![HostAgent::Gitea]),
         (
+            "{name: bucket, forge: bitbucket, scope: acme/web}".to_owned(),
+            vec![HostAgent::Bitbucket],
+        ),
+        (
             format!("{hub}, {{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}}"),
             vec![HostAgent::Gitea, HostAgent::GitHub],
         ),

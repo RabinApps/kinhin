@@ -34,7 +34,7 @@ pub enum StartError {
     #[error("cancelled")]
     Cancelled,
     /// The task asks for what it cannot get here. Another try would not either.
-    #[error("the task cannot run here")]
+    #[error("{}", .0.describe())]
     Refused(TaskProblem),
     /// The same, for a reason that the files of the Swift engine have no case for.
     #[error("{0}")]

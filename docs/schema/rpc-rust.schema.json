@@ -1536,6 +1536,12 @@
     "IsolationStatusReply": {
       "type": "object",
       "properties": {
+        "accountRefusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IsolationRefusedAccount"
+          }
+        },
         "engine": {
           "type": "array",
           "items": {
@@ -1568,9 +1574,6 @@
         }
       },
       "required": [
-        "engine",
-        "ownUserAllowed",
-        "profiles",
         "refusedAccounts"
       ]
     },
@@ -2000,6 +2003,33 @@
       "required": [
         "item",
         "secret"
+      ]
+    },
+    "IsolationRefusalCode": {
+      "enum": [
+        "privateServer",
+        "sharedVirtualMachine",
+        "noOneJobLimit"
+      ],
+      "type": "string"
+    },
+    "IsolationRefusedAccount": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/IsolationRefusalCode"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "reason"
       ]
     }
   },

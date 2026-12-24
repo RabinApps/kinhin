@@ -2,9 +2,28 @@
 //! a guest for it, and its credential is a bundle: the workspace, the repository or nothing, the runner, and the id and
 //! the secret of an OAuth client, with `|` between them.
 
+mod host;
 mod install;
+mod release;
 
+pub(crate) use host::host_registration;
 pub use install::bitbucket_runner_install_script;
+pub use release::{BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, BitbucketRunnerParts, bitbucket_runner_parts};
+
+/// How the lines about steps begin in the runner's log, after their time.
+pub const BITBUCKET_STEP_LINES: [&str; 3] = [
+    BITBUCKET_STEP_STARTED,
+    BITBUCKET_STEP_COMPLETED,
+    BITBUCKET_STEP_FINISHED,
+];
+/// A step begins.
+pub const BITBUCKET_STEP_STARTED: &str = "Executing step.";
+/// Its result is known, and follows.
+pub const BITBUCKET_STEP_COMPLETED: &str = "Completing step with result ";
+/// It is over.
+pub const BITBUCKET_STEP_FINISHED: &str = "Finished executing step.";
+/// The line before those of each log, in what is read of the logs of an instance.
+pub const BITBUCKET_LOG_HEADER: &str = "KINHIN-RUNNER-LOG";
 
 use kinhin_domain::{IsolationMode, RegistrationRequest, Secret};
 

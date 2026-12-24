@@ -3901,15 +3901,74 @@ final class IsolationProfile {
   };
 }
 
+/// `IsolationRefusalCode`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const IsolationRefusalCode(String raw) {
+  /// Reads the JSON form.
+  factory IsolationRefusalCode.fromJson(Object? json) => IsolationRefusalCode(readString(json));
+
+  /// `privateServer`.
+  static const privateServer = IsolationRefusalCode('privateServer');
+  /// `sharedVirtualMachine`.
+  static const sharedVirtualMachine = IsolationRefusalCode('sharedVirtualMachine');
+  /// `noOneJobLimit`.
+  static const noOneJobLimit = IsolationRefusalCode('noOneJobLimit');
+
+  /// Every value this version knows.
+  static const List<IsolationRefusalCode> known = [privateServer, sharedVirtualMachine, noOneJobLimit];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `IsolationRefusedAccount`.
+final class IsolationRefusedAccount {
+  /// Creates the value from its fields.
+  const IsolationRefusedAccount({
+    required this.code,
+    required this.name,
+    required this.reason,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory IsolationRefusedAccount.fromJson(Object? json) {
+    final object = readObject(json);
+    return IsolationRefusedAccount(
+      code: readField(object, 'code', IsolationRefusalCode.fromJson),
+      name: readField(object, 'name', readString),
+      reason: readField(object, 'reason', readString),
+    );
+  }
+
+  /// `code`.
+  final IsolationRefusalCode code;
+
+  /// `name`.
+  final String name;
+
+  /// `reason`.
+  final String reason;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'code': code,
+    'name': name,
+    'reason': reason,
+  };
+}
+
 /// `IsolationStatusReply`.
 final class IsolationStatusReply {
   /// Creates the value from its fields.
   const IsolationStatusReply({
-    required this.engine,
+    this.accountRefusals,
+    this.engine,
     this.engineInstallCommand,
     this.gvisorInstalled,
-    required this.ownUserAllowed,
-    required this.profiles,
+    this.ownUserAllowed,
+    this.profiles,
     required this.refusedAccounts,
     this.users,
   });
@@ -3919,18 +3978,22 @@ final class IsolationStatusReply {
   factory IsolationStatusReply.fromJson(Object? json) {
     final object = readObject(json);
     return IsolationStatusReply(
-      engine: readField(object, 'engine', listOf(IsolationEngineCheck.fromJson)),
+      accountRefusals: readOptional(object, 'accountRefusals', listOf(IsolationRefusedAccount.fromJson)),
+      engine: readOptional(object, 'engine', listOf(IsolationEngineCheck.fromJson)),
       engineInstallCommand: readOptional(object, 'engineInstallCommand', readString),
       gvisorInstalled: readOptional(object, 'gvisorInstalled', readBool),
-      ownUserAllowed: readField(object, 'ownUserAllowed', readBool),
-      profiles: readField(object, 'profiles', listOf(IsolationProfile.fromJson)),
+      ownUserAllowed: readOptional(object, 'ownUserAllowed', readBool),
+      profiles: readOptional(object, 'profiles', listOf(IsolationProfile.fromJson)),
       refusedAccounts: readField(object, 'refusedAccounts', listOf(readString)),
       users: readOptional(object, 'users', IsolationUsers.fromJson),
     );
   }
 
+  /// `accountRefusals`.
+  final List<IsolationRefusedAccount>? accountRefusals;
+
   /// `engine`.
-  final List<IsolationEngineCheck> engine;
+  final List<IsolationEngineCheck>? engine;
 
   /// `engineInstallCommand`.
   final String? engineInstallCommand;
@@ -3939,10 +4002,10 @@ final class IsolationStatusReply {
   final bool? gvisorInstalled;
 
   /// `ownUserAllowed`.
-  final bool ownUserAllowed;
+  final bool? ownUserAllowed;
 
   /// `profiles`.
-  final List<IsolationProfile> profiles;
+  final List<IsolationProfile>? profiles;
 
   /// `refusedAccounts`.
   final List<String> refusedAccounts;
@@ -3952,11 +4015,12 @@ final class IsolationStatusReply {
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
-    'engine': engine,
+    'accountRefusals': ?accountRefusals,
+    'engine': ?engine,
     'engineInstallCommand': ?engineInstallCommand,
     'gvisorInstalled': ?gvisorInstalled,
-    'ownUserAllowed': ownUserAllowed,
-    'profiles': profiles,
+    'ownUserAllowed': ?ownUserAllowed,
+    'profiles': ?profiles,
     'refusedAccounts': refusedAccounts,
     'users': ?users,
   };

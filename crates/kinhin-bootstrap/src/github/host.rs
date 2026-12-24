@@ -69,6 +69,8 @@ pub(crate) fn host_registration(
                 arguments: Vec::new(),
                 environment,
             },
+            input: None,
+            settles: false,
             removal: None,
         }
     };

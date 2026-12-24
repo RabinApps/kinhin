@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::time::Duration;
 
 use kinhin_bootstrap::{HostRefusal, HostRegistration};
 use kinhin_domain::{RegistrationRequest, Runtime, RuntimeError, Secret};
-use kinhin_runtimes::Error;
+use kinhin_runtimes::{Error, HostAgent};
 use kinhin_testkit::forge::FakeForge;
 use tokio_util::sync::CancellationToken;
 
@@ -206,4 +207,72 @@ pub async fn each_github_runner_has_its_own_agent() {
     let error = bench.register(registration).await.unwrap_err().to_string();
     assert!(error.starts_with("host: preparing a runner failed"), "{error}");
     bench.teardown().await;
+}
+
+/// Every runner uses the program and the JDK that were installed once.
+pub async fn the_runner_of_bitbucket_is_on_macos_and_linux() {
+    let disk = tempfile::tempdir().unwrap();
+    let bench = Bench::on(disk.path(), String::new());
+    let (runtime, forge) = (bench.runtime(), FakeForge::bitbucket());
+    let (route, id, token) = (route(), id(), Secret::new(String::new()));
+    let bundle = Secret::new("{w}|{r}|{u}|client|secret".to_owned());
+    let bundles = BTreeMap::from([("kinhin-1".to_owned(), bundle)]);
+    let request = || RegistrationRequest {
+        forge: &forge,
+        token: &token,
+        runner_tokens: &bundles,
+        instance: &id,
+        runner_count: 1,
+        route: &route,
+        labels: None,
+    };
+    let refused = runtime.registration_script(request()).await.unwrap_err();
+    if cfg!(windows) {
+        assert!(refused.to_string().contains("no checksum"), "{refused}");
+        return;
+    }
+    assert!(matches!(provider(&refused), Error::HostAgentMissing(_)), "{refused}");
+    bench.install(&format!(
+        "bitbucket-runner/{}",
+        HostAgent::Bitbucket.program(kinhin_core::host::OS)
+    ));
+    let text = runtime.registration_script(request()).await.unwrap();
+    let registration = HostRegistration::from_text(&text).unwrap();
+    let jar = registration.runners[0].run.arguments.last().unwrap();
+    assert_eq!(
+        *jar,
+        bench
+            .agents()
+            .join("bitbucket-runner/bin/runner.jar")
+            .display()
+            .to_string()
+    );
+}
+
+pub async fn a_runner_gets_its_input_and_time_to_show_that_it_runs() {
+    let (disk, line) = (tempfile::tempdir().unwrap(), Line::open());
+    let mut bench = Bench::on(disk.path(), line.address());
+    bench.provision().await.unwrap();
+    let settling = |bench: &Bench, manner: &str| {
+        let mut registration = bench.runners(&[manner]);
+        registration.runners[0].settles = true;
+        registration
+    };
+    let error = bench.register(settling(&bench, "fails")).await.unwrap_err().to_string();
+    assert!(
+        error.starts_with("host: starting a runner failed: the runner ended at once (exit ")
+            && error.ends_with(": 4): ready for jobs no such account bye"),
+        "{error}"
+    );
+    // One that had a job in this time has done its work.
+    let result = bench.register(settling(&bench, "is-done")).await.unwrap();
+    assert!(result.succeeded(), "{result:?}");
+
+    bench.settings.settle = Duration::from_millis(200);
+    let mut registration = settling(&bench, "reads");
+    registration.runners[0].input = Some("a secret".to_owned());
+    assert!(bench.register(registration).await.unwrap().succeeded());
+    let programs = line.expect(&["a secret"]);
+    bench.teardown().await;
+    assert!(all_ended(programs));
 }

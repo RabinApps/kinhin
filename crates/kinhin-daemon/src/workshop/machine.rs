@@ -25,6 +25,7 @@ use kinhin_runtimes::{
 
 use super::{DockerFindings, Outside, repositories};
 use crate::Programs;
+use crate::installed::stable_path;
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
 const ALERT_RETRY: Duration = Duration::from_secs(1);
@@ -127,6 +128,10 @@ impl Outside for ThisMachine {
         Arc::new(SystemRunner::new(Reach::Group))
     }
 
+    fn task_supervisor(&self) -> PathBuf {
+        self.supervisor.clone()
+    }
+
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
         DockerImages::new(
             Arc::new(self.docker_runtime(docker)),
@@ -139,7 +144,11 @@ impl Outside for ThisMachine {
     }
 
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
-        let settings = HostSettings::new(self.support.clone(), self.supervisor.clone(), sandbox);
+        let updated = stable_path(&self.supervisor.to_string_lossy());
+        let settings = HostSettings {
+            updated_supervisor: Some(updated.into()),
+            ..HostSettings::new(self.support.clone(), self.supervisor.clone(), sandbox)
+        };
         let files = Arc::clone(&self.os);
         Arc::new(HostRuntime::new(settings, self.naming.clone(), files, self.services()))
     }

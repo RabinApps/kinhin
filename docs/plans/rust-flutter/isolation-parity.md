@@ -18,14 +18,15 @@ How to read the tables:
 | Strict on a Docker VM | `DockerRuntime`: refused on M | Refused on M, W: `fleet/refusals.rs` | M W | no |
 | Shared: no hardening, jobs are root | `DockerRuntime` | Same, `runtimes/docker.rs` | L M W | no |
 | CPU, memory and process limits | `LinuxContainerCLI` | Same, `runtimes/docker.rs` | L M W | no |
-| `docker.disk_gb`, only for planning | `Capacity+Config` | By name, `fleet/settings/unsupported.rs` | L M | no |
+| `docker.disk_gb`: the disk of a strict Bitbucket runner, never the plan | `OutsideRunnerDiskLimit` | Accepted, and waits for that runner | L | no |
 | No host mount, no Docker socket | `DockerRuntime` | Same | L M W | no |
 | gVisor (`docker.runtime_sandbox`) | `ContainerSandbox` | Same, `runtimes/sandbox.rs` | L | no |
 | Warnings for old Docker and runc | `DockerVersions` | Same, `runtimes/docker/versions.rs` | L M W | no |
 | Strictest level wins, one runner each, no sudo | `IsolationPolicy` | Same, `domain/{isolation,route}.rs` | all | no |
 | One job for each strict container | `Fleet/FleetEngine+Isolation` | Same, `fleet/lifecycle.rs` | L | no |
 | Private forge under strict | `StrictRefusal`, not with a host route | Only Docker refused with a host route: `fleet/refusals.rs` | L | no |
-| Toolchain cache, `projects` | `ToolchainCacheLayers` | By name, `fleet/settings/unsupported.rs` | L M | no |
+| `isolation` of `projects` | `IsolationPolicy` | Same, `config/isolation.rs` | all | no |
+| Toolchain cache and images of `projects` | Only for Tart VMs: `FleetEngine+ProjectImages`. Docker ignores them | By name, `fleet/settings/unsupported.rs` | M | yes |
 
 By forge, under strict in Docker: GitHub, Gitea, Forgejo, GitLab, Azure DevOps and Buildkite have the rules of Swift
 (one job, and a credential the job cannot read). The scripts are tested against `crates/kinhin-bootstrap/tests/golden/`.
@@ -43,7 +44,9 @@ Bitbucket is refused by name.
 | Environment of a job | All of the daemon's | Without `KINHIN_*`: stronger | all | no |
 | GitHub, GitLab, Gitea, Forgejo | Yes, on M only | Yes, `bootstrap/{github,gitlab,gitea}/host.rs` | all | try |
 | GitLab under strict | Yes, on M only: its job can read a token that is good for more jobs | By name, `fleet/settings/unsupported.rs` | all | no |
-| Buildkite, Azure, Bitbucket | Yes, on M only | By name, `fleet/settings/unsupported.rs` | all | try |
+| Bitbucket | Yes, on M only, its secret as an argument | Yes, `bootstrap/bitbucket/host.rs`, the secret on standard input. Refused on W: no checksum | L M | try |
+| Bitbucket under strict | Yes, on M only: its job can read the secret | By name, `fleet/settings/unsupported.rs` | all | no |
+| Buildkite, Azure DevOps | Refused: the account has many repositories | The same | all | no |
 | A sandbox around the agent | None | None | all | - |
 
 On macOS a program that starts its own session and loses its parents gets away, in both. On Linux a host job runs as
@@ -54,7 +57,7 @@ warnings and [the guide](../../runtimes.md#host-mode-on-a-linux-host) say so.
 
 | `isolation` and `runtime` | Swift (`Tasks/`) | Rust (`features/tasks/placement.rs`) | On | Mac |
 |---|---|---|---|---|
-| `none` on the host | `HostTaskExecutor` | Same on L, M. On W by name | L M W | no |
+| `none` on the host | `HostTaskExecutor` | Same on L, M. On W with PowerShell in a job object, see `features/tasks/host/powershell.rs` | L M W | no |
 | `shared`, no runtime or `sandboxed` | `SandboxTaskExecutor` | L: `features/tasks/sandbox.rs`. M by name | L M | try on M |
 | `strict` and `sandboxed` | `EphemeralUserTaskExecutor`, M only | L refused as in Swift, M by name | M | build, try |
 | `shared` and `docker` | `VMTaskExecutor`, hardened | Same | L M W | no |
@@ -68,7 +71,10 @@ Both accept `profile` together with `docker` or a VM and ignore it without a wor
 ## 4. The task sandbox and sandbox users
 
 The rules are in `features/sandbox/`, for both systems. Only Linux runs tasks with them so far. The attacks of
-`crates/kinhin-features/tests/sandbox_live` are written, but **have not run against the real sandbox yet**.
+`crates/kinhin-features/tests/sandbox_live` ran on 2026-12-24 as `nobody` on Ubuntu 24.04, in a cloud container, with
+bubblewrap 0.9.0 and `srt` 0.0.83. All 18 tests passed: no decoy was read, nothing outside the run was written, reached
+or left running. A listed and an unlisted host on the internet were not tried, because that machine only reaches it
+through a proxy. A physical Linux machine was not attacked.
 
 | Rule | Swift (`Sandbox/`) | Rust | On | Mac |
 |---|---|---|---|---|
@@ -92,10 +98,10 @@ Windows has no sandbox in Swift, and none is planned.
 |---|---|---|---|---|
 | `runner_sandbox` scripts | `Images/RunnerBootstrap/` | Same, `bootstrap/` | L M | try |
 | In Docker it has no `SYS_ADMIN`, so it fails | `DockerRuntime` | Same | L M W | no |
-| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | By name, crate is empty | L M | try on M |
-| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Missing | L | no |
-| Steps in a guest of their own | `Runtimes/StepEnvironment/` | Missing | L M | try on M |
-| Only pairs that were tried live | `StepPairings` | Missing | all | no |
+| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Made for L in `outside/`, but nothing uses it: still refused by name | L M | try on M |
+| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Landlock was tried, the others only with stand-ins | L | no |
+| Steps in a guest of their own | `Runtimes/StepEnvironment/` | Docker: `outside/docker.rs`, `runtimes/docker/step.rs`. Tart and Apple missing | L M | try on M |
+| Only pairs that were tried live | `StepPairings` | Same, `domain/step.rs`. The fleet does not ask it yet | all | no |
 
 A Swift release refuses strict Bitbucket in Docker too: `StepPairings` has no live run of it. So Rust loses nothing in
 use on Linux. On a Mac it does: Tart and Apple container are on the list.
@@ -151,26 +157,39 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 | # | Package | Size | After | Crate | Tried here |
 |---|---|---|---|---|---|
 | 1 | W1, W4, W5: refusals in the plan. **Done** | S | - | `fleet` | Yes, really |
-| 2 | Task sandbox on Linux: made, its attacks still have to run | M | - | `features` | Yes, really |
+| 2 | Task sandbox on Linux: done, and attacked | M | - | `features` | Yes, really |
 | 3 | Doctor sections and `isolation_status`: made (W3). The app client is missing | S | 2 | `app/` | Yes |
-| 4 | Host mode for Buildkite, Azure DevOps and Bitbucket. GitLab is **done**, against a mock server | M | 1 | `bootstrap`, `runtimes`, `fleet` | Needs accounts |
-| 5 | `docker.disk_gb`, toolchain cache, `projects` | M | 1 | `runtimes`, `images`, `fleet` | Yes |
-| 6 | Outside runner on Linux | L | 2 | `outside`, trait in `runtimes`, `cli` | All but Bitbucket |
+| 4 | Host mode for GitLab and Bitbucket. **Done**, with stand-ins only. Buildkite and Azure DevOps cannot have it | M | 1 | `bootstrap`, `runtimes`, `fleet` | Needs accounts |
+| 5 | `docker.disk_gb` and the isolation of `projects`. **Done**. Their images and cache come with Tart, package 8 | M | 1 | `runtimes`, `images`, `fleet` | Yes |
+| 6 | Outside runner on Linux: the crate is made, [its wiring](#what-is-left-of-package-6) is missing | L | 2 | `outside`, trait in `runtimes`, `fleet`, `cli` | All but Bitbucket |
 | 7 | Mac: task sandbox, users, `kinhin sandbox`, W2 | L | 2 | macOS helper, `features`, `cli` | Pure parts |
 | 8 | Apple container, then Tart | L | 5 | `runtimes`, `images`, `fleet` | Pure parts |
 | 9 | Outside runner on a Mac | L | 6, 8 | `outside`, macOS helper | No |
-| 10 | Windows: tasks with `isolation: none` | S | - | `features` | Windows CI |
+| 10 | Windows: tasks with `isolation: none`. **Done**, not tried on a real Windows | S | - | `features` | Windows CI |
 
 - `fleet` may not use `outside` ([rust-core](rust-core.md)). It reaches it through the trait in `runtimes`.
 - Package 6 stays refused under strict until a real Bitbucket run, as in Swift.
 - Package 7 keeps to the closed list of methods in [09](09-macos-helper.md). It is X6 in [open work](rust-open-work.md).
 - [13](13-linux-host.md) and [14](14-windows-host.md) stay the plans for those hosts.
 
+### What is left of package 6
+
+1. The hidden commands `__outside-runner`, `__outside-runner-relay` and `__outside-runner-exec` in `kinhin-cli`. Their
+   work is in `outside/linux/{helper,sockets,confine}.rs`. The first one also needs its own session, its end on SIGTERM,
+   and a log.
+2. The trait in `runtimes`, and the runner of an instance behind it: start, health, log, teardown, and adoption when the
+   daemon starts again. `outside/linux/control.rs` does each of these for one instance.
+3. The refusal in `fleet/refusals.rs`, with the words of `Config/OutsideRunners.swift` and by `StepPairings`. Today
+   `fleet/settings/unsupported.rs` refuses the config as a whole.
+4. Doctor: the programs and settings of `missingDockerPrerequisite` (`Runtimes/OutsideRunning.swift`).
+5. A try with real bubblewrap, `fuse2fs`, systemd and Docker, then attacks from a hostile step, then a real Bitbucket
+   run. Only that run may put the pair on the list.
+
 ## What this Linux machine can try
 
 - Tried by hand as the user `nobody`: `srt` 0.0.83 from npm with bubblewrap 0.9.0 and socat 1.8.0.0. A command wrote in
   its folder. It could not write beside it, read a denied file, connect directly, or open a Unix socket.
 - Not installed: `bwrap`, `socat`, `srt`, `fuse2fs`, `swift`. The first three were unpacked in `/tmp` and removed.
-- The session is root, and the task sandbox refuses root. `scripts/rust/sandbox-test.sh` attacks it as an ordinary user. It
-  has not run yet.
+- The session is root, and the task sandbox refuses root. `scripts/rust/sandbox-test.sh` attacks it as an ordinary user.
+  The tools were unpacked in a folder of their own for that.
 - Landlock (version 7), user namespaces and Docker are here. `/dev/kvm` is not, so no VM can start.

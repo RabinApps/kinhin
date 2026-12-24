@@ -5,8 +5,8 @@ use std::io::Write;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use kinhin_domain::{Runtime, RuntimeError};
-use kinhin_runtimes::{HOST_OUTPUT, HOST_OUTPUT_AGAIN};
+use kinhin_domain::{Runtime, RuntimeError, Secret};
+use kinhin_runtimes::{HOST_GUEST_JOBS, HOST_OUTPUT, HOST_OUTPUT_AGAIN};
 use tokio_util::sync::CancellationToken;
 
 use crate::bench::{Bench, PATIENCE, id};
@@ -109,4 +109,36 @@ pub async fn it_ends_in_time_and_when_cancelled() {
         .stream_exec(&id(), None, "echo hello", PATIENCE, &cancel, &sink)
         .await;
     assert!(matches!(script, Err(RuntimeError::StreamUnsupported)));
+}
+
+/// What the script of `BitbucketForge.guestJobsScript` prints in a container.
+pub async fn the_logs_of_the_runners_say_whether_they_had_a_job() {
+    let disk = tempfile::tempdir().unwrap();
+    let bench = Bench::on(disk.path(), String::new());
+    let read = || async {
+        let (runtime, never) = (bench.runtime(), CancellationToken::new());
+        let script = Secret::new(HOST_GUEST_JOBS.to_owned());
+        runtime.exec_registration(&id(), None, script, PATIENCE, &never).await
+    };
+    assert!(read().await.is_err(), "there is no such instance");
+    let log = |number, text: &str| {
+        let folder = bench.folder().join(format!("bitbucket-{number}"));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("daemon.log"), text).unwrap();
+    };
+    fs::create_dir_all(bench.folder().join("bitbucket-0")).unwrap();
+    assert_eq!(read().await.unwrap().stdout, "+0000\n");
+    let step = "[2026-12-19 21:27:31,271] Executing step. StepId{a}\n";
+    log(1, &format!("Executing step.\n[x] Runner starting.\n[x\n{step}"));
+    assert_eq!(
+        read().await.unwrap().stdout,
+        format!("+0000\nKINHIN-RUNNER-LOG\n{step}")
+    );
+    // The last lines, and the start of each.
+    let endless = format!("[t] Finished executing step.{}", "y".repeat(300));
+    log(1, &format!("{step}{}", format!("{endless}\n").repeat(60)));
+    let expected = format!("{}\n", endless.split_at(200).0).repeat(60);
+    let result = read().await.unwrap();
+    assert!(result.succeeded());
+    assert_eq!(result.stdout, format!("+0000\nKINHIN-RUNNER-LOG\n{expected}"));
 }

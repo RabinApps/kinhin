@@ -12,6 +12,7 @@ mod exec;
 mod health;
 mod provision;
 mod stats;
+mod step;
 mod versions;
 
 pub use versions::DockerVersions;

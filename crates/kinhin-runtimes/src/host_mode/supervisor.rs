@@ -5,11 +5,12 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsStr;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use kinhin_bootstrap::HostRemoval;
 use kinhin_core::os::{Os, SystemOs};
@@ -28,9 +29,17 @@ pub const HOST_SUPERVISOR_ARGUMENT: &str = "__host-runner";
 const ANSWER: &str = "kinhin-host-runner: ";
 const STARTED: &str = "started";
 /// What the runner writes goes here.
-const LOG: &str = "daemon.log";
+pub(super) const LOG: &str = "daemon.log";
+
+/// Between two looks at a runner that has just started.
+const LOOK: Duration = Duration::from_millis(50);
+/// How many of the last lines of a runner that failed at once are in the error.
+const LAST_LINES: usize = 10;
 
 /// What to run. Goes over standard input, because arguments have a length limit and every user can read them.
+///
+/// After an update kinhin's command can be newer than the kinhin that still runs. So a field may only be added when it can
+/// be missing.
 #[derive(Serialize, Deserialize)]
 pub(super) struct Order {
     /// The folder of the runner, where it runs.
@@ -41,6 +50,10 @@ pub(super) struct Order {
     pub(super) environment: BTreeMap<String, String>,
     /// What to do on the server once the runner has ended.
     pub(super) removal: Option<HostRemoval>,
+    /// What the runner reads from its standard input.
+    pub(super) input: Option<String>,
+    /// How long the runner is watched before it counts as started. Without it, it does at once.
+    pub(super) settle: Option<Duration>,
 }
 
 /// Starts the runner that `input` describes, says so on `output`, and returns when the runner and everything it started
@@ -51,7 +64,10 @@ pub fn supervise_host_runner(input: &mut dyn Read, output: &mut dyn Write) {
     let order = order.and_then(|_| serde_json::from_str::<Order>(&text).map_err(io::Error::from));
     let runner = order.and_then(|order| {
         let runner = processes::enter().and_then(|()| start(&SystemOs, &order));
-        runner.map(|runner| (runner, order.removal))
+        runner.and_then(|mut runner| {
+            let runs = settle(&mut runner, &order);
+            runs.map(|runs| (runs.then_some(runner), order.removal))
+        })
     });
     // Nobody listens any more when kinhin ended meanwhile. The runner stays: the next kinhin finds its record.
     let mut answer = |answer: &str| {
@@ -60,7 +76,7 @@ pub fn supervise_host_runner(input: &mut dyn Read, output: &mut dyn Write) {
     match runner {
         Ok((runner, removal)) => {
             answer(STARTED);
-            processes::wait(runner);
+            runner.into_iter().for_each(processes::wait);
             // First: the fleet removes the instance once its runner is gone from the server, and with it what is left.
             removal.iter().for_each(removal::remove);
             // Nobody is left to hear of a process that cannot be ended.
@@ -87,13 +103,47 @@ fn start(os: &dyn Os, order: &Order) -> io::Result<Child> {
         let mut command = Command::new(&order.program);
         command.args(&order.arguments).envs(&order.environment);
         command.current_dir(&order.folder);
-        let runner = command.stdin(Stdio::null()).stdout(output).stderr(errors).spawn()?;
+        let input = if order.input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        };
+        let mut runner = command.stdin(input).stdout(output).stderr(errors).spawn()?;
+        for (mut input, text) in runner.stdin.take().into_iter().zip(&order.input) {
+            // It fails for a runner that ended already, which shows soon.
+            let _ = input.write_all(text.as_bytes());
+        }
         let written = identity(runner.id()).and_then(|identity| {
             record.runner = identity;
             write_record(os, &order.folder, &record)
         });
         written.map(|()| runner)
     })
+}
+
+/// Whether the runner, which has just started, still runs after the time that `order` gives it. One that has done its work
+/// by then does not, and one that failed is an error with the end of its log.
+fn settle(runner: &mut Child, order: &Order) -> io::Result<bool> {
+    let Some(settle) = order.settle else {
+        return Ok(true);
+    };
+    let until = Instant::now() + settle;
+    while Instant::now() < until {
+        match runner.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(false),
+            Ok(Some(status)) => return Err(failure(status, &order.folder)),
+            _ => sleep(LOOK),
+        }
+    }
+    Ok(true)
+}
+
+fn failure(status: ExitStatus, folder: &Path) -> io::Error {
+    let log = fs::read(folder.join(LOG)).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    let mut lines: Vec<_> = log.lines().rev().take(LAST_LINES).collect();
+    lines.reverse();
+    io::Error::other(format!("the runner ended at once ({status}): {}", lines.join(" ")))
 }
 
 /// Has a new process of `supervisor`, which is kinhin's own command, carry out `order`. Returns once the runner runs.

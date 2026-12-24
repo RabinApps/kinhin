@@ -158,10 +158,11 @@ fn a_forge_without_host_runners_is_refused() {
     for &forge in ForgeId::ALL {
         let case = Case {
             forge,
+            runner_tokens: [("kinhin-1".to_owned(), "w||r|c|s".to_owned())].into(),
             ..Case::gitlab()
         };
         let guest = RegistrationGuest::Host;
-        let is_ported = !matches!(forge, ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket);
+        let is_ported = !matches!(forge, ForgeId::Buildkite | ForgeId::AzureDevOps);
         let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
         assert_eq!(case.on_host(Path::new(FOLDER)).err(), expected, "{forge:?}");
     }
@@ -181,8 +182,10 @@ fn a_github_runner_registers_without_a_shell_and_without_its_token_as_an_argumen
         (HostAgent::Gitea, "gitea-runner", None),
         (HostAgent::GitHub, "actions-runner", Some("actions-runner")),
         (HostAgent::GitLab, "gitlab-runner", None),
+        (HostAgent::Bitbucket, "bitbucket-runner", Some("bitbucket-runner")),
     ] {
         assert_eq!((agent.name(), agent.folder()), (name, folder));
+        assert_eq!(agent.is_copied(), agent == HostAgent::GitHub);
     }
     let folders: Vec<_> = registration
         .runners
@@ -300,6 +303,106 @@ fn a_gitlab_runner_without_what_it_needs_is_refused() {
     let folder = PathBuf::from(not_text());
     let refusal = Case::gitlab().on_host(&folder).err();
     assert_eq!(refusal, Some(BootstrapError::UnreadablePath(folder)));
+}
+
+// HostRuntime+Bitbucket.swift, but without `start.sh`, which needs the secret as an argument
+#[test]
+fn a_bitbucket_runner_reads_its_secret_from_its_input() {
+    let registration = on_host(&Case::two_on_bitbucket());
+    assert_eq!(registration.agent, HostAgent::Bitbucket);
+    let [one, two] = registration.runners.try_into().ok().unwrap();
+    let place = |name: &str| {
+        let folder = Path::new(FOLDER).join("bitbucket-1");
+        folder.join(name).display().to_string()
+    };
+    let jar = Path::new("agents")
+        .join("bitbucket-runner")
+        .join("bin")
+        .join("runner.jar");
+    let expected = [
+        "@/dev/stdin",
+        "-XX:-UsePerfData",
+        "-XX:+DisableAttachMechanism",
+        "-Dfile.encoding=UTF-8",
+        "-Dsun.jnu.encoding=UTF-8",
+        "-Duser.timezone=UTC",
+        &format!("-Dlogback.configurationFile={}", place("logback.xml")),
+        "-Dbitbucket.pipelines.runner.account.uuid={ws-1}",
+        "-Dbitbucket.pipelines.runner.uuid={run-1}",
+        "-Dbitbucket.pipelines.runner.oauth.client.id=client",
+        &format!("-Dbitbucket.pipelines.runner.directory.working={}", place("work")),
+        "-Dbitbucket.pipelines.runner.environment=PRODUCTION",
+        "-Dbitbucket.pipelines.runner.runtime=linux-shell",
+        "-Dbitbucket.pipelines.runner.docker.uri=",
+        "-Dbitbucket.pipelines.runner.scheduled.state.update.initial.delay.seconds=0",
+        "-Dbitbucket.pipelines.runner.scheduled.state.update.period.seconds=30",
+        "-Dbitbucket.pipelines.runner.cleanup.previous.folders=false",
+        "-Dbitbucket.pipelines.runner.secret.provider.uri=",
+        "-Dbitbucket.pipelines.runner.tart.concurrent.runners=1",
+        "-jar",
+        &jar.display().to_string(),
+    ];
+    assert_eq!(one.run.arguments, expected);
+    assert_eq!(
+        (one.run.program.as_str(), one.folder.as_str()),
+        ("jdk/bin/java", "bitbucket-1")
+    );
+    assert_eq!(one.folders, ["work"]);
+    assert_eq!(
+        one.input.as_deref(),
+        Some("\"-Dbitbucket.pipelines.runner.oauth.client.secret=secret\"\n")
+    );
+    assert!(one.register.is_none() && one.token.is_none() && one.removal.is_none() && one.settles);
+    assert!(one.run.environment.is_empty());
+    let log = one.config.unwrap();
+    assert!(log.name == "logback.xml" && log.content.contains("[%date{ISO8601}]"));
+    // The second one is of a repository.
+    let repository = "-Dbitbucket.pipelines.runner.repository.uuid={repo-1}".to_owned();
+    assert!(two.run.arguments.contains(&repository));
+
+    let hostile = Case {
+        runner_tokens: [("kinhin-1".to_owned(), r#"w||r|c|a\b"c d"#.to_owned())].into(),
+        ..Case::bitbucket()
+    };
+    let on_a_mac = hostile.on(HostOs::MacOs, Path::new(FOLDER)).unwrap();
+    let runner = &on_a_mac.runners[0];
+    assert_eq!(runner.run.program, "jdk/Contents/Home/bin/java");
+    assert!(runner.run.arguments[12].ends_with("runtime=macos"));
+    let secret = r#""-Dbitbucket.pipelines.runner.oauth.client.secret=a\\b\"c d""#;
+    assert_eq!(runner.input, Some(format!("{secret}\n")));
+}
+
+#[test]
+fn a_bitbucket_runner_that_nothing_vouches_for_is_refused() {
+    let case = Case::bitbucket();
+    let refusal = |case: &Case, os| case.on(os, Path::new(FOLDER)).err();
+    let unchecked = BootstrapError::UncheckedBitbucketRunner;
+    assert_eq!(refusal(&case, HostOs::Windows), Some(unchecked));
+    assert_eq!(HostAgent::Bitbucket.program(HostOs::Windows), "jdk/bin/java.exe");
+    let strict = Case {
+        isolation: IsolationMode::Strict,
+        ..case.clone()
+    };
+    assert_eq!(refusal(&strict, HostOs::Linux), Some(BootstrapError::StrictBitbucket));
+    let missing = Some(BootstrapError::MissingBitbucketBundle("kinhin-1".to_owned()));
+    let without = Case {
+        runner_tokens: [].into(),
+        ..case.clone()
+    };
+    assert_eq!(refusal(&without, HostOs::Linux), missing);
+    let damaged = Case {
+        runner_tokens: [("kinhin-1".to_owned(), "secret".to_owned())].into(),
+        ..case.clone()
+    };
+    assert_eq!(refusal(&damaged, HostOs::Linux), missing);
+    let folder = PathBuf::from(not_text());
+    assert_eq!(
+        case.on_host(&folder).err(),
+        Some(BootstrapError::UnreadablePath(folder.clone()))
+    );
+    let refusal = case.with_agents(HostOs::Linux, Path::new(FOLDER), &folder).err();
+    let program = folder.join("bitbucket-runner").join("bin").join("runner.jar");
+    assert_eq!(refusal, Some(BootstrapError::UnreadablePath(program)));
 }
 
 #[cfg(unix)]

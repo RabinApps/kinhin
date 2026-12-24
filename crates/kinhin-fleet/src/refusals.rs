@@ -15,7 +15,7 @@ use crate::isolation::runtime_of;
 use crate::lock::lock;
 use crate::settings::{AccountSettings, Settings};
 
-pub use known::{StrictRefusals, is_one_job_unenforced};
+pub use known::{RefusedAccount, StrictRefusals, is_one_job_unenforced};
 
 /// The runtimes of this engine.
 const RUNTIMES: [RuntimeId; 2] = [RuntimeId::Docker, RuntimeId::Host];
@@ -57,16 +57,28 @@ impl OneJob {
     }
 }
 
+/// What makes `strict` start no runner somewhere, for a client with words of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefusalCode {
+    /// A strict container cannot reach the server, which is on this machine or a private network.
+    PrivateServer,
+    /// All containers here share one virtual machine.
+    SharedVm,
+    /// The server does not hold a runner to one job, or nobody knows whether it does.
+    NoOneJobLimit,
+}
+
 /// Why `strict` starts no runner somewhere. The texts are those of Swift.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refusal {
+    code: RefusalCode,
     reason: String,
     remedy: &'static str,
 }
 
 impl fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { reason, remedy } = self;
+        let Self { reason, remedy, .. } = self;
         write!(
             formatter,
             "isolation: strict refuses this: {reason}. {remedy} (docs/isolation.md)"
@@ -78,6 +90,7 @@ impl Refusal {
     /// A server that a strict container cannot reach, which only has the public internet.
     pub(crate) fn private_server(host: &str) -> Self {
         Self {
+            code: RefusalCode::PrivateServer,
             reason: format!(
                 "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never \
                  register"
@@ -94,6 +107,7 @@ impl Refusal {
             HostOs::Windows => "Windows",
         };
         Some(Self {
+            code: RefusalCode::SharedVm,
             reason: format!("the Docker runtime on {name} puts every runner in one shared VM"),
             remedy: "Remove it, or set isolation: shared for the repositories that need it",
         })
@@ -103,6 +117,7 @@ impl Refusal {
     /// credential in.
     fn server(one_job: OneJob) -> Self {
         Self {
+            code: RefusalCode::NoOneJobLimit,
             reason: format!(
                 "{}, and this fleet has no strict container (an Apple container pool, or Docker on a Linux host) to \
                  hide the runner's credential from its job in, so a job could read it and take other jobs, also after \
@@ -118,6 +133,7 @@ impl Refusal {
     /// Jobs of such a server on the machine itself. The strict containers of the fleet still serve it.
     pub(crate) fn on_host(one_job: OneJob) -> Self {
         Self {
+            code: RefusalCode::NoOneJobLimit,
             reason: format!(
                 "{}; kinhin hides the runner's credential from its job only in a strict container, and a job on the \
                  host runs as its runner's user and can read it",

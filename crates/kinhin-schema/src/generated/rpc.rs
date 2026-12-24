@@ -2133,11 +2133,73 @@ pub struct IsolationProfile {
     pub writable: Vec<String>,
 }
 
+/// `IsolationRefusalCode`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum IsolationRefusalCode {
+    /// `privateServer`.
+    PrivateServer,
+    /// `sharedVirtualMachine`.
+    SharedVirtualMachine,
+    /// `noOneJobLimit`.
+    NoOneJobLimit,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl IsolationRefusalCode {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::PrivateServer, Self::SharedVirtualMachine, Self::NoOneJobLimit];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::PrivateServer => "privateServer",
+            Self::SharedVirtualMachine => "sharedVirtualMachine",
+            Self::NoOneJobLimit => "noOneJobLimit",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for IsolationRefusalCode {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "privateServer" => Self::PrivateServer,
+            "sharedVirtualMachine" => Self::SharedVirtualMachine,
+            "noOneJobLimit" => Self::NoOneJobLimit,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<IsolationRefusalCode> for String {
+    fn from(value: IsolationRefusalCode) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `IsolationRefusedAccount`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct IsolationRefusedAccount {
+    /// `code`.
+    pub code: IsolationRefusalCode,
+    /// `name`.
+    pub name: String,
+    /// `reason`.
+    pub reason: String,
+}
+
 /// `IsolationStatusReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct IsolationStatusReply {
+    /// `accountRefusals`.
+    #[serde(rename = "accountRefusals", skip_serializing_if = "Option::is_none")]
+    pub account_refusals: Option<Vec<IsolationRefusedAccount>>,
     /// `engine`.
-    pub engine: Vec<IsolationEngineCheck>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<Vec<IsolationEngineCheck>>,
     /// `engineInstallCommand`.
     #[serde(rename = "engineInstallCommand", skip_serializing_if = "Option::is_none")]
     pub engine_install_command: Option<String>,
@@ -2145,10 +2207,11 @@ pub struct IsolationStatusReply {
     #[serde(rename = "gvisorInstalled", skip_serializing_if = "Option::is_none")]
     pub gvisor_installed: Option<bool>,
     /// `ownUserAllowed`.
-    #[serde(rename = "ownUserAllowed")]
-    pub own_user_allowed: bool,
+    #[serde(rename = "ownUserAllowed", skip_serializing_if = "Option::is_none")]
+    pub own_user_allowed: Option<bool>,
     /// `profiles`.
-    pub profiles: Vec<IsolationProfile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profiles: Option<Vec<IsolationProfile>>,
     /// `refusedAccounts`.
     #[serde(rename = "refusedAccounts")]
     pub refused_accounts: Vec<String>,

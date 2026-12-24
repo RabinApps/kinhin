@@ -50,7 +50,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 ## 4. Isolation and sandboxes
 
 Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Gitea and Forgejo on the machine itself. It refuses a config with a setting for anything else, such as
-`projects`, `images` or `container` (`Unsupported`), so nothing runs there with less isolation than the file asks for.
+`projects` with toolchains or a cache, `images` or `container` (`Unsupported`), so nothing runs there with less isolation than the file asks for.
 
 ### By feature
 
@@ -58,7 +58,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 
 | Feature | In the Swift app | In the Flutter app | Rust daemon and CLI | Missing, and who closes it |
 |---|---|---|---|---|
-| Level of the fleet, each project and route (`isolation:`) | Shown, changed in the file | The same. The YAML editor can change it. Works | Has it. `projects` is refused | `projects` ([06](06-fleet-engine.md)) |
+| Level of the fleet, each project and route (`isolation:`) | Shown, changed in the file | The same. The YAML editor can change it. Works | Has it, `projects` too | None |
 | Level of each account | Picker on Isolation | The same; also on Accounts and in the setup when strict refuses the account. Works | Has it | Nothing |
 | Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner | Tart VMs ([05](05-runtimes-images.md)) |
 | An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the reason. Works | Sends the alert `isolation`. Knows only the private server as a reason | See [what strict refuses](#what-strict-refuses) |

@@ -17,7 +17,7 @@ use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorR
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
-pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, start_problem, task_problem};
+pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 
 use crate::DockerFindings;
 use crate::workshop::{Gap, labels};

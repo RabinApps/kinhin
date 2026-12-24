@@ -15,7 +15,16 @@ mod supervisor;
 pub use archive::ArchiveError;
 pub use installer::{HostAgentInstaller, HostAgentSource, InstallError, Installed};
 pub use kinhin_bootstrap::HostAgent;
-pub use output::{HOST_OUTPUT, HOST_OUTPUT_AGAIN};
+pub use output::{HOST_GUEST_JOBS, HOST_OUTPUT, HOST_OUTPUT_AGAIN};
+/// Makes this process the one that everything it starts from now on ends with, however it ends.
+///
+/// # Errors
+/// When Windows refuses.
+#[cfg(windows)]
+pub fn end_all_with_this_process() -> io::Result<()> {
+    processes::enter()
+}
+
 pub use supervisor::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 
 use std::collections::BTreeMap;
@@ -52,12 +61,16 @@ pub struct HostSettings {
     pub support: PathBuf,
     /// kinhin's own command, which looks after a runner when it gets [`HOST_SUPERVISOR_ARGUMENT`].
     pub supervisor: PathBuf,
+    /// Where that command is after an update that removed the one which runs now, if that is another place.
+    pub updated_supervisor: Option<PathBuf>,
     /// What to do about routes that ask for isolation.
     pub sandbox: HostSandboxMode,
     /// How long a runner has to cancel its job and end, before everything left is killed.
     pub grace: Duration,
     /// How long a runner may take to start.
     pub start_limit: Duration,
+    /// How long a runner that nothing vouches for has to run before it counts as started.
+    pub settle: Duration,
 }
 
 impl HostSettings {
@@ -67,9 +80,11 @@ impl HostSettings {
         Self {
             support,
             supervisor,
+            updated_supervisor: None,
             sandbox,
             grace: Duration::from_secs(10),
             start_limit: Duration::from_secs(30),
+            settle: Duration::from_secs(5),
         }
     }
 }
@@ -132,6 +147,20 @@ impl HostRuntime {
         missing.map_or(Ok(()), |path| Err(Error::HostAgentMissing(path).into()))
     }
 
+    /// The command that looks after a runner. The one of this very version while it is there.
+    async fn supervisor(&self) -> Result<PathBuf, RuntimeError> {
+        let (own, updated) = (
+            self.settings.supervisor.clone(),
+            self.settings.updated_supervisor.clone(),
+        );
+        let look = move |os: &dyn Os| {
+            let mut places = [Some(own), updated].into_iter().flatten();
+            Ok(places.find(|place| os.check_executable(place).is_ok()))
+        };
+        let found = self.blocking("looking for kinhin's own program", look).await;
+        found.and_then(|found| found.ok_or_else(|| Error::SupervisorMissing(self.settings.supervisor.clone()).into()))
+    }
+
     async fn state_of(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
         let folder = self.folder(id);
         let state = move |os: &dyn Os| {
@@ -182,7 +211,7 @@ impl HostRuntime {
             }
         });
         let token = runner.token.as_ref().map(|token| folder.join(&token.name));
-        let template = agent.folder().map(|_| agent_folder(&self.settings.support, agent));
+        let template = agent.is_copied().then(|| agent_folder(&self.settings.support, agent));
         let prepare = move |os: &dyn Os| {
             // What an attempt before this one left would be taken for the registration.
             let removed = folder::remove(os, &folder);
@@ -220,9 +249,10 @@ impl HostRuntime {
 
     /// Where the program of `command` is, for the runner in `folder`.
     fn program(&self, agent: HostAgent, command: &HostCommand, folder: &Path) -> PathBuf {
-        let programs = match agent.folder() {
-            Some(_) => folder.to_path_buf(),
-            None => agent_folder(&self.settings.support, agent),
+        let programs = if agent.is_copied() {
+            folder.to_path_buf()
+        } else {
+            agent_folder(&self.settings.support, agent)
         };
         within(programs, &command.program)
     }
@@ -245,9 +275,14 @@ fn refused(result: ShellResult, refusal: Option<&HostRefusal>) -> ShellResult {
     }
 }
 
+/// The folder with all agents.
+fn agents_folder(support: &Path) -> PathBuf {
+    support.join("host-runner")
+}
+
 /// The folder with the programs of `agent`, for the kinhin that keeps its files in `support`.
 fn agent_folder(support: &Path, agent: HostAgent) -> PathBuf {
-    let folder = support.join("host-runner");
+    let folder = agents_folder(support);
     agent.folder().map_or(folder.clone(), |name| folder.join(name))
 }
 
@@ -263,7 +298,12 @@ fn within(mut folder: PathBuf, name: &str) -> PathBuf {
 }
 
 /// Every agent this runtime can use.
-const AGENTS: &[HostAgent] = &[HostAgent::Gitea, HostAgent::GitHub, HostAgent::GitLab];
+const AGENTS: &[HostAgent] = &[
+    HostAgent::Gitea,
+    HostAgent::GitHub,
+    HostAgent::GitLab,
+    HostAgent::Bitbucket,
+];
 /// The result of a registration that had nothing to do.
 const DONE: ShellResult = ShellResult {
     exit_code: 0,
@@ -307,6 +347,8 @@ impl Runtime for HostRuntime {
             self.services.log.warn(id.as_str(), &warning);
         }
         self.require_agent(AGENTS).await?;
+        // Before the forge makes a runner that could not start.
+        self.supervisor().await?;
         if cancel.is_cancelled() {
             return Err(RuntimeError::Cancelled);
         }
@@ -324,7 +366,8 @@ impl Runtime for HostRuntime {
         Ok(None)
     }
 
-    /// `script` is what [`registration_script`](Runtime::registration_script) gave: no script, but what to run.
+    /// `script` is what [`registration_script`](Runtime::registration_script) gave: no script, but what to run. Or it is
+    /// [`HOST_GUEST_JOBS`].
     async fn exec_registration(
         &self,
         id: &InstanceId,
@@ -333,12 +376,19 @@ impl Runtime for HostRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
+        if script.expose() == HOST_GUEST_JOBS {
+            let instance = self.folder(id);
+            let read = move |os: &dyn Os| output::guest_jobs(os, &instance);
+            let stdout = self.blocking("reading the logs of the runners", read).await?;
+            return Ok(ShellResult { stdout, ..DONE });
+        }
         let registration = HostRegistration::from_text(&script).map_err(|source| Error::UnexpectedOutput {
             what: "host: reading the registration".to_owned(),
             source,
         })?;
         let deadline = Instant::now() + timeout;
         let agent = registration.agent;
+        let supervisor = self.supervisor().await?;
         self.end(id).await?;
         // All register before the first one starts: from then on a job could read the token of the next one.
         for runner in &registration.runners {
@@ -358,9 +408,11 @@ impl Runtime for HostRuntime {
                 arguments: runner.run.arguments.clone(),
                 environment: runner.run.environment.clone(),
                 removal: runner.removal.clone(),
+                input: runner.input.clone(),
+                settle: runner.settles.then_some(self.settings.settle),
                 folder,
             };
-            let started = supervisor::request(&self.settings.supervisor, &order, self.settings.start_limit).await;
+            let started = supervisor::request(&supervisor, &order, self.settings.start_limit).await;
             started.map_err(|source| Error::HostFailed {
                 what: "starting a runner",
                 source,
@@ -436,12 +488,14 @@ impl Runtime for HostRuntime {
     }
 
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
-        let registration = kinhin_bootstrap::host_registration(&request, &self.folder(request.instance), OS)?;
+        let (folder, agents) = (self.folder(request.instance), agents_folder(&self.settings.support));
+        let registration = kinhin_bootstrap::host_registration(&request, &folder, &agents, OS)?;
         // Another forge's may be there alone.
         let agent = match registration.agent {
             HostAgent::Gitea => &[HostAgent::Gitea],
             HostAgent::GitHub => &[HostAgent::GitHub],
             HostAgent::GitLab => &[HostAgent::GitLab],
+            HostAgent::Bitbucket => &[HostAgent::Bitbucket],
         };
         self.require_agent(agent).await?;
         Ok(registration.to_text())

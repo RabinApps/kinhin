@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use kinhin_domain::{InstanceNaming, InstanceState, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{GuestJobs, InstanceNaming, InstanceState, RuntimeId, VmPhase, VmRecord};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::runtime::RuntimeOperation;
 
@@ -18,6 +18,7 @@ scenarios!(
     an_earlier_instance_is_taken_over,
     a_lost_instance_is_found_and_removed,
     a_held_instance_that_ended_is_noticed,
+    the_runtime_reads_what_a_runner_logged,
 );
 
 const ROUTED: &str = "isolation: shared\nmax_runners: 3\nruntimes: {routes: [{pattern: acme/api@Deploy, runtime: host, \
@@ -174,4 +175,18 @@ async fn a_held_instance_that_ended_is_noticed(mode: Mode) {
     world.until_so("no instance", |status| status.records.is_empty()).await;
     assert!(world.logged("the held instance no longer runs"));
     world.stop_clean().await;
+}
+
+/// In a container a script does it, and there is no shell here to run it.
+async fn the_runtime_reads_what_a_runner_logged(mode: Mode) {
+    let world = Setup::new(mode).config(ROUTED).with_idle_runners_done().build();
+    world.forge().can.read_guests.store(true, Ordering::SeqCst);
+    world.forge().can.log(Some(GuestJobs::default()));
+    world.forge().queue_named(&["Deploy"]);
+    world.engine.start().await.unwrap();
+    let gone = "deleting instance (scale down: idle and never used)";
+    world.until_so("it goes", |_| world.logged(gone)).await;
+    assert!(world.host.fake.scripts().contains(&"kinhin-host-guest-jobs".to_owned()));
+    world.engine.stop().await;
+    world.assert_nothing_left().await;
 }

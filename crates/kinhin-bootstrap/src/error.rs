@@ -47,6 +47,12 @@ pub enum BootstrapError {
     /// Gitea has no runner for Windows on ARM, and nothing else may take its place.
     #[error("Gitea publishes no runner for Windows on ARM, so host mode does not work on this PC. Use docker instead")]
     NotPublished,
+    /// Bitbucket's runner for Windows is an archive of its own, whose digest nobody publishes and Swift does not pin.
+    #[error(
+        "Atlassian publishes no checksum for its Bitbucket runner for Windows, so kinhin cannot check the download and \
+         host mode does not work for Bitbucket on this PC. Use docker instead"
+    )]
+    UncheckedBitbucketRunner,
 }
 
 impl CategorizedError for BootstrapError {
@@ -122,6 +128,11 @@ mod tests {
             (
                 BootstrapError::NotPublished,
                 "Gitea publishes no runner for Windows on ARM, so host mode does not work on this PC. Use docker instead",
+            ),
+            (
+                BootstrapError::UncheckedBitbucketRunner,
+                "Atlassian publishes no checksum for its Bitbucket runner for Windows, so kinhin cannot check the \
+                 download and host mode does not work for Bitbucket on this PC. Use docker instead",
             ),
         ] {
             assert_eq!(error.to_string(), message);

@@ -6,13 +6,13 @@ use kinhin_core::host::{self, HostResources};
 use kinhin_domain::{HostOs, HostSandboxMode, Redactor};
 use kinhin_features::sandbox::ProfileReach;
 use kinhin_features::tasks::{DockerSource, MissingSecret, Placement, TaskProblem, placement};
-use kinhin_fleet::{Settings, StrictRefusals, is_one_job_unenforced};
-use kinhin_schema::rpc::{IsolationProfile, IsolationStatusReply};
+use kinhin_fleet::{RefusalCode, RefusedAccount, Settings, StrictRefusals, is_one_job_unenforced};
+use kinhin_schema::rpc::{IsolationProfile, IsolationRefusalCode, IsolationRefusedAccount, IsolationStatusReply};
 use tokio::task::spawn_blocking;
 
 use super::Service;
 use super::accounts::offers_encryption;
-use crate::doctor::{HostFindings, IsolationFindings, TokenState, engine_check, start_problem, task_problem};
+use crate::doctor::{HostFindings, IsolationFindings, TokenState, engine_check, task_problem};
 use crate::tasks::{ConfigFile, sandbox, usual_docker};
 use crate::{Answer, DockerFindings, Refusal, SetupError, Workshop, host_agents};
 
@@ -62,6 +62,18 @@ fn profile(reach: ProfileReach) -> IsolationProfile {
     }
 }
 
+fn refused_account(refused: RefusedAccount) -> IsolationRefusedAccount {
+    IsolationRefusedAccount {
+        code: match refused.code {
+            RefusalCode::PrivateServer => IsolationRefusalCode::PrivateServer,
+            RefusalCode::SharedVm => IsolationRefusalCode::SharedVirtualMachine,
+            RefusalCode::NoOneJobLimit => IsolationRefusalCode::NoOneJobLimit,
+        },
+        name: refused.name,
+        reason: refused.reason,
+    }
+}
+
 impl Service {
     pub(super) async fn isolation_status(&self) -> Result<Answer, Refusal> {
         Answer::with(&self.workshop.isolation_status().await?)
@@ -79,18 +91,19 @@ impl Workshop {
         let look = move || {
             // Without a good config nobody knows which accounts there are. The page is about the machine then.
             let refused = workshop.config().map(|config| workshop.refused_accounts(&config));
-            (refused.unwrap_or_default(), workshop.outside.has_gvisor())
+            (refused.ok(), workshop.outside.has_gvisor())
         };
-        let (refused_accounts, has_gvisor) = spawn_blocking(look).await?;
+        let (account_refusals, has_gvisor) = spawn_blocking(look).await?;
         let status = sandbox(self).status().await;
         Ok(IsolationStatusReply {
-            engine: status.checks.iter().map(engine_check).collect(),
+            refused_accounts: account_refusals.iter().flatten().map(|it| it.name.clone()).collect(),
+            account_refusals,
+            engine: Some(status.checks.iter().map(engine_check).collect()),
             engine_install_command: status.install_command.map(str::to_owned),
             // The containers of another system cannot use it.
             gvisor_installed: (host::OS == HostOs::Linux).then_some(has_gvisor),
             own_user_allowed: status.own_user_allowed,
-            profiles: status.profiles.into_iter().map(profile).collect(),
-            refused_accounts,
+            profiles: status.profiles.map(|all| all.into_iter().map(profile).collect()),
             // Only a Mac has them, and this version cannot use them yet.
             users: None,
         })
@@ -156,10 +169,10 @@ impl Workshop {
     }
 
     /// The accounts of `config` that get no runner, because `strict` cannot serve them.
-    fn refused_accounts(&self, config: &Config) -> Vec<String> {
+    fn refused_accounts(&self, config: &Config) -> Vec<IsolationRefusedAccount> {
         let settings = Settings::new(config, &self.outside.resources()).ok();
         let refused = self.refused(settings.as_ref()).accounts;
-        refused.into_iter().map(|(name, _)| name).collect()
+        refused.into_iter().map(refused_account).collect()
     }
 
     /// What `task` needs that is not here: its secrets, and room for its container.
@@ -178,7 +191,7 @@ impl Workshop {
             return Some(TaskProblem::SecretsMissing { secrets }.describe());
         }
         let place = uses_docker(task).then(|| ConfigFile::new(self.clone()).place(task))?;
-        place.err().map(|why| start_problem(&why))
+        place.err().map(|why| why.to_string())
     }
 }
 
@@ -198,6 +211,27 @@ mod tests {
         assert_eq!(image(&format!("{off}\n{task}")).as_deref(), Some("runner"));
         // Nobody needs `docker:` for a task in a container.
         assert_eq!(image(task), Some(usual_docker().image));
+    }
+
+    #[test]
+    fn a_client_gets_what_makes_strict_refuse_an_account() {
+        let told = [
+            RefusalCode::PrivateServer,
+            RefusalCode::SharedVm,
+            RefusalCode::NoOneJobLimit,
+        ];
+        let told = told.map(|code| {
+            let (name, reason) = ("main".to_owned(), "why".to_owned());
+            let told = refused_account(RefusedAccount { name, code, reason });
+            assert_eq!((told.name.as_str(), told.reason.as_str()), ("main", "why"));
+            told.code
+        });
+        let expected = [
+            IsolationRefusalCode::PrivateServer,
+            IsolationRefusalCode::SharedVirtualMachine,
+            IsolationRefusalCode::NoOneJobLimit,
+        ];
+        assert_eq!(told, expected);
     }
 
     #[test]

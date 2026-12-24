@@ -1,9 +1,14 @@
-//! `task`, so far only its secrets. `TaskCommand.swift`. None of it needs a daemon: each run reads its secrets anew.
+//! `task`. `TaskCommand.swift`. None of it needs a daemon: the config, the history and the secrets are files, and a daemon
+//! sees what changes in them.
+
+mod add;
+mod run;
+mod show;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_config::Config;
-use kinhin_daemon::Refusal;
+use kinhin_config::{Config, Task};
+use kinhin_daemon::{Refusal, Workshop};
 use kinhin_schema::SecretText;
 
 use super::secret::{Prompt, cancelled};
@@ -14,6 +19,18 @@ use crate::process::Machine;
 
 pub(super) async fn run(machine: Machine, command: TaskCommand, output: &mut Output) -> Result<u8, Failure> {
     let command = match command {
+        TaskCommand::Add(task) => return add::run(machine, *task, output).await,
+        TaskCommand::List { json } => return show::list(machine, json, output),
+        TaskCommand::Run { name, json } => return run::run(machine, &name, json, output).await,
+        TaskCommand::Logs { name, run, tail, json } => {
+            let asked = show::AskedLog { name, run, tail };
+            return show::logs(machine, &asked, json, output);
+        }
+        TaskCommand::History { name, limit, json } => {
+            return show::history(machine, name.as_deref(), limit, json, output);
+        }
+        TaskCommand::Enable { name, json } => return show::set_enabled(machine, &name, true, json, output),
+        TaskCommand::Disable { name, json } => return show::set_enabled(machine, &name, false, json, output),
         TaskCommand::SetSecret { item, token_stdin } => return set(machine, &item, token_stdin, output).await,
         TaskCommand::Secrets { command } => command,
     };
@@ -65,6 +82,15 @@ async fn set(mut machine: Machine, item: &str, is_piped: bool, output: &mut Outp
         "secret '{item}' stored in {place}; reference it from a task's secrets:"
     ));
     Ok(0)
+}
+
+/// The task `name` of the config.
+fn named(workshop: &Workshop, name: &str) -> Result<Task, Failure> {
+    let task = workshop.config()?.tasks.into_iter().find(|task| task.name == name);
+    task.ok_or_else(|| {
+        let text = format!("no task named '{name}' (tasks: in the config)");
+        Failure::new(text, NEEDS_ATTENTION)
+    })
 }
 
 fn failed(why: Refusal) -> Failure {
