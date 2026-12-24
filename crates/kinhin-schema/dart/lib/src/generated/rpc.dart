@@ -13,6 +13,7 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.benchStart, gated: true, request: PayloadSpec('BenchmarkOptions', optional: false), response: PayloadSpec('BenchStartReply', optional: false)),
   MethodSpec(RpcMethod.benchStatus, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true), response: PayloadSpec('BenchmarkRunStatus', optional: false)),
   MethodSpec(RpcMethod.cancelTasks, gated: false),
+  MethodSpec(RpcMethod.configEdit, gated: true, request: PayloadSpec('ConfigEditRequest', optional: false), response: PayloadSpec('ConfigEditReply', optional: false)),
   MethodSpec(RpcMethod.configGet, gated: false, response: PayloadSpec('ConfigReply', optional: false)),
   MethodSpec(RpcMethod.configValidate, gated: false, request: PayloadSpec('ConfigValidateRequest', optional: true), response: PayloadSpec('ConfigValidation', optional: false)),
   MethodSpec(RpcMethod.deleteVm, gated: true, request: PayloadSpec('VMDeleteRequest', optional: false)),
@@ -773,6 +774,253 @@ final class BenchmarkSuiteResult {
     'status': status,
     'steps': steps,
     'toolchains': ?toolchains,
+  };
+}
+
+/// `ConfigEditReply`.
+final class ConfigEditReply {
+  /// Creates the value from its fields.
+  const ConfigEditReply({
+    required this.config,
+    required this.outcome,
+    this.reloadProblem,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigEditReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigEditReply(
+      config: readField(object, 'config', ConfigReply.fromJson),
+      outcome: readField(object, 'outcome', ConfigEditReplyOutcome.fromJson),
+      reloadProblem: readOptional(object, 'reloadProblem', readString),
+    );
+  }
+
+  /// `config`.
+  final ConfigReply config;
+
+  /// `outcome`.
+  final ConfigEditReplyOutcome outcome;
+
+  /// `reloadProblem`.
+  final String? reloadProblem;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'config': config,
+    'outcome': outcome,
+    'reloadProblem': ?reloadProblem,
+  };
+}
+
+/// `ConfigEditReplyOutcome`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ConfigEditReplyOutcome(String raw) {
+  /// Reads the JSON form.
+  factory ConfigEditReplyOutcome.fromJson(Object? json) => ConfigEditReplyOutcome(readString(json));
+
+  /// `saved`.
+  static const saved = ConfigEditReplyOutcome('saved');
+  /// `unchanged`.
+  static const unchanged = ConfigEditReplyOutcome('unchanged');
+  /// `conflict`.
+  static const conflict = ConfigEditReplyOutcome('conflict');
+
+  /// Every value this version knows.
+  static const List<ConfigEditReplyOutcome> known = [saved, unchanged, conflict];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ConfigEditRequest`.
+final class ConfigEditRequest {
+  /// Creates the value from its fields.
+  const ConfigEditRequest({
+    this.edits,
+    required this.revision,
+    this.text,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigEditRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigEditRequest(
+      edits: readOptional(object, 'edits', listOf(ConfigEditRequestEdit.fromJson)),
+      revision: readField(object, 'revision', readString),
+      text: readOptional(object, 'text', readString),
+    );
+  }
+
+  /// `edits`.
+  final List<ConfigEditRequestEdit>? edits;
+
+  /// `revision`.
+  final String revision;
+
+  /// `text`.
+  final String? text;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'edits': ?edits,
+    'revision': revision,
+    'text': ?text,
+  };
+}
+
+/// `ConfigEditRequestEdit`.
+final class ConfigEditRequestEdit {
+  /// Creates the value from its fields.
+  const ConfigEditRequestEdit({
+    required this.action,
+    this.list,
+    this.name,
+    this.newName,
+    this.values,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigEditRequestEdit.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigEditRequestEdit(
+      action: readField(object, 'action', ConfigEditRequestEditAction.fromJson),
+      list: readOptional(object, 'list', ConfigEditRequestEditList.fromJson),
+      name: readOptional(object, 'name', readString),
+      newName: readOptional(object, 'newName', readString),
+      values: readOptional(object, 'values', listOf(ConfigEditRequestEditValue.fromJson)),
+    );
+  }
+
+  /// `action`.
+  final ConfigEditRequestEditAction action;
+
+  /// `list`.
+  final ConfigEditRequestEditList? list;
+
+  /// `name`.
+  final String? name;
+
+  /// `newName`.
+  final String? newName;
+
+  /// `values`.
+  final List<ConfigEditRequestEditValue>? values;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'action': action,
+    'list': ?list,
+    'name': ?name,
+    'newName': ?newName,
+    'values': ?values,
+  };
+}
+
+/// `ConfigEditRequestEditAction`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ConfigEditRequestEditAction(String raw) {
+  /// Reads the JSON form.
+  factory ConfigEditRequestEditAction.fromJson(Object? json) => ConfigEditRequestEditAction(readString(json));
+
+  /// `set`.
+  static const set = ConfigEditRequestEditAction('set');
+  /// `add`.
+  static const add = ConfigEditRequestEditAction('add');
+  /// `update`.
+  static const update = ConfigEditRequestEditAction('update');
+  /// `remove`.
+  static const remove = ConfigEditRequestEditAction('remove');
+
+  /// Every value this version knows.
+  static const List<ConfigEditRequestEditAction> known = [set, add, update, remove];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ConfigEditRequestEditList`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ConfigEditRequestEditList(String raw) {
+  /// Reads the JSON form.
+  factory ConfigEditRequestEditList.fromJson(Object? json) => ConfigEditRequestEditList(readString(json));
+
+  /// `accounts`.
+  static const accounts = ConfigEditRequestEditList('accounts');
+  /// `images`.
+  static const images = ConfigEditRequestEditList('images');
+  /// `containerPools`.
+  static const containerPools = ConfigEditRequestEditList('containerPools');
+  /// `routes`.
+  static const routes = ConfigEditRequestEditList('routes');
+  /// `webhooks`.
+  static const webhooks = ConfigEditRequestEditList('webhooks');
+
+  /// Every value this version knows.
+  static const List<ConfigEditRequestEditList> known = [accounts, images, containerPools, routes, webhooks];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ConfigEditRequestEditValue`.
+final class ConfigEditRequestEditValue {
+  /// Creates the value from its fields.
+  const ConfigEditRequestEditValue({
+    this.flag,
+    required this.key,
+    this.list,
+    this.number,
+    this.shares,
+    this.text,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigEditRequestEditValue.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigEditRequestEditValue(
+      flag: readOptional(object, 'flag', readBool),
+      key: readField(object, 'key', readString),
+      list: readOptional(object, 'list', listOf(readString)),
+      number: readOptional(object, 'number', readInt),
+      shares: readOptional(object, 'shares', mapOf(readDouble)),
+      text: readOptional(object, 'text', readString),
+    );
+  }
+
+  /// `flag`.
+  final bool? flag;
+
+  /// `key`.
+  final String key;
+
+  /// `list`.
+  final List<String>? list;
+
+  /// `number`.
+  final int? number;
+
+  /// `shares`.
+  final Map<String, double>? shares;
+
+  /// `text`.
+  final String? text;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'flag': ?flag,
+    'key': key,
+    'list': ?list,
+    'number': ?number,
+    'shares': ?shares,
+    'text': ?text,
   };
 }
 
@@ -2992,6 +3240,8 @@ extension type const RpcMethod(String raw) {
   static const healingDismiss = RpcMethod('healing_dismiss');
   /// `telemetry_status`.
   static const telemetryStatus = RpcMethod('telemetry_status');
+  /// `config_edit`.
+  static const configEdit = RpcMethod('config_edit');
   /// `config_get`.
   static const configGet = RpcMethod('config_get');
   /// `config_validate`.
@@ -3002,7 +3252,7 @@ extension type const RpcMethod(String raw) {
   static const hostInfo = RpcMethod('host_info');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configGet, configValidate, doctor, hostInfo];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, doctor, hostInfo];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

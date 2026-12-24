@@ -1,0 +1,164 @@
+//! Jobs on this machine itself, with a real runner. All they do is sleep, print and write in their own folder.
+//!
+//! The runner is the one of the Linux image, so there is nothing to run on another system.
+
+use std::time::Duration;
+
+use kinhin_schema::rpc::VmPhase;
+use rustix::process::Signal;
+use tokio::time::sleep;
+
+use crate::docker::run;
+use crate::host::TestHost;
+use crate::server::Job;
+
+/// A host whose jobs run on this machine itself, or `None` where the runner does not.
+async fn on_machine(name: &'static str) -> Option<TestHost> {
+    if !cfg!(target_os = "linux") {
+        println!("SKIPPED: the runner of the test image is a program for Linux");
+        return None;
+    }
+    Some(TestHost::on_machine(name).await)
+}
+
+fn commit(host: &TestHost, name: &str, script: &str) {
+    host.repository.commit_for("kinhin-host", "", name, &[(name, script)]);
+}
+
+/// How many processes have exactly this command line.
+fn count(command: &str) -> usize {
+    run("pgrep", &["-f", "-x", command]).map_or(0, |ids| ids.lines().count())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn jobs_run_on_the_machine_itself() {
+    let Some(host) = on_machine("machine").await else {
+        return;
+    };
+    let folder = host.support().join("host-instances");
+    // In the folder of the instance, without kinhin's own variables, and with a clean folder each time.
+    let script = format!(
+        "case \"$PWD\" in {}/*) ;; *) echo \"in $PWD\"; exit 1 ;; esac\n! env | grep -q '^KINHIN_'\n\
+         test ! -e was-here\ntouch was-here",
+        folder.display()
+    );
+    commit(&host, "passes", &script);
+    commit(&host, "again", &script);
+    commit(&host, "fails", "exit 3");
+    let daemon = host.daemon().await;
+    let mut runners = Vec::new();
+    for (name, conclusion) in [("passes", "success"), ("again", "success"), ("fails", "failure")] {
+        host.repository.dispatch(name);
+        let job = host.until_ended(name, conclusion).await;
+        assert!(!runners.contains(&job.runner), "{job:?}");
+        runners.push(job.runner);
+        host.until_empty().await;
+    }
+    assert_eq!(host.containers(), Vec::<String>::new());
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn what_a_job_leaves_running_on_the_machine_ends_with_it() {
+    let Some(host) = on_machine("leftovers").await else {
+        return;
+    };
+    // A child of the shell, one without a terminal, one in a session of its own, and one whose parent has ended.
+    // None holds the output of the step: the runner fails a step whose output stays open for ten seconds.
+    let script = "sleep 600.25 >/dev/null 2>&1 &
+nohup sleep 600.25 >/dev/null 2>&1 &
+setsid sleep 600.25 >/dev/null 2>&1 &
+(setsid bash -c 'sleep 600.25 & disown' >/dev/null 2>&1 &)
+sleep 12";
+    commit(&host, "leaves", script);
+    let daemon = host.daemon().await;
+    host.repository.dispatch("leaves");
+    host.until("four processes run", async || count("sleep 600.25") == 4)
+        .await;
+    host.until_ended("leaves", "success").await;
+    host.until_empty().await;
+    assert_eq!(count("sleep 600.25"), 0);
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_job_on_the_machine_outlives_its_daemon() {
+    let Some(host) = on_machine("outlives").await else {
+        return;
+    };
+    commit(&host, "long", "sleep 25.5");
+    let first = host.daemon().await;
+    let instance = host.run_job("long").await;
+    assert_eq!(first.end(Signal::KILL).await, None);
+    assert_eq!(count("sleep 25.5"), 1);
+    let second = host.daemon().await;
+    let is_adopted = async || host.instances(VmPhase::Busy).await == std::slice::from_ref(&instance);
+    host.until("the next daemon has the job", is_adopted).await;
+    assert_eq!(host.until_ended("long", "success").await.runner, instance);
+    host.until_empty().await;
+    host.finish(second).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_cancelled_job_on_the_machine_ends() {
+    let Some(host) = on_machine("cancelled").await else {
+        return;
+    };
+    if !host.repository.has_concurrency_groups() {
+        println!("SKIPPED: nothing but its web page cancels a job on this server");
+        return;
+    }
+    // The API cannot cancel a run. A newer one of the same group can.
+    let group = "concurrency:\n  group: one\n  cancel-in-progress: true\n";
+    for (name, script) in [("old", "sleep 600.5"), ("new", "echo new")] {
+        host.repository
+            .commit_for("kinhin-host", group, name, &[(name, script)]);
+    }
+    let daemon = host.daemon().await;
+    host.run_job("old").await;
+    host.until("the job sleeps", async || count("sleep 600.5") == 1).await;
+    host.repository.dispatch("new");
+    host.until_ended("old", "cancelled").await;
+    host.until("its process has ended", async || count("sleep 600.5") == 0)
+        .await;
+    host.until_ended("new", "success").await;
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn isolation_on_the_machine_is_refused() {
+    let Some(host) = on_machine("refused").await else {
+        return;
+    };
+    commit(&host, "waits", "echo never");
+    let is_said = async |text: &str| host.alerts().await.contains(text);
+    // A route cannot even ask for it.
+    host.configure_machine("shared", ", isolation: strict");
+    let daemon = host.daemon().await;
+    let refusal = "host jobs run unisolated, so isolation can only be none here";
+    host.until("the config is refused", async || is_said(refusal).await)
+        .await;
+
+    host.configure_machine("strict", "");
+    host.start().await;
+    let refusal = "no runner is started on this machine itself: host route live/refused asks for isolation";
+    host.until("an alert says that there is no isolation", async || {
+        is_said(refusal).await
+    })
+    .await;
+    host.repository.dispatch("waits");
+    // Longer than it takes to look for jobs once.
+    sleep(Duration::from_secs(12)).await;
+    let job = host.repository.job("waits");
+    assert!(["", "queued"].contains(&job.status.as_str()), "{job:?}");
+    assert_eq!(job.runner, Job::default().runner);
+    assert_eq!((host.folders(), host.containers()), (Vec::new(), Vec::new()));
+    assert!(host.status().await.records.is_empty());
+    host.finish(daemon).await;
+}

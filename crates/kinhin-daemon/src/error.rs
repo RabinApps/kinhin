@@ -47,7 +47,8 @@ pub enum Error {
     /// A process answers on the socket.
     #[error("another daemon is already serving {}", .0.display())]
     AlreadyServing(PathBuf),
-    /// Something else is at the path, such as a symbolic link, or it belongs to another user. It is left alone.
+    /// Something else is at the path, such as a symbolic link, or it belongs to another user. It is left alone. On Windows:
+    /// the process that serves the pipe is not one of this user.
     #[error("{} is not a socket directory or socket owned by this user", path.display())]
     UnsafeSocketPath {
         /// The socket or its directory.
@@ -84,9 +85,6 @@ pub enum Error {
     /// The daemon is from before benchmarks.
     #[error("benchmarks are not supported here: this daemon predates benchmarks — restart it after updating kinhin")]
     NoBenchmarks,
-    /// This system has no way to reach a daemon yet.
-    #[error("the daemon's RPC is not available on Windows yet")]
-    NoTransport,
 }
 
 impl CategorizedError for Error {

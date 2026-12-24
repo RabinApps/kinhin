@@ -110,6 +110,16 @@ impl TestForge {
         });
     }
 
+    /// A new job goes to `runner` before anyone sees it wait.
+    pub fn start_job(&self, runner: &str) {
+        self.set_runner(runner, true, true);
+        let job = ForgeJob {
+            runner_name: Some(runner.to_owned()),
+            ..ForgeJob::new("quick")
+        };
+        self.change(|state| state.running.push(job));
+    }
+
     /// The job of `runner` ends. The server removes a runner for one job.
     pub fn finish_job(&self, runner: &str, is_one_job: bool) {
         self.change(|state| {

@@ -40,8 +40,12 @@ async fn no_account_means_no_start(mode: Mode) {
     let world = world.restarted();
     let problem = "account 'main' has no token stored — run: kinhin auth set --account main";
     assert_eq!(world.engine.start().await, Err(StartError::NoForge(problem.to_owned())));
+    // Healing and the alert rules look for this source.
+    assert_eq!(world.alert("credentials").as_deref(), Some(problem));
+    assert_eq!(world.alert("account:main"), None);
     world.connector.has_no_tokens.store(false, Ordering::SeqCst);
     world.engine.start().await.unwrap();
+    assert_eq!(world.alert("credentials"), None);
     // A second start changes nothing.
     world.engine.start().await.unwrap();
     assert!(world.engine.status().running);

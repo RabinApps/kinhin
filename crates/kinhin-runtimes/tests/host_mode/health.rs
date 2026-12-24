@@ -28,7 +28,7 @@ pub async fn it_needs_the_runner_agent() {
     let RuntimeHealth::Missing { fix, .. } = runtime.health().await else {
         panic!("not missing");
     };
-    assert_eq!(fix, format!("put Gitea's runner at {}", agent.display()));
+    assert!(fix.starts_with("kinhin setup repair host-agent "), "{fix}");
     let error = bench.provision().await.unwrap_err();
     assert!(matches!(provider(&error), Error::HostAgentMissing(path) if *path == agent));
     assert!(!bench.folder().exists());

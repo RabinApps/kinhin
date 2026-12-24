@@ -2,9 +2,11 @@
 
 mod host;
 mod install;
+mod release;
 
 pub(crate) use host::host_registration;
 pub use install::gitea_runner_install_script;
+pub use release::{GITEA_RUNNER_RELEASES, gitea_runner_asset, gitea_runner_platform, published_digest};
 
 use kinhin_domain::{IsolationMode, RegistrationRequest};
 

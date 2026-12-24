@@ -1,6 +1,8 @@
 //! Requests as typed calls. The parameters are those of `Daemon+Requests.swift`, and the hints for wrong ones those of
 //! `Daemon+Handler.swift`.
 
+mod config_edit;
+
 use std::time::Duration;
 
 use kinhin_core::log::Log;
@@ -14,6 +16,8 @@ use kinhin_schema::rpc::{
 use serde::de::DeserializeOwned;
 
 use crate::wire::describe;
+
+pub use config_edit::ConfigChange;
 
 /// How long a drain asked for over the RPC lasts unless it is asked for again: whoever waits for it may be killed and
 /// never lift it. Far longer than the time between two requests and than the restart they are for (`DrainHold.lease`).
@@ -124,6 +128,13 @@ pub enum Call {
         /// What to check, or the config file.
         text: Option<String>,
     },
+    /// Changes the config file and reads it again. Answers a `ConfigEditReply`.
+    ConfigEdit {
+        /// The revision of the file that the change was made for.
+        revision: String,
+        /// What changes.
+        change: ConfigChange,
+    },
     /// Answers a `DoctorReply`.
     Doctor {
         /// Whether to ask the forges about the tokens.
@@ -158,6 +169,8 @@ const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#
 const NEEDS_TOKEN: Undecodable = Undecodable::Payload(r#"expected {"token": "..."}"#);
 const NEEDS_ACCOUNT: Undecodable = Undecodable::Payload(r#"expected {"account": "...", "token": "..."}"#);
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
+const NEEDS_CHANGE: Undecodable =
+    Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 const NEEDS_OPTIONS: Undecodable = Undecodable::Payload("expected benchmark options");
 
 /// Reads the parameters of `request`. It logs why wrong ones are, but never what they hold. Optional ones that are wrong
@@ -221,6 +234,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
             .map(|asked: ConfigValidateRequest| Call::ConfigValidate { text: asked.text })
             .ok_or(NEEDS_TEXT),
         RpcMethod::ConfigValidate => Ok(Call::ConfigValidate { text: None }),
+        RpcMethod::ConfigEdit => payload.read().and_then(config_edit::change).ok_or(NEEDS_CHANGE),
         RpcMethod::Doctor => Ok(Call::Doctor {
             check_tokens: payload.read::<DoctorRequest>().and_then(|asked| asked.check_tokens) == Some(true),
         }),

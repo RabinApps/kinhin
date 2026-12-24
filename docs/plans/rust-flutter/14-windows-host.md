@@ -26,11 +26,11 @@ Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the
 
 ## Work breakdown
 1. Support matrix (Windows 10, 11, Server; x64, arm64; Docker Desktop versions; which forges ship a Windows runner) and CI machines, including one that can run Linux containers. Exit: documented, CI on one client and one server. Test: CI.
-2. Named-pipe RPC and Windows service. Exit: contract suite green on Windows; another user is refused on the pipe. Test: contract suite.
+2. Named-pipe RPC (written, [rpc-protocol.md](../../rpc-protocol.md#the-named-pipe-on-windows)) and Windows service. Exit: contract suite green on Windows; another user is refused on the pipe. Test: contract suite.
 3. Process and path handling differences (shell, signals, file locking, long paths). Exit: core parity suites green. Test: `kinhin-core` suite on Windows.
 4. Docker-backed fleet on Windows. Exit: provider conformance green and jobs run for every forge that Docker serves on Linux. Test: conformance suite, Windows Docker e2e.
-5. Host agents: install and verify each forge's Windows runner by SHA-256, register, run one job, scrub the work folder. Exit: a job runs per supported forge. Test: Windows host e2e per forge. Gitea and Forgejo register and start; the agent has to be put in place by hand.
-6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; not yet tried with a real job.
+5. Host agents: install and verify each forge's Windows runner by SHA-256, register, run one job, scrub the work folder. Exit: a job runs per supported forge. Test: Windows host e2e per forge. `kinhin setup repair host-agent` installs the runner of Gitea and Forgejo, which registers and starts; no real job ran on Windows yet. Gitea publishes no runner for Windows on ARM, so host mode is refused there.
+6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; tried with a real job on Linux only.
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
 

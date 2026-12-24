@@ -4,7 +4,7 @@ mod advice;
 
 use std::error::Error as StdError;
 
-use kinhin_domain::{CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor};
+use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor};
 
 use crate::json::JsonError;
 
@@ -87,6 +87,13 @@ pub enum Error {
     /// The account's `instance` is no address requests can go to.
     #[error("invalid Gitea instance URL: {0} — use https://gitea.example.com (no /api suffix)")]
     InvalidGiteaInstance(RedactedText),
+    /// The account says `forge: gitea`, but its server is Forgejo, whose waiting jobs are listed elsewhere. Swift shows an
+    /// empty queue.
+    #[error(
+        "the server of account '{0}' is Forgejo, so kinhin does not see its waiting jobs with `forge: gitea` — set \
+         `forge: forgejo` for the account, then store its token again: kinhin auth set --account {0}"
+    )]
+    ForgejoAsGitea(AccountName),
     /// The HTTP client could not be set up, such as when the system's certificates cannot be read.
     #[error("the HTTP client could not be set up: {0}")]
     Setup(#[source] reqwest::Error),
@@ -122,7 +129,7 @@ impl CategorizedError for Error {
             Self::Http { .. } | Self::Decoding { .. } | Self::TooLarge { .. } | Self::InvalidRepository { .. } => {
                 ErrorCategory::Runtime
             }
-            Self::ProjectFileTooLarge { .. } => ErrorCategory::Config,
+            Self::ProjectFileTooLarge { .. } | Self::ForgejoAsGitea(_) => ErrorCategory::Config,
             // Swift passes the system's own errors on, which it does not sort any further.
             Self::Network { .. } | Self::Setup(_) => ErrorCategory::Other,
         }
@@ -208,6 +215,12 @@ mod tests {
                 Error::InvalidGiteaInstance(masked("https://t0ken@h")),
                 "invalid Gitea instance URL: https://[REDACTED]@h — use https://gitea.example.com (no /api suffix)",
                 ErrorCategory::Auth,
+            ),
+            (
+                Error::ForgejoAsGitea(AccountName::new("work").unwrap()),
+                "the server of account 'work' is Forgejo, so kinhin does not see its waiting jobs with `forge: gitea` \
+                 — set `forge: forgejo` for the account, then store its token again: kinhin auth set --account work",
+                ErrorCategory::Config,
             ),
             (
                 Error::Setup(unsendable()),

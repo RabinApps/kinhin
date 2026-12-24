@@ -13,7 +13,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use tokio::time::{sleep, timeout};
 
-use crate::docker::{FlakyDocker, containers, docker};
+use crate::docker::{FlakyDocker, containers, docker, run};
 use crate::server::{Job, Repository, variable};
 
 const LIMIT: Duration = Duration::from_mins(2);
@@ -64,15 +64,44 @@ impl TestHost {
             _turn: turn,
         };
         fs::create_dir(&host.support).unwrap();
+        fs::create_dir(host.support.with_file_name("home")).unwrap();
         host.configure(&variable("KINHIN_LIVE_URL"), "shared", runners);
         host
     }
 
+    /// The same, with every job on this machine itself.
+    pub async fn on_machine(name: &'static str) -> Self {
+        let host = Self::new(name, 1).await;
+        host.configure_machine("shared", ", isolation: none");
+        let agent = host.agents().join("gitea-runner");
+        fs::create_dir(host.agents()).unwrap();
+        // `copy` keeps the mode.
+        fs::copy(variable("KINHIN_LIVE_HOST_RUNNER"), agent).unwrap();
+        host
+    }
+
+    /// Sends every job to this machine itself, for a fleet with `isolation` and a route with `settings`.
+    pub fn configure_machine(&self, isolation: &str, settings: &str) {
+        let scope = &self.repository.scope;
+        let routes = format!(", routes: [{{pattern: {scope}, runtime: host, consent: true{settings}}}]");
+        self.write_config(
+            &variable("KINHIN_LIVE_URL"),
+            isolation,
+            1,
+            ", isolation: shared",
+            &routes,
+        );
+    }
+
     pub fn configure(&self, url: &str, isolation: &str, runners: usize) {
+        self.write_config(url, isolation, runners, "", "");
+    }
+
+    fn write_config(&self, url: &str, isolation: &str, runners: usize, account: &str, routes: &str) {
         let config = format!(
-            "accounts: [{{name: live, forge: {forge}, scope: {scope}, instance: '{url}', allow_insecure_http: true}}]
+            "accounts: [{{name: live, forge: {forge}, scope: {scope}, instance: '{url}', allow_insecure_http: true{account}}}]
 docker: {{image: {image}, cpus: 1, memory_gb: 1}}
-runtimes: {{default: docker, tart: {{enabled: false}}}}
+runtimes: {{default: docker, tart: {{enabled: false}}{routes}}}
 reserve: {{cpu: 0, memory_gb: 0, disk_gb: 0}}
 disk_gb: 1
 isolation: {isolation}
@@ -98,6 +127,23 @@ poll_interval: 10
         containers(&self.prefix)
     }
 
+    fn agents(&self) -> PathBuf {
+        self.support.join("host-runner")
+    }
+
+    /// The folders of the instances on this machine itself.
+    pub fn folders(&self) -> Vec<String> {
+        let folders = fs::read_dir(self.support.join("host-instances"));
+        let names = folders.into_iter().flatten();
+        let names = names.map(|folder| folder.unwrap().file_name().into_string().unwrap());
+        names.collect()
+    }
+
+    /// What there is of all instances.
+    fn places(&self) -> Vec<String> {
+        [self.containers(), self.folders()].concat()
+    }
+
     fn command(&self, arguments: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
         for (name, _) in std::env::vars_os() {
@@ -108,6 +154,8 @@ poll_interval: 10
         }
         command
             .args(arguments)
+            // Jobs on this machine itself and their runner write there.
+            .env("HOME", self.support.with_file_name("home"))
             .env("KINHIN_DOCKER_PATH", self.docker.program())
             .env("KINHIN_SUPPORT_DIR", &self.support)
             .env("KINHIN_INSTANCE_PREFIX", &self.prefix)
@@ -126,6 +174,12 @@ poll_interval: 10
         let client = self.client();
         self.until("the daemon answers", async || client.is_alive().await).await;
         daemon
+    }
+
+    /// Has the daemon that runs try again with the config as it is now.
+    pub async fn start(&self) {
+        let start = self.command(&["start"]).status().await.unwrap();
+        assert!(start.success(), "{}", self.log());
     }
 
     pub fn client(&self) -> Client {
@@ -164,9 +218,9 @@ poll_interval: 10
         if timeout(LIMIT, wait).await.is_err() {
             let status = self.client().status(false).await;
             panic!(
-                "{}: never: {what}\n{status:#?}\ncontainers: {:?}\n{}",
+                "{}: never: {what}\n{status:#?}\ninstances: {:?}\n{}",
                 self.name,
-                self.containers(),
+                self.places(),
                 self.log()
             );
         }
@@ -182,7 +236,7 @@ poll_interval: 10
         };
         self.until(&format!("job '{name}' runs"), is_running).await;
         let instance = self.instances(VmPhase::Busy).await.remove(0);
-        assert_eq!(self.containers(), std::slice::from_ref(&instance));
+        assert_eq!(self.places(), std::slice::from_ref(&instance));
         instance
     }
 
@@ -201,7 +255,7 @@ poll_interval: 10
         let is_empty = async || {
             // A server without a list keeps its runners, see `finish`.
             let has_none = !self.repository.lists_runners() || self.repository.runners() == Ok(Vec::new());
-            self.containers().is_empty() && has_none && self.status().await.records.is_empty()
+            self.places().is_empty() && has_none && self.status().await.records.is_empty()
         };
         let what = if self.repository.lists_runners() {
             "no instance, container or runner is left"
@@ -238,6 +292,8 @@ impl Drop for TestHost {
         for container in self.containers() {
             docker(&["rm", "--force", &container]);
         }
+        // A runner on this machine itself outlives its daemon. What looks after it ends the rest.
+        let _ = run("pkill", &["-KILL", "-f", self.agents().to_str().unwrap()]);
     }
 }
 

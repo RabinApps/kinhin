@@ -13,7 +13,7 @@ use kinhin_cli::{EndRequest, Process};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, Connect, Error, Stream};
+use kinhin_daemon::{Client, Connect, Error, HostAgentSource, Stream};
 use kinhin_domain::BuildKind;
 use kinhin_testkit::command::FakeRunner;
 use serde_json::{Value, json};
@@ -136,6 +136,7 @@ pub struct World {
     pub build: BuildKind,
     pub executable: fn() -> io::Result<PathBuf>,
     pub runner: Arc<FakeRunner>,
+    pub agent_source: HostAgentSource,
     pub log: Buffer,
 }
 
@@ -155,6 +156,7 @@ impl World {
             build: BuildKind::CURRENT,
             executable: || Ok("/usr/local/bin/kinhin-rs".into()),
             runner: Arc::new(FakeRunner::new()),
+            agent_source: HostAgentSource::default(),
             log: Buffer::default(),
             folder,
         };
@@ -217,6 +219,7 @@ impl World {
             executable: self.executable,
             runner: self.runner.clone(),
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
+            agent_source: self.agent_source.clone(),
         })
         .await;
         Outcome {

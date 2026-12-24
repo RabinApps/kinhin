@@ -17,7 +17,18 @@
 | One request per connection | A client connects, writes one request line, reads one response line, and closes. No pipelining, no streaming, no push |
 | Framing | One JSON object followed by a single `\n` (0x0A) per message. The daemon also accepts a request ended by the client closing its write side |
 | Peer check | The daemon accepts only peers whose uid equals its own effective uid (`getpeereid` on macOS, `SO_PEERCRED` on Linux) |
-| Windows | Not implemented. Proposed: named pipe with an ACL granting only the current user, same framing |
+| Windows | Rust daemon only: a named pipe that only the current user can open, with the same framing ([below](#the-named-pipe-on-windows)) |
+
+### The named pipe on Windows
+- Its name is `\\.\pipe\kinhin-` and the SHA-256, in lowercase hex, of the socket's absolute path in UTF-8, after every `/` became `\` and `A` to `Z`
+  became `a` to `z`. For `C:\Users\Ann\AppData\Local\Kinhin\daemon.sock` it is `kinhin-50f2b2f2d832164f449dd30f80e7b0b6bcc99e54e7b347a84557e84b11986c35`.
+- The current user owns it, and its access list names nobody else, not even administrators. Other machines are refused.
+- Any user may take a name first. So the daemon only serves when it is the first to use the name, and a client has to check that the server's process
+  (`GetNamedPipeServerProcessId`) runs as its own user before it sends anything. It should open the pipe with `SECURITY_IDENTIFICATION`.
+- While every instance has a client, opening fails with `ERROR_PIPE_BUSY`: try again until the time limit of the call.
+- The client closes first, once it has read the response line. A pipe that the daemon closed would lose what the client has not read, so the daemon waits
+  for the client, for at most a minute.
+- A daemon that runs with administrator rights cannot be reached by a client without them: the client cannot see whose process it is.
 
 ### Socket and lock lifecycle
 - The support directory must be a real directory (not a symlink) owned by the current user; the daemon sets it to mode `0700`.
@@ -124,20 +135,42 @@ gives each method's request and response type. Types marked * are defined in the
 | `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; any other id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
-Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). They change nothing, take no gate, and also
-work when the daemon has no engine.
+Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). They also work when the
+daemon has no engine. Only `config_edit` changes something and takes the gate.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
 | `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine |
 | `config_get` | none | `ConfigReply` | The text of `config.yaml`, its path, a `revision` that changes with it, and the `problem` when it does not load |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error |
+| `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
 | `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
 
 - **Secrets in `config_get`:** the config holds no tokens, but the address of a webhook can be one. Only its scheme and host are sent, and everything else that
   looks like a credential is masked. While the config does not load, every address is cut. `masked` is then true, and the text must not be saved as the file.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. The check `daemon` is new: it fails while the daemon has no engine, and says why.
+
+### Editing the config
+`config_edit` changes the file that `revision` names, the one of the last `config_get`. It takes either `edits`, which are made in order and saved all together or
+not at all, or `text`, the whole new file.
+
+| `action` | Fields | Effect |
+|---|---|---|
+| `set` | `values` | Sets keys from the top level: `{"action": "set", "values": [{"key": "docker.max_slots", "number": 4}]}` |
+| `add` | `list`, `name`, `values`? | Adds an entry at the end of the list |
+| `update` | `list`, `name`, `newName`?, `values`? | Changes an entry, or its name |
+| `remove` | `list`, `name` | Removes an entry |
+
+- **Lists:** `accounts`, `images`, `containerPools`, `routes` (their name is the `pattern`) and `webhooks`.
+- **Values:** a `key` as in `config.yaml`, with dots between the levels, and one of `flag`, `number`, `text`, `list` and `shares`. Without a value the key is removed.
+  Which keys can be edited is in `crates/kinhin-config/src/edit/keys.rs`; any other is an error.
+- **What stays:** comments, order, quotes, line ends and unknown keys. An edit that cannot be made without changing something else is an error.
+- **`outcome`:** `saved`; `unchanged` when the file already says so; `conflict` when the file is no longer the one that `revision` names, and then nothing was
+  written. `config` is always the file as it is now, in the form of `config_get`.
+- **Errors:** a result that does not load is never written. Neither is a new value or text with `[REDACTED]`, which stands for a secret that `config_get` cut out: when
+  `masked` is true, only `edits` can be used.
+- **`reloadProblem`:** the file was saved, but the daemon could not reload it and goes on as before. Do not call `reload_config` after `config_edit`.
 
 Special cases:
 - **Token methods** answer `ok` for an account the engine does not have (`replace_token` with no GitHub account included); the token is ignored and logged.

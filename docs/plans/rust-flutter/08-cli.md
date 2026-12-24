@@ -40,6 +40,7 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - On Windows the three commands refuse with exit code 4 until [14](14-windows-host.md) brings the service.
 - `status` does not say yet that the daemon has another version than the command.
 - The systemd unit has `KillMode=process`, so that a restart of the service leaves the runners of [host mode](13-linux-host.md) alone.
+- Of `setup` there is only `setup repair host-agent`. It installs Gitea's runner on every system; Swift's does that on macOS only.
 
 ## Test migration
 `KinhinCLITests/*` ported; `scripts/golden` is the cross-implementation suite; the Swift CLI keeps running them until deleted.

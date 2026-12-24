@@ -303,6 +303,38 @@ async fn a_forgejo_whose_queue_cannot_be_read_is_asked_for_its_tasks() {
     }
 }
 
+/// Swift shows an empty queue: nothing starts, and nothing says why.
+#[tokio::test]
+async fn a_forgejo_that_is_configured_as_gitea_says_so() {
+    const FORGEJO: &str = "11.0.3+gitea-1.22.0";
+    let problem = "the server of account 'work' is Forgejo, so kinhin does not see its waiting jobs";
+    let empty = |request: &str| route(&[(WAITING, 200, NO_TASKS)], request);
+    let connected = Connected::new(GiteaServer::Gitea, "acme/web", FORGEJO, empty).await;
+    let error = connected.forge.queued_jobs().await.unwrap_err();
+    assert!(error.to_string().starts_with(problem), "{error}");
+    let warning = format!("warn gitea: {problem}");
+    let warnings = |connected: &Connected| {
+        let log = connected.rig.log();
+        log.iter().filter(|line| line.starts_with(&warning)).count()
+    };
+    assert_eq!(warnings(&connected), 1);
+
+    // Runners that are always there take the jobs all the same.
+    let connected = Connected::with_floor(GiteaServer::Gitea, "acme/web", FORGEJO, 1, empty).await;
+    assert_eq!(connected.forge.queued_jobs().await.unwrap().len(), 1);
+    assert_eq!(warnings(&connected), 1);
+
+    // An empty queue is empty when the server has one, or is an old Gitea.
+    let has_queue = |request: &str| route(&[(QUEUE, 200, r#"{"jobs":[]}"#), (WAITING, 200, NO_TASKS)], request);
+    let connected = Connected::new(GiteaServer::Gitea, "acme/web", FORGEJO, has_queue).await;
+    assert_eq!(connected.forge.queued_jobs().await.unwrap(), []);
+    for (server, version) in [(GiteaServer::Gitea, "1.23.0"), (GiteaServer::Forgejo, FORGEJO)] {
+        let connected = Connected::new(server, "acme/web", version, empty).await;
+        assert_eq!(connected.forge.queued_jobs().await.unwrap(), [], "{version}");
+        assert_eq!(warnings(&connected), 0, "{version}");
+    }
+}
+
 // GiteaClientTests.testTasksReadWorkflowRunsAndFilterByStatusClientSide, testRunningTasksRequestsRunningStatus,
 // testRunningTasksReadsPastAFullPage; ForgeTests.testGiteaRunningJobsPreferRunningTasks
 #[tokio::test]

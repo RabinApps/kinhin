@@ -21,6 +21,9 @@ pub enum BootstrapError {
     /// A folder whose name is not text, which no setting of an agent can hold.
     #[error("{} has a name that is not text, so the runner cannot use it", .0.display())]
     UnreadablePath(PathBuf),
+    /// Gitea has no runner for Windows on ARM, and nothing else may take its place.
+    #[error("Gitea publishes no runner for Windows on ARM, so host mode does not work on this PC. Use docker instead")]
+    NotPublished,
 }
 
 impl CategorizedError for BootstrapError {
@@ -64,6 +67,10 @@ mod tests {
             (
                 BootstrapError::UnreadablePath("runs".into()),
                 "runs has a name that is not text, so the runner cannot use it",
+            ),
+            (
+                BootstrapError::NotPublished,
+                "Gitea publishes no runner for Windows on ARM, so host mode does not work on this PC. Use docker instead",
             ),
         ] {
             assert_eq!(error.to_string(), message);

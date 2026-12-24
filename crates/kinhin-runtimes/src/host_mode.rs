@@ -5,10 +5,12 @@
 //! restarts, and everything a job started ends with its instance.
 
 mod folder;
+mod installer;
 mod output;
 mod processes;
 mod supervisor;
 
+pub use installer::{HostAgentInstaller, HostAgentSource, InstallError};
 pub use output::{HOST_OUTPUT, HOST_OUTPUT_AGAIN};
 pub use supervisor::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 
@@ -97,10 +99,7 @@ impl HostRuntime {
     }
 
     fn agent(&self, name: &str) -> PathBuf {
-        self.settings
-            .support
-            .join("host-runner")
-            .join(format!("{name}{EXE_SUFFIX}"))
+        agent_path(&self.settings.support, name)
     }
 
     /// Does `work`, which waits for the disk or for processes, where it holds up nothing else.
@@ -196,6 +195,11 @@ impl HostRuntime {
     }
 }
 
+/// Where the agent `name` is, for the kinhin that keeps its files in `support`.
+fn agent_path(support: &Path, name: &str) -> PathBuf {
+    support.join("host-runner").join(format!("{name}{EXE_SUFFIX}"))
+}
+
 /// The runner agent of Gitea and Forgejo, the only one so far.
 const AGENT: &str = "gitea-runner";
 /// Between two looks at the logs of the jobs.
@@ -213,7 +217,7 @@ impl Runtime for HostRuntime {
             Err(RuntimeError::Provider(error)) if matches!(error.downcast_ref(), Some(Error::HostAgentMissing(_))) => {
                 RuntimeHealth::Missing {
                     tool: "host runner agent".to_owned(),
-                    fix: format!("put Gitea's runner at {}", self.agent(AGENT).display()),
+                    fix: "kinhin setup repair host-agent (installs the Gitea runner agent on this machine)".to_owned(),
                 }
             }
             Err(error) => RuntimeHealth::Broken(error.to_string()),

@@ -214,10 +214,11 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get` (the text and a `revision`, not the settings yet), `config_validate` and `doctor`. Their types
   are in [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones.
-- **Asked for:** `config` in the answer of `config_get`; `config_edit {revision, edits}` with `{path, value}` or `{path, remove: true}`; `config_replace {revision, text}`, which puts masked values
-  back; the error code `config_changed`; and an answer that says whether the running fleet took the file over.
+- **Done in the Rust daemon only:** `config_edit`, for edits and for the whole text. The app cannot use it yet, because its pages need the settings that they edit.
+- **Asked for:** `config`, the settings, in the answer of `config_get`; and a `config_edit` of the whole text that puts masked values back.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
-  the app reloads and keeps what you typed. The daemon makes the edits with the ported line editors, so comments survive.
+  the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
+  its place, so the app has to translate the paths it uses.
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
 - **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
@@ -253,7 +254,7 @@ stop or delete still completes in the daemon.
 | OS | Plan |
 |---|---|
 | macOS, Linux | The Unix socket `daemon.sock`, straight from `dart:io` |
-| Windows | **Proposed: the same Unix socket.** Dart supports `AF_UNIX` on Windows since [3.11](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md); current stable Flutter (3.50.4) ships Dart 3.14.4 |
+| Windows | **Open.** The Rust daemon serves a [named pipe](../../rpc-protocol.md#the-named-pipe-on-windows). Proposed before that: the same Unix socket. Dart supports `AF_UNIX` on Windows since [3.11](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md); current stable Flutter (3.50.4) ships Dart 3.14.4 |
 
 [14](14-windows-host.md) plans a named pipe, and [R10](research/R10-all-dart.md) says `dart:io` has no Unix sockets on Windows. The changelog says otherwise (Dart's API page still
 has the old text). Neither has been run on Windows here. A named pipe would need hand-written Win32 calls in the app. R6 must settle how the daemon checks

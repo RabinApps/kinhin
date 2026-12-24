@@ -20,6 +20,8 @@ scenarios!(
     an_instance_nobody_can_ask_about_stays,
     a_server_without_a_runner_list_shows_when_nothing_runs,
     a_runner_the_forge_takes_away_is_done,
+    a_job_that_ended_is_not_shown_any_more,
+    a_late_answer_does_not_show_an_ended_job_again,
 );
 
 const SHARED: &str = "isolation: shared\nmax_runners: 1";
@@ -139,6 +141,53 @@ async fn a_runner_the_forge_takes_away_is_done(mode: Mode) {
     world.until_phase(VmPhase::Ready, 0).await;
     assert!(world.logged("deleting instance (jobs finished)"));
     world.stop_clean().await;
+}
+
+/// Swift shows it until the running jobs are read again.
+async fn a_job_that_ended_is_not_shown_any_more(mode: Mode) {
+    for is_one_job in [false, true] {
+        let config = if is_one_job { "max_runners: 1" } else { SHARED };
+        let world = Setup::new(mode).config(config).start().await;
+        let name = world.until_busy().await;
+        // Another job waits, so the instance is not removed for want of work.
+        world.forge().queue(usize::from(!is_one_job));
+        // Nobody says any more what runs.
+        world
+            .forge()
+            .control()
+            .fail_always(ForgeOperation::RunningJobs, || failure().into());
+        world.runtime.teardowns.are_held.store(true, Ordering::SeqCst);
+        world.forge().finish_job(&name, is_one_job);
+        let phase = if is_one_job { VmPhase::Deleting } else { VmPhase::Ready };
+        world.until_one(phase).await;
+        let record = world.engine.status().records.remove(0);
+        assert_eq!((record.job, record.running_jobs), (None, None), "{is_one_job}");
+        assert_eq!(record.unattributed_reason, None);
+        world.runtime.teardowns.are_held.store(false, Ordering::SeqCst);
+        world.runtime.teardowns.release.notify_one();
+        world.stop_clean().await;
+    }
+}
+
+async fn a_late_answer_does_not_show_an_ended_job_again(mode: Mode) {
+    let world = Setup::new(mode).config(SHARED).start().await;
+    let name = world.until_busy().await;
+    // Another job waits, so the instance stays.
+    world.forge().queue(1);
+    let mut call = world.forge().control().park_next(ForgeOperation::RunningJobs);
+    world.engine.poll_now();
+    call.reached().await;
+    // The server had read its jobs before this one ended.
+    world.forge().set_runner(&name, true, false);
+    world.until_one(VmPhase::Ready).await;
+    // The look is over when the next one asks.
+    let mut next = world.forge().control().park_next(ForgeOperation::RunningJobs);
+    call.release();
+    world.engine.poll_now();
+    next.reached().await;
+    assert_eq!(world.engine.status().records[0].job, None);
+    next.release();
+    world.engine.stop().await;
 }
 
 /// `SpawnBackoffEngineTests.testRegistrationTimeoutsCountTowardTheBackoff`

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use kinhin_domain::{
@@ -10,10 +11,10 @@ use kinhin_domain::{
     PipelineStepState, Secret,
 };
 
-use super::GiteaClient;
 use super::busy::{ActivityCache, BusyWatch};
 use super::models::{CompletedJob, GiteaRunner, GiteaTask};
-use super::server_support::{Absence, OneJobSupport, limits_runners_to_one_job};
+use super::server_support::{Absence, OneJobSupport, is_forgejo, limits_runners_to_one_job};
+use super::{GiteaClient, GiteaServer};
 use crate::Error;
 
 /// How the fleet uses one account.
@@ -47,6 +48,8 @@ struct Shared {
     activity: ActivityCache,
     busy: BusyWatch,
     one_job: OneJobSupport,
+    /// The account is one for Gitea, but the server is Forgejo.
+    is_forgejo_as_gitea: AtomicBool,
 }
 
 impl GiteaForge {
@@ -64,16 +67,30 @@ impl GiteaForge {
             activity: ActivityCache::default(),
             busy: BusyWatch::default(),
             one_job: OneJobSupport::default(),
+            is_forgejo_as_gitea: AtomicBool::new(false),
         };
-        shared.check_one_job_support().await;
-        Ok(Self {
+        shared.read_release().await;
+        let forge = Self {
             settings,
             shared: Arc::new(shared),
-        })
+        };
+        if forge.is_forgejo_as_gitea() {
+            let text = forge.forgejo_as_gitea().to_string();
+            forge.client().services().log.warn(&forge.name(), &text);
+        }
+        Ok(forge)
     }
 
     fn client(&self) -> &GiteaClient {
         &self.shared.client
+    }
+
+    fn is_forgejo_as_gitea(&self) -> bool {
+        self.shared.is_forgejo_as_gitea.load(Ordering::Relaxed)
+    }
+
+    fn forgejo_as_gitea(&self) -> Error {
+        Error::ForgejoAsGitea(self.settings.account.clone())
     }
 
     /// The labels the queue is asked about.
@@ -102,9 +119,14 @@ impl GiteaForge {
 }
 
 impl Shared {
-    async fn check_one_job_support(&self) {
+    async fn read_release(&self) {
+        let server = self.client.credentials().server;
         let supported = match self.client.server_version().await {
-            Ok(version) => limits_runners_to_one_job(&version, self.client.credentials().server),
+            Ok(version) => {
+                let is_mistaken = server == GiteaServer::Gitea && is_forgejo(&version);
+                self.is_forgejo_as_gitea.store(is_mistaken, Ordering::Relaxed);
+                limits_runners_to_one_job(&version, server)
+            }
             Err(error) => {
                 self.client.note(&format!("could not read the server version: {error}"));
                 None
@@ -241,15 +263,21 @@ impl Forge for GiteaForge {
     async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
         let client = self.client();
         if self.shared.one_job.needs_recheck(client.services().clock.elapsed()) {
-            self.shared.check_one_job_support().await;
+            self.shared.read_release().await;
         }
         // Servers without a queue fail here, each in its own way. An empty queue may also be one that was not filled in.
-        let queued = client.queued_jobs(&self.demand_labels()).await.unwrap_or_default();
+        let queue = client.queued_jobs(&self.demand_labels()).await;
+        let has_no_queue = matches!(queue, Err(Error::NotFound { .. }));
+        let queued = queue.unwrap_or_default();
         if !queued.is_empty() {
             return Ok(queued);
         }
         let tasks = client.queued_tasks().await?;
         if tasks.is_empty() {
+            // Forgejo lists no waiting tasks, so this says nothing. With a floor the runners are there all the same.
+            if has_no_queue && self.is_forgejo_as_gitea() && self.settings.demand_floor == 0 {
+                return Err(self.forgejo_as_gitea().into());
+            }
             return Ok(vec![ForgeJob::new(self.task_name()); self.settings.demand_floor]);
         }
         let jobs = tasks.into_iter().map(|mut task| ForgeJob {

@@ -2,16 +2,89 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use kinhin_config::{Config, ConfigError, Loaded};
+use kinhin_config::{Config, ConfigError, Edit, EditError, Loaded, Setting, Values, edit};
 use kinhin_core::os::FileKind;
+use kinhin_core::private_file::{PRIVATE_FILE_MODE, write_private_file};
 use kinhin_core::redact::MASK;
 use kinhin_domain::Redactor;
 use kinhin_fleet::Settings;
-use kinhin_schema::rpc::{ConfigReply, ConfigValidation, ConfigValidationAccount};
+use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
 use super::{SetupError, Workshop};
+use crate::ConfigChange;
+
+/// Why a change of the config file is not made. Nothing was written then.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ChangeError {
+    /// There is no config file to change, or it cannot be read.
+    #[error(transparent)]
+    Setup(#[from] SetupError),
+    /// It holds what `config_get` put in the place of a secret.
+    #[error("{MASK} stands for a secret that was cut out, so it cannot be saved. Edit config.yaml itself")]
+    Masked,
+    #[error(transparent)]
+    Edit(#[from] EditError),
+    /// What an edit makes of the file does not load.
+    #[error(transparent)]
+    Invalid(ConfigError),
+    /// The new text does not load.
+    #[error("config validation failed — nothing was saved:\n\n{0}")]
+    Rejected(ConfigError),
+    /// The disk refused.
+    #[error("config could not be written: {0}")]
+    NotWritten(#[from] kinhin_core::Error),
+}
 
 impl Workshop {
+    /// Changes the config file, if it still is the one that `expected` names. `ConfigFileEdit.apply` and
+    /// `ConfigEditor.save`.
+    ///
+    /// The server lets one change run at a time. Another process has no lock to take, as in Swift, but its change is seen
+    /// up to the moment before the new file takes the place of the old one.
+    pub(crate) fn change_config(
+        &self,
+        expected: &str,
+        change: &ConfigChange,
+    ) -> Result<ConfigEditReplyOutcome, ChangeError> {
+        let bytes = self.config_bytes()?;
+        if revision(&bytes) != expected {
+            return Ok(ConfigEditReplyOutcome::Conflict);
+        }
+        let old = self.config_text(bytes)?;
+        if has_mask(change) {
+            return Err(ChangeError::Masked);
+        }
+        let new = match change {
+            ConfigChange::Edits(edits) => {
+                let new = edit(&old, edits)?;
+                self.load(&new).map_err(ChangeError::Invalid)?;
+                new
+            }
+            ConfigChange::Text(text) => {
+                self.load(text).map_err(ChangeError::Rejected)?;
+                text.clone()
+            }
+        };
+        if new == old {
+            return Ok(ConfigEditReplyOutcome::Unchanged);
+        }
+        let path = self.paths.config();
+        let mode = self
+            .os
+            .metadata(&path)
+            .map_or(PRIVATE_FILE_MODE, |found| found.mode & 0o777);
+        // A file that is gone or cannot be read any more has changed too.
+        if self.config_bytes().ok().as_deref() != Some(old.as_bytes()) {
+            return Ok(ConfigEditReplyOutcome::Conflict);
+        }
+        write_private_file(&*self.os, new.as_bytes(), &path)?;
+        if let Err(error) = self.os.set_mode(&path, mode) {
+            let text = format!("{} is readable for its owner only now: {error}", path.display());
+            self.log.warn("config", &text);
+        }
+        Ok(ConfigEditReplyOutcome::Saved)
+    }
+
     /// The config file as it is now. One that is missing, cannot be read or does not load has a `problem`.
     pub(crate) fn config_reply(&self) -> ConfigReply {
         let path = self.paths.config().display().to_string();
@@ -127,6 +200,27 @@ impl Workshop {
         }
         let shown = cut_addresses(&shown, |before| !is_known || is_after_url_key(before));
         self.redactor.redact(&shown)
+    }
+}
+
+/// Whether something in `change` came from an answer that had secrets cut out.
+fn has_mask(change: &ConfigChange) -> bool {
+    let is_masked = |text: &String| text.contains(MASK);
+    let in_values = |values: &Values| {
+        values.iter().any(|(_, setting)| match setting {
+            Some(Setting::Text(text)) => is_masked(text),
+            Some(Setting::List(texts)) => texts.iter().any(is_masked),
+            Some(Setting::Flag(_) | Setting::Number(_) | Setting::Shares(_)) | None => false,
+        })
+    };
+    match change {
+        ConfigChange::Text(text) => is_masked(text),
+        ConfigChange::Edits(edits) => edits.iter().any(|edit| match edit {
+            Edit::Set(values) => in_values(values),
+            Edit::Add { name, values, .. } => is_masked(name) || in_values(values),
+            Edit::Update { new_name, values, .. } => new_name.iter().any(is_masked) || in_values(values),
+            Edit::Remove { .. } => false,
+        }),
     }
 }
 

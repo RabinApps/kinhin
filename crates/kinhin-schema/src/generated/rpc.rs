@@ -451,6 +451,231 @@ pub struct BenchmarkSuiteResult {
     pub toolchains: Option<Vec<ToolchainBenchRow>>,
 }
 
+/// `ConfigEditReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigEditReply {
+    /// `config`.
+    pub config: ConfigReply,
+    /// `outcome`.
+    pub outcome: ConfigEditReplyOutcome,
+    /// `reloadProblem`.
+    #[serde(rename = "reloadProblem", skip_serializing_if = "Option::is_none")]
+    pub reload_problem: Option<String>,
+}
+
+/// `ConfigEditReplyOutcome`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ConfigEditReplyOutcome {
+    /// `saved`.
+    Saved,
+    /// `unchanged`.
+    Unchanged,
+    /// `conflict`.
+    Conflict,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ConfigEditReplyOutcome {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Saved, Self::Unchanged, Self::Conflict];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Saved => "saved",
+            Self::Unchanged => "unchanged",
+            Self::Conflict => "conflict",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ConfigEditReplyOutcome {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "saved" => Self::Saved,
+            "unchanged" => Self::Unchanged,
+            "conflict" => Self::Conflict,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ConfigEditReplyOutcome> for String {
+    fn from(value: ConfigEditReplyOutcome) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ConfigEditRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigEditRequest {
+    /// `edits`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edits: Option<Vec<ConfigEditRequestEdit>>,
+    /// `revision`.
+    pub revision: String,
+    /// `text`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// `ConfigEditRequestEdit`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigEditRequestEdit {
+    /// `action`.
+    pub action: ConfigEditRequestEditAction,
+    /// `list`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list: Option<ConfigEditRequestEditList>,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `newName`.
+    #[serde(rename = "newName", skip_serializing_if = "Option::is_none")]
+    pub new_name: Option<String>,
+    /// `values`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub values: Option<Vec<ConfigEditRequestEditValue>>,
+}
+
+/// `ConfigEditRequestEditAction`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ConfigEditRequestEditAction {
+    /// `set`.
+    Set,
+    /// `add`.
+    Add,
+    /// `update`.
+    Update,
+    /// `remove`.
+    Remove,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ConfigEditRequestEditAction {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Set, Self::Add, Self::Update, Self::Remove];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Set => "set",
+            Self::Add => "add",
+            Self::Update => "update",
+            Self::Remove => "remove",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ConfigEditRequestEditAction {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "set" => Self::Set,
+            "add" => Self::Add,
+            "update" => Self::Update,
+            "remove" => Self::Remove,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ConfigEditRequestEditAction> for String {
+    fn from(value: ConfigEditRequestEditAction) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ConfigEditRequestEditList`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ConfigEditRequestEditList {
+    /// `accounts`.
+    Accounts,
+    /// `images`.
+    Images,
+    /// `containerPools`.
+    ContainerPools,
+    /// `routes`.
+    Routes,
+    /// `webhooks`.
+    Webhooks,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ConfigEditRequestEditList {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Accounts,
+        Self::Images,
+        Self::ContainerPools,
+        Self::Routes,
+        Self::Webhooks,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Accounts => "accounts",
+            Self::Images => "images",
+            Self::ContainerPools => "containerPools",
+            Self::Routes => "routes",
+            Self::Webhooks => "webhooks",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ConfigEditRequestEditList {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "accounts" => Self::Accounts,
+            "images" => Self::Images,
+            "containerPools" => Self::ContainerPools,
+            "routes" => Self::Routes,
+            "webhooks" => Self::Webhooks,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ConfigEditRequestEditList> for String {
+    fn from(value: ConfigEditRequestEditList) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ConfigEditRequestEditValue`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigEditRequestEditValue {
+    /// `flag`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flag: Option<bool>,
+    /// `key`.
+    pub key: String,
+    /// `list`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list: Option<Vec<String>>,
+    /// `number`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<i64>,
+    /// `shares`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shares: Option<BTreeMap<String, f64>>,
+    /// `text`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
 /// `ConfigReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ConfigReply {
@@ -1771,6 +1996,8 @@ pub enum RpcMethod {
     HealingDismiss,
     /// `telemetry_status`.
     TelemetryStatus,
+    /// `config_edit`.
+    ConfigEdit,
     /// `config_get`.
     ConfigGet,
     /// `config_validate`.
@@ -1815,6 +2042,7 @@ impl RpcMethod {
         Self::HealingApprove,
         Self::HealingDismiss,
         Self::TelemetryStatus,
+        Self::ConfigEdit,
         Self::ConfigGet,
         Self::ConfigValidate,
         Self::Doctor,
@@ -1854,6 +2082,7 @@ impl RpcMethod {
             Self::HealingApprove => "healing_approve",
             Self::HealingDismiss => "healing_dismiss",
             Self::TelemetryStatus => "telemetry_status",
+            Self::ConfigEdit => "config_edit",
             Self::ConfigGet => "config_get",
             Self::ConfigValidate => "config_validate",
             Self::Doctor => "doctor",
@@ -1895,6 +2124,7 @@ impl From<String> for RpcMethod {
             "healing_approve" => Self::HealingApprove,
             "healing_dismiss" => Self::HealingDismiss,
             "telemetry_status" => Self::TelemetryStatus,
+            "config_edit" => Self::ConfigEdit,
             "config_get" => Self::ConfigGet,
             "config_validate" => Self::ConfigValidate,
             "doctor" => Self::Doctor,
@@ -2420,6 +2650,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ConfigEdit,
+        gated: true,
+        request: Some(PayloadSpec::required("ConfigEditRequest")),
+        response: Some(PayloadSpec::required("ConfigEditReply")),
     },
     MethodSpec {
         method: RpcMethod::ConfigGet,

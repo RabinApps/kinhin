@@ -19,7 +19,8 @@ use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, EndRequests, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
+    Client, EndRequests, HostAgentSource, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop, service_binary,
+    socket_path,
 };
 use kinhin_domain::{BuildKind, InstanceNaming};
 
@@ -65,6 +66,8 @@ pub struct Process {
     pub runner: Arc<dyn CommandRunner>,
     /// Reaches the daemon whose socket is at a path.
     pub connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
+    /// Where the runner agent of host mode is downloaded from.
+    pub agent_source: HostAgentSource,
 }
 
 impl Process {
@@ -90,6 +93,7 @@ impl Process {
             executable,
             runner: Arc::new(SystemRunner::new(Reach::Process)),
             connect: Box::new(Client::new),
+            agent_source: HostAgentSource::default(),
         }
     }
 
@@ -110,6 +114,7 @@ impl Process {
             executable: self.executable,
             runner: self.runner,
             connect: self.connect,
+            agent_source: self.agent_source,
         };
         (machine, Output::new(self.stdout, self.stderr))
     }
@@ -153,6 +158,7 @@ pub(crate) struct Machine {
     executable: fn() -> io::Result<PathBuf>,
     runner: Arc<dyn CommandRunner>,
     connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
+    pub(crate) agent_source: HostAgentSource,
 }
 
 impl Machine {

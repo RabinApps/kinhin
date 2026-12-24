@@ -2,13 +2,14 @@
 
 mod control;
 mod service;
+mod setup;
 mod start;
 mod status;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::Command;
+use crate::arguments::{Command, SetupCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -30,6 +31,9 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
         Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
         Command::Logs { count } => logs(&machine, &count, output),
+        Command::Setup {
+            command: SetupCommand::Repair { target },
+        } => setup::repair(machine, target, output).await,
     }
 }
 

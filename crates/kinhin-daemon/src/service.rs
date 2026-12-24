@@ -214,6 +214,7 @@ impl Handler for Service {
             Call::HostInfo => return self.host_info().await,
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,
+            Call::ConfigEdit { revision, change } => return self.edit_config(revision, change).await,
             Call::Doctor { check_tokens } => return self.doctor(check_tokens).await,
             Call::TelemetryStatus => return Err(not_ported("telemetry")),
         }

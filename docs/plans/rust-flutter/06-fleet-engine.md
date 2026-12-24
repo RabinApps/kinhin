@@ -44,7 +44,10 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - An instance whose record was lost is kept until its forge says that it runs no job. Swift takes it over for its first account or removes it.
 - The free disk is looked at for each new instance only, so a fleet that starts on a full disk gets runners once there is room.
 - `replace_account_token` with a token the forge refuses answers with the reason. Swift answers `ok` and only logs it.
-- The alert about an account without a token has the source `account:<name>`, not `credentials`. Healing ([07](07-features.md)) has to know both.
+- The alert `credentials` names every account without a usable token and goes away when each has one. Swift names one of them and never clears it.
+- `forge: gitea` on a Forgejo server raises an alert that says so. Swift shows an empty queue and starts nothing.
+- An instance shows no job any more once its runner is idle or gone. Swift shows it until the running jobs are read again.
+- A teardown that failed is tried again only when no job can run in the instance, or after six hours; a delete that a client asked for does not wait. Swift removes the instance with the job.
 - Host mode also runs on Linux. Swift allows it on a Mac only.
 - An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
 

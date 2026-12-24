@@ -70,9 +70,14 @@ impl OneJobSupport {
     }
 }
 
+/// Whether the release `version` is one of Forgejo, which adds the Gitea API it offers: `15.0.0+gitea-1.22.0`.
+pub(super) fn is_forgejo(version: &str) -> bool {
+    version.contains("+gitea-")
+}
+
 /// Whether the release `version` holds a runner to one job. `None` when it cannot be read.
 ///
-/// Gitea says `1.24.0`, and `28.5.0` since 1.27. Forgejo says `15.0.0+gitea-1.22.0`.
+/// Gitea says `1.24.0`, and `28.5.0` since 1.27.
 pub(super) fn limits_runners_to_one_job(version: &str, server: GiteaServer) -> Option<bool> {
     let mut numbers = version
         .split(|character: char| !character.is_ascii_digit())
@@ -80,7 +85,7 @@ pub(super) fn limits_runners_to_one_job(version: &str, server: GiteaServer) -> O
         .map(|part| part.parse::<u32>().ok());
     let major = numbers.next()??;
     let minor = numbers.next()??;
-    if version.contains("+gitea-") {
+    if is_forgejo(version) {
         Some(major >= 15)
     } else if major == 1 {
         Some(minor >= 24)

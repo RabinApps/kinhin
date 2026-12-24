@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use kinhin_config::Account;
+use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{AccountName, Forge, ForgeId, Secret};
 use kinhin_forges::gitea::{GiteaClient, GiteaCredentials, GiteaForge, GiteaServer, GiteaSettings};
 use kinhin_forges::{ForgeHttp, Services};
+use tokio::task::spawn_blocking;
 
 use crate::error::ConnectError;
 use crate::parts::ForgeConnector;
@@ -17,11 +19,12 @@ const DEFAULT_LABEL: &str = "macos:host";
 
 /// Where the tokens of the accounts are stored.
 pub trait TokenSource: Send + Sync {
-    /// The token of `account`; `None` when none is stored.
+    /// The token of the account `name` on `forge`; `None` when none is stored. It may block for as long as
+    /// [the store](kinhin_core::credentials) does, so call it off the async threads.
     ///
     /// # Errors
     /// When the store cannot be read.
-    fn token(&self, account: &AccountName) -> Result<Option<Secret<String>>, kinhin_core::Error>;
+    fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError>;
 }
 
 /// Connects accounts over HTTP.
@@ -42,14 +45,15 @@ impl GiteaConnector {
             .map_err(ConnectError::from)
     }
 
-    fn token(&self, account: &Account) -> Result<Secret<String>, ConnectError> {
-        let stored = self.tokens.token(&account.name);
-        let unreadable = |source| ConnectError::UnreadableToken {
-            account: account.name.clone(),
-            source,
-        };
-        let no_token = || ConnectError::NoToken(account.name.clone());
-        stored.map_err(unreadable)?.ok_or_else(no_token)
+    async fn token(&self, account: &Account) -> Result<Secret<String>, ConnectError> {
+        let (tokens, forge, name) = (Arc::clone(&self.tokens), account.forge, account.name.clone());
+        let account = account.name.clone();
+        match spawn_blocking(move || tokens.token(forge, &name)).await {
+            Ok(Ok(Some(token))) => Ok(token),
+            Ok(Ok(None)) => Err(ConnectError::NoToken(account)),
+            Ok(Err(source)) => Err(ConnectError::UnreadableToken { account, source }),
+            Err(source) => Err(ConnectError::TokenReadFailed { account, source }),
+        }
     }
 
     fn warn_about_plain_http(&self, account: &Account, instance: &str) {
@@ -73,7 +77,10 @@ impl ForgeConnector for GiteaConnector {
         token: Option<Secret<String>>,
     ) -> Result<Arc<dyn Forge>, ConnectError> {
         let account = &account.account;
-        let token = token.map_or_else(|| self.token(account), Ok)?;
+        let token = match token {
+            Some(token) => token,
+            None => self.token(account).await?,
+        };
         let server = if account.forge == ForgeId::Forgejo {
             GiteaServer::Forgejo
         } else {

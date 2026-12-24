@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use granit_parser::{Event, Parser, ScalarStyle, ScanError, Tag};
+use granit_parser::{Event, Options, Parser, ScalarStyle, ScanError, Tag};
 
 use super::node::{Entry, Form, Node, Scalar};
 
@@ -26,18 +26,22 @@ pub enum SyntaxError {
 
 /// The document in `text`, or `None` when it holds none.
 pub(crate) fn parse(text: &str) -> Result<Option<Rc<Node>>, SyntaxError> {
-    // Where YAML libraries differ, read what libyaml reads: Yams wraps it.
-    let options = granit_parser::options! {
-        emit_comments: false,
-        bom_inside_document_as_content: true,
-        block_scalar_eof_without_line_feed: true,
-        block_scalar_indent_at_least_one: true,
-    };
     let mut builder = Builder::default();
-    for event in Parser::new_from_str_with_options(text, options) {
+    for event in Parser::new_from_str_with_options(text, options(false)) {
         builder.take(event?.0)?;
     }
     Ok(builder.root)
+}
+
+/// How the parser reads a config. Where YAML libraries differ, it reads what libyaml reads: Yams wraps it.
+pub(crate) fn options(with_comments: bool) -> Options {
+    granit_parser::options! {
+        emit_comments: with_comments,
+        max_buffered_comment_events: usize::MAX,
+        bom_inside_document_as_content: true,
+        block_scalar_eof_without_line_feed: true,
+        block_scalar_indent_at_least_one: true,
+    }
 }
 
 /// Puts the nodes together from the parser's events.

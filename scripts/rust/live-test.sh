@@ -14,6 +14,9 @@
 #                              build its firewall image there, so the script does, with these certificates
 #   KINHIN_LIVE_KEEP_IMAGES=1  keep the images it downloads and builds, so that the next run starts sooner
 #
+# Some scenarios run jobs on this machine itself, as the user who runs this. All they do is sleep, print and write in the
+# folder of the run.
+#
 # It removes everything it made, also when it fails; only Docker's build cache stays. The scenarios with a full disk and
 # with `isolation: strict` need root on Linux, for a small disk and for an address that only exists on this machine.
 # Without it they say that they are skipped.
@@ -67,6 +70,8 @@ cleanup() {
         kill -KILL -- "-$tests" 2>/dev/null
         wait "$tests" 2>/dev/null
     fi
+    # Runners on this machine itself outlive their daemon. What looks after them ends their jobs.
+    pkill -KILL -f "^$folder/.*/host-runner/"
     mount | awk -v folder="$folder/" 'index($3, folder) == 1 { print $3 }' | while read -r disk; do
         umount -l "$disk"
     done
@@ -87,6 +92,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 docker build --quiet --tag "$runner_image" scripts/rust/live-test >/dev/null
+# The same runner for jobs on this machine itself. It is a static program.
+docker create --name "$prefix-program" "$runner_image" >/dev/null
+docker cp --quiet "$prefix-program:/opt/gitea-runner/gitea-runner" "$folder/gitea-runner"
+docker rm "$prefix-program" >/dev/null
 
 # The same sources and tag as in crates/kinhin-runtimes/src/firewall/image.rs, which then has nothing to build.
 if [[ -n "${KINHIN_LIVE_CA:-}" ]]; then
@@ -141,7 +150,8 @@ fi
 
 echo "live test: $server_image is at $url"
 export KINHIN_LIVE_PREFIX="$prefix" KINHIN_LIVE_SERVER="$server" KINHIN_LIVE_IMAGE="$runner_image" \
-    KINHIN_LIVE_URL="$url" KINHIN_LIVE_PUBLIC_URL="$public_url" KINHIN_LIVE_FOLDER="$folder"
+    KINHIN_LIVE_URL="$url" KINHIN_LIVE_PUBLIC_URL="$public_url" KINHIN_LIVE_FOLDER="$folder" \
+    KINHIN_LIVE_HOST_RUNNER="$folder/gitea-runner"
 # Not as an argument, which could then not be given again.
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"
 # In a process group of their own and waited for, so that a signal to this script ends them at once.

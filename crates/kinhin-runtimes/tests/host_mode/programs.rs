@@ -73,10 +73,6 @@ fn daemon(address: &str, manner: &str) {
     println!("ready for jobs");
     match manner {
         "job" => start("job", address, "job"),
-        "ends" => {
-            start("job", address, "job");
-            return;
-        }
         "orphans" => {
             for kind in ["job", "job-of-its-own"] {
                 let mut parent = Command::new(env::current_exe().unwrap());

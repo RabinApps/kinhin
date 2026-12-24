@@ -85,7 +85,11 @@ pub enum Error {
     )]
     HostIsolation(String),
     /// The runner agent for jobs on the machine itself is not there.
-    #[error("the runner agent for host mode is not installed: {} was not found", .0.display())]
+    #[error(
+        "the runner agent for host mode is not installed: {} was not found. Install it with: kinhin setup repair \
+         host-agent",
+        .0.display()
+    )]
     HostAgentMissing(PathBuf),
     /// The machine refused something that a runner on it needs.
     #[error("host: {what} failed: {source}")]

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod calls;
+mod edit;
 mod ending;
 mod examine;
 mod machine;

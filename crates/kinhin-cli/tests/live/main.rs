@@ -9,5 +9,6 @@
 mod disk;
 mod docker;
 mod host;
+mod machine;
 mod scenarios;
 mod server;

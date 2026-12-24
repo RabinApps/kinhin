@@ -120,13 +120,13 @@ impl ForgeConnector for TestConnector {
         if let Some(Some(why)) = refusal {
             return Err(ConnectError::Forge(FakeError::auth(why).into()));
         }
-        let stored = self
-            .tokens
-            .token(name)
-            .map_err(|source| ConnectError::UnreadableToken {
-                account: name.clone(),
-                source,
-            })?;
+        let stored =
+            self.tokens
+                .token(account.account.forge, name)
+                .map_err(|source| ConnectError::UnreadableToken {
+                    account: name.clone(),
+                    source,
+                })?;
         token.or(stored).ok_or_else(|| ConnectError::NoToken(name.clone()))?;
         Ok(self.forge.clone())
     }

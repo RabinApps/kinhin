@@ -5,19 +5,21 @@ use std::io;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use kinhin_domain::{InstanceNaming, InstanceState, ShellResult, VmPhase};
+use kinhin_domain::{InstanceNaming, InstanceState, ShellResult, VmPhase, VmRecord};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
 use kinhin_testkit::os::Call;
 use kinhin_testkit::runtime::RuntimeOperation;
 
 use crate::scenarios;
-use crate::world::{Mode, Setup};
+use crate::world::{Mode, OLD, Setup, old};
 
 scenarios!(
     a_failure_at_any_step_removes_the_instance_and_the_next_one_works,
     a_panic_costs_one_instance_only,
     a_teardown_that_fails_is_tried_again,
+    a_teardown_that_is_tried_again_ends_no_job,
+    a_teardown_waits_only_for_what_can_still_run,
     leftover_runners_do_not_keep_an_instance,
     at_most_eight_teardowns_run_at_once,
     a_server_that_ignores_one_job_runners_is_remembered,
@@ -157,6 +159,90 @@ async fn a_teardown_that_fails_is_tried_again(mode: Mode) {
     world.until_phase(VmPhase::Ready, 0).await;
     assert!(world.logged("deleting instance (retrying failed teardown)"));
     world.stop_clean().await;
+}
+
+/// Forgejo before 15 lists no runners, so nobody can remove the one of an instance that Docker did not delete, and it
+/// takes the next job.
+async fn a_teardown_that_is_tried_again_ends_no_job(mode: Mode) {
+    let world = Setup::new(mode).config(SHARED).build();
+    world.forge().hide_runners();
+    world.engine.start().await.unwrap();
+    world.forge().queue(1);
+    let name = world.until_one(VmPhase::Ready).await;
+    let control = world.docker().control();
+    control.fail_always(RuntimeOperation::Teardown, || failure().into());
+    control.fail_always(RuntimeOperation::List, || failure().into());
+    world.forge().queue(0);
+    world.until_one(VmPhase::Deleting).await;
+    world.until_so("a failure", |_| world.logged("teardown failed;")).await;
+
+    // Docker is back, and with it the runner.
+    world.forge().start_job(&name);
+    control.fail_after(RuntimeOperation::Teardown, usize::MAX, || failure().into());
+    control.fail_after(RuntimeOperation::List, usize::MAX, || failure().into());
+    world.passes(3).await;
+    assert_eq!(world.containers().await, [name.as_str()], "its job runs");
+    assert!(world.logged("not deleted yet: a job may have started in it"));
+
+    // Nor does a server that does not say what runs mean that nothing does.
+    world.forge().hide_activity(true);
+    world.forge().finish_job(&name, true);
+    world.passes(3).await;
+    assert_eq!(world.containers().await, [name.as_str()]);
+    world.forge().hide_activity(false);
+    world.until_phase(VmPhase::Ready, 0).await;
+    world.stop_clean().await;
+}
+
+async fn a_teardown_waits_only_for_what_can_still_run(mode: Mode) {
+    let left = |change: fn(&mut VmRecord)| {
+        let world = Setup::new(mode)
+            .accounts(&[("main", "acme/api"), ("other", "acme/web")])
+            .config(SHARED)
+            .build();
+        world.leave(VmPhase::Deleting, change);
+        let world = world.restarted();
+        for forge in world.runtime.forges.values() {
+            forge.hide_runners();
+            forge.start_job("some-runner");
+        }
+        world
+    };
+    // A stopped instance runs nothing, and one of an account that is no longer there gets no job.
+    let stopped = left(|_| {});
+    stopped.docker().set_state(&old(), InstanceState::Stopped);
+    let foreign = left(|record| record.platform = Some("gone".to_owned()));
+    for world in [stopped, foreign] {
+        world.engine.start().await.unwrap();
+        world.until_phase(VmPhase::Ready, 0).await;
+        world.engine.stop().await;
+    }
+
+    // Nobody can ask the forge of an account that is not attached. A person who wants it gone need not wait.
+    let world = left(|record| record.platform = Some("other".to_owned()));
+    world.connector.failures.lock().unwrap().insert("other", usize::MAX);
+    world.engine.start().await.unwrap();
+    world.passes(3).await;
+    assert_eq!(world.containers().await, [OLD]);
+    world.engine.delete_vm(OLD).await.unwrap();
+    assert_eq!(world.containers().await, [""; 0]);
+    world.engine.stop().await;
+}
+
+/// The server counts the jobs of the whole scope, and one that is always busy must not keep an instance for ever.
+#[tokio::test(start_paused = true)]
+async fn a_teardown_waits_no_longer_than_a_job_may_take() {
+    let world = Setup::new(Mode::Paused).config(SHARED).build();
+    world.leave(VmPhase::Deleting, |_| {});
+    let world = world.restarted();
+    world.forge().hide_runners();
+    world.forge().start_job("some-runner");
+    world.engine.start().await.unwrap();
+    let start = tokio::time::Instant::now();
+    world.until_phase(VmPhase::Ready, 0).await;
+    let hours = start.elapsed().as_secs() / 3_600;
+    assert_eq!(hours, 6, "{:?}", start.elapsed());
+    world.engine.stop().await;
 }
 
 async fn leftover_runners_do_not_keep_an_instance(mode: Mode) {

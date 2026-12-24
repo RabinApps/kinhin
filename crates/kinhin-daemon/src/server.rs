@@ -219,7 +219,7 @@ impl Connection {
             _ => return,
         };
         let answer = response_line(self.dispatcher.answer(&line).await);
-        match timeout(self.limits.answer, self.stream.write_all(&answer)).await {
+        match timeout(self.limits.answer, send(self.stream.as_mut(), &answer)).await {
             Ok(Ok(())) => {}
             Ok(Err(error)) => self.log.warn("rpc", &format!("could not write response: {error}")),
             Err(_) => self
@@ -227,6 +227,15 @@ impl Connection {
                 .warn("rpc", "could not write response: the client does not read it"),
         }
     }
+}
+
+/// Writes `answer` and says that nothing more comes. A pipe on Windows loses what the client has not read when it closes,
+/// so this also waits there until the client has left.
+async fn send(stream: &mut dyn Stream, answer: &[u8]) -> io::Result<()> {
+    let written = stream.write_all(answer).await;
+    // It fails for a client that has left already, which it may do.
+    stream.shutdown().await.ok();
+    written
 }
 
 #[cfg(test)]

@@ -1,0 +1,277 @@
+//! Installing the runner agent from a server that a test scripts. `HostAgentInstallerTests`.
+
+use std::fs;
+use std::io::{ErrorKind, Read, Write};
+use std::net::TcpListener;
+use std::path::PathBuf;
+
+use kinhin_domain::{HostArch, HostOs, Runtime, RuntimeHealth};
+use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
+use kinhin_testkit::os::Call;
+use sha2::{Digest, Sha256};
+use wiremock::matchers::path;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::bench::Bench;
+
+const PROGRAM: &[u8] = b"a runner agent";
+const FEED: &str = "/api/v1/repos/gitea/runner/releases/latest";
+const NEWEST: &str = "/gitea/runner/releases/download/v9.9.9";
+const PINNED: &str = "/gitea/runner/releases/download/v3.5.0";
+
+fn digest(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest
+        .iter()
+        .fold(String::new(), |text, byte| format!("{text}{byte:02x}"))
+}
+
+/// The folder for the agent of a bench without one.
+struct Place {
+    _disk: tempfile::TempDir,
+    bench: Bench,
+    agent: PathBuf,
+}
+
+impl Place {
+    fn new() -> Self {
+        let disk = tempfile::tempdir().unwrap();
+        let bench = Bench::on(&disk.path().join("support"), String::new());
+        let agent = bench.install("gitea-runner");
+        fs::remove_dir_all(agent.parent().unwrap()).unwrap();
+        Self {
+            _disk: disk,
+            bench,
+            agent,
+        }
+    }
+
+    fn installer(&self, releases: String) -> HostAgentInstaller {
+        self.installer_for(releases, HostOs::Linux, HostArch::Arm64)
+    }
+
+    fn installer_for(&self, releases: String, os: HostOs, arch: HostArch) -> HostAgentInstaller {
+        let source = HostAgentSource { releases, os, arch };
+        let (files, log) = (self.bench.files.clone(), self.bench.log.clone());
+        HostAgentInstaller::new(&self.bench.settings.support, source, files, log)
+    }
+
+    /// The names in the folder of the agent.
+    fn files(&self) -> Vec<String> {
+        let entries = fs::read_dir(self.agent.parent().unwrap()).into_iter().flatten();
+        let names = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        names.collect()
+    }
+
+    fn logged(&self) -> String {
+        let entries = self.bench.log.recent(10);
+        entries
+            .iter()
+            .map(|entry| entry.message.clone())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+async fn serve(server: &MockServer, at: &str, answer: ResponseTemplate) {
+    Mock::given(path(at)).respond_with(answer).mount(server).await;
+}
+
+fn text(body: impl Into<Vec<u8>>) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_bytes(body)
+}
+
+/// A server whose newest release is 9.9.9, with `checksums`.
+async fn release(checksums: &str) -> MockServer {
+    let server = MockServer::start().await;
+    serve(&server, FEED, text(r#"{"tag_name": "v9.9.9"}"#)).await;
+    serve(&server, &format!("{NEWEST}/checksums.txt"), text(checksums)).await;
+    server
+}
+
+pub async fn the_newest_agent_is_installed_and_kept() {
+    let place = Place::new();
+    let checksums = format!(
+        "{}  gitea-runner-9.9.9-linux-arm64.xz\n{}  gitea-runner-9.9.9-linux-arm64\n",
+        digest(b"compressed"),
+        digest(PROGRAM)
+    );
+    let server = release(&checksums).await;
+    // Gitea may keep its files elsewhere.
+    let moved = ResponseTemplate::new(302).insert_header("location", "/storage/program");
+    serve(&server, &format!("{NEWEST}/gitea-runner-9.9.9-linux-arm64"), moved).await;
+    serve(&server, "/storage/program", text(PROGRAM)).await;
+    let installer = place.installer(server.uri());
+    assert!(!installer.is_installed().await.unwrap());
+    assert_eq!(installer.install().await.unwrap().as_str(), "9.9.9");
+    assert!(installer.is_installed().await.unwrap());
+    assert_eq!(fs::read(&place.agent).unwrap(), PROGRAM);
+    assert_eq!(place.files().len(), 1, "{:?}", place.files());
+    assert_eq!(place.bench.runtime().health().await, RuntimeHealth::Ready);
+    assert!(place.logged().contains("installed gitea-runner 9.9.9 at "));
+    #[cfg(unix)]
+    {
+        use kinhin_core::os::{Os, SystemOs};
+        let mode = |path: &std::path::Path| SystemOs.metadata(path).unwrap().mode & 0o777;
+        assert_eq!(
+            (mode(&place.agent), mode(place.agent.parent().unwrap())),
+            (0o700, 0o700)
+        );
+        // One that nobody can run is none.
+        SystemOs.set_mode(&place.agent, 0o600).unwrap();
+        assert!(!installer.is_installed().await.unwrap());
+    }
+    let requests = server.received_requests().await.unwrap();
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.headers["user-agent"] == "Kinhin/1.0")
+    );
+}
+
+pub async fn the_pinned_version_stands_in_for_a_feed_that_does_not_answer() {
+    for (feed, why) in [
+        (ResponseTemplate::new(503), "503 Service Unavailable"),
+        (text(r#"{"tag_name": "nightly"}"#), "tag 'nightly' is not a stable"),
+        (text(vec![b' '; (4 << 20) + 1]), "larger than 4 MB"),
+    ] {
+        let (place, server) = (Place::new(), MockServer::start().await);
+        serve(&server, FEED, feed).await;
+        let checksums = format!("{}  gitea-runner-3.5.0-linux-arm64", digest(PROGRAM));
+        serve(&server, &format!("{PINNED}/checksums.txt"), text(checksums)).await;
+        serve(
+            &server,
+            &format!("{PINNED}/gitea-runner-3.5.0-linux-arm64"),
+            text(PROGRAM),
+        )
+        .await;
+        let installed = place.installer(server.uri()).install().await.unwrap();
+        assert_eq!(installed.as_str(), "3.5.0");
+        let logged = place.logged();
+        assert!(
+            logged.contains("lookup failed, using pinned 3.5.0") && logged.contains(why),
+            "{logged}"
+        );
+    }
+}
+
+pub async fn a_program_that_is_not_the_published_one_is_refused() {
+    let place = Place::new();
+    let published = digest(b"the real one");
+    let server = release(&format!("{published}  gitea-runner-9.9.9-linux-arm64\n")).await;
+    serve(
+        &server,
+        &format!("{NEWEST}/gitea-runner-9.9.9-linux-arm64"),
+        text(PROGRAM),
+    )
+    .await;
+    // Something is there that cannot run. It is not replaced by this either.
+    fs::create_dir_all(&place.agent).unwrap();
+    let error = place.installer(server.uri()).install().await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "SHA-256 mismatch for gitea-runner-9.9.9-linux-arm64 (expected \
+             {published}, got {})",
+            digest(PROGRAM)
+        )
+    );
+    assert!(place.agent.is_dir());
+    assert_eq!(place.files().len(), 1, "{:?}", place.files());
+
+    let server = release(&format!("{published}  gitea-runner-9.9.9-linux-amd64\n")).await;
+    let error = place.installer(server.uri()).install().await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "could not determine the published SHA-256 for \
+         gitea-runner-9.9.9-linux-arm64; refusing to install"
+    );
+}
+
+pub async fn a_download_that_fails_leaves_everything_as_it_was() {
+    let place = Place::new();
+    let checksums = format!("{}  gitea-runner-9.9.9-linux-arm64\n", digest(PROGRAM));
+    let server = release(&checksums).await;
+    let error = place.installer(server.uri()).install().await.unwrap_err().to_string();
+    assert!(
+        error.contains("/v9.9.9/gitea-runner-9.9.9-linux-arm64: ") && error.contains("404"),
+        "{error}"
+    );
+
+    let (server, around) = (MockServer::start().await, format!("{PINNED}/checksums.txt"));
+    let again = ResponseTemplate::new(302).insert_header("location", around.as_str());
+    serve(&server, &around, again).await;
+    let error = place.installer(server.uri()).install().await.unwrap_err().to_string();
+    assert!(error.contains("too many redirects"), "{error}");
+    assert_eq!(place.files(), [""; 0]);
+}
+
+/// Answers every request with less than it announces.
+fn cut_off() -> String {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for connection in listener.incoming() {
+            let mut connection = connection.unwrap();
+            let _ = connection.read(&mut [0; 4096]);
+            let _ = connection.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\nhalf");
+        }
+    });
+    address
+}
+
+pub async fn a_download_that_is_cut_off_is_an_error() {
+    let place = Place::new();
+    // The last one refuses connections: nothing listens on port 1.
+    for releases in [cut_off(), "no address".to_owned(), "http://127.0.0.1:1".to_owned()] {
+        let error = place.installer(releases).install().await.unwrap_err();
+        assert!(matches!(error, InstallError::Download { .. }), "{error}");
+    }
+    assert_eq!(place.files(), [""; 0]);
+}
+
+pub async fn the_disk_can_refuse_the_program() {
+    let place = Place::new();
+    let checksums = format!("{}  gitea-runner-9.9.9-linux-arm64\n", digest(PROGRAM));
+    let server = release(&checksums).await;
+    serve(
+        &server,
+        &format!("{NEWEST}/gitea-runner-9.9.9-linux-arm64"),
+        text(PROGRAM),
+    )
+    .await;
+    let installer = place.installer(server.uri());
+    // The second rename is the one that gives the program its name.
+    for (call, nth) in [
+        (Call::CreateDir, 1),
+        (Call::Write, 1),
+        (Call::Open, 2),
+        (Call::Sync, 1),
+        (Call::SetMode, 1),
+        (Call::Rename, 2),
+    ] {
+        place.bench.files.fail(call, nth, ErrorKind::StorageFull);
+        let error = installer.install().await.expect_err("the disk refuses");
+        assert!(matches!(error, InstallError::Disk(_)), "{call:?}: {error}");
+        assert_eq!(place.files(), [""; 0], "{call:?}");
+    }
+    installer.install().await.unwrap();
+    assert!(installer.is_installed().await.unwrap());
+    let fail = |error| place.bench.files.fail(Call::CheckExecutable, 1, error);
+    fail(ErrorKind::StorageFull);
+    assert!(installer.is_installed().await.is_err());
+    // One that this user cannot run is none.
+    fail(ErrorKind::PermissionDenied);
+    assert!(!installer.is_installed().await.unwrap());
+}
+
+pub async fn windows_on_arm_has_no_agent() {
+    let (place, server) = (Place::new(), MockServer::start().await);
+    let installer = place.installer_for(server.uri(), HostOs::Windows, HostArch::Arm64);
+    let error = installer.install().await.unwrap_err().to_string();
+    assert!(
+        error.contains("Gitea publishes no runner for Windows on ARM"),
+        "{error}"
+    );
+    assert_eq!(server.received_requests().await.unwrap().len(), 0);
+}

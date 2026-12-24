@@ -1324,6 +1324,305 @@
       "steps": []
     }
   },
+  "ConfigEditReply": {
+    "filled": {
+      "config": {
+        "masked": true,
+        "path": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "revision": "text / \"quoted\" 🦀",
+        "text": "text / \"quoted\" 🦀"
+      },
+      "outcome": "saved",
+      "reloadProblem": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "config": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "masked": true,
+        "path": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "revision": "text / \"quoted\" 🦀",
+        "text": "text / \"quoted\" 🦀"
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "outcome": "value-from-the-future",
+      "reloadProblem": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "config": {
+        "masked": true,
+        "path": "text / \"quoted\" 🦀",
+        "problem": "text / \"quoted\" 🦀",
+        "revision": "text / \"quoted\" 🦀",
+        "text": "text / \"quoted\" 🦀"
+      },
+      "outcome": "value-from-the-future",
+      "reloadProblem": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "config": {
+        "masked": true,
+        "path": "text / \"quoted\" 🦀",
+        "revision": "text / \"quoted\" 🦀",
+        "text": "text / \"quoted\" 🦀"
+      },
+      "outcome": "saved"
+    }
+  },
+  "ConfigEditReplyOutcome": {
+    "filled": "saved",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "saved"
+  },
+  "ConfigEditRequest": {
+    "filled": {
+      "edits": [
+        {
+          "action": "set",
+          "list": "accounts",
+          "name": "text / \"quoted\" 🦀",
+          "newName": "text / \"quoted\" 🦀",
+          "values": [
+            {
+              "flag": true,
+              "key": "text / \"quoted\" 🦀",
+              "list": [
+                "text / \"quoted\" 🦀"
+              ],
+              "number": -3,
+              "shares": {
+                "some/key": 1.5
+              },
+              "text": "text / \"quoted\" 🦀"
+            }
+          ]
+        }
+      ],
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "edits": [
+        {
+          "action": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "list": "value-from-the-future",
+          "name": "text / \"quoted\" 🦀",
+          "newName": "text / \"quoted\" 🦀",
+          "values": [
+            {
+              "flag": true,
+              "key": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "list": [
+                "text / \"quoted\" 🦀"
+              ],
+              "number": -3,
+              "shares": {
+                "some/key": 1.5
+              },
+              "text": "text / \"quoted\" 🦀"
+            }
+          ]
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "edits": [
+        {
+          "action": "value-from-the-future",
+          "list": "value-from-the-future",
+          "name": "text / \"quoted\" 🦀",
+          "newName": "text / \"quoted\" 🦀",
+          "values": [
+            {
+              "flag": true,
+              "key": "text / \"quoted\" 🦀",
+              "list": [
+                "text / \"quoted\" 🦀"
+              ],
+              "number": -3,
+              "shares": {
+                "some/key": 1.5
+              },
+              "text": "text / \"quoted\" 🦀"
+            }
+          ]
+        }
+      ],
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "revision": "text / \"quoted\" 🦀"
+    }
+  },
+  "ConfigEditRequestEdit": {
+    "filled": {
+      "action": "set",
+      "list": "accounts",
+      "name": "text / \"quoted\" 🦀",
+      "newName": "text / \"quoted\" 🦀",
+      "values": [
+        {
+          "flag": true,
+          "key": "text / \"quoted\" 🦀",
+          "list": [
+            "text / \"quoted\" 🦀"
+          ],
+          "number": -3,
+          "shares": {
+            "some/key": 1.5
+          },
+          "text": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "future": {
+      "action": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "list": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "newName": "text / \"quoted\" 🦀",
+      "values": [
+        {
+          "flag": true,
+          "key": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "list": [
+            "text / \"quoted\" 🦀"
+          ],
+          "number": -3,
+          "shares": {
+            "some/key": 1.5
+          },
+          "text": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "futureRead": {
+      "action": "value-from-the-future",
+      "list": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "newName": "text / \"quoted\" 🦀",
+      "values": [
+        {
+          "flag": true,
+          "key": "text / \"quoted\" 🦀",
+          "list": [
+            "text / \"quoted\" 🦀"
+          ],
+          "number": -3,
+          "shares": {
+            "some/key": 1.5
+          },
+          "text": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "minimal": {
+      "action": "set"
+    }
+  },
+  "ConfigEditRequestEditAction": {
+    "filled": "set",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "set"
+  },
+  "ConfigEditRequestEditList": {
+    "filled": "accounts",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "accounts"
+  },
+  "ConfigEditRequestEditValue": {
+    "filled": {
+      "flag": true,
+      "key": "text / \"quoted\" 🦀",
+      "list": [
+        "text / \"quoted\" 🦀"
+      ],
+      "number": -3,
+      "shares": {
+        "some/key": 1.5
+      },
+      "text": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "flag": true,
+      "key": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "list": [
+        "text / \"quoted\" 🦀"
+      ],
+      "number": -3,
+      "shares": {
+        "some/key": 1.5
+      },
+      "text": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "flag": true,
+      "key": "text / \"quoted\" 🦀",
+      "list": [
+        "text / \"quoted\" 🦀"
+      ],
+      "number": -3,
+      "shares": {
+        "some/key": 1.5
+      },
+      "text": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "key": "text / \"quoted\" 🦀"
+    }
+  },
   "ConfigReply": {
     "filled": {
       "masked": true,

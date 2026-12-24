@@ -32,6 +32,22 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("BenchmarkRunStatusState", round_trip::<rpc::BenchmarkRunStatusState>),
     ("BenchmarkStep", round_trip::<rpc::BenchmarkStep>),
     ("BenchmarkSuiteResult", round_trip::<rpc::BenchmarkSuiteResult>),
+    ("ConfigEditReply", round_trip::<rpc::ConfigEditReply>),
+    ("ConfigEditReplyOutcome", round_trip::<rpc::ConfigEditReplyOutcome>),
+    ("ConfigEditRequest", round_trip::<rpc::ConfigEditRequest>),
+    ("ConfigEditRequestEdit", round_trip::<rpc::ConfigEditRequestEdit>),
+    (
+        "ConfigEditRequestEditAction",
+        round_trip::<rpc::ConfigEditRequestEditAction>,
+    ),
+    (
+        "ConfigEditRequestEditList",
+        round_trip::<rpc::ConfigEditRequestEditList>,
+    ),
+    (
+        "ConfigEditRequestEditValue",
+        round_trip::<rpc::ConfigEditRequestEditValue>,
+    ),
     ("ConfigReply", round_trip::<rpc::ConfigReply>),
     ("ConfigValidateRequest", round_trip::<rpc::ConfigValidateRequest>),
     ("ConfigValidation", round_trip::<rpc::ConfigValidation>),

@@ -191,7 +191,13 @@ async fn nothing_runs_without_a_way_to_mask_credentials() {
 async fn a_wrong_instance_prefix_stops_every_command_that_makes_instances() {
     let mut world = World::new();
     world.set("KINHIN_INSTANCE_PREFIX", "Not OK");
-    for command in [&["start"][..], &["daemon"], &["status"], &["daemon", "restart"]] {
+    for command in [
+        &["start"][..],
+        &["daemon"],
+        &["status"],
+        &["daemon", "restart"],
+        &["setup", "repair", "host-agent"],
+    ] {
         let outcome = world.run(command).await;
         assert_eq!(outcome.code, 1);
         assert!(outcome.stderr.contains("KINHIN_INSTANCE_PREFIX"), "{outcome:?}");

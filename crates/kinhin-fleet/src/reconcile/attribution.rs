@@ -50,6 +50,11 @@ impl Stamp {
     }
 }
 
+/// Takes the jobs out of `record`: none runs in its instance any more. The next pass shows a new one.
+pub(crate) fn forget_jobs(record: &mut VmRecord) {
+    Stamp::default().write(record);
+}
+
 /// `jobs` with one that two accounts report counted once. Those without a runner cannot be told apart and all stay.
 fn without_repeats(mut jobs: Vec<ForgeJob>) -> Vec<ForgeJob> {
     let mut seen = BTreeSet::new();
@@ -70,6 +75,7 @@ impl Fleet {
     /// Writes the running jobs into the records. A forge with little of its API budget left keeps that for the queue.
     /// When none answers, what the records say stays.
     pub(super) async fn attribute(&self, forges: &Forges) {
+        let busy = self.busy();
         let mut asked = forges.clone();
         asked.retain(|_, forge| forge.rate_limit().is_none_or(|limit| !limit.is_low()));
         let answers = self
@@ -89,11 +95,23 @@ impl Fleet {
         }
         if let Some(running) = running {
             let by_repo = forges.values().any(|forge| forge.attributes_by_repo());
-            self.show_running(&without_repeats(running), by_repo);
+            self.show_running(&without_repeats(running), by_repo, &busy);
         }
     }
 
-    fn show_running(&self, running: &[ForgeJob], by_repo: bool) {
+    /// The instances that have a job.
+    fn busy(&self) -> BTreeSet<String> {
+        let busy = self
+            .store
+            .all()
+            .into_iter()
+            .filter(|record| record.phase == VmPhase::Busy);
+        busy.map(|record| record.id).collect()
+    }
+
+    /// Shows `running`, which the forges were asked for while the instances in `busy` had a job. One of them that has
+    /// none by now is left out: the answer may be from before its job ended.
+    fn show_running(&self, running: &[ForgeJob], by_repo: bool, busy: &BTreeSet<String>) {
         let records = self.records();
         let ids: BTreeSet<_> = records.iter().map(|(_, record)| record.id.as_str()).collect();
         let is_ours = |job: &&ForgeJob| {
@@ -105,7 +123,11 @@ impl Fleet {
         self.board.change(|status| status.running_by_repo = counts);
         for (id, record) in &records {
             let stamp = Stamp::new(record, &self.runner_names(record), running, by_repo);
-            self.update(id, |record| stamp.write(record));
+            self.update(id, |record| {
+                if record.phase == VmPhase::Busy || !busy.contains(&record.id) {
+                    stamp.write(record);
+                }
+            });
         }
     }
 
@@ -113,7 +135,7 @@ impl Fleet {
     pub(super) fn clear_attribution(self: &Arc<Self>) {
         self.board.change(|status| status.running_by_repo = None);
         for (id, _) in self.records() {
-            self.update(&id, |record| Stamp::default().write(record));
+            self.update(&id, forget_jobs);
         }
     }
 }
