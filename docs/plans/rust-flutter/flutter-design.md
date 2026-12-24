@@ -260,4 +260,4 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 | Question | Default until answered |
 |---|---|
 | Remember the window's size and position? The SwiftUI app does not | Yes |
-| Tray: Flutter plugin or native shim | Decided by step 1 of [10](10-flutter-app.md). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |
+| Launch mode "Menu bar only" on Linux | The tray uses a plugin ([architecture](flutter-architecture.md#6-native-code)). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |

@@ -9,16 +9,15 @@ import '../../../schema/queue_eta.dart';
 import '../../../state/fleet_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../components/app_card.dart';
-import '../../components/app_dialog.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
-import '../../components/run_action.dart';
 import '../../components/runtime_tile.dart';
 import '../../sheets/pipeline_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
 import '../../words/pipeline_words.dart';
+import 'fleet_actions.dart';
 import 'fleet_text.dart';
 
 /// The counters of the queue.
@@ -92,23 +91,6 @@ class _InstanceRow extends StatelessWidget {
   final InstanceView instance;
   final RuntimeId runtime;
 
-  Future<void> _delete(BuildContext context) async {
-    final t = context.t;
-    final controller = context.read<FleetController>();
-    final confirmed = await confirmDanger(
-      context,
-      title: t.fleet.deleteInstance.title(id: instance.id),
-      message: t.fleet.deleteInstance.message,
-      confirm: t.common.delete,
-    );
-    if (!confirmed || !context.mounted) return;
-    await runAction(
-      context,
-      () => controller.deleteInstance(instance.id),
-      failureTitle: t.fleet.actionFailed.deleteInstance(id: instance.id),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -136,7 +118,11 @@ class _InstanceRow extends StatelessWidget {
             small: true,
             onPressed: () => showPipeline(context, instance.id, runtime: runtime),
           ),
-        AppButton(context.t.common.delete, small: true, onPressed: canAct ? () => _delete(context) : null),
+        AppButton(
+          context.t.common.delete,
+          small: true,
+          onPressed: canAct ? () => deleteInstance(context, instance.id) : null,
+        ),
       ],
     );
   }

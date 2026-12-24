@@ -1,0 +1,33 @@
+{
+  "label": {
+    "notRunning": "kinhin、停止中",
+    "starting": "kinhin、開始中",
+    "stopping": "kinhin、停止処理中",
+    "running": {
+      "other": "kinhin、ランナー {n} 台"
+    },
+    "paused": {
+      "other": "kinhin、ランナー {n} 台、一時停止中"
+    }
+  },
+  "instances": "VM",
+  "noInstances": "  (VM なし)",
+  "taskRunning": "  実行中: {name} · {place}",
+  "taskNext": "  次回: {name} · {when}",
+  "taskFailed": "  前回の失敗: {name} · {time}",
+  "notScheduled": "  スケジュールなし — デーモンが実行されていません",
+  "runTask": "タスクを実行",
+  "runFailed": "実行を要求できませんでした",
+  "openTasks": "タスクを開く…",
+  "open": "kinhin を開く",
+  "setup": "セットアップ…",
+  "settings": "設定…",
+  "start": "フリートを開始",
+  "stop": "フリートを停止",
+  "pause": "フリートを一時停止",
+  "resume": "フリートを再開",
+  "version": "kinhin {version}",
+  "logs": "ログを開く",
+  "support": "kinhin を支援…",
+  "quit": "終了"
+}

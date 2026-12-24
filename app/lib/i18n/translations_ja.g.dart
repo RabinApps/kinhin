@@ -76,6 +76,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$toolchains$ja toolchains = _Translations$toolchains$ja._(_root);
   @override
   late final _Translations$tools$ja tools = _Translations$tools$ja._(_root);
+  @override
+  late final _Translations$tray$ja tray = _Translations$tray$ja._(_root);
 }
 
 // Path: sections
@@ -595,6 +597,57 @@ class _Translations$tools$ja extends Translations$tools$en {
   late final _Translations$tools$workflow$ja workflow = _Translations$tools$workflow$ja._(_root);
   @override
   late final _Translations$tools$video$ja video = _Translations$tools$video$ja._(_root);
+}
+
+// Path: tray
+class _Translations$tray$ja extends Translations$tray$en {
+  _Translations$tray$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tray$label$ja label = _Translations$tray$label$ja._(_root);
+  @override
+  String get instances => 'VM';
+  @override
+  String get noInstances => '  (VM なし)';
+  @override
+  String taskRunning({required Object name, required Object place}) => '  実行中: ${name} · ${place}';
+  @override
+  String taskNext({required Object name, required Object when}) => '  次回: ${name} · ${when}';
+  @override
+  String taskFailed({required Object name, required Object time}) => '  前回の失敗: ${name} · ${time}';
+  @override
+  String get notScheduled => '  スケジュールなし — デーモンが実行されていません';
+  @override
+  String get runTask => 'タスクを実行';
+  @override
+  String get runFailed => '実行を要求できませんでした';
+  @override
+  String get openTasks => 'タスクを開く…';
+  @override
+  String get open => 'kinhin を開く';
+  @override
+  String get setup => 'セットアップ…';
+  @override
+  String get settings => '設定…';
+  @override
+  String get start => 'フリートを開始';
+  @override
+  String get stop => 'フリートを停止';
+  @override
+  String get pause => 'フリートを一時停止';
+  @override
+  String get resume => 'フリートを再開';
+  @override
+  String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String get logs => 'ログを開く';
+  @override
+  String get support => 'kinhin を支援…';
+  @override
+  String get quit => '終了';
 }
 
 // Path: accounts.picker
@@ -3284,6 +3337,27 @@ class _Translations$tools$video$ja extends Translations$tools$video$en {
   String saved({required Object title, required Object lines}) => '「${title}」を保存しました。次をビデオの設定に追加してください:\n${lines}';
   @override
   String get license => 'ライセンスは提供元の表記に従います。トラックの利用方法はご自身の責任となります。';
+}
+
+// Path: tray.label
+class _Translations$tray$label$ja extends Translations$tray$label$en {
+  _Translations$tray$label$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'kinhin、停止中';
+  @override
+  String get starting => 'kinhin、開始中';
+  @override
+  String get stopping => 'kinhin、停止処理中';
+  @override
+  String running({required num n}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: 'kinhin、ランナー ${n} 台');
+  @override
+  String paused({required num n}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: 'kinhin、ランナー ${n} 台、一時停止中');
 }
 
 // Path: accounts.status.stored

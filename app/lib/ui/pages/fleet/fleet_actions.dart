@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../state/fleet_controller.dart';
+import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
 import '../../components/run_action.dart';
 
@@ -26,4 +27,22 @@ List<Widget> fleetActions(BuildContext context) {
       button(t.actions.pause, controller.pause, t.actionFailed.pause),
     button(t.actions.stop, controller.stop, t.actionFailed.stop),
   ];
+}
+
+/// Removes the instance [id] once the user has confirmed it.
+Future<void> deleteInstance(BuildContext context, String id) async {
+  final t = context.t;
+  final controller = context.read<FleetController>();
+  final confirmed = await confirmDanger(
+    context,
+    title: t.fleet.deleteInstance.title(id: id),
+    message: t.fleet.deleteInstance.message,
+    confirm: t.common.delete,
+  );
+  if (!confirmed || !context.mounted) return;
+  await runAction(
+    context,
+    () => controller.deleteInstance(id),
+    failureTitle: t.fleet.actionFailed.deleteInstance(id: id),
+  );
 }

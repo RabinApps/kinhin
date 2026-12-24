@@ -63,6 +63,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$tasks$en tasks = Translations$tasks$en.internal(_root);
   late final Translations$toolchains$en toolchains = Translations$toolchains$en.internal(_root);
   late final Translations$tools$en tools = Translations$tools$en.internal(_root);
+  late final Translations$tray$en tray = Translations$tray$en.internal(_root);
 }
 
 // Path: sections
@@ -789,6 +790,82 @@ class Translations$tools$en {
   // Translations
   late final Translations$tools$workflow$en workflow = Translations$tools$workflow$en.internal(_root);
   late final Translations$tools$video$en video = Translations$tools$video$en.internal(_root);
+}
+
+// Path: tray
+class Translations$tray$en {
+  Translations$tray$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$tray$label$en label = Translations$tray$label$en.internal(_root);
+
+  /// en: 'Needs setup'
+  String get needsSetup => 'Needs setup';
+
+  /// en: 'VMs'
+  String get instances => 'VMs';
+
+  /// en: ' (no VMs)'
+  String get noInstances => '  (no VMs)';
+
+  /// en: '(click a VM to delete it — confirms first)'
+  String get deleteHint => '(click a VM to delete it — confirms first)';
+
+  /// en: ' Running: {name} · {place}'
+  String taskRunning({required Object name, required Object place}) => '  Running: ${name} · ${place}';
+
+  /// en: ' Next: {name} · {when}'
+  String taskNext({required Object name, required Object when}) => '  Next: ${name} · ${when}';
+
+  /// en: ' Last failed: {name} · {time}'
+  String taskFailed({required Object name, required Object time}) => '  Last failed: ${name} · ${time}';
+
+  /// en: ' Not scheduled — the daemon isn't running'
+  String get notScheduled => '  Not scheduled — the daemon isn\'t running';
+
+  /// en: 'Run Task'
+  String get runTask => 'Run Task';
+
+  /// en: 'Couldn't ask for the run'
+  String get runFailed => 'Couldn\'t ask for the run';
+
+  /// en: 'Open Tasks…'
+  String get openTasks => 'Open Tasks…';
+
+  /// en: 'Open kinhin'
+  String get open => 'Open kinhin';
+
+  /// en: 'Setup…'
+  String get setup => 'Setup…';
+
+  /// en: 'Settings…'
+  String get settings => 'Settings…';
+
+  /// en: 'Start Fleet'
+  String get start => 'Start Fleet';
+
+  /// en: 'Stop Fleet'
+  String get stop => 'Stop Fleet';
+
+  /// en: 'Pause Fleet'
+  String get pause => 'Pause Fleet';
+
+  /// en: 'Resume Fleet'
+  String get resume => 'Resume Fleet';
+
+  /// en: 'kinhin {version}'
+  String version({required Object version}) => 'kinhin ${version}';
+
+  /// en: 'Open Logs'
+  String get logs => 'Open Logs';
+
+  /// en: 'Support kinhin…'
+  String get support => 'Support kinhin…';
+
+  /// en: 'Quit'
+  String get quit => 'Quit';
 }
 
 // Path: accounts.subtitle
@@ -5950,6 +6027,38 @@ class Translations$tools$video$en {
 
   /// en: 'Licenses are as declared by the source. You are responsible for how you use a track.'
   String get license => 'Licenses are as declared by the source. You are responsible for how you use a track.';
+}
+
+// Path: tray.label
+class Translations$tray$label$en {
+  Translations$tray$label$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'kinhin, not running'
+  String get notRunning => 'kinhin, not running';
+
+  /// en: 'kinhin, starting'
+  String get starting => 'kinhin, starting';
+
+  /// en: 'kinhin, stopping'
+  String get stopping => 'kinhin, stopping';
+
+  /// en: '(one) {kinhin, {n} runner} (other) {kinhin, {n} runners}'
+  String running({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: 'kinhin, ${n} runner',
+    other: 'kinhin, ${n} runners',
+  );
+
+  /// en: '(one) {kinhin, {n} runner, paused} (other) {kinhin, {n} runners, paused}'
+  String paused({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: 'kinhin, ${n} runner, paused',
+    other: 'kinhin, ${n} runners, paused',
+  );
 }
 
 // Path: accounts.status.stored

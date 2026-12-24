@@ -76,6 +76,8 @@ class TranslationsIt extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$toolchains$it toolchains = _Translations$toolchains$it._(_root);
   @override
   late final _Translations$tools$it tools = _Translations$tools$it._(_root);
+  @override
+  late final _Translations$tray$it tray = _Translations$tray$it._(_root);
 }
 
 // Path: sections
@@ -599,6 +601,57 @@ class _Translations$tools$it extends Translations$tools$en {
   late final _Translations$tools$workflow$it workflow = _Translations$tools$workflow$it._(_root);
   @override
   late final _Translations$tools$video$it video = _Translations$tools$video$it._(_root);
+}
+
+// Path: tray
+class _Translations$tray$it extends Translations$tray$en {
+  _Translations$tray$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tray$label$it label = _Translations$tray$label$it._(_root);
+  @override
+  String get instances => 'VM';
+  @override
+  String get noInstances => '  (nessuna VM)';
+  @override
+  String taskRunning({required Object name, required Object place}) => '  In esecuzione: ${name} · ${place}';
+  @override
+  String taskNext({required Object name, required Object when}) => '  Prossima: ${name} · ${when}';
+  @override
+  String taskFailed({required Object name, required Object time}) => '  Ultimo errore: ${name} · ${time}';
+  @override
+  String get notScheduled => '  Non pianificata: il daemon non è in esecuzione';
+  @override
+  String get runTask => 'Esegui attività';
+  @override
+  String get runFailed => 'Impossibile richiedere l’esecuzione';
+  @override
+  String get openTasks => 'Apri attività…';
+  @override
+  String get open => 'Apri kinhin';
+  @override
+  String get setup => 'Configurazione…';
+  @override
+  String get settings => 'Impostazioni…';
+  @override
+  String get start => 'Avvia flotta';
+  @override
+  String get stop => 'Arresta flotta';
+  @override
+  String get pause => 'Pausa flotta';
+  @override
+  String get resume => 'Riprendi flotta';
+  @override
+  String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String get logs => 'Apri log';
+  @override
+  String get support => 'Sostieni kinhin…';
+  @override
+  String get quit => 'Esci';
 }
 
 // Path: accounts.picker
@@ -3394,6 +3447,35 @@ class _Translations$tools$video$it extends Translations$tools$video$en {
   @override
   String get license =>
       'Le licenze sono quelle dichiarate dalla fonte. L\'uso di un brano è responsabilità dell\'utente.';
+}
+
+// Path: tray.label
+class _Translations$tray$label$it extends Translations$tray$label$en {
+  _Translations$tray$label$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'kinhin, non in esecuzione';
+  @override
+  String get starting => 'kinhin, in avvio';
+  @override
+  String get stopping => 'kinhin, in arresto';
+  @override
+  String running({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(
+    n,
+    many: 'kinhin, ${n} runner',
+    one: 'kinhin, ${n} runner',
+    other: 'kinhin, ${n} runner',
+  );
+  @override
+  String paused({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(
+    n,
+    many: 'kinhin, ${n} runner, in pausa',
+    one: 'kinhin, ${n} runner, in pausa',
+    other: 'kinhin, ${n} runner, in pausa',
+  );
 }
 
 // Path: accounts.status.stored

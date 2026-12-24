@@ -55,4 +55,4 @@ Starts against the Swift daemon, whose RPC serves only Fleet and part of Diagnos
 - [ ] Runs on macOS, Linux and Windows.
 - [ ] App e2e passes on each OS, happy and unhappy.
 
-**Open questions:** Tray plugin choice.
+**Open questions:** none. The tray uses `nativeapi`; try it by hand on macOS and Windows before the beta.

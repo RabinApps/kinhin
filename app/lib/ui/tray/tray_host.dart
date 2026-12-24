@@ -1,0 +1,146 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../desktop/tray.dart';
+import '../../i18n/translations.g.dart';
+import '../../models/app_version.dart';
+import '../../rpc/rpc_failure.dart';
+import '../../state/fleet_controller.dart';
+import '../../state/host_controller.dart';
+import '../../state/shell_model.dart';
+import '../../state/tasks_controller.dart';
+import '../components/run_action.dart';
+import '../pages/fleet/fleet_actions.dart' as fleet_actions;
+import '../sheets/support_sheet.dart';
+import 'tray_menu.dart';
+
+/// Keeps the menu bar or tray in step with the fleet, for as long as the app runs.
+///
+/// A hidden window draws no frames, so this listens to the controllers itself instead of being rebuilt by them.
+class TrayHost extends StatefulWidget {
+  /// Creates the host.
+  const TrayHost(this.tray, {super.key, required this.child});
+
+  /// The menu bar or tray.
+  final Tray tray;
+
+  /// The window.
+  final Widget child;
+
+  @override
+  State<TrayHost> createState() => _TrayHostState();
+}
+
+class _TrayHostState extends State<TrayHost> implements TrayActions {
+  /// How often it asks for the tasks, which nothing else does while their page is closed.
+  static const _taskInterval = Duration(seconds: 30);
+
+  late final FleetController _fleet = context.read<FleetController>();
+  late final HostController _host = context.read<HostController>();
+  late final TasksController _tasks = context.read<TasksController>();
+  late final Listenable _sources = Listenable.merge([_fleet, _host, _tasks]);
+  late final Timer _taskTimer;
+  late Translations _words;
+  TrayMenu? _shown;
+
+  bool get _needsSetup => _host.value?.setupComplete == false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sources.addListener(_update);
+    unawaited(_tasks.refresh());
+    _taskTimer = Timer.periodic(_taskInterval, (_) => unawaited(_tasks.refresh()));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _words = context.t;
+    _update();
+  }
+
+  void _update() {
+    final menu = trayMenu(
+      _words,
+      fleet: _fleet,
+      tasks: _tasks.value,
+      needsSetup: _needsSetup,
+      version: context.read<AppVersion>(),
+      actions: this,
+      now: DateTime.now(),
+    );
+    if (_shown case final shown? when shown.looksLike(menu)) return;
+    _shown = menu;
+    widget.tray.show(menu);
+  }
+
+  /// Does [action]. A failure needs the window, to be read in.
+  Future<void> _run(Future<void> Function() action, String failureTitle) => runAction(context, () async {
+    try {
+      await action();
+    } on RpcFailure {
+      open();
+      rethrow;
+    }
+  }, failureTitle: failureTitle);
+
+  void _openAt(void Function(ShellModel shell) go) {
+    go(context.read<ShellModel>());
+    open();
+  }
+
+  @override
+  void open() => widget.tray.openWindow();
+
+  @override
+  void openSettings() => _openAt((shell) => shell.select(Section.settings));
+
+  @override
+  void openTasks() => _openAt((shell) => shell.select(Section.tasks));
+
+  @override
+  void openLogs() => _openAt((shell) => shell.showDiagnostics(DiagnosticsPane.logs));
+
+  @override
+  void openSupport() {
+    open();
+    unawaited(showSupport(context));
+  }
+
+  @override
+  void start() => unawaited(_run(_fleet.start, _words.fleet.actionFailed.start));
+
+  @override
+  void stop() => unawaited(_run(_fleet.stop, _words.fleet.actionFailed.stop));
+
+  @override
+  void pause() => unawaited(_run(_fleet.pause, _words.fleet.actionFailed.pause));
+
+  @override
+  void resume() => unawaited(_run(_fleet.resume, _words.fleet.actionFailed.resume));
+
+  @override
+  void deleteInstance(String id) {
+    open();
+    unawaited(fleet_actions.deleteInstance(context, id));
+  }
+
+  @override
+  void runTask(String name) => unawaited(_run(() => _tasks.run(name), _words.tray.runFailed));
+
+  @override
+  void quit() => widget.tray.quit();
+
+  @override
+  void dispose() {
+    _taskTimer.cancel();
+    _sources.removeListener(_update);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

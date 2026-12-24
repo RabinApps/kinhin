@@ -6,6 +6,7 @@ import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
 import 'desktop/system_desktop.dart';
+import 'desktop/tray.dart';
 import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
@@ -37,6 +38,7 @@ import 'state/toolchains_controller.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
+import 'ui/tray/tray_host.dart';
 
 /// The client for this run: the daemon, or with `KINHIN_DEMO=running` (any name in [DemoFleet]) a fleet in memory.
 /// Only a debug build ([allowDemo]) has demos.
@@ -62,6 +64,7 @@ class KinhinApp extends StatelessWidget {
     this.desktop = const SystemDesktop(),
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
     this.preferences,
+    this.tray,
   });
 
   /// How it reaches the daemon.
@@ -75,6 +78,9 @@ class KinhinApp extends StatelessWidget {
 
   /// Where the app keeps its own settings.
   final PreferencesStore? preferences;
+
+  /// The menu bar or tray; null for an app that is only a window.
+  final Tray? tray;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -123,7 +129,14 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const LanguageFollower(child: _WindowWatcher(child: AppShell())),
+          home: LanguageFollower(
+            child: _WindowWatcher(
+              child: switch (tray) {
+                final tray? => TrayHost(tray, child: const AppShell()),
+                null => const AppShell(),
+              },
+            ),
+          ),
         ),
       ),
     ),

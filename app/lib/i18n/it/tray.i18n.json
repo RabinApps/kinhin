@@ -1,0 +1,37 @@
+{
+  "label": {
+    "notRunning": "kinhin, non in esecuzione",
+    "starting": "kinhin, in avvio",
+    "stopping": "kinhin, in arresto",
+    "running": {
+      "many": "kinhin, {n} runner",
+      "one": "kinhin, {n} runner",
+      "other": "kinhin, {n} runner"
+    },
+    "paused": {
+      "many": "kinhin, {n} runner, in pausa",
+      "one": "kinhin, {n} runner, in pausa",
+      "other": "kinhin, {n} runner, in pausa"
+    }
+  },
+  "instances": "VM",
+  "noInstances": "  (nessuna VM)",
+  "taskRunning": "  In esecuzione: {name} · {place}",
+  "taskNext": "  Prossima: {name} · {when}",
+  "taskFailed": "  Ultimo errore: {name} · {time}",
+  "notScheduled": "  Non pianificata: il daemon non è in esecuzione",
+  "runTask": "Esegui attività",
+  "runFailed": "Impossibile richiedere l’esecuzione",
+  "openTasks": "Apri attività…",
+  "open": "Apri kinhin",
+  "setup": "Configurazione…",
+  "settings": "Impostazioni…",
+  "start": "Avvia flotta",
+  "stop": "Arresta flotta",
+  "pause": "Pausa flotta",
+  "resume": "Riprendi flotta",
+  "version": "kinhin {version}",
+  "logs": "Apri log",
+  "support": "Sostieni kinhin…",
+  "quit": "Esci"
+}

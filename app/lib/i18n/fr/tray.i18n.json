@@ -1,0 +1,37 @@
+{
+  "label": {
+    "notRunning": "kinhin, inactif",
+    "starting": "kinhin, démarrage",
+    "stopping": "kinhin, arrêt",
+    "running": {
+      "many": "kinhin, {n} runners",
+      "one": "kinhin, {n} runner",
+      "other": "kinhin, {n} runners"
+    },
+    "paused": {
+      "many": "kinhin, {n} runners, en pause",
+      "one": "kinhin, {n} runner, en pause",
+      "other": "kinhin, {n} runners, en pause"
+    }
+  },
+  "instances": "VM",
+  "noInstances": "  (aucune VM)",
+  "taskRunning": "  En cours : {name} · {place}",
+  "taskNext": "  Suivant : {name} · {when}",
+  "taskFailed": "  Dernier échec : {name} · {time}",
+  "notScheduled": "  Non planifiée — le démon n’est pas en cours d’exécution",
+  "runTask": "Exécuter une tâche",
+  "runFailed": "Impossible de demander l’exécution",
+  "openTasks": "Ouvrir les tâches…",
+  "open": "Ouvrir kinhin",
+  "setup": "Configuration…",
+  "settings": "Réglages…",
+  "start": "Démarrer la flotte",
+  "stop": "Arrêter la flotte",
+  "pause": "Mettre la flotte en pause",
+  "resume": "Reprendre la flotte",
+  "version": "kinhin {version}",
+  "logs": "Ouvrir les journaux",
+  "support": "Soutenir kinhin…",
+  "quit": "Quitter"
+}

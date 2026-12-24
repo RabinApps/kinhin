@@ -1,0 +1,185 @@
+import '../../desktop/tray.dart';
+import '../../i18n/translations.g.dart';
+import '../../models/app_version.dart';
+import '../../models/fleet_overview.dart';
+import '../../schema/tasks.dart';
+import '../../state/fleet_controller.dart';
+import '../pages/fleet/fleet_text.dart';
+import '../pages/tasks/task_text.dart';
+
+/// What the rows of the menu do.
+abstract interface class TrayActions {
+  /// Brings the window to the front.
+  void open();
+
+  /// Opens Settings.
+  void openSettings();
+
+  /// Opens Tasks.
+  void openTasks();
+
+  /// Opens the logs.
+  void openLogs();
+
+  /// Opens the ways to support kinhin.
+  void openSupport();
+
+  /// Starts the fleet.
+  void start();
+
+  /// Stops the fleet.
+  void stop();
+
+  /// Pauses the fleet.
+  void pause();
+
+  /// Ends a pause.
+  void resume();
+
+  /// Asks whether to delete the instance [id].
+  void deleteInstance(String id);
+
+  /// Runs the task [name] now.
+  void runTask(String name);
+
+  /// Ends the app.
+  void quit();
+}
+
+/// The menu for what the app knows now.
+TrayMenu trayMenu(
+  Translations t, {
+  required FleetController fleet,
+  required TaskList? tasks,
+  required bool needsSetup,
+  required AppVersion version,
+  required TrayActions actions,
+  required DateTime now,
+}) {
+  final state = fleet.state;
+  final status = fleet.value;
+  final serving = state == FleetState.running || state == FleetState.paused;
+  final overview = serving ? FleetOverview(status!, now: now) : null;
+  final instances = [for (final lane in overview?.lanes ?? const <RuntimeLane>[]) ...lane.instances];
+  final active = instances
+      .where((it) => !const {InstanceHealth.failed, InstanceHealth.other}.contains(it.health))
+      .length;
+  // Setup comes first; until then there is nothing to start, and the wizard is the whole window.
+  final canAct = fleet.canAct && !needsSetup;
+  TrayAction control(String text, void Function() choose, String key) =>
+      TrayAction(text, onChosen: canAct ? choose : null, shortcut: key);
+
+  return TrayMenu(
+    title: switch (state) {
+      FleetState.starting || FleetState.stopping => '⟳',
+      FleetState.paused => '⏸',
+      FleetState.running when active > 0 => '$active',
+      _ => '',
+    },
+    label: switch (state) {
+      FleetState.starting => t.tray.label.starting,
+      FleetState.stopping => t.tray.label.stopping,
+      FleetState.running => t.tray.label.running(n: active),
+      FleetState.paused => t.tray.label.paused(n: active),
+      FleetState.checking || FleetState.unreachable || FleetState.stopped => t.tray.label.notRunning,
+    },
+    entries: [
+      const TrayAction('kinhin'),
+      TrayAction(
+        needsSetup ? t.tray.needsSetup : [t.stateWord(state), if (serving) t.summaryTitle(status!)].join(' — '),
+      ),
+      if (serving) ...[
+        const TraySeparator(),
+        TrayAction(t.tray.instances),
+        if (instances.isEmpty) TrayAction(t.tray.noInstances),
+        for (final instance in instances)
+          TrayAction(_instanceText(t, instance), onChosen: canAct ? () => actions.deleteInstance(instance.id) : null),
+        if (instances.isNotEmpty) TrayAction(t.tray.deleteHint),
+      ],
+      if (tasks != null && tasks.tasks.isNotEmpty) ...[
+        const TraySeparator(),
+        ..._taskRows(t, tasks, scheduled: fleet.failure == null, actions: actions, now: now),
+      ],
+      const TraySeparator(),
+      TrayAction(t.tray.open, onChosen: actions.open),
+      if (needsSetup)
+        TrayAction(t.tray.setup, onChosen: actions.open)
+      else
+        TrayAction(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),
+      if (status != null && !needsSetup) ...[
+        const TraySeparator(),
+        if (!status.running)
+          control(t.tray.start, actions.start, 's')
+        else ...[
+          control(t.tray.stop, actions.stop, 'k'),
+          if (status.paused) control(t.tray.resume, actions.resume, 'r') else control(t.tray.pause, actions.pause, 'p'),
+        ],
+      ],
+      const TraySeparator(),
+      if (version.text.isNotEmpty) TrayAction(t.tray.version(version: version.text)),
+      if (!needsSetup) TrayAction(t.tray.logs, onChosen: actions.openLogs),
+      TrayAction(t.tray.support, onChosen: actions.openSupport),
+      const TraySeparator(),
+      TrayAction(t.tray.quit, onChosen: actions.quit, shortcut: 'q'),
+    ],
+  );
+}
+
+/// "  vm-a1 — busy — acme/web · build", and what is wrong with it.
+String _instanceText(Translations t, InstanceView instance) {
+  final detail = t.instanceDetail(instance);
+  final error = instance.error;
+  return [
+    '  ${instance.id} — ${t.phaseWord(instance.phase)}',
+    if (detail.isNotEmpty) ' — $detail',
+    if (error != null) ' ⚠︎ ${error.length > 40 ? '${error.substring(0, 40)}…' : error}',
+  ].join();
+}
+
+/// What runs, what is next, what failed last, and a way to run each task.
+Iterable<TrayEntry> _taskRows(
+  Translations t,
+  TaskList list, {
+  required bool scheduled,
+  required TrayActions actions,
+  required DateTime now,
+}) sync* {
+  yield TrayAction(t.sections.tasks);
+  if (scheduled) {
+    for (final task in list.tasks) {
+      if (task.running > 0) {
+        yield TrayAction(t.tray.taskRunning(name: task.task.name, place: t.placeWord(task.place)));
+      }
+    }
+    final next = [
+      for (final task in list.tasks)
+        if (task.nextRun case final at? when task.enabled) (task.task.name, at),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    if (next.firstOrNull case (final name, final at)?) {
+      yield TrayAction(
+        t.tray.taskNext(
+          name: name,
+          when: t.untilText(at, now: now),
+        ),
+      );
+    }
+    final failed = [
+      for (final task in list.tasks)
+        if (task.lastRun case final run? when run.hasFailed) run,
+    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    if (failed.firstOrNull case final run?) {
+      final at = run.startedAt.toLocal();
+      yield TrayAction(t.tray.taskFailed(name: run.task, time: t.clock(at.hour, at.minute)));
+    }
+    yield TraySubmenu(t.tray.runTask, [
+      for (final task in list.tasks)
+        TrayAction(
+          task.task.name,
+          onChosen: task.place == TaskPlace.unavailable ? null : () => actions.runTask(task.task.name),
+        ),
+    ]);
+  } else {
+    yield TrayAction(t.tray.notScheduled);
+  }
+  yield TrayAction(t.tray.openTasks, onChosen: actions.openTasks, shortcut: 't');
+}
