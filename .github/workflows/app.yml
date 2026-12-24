@@ -71,5 +71,6 @@ jobs:
           fi
 
       - name: Checks, tests, coverage and a build
-        timeout-minutes: 30
+        # Well under the job's limit: a step that hangs keeps its log only if the step is what times out.
+        timeout-minutes: 12
         run: bash scripts/app-check.sh --build

@@ -63,7 +63,8 @@ else
 
     stage "tests and coverage"
     dart run tool/coverage.dart prepare
-    flutter test --coverage
+    # Without a limit a widget test that hangs takes 10 minutes to fail.
+    flutter test --coverage --timeout 60s
     dart run tool/coverage.dart check
 fi
 
