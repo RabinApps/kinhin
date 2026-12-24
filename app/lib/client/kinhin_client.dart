@@ -69,8 +69,8 @@ abstract interface class KinhinClient {
   /// Stops the instance [id] and removes it, with any job on it.
   Future<void> deleteVm(String id);
 
-  /// Runs the queued job [id] next, after the jobs already pinned.
-  Future<void> pinQueuedJob(String id);
+  /// Runs the queued job [id] next, after the jobs already pinned, or at the place [index] among them.
+  Future<void> pinQueuedJob(String id, {int? index});
 
   /// Puts the queued job [id] back in its place.
   Future<void> unpinQueuedJob(String id);

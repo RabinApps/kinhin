@@ -11,6 +11,7 @@ import 'jobs_client.dart';
 import 'kinhin_client.dart';
 import 'not_in_daemon.dart';
 import 'pipelines_client.dart';
+import 'rpc_pipelines_client.dart';
 import 'runtimes_client.dart';
 import 'settings_client.dart';
 import 'tasks_client.dart';
@@ -54,7 +55,7 @@ final class RpcKinhinClient implements KinhinClient {
   SettingsClient get settings => const NotInDaemon();
 
   @override
-  PipelinesClient get pipelines => const NotInDaemon();
+  PipelinesClient get pipelines => RpcPipelinesClient(_channel);
 
   @override
   Future<FleetStatus> status({required bool includeUsage}) async {
@@ -82,8 +83,10 @@ final class RpcKinhinClient implements KinhinClient {
   Future<void> deleteVm(String id) => _channel.call(RpcMethod.deleteVm, payload: VmDeleteRequest(id: id).toJson());
 
   @override
-  Future<void> pinQueuedJob(String id) =>
-      _channel.call(RpcMethod.pinQueuedJob, payload: QueuedJobRequest(id: id).toJson());
+  Future<void> pinQueuedJob(String id, {int? index}) => _channel.call(
+    RpcMethod.pinQueuedJob,
+    payload: QueuedJobRequest(id: id, index: index).toJson(),
+  );
 
   @override
   Future<void> unpinQueuedJob(String id) =>
