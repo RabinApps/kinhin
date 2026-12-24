@@ -99,7 +99,7 @@ Which crate takes what from Swift, and which may depend on which, is in [rust-co
 |---|---|---|---|---|---|---|
 | 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress |
 | 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | In progress |
-| 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | Not started |
+| 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | Started |
 | 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | Started |
 | 05 | [Runtimes and images](05-runtimes-images.md) | P2 | 03, 09 | 06 | feeds G2 | Started |
 | 06 | [Fleet engine](06-fleet-engine.md) | P3 | 03, 04, 05 | 07, 08, 12 | G2 | Not started |
