@@ -11,7 +11,6 @@
 | 2026-12-18 | A thin Swift macOS helper stays for Keychain, sandbox probes, service registration | Rust everywhere; two permanent engines | [09](09-macos-helper.md) |
 | 2026-12-18 | Windows guests on Apple Silicon is out of scope, built later in Rust, nothing in Swift | Ship it in Swift first | [README](README.md#1-status-and-scope) |
 | 2026-12-18 | Plan is a master README plus numbered sub-plans on one template | One long plan | [README](README.md#10-document-rules) |
-| open | Rust versus Go for the core (default Rust) | Go | decided at G1, [02](02-workspace-harness.md) |
 | open | Tray or menu bar in Flutter versus a small native shim | n/a | [10](10-flutter-app.md) |
 | open | App Intents kept as a Swift target or dropped | n/a | [09](09-macos-helper.md) |
 | 2026-12-23 | Windows hosts run jobs in Docker and in host mode; Windows VMs come later, so G7 no longer accepts "at least one provider" | Hyper-V or WSL2 provider in G7 | [14](14-windows-host.md), [README](README.md#7-gates) |
@@ -20,3 +19,8 @@
 | 2026-12-24 | Large desktop windows get two and three columns of cards | One centered column, as in SwiftUI | [Flutter app design](flutter-design.md#desktop-widths) |
 | 2026-12-24 | The RPC methods the app still lacks are added to the Rust daemon only, so the app's macOS beta waits for it | Adding them to the Swift daemon too | [Flutter app design](flutter-design.md#what-the-rpc-lacks), [10](10-flutter-app.md) |
 | open | Unix socket instead of a named pipe on Windows | n/a | [Flutter app design](flutter-design.md#transport-per-os), [14](14-windows-host.md) |
+| 2026-12-24 | Shared types and the `Runtime` and `Forge` traits live in one crate without I/O, and pure decisions in another | One crate per Swift folder, which cannot compile because the folders use each other | [rust-core.md](rust-core.md#2-crates) |
+| 2026-12-24 | The Linux side of the task sandbox and the outside runner are ported to Rust | Keeping all of `Sandbox/` in the macOS helper | [05](05-runtimes-images.md), [09](09-macos-helper.md) |
+| 2026-12-24 | The first slice that runs a real job is Docker with Gitea on Linux | Tart with GitHub on macOS, where every test run needs a Mac | [rust-core.md](rust-core.md#7-build-order) |
+| 2026-12-24 | The core is Rust: Alex asked for the Rust work to start, so step 02.9 needs no spike and 02 starts before 01 is closed | Go; waiting for G0 | [02](02-workspace-harness.md) |
+| 2026-12-24 | No unsafe code in any crate, with no exceptions so far | Unsafe allowed in per-OS modules | [rust-core.md](rust-core.md#no-unsafe-code) |
