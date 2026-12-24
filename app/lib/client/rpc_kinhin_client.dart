@@ -1,7 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
-import '../rpc/rpc_failure.dart';
 import 'accounts_client.dart';
 import 'config_client.dart';
 import 'diagnostics_client.dart';
@@ -11,6 +10,7 @@ import 'jobs_client.dart';
 import 'kinhin_client.dart';
 import 'not_in_daemon.dart';
 import 'pipelines_client.dart';
+import 'rpc_ask.dart';
 import 'rpc_diagnostics_client.dart';
 import 'rpc_pipelines_client.dart';
 import 'rpc_settings_client.dart';
@@ -60,14 +60,8 @@ final class RpcKinhinClient implements KinhinClient {
   PipelinesClient get pipelines => RpcPipelinesClient(_channel);
 
   @override
-  Future<FleetStatus> status({required bool includeUsage}) async {
-    final answer = await _channel.call(RpcMethod.status, payload: StatusRequest(includeUsage: includeUsage).toJson());
-    try {
-      return FleetStatus.fromJson(answer);
-    } on FormatException catch (error) {
-      throw UnreadableAnswer('status: ${error.message}');
-    }
-  }
+  Future<FleetStatus> status({required bool includeUsage}) =>
+      _channel.ask(RpcMethod.status, FleetStatus.fromJson, payload: StatusRequest(includeUsage: includeUsage).toJson());
 
   @override
   Future<void> start() => _channel.call(RpcMethod.start);

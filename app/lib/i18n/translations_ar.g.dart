@@ -1038,6 +1038,8 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
       '${size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)';
   @override
   String get projectImages => 'صور المشاريع';
+  @override
+  late final _Translations$diagnostics$checks$parts$ar parts = _Translations$diagnostics$checks$parts$ar._(_root);
 }
 
 // Path: diagnostics.posture
@@ -3999,6 +4001,17 @@ class _Translations$accounts$card$hint$ar extends Translations$accounts$card$hin
   @override
   String get mac =>
       'استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$ar extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'مستخدمو صندوق الحماية';
 }
 
 // Path: fleet.lane.isolation

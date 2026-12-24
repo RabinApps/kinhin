@@ -6,13 +6,36 @@ import 'package:kinhin_app/ui/pages/diagnostics/diagnostics_text.dart';
 import 'package:kinhin_app/ui/pages/diagnostics/health_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-const _host = HostCheck(cores: 8, memoryGb: 16, freeDiskGb: 100, arm64: false);
+const _docker = DoctorReplyDockerAvailability(installed: true, supported: true);
+
+DoctorReply _reply({
+  DoctorReplyDocker? docker,
+  DoctorReplyDockerAvailability availability = _docker,
+  List<String> notChecked = const [],
+}) => DoctorReply(
+  auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
+  checks: const [],
+  docker: docker,
+  dockerAvailability: availability,
+  host: const DoctorReplyHost(arm64: false, freeDiskGb: 100, logicalCores: 8, memoryGb: 16),
+  notChecked: notChecked,
+  ready: true,
+);
+
 const _cache = ToolchainCacheCheck(usable: true, bytes: 0);
 
 /// The first row called [title], as `ok|title: details|warning`.
 String _row(List<CheckView> rows, String title) {
   final row = rows.firstWhere((row) => row.title == title);
-  return [row.ok ? 'ok' : 'bad', row.details.join(' / '), ?row.warning].join(' | ');
+  return [
+    switch (row.ok) {
+      true => 'ok',
+      false => 'bad',
+      null => 'unknown',
+    },
+    row.details.join(' / '),
+    ?row.warning,
+  ].join(' | ');
 }
 
 void main() {
@@ -33,26 +56,26 @@ void main() {
   });
 
   test('describes the machine', () {
-    const report = DoctorReport(host: _host, toolchainCache: _cache);
+    final report = DoctorReport(_reply(), toolchainCache: _cache);
     expect(_row(health(report), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free · Intel');
     expect(_row(health(report, onMac: false), 'Host'), 'ok | 8 cores · 16 GB RAM · 100 GB free');
     expect(_row(health(demoReport), 'Host'), endsWith('Apple silicon'));
   });
 
   test('a check that does not apply has no row', () {
-    const report = DoctorReport(host: _host, toolchainCache: _cache);
-    expect([for (final row in health(report)) row.title], ['Host', 'Toolchain cache']);
-    expect(health(report, imageNotice: ''), hasLength(2));
+    final report = DoctorReport(_reply(), toolchainCache: _cache);
+    expect([for (final row in health(report)) row.title], ['Host', 'Docker (Linux)', 'Toolchain cache']);
+    expect(health(report, imageNotice: ''), hasLength(3));
     expect(_row(health(report, imageNotice: 'building acme/web'), 'Project images'), 'ok | building acme/web');
   });
 
   test('a broken tool says how to repair it', () {
-    const report = DoctorReport(
-      host: _host,
-      toolchainCache: ToolchainCacheCheck(usable: false, bytes: 1000000, sharedButEmpty: true),
-      commandLineTools: ToolCheck(ok: false, state: 'missing', fix: 'xcode-select --install'),
-      tart: ToolCheck(ok: false, state: 'unsigned', fix: 'reinstall it'),
-      baseImage: BaseImageCheck(ok: false, reference: 'base', warning: 'gone', fix: 'pull it'),
+    final report = DoctorReport(
+      _reply(),
+      toolchainCache: const ToolchainCacheCheck(usable: false, bytes: 1000000, sharedButEmpty: true),
+      commandLineTools: const ToolCheck(ok: false, state: 'missing', fix: 'xcode-select --install'),
+      tart: const ToolCheck(ok: false, state: 'unsigned', fix: 'reinstall it'),
+      baseImage: const BaseImageCheck(ok: false, reference: 'base', warning: 'gone', fix: 'pull it'),
     );
     final rows = health(report);
     expect(_row(rows, 'Command Line Tools'), 'bad | missing / xcode-select --install');
@@ -62,34 +85,56 @@ void main() {
   });
 
   test('says whether Docker is ready, or could be', () {
-    String docker({RuntimeCheck? runtime, DockerAvailability? availability, bool onMac = true}) => _row(
+    String docker({
+      DoctorReplyDocker? runtime,
+      DoctorReplyDockerAvailability availability = _docker,
+      bool onMac = true,
+    }) => _row(
       health(
-        DoctorReport(host: _host, toolchainCache: _cache, docker: runtime, dockerAvailability: availability),
+        DoctorReport(_reply(docker: runtime, availability: availability)),
         onMac: onMac,
       ),
       'Docker (Linux)',
     );
-    expect(docker(runtime: const RuntimeCheck(ok: true, image: 'k', imageFound: true)), 'ok | ready — image k');
     expect(
       docker(
-        runtime: const RuntimeCheck(ok: false, image: 'k', imageFound: false, fix: 'start Docker'),
+        runtime: const DoctorReplyDocker(
+          ok: true,
+          image: 'k',
+          imageFound: true,
+          platform: 'linux/amd64',
+          state: 'ready',
+        ),
+      ),
+      'ok | ready — image k',
+    );
+    expect(
+      docker(
+        runtime: const DoctorReplyDocker(
+          ok: false,
+          image: 'k',
+          imageFound: false,
+          fix: 'start Docker',
+          platform: 'linux/amd64',
+          state: 'broken',
+        ),
       ),
       'bad | start Docker / image k not built yet (kinhin image prepare --docker)',
     );
-    const old = DockerAvailability(installed: false, supported: false, reason: 'macOS 13');
+    const old = DoctorReplyDockerAvailability(installed: false, supported: false, reason: 'macOS 13');
     expect(docker(availability: old), 'bad | not supported on this Mac — macOS 13');
     expect(docker(availability: old, onMac: false), 'bad | not supported on this machine — macOS 13');
     expect(
-      docker(availability: const DockerAvailability(installed: true, supported: true)),
+      docker(availability: const DoctorReplyDockerAvailability(installed: true, supported: true)),
       'ok | installed — not enabled for Linux jobs (turn it on in Runtimes)',
     );
-    expect(docker(availability: demoReport.dockerAvailability), startsWith('ok | not installed — optional'));
+    expect(docker(availability: demoReply.dockerAvailability), startsWith('ok | not installed — optional'));
   });
 
   test('tells how the VMs are kept apart, on both panes', () {
     (String, String) softnet({bool enabled = false, bool required = false, bool installed = true}) {
       final report = DoctorReport(
-        host: _host,
+        _reply(),
         toolchainCache: _cache,
         security: SecurityCheck(
           ok: false,
@@ -102,7 +147,7 @@ void main() {
           fix: installed ? null : 'brew install softnet',
         ),
       );
-      return (_row(health(report), 'Isolation & transport'), _row(t.isolationChecks(report), 'Softnet'));
+      return (_row(health(report), 'Isolation & transport'), _row(t.isolationChecks(report, onMac: true), 'Softnet'));
     }
 
     expect(softnet(enabled: true), (
@@ -124,17 +169,17 @@ void main() {
   });
 
   test('the isolation pane names who shares a guest and who has no walls', () {
-    final rows = t.isolationChecks(demoReport);
+    final rows = t.isolationChecks(demoReport, onMac: true);
     expect(_row(rows, 'Sandbox engine'), 'ok | srt: 0.0.83 · Node.js: 22.14 · ripgrep: 14.1');
     expect(_row(rows, 'Shared guests'), "bad | runners can read each other's credentials: bitbucket");
     expect(_row(rows, 'Unisolated routes and tasks'), 'bad | legacy-script, route acme/legacy');
     expect(_row(rows, 'Shared toolchain cache'), 'ok | no job writes the shared cache directly');
     expect(_row(rows, 'Runner sandbox'), 'ok | off');
     final open = t.isolationChecks(
-      const DoctorReport(
-        host: _host,
-        toolchainCache: _cache,
-        security: SecurityCheck(
+      onMac: true,
+      DoctorReport(
+        _reply(),
+        security: const SecurityCheck(
           ok: true,
           softnetEnabled: true,
           softnetRequired: false,
@@ -151,9 +196,43 @@ void main() {
     expect(_row(open, 'Runner sandbox'), 'ok | on — each runner of a non-strict Linux guest is sandboxed');
   });
 
+  test('what the daemon does not check is not shown as fine', () {
+    final report = DoctorReport(
+      _reply(notChecked: ['security', 'sandbox', 'toolchainCache', 'container', 'tart', 'teleport']),
+    );
+    expect([for (final row in health(report)) row.title], ['Host', 'Docker (Linux)', 'Not checked']);
+    expect(
+      _row(health(report), 'Not checked'),
+      'unknown | This daemon does not check: Isolation & transport, Sandbox engine, Toolchain cache, '
+      'Apple container (Linux), Tart (macOS VMs), teleport',
+    );
+    expect(
+      _row(health(report, onMac: false), 'Not checked'),
+      'unknown | This daemon does not check: Isolation & transport, Sandbox engine, Toolchain cache, teleport',
+    );
+    // The last row is about a suite that nobody runs by itself.
+    final isolation = t.isolationChecks(report, onMac: true).reversed.skip(1).toList();
+    expect({for (final row in isolation) (row.ok, row.details.single)}, {(null, 'not checked by this daemon')});
+    expect(isolation, hasLength(6));
+    expect(t.isolationChecks(report, onMac: false).map((row) => row.title), isNot(contains('Softnet')));
+    final every = _reply(
+      notChecked: [
+        'alerts', 'clt', 'hostRuntime', 'imagePrune', 'imageTotalGB', 'install', 'sandboxUser', 'storage', //
+        'tartBaseImage',
+      ],
+    );
+    expect(
+      _row(health(DoctorReport(every)), 'Not checked'),
+      endsWith(
+        ': Alerts, Command Line Tools, Jobs on the machine itself, Unused images, Image disk usage, Installation, '
+        'Sandbox users, Storage, Base image (macOS VMs)',
+      ),
+    );
+  });
+
   test('says where a folder is and what is wrong with it', () {
     String storage(StorageCheck check) =>
-        _row(health(DoctorReport(host: _host, toolchainCache: _cache, storage: [check])), 'Storage · k');
+        _row(health(DoctorReport(_reply(), toolchainCache: _cache, storage: [check])), 'Storage · k');
     expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true)), 'ok | /a ✓');
     expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true, mount: '/V')), 'ok | /a · on /V ✓');
     expect(storage(const StorageCheck(key: 'k', path: '/a', ok: false)), 'bad | /a — not usable');
@@ -166,7 +245,7 @@ void main() {
 
   test('describes the Docker Hub cache', () {
     String cache(RegistryCacheCheck check) =>
-        _row(health(DoctorReport(host: _host, toolchainCache: _cache, registryCache: check)), 'Docker Hub cache');
+        _row(health(DoctorReport(_reply(), toolchainCache: _cache, registryCache: check)), 'Docker Hub cache');
     expect(
       cache(const RegistryCacheCheck(running: false, folder: '/c')),
       'ok | not running — it starts with the first Docker runner / nothing cached in /c',

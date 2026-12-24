@@ -37,7 +37,10 @@
     "toolchainCache": "Cache des toolchains",
     "cached": "{size} en cache",
     "cachedEmpty": "{size} en cache — partagé avec les runners mais vide (lancez image prepare)",
-    "projectImages": "Images de projet"
+    "projectImages": "Images de projet",
+    "parts": {
+      "sandboxUsers": "Utilisateurs du bac à sable"
+    }
   },
   "posture": {
     "softnetMissing": "requis mais non installé — les VM ne démarreront pas",

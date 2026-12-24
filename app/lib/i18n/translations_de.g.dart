@@ -1037,6 +1037,8 @@ class _Translations$diagnostics$checks$de extends Translations$diagnostics$check
       '${size} im Cache – mit Runnern geteilt, aber leer (image prepare ausführen)';
   @override
   String get projectImages => 'Projekt-Images';
+  @override
+  late final _Translations$diagnostics$checks$parts$de parts = _Translations$diagnostics$checks$parts$de._(_root);
 }
 
 // Path: diagnostics.posture
@@ -3974,6 +3976,17 @@ class _Translations$accounts$card$hint$de extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Verwende einen Pfad für ein Repository (oder Projekt) oder einen Gruppen-/Org-Namen, um alles darunter zu bedienen. Das Token wird in deinem Schlüsselbund gespeichert, nie in einer Datei.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$de extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'Sandbox-Benutzer';
 }
 
 // Path: fleet.lane.isolation

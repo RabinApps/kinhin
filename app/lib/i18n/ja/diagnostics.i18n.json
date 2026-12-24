@@ -37,7 +37,10 @@
     "toolchainCache": "ツールチェーンのキャッシュ",
     "cached": "{size} キャッシュ済み",
     "cachedEmpty": "{size} キャッシュ済み — ランナーと共有されていますが空です (image prepare を実行してください)",
-    "projectImages": "プロジェクトイメージ"
+    "projectImages": "プロジェクトイメージ",
+    "parts": {
+      "sandboxUsers": "サンドボックス用ユーザ"
+    }
   },
   "posture": {
     "softnetMissing": "必要ですが未インストールのため、VM は起動しません",

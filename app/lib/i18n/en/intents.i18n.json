@@ -62,6 +62,7 @@
   },
   "doctor": {
     "ready": "Everything looks good.",
+    "readyInPart": "Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.",
     "notReady": "kinhin isn't fully ready. Open Diagnostics for details.",
     "problem": "{title}: {detail}",
     "problems": "{title}: {detail} (and {more} more)"

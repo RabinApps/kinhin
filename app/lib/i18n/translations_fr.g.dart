@@ -1041,6 +1041,8 @@ class _Translations$diagnostics$checks$fr extends Translations$diagnostics$check
       '${size} en cache — partagé avec les runners mais vide (lancez image prepare)';
   @override
   String get projectImages => 'Images de projet';
+  @override
+  late final _Translations$diagnostics$checks$parts$fr parts = _Translations$diagnostics$checks$parts$fr._(_root);
 }
 
 // Path: diagnostics.posture
@@ -4006,6 +4008,17 @@ class _Translations$accounts$card$hint$fr extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans votre trousseau, jamais dans un fichier.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$fr extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'Utilisateurs du bac à sable';
 }
 
 // Path: fleet.lane.isolation

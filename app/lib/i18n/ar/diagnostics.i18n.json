@@ -37,7 +37,10 @@
     "toolchainCache": "ذاكرة toolchains المؤقتة",
     "cached": "{size} مخزّنة مؤقتًا",
     "cachedEmpty": "{size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)",
-    "projectImages": "صور المشاريع"
+    "projectImages": "صور المشاريع",
+    "parts": {
+      "sandboxUsers": "مستخدمو صندوق الحماية"
+    }
   },
   "posture": {
     "softnetMissing": "مطلوب لكنه غير مثبّت — لن تبدأ الأجهزة الافتراضية",

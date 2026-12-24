@@ -1030,6 +1030,8 @@ class _Translations$diagnostics$checks$ja extends Translations$diagnostics$check
   String cachedEmpty({required Object size}) => '${size} キャッシュ済み — ランナーと共有されていますが空です (image prepare を実行してください)';
   @override
   String get projectImages => 'プロジェクトイメージ';
+  @override
+  late final _Translations$diagnostics$checks$parts$ja parts = _Translations$diagnostics$checks$parts$ja._(_root);
 }
 
 // Path: diagnostics.posture
@@ -3867,6 +3869,17 @@ class _Translations$accounts$card$hint$ja extends Translations$accounts$card$hin
   // Translations
   @override
   String get mac => '1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$ja extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'サンドボックス用ユーザ';
 }
 
 // Path: fleet.lane.isolation

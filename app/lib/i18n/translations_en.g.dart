@@ -1401,6 +1401,14 @@ class Translations$diagnostics$checks$en {
   /// en: 'Disk pressure'
   String get diskPressure => 'Disk pressure';
 
+  /// en: '{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns'
+  String diskPressureDetail({
+    required Object free,
+    required Object runtime,
+    required Object disk,
+    required Object reserve,
+  }) => '${free} GB free, a new ${runtime} instance needs ${disk} GB + ${reserve} GB reserve — the fleet holds spawns';
+
   /// en: 'Isolation & transport'
   String get isolation => 'Isolation & transport';
 
@@ -1483,6 +1491,14 @@ class Translations$diagnostics$checks$en {
 
   /// en: 'entries intact ✓'
   String get hubIntact => 'entries intact ✓';
+
+  /// en: 'Not checked'
+  String get notChecked => 'Not checked';
+
+  /// en: 'This daemon does not check: {names}'
+  String notCheckedDetail({required Object names}) => 'This daemon does not check: ${names}';
+
+  late final Translations$diagnostics$checks$parts$en parts = Translations$diagnostics$checks$parts$en.internal(_root);
 }
 
 // Path: diagnostics.posture
@@ -1504,6 +1520,9 @@ class Translations$diagnostics$posture$en {
 
   /// en: 'off — runner VMs can reach each other and your LAN'
   String get softnetOff => 'off — runner VMs can reach each other and your LAN';
+
+  /// en: 'not checked by this daemon'
+  String get notChecked => 'not checked by this daemon';
 
   /// en: 'Sandbox engine'
   String get engine => 'Sandbox engine';
@@ -2698,6 +2717,10 @@ class Translations$intents$doctor$en {
 
   /// en: 'Everything looks good.'
   String get ready => 'Everything looks good.';
+
+  /// en: 'Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.'
+  String get readyInPart =>
+      'Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.';
 
   /// en: 'kinhin isn't fully ready. Open Diagnostics for details.'
   String get notReady => 'kinhin isn\'t fully ready. Open Diagnostics for details.';
@@ -7013,6 +7036,30 @@ class Translations$accounts$needs$bitbucket$en {
   /// en: 'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.'
   String get note =>
       'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.';
+}
+
+// Path: diagnostics.checks.parts
+class Translations$diagnostics$checks$parts$en {
+  Translations$diagnostics$checks$parts$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Alerts'
+  String get alerts => 'Alerts';
+
+  /// en: 'Jobs on the machine itself'
+  String get hostRuntime => 'Jobs on the machine itself';
+
+  /// en: 'Installation'
+  String get install => 'Installation';
+
+  /// en: 'Sandbox users'
+  String get sandboxUsers => 'Sandbox users';
+
+  /// en: 'Storage'
+  String get storage => 'Storage';
 }
 
 // Path: diagnostics.logs.find

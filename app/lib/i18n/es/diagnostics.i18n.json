@@ -37,7 +37,10 @@
     "toolchainCache": "Caché de toolchains",
     "cached": "{size} en caché",
     "cachedEmpty": "{size} en caché: compartida con los runners pero vacía (ejecuta image prepare)",
-    "projectImages": "Imágenes de proyecto"
+    "projectImages": "Imágenes de proyecto",
+    "parts": {
+      "sandboxUsers": "Usuarios del sandbox"
+    }
   },
   "posture": {
     "softnetMissing": "necesario pero no instalado: las VM no arrancarán",

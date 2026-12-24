@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/doctor_report.dart';
@@ -154,17 +157,25 @@ void main() {
   });
 
   test('the checks name the first thing that is missing', () {
-    const good = ChecklistItem(title: 'Arch', ok: true, detail: 'arm64');
-    const bad = ChecklistItem(title: 'Tart', ok: false, detail: 'not found');
-    String summary(List<ChecklistItem> checklist, {bool ready = false}) => t.doctorSummary(
-      DoctorReport(
-        host: const HostCheck(cores: 8, memoryGb: 16, freeDiskGb: 100, arm64: true),
-        toolchainCache: const ToolchainCacheCheck(usable: true, bytes: 0),
-        ready: ready,
-        checklist: checklist,
-      ),
-    );
+    const good = DoctorReplyCheck(id: 'x', title: 'Arch', ok: true, detail: 'arm64');
+    const bad = DoctorReplyCheck(id: 'x', title: 'Tart', ok: false, detail: 'not found');
+    String summary(List<DoctorReplyCheck> checks, {bool ready = false, List<String> notChecked = const []}) =>
+        t.doctorSummary(
+          DoctorReport(
+            DoctorReply.fromJson({
+              ...jsonDecode(jsonEncode(demoReply)) as Map<String, Object?>,
+              'ready': ready,
+              'checks': [for (final check in checks) check.toJson()],
+              'notChecked': notChecked,
+            }),
+          ),
+        );
     expect(summary([good], ready: true), 'Everything looks good.');
+    expect(
+      summary([good], ready: true, notChecked: ['security']),
+      'Everything that was checked looks good. Open Diagnostics to see what this daemon does not check.',
+    );
+    expect(summary([bad], notChecked: ['security']), 'Tart: not found');
     expect(summary([good]), "kinhin isn't fully ready. Open Diagnostics for details.");
     expect(summary([good, bad]), 'Tart: not found');
     expect(summary([bad, bad]), 'Tart: not found (and 1 more)');

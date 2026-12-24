@@ -1036,6 +1036,8 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String cachedEmpty({required Object size}) => '${size} במטמון — משותף עם runners אך ריק (הריצו image prepare)';
   @override
   String get projectImages => 'אימג\'י פרויקטים';
+  @override
+  late final _Translations$diagnostics$checks$parts$he parts = _Translations$diagnostics$checks$parts$he._(_root);
 }
 
 // Path: diagnostics.posture
@@ -3969,6 +3971,17 @@ class _Translations$accounts$card$hint$he extends Translations$accounts$card$hin
   @override
   String get mac =>
       'השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ.';
+}
+
+// Path: diagnostics.checks.parts
+class _Translations$diagnostics$checks$parts$he extends Translations$diagnostics$checks$parts$en {
+  _Translations$diagnostics$checks$parts$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandboxUsers => 'משתמשי ארגז החול';
 }
 
 // Path: fleet.lane.isolation

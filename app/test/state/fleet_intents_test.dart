@@ -113,7 +113,7 @@ void main() {
       await expectLater(intents.delete('vm-a1', pauseFirst: true), refused);
       await expectLater(intents.setAutoResume(on: true), refused);
       expect(daemon.commands, isEmpty);
-      expect((await intents.doctor()).ready, isFalse);
+      expect((await intents.doctor()).reply.ready, isFalse);
     });
 
     test('that ended since the last look counts', () async {

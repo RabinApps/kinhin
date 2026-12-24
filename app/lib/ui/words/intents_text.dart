@@ -80,9 +80,10 @@ extension IntentsText on Translations {
   /// The first thing that is missing, and how many more there are.
   String doctorSummary(DoctorReport report) {
     final t = intents.doctor;
-    if (report.ready) return t.ready;
+    final DoctorReply(:ready, :checks, :notChecked) = report.reply;
+    if (ready) return notChecked.isEmpty ? t.ready : t.readyInPart;
     return switch ([
-      for (final item in report.checklist)
+      for (final item in checks)
         if (!item.ok) item,
     ]) {
       [] => t.notReady,

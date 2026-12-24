@@ -44,6 +44,7 @@
     "capacity": "Capacity",
     "capacityDetail": "{vms} VMs · {slots} job slots — {limit}",
     "diskPressure": "Disk pressure",
+    "diskPressureDetail": "{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns",
     "isolation": "Isolation & transport",
     "softnetMissing": "Softnet is required but not installed — {fix}. Runner VMs will not boot.",
     "softnetOn": "Softnet on — runner VMs are isolated from each other and the LAN",
@@ -70,13 +71,23 @@
     "hubTtlNext": "config.yaml says {time}; it applies at the cache's next start",
     "hubBroken": "UNHEALTHY — broken entries: {count}. Pulls of them fail with unexpected EOF; the next Docker runner deletes them so they are fetched again.",
     "hubExamples": "e.g. {names}",
-    "hubIntact": "entries intact ✓"
+    "hubIntact": "entries intact ✓",
+    "notChecked": "Not checked",
+    "notCheckedDetail": "This daemon does not check: {names}",
+    "parts": {
+      "alerts": "Alerts",
+      "hostRuntime": "Jobs on the machine itself",
+      "install": "Installation",
+      "sandboxUsers": "Sandbox users",
+      "storage": "Storage"
+    }
   },
   "posture": {
     "softnetMissing": "required but not installed — VMs will not start",
     "softnetOn": "on — runner VMs cannot reach each other or your LAN",
     "softnetStrict": "on for strict VMs only — other runner VMs share one network",
     "softnetOff": "off — runner VMs can reach each other and your LAN",
+    "notChecked": "not checked by this daemon",
     "engine": "Sandbox engine",
     "engineUnused": "not checked — nothing in the config uses the sandbox",
     "sharedGuests": "Shared guests",

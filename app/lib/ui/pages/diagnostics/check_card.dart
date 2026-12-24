@@ -65,7 +65,11 @@ class _CheckRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: StatusDot(check.ok ? colors.ok : colors.error),
+            child: StatusDot(switch (check.ok) {
+              true => colors.ok,
+              false => colors.error,
+              null => colors.textMuted,
+            }),
           ),
           Expanded(
             // It may hold a command to copy.
@@ -75,7 +79,7 @@ class _CheckRow extends StatelessWidget {
                 spacing: 3,
                 children: [
                   Text(check.title, style: text.labelLarge),
-                  if (check.details.isNotEmpty) line(check.details.join('\n'), warns: !check.ok),
+                  if (check.details.isNotEmpty) line(check.details.join('\n'), warns: check.ok == false),
                   if (check.warning case final warning?) line('⚠ $warning', warns: true),
                 ],
               ),

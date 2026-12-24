@@ -110,7 +110,6 @@ void main() {
 
   test('what the daemon lacks says so', () async {
     for (final call in <Future<Object?> Function()>[
-      client.doctor,
       client.repairCredentials,
       client.benchmarkHistory,
       () => client.benchmarkReport('bench-1'),

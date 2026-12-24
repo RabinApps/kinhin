@@ -8,8 +8,9 @@ import '../rpc/socket_channel.dart';
 import '../schema/container_listing.dart';
 import '../schema/doctor_report.dart';
 import 'diagnostics_client.dart';
+import 'rpc_ask.dart';
 
-/// Healing, logs and benchmarks from a daemon. The daemon has no methods yet for the rest, which fails with
+/// The checks, healing, logs and benchmarks from a daemon. The daemon has no methods yet for the rest, which fails with
 /// [DaemonTooOld].
 final class RpcDiagnosticsClient implements DiagnosticsClient {
   /// Creates a client that calls over [_channel].
@@ -17,25 +18,16 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
 
   final RpcChannel _channel;
 
-  /// Calls [method] and reads the answer with [read].
-  Future<T> _ask<T>(RpcMethod method, T Function(Object? json) read, {Object? payload}) async {
-    try {
-      return read(await _channel.call(method, payload: payload));
-    } on FormatException catch (error) {
-      throw UnreadableAnswer('${method.raw}: ${error.message}');
-    }
-  }
-
-  Future<void> _tell(RpcMethod method, Object payload) => _ask(method, (_) {}, payload: payload);
+  Future<void> _tell(RpcMethod method, Object payload) => _channel.ask(method, (_) {}, payload: payload);
 
   @override
-  Future<DoctorReport> doctor() async => throw const DaemonTooOld();
+  Future<DoctorReport> doctor() async => DoctorReport(await _channel.ask(RpcMethod.doctor, DoctorReply.fromJson));
 
   @override
   Future<CredentialRepair> repairCredentials() async => throw const DaemonTooOld();
 
   @override
-  Future<HealingSnapshot> healing() => _ask(RpcMethod.healingStatus, HealingSnapshot.fromJson);
+  Future<HealingSnapshot> healing() => _channel.ask(RpcMethod.healingStatus, HealingSnapshot.fromJson);
 
   @override
   Future<void> approveHealing(String id) => _tell(RpcMethod.healingApprove, HealingEventRequest(id: id).toJson());
@@ -44,7 +36,7 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   Future<void> dismissHealing(String id) => _tell(RpcMethod.healingDismiss, HealingEventRequest(id: id).toJson());
 
   @override
-  Future<List<LogEntry>> logs() => _ask(RpcMethod.logs, listOf(LogEntry.fromJson));
+  Future<List<LogEntry>> logs() => _channel.ask(RpcMethod.logs, listOf(LogEntry.fromJson));
 
   /// Beside the socket, as in `Paths` of the daemon.
   @override
@@ -59,7 +51,7 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   @override
   Future<BenchmarkRunStatus?> benchmark() async {
     try {
-      return await _ask(
+      return await _channel.ask(
         RpcMethod.benchStatus,
         BenchmarkRunStatus.fromJson,
         payload: const BenchStatusRequest().toJson(),

@@ -1,5 +1,8 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../../../i18n/translations.g.dart';
 import '../../../schema/doctor_report.dart';
+import '../../words/doctor_words.dart';
 import 'diagnostics_text.dart';
 
 /// One check as the page shows it.
@@ -13,8 +16,8 @@ final class CheckView {
   /// What was found and how to repair it, one line each.
   final List<String> details;
 
-  /// Whether it is as it should be.
-  final bool ok;
+  /// Whether it is as it should be; null when nobody looked.
+  final bool? ok;
 
   /// What to know about it although it works.
   final String? warning;
@@ -25,8 +28,10 @@ extension HealthText on Translations {
   /// The rows of the Health card. [imageNotice] is what the fleet says about the images of projects.
   List<CheckView> healthChecks(DoctorReport report, {required bool onMac, String? imageNotice}) {
     final t = diagnostics.checks;
+    final DoctorReply(:host, :docker, :dockerAvailability, :capacity, :diskPressure) = report.reply;
+    final skipped = skippedParts(report, onMac: onMac);
     return [
-      _host(report.host, onMac: onMac),
+      _host(host, onMac: onMac),
       if (report.commandLineTools case final tools?)
         CheckView(t.clt, [
           [tools.state, ?tools.version].join(' · '),
@@ -47,18 +52,36 @@ extension HealthText on Translations {
           warning: image.warning,
         ),
       if (report.appleContainer case final runtime?)
-        CheckView(t.container, _runtime(runtime, t.containerImageMissing), ok: runtime.ok, warning: runtime.note),
-      if (report.docker case final runtime?)
-        CheckView(t.docker, _runtime(runtime, t.dockerImageMissing), ok: runtime.ok, warning: runtime.note)
-      else if (report.dockerAvailability case final docker?)
-        CheckView(t.docker, [_availability(docker, onMac: onMac)], ok: docker.supported),
+        CheckView(
+          t.container,
+          _runtime(runtime.image, found: runtime.imageFound, fix: runtime.fix, missing: t.containerImageMissing),
+          ok: runtime.ok,
+          warning: runtime.note,
+        ),
+      if (docker != null)
+        CheckView(
+          t.docker,
+          _runtime(docker.image, found: docker.imageFound, fix: docker.fix, missing: t.dockerImageMissing),
+          ok: docker.ok,
+          warning: docker.note,
+        )
+      else
+        CheckView(t.docker, [_availability(dockerAvailability, onMac: onMac)], ok: dockerAvailability.supported),
       if (report.images case final images?) CheckView(t.images, [images], ok: true),
       if (report.unusedImages case final images?) CheckView(t.unusedImages, [images], ok: true),
-      if (report.capacity case final capacity?)
+      if (capacity != null)
         CheckView(t.capacity, [
-          t.capacityDetail(vms: capacity.vms, slots: capacity.jobSlots, limit: capacity.limit),
+          t.capacityDetail(vms: capacity.maxConcurrent, slots: capacity.jobSlots, limit: capacity.bindingConstraint),
         ], ok: capacity.fits),
-      if (report.diskPressure case final pressure?) CheckView(t.diskPressure, [pressure], ok: false),
+      if (diskPressure != null)
+        CheckView(t.diskPressure, [
+          t.diskPressureDetail(
+            free: diskPressure.freeGb,
+            runtime: diskPressure.runtime,
+            disk: diskPressure.instanceDiskGb,
+            reserve: diskPressure.reserveGb,
+          ),
+        ], ok: false),
       if (report.security case final security?)
         CheckView(
           t.isolation,
@@ -73,24 +96,27 @@ extension HealthText on Translations {
           ok: security.ok,
           warning: security.warnings.isEmpty ? null : security.warnings.join('\n'),
         ),
-      CheckView(t.toolchainCache, [
-        if (report.toolchainCache.sharedButEmpty)
-          t.cachedEmpty(size: fileSize(report.toolchainCache.bytes))
-        else
-          t.cached(size: fileSize(report.toolchainCache.bytes)),
-      ], ok: report.toolchainCache.usable),
+      if (report.toolchainCache case final cache?)
+        CheckView(t.toolchainCache, [
+          if (cache.sharedButEmpty)
+            t.cachedEmpty(size: fileSize(cache.bytes))
+          else
+            t.cached(size: fileSize(cache.bytes)),
+        ], ok: cache.usable),
       for (final storage in report.storage) _storage(storage),
       if (report.registryCache case final cache?) _registryCache(cache),
       if (imageNotice case final notice? when notice.isNotEmpty) CheckView(t.projectImages, [notice], ok: true),
+      if (skipped.isNotEmpty) CheckView(t.notChecked, [t.notCheckedDetail(names: skipped.join(', '))], ok: null),
     ];
   }
 
   /// The rows of the Isolation pane.
-  List<CheckView> isolationChecks(DoctorReport report) {
+  List<CheckView> isolationChecks(DoctorReport report, {required bool onMac}) {
     final t = diagnostics.posture;
     final none = diagnostics.health.none;
     final security = report.security;
     final softnet = security == null ? null : _softnet(security);
+    CheckView skipped(String title) => CheckView(title, [t.notChecked], ok: null);
     return [
       if (security != null)
         CheckView(
@@ -105,7 +131,10 @@ extension HealthText on Translations {
           ],
           ok: softnet == _Softnet.on && security.softnetInstalled,
           warning: security.fix,
-        ),
+        )
+      // It is a part of Tart.
+      else if (onMac && report.skips(DoctorPart.security))
+        skipped('Softnet'),
       if (report.sandbox case final sandbox?)
         CheckView(
           t.engine,
@@ -113,6 +142,8 @@ extension HealthText on Translations {
           ok: sandbox.ok,
           warning: sandbox.fix,
         )
+      else if (report.skips(DoctorPart.sandbox))
+        skipped(t.engine)
       else
         CheckView(t.engine, [t.engineUnused], ok: true),
       if (security != null) ...[
@@ -126,7 +157,8 @@ extension HealthText on Translations {
           if (security.sharedCacheWritable) t.sharedCacheWritable else t.sharedCacheSafe,
         ], ok: !security.sharedCacheWritable),
         CheckView(t.runnerSandbox, [if (security.runnerSandbox) t.runnerSandboxOn else t.off], ok: true),
-      ],
+      ] else if (report.skips(DoctorPart.security))
+        for (final title in [t.sharedGuests, t.unisolated, t.sharedCache, t.runnerSandbox]) skipped(title),
       CheckView(t.hostileSuite, [t.hostileSuiteDetail], ok: false),
     ];
   }
@@ -148,31 +180,38 @@ extension HealthText on Translations {
     ].join(' ');
   }
 
-  CheckView _host(HostCheck host, {required bool onMac}) {
+  CheckView _host(DoctorReplyHost host, {required bool onMac}) {
     final t = diagnostics.checks;
     final describe = switch ((onMac, host.arm64)) {
       (false, _) => t.hostOther,
       (true, true) => t.hostArm,
       (true, false) => t.hostIntel,
     };
-    return CheckView(t.host, [describe(cores: host.cores, memory: host.memoryGb, disk: host.freeDiskGb)], ok: true);
+    return CheckView(t.host, [
+      describe(cores: host.logicalCores, memory: host.memoryGb, disk: host.freeDiskGb),
+    ], ok: true);
   }
 
-  List<String> _runtime(RuntimeCheck runtime, String Function({required Object image}) missing) => [
-    if (runtime.fix case final fix?)
+  List<String> _runtime(
+    String image, {
+    required bool found,
+    required String? fix,
+    required String Function({required Object image}) missing,
+  }) => [
+    if (fix != null)
       fix
     // A runtime without its image is not ready, so it does not say so.
-    else if (runtime.imageFound)
-      diagnostics.checks.imageReady(image: runtime.image),
-    if (!runtime.imageFound) missing(image: runtime.image),
+    else if (found)
+      diagnostics.checks.imageReady(image: image),
+    if (!found) missing(image: image),
   ];
 
-  String _availability(DockerAvailability docker, {required bool onMac}) {
+  String _availability(DoctorReplyDockerAvailability docker, {required bool onMac}) {
     final t = diagnostics.checks;
     return switch (docker) {
-      DockerAvailability(:final reason?) =>
+      DoctorReplyDockerAvailability(:final reason?) =>
         onMac ? t.dockerUnsupportedMac(reason: reason) : t.dockerUnsupportedMachine(reason: reason),
-      DockerAvailability(installed: true) => t.dockerNotEnabled,
+      DoctorReplyDockerAvailability(installed: true) => t.dockerNotEnabled,
       _ => t.dockerNotInstalled,
     };
   }

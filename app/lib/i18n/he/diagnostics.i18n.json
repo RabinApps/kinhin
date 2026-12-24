@@ -37,7 +37,10 @@
     "toolchainCache": "מטמון toolchains",
     "cached": "{size} במטמון",
     "cachedEmpty": "{size} במטמון — משותף עם runners אך ריק (הריצו image prepare)",
-    "projectImages": "אימג'י פרויקטים"
+    "projectImages": "אימג'י פרויקטים",
+    "parts": {
+      "sandboxUsers": "משתמשי ארגז החול"
+    }
   },
   "posture": {
     "softnetMissing": "נדרש אך לא מותקן — ה-VM לא יופעלו",
