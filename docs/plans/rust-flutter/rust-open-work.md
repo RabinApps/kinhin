@@ -24,6 +24,8 @@ At most three agents work at once: each needs its own share of four cores and of
 | A corrupt `fleet.json` could end a job that runs | A real job outlived `SIGKILL` and a corrupt file |
 | A daemon forgot after a crash on macOS and Windows that its fleet ran | Tests; the real one ran on Linux |
 | `healing` and `image:` were not served, and nothing said so | Tests, and the log of the daemon |
+| `isolation: strict` for the whole fleet was refused | Two real jobs in two containers, neither reached the host |
+| A live log could show a token that ends with its own first character | Tests, and the live log of a real job |
 | A daemon that started on a full disk never started a runner | A real disk without a free byte, then with room again |
 | Gitea hangs or is down while a job runs | A paused and a stopped Gitea; the job and the fleet went on |
 
@@ -31,15 +33,14 @@ At most three agents work at once: each needs its own share of four cores and of
 
 | Package | Work | Exit | Crates |
 |---|---|---|---|
-| W1 Live suite | Turn the manual runs of section 2 into `tests/live.rs`. Add `strict` with a real job, a job that fills its container, and Docker that restarts | One command runs all of it against a throwaway Gitea on Linux | `kinhin-fleet`, `kinhin-cli` |
-| W2 Files shared with Swift | Build the Swift daemon on Linux. Each engine takes over the other's `fleet.json`, token file, ledger, run stamp and a job that runs | Both directions pass, and their files are kept as fixtures | tests only |
+| W1 Live suite, done | `scripts/rust/live-test.sh`: crashes, a server and a Docker that go away, a full disk, greedy jobs, `strict`, live output | One command runs all of it against a throwaway Gitea on Linux | `kinhin-fleet`, `kinhin-cli` |
+| W2 Files shared with Swift, done | Build the Swift daemon on Linux. Each engine takes over the other's `fleet.json`, token file, ledger, run stamp and a job that runs | Both directions pass, and their files are kept as fixtures | tests only |
 | W3 Tokens and pipe on Windows | A token store that only the user can read, and a named pipe that only the user can open | `kinhin-rs daemon` and `status` talk on Windows in CI | `kinhin-core`, then `kinhin-daemon` |
 | W4 Loose ends | Token errors keep their category, and tokens are read off the async threads. A job that ended is no longer shown on its instance | Tests in both crates | `kinhin-fleet`, `kinhin-daemon` |
 | W5 Long run | Hours of jobs with a daemon that is stopped and continued, and a clock that jumps, as after sleep | No growth of memory, open files or containers | tests only |
 | W6 Forgejo | The live suite on Forgejo 11 and 15 | Same results as Gitea | tests only |
 
-- W4 follows W1, and the pipe of W3 follows W4, because they share crates.
-- W6 needs `codeberg.org`, `code.forgejo.org` and `data.forgejo.org` in the network settings of the cloud environment.
+- The token store of W3 is written. W4 follows W1, and the pipe of W3 follows W4, because they share crates.
 - Docker on macOS and Windows needs a real machine: GitHub's hosted ones cannot run Linux containers there. W1 has to run on
   both before [G6 and G7](README.md#7-gates).
 - The macOS Keychain comes with [the helper](09-macos-helper.md), which is Swift. Until then a debug build can take tokens from

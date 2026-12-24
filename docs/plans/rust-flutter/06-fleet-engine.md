@@ -39,7 +39,14 @@ Every RPC method in [01](01-contracts.md) behaves identically. State files are s
 `KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
 
 ## Shadow, cutover and rollback
-Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Deviation: with no usable config or token the Rust daemon keeps running in setup mode; Swift exits. Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
+Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Deviations:
+- With no usable config or token the Rust daemon keeps running in setup mode; Swift exits.
+- An instance whose record was lost is kept until its forge says that it runs no job. Swift takes it over for its first account or removes it.
+- The free disk is looked at for each new instance only, so a fleet that starts on a full disk gets runners once there is room.
+- `replace_account_token` with a token the forge refuses answers with the reason. Swift answers `ok` and only logs it.
+- The alert about an account without a token has the source `account:<name>`, not `credentials`. Healing ([07](07-features.md)) has to know both.
+
+Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 
 ## Suspected bugs in the Swift scaling code
 Found by reading while porting, not reproduced in Swift. The Rust port behaves the same, so that shadow mode shows no diffs. Fix each in both engines, or list it as a deviation.
