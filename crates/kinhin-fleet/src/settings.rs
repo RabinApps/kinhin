@@ -43,7 +43,7 @@ pub struct Settings {
     /// The size of one instance.
     pub(crate) shape: Budget,
     pub(crate) bounds: Bounds,
-    /// How many instances Docker has room for, whatever `max_runners` and the disk say.
+    /// How many instances Docker has room for, whatever `max_runners` says.
     pub(crate) docker_cap: i64,
     pub(crate) min_idle: i64,
     pub(crate) disk_per_instance_gb: i64,
@@ -74,9 +74,6 @@ impl Settings {
         );
         let docker_cap = usable.count(shape).min(docker.max_slots);
         let disk_per_instance_gb = config.guest.disk_gb.map_or(DISK_PER_CONTAINER_GB, |size| size.max(0));
-        let disk_cap = i64::from(host.free_disk_gb)
-            .checked_div(disk_per_instance_gb)
-            .unwrap_or(i64::MAX);
         Ok(Self {
             labels: labels::of_docker(&config.fleet.labels, docker),
             image: docker.image.clone(),
@@ -88,7 +85,9 @@ impl Settings {
             bounds: Bounds {
                 min_runners: config.fleet.min_runners,
                 max_runners: config.fleet.max_runners,
-                capacity: docker_cap.min(disk_cap).min(config.fleet.max_runners),
+                // Not the free disk, as Swift does: a fleet that starts on a full disk would stay without runners after
+                // someone made room. Each spawn looks at it instead, and says so when it is short.
+                capacity: docker_cap.min(config.fleet.max_runners),
             },
             docker_cap,
             min_idle: docker.min_idle,
@@ -96,7 +95,7 @@ impl Settings {
             disk_reserve_gb: config.reserve.disk_gb,
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
-            notes: notes(config, docker.platform.is_emulated(host.arch)),
+            notes: notes(config, docker.platform.is_emulated(host.arch), docker_cap),
             accounts,
         })
     }
@@ -165,10 +164,14 @@ impl AccountSettings {
 
 /// What someone who reads the config would not expect. The two settings that are not served are no reason to refuse a
 /// config: healing is on by default, and `image` only names a macOS VM.
-fn notes(config: &Config, is_emulated: bool) -> Vec<String> {
+fn notes(config: &Config, is_emulated: bool, docker_cap: i64) -> Vec<String> {
     let image = &config.image.name;
     let notes = [
         is_emulated.then(|| LinuxPlatform::EMULATION_NOTICE.to_owned()),
+        (docker_cap < 1).then(|| {
+            "this machine has no room for a runner: `reserve` and the size in `docker` leave none, or `max_slots` is 0"
+                .to_owned()
+        }),
         config.healing.enabled.then(|| {
             "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them"
                 .to_owned()

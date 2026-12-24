@@ -149,7 +149,7 @@ fn a_container_has_the_labels_of_the_fleet_that_fit_it() {
 
 /// `CapacityTests` and `RuntimeRoutingTests.testDockerPartitionRespectsMaxSlots`, for a fleet with one Docker pool.
 #[test]
-fn capacity_is_what_the_host_the_disk_and_the_limits_leave() {
+fn capacity_is_what_the_host_and_the_limits_leave() {
     // 10 cores and 36 GB, less the reserve of 2 and 4, in slots of 2 and 4.
     let base = "max_runners: 50\ndisk_gb: 0\n";
     for (more, docker_cap, capacity) in [
@@ -157,7 +157,8 @@ fn capacity_is_what_the_host_the_disk_and_the_limits_leave() {
         ("disk_gb: 0\nmax_runners: 50\ndocker: {image: r, max_slots: 3}", 3, 3),
         ("disk_gb: 0\nmax_runners: 50\ndocker: {image: r, memory_gb: 16}", 2, 2),
         ("disk_gb: 0\nmax_runners: 1\ndocker: {image: r}", 4, 1),
-        ("disk_gb: 500\nmax_runners: 50\ndocker: {image: r}", 4, 2),
+        // The disk is looked at when an instance starts.
+        ("disk_gb: 500\nmax_runners: 50\ndocker: {image: r}", 4, 4),
         ("disk_gb: 0\nreserve: {cpu: 64, memory_gb: 1}\ndocker: {image: r}", 0, 0),
     ] {
         let settings = settings(more);
@@ -179,6 +180,8 @@ fn what_is_not_as_expected_is_pointed_out() {
     let healing = "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them";
     let image = "image: my-base is not used: it is for macOS VMs. Containers run docker.image";
     let emulated = LinuxPlatform::EMULATION_NOTICE;
+    let no_room =
+        "this machine has no room for a runner: `reserve` and the size in `docker` leave none, or `max_slots` is 0";
     for (config, expected) in [
         ("docker: {image: runner}", vec![healing]),
         (
@@ -187,6 +190,10 @@ fn what_is_not_as_expected_is_pointed_out() {
         ),
         ("docker: {image: runner}\nimage: my-base", vec![healing, image]),
         ("docker: {image: runner}\nimage: tahoe-base", vec![healing]),
+        (
+            "docker: {image: runner}\nreserve: {cpu: 64, memory_gb: 1}",
+            vec![no_room, healing],
+        ),
     ] {
         assert_eq!(settings(config).notes, expected, "{config}");
     }
