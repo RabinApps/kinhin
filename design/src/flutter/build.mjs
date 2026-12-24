@@ -55,7 +55,7 @@ for (const theme of ["light", "dark"]) {
   const call = (w, h, [name, fn, o = ""]) => (name === "Tasks" && w >= 1240 ? `tasksSplit(${w}, ${h})` : `at(${w}, ${h}, () => ${fn}${o})`);
   for (const b of big) { if (b[0] !== "Fleet") add(`Compact 650 / ${b[0]}`, call(650, 700, b), 650, 2400, 24); add(`Wide 1440 / ${b[0]}`, call(1440, 900, b), 1440, 2000, 25); if (/Fleet|Tasks|Runtimes|Settings/.test(b[0])) add(`Wide 1920 / ${b[0]}`, call(1920, 1080, b), 1920, 1600, 26); }
   for (const os of ["macOS", "Windows", "Linux"]) add(`Shell / ${os}`, `fleet("${os}", 1000, 520, "paused")`, 1000, 520, 8);
-  for (const os of ["macOS", "Windows", "Linux"]) [0, 1, 2, 3, 4].forEach((st) => add(`Menu / ${os} / ${["Running", "Needs setup", "Paused", "Tasks", "Update"][st]}`, `menu("${os}", ${st})`, 340, 380, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
+  for (const os of ["macOS", "Windows", "Linux"]) ["Running", "Needs setup", "Paused", "Tasks", "Update", "Stopped", "Not responding"].forEach((name, st) => add(`Menu / ${os} / ${name}`, `menu("${os}", ${st})`, 340, 640, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
   // Settings > Launch: every state at the three window widths, the login alert; notifications and the Mac app menu.
   for (const [w, fw, h] of [[1000, 1584, 1574], [650, 1188, 1795], [350, 1464, 1134]]) add(`Settings launch / States ${w}`, `launchStates(${w})`, fw, h, 27);
   add("Settings launch / Login alerts", "loginAlerts()", 1328, 526, 28); add("Alert / Launch at login", "loginAlertWin()", 1000, 520, 28); add("Narrow 350 / min window launch alert", "nLoginAlert()", 350, 500, 28);
