@@ -95,6 +95,19 @@ pub trait Runtime: Send + Sync {
 daemon, so after a switch a Rust daemon has to watch and stop a helper that Swift started, and the reverse. [01](01-contracts.md) step 3 must
 document it, with fixtures, before `kinhin-outside` starts. Both binaries stay on disk while such a helper runs.
 
+### What the Flutter app adds
+
+The Flutter app talks only to the daemon. The SwiftUI app does much of its work in its own process through `KinhinKit`, so the 29 RPC methods do not
+cover it. Two additions to the daemon follow, both allowed by protocol 1 because they only add:
+
+- **More methods**, for config edits, credentials, tasks, doctor and setup checks, toolchains, containers, installs, image builds and reset. The Flutter
+  design drafts the list by page. Each method calls code that `kinhin-config`, `kinhin-images` or `kinhin-features` already has for the CLI, appears in
+  `capabilities`, and is added to the schema and the contract suite first. Installs and builds are long, so they follow `bench_start`, `bench_status`
+  and `bench_cancel`: start, poll, cancel. Credentials can be set, checked and deleted over the RPC, never read back.
+- **Setup mode.** The Swift daemon exits when the config does not load or no account has a token, so a setup wizard could not reach it. The Rust daemon
+  serves the RPC without an engine instead: fleet methods answer the documented no-engine error, setup methods work, and the engine starts once
+  config and token are valid. This is a listed deviation from Swift. `daemon.lock` and the storage checks before any instance starts are unchanged.
+
 ## 4. Rules for every crate
 
 **Runtime and state.** Tokio, multi-threaded. The engine keeps Swift's shape: small independent leaf locks, held only to copy data in or out, never
