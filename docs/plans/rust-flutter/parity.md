@@ -49,8 +49,8 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); it waits f
 
 ## 4. Isolation and sandboxes
 
-Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for Gitea and Forgejo on the machine itself. It refuses a config with a setting for anything else, such as
-`tasks`, `projects`, `images` or `container` (`Unsupported`), so nothing runs there with less isolation than the file asks for.
+Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Gitea and Forgejo on the machine itself. It refuses a config with a setting for anything else, such as
+`projects`, `images` or `container` (`Unsupported`), so nothing runs there with less isolation than the file asks for.
 
 ### By feature
 
@@ -68,7 +68,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for Gitea and F
 | gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says | Uses it, and starts no strict container without `runsc` | `gvisorInstalled` in `isolation_status` (X6) |
 | Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker, probed from inside. Linux only | Softnet for Tart ([05](05-runtimes-images.md)) |
 | Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Refuses `toolchain_cache` | [05](05-runtimes-images.md) |
-| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words | Refuses `tasks` | `task_*` (R2, X2) |
+| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. A VM or the sandbox is `unavailable`: a run of it fails, and nothing starts | `task_save`, `task_check` (X2); VMs (R2); the sandbox (X6) |
 | Sandbox engine (srt, Node.js, ripgrep), profiles, read rules, hosts | Isolation | The same, else "Not checked" | None | `isolation_status` (X6) |
 | Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The same, else "Not checked" | None | `allow_own_user_sandbox` (X6, [09](09-macos-helper.md)) |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked" | No `kinhin sandbox` command | `kinhin sandbox setup`, `status`, `uninstall`, `allow-own-user` and the sudoers rule (X6, [09](09-macos-helper.md)) |
@@ -80,11 +80,11 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for Gitea and F
 
 | What happens | Swift | Flutter app and Rust daemon |
 |---|---|---|
-| Restart, update, a daemon of another version | Waits for tasks and for instances that start, up to two minutes. Tasks that still run keep the old daemon | The same, also in the app, which then says how many tasks run. The Rust daemon always counts none, as it has no tasks |
+| Restart, update, a daemon of another version | Waits for tasks and for instances that start, up to two minutes. Tasks that still run keep the old daemon | The same, also in the app, which then says how many tasks run |
 | A job on the machine itself | Goes on | Goes on: a process of its own looks after the runner |
 | Uninstall, reset | Asks, stops the fleet, cancels its jobs | The same questions |
 | Quit of the app | The daemon and its jobs go on | The same |
-| `cancel_tasks` | Cancels them | Answers "ok" and does nothing. It must refuse until there are tasks |
+| `cancel_tasks` | Cancels them | The same |
 
 ### By system
 
@@ -94,7 +94,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for Gitea and F
 | Jobs on the machine itself | With consent | With consent | With consent; not tried |
 | Sandboxed tasks | Seatbelt; strict ones as a sandbox user | bubblewrap, as the own user only; `strict` is refused | None. The app shows no sandbox there |
 | Permission for tasks as your own user | A file that only root can write | Not needed: these tasks always run as the own user | None |
-| Tried with this app | No | Yes, but for tasks and the sandbox | No |
+| Tried with this app | No | Yes, but for the sandbox | No |
 
 ### What strict refuses
 
@@ -128,7 +128,7 @@ Names and types are those of `app/lib/schema/sandbox_status.dart`, `tasks.dart` 
 
 **`allow_own_user_sandbox`** with `allowed` (flag). It asks for an administrator each time and answers nothing. When the administrator refuses, it fails and changes nothing (code `cancelled`).
 
-**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. For isolation these matter:
+**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has the first six. For isolation these matter:
 
 | Method | Field | Meaning |
 |---|---|---|
