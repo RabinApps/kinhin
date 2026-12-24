@@ -225,6 +225,8 @@ scripts/rust-check.sh --install-tools          # once: builds the tools at the v
 scripts/rust-check.sh                          # everything CI runs; scripts/check.sh --rust does the same
 scripts/rust-check.sh --fast                   # skips the tests and the coverage gate; iterate with this
 scripts/rust-check.sh --package kinhin-core    # lints and tests one crate
+scripts/rust/cross-clippy.sh x86_64-pc-windows-msvc    # lints for another system (rustup target add it first)
+cargo llvm-cov clean --workspace               # when the gate reports covered code after a change of dependencies
 ```
 
 - `scripts/check.sh` also runs this gate when `cargo` is installed. CI runs it on Linux, macOS and Windows
