@@ -15,7 +15,25 @@ pub fn variable(name: &str) -> String {
     env::var(name).unwrap_or_else(|_| panic!("{name} is not set: run scripts/rust/live-test.sh"))
 }
 
-/// A job as the server shows it.
+/// What the server is. The two differ in what their API says, see docs/forges/gitea.md.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Gitea,
+    Forgejo { major: u32 },
+}
+
+impl Kind {
+    /// From a version such as `1.26.4`, or `15.0.0+gitea-1.22.0` on Forgejo.
+    fn of(version: &str) -> Self {
+        if !version.contains("+gitea-") {
+            return Self::Gitea;
+        }
+        let major = version.split('.').next().unwrap().parse().unwrap();
+        Self::Forgejo { major }
+    }
+}
+
+/// A job as the server shows it, in Gitea's words.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Job {
     pub status: String,
@@ -36,19 +54,41 @@ pub struct Repository {
     /// `owner/name`.
     pub scope: String,
     pub token: String,
+    kind: Kind,
 }
 
 impl Repository {
     pub fn create(name: &str) -> Self {
         let token = fs::read_to_string(Path::new(&variable("KINHIN_LIVE_FOLDER")).join("token")).unwrap();
-        let repository = Self {
+        let mut repository = Self {
             url: variable("KINHIN_LIVE_URL"),
             scope: format!("{OWNER}/{name}"),
             token: token.trim().to_owned(),
+            kind: Kind::Gitea,
         };
+        let version = repository.send("GET", "version", None).unwrap();
+        repository.kind = Kind::of(version["version"].as_str().unwrap());
         let body = json!({"name": name, "auto_init": true, "default_branch": "main"});
         repository.send("POST", "user/repos", Some(&body)).unwrap();
         repository
+    }
+
+    /// What an account on this server has as its `forge`.
+    pub fn forge(&self) -> &'static str {
+        match self.kind {
+            Kind::Gitea => "gitea",
+            Kind::Forgejo { .. } => "forgejo",
+        }
+    }
+
+    /// Whether the server lists its runners and removes them. Forgejo does from 15.
+    pub fn lists_runners(&self) -> bool {
+        !matches!(self.kind, Kind::Forgejo { major: ..15 })
+    }
+
+    /// Whether the server ends a runner after its job when it is asked to. Forgejo does from 15.
+    pub fn holds_runners_to_one_job(&self) -> bool {
+        self.lists_runners()
     }
 
     fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
@@ -91,6 +131,13 @@ impl Repository {
 
     /// The last job `name`. One without a status when there is none, or the server does not say.
     pub fn job(&self, name: &str) -> Job {
+        match self.kind {
+            Kind::Gitea => self.listed_job(name),
+            Kind::Forgejo { .. } => self.task(name).unwrap_or_default(),
+        }
+    }
+
+    fn listed_job(&self, name: &str) -> Job {
         let answer = self.ask("jobs?limit=50").unwrap_or_default();
         let jobs = answer["jobs"].as_array().cloned().unwrap_or_default();
         let last = jobs
@@ -105,13 +152,59 @@ impl Repository {
         }
     }
 
+    /// Forgejo has no list of jobs, only one of tasks: the jobs that a runner has taken. It does not name the runner, so
+    /// the server's database has to.
+    fn task(&self, name: &str) -> Option<Job> {
+        let answer = self.ask("tasks?limit=50").ok()?;
+        let tasks = answer["workflow_runs"].as_array()?.iter();
+        let last = tasks
+            .filter(|task| task["name"] == name)
+            .max_by_key(|task| task["id"].as_i64())?;
+        let query = "SELECT action_runner.name FROM action_task JOIN action_runner \
+            ON action_runner.id = action_task.runner_id WHERE action_task.id = ";
+        let runner = select(&format!("{query}{}", last["id"].as_i64()?)).ok()?.concat();
+        let (status, conclusion) = match last["status"].as_str()? {
+            "running" => ("in_progress", ""),
+            conclusion => ("completed", conclusion),
+        };
+        Some(Job {
+            status: status.to_owned(),
+            conclusion: conclusion.to_owned(),
+            runner,
+        })
+    }
+
+    /// Whether the server answers.
+    pub fn is_up(&self) -> bool {
+        self.ask("tasks?limit=1").is_ok()
+    }
+
+    /// The runners that a server without a list of them keeps for good.
+    pub fn kept_runners(&self) -> Vec<String> {
+        let (_, name) = self.scope.split_once('/').unwrap();
+        let query = "SELECT action_runner.name FROM action_runner JOIN repository \
+            ON repository.id = action_runner.repo_id WHERE action_runner.deleted IS NULL AND repository.name = ";
+        select(&format!("{query}'{name}'")).unwrap()
+    }
+
     /// The names of the registered runners, or why the server does not say.
     pub fn runners(&self) -> Result<Vec<String>, String> {
         let answer = self.ask("runners")?;
-        let runners = answer["runners"].as_array().cloned().unwrap_or_default();
+        // Forgejo answers with the list alone.
+        let runners = answer.as_array().or(answer["runners"].as_array());
+        let runners = runners.cloned().unwrap_or_default();
         let name = |runner: &Value| runner["name"].as_str().unwrap_or_default().to_owned();
         Ok(runners.iter().map(name).collect())
     }
+}
+
+/// Asks Forgejo's database. Returns a line for each row.
+fn select(query: &str) -> Result<Vec<String>, String> {
+    let database = "/data/gitea/gitea.db";
+    let sqlite = ["exec", "--user", "1000", &container(), "sqlite3", "-readonly", database].map(str::to_owned);
+    let mut arguments: Vec<_> = sqlite.iter().map(String::as_str).collect();
+    arguments.push(query);
+    Ok(run("docker", &arguments)?.lines().map(str::to_owned).collect())
 }
 
 /// What the script calls the server's container.

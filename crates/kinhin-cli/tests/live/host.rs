@@ -70,7 +70,7 @@ impl TestHost {
 
     pub fn configure(&self, url: &str, isolation: &str, runners: usize) {
         let config = format!(
-            "accounts: [{{name: live, forge: gitea, scope: {scope}, instance: '{url}', allow_insecure_http: true}}]
+            "accounts: [{{name: live, forge: {forge}, scope: {scope}, instance: '{url}', allow_insecure_http: true}}]
 docker: {{image: {image}, cpus: 1, memory_gb: 1}}
 runtimes: {{default: docker, tart: {{enabled: false}}}}
 reserve: {{cpu: 0, memory_gb: 0, disk_gb: 0}}
@@ -79,6 +79,7 @@ isolation: {isolation}
 max_runners: {runners}
 poll_interval: 10
 ",
+            forge = self.repository.forge(),
             scope = self.repository.scope,
             image = variable("KINHIN_LIVE_IMAGE"),
         );
@@ -198,10 +199,16 @@ poll_interval: 10
     /// Waits until no instance, container or runner is left.
     pub async fn until_empty(&self) {
         let is_empty = async || {
-            let runners = self.repository.runners();
-            self.containers().is_empty() && runners == Ok(Vec::new()) && self.status().await.records.is_empty()
+            // A server without a list keeps its runners, see `finish`.
+            let has_none = !self.repository.lists_runners() || self.repository.runners() == Ok(Vec::new());
+            self.containers().is_empty() && has_none && self.status().await.records.is_empty()
         };
-        self.until("no instance, container or runner is left", is_empty).await;
+        let what = if self.repository.lists_runners() {
+            "no instance, container or runner is left"
+        } else {
+            "no instance or container is left"
+        };
+        self.until(what, is_empty).await;
     }
 
     pub fn log(&self) -> String {
@@ -215,6 +222,14 @@ poll_interval: 10
         self.until_empty().await;
         assert_eq!(daemon.end(Signal::TERM).await, Some(0));
         assert!(!self.log().contains(&self.repository.token), "the log shows the token");
+        if !self.repository.lists_runners() {
+            // Nobody can remove them: a server that learns to has to be treated as one that lists them.
+            let refusal = self.repository.runners().unwrap_err();
+            assert!(refusal.contains("404"), "{refusal}");
+            let kept = self.repository.kept_runners();
+            assert!(!kept.is_empty());
+            self.say(&format!("the server cannot remove runners and keeps {}", kept.len()));
+        }
     }
 }
 

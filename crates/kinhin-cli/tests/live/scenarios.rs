@@ -10,7 +10,7 @@ use tokio::time::sleep;
 use crate::disk::SmallDisk;
 use crate::docker::run;
 use crate::host::TestHost;
-use crate::server::{Down, Hanging, base64, private_address, variable};
+use crate::server::{Down, Hanging, Job, base64, private_address, variable};
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "scripts/rust/live-test.sh runs it"]
@@ -57,7 +57,19 @@ async fn a_job_outlives_its_daemon_and_the_records() {
     assert_eq!(host.containers(), std::slice::from_ref(&instance));
     fs::write(host.support().join("state/fleet.json"), "[{\"id\": tru").unwrap();
     let third = host.daemon().await;
-    host.until("the job is found without records", is_adopted).await;
+    if host.repository.lists_runners() {
+        host.until("the job is found without records", is_adopted).await;
+    } else {
+        // Nothing says which instance has the job. So each one without a record stays while any job runs.
+        let question = format!("no record of {instance}; asking every forge whether it runs a job");
+        host.until("the instance is kept without records", async || {
+            host.log().contains(&question)
+        })
+        .await;
+        sleep(Duration::from_secs(12)).await;
+        assert_eq!(host.repository.job("long").status, "in_progress");
+        assert_eq!(host.containers(), std::slice::from_ref(&instance));
+    }
     let job = host.until_ended("long", "success").await;
     assert_eq!(job.runner, instance);
     host.until_empty().await;
@@ -87,8 +99,7 @@ async fn a_server_that_hangs_or_is_down_costs_no_job() {
     sleep(Duration::from_secs(12)).await;
     assert_eq!(host.instances(VmPhase::Busy).await, std::slice::from_ref(&instance));
     drop(down);
-    host.until("the server is back", async || host.repository.runners().is_ok())
-        .await;
+    host.until("the server is back", async || host.repository.is_up()).await;
     assert_eq!(host.until_ended("down", "success").await.runner, instance);
     host.until_empty().await;
     host.finish(daemon).await;
@@ -180,11 +191,17 @@ async fn docker_that_goes_away_costs_no_job() {
     host.repository.dispatch("after");
     sleep(Duration::from_secs(12)).await;
     assert_eq!(host.containers(), std::slice::from_ref(&instance));
+    if !host.repository.lists_runners() {
+        // The server cannot remove the runner either, so that one goes on taking jobs.
+        assert_eq!(host.until_ended("after", "success").await.runner, instance);
+    }
 
     host.docker.come_back();
     host.say("docker is back");
-    let job = host.until_ended("after", "success").await;
-    assert_ne!(job.runner, instance);
+    if host.repository.lists_runners() {
+        let job = host.until_ended("after", "success").await;
+        assert_ne!(job.runner, instance);
+    }
     host.until_empty().await;
     host.finish(daemon).await;
 }
@@ -198,6 +215,23 @@ fn reach(addresses: &[String]) -> String {
     format!("found=0\n{}exit $found", try_each.collect::<String>())
 }
 
+/// An older Forgejo would give a runner's credential any number of jobs. The runner of the test image does not hide it
+/// from its job, as the one that kinhin builds does. So kinhin has to say why it starts none, and the job has to wait.
+async fn no_strict_job_runs(host: &TestHost) {
+    host.repository.commit("waits", &[("waits", "echo never")]);
+    let daemon = host.daemon().await;
+    host.repository.dispatch("waits");
+    let refusal = "isolation: strict starts no runner here: this server ignores --ephemeral";
+    let is_said = async || host.alerts().await.contains(refusal);
+    host.until("an alert says that strict refuses the server", is_said)
+        .await;
+    assert!(host.support().join("state/one-job-unenforced/live").exists());
+    assert_eq!(host.repository.job("waits"), Job::default());
+    assert_eq!(host.instances(VmPhase::Busy).await, Vec::<String>::new());
+    host.finish(daemon).await;
+    assert_eq!(host.repository.job("waits"), Job::default());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "scripts/rust/live-test.sh runs it"]
 async fn a_strict_job_is_alone_and_reaches_nothing_private() {
@@ -208,6 +242,9 @@ async fn a_strict_job_is_alone_and_reaches_nothing_private() {
     }
     let host = TestHost::new("strict", 1).await;
     host.configure(&public, "strict", 1);
+    if !host.repository.holds_runners_to_one_job() {
+        return no_strict_job_runs(&host).await;
+    }
     // The server on this machine's own address, and in Docker's network.
     let machine = variable("KINHIN_LIVE_URL").replace("http://", "");
     let forbidden = [machine, format!("{}:3000", private_address())];
@@ -250,10 +287,14 @@ printf 'an %s line %s' unfinished \"$secret\" | tee -a /opt/gitea-runner/run-*/j
     let daemon = host.daemon().await;
     let instance = host.run_job("talks").await;
     let client = host.client();
-    let detail = client.pipeline_detail(&instance).await.unwrap().unwrap();
+    // Forgejo does not say which job a runner has. Then there is a pipeline as soon as the job's output arrives.
+    let detail = async || client.pipeline_detail(&instance).await.unwrap();
+    host.until("the job has a pipeline", async || detail().await.is_some())
+        .await;
+    let detail = detail().await.unwrap();
     host.say(&format!("  {} {:?}", detail.title, detail.jobs));
     let asked = PipelineLogRequest {
-        id: instance,
+        id: instance.clone(),
         job_id: detail.jobs[0].id.clone(),
         step_index: None,
     };

@@ -1,9 +1,13 @@
 #!/bin/bash
-# Runs real jobs with the real `kinhin-rs`: a throwaway Gitea and this machine's Docker (crates/kinhin-cli/tests/live).
+# Runs real jobs with the real `kinhin-rs`: a throwaway Gitea or Forgejo and this machine's Docker
+# (crates/kinhin-cli/tests/live).
 #
 #   scripts/rust/live-test.sh [test options]    such as `strict` (only that scenario) or `--test-threads=1`
 #
-#   KINHIN_LIVE_SERVER_IMAGE   the server, default gitea/gitea:1.26.4
+#   KINHIN_LIVE_SERVER_IMAGE   the server, default gitea/gitea:1.26.4. It also passes on Forgejo 11 and 15, such as
+#                              data.forgejo.org/forgejo/forgejo:15. What an older Forgejo cannot do is checked as such:
+#                              see lists_runners and holds_runners_to_one_job in tests/live/server.rs
+#   RUST_TEST_THREADS          how many scenarios run at once, default 2
 #   KINHIN_LIVE_ADDRESS        an address of this machine that containers reach too, default that of Docker's bridge
 #   KINHIN_LIVE_PORT           the server's port there, default 3001
 #   KINHIN_LIVE_CA             a file with certificates, for a network whose proxy opens TLS connections. kinhin cannot
@@ -138,9 +142,11 @@ fi
 echo "live test: $server_image is at $url"
 export KINHIN_LIVE_PREFIX="$prefix" KINHIN_LIVE_SERVER="$server" KINHIN_LIVE_IMAGE="$runner_image" \
     KINHIN_LIVE_URL="$url" KINHIN_LIVE_PUBLIC_URL="$public_url" KINHIN_LIVE_FOLDER="$folder"
+# Not as an argument, which could then not be given again.
+export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"
 # In a process group of their own and waited for, so that a signal to this script ends them at once.
 set -m
-cargo test --locked --package kinhin-cli --test live -- --ignored --nocapture --test-threads=2 "$@" &
+cargo test --locked --package kinhin-cli --test live -- --ignored --nocapture "$@" &
 tests=$!
 set +m
 wait "$tests"
