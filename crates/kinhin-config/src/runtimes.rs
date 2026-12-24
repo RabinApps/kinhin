@@ -1,0 +1,251 @@
+//! `runtimes:`: which runtime takes which jobs, and which runtimes this host has.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kinhin_domain::{HostFacts, IsolationMode, RuntimeId};
+
+use crate::containers::Container;
+use crate::docker::Docker;
+use crate::error::{ConfigError, Result};
+use crate::value::{double, isolation, listed};
+use crate::{suggestion, written};
+
+/// `runtimes:`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Runtimes {
+    /// `runtimes.default`: where a job runs that no route is about.
+    pub default: RuntimeId,
+    /// `runtimes.budget`: the share of the host each runtime has. What is left is the default runtime's.
+    pub budget: BTreeMap<RuntimeId, f64>,
+    /// `runtimes.routes`: the first one about a job counts.
+    pub routes: Vec<Route>,
+    /// `runtimes.tart.enabled`: Tart VMs take jobs.
+    pub tart_enabled: bool,
+    /// `runtimes.borrow_idle`: containers may use what the other runtimes leave idle.
+    pub borrow_idle: bool,
+}
+
+/// One `runtimes.routes` entry: where the jobs of a repository, or of one of its workflows, run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Route {
+    /// `owner/name` or `owner/name@Workflow`.
+    pub pattern: String,
+    /// Where they run. [`RuntimeId::Host`] is only possible when the user consented to it.
+    pub runtime: RuntimeId,
+    /// Their isolation, or `None` for the project's or the fleet's.
+    pub isolation: Option<IsolationMode>,
+}
+
+/// A route whose runtime has not been looked up.
+struct NamedRoute<'a> {
+    pattern: &'a str,
+    runtime: &'a str,
+    isolation: Option<IsolationMode>,
+}
+
+/// Reads `runtimes:`. It can only name what the other sections configure.
+pub(crate) fn read(
+    written: &written::Runtimes,
+    container: Option<&Container>,
+    docker: Option<&Docker>,
+    host: &HostFacts,
+) -> Result<Runtimes> {
+    let budget = written
+        .budget
+        .iter()
+        .flatten()
+        .map(|(name, weight)| (name.as_str(), *weight));
+    let budget: BTreeMap<&str, f64> = budget.collect();
+    for (runtime, weight) in &budget {
+        if !(*weight > 0.0 && *weight <= 1.0) {
+            invalid!(
+                "runtimes.budget weights must be in (0, 1], got {runtime}: {}",
+                double(*weight)
+            );
+        }
+    }
+    let routes = read_routes(written.routes.as_deref().unwrap_or_default())?;
+    let platform_default = RuntimeId::platform_default(host);
+    let default = written.default.as_deref().unwrap_or(platform_default.as_str());
+    let names = budget
+        .keys()
+        .copied()
+        .chain(routes.iter().map(|route| route.runtime))
+        .chain([default]);
+    // In order, so that of several unknown names always the same one is reported.
+    let by_name = names
+        .collect::<BTreeSet<&str>>()
+        .into_iter()
+        .map(|name| Ok((name, find_runtime(name)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    let references = |runtime: RuntimeId| by_name.values().any(|other| *other == runtime);
+    if written.default.as_deref() == Some(RuntimeId::Host.as_str()) {
+        invalid!("runtimes.default cannot be 'host' — host execution is opt-in per route (with consent: true)");
+    }
+    if references(RuntimeId::AppleContainer) && container.is_none() {
+        invalid!(
+            "runtimes routes reference 'appleContainer' but no container: section is configured (it needs an image)"
+        );
+    }
+    if references(RuntimeId::Docker) && docker.is_none() {
+        invalid!("runtimes routes reference 'docker' but no docker: section is configured (it needs an image)");
+    }
+    // `by_name` has every name there is.
+    let budget = by_name
+        .iter()
+        .filter_map(|(name, runtime)| Some(*runtime).zip(budget.get(name).copied()));
+    let routes = routes.into_iter().filter_map(|route| {
+        by_name.get(route.runtime).map(|runtime| Route {
+            pattern: route.pattern.to_owned(),
+            runtime: *runtime,
+            isolation: route.isolation,
+        })
+    });
+    let tart_enabled = written.tart.as_ref().and_then(|tart| tart.enabled);
+    let runtimes = Runtimes {
+        default: by_name.get(default).copied().unwrap_or(platform_default),
+        budget: budget.collect(),
+        routes: routes.collect(),
+        tart_enabled: tart_enabled.unwrap_or(RuntimeId::Tart.is_available(host)),
+        borrow_idle: written.borrow_idle.unwrap_or(false),
+    };
+    check_enabled(&runtimes, container, docker)?;
+    let total: f64 = runtimes.budget.values().sum();
+    if total > 1.0001 {
+        invalid!("runtimes.budget weights sum to {total:.2} — the total must be <= 1.0");
+    }
+    Ok(runtimes)
+}
+
+fn find_runtime(name: &str) -> Result<RuntimeId> {
+    RuntimeId::from_raw(name).ok_or_else(|| {
+        let known = || RuntimeId::ALL.iter().map(|runtime| runtime.as_str());
+        let hint = suggestion::hint(name, known());
+        ConfigError::Invalid(format!(
+            "runtimes: unknown runtime '{name}'{hint} (known: {})",
+            listed(known())
+        ))
+    })
+}
+
+/// Some runtime has to take jobs, and so has each one that a job is sent to. A share of the budget for one that takes
+/// none is ignored.
+fn check_enabled(runtimes: &Runtimes, container: Option<&Container>, docker: Option<&Docker>) -> Result<()> {
+    let container_enabled = container.is_some_and(|container| container.enabled_pools().next().is_some());
+    let docker_enabled = docker.is_some_and(|docker| docker.enabled);
+    if !(runtimes.tart_enabled || container_enabled || docker_enabled) {
+        invalid!("every pool is disabled — keep at least one of runtimes.tart, container or docker enabled");
+    }
+    let is_used = |runtime| runtimes.default == runtime || runtimes.routes.iter().any(|route| route.runtime == runtime);
+    for (runtime, enabled, reason) in [
+        (
+            RuntimeId::AppleContainer,
+            container_enabled,
+            "container.enabled is false or every container pool is disabled",
+        ),
+        (RuntimeId::Docker, docker_enabled, "docker.enabled is false"),
+        (RuntimeId::Tart, runtimes.tart_enabled, "runtimes.tart.enabled is false"),
+    ] {
+        if !enabled && is_used(runtime) {
+            invalid!(
+                "runtimes routes or default reference '{}' but {reason} — enable it or point the route/default at an \
+                 enabled pool",
+                runtime.as_str()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn read_routes(written: &[written::Route]) -> Result<Vec<NamedRoute<'_>>> {
+    let routes = written.iter().map(read_route).collect::<Result<Vec<_>>>()?;
+    let mut patterns = BTreeSet::new();
+    if let Some(route) = routes.iter().find(|route| !patterns.insert(route.pattern)) {
+        invalid!("duplicate runtimes.routes pattern '{}'", route.pattern);
+    }
+    Ok(routes)
+}
+
+fn read_route(written: &written::Route) -> Result<NamedRoute<'_>> {
+    let pattern = written.pattern.as_deref().unwrap_or_default();
+    if pattern.is_empty() {
+        invalid!("runtimes.routes entries need a non-empty pattern");
+    }
+    let key = format!("runtimes.routes entry '{pattern}'");
+    let runtime = written.runtime.as_deref().unwrap_or_default();
+    if runtime.is_empty() {
+        invalid!("{key} needs a runtime");
+    }
+    let repository = pattern.split('@').find(|part| !part.is_empty()).unwrap_or_default();
+    if repository.split('/').filter(|part| !part.is_empty()).count() != 2 {
+        let forms = if pattern.contains('@') {
+            "owner/name@Workflow or owner/name"
+        } else {
+            "owner/name (or owner/name@Workflow)"
+        };
+        invalid!("runtimes.routes pattern '{pattern}' must be {forms}");
+    }
+    let is_host = runtime == RuntimeId::Host.as_str();
+    if is_host && written.consent != Some(true) {
+        invalid!(
+            "{key} targets runtime 'host' — jobs run directly on your Mac, unisolated. Review the risk, then add \
+             \"consent: true\" to the route"
+        );
+    }
+    if !is_host && written.consent.is_some() {
+        invalid!("{key}: consent applies to host routes only");
+    }
+    let isolation = isolation(written.isolation.as_deref(), &format!("{key} isolation"))?;
+    // Routes match exactly, so this one would never set it.
+    if isolation.is_some() && pattern.contains('*') {
+        invalid!(
+            "{key}: a route that sets isolation must name one repository (routes match exactly; for owner/* use a \
+             projects: entry)"
+        );
+    }
+    if let Some(isolation) = isolation.filter(|mode| is_host && *mode != IsolationMode::Off) {
+        invalid!(
+            "{key}: host jobs run unisolated, so isolation can only be none here (use a tart, appleContainer or docker \
+             route for {})",
+            isolation.as_str()
+        );
+    }
+    Ok(NamedRoute {
+        pattern,
+        runtime,
+        isolation,
+    })
+}
+
+/// Refuses what this host cannot run. Without `runtimes:`, a host that has no Tart runs jobs in Docker.
+pub(crate) fn for_host(
+    runtimes: Option<Runtimes>,
+    container: Option<&Container>,
+    docker: Option<&Docker>,
+    host: &HostFacts,
+) -> Result<Option<Runtimes>> {
+    if RuntimeId::Tart.is_available(host) {
+        return Ok(runtimes);
+    }
+    let noun = host.os.noun();
+    if container.is_some() {
+        invalid!("container: is Mac only — use a docker: section on a {noun}");
+    }
+    if !docker.is_some_and(|docker| docker.enabled) {
+        invalid!("a {noun} runs jobs in Docker — add a docker: section with an image");
+    }
+    let runtimes = runtimes.unwrap_or(Runtimes {
+        default: RuntimeId::Docker,
+        budget: BTreeMap::new(),
+        routes: Vec::new(),
+        tart_enabled: false,
+        borrow_idle: false,
+    });
+    let routed = runtimes.routes.iter().map(|route| route.runtime);
+    let tart = runtimes.tart_enabled.then_some(RuntimeId::Tart);
+    let mut used = [runtimes.default].into_iter().chain(routed).chain(tart);
+    if let Some(missing) = used.find(|runtime| !runtime.is_available(host)) {
+        invalid!("runtimes: '{}' is Mac only — a {noun} runs 'docker'", missing.as_str());
+    }
+    Ok(Some(runtimes))
+}

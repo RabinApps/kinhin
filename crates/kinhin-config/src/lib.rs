@@ -1,2 +1,80 @@
-//! Loading, checking and editing config.yaml.
+//! Loading and checking `config.yaml`.
+//!
+//! [`load`] takes the text of the file and the [`Facts`] it is checked against, and gives a [`Config`] or the first
+//! thing that is wrong. It reads no file, clock or environment: what it cannot know it asks the caller's [`HostProbe`].
+//! It accepts what the Swift loader accepts, and refuses the rest with the same words.
 #![forbid(unsafe_code)]
+
+#[macro_use]
+mod error;
+#[macro_use]
+mod value;
+#[macro_use]
+mod yaml;
+
+mod accounts;
+mod alerts;
+mod caches;
+mod catalog;
+mod config;
+mod containers;
+mod cron;
+mod docker;
+mod eta;
+mod facts;
+mod fleet;
+mod healing;
+mod image_updates;
+mod images;
+mod isolation;
+mod min_idle;
+mod oci;
+mod placement;
+mod project_file;
+mod projects;
+mod read_rules;
+mod run_flags;
+mod runtimes;
+mod schema;
+mod storage;
+mod suggestion;
+mod tart_image;
+mod task_hosts;
+mod tasks;
+mod telemetry;
+mod text;
+mod toolchains;
+mod url;
+mod vm;
+mod written;
+
+pub use accounts::{Account, ScaleSet};
+pub use alerts::{AlertEventKind, AlertSeverity, Alerts, Webhook, WebhookFormat};
+pub use caches::{TartCache, ToolchainCache};
+pub use catalog::ToolchainPlatform;
+pub use config::{Config, Loaded, load};
+pub use containers::{Container, InnerDocker, Pool};
+pub use cron::{CronError, CronExpression, CronField, CronFieldProblem};
+pub use docker::{ContainerSandbox, Docker};
+pub use error::ConfigError;
+pub use eta::Eta;
+pub use facts::{Facts, FileId, HostProbe};
+pub use fleet::Fleet;
+pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
+pub use image_updates::{ImageUpdateMode, ImageUpdates};
+pub use images::Image;
+pub use placement::{Placement, Size};
+pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
+pub use projects::Project;
+pub use runtimes::{Route, Runtimes};
+pub use storage::Storage;
+pub use tasks::{
+    MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,
+};
+pub use telemetry::{CaFileError, JobAttribute, ListenAddress, LogFormat, LogLevel, OtlpProtocol, Signal, Telemetry};
+pub use toolchains::{advertised_labels, tool_labels};
+pub use vm::{Guest, Reserve, Vm};
+pub use yaml::SyntaxError;
+
+/// Ends an error about a key that an older version had.
+const CONFIG_MIGRATE: &str = "`kinhin config migrate` translates the old keys";

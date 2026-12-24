@@ -1,0 +1,24 @@
+//! Loading whole config files, as the daemon does.
+#![cfg(test)]
+
+mod accounts;
+mod alerts;
+mod containers;
+mod corpus;
+mod cron;
+mod docker;
+mod document;
+mod fleet;
+mod healing;
+mod images;
+mod isolation;
+mod min_idle;
+mod placement;
+mod projects;
+mod read_rules;
+mod runtimes;
+mod storage;
+mod support;
+mod tasks;
+mod telemetry;
+mod toolchains;
