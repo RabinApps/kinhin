@@ -101,7 +101,7 @@ The Flutter app talks only to the daemon. The SwiftUI app does much of its work 
 cover it. Two additions to the daemon follow, both allowed by protocol 1 because they only add:
 
 - **More methods**, for config edits, credentials, tasks, doctor and setup checks, toolchains, containers, installs, image builds and reset. The Flutter
-  design drafts the list by page. Each method calls code that `kinhin-config`, `kinhin-images` or `kinhin-features` already has for the CLI, appears in
+  [design](flutter-design.md#what-the-rpc-lacks) drafts the list by page. Each method calls code that `kinhin-config`, `kinhin-images` or `kinhin-features` already has for the CLI, appears in
   `capabilities`, and is added to the schema and the contract suite first. Installs and builds are long, so they follow `bench_start`, `bench_status`
   and `bench_cancel`: start, poll, cancel. Credentials can be set, checked and deleted over the RPC, never read back.
 - **Setup mode.** The Swift daemon exits when the config does not load or no account has a token, so a setup wizard could not reach it. The Rust daemon
