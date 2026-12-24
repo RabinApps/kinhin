@@ -125,11 +125,14 @@ lock or the socket does not work, the app starts all the same. Checked by hand o
 
 **The app's own log.** `AppLog` holds what the app did and what failed, and writes it to `logs/kinhin-app.log` in the support directory. The format, the size and the older files are those of `kinhin.log`, but
 the file is another one, because two programs cannot rotate the same file. `LogsController` puts its lines among the daemon's. Every line loses its credentials first: `log_redactor.dart` has the rules of
-the Swift app, and a test compares them. A controller that is given a credential also calls `AppLog.hide` with it, so do that for a new one. A failure of the fleet's actions is noted, but not every dialog,
-as the Swift app does.
+the Swift app, and a test compares them. A controller that is given a credential also calls `AppLog.hide` with it, so do that for a new one. The Swift app also notes every
+error dialog. This one notes only failed actions of the fleet, the login item and the updates.
 
 **Failures.** `watchFailures` notes each error that nothing in Dart handled. The app goes on after one, so nothing is said at once. `FailureRecord` keeps the first one in `app-failure.txt`
 until the user quits; if the app ends in another way, the next start shows the Swift app's alert. A failure in native code leaves no reason, and so no alert.
+
+**The Swift app's preferences.** The first start on macOS takes over the launch mode, through `OldPreferencesChannel.swift` and `takeOldPreferences`. The rest has no counterpart here; see
+[user migration](user-migration.md).
 
 **Menus of macOS.** `appMenus` lists them, and `macos/Runner/AppMenu.swift` builds them from what it gets over the channel `kinhin/menu`. Flutter's `PlatformMenuBar` is not used: it has no
 rows for Cut, Copy and Paste, and without those the shortcuts do not work in the system's own panels. It always has both "Settings…" and "Setup…"; the tray has "Setup…" only until setup is

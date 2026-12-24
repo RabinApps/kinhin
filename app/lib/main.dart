@@ -13,6 +13,7 @@ import 'rpc/support_directory.dart';
 import 'state/app_log.dart';
 import 'state/failure_record.dart';
 import 'state/log_file.dart';
+import 'state/old_preferences.dart';
 import 'state/preferences_store.dart';
 import 'ui/system/failure_host.dart';
 
@@ -37,13 +38,15 @@ Future<void> main({
   final failures = FailureRecord(log, directory);
   watchFailures(failures);
   log.info('main', 'the app starts');
+  final preferences = FilePreferencesStore(directory);
+  if (services.oldPreferences case final old?) await takeOldPreferences(preferences, old.launchMode, log: log);
   // The alert keeps the words that it opens with.
   if (failures.last != null) await locale;
   runApp(
     KinhinApp(
       client: chooseClient(os: os, environment: environment, workingDirectory: workingDirectory, allowDemo: kDebugMode),
       services: services,
-      preferences: FilePreferencesStore(directory),
+      preferences: preferences,
       log: log,
       failures: failures,
     ),

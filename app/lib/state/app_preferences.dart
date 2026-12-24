@@ -25,6 +25,12 @@ final class AppPreferences extends ChangeNotifier {
   /// Reads the preferences from [_store].
   AppPreferences(this._store) : _values = _store.read();
 
+  /// Where the [launchMode] is stored, by its name.
+  static const launchModeKey = 'launchMode';
+
+  /// Whether the preferences of the SwiftUI app were taken over.
+  static const oldTakenKey = 'oldPreferencesTaken';
+
   final PreferencesStore _store;
   final Map<String, Object?> _values;
   String? _problem;
@@ -34,8 +40,8 @@ final class AppPreferences extends ChangeNotifier {
   String? get problem => _problem;
 
   /// What the app shows of itself.
-  LaunchMode get launchMode => _named(LaunchMode.values, 'launchMode') ?? LaunchMode.windowAndMenuBar;
-  set launchMode(LaunchMode mode) => _set('launchMode', mode.name);
+  LaunchMode get launchMode => _named(LaunchMode.values, launchModeKey) ?? LaunchMode.windowAndMenuBar;
+  set launchMode(LaunchMode mode) => _set(launchModeKey, mode.name);
 
   /// The code of the language the user chose, such as `de`; null for the system's.
   String? get language => switch (_values['language']) {
@@ -59,9 +65,9 @@ final class AppPreferences extends ChangeNotifier {
   /// Called after a [reset], to undo what the app itself set up in the system.
   void Function()? onReset;
 
-  /// Forgets everything, as if the app had never run.
+  /// Forgets everything, as if the app had never run. The SwiftUI app's preferences do not come back either.
   void reset() {
-    _values.clear();
+    _values.removeWhere((key, _) => key != oldTakenKey);
     _save();
     onReset?.call();
   }

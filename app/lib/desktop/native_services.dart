@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'channel_app_intents.dart';
 import 'channel_app_menu.dart';
+import 'channel_old_preferences.dart';
 import 'channel_updater.dart';
 import 'keep_awake.dart';
 import 'native_login_item.dart';
@@ -22,6 +23,7 @@ SystemServices nativeServices() => SystemServices(
   keepAwake: _keepAwake(),
   loginItem: nativeLoginItem(),
   updater: Platform.isMacOS ? const ChannelUpdater() : null,
+  oldPreferences: Platform.isMacOS ? const ChannelOldPreferences() : null,
 );
 
 KeepAwake _keepAwake() {

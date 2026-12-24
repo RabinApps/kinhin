@@ -6,10 +6,12 @@ import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
+import 'package:kinhin_app/desktop/old_preferences.dart';
 import 'package:kinhin_app/desktop/only_copy.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/support_directory.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,7 +57,7 @@ void main() {
         folder.deleteSync(recursive: true);
       });
       await program.main(
-        makeServices: () => SystemServices(window: FakeAppWindow()),
+        makeServices: () => SystemServices(window: FakeAppWindow(), oldPreferences: _OldPreferences()),
         copy: copy,
         environment: {'KINHIN_SUPPORT_DIR': folder.path},
       );
@@ -66,8 +68,14 @@ void main() {
     await tester.pump();
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.textContaining('the reason'), findsOneWidget);
+    expect(FilePreferencesStore(folder).read()['launchMode'], 'windowOnly');
     expect(File('${folder.path}/logs/kinhin-app.log').readAsStringSync(), contains('[info] [main] the app starts'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+}
+
+final class _OldPreferences implements OldPreferences {
+  @override
+  Future<String?> launchMode() async => 'mainWindowOnly';
 }

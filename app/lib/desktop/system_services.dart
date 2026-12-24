@@ -4,6 +4,7 @@ import 'app_window.dart';
 import 'keep_awake.dart';
 import 'login_item.dart';
 import 'notifier.dart';
+import 'old_preferences.dart';
 import 'tray.dart';
 import 'updater.dart';
 
@@ -20,6 +21,7 @@ final class SystemServices {
     this.keepAwake,
     this.loginItem,
     this.updater,
+    this.oldPreferences,
   });
 
   /// The window.
@@ -45,4 +47,7 @@ final class SystemServices {
 
   /// Updates the app.
   final Updater? updater;
+
+  /// What the SwiftUI app stored (macOS only).
+  final OldPreferences? oldPreferences;
 }

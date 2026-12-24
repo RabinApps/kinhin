@@ -54,7 +54,6 @@ None of these needs the daemon to change.
 
 **Outside the window**
 
-- Old preferences (launch mode, auto-start) are not taken over from the Swift app. The login item belongs to the bundle id.
 - `KINHIN_DEMO` does not play the scripted demo that records the launch video.
 - `Info.plist` lacks the languages, the display name and the reason for using the local network.
 
