@@ -450,6 +450,7 @@ void main() {
     expect(buttonNamed('Copied'), findsOneWidget);
     await press(tester, buttonNamed('Read the docs: per-project toolchains'));
     expect(desktop.opened, ['${ToolchainsGuide.docs}']);
+    expect(find.textContaining('still run kinhin-toolchain install per job'), findsOneWidget);
     await press(tester, find.byTooltip('Tune it (optional)'));
     expect(find.byType(ToolchainsGuide), findsNothing);
   });

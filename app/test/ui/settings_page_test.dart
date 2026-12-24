@@ -498,6 +498,7 @@ void main() {
     testWidgets('are removed after a question', (tester) async {
       await open(tester);
       await _tap(tester, _button('Uninstall sandbox'));
+      expect(find.textContaining('until kinhin sandbox setup runs again'), findsOneWidget);
       await _tap(tester, _onTop('Cancel'));
       expect(client.jobs.requests, isEmpty);
       await _tap(tester, _button('Uninstall sandbox'));
@@ -659,6 +660,7 @@ void main() {
       client.settings.knowsSandboxUsers = false;
       await _tap(tester, _button('Reset kinhin…'));
       expect(find.byType(ChoiceBox), findsNWidgets(3));
+      expect(find.textContaining('kinhin daemon install reinstalls it.'), findsOneWidget);
       expect(choice, findsNothing);
       expect(find.textContaining('the daemon and the toolchain cache.'), findsOneWidget);
     });
