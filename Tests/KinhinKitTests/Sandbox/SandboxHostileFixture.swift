@@ -90,7 +90,7 @@ struct SandboxHostileFixture {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("ATTACK-RAN"), output)
         return output

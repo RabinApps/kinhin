@@ -38,7 +38,7 @@ final class SandboxTaskExecutorTests: XCTestCase {
         XCTAssertTrue(script.contains("export K='v'"), script)
         let settings = try String(contentsOf: run.appendingPathComponent("srt.json"), encoding: .utf8)
         XCTAssertTrue(settings.contains("example.com"), settings)
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(FileManager.default.fileExists(atPath: run.path))
     }
 
@@ -63,7 +63,7 @@ final class SandboxTaskExecutorTests: XCTestCase {
             let argv = call.prefix { $0 != "<stdin>" }
             XCTAssertFalse(argv.contains { $0.contains("env-secret-decoy") }, "\(argv)")
         }
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testAFailureShowsSrtErrorsAndTheBlockedSimulator() async throws {

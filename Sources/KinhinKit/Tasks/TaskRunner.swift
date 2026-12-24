@@ -206,7 +206,13 @@ public struct TaskRunner: Sendable {
 
         if case .cancelled = outcome {} else { await collect(task, execution: execution, record: &record) }
         // Teardown runs even when the caller was cancelled: a cancelled task would skip an await-based cleanup.
-        await Task.detached { await execution.destroy() }.value
+        do {
+            try await Task.detached { try await execution.destroy() }.value
+        } catch {
+            // What the run left behind is a failure of the run, and its instance is not reused.
+            if let error = error as? TaskError { return .failed(.taskError(error), retryable: false) }
+            return .failed(.lostTask(detail: "teardown failed: \(error.localizedDescription)"), retryable: false)
+        }
         return outcome
     }
 

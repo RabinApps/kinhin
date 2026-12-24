@@ -36,6 +36,40 @@ final class ConfigMigratorTests: XCTestCase {
         }
     }
 
+    // MARK: - provision_script
+
+    func testTheTopLevelProvisionScriptMovesToBothTartGuests() throws {
+        let yaml = """
+            accounts:
+              - name: github
+                forge: github
+                scope: acme/widgets
+            # bake my tools
+            provision_script: "~/kinhin/provision.sh"
+            max_runners: 3
+            """
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
+        let cfg = try parsed(migration)
+        XCTAssertEqual(
+            cfg.tart,
+            KinhinConfig.TartConfig(
+                macOSProvisionScript: "~/kinhin/provision.sh", linuxProvisionScript: "~/kinhin/provision.sh"))
+        XCTAssertEqual(cfg.maxRunners, 3)
+        XCTAssertTrue(migration.yaml.contains("# bake my tools"), migration.yaml)
+        XCTAssertFalse(migration.yaml.contains("\nprovision_script:"), migration.yaml)
+        XCTAssertEqual(migration.changes.count, 1)
+        XCTAssertTrue(migration.warnings.contains { $0.contains("per guest OS") }, "\(migration.warnings)")
+        XCTAssertTrue(try ConfigMigrator.migrate(migration.yaml, host: .macOS()).isNoop, "idempotent")
+    }
+
+    func testAnEmptyTopLevelProvisionScriptIsRemoved() throws {
+        let migration = try ConfigMigrator.migrate(
+            "accounts: [{name: github, forge: github, scope: acme/widgets}]\nprovision_script: \"\"\n",
+            host: .macOS())
+        XCTAssertEqual(try parsed(migration).tart, KinhinConfig.TartConfig())
+        XCTAssertFalse(migration.yaml.contains("provision_script"), migration.yaml)
+    }
+
     // MARK: - repo:
 
     func testRepoBecomesTheGitHubAccount() throws {

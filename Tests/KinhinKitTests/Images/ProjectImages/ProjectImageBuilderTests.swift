@@ -29,14 +29,16 @@ final class ProjectImageBuilderTests: XCTestCase {
             let target: String
             let provision: String?
             let shareCache: Bool
+            let stepTimeout: TimeInterval?
         }
         let bakes = Locked<[Baked]>([])
         let builder = ProjectImageBuilder(
             tart: tart, store: ProjectImageStore(directory: dir), baseImage: "tahoe-base",
+            stepTimeout: 5400,
             bake: { options in
                 let baked = Baked(
                     source: options.source, target: options.target, provision: options.provisionScriptPath,
-                    shareCache: options.shareCache)
+                    shareCache: options.shareCache, stepTimeout: options.stepTimeout)
                 bakes.withLock { $0.append(baked) }
                 tart.vms[options.target] = TartVM(name: options.target, source: "local", status: "stopped")
             })
@@ -53,6 +55,7 @@ final class ProjectImageBuilderTests: XCTestCase {
         XCTAssertEqual(recorded.first?.target, name)
         XCTAssertNil(recorded.first?.provision)
         XCTAssertFalse(recorded.first?.shareCache ?? true)
+        XCTAssertEqual(recorded.first?.stepTimeout, 5400, "image_bake_timeout reaches project images")
     }
 
     func testFailedBakeIsNotRetriedImmediately() async throws {

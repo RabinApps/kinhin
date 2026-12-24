@@ -293,7 +293,7 @@ public final class FleetEngine: Sendable {
         if let docker = config.docker {
             var runtime = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
-                platform: docker.platform, exists: dependencies.dockerCLIExists)
+                platform: docker.platform, sandbox: docker.runtimeSandbox, exists: dependencies.dockerCLIExists)
             runtime.isMacOSHost = isMacOSHost
             runtime.outside = dependencies.outsideRunners
             runtime.servesOutsideSteps = served.contains(.bitbucketDocker)
@@ -318,8 +318,8 @@ public final class FleetEngine: Sendable {
         let projectStore = dependencies.projectImageStore ?? ProjectImageStore()
         self.projectStore = projectStore
         self.projectImages = ProjectImageBuilder(
-            tart: tart, store: projectStore, baseImage: config.image, ssh: ssh, bake: dependencies.projectBake,
-            onBake: Self.bakeRecorder(dependencies.telemetry))
+            tart: tart, store: projectStore, baseImage: config.image, stepTimeout: config.imageBakeTimeout, ssh: ssh,
+            bake: dependencies.projectBake, onBake: Self.bakeRecorder(dependencies.telemetry))
         // The primary runtime's cap; its disk estimate also feeds the
         // pre-spawn disk guard and `kinhin doctor`.
         self.capacity = Capacity.plan(for: config, host: host)

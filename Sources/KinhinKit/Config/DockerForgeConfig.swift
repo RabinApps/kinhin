@@ -30,13 +30,17 @@ extension KinhinConfig {
         /// Container architecture. `linux/amd64` runs under emulation on
         /// Apple Silicon (see `LinuxPlatform.emulationNotice`).
         public var platform: LinuxPlatform
+        /// `docker.runtime_sandbox`: the user-space kernel a `strict` container runs under; nil = the host kernel.
+        public var runtimeSandbox: ContainerSandbox?
 
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, maxSlots: Int = defaultMaxSlots,
             baseImage: String? = nil,
             platform: LinuxPlatform = .native, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
-            provisionScript: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil, diskGB: Int? = nil
+            provisionScript: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
+            runtimeSandbox: ContainerSandbox? = nil, diskGB: Int? = nil
         ) {
+            self.runtimeSandbox = runtimeSandbox
             self.diskGB = diskGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
@@ -75,6 +79,7 @@ extension KinhinConfig {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case runtimeSandbox = "runtime_sandbox"
             case diskGB = "disk_gb"
         }
     }

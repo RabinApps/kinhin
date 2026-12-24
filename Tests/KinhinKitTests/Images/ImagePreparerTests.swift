@@ -10,10 +10,10 @@ final class ImagePreparerTests: XCTestCase {
     func testOptionsFromConfigCarryBaseImageProvisionScriptAndCachePolicy() throws {
         var cfg = makeTestConfig()
         cfg.baseImage = "macos-sequoia-base"
-        cfg.provisionScript = "/tmp/provision.sh"
+        cfg.tart.macOSProvisionScript = "/tmp/provision.sh"
         let options = ImagePreparer.Options(config: cfg)
         XCTAssertEqual(options.source, "ghcr.io/cirruslabs/macos-sequoia-base:latest")
-        XCTAssertEqual(options.provisionScriptPath, "/tmp/provision.sh")
+        XCTAssertEqual(options.provisionScriptsByOS, [.macOS: "/tmp/provision.sh"])
         XCTAssertNil(options.toolchains, "toolchains are per project; the fleet-wide options carry none")
 
         cfg.baseImage = nil

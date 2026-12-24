@@ -213,6 +213,7 @@ public struct VMTaskExecutor: TaskExecutor {
             platform: docker?.platform ?? .native, binPath: environment.dockerPath)
         runtime.isMacOSHost = environment.isMacOSHost
         runtime.hardensSharedTask = task.isolation == .shared
+        runtime.sandbox = docker?.runtimeSandbox
         return containerGuest(
             name: name, image: image, runtime: runtime, cli: runtime.cli, isolation: .make(.strict, explicit: true),
             bootTimeout: config.vmBootTimeout,

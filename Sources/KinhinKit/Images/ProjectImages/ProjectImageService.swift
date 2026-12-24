@@ -138,7 +138,8 @@ public struct ProjectImageService: Sendable {
         let resolution = ProjectToolchainResolver.resolve(
             repository: repository, server: server(of: repository), projects: config.projects, repoFile: file)
         if let warning = resolution.warning { Log.warn("images", warning) }
-        let builder = ProjectImageBuilder(tart: tart, store: store, baseImage: config.image, bake: bake)
+        let builder = ProjectImageBuilder(
+            tart: tart, store: store, baseImage: config.image, stepTimeout: config.imageBakeTimeout, bake: bake)
         return (resolution, builder)
     }
 

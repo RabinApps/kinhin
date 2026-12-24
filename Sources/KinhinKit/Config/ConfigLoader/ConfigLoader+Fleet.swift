@@ -7,6 +7,19 @@ extension ConfigLoader {
     static let tokenTTLRange = 60...3600
     /// Accepted `vm_boot_timeout` seconds: below 30 no VM can boot and join; above an hour a stuck boot holds a slot.
     static let vmBootTimeoutRange = 30...3600
+    /// Accepted `image_bake_timeout` seconds: below a minute no install finishes; above a day a stuck bake never ends.
+    static let imageBakeTimeoutRange: ClosedRange<TimeInterval> = 60...86_400
+
+    /// An `image_bake_timeout` (or `image prepare --timeout`) value: a duration such as `45m`, 1 minute to 1 day.
+    public static func parseImageBakeTimeout(_ raw: String) throws -> TimeInterval {
+        // An unreadable duration gets the same message as one out of range.
+        let parsed = try? TaskDuration.parse(raw)  // nil: reported below
+        guard let seconds = parsed, imageBakeTimeoutRange.contains(seconds) else {
+            throw ConfigError.invalid(
+                "image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"\(raw)\"")
+        }
+        return seconds
+    }
 
     static func parseLabels(_ provided: [String]?) throws -> [String] {
         guard let provided else { return KinhinConfig.default.labels }
@@ -75,9 +88,10 @@ extension ConfigLoader {
         }
     }
 
-    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
+    /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`,
+    /// `image_bake_timeout`, `disk_gb`,
     /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
-    /// `provision_script`: everything about the Tart VM images, plus
+    /// `tart:`: everything about the Tart VM images, plus
     /// how a shared guest's
     /// runners are walled off from each other.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
@@ -122,6 +136,9 @@ extension ConfigLoader {
             }
             cfg.vmBootTimeout = boot
         }
+        if let timeout = partial.imageBakeTimeout {
+            cfg.imageBakeTimeout = try Self.parseImageBakeTimeout(timeout.text)
+        }
         if let disk = partial.diskGB {
             guard disk >= 0 else { throw ConfigError.invalid("disk_gb must be >= 0") }
             cfg.diskGB = disk
@@ -131,12 +148,12 @@ extension ConfigLoader {
         if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
         if let sandbox = partial.runnerSandbox { cfg.runnerSandbox = sandbox }
         if cfg.isolation == .strict { cfg.tartSoftnet = true }
-        if let provision = partial.provisionScript {
-            guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ConfigError.invalid(
-                    "provision_script must not be empty (remove the key or point it at a script file)")
-            }
-            cfg.provisionScript = provision
+        if let tart = partial.tart {
+            cfg.tart = KinhinConfig.TartConfig(
+                macOSProvisionScript: try Self.validatedProvisionScript(
+                    tart.macos?.provisionScript, key: KinhinConfig.TartConfig.key(for: .macOS)),
+                linuxProvisionScript: try Self.validatedProvisionScript(
+                    tart.linux?.provisionScript, key: KinhinConfig.TartConfig.key(for: .linux)))
         }
     }
 
@@ -288,6 +305,12 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
+        }
+        if partial.provisionScript != nil {
+            throw ConfigError.invalid(
+                "provision_script is gone: each Tart guest OS has its own script now, "
+                    + "tart: {macos: {provision_script: ...}, linux: {provision_script: ...}}, and an images: entry "
+                    + "can set its own provision_script. \(ConfigMigrator.hint)")
         }
         // Only development builds before v0.0.1-beta-10 had it.
         if partial.strictRunnersPerVM != nil {

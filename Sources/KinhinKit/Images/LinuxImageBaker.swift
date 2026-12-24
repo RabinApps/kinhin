@@ -12,6 +12,9 @@ public struct LinuxImageOptions {
     /// Timeout for the managed toolchain install exec (seconds) —
     /// installing heavy toolchains is slow.
     var toolchainTimeout: TimeInterval
+    /// Time limit of every bake step (seconds), from `image_bake_timeout` or `--timeout`; it replaces the default of
+    /// each. nil = the defaults.
+    public var stepTimeout: TimeInterval?
     /// Forges that count as having a stored token, replacing the Keychain
     /// probe (tests). nil = probe the Keychain for every forge.
     public var storedTokens: Set<ForgeID>?
@@ -33,8 +36,9 @@ public struct LinuxImageOptions {
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,
         toolchainTimeout: TimeInterval = 1800, storedTokens: Set<ForgeID>? = nil,
         platform: LinuxPlatform = .native, docker: Bool = false, provisionScriptPath: String? = nil,
-        provisionTimeout: TimeInterval = 1800
+        provisionTimeout: TimeInterval = 1800, stepTimeout: TimeInterval? = nil
     ) {
+        self.stepTimeout = stepTimeout
         self.provisionScriptPath = provisionScriptPath
         self.provisionTimeout = provisionTimeout
         self.platform = platform
@@ -49,6 +53,15 @@ public struct LinuxImageOptions {
 }
 
 extension LinuxImageOptions {
+    /// Default limit of a step that downloads, installs or writes a whole image, the same as an Apple container build.
+    /// Never the shell's own 120 s: a slow machine needs longer for `apt-get` alone.
+    static let defaultStepTimeout: TimeInterval = 1800
+
+    /// The limit of the image start (which may pull the base), the agent install and the commit.
+    var baseStepLimit: TimeInterval { stepTimeout ?? Self.defaultStepTimeout }
+    var toolchainLimit: TimeInterval { stepTimeout ?? toolchainTimeout }
+    var provisionLimit: TimeInterval { stepTimeout ?? provisionTimeout }
+
     /// Base image for re-baking `configured` in place. A rebuild starts from the
     /// previous bake so it stays incremental, but the first bake has nothing
     /// local to start from, and `configured` is only a name kinhin gives its
@@ -58,6 +71,16 @@ extension LinuxImageOptions {
     ) -> String {
         let present = localImages.contains { $0 == configured || $0.hasPrefix("\(configured):") }
         return present ? configured : fallback
+    }
+}
+
+extension ShellResult {
+    /// `failureExcerpt` for a bake step. A step stopped at its limit says so and how to allow more: all the runtime's
+    /// CLI prints then is "context canceled".
+    func bakeFailure(limit: TimeInterval) -> String {
+        guard timedOut else { return failureExcerpt }
+        return "timed out after \(TaskDuration.format(limit)); allow more with `image_bake_timeout:` in the config or "
+            + "`kinhin image prepare --timeout`" + (stderr.isEmpty ? "" : " (\(failureExcerpt))")
     }
 }
 
@@ -77,7 +100,11 @@ struct LinuxImageBaker: Sendable {
         /// Verb that force-removes a container ("rm" for docker, "delete" for container).
         let removeVerb: String
         /// Turns the scratch container into the tagged target image.
-        let commit: (@Sendable (_ shell: ShellRunning, _ scratch: String, _ target: String) async throws -> Void)
+        let commit:
+            (
+                @Sendable (_ shell: ShellRunning, _ scratch: String, _ target: String, _ timeout: TimeInterval)
+                    async throws -> Void
+            )
         /// What a non-native bake warns about the emulation it runs under.
         var emulationNotice = LinuxPlatform.emulationNotice
     }
@@ -132,19 +159,24 @@ struct LinuxImageBaker: Sendable {
             "--name", scratch, options.image,
             "/bin/sh", "-c", "while true; do sleep 3600; done",
         ]
-        let started = try await shell.run(startArgv)
-        // Fail here, with the CLI's own reason (missing image, registry
-        // auth, ...), instead of polling exec for two minutes.
-        guard started.succeeded else {
-            // CLIs print progress before the error; the last line is the reason.
-            let lines = LogRedactor.maskedEnd(started.stderr).split(whereSeparator: \.isNewline)
-            let reason = String((lines.last ?? "no error output").suffix(500))
-            throw ImageError.containerProvisioningFailed(
-                "could not start a container from '\(options.image)': \(reason)")
-        }
-
+        let limit = options.baseStepLimit
         let removeVerb = backend.removeVerb
         do {
+            // Inside the cleanup's reach: a CLI stopped mid-start (time limit, cancel) can leave a container that the
+            // daemon still creates.
+            let started = try await shell.run(startArgv, cwd: nil, timeout: limit)
+            // Fail here, with the CLI's own reason (missing image, registry
+            // auth, ...), instead of polling exec for two minutes.
+            guard started.succeeded else {
+                // CLIs print progress before the error; the last line is the reason.
+                let lines = LogRedactor.maskedEnd(started.stderr).split(whereSeparator: \.isNewline)
+                let reason =
+                    started.timedOut
+                    ? started.bakeFailure(limit: limit) : String((lines.last ?? "no error output").suffix(500))
+                throw ImageError.containerProvisioningFailed(
+                    "could not start a container from '\(options.image)': \(reason)")
+            }
+
             // 2. Wait until it answers exec.
             try await waitUntilReady(scratch)
 
@@ -159,9 +191,10 @@ struct LinuxImageBaker: Sendable {
 
             // 3. Inject the agents.
             Log.info(tag, "installing runner agents")
-            let exec = try await shell.run([bin, "exec", scratch, "/bin/bash", "-lc", script])
+            let exec = try await shell.run(
+                [bin, "exec", scratch, "/bin/bash", "-lc", script], cwd: nil, timeout: limit)
             guard exec.succeeded else {
-                throw ImageError.containerProvisioningFailed(exec.failureExcerpt)
+                throw ImageError.containerProvisioningFailed(exec.bakeFailure(limit: limit))
             }
 
             // 4. Managed toolchains (toolchains: config): install + pin via
@@ -169,18 +202,18 @@ struct LinuxImageBaker: Sendable {
             //    path. Failure aborts the bake so the previous target image
             //    stays intact.
             if let toolchains = options.toolchains {
-                try await bakeToolchains(toolchains, into: scratch)
+                try await bakeToolchains(toolchains, timeout: options.toolchainLimit, into: scratch)
             }
 
             // 5. The user provision script, after the managed toolchains. Failure aborts the bake
             //    so the previous target image stays intact.
             if let provision {
-                try await bakeProvisionScript(provision, timeout: options.provisionTimeout, into: scratch)
+                try await bakeProvisionScript(provision, timeout: options.provisionLimit, into: scratch)
             }
 
             // 6. Commit the filesystem to the target tag.
             Log.info(tag, "committing target image \(options.target)")
-            try await backend.commit(shell, scratch, options.target)
+            try await backend.commit(shell, scratch, options.target, limit)
         } catch {
             // Uncancelled (a fresh task): from a cancelled task `Shell` would
             // refuse the rm, and cancellation must not leak the scratch
@@ -241,13 +274,16 @@ struct LinuxImageBaker: Sendable {
             selection: selection, mountPath: ToolchainCacheMount.linuxGuestPath)
     }
 
-    private func bakeToolchains(_ toolchains: KinhinConfig.ToolchainsConfig, into scratch: String) async throws {
+    private func bakeToolchains(
+        _ toolchains: KinhinConfig.ToolchainsConfig, timeout: TimeInterval, into scratch: String
+    ) async throws {
         let tag = backend.logTag
         let managed = Self.managedToolchainsScript(toolchains, tag: tag)
-        let provisioned = try await shell.run([backend.binary, "exec", scratch, "/bin/bash", "-lc", managed])
+        let provisioned = try await shell.run(
+            [backend.binary, "exec", scratch, "/bin/bash", "-lc", managed], cwd: nil, timeout: timeout)
         guard provisioned.succeeded else {
             throw ImageError.containerProvisioningFailed(
-                "managed toolchain install failed: \(provisioned.failureExcerpt)")
+                "managed toolchain install failed: \(provisioned.bakeFailure(limit: timeout))")
         }
         let tail = LogRedactor.tail(provisioned.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty {
@@ -282,7 +318,8 @@ struct LinuxImageBaker: Sendable {
             [backend.binary, "exec", "-i", scratch, "/bin/bash", "-l", "-s"], input: Data(wrapper.utf8), cwd: nil,
             timeout: timeout)
         guard result.succeeded else {
-            throw ImageError.containerProvisioningFailed("user provision script failed: \(result.failureExcerpt)")
+            throw ImageError.containerProvisioningFailed(
+                "user provision script failed: \(result.bakeFailure(limit: timeout))")
         }
         let tail = LogRedactor.tail(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty { Log.info(tag, "provision script output (tail): \(tail)") }

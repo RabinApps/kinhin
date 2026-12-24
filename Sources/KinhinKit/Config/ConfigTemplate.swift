@@ -118,6 +118,10 @@ extension ConfigLoader {
         # Seconds a freshly booted VM has to register as a runner.
         vm_boot_timeout: 300
 
+        # Optional: how long each step of `kinhin image prepare` may take, on every
+        # runtime (1m to 1d). Unset: 15 to 30 minutes, depending on the step.
+        # image_bake_timeout: 1h
+
         # Host headroom kept free so your Mac stays responsive. The scaler
         # holds new VMs when free disk would dip below reserve.disk_gb plus
         # one VM's disk footprint (50 GB unless disk_gb is set).
@@ -146,17 +150,22 @@ extension ConfigLoader {
         # registry_cache_path: /Volumes/Storage/kinhin/registry-cache
         # toolchain_cache_path: /Volumes/Storage/kinhin/toolchain-cache
 
-        # Optional: bake your own toolchains into the base image. The script
-        # runs (verbatim, as the admin user) inside the VM during
-        # `kinhin image prepare`, after the runner agents are installed;
-        # every runner VM then boots with whatever it installs. The script is
-        # the version pin — edit it and re-run prepare to change toolchains.
-        # The base image ships Homebrew and mise, so either works:
+        # Optional: bake your own toolchains into the Tart images. Each guest
+        # OS has its own script, run (verbatim, as the admin user) inside the
+        # VM during `kinhin image prepare`, after the runner agents are
+        # installed; every runner VM then boots with whatever it installs. The
+        # script is the version pin — edit it and re-run prepare to change
+        # toolchains. The macOS base ships Homebrew and mise, so either works:
         #   brew install wget go@1.23 temurin@21
         #   mise install go@1.23.4 rust@1.82 java@temurin-21
         # End the script with `go version && java -version` prints — their
-        # output is logged, recording what went into the image.
-        # provision_script: "~/kinhin/provision.sh"
+        # output is logged, recording what went into the image. An images:
+        # entry can set its own provision_script instead.
+        # tart:
+        #   macos:
+        #     provision_script: "~/kinhin/provision-macos.sh"
+        #   linux:
+        #     provision_script: "~/kinhin/provision-linux.sh"
 
         # Optional: per-project toolchains. Each repo gets the toolchains it
         # declares, baked into its own image (`kinhin image prepare --project

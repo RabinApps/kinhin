@@ -105,8 +105,8 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         let code = try await execution.wait()
         XCTAssertEqual(code, 0)
         XCTAssertEqual(scripts.map { kind($0.script) }, ["end", "clean", "run", "end"])
-        await execution.destroy()
-        await execution.destroy()
+        try await execution.destroy()
+        try await execution.destroy()
         await execution.cancel()
         XCTAssertEqual(
             scripts.map { kind($0.script) }, ["end", "clean", "run", "end", "end", "clean"], "once given back, never")
@@ -140,10 +140,10 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("running a task"), error.localizedDescription)
         }
-        await first.destroy()
+        try await first.destroy()
         let third = try await executor.start(request(full))
-        await third.destroy()
-        await second.destroy()
+        try await third.destroy()
+        try await second.destroy()
     }
 
     func testAUserThatCannotBeCleanedIsNotUsed() async throws {
@@ -169,7 +169,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         _ = try await execution.wait()
         XCTAssertEqual(scripts.filter { kind($0.script) == "run" }.map(\.user), ["_kinhinsb2"])
         XCTAssertTrue(SandboxUserSlot.isDirty(first), "a sweep tries again")
-        await execution.destroy()
+        try await execution.destroy()
     }
 
     func testSweepCleansOnlyUsersACrashLeftInUse() async throws {
@@ -191,6 +191,6 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         let before = scripts.count
         await executor().sweepLeftovers()
         XCTAssertEqual(scripts.count, before)
-        await execution.destroy()
+        try await execution.destroy()
     }
 }

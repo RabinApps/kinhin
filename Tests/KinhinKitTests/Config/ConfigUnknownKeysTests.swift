@@ -177,6 +177,7 @@ final class ConfigUnknownKeysTests: XCTestCase {
                 base_image: ghcr.io/cirruslabs/macos-tahoe-xcode:latest
                 labels: [xcode]
             vm_boot_timeout: 300
+            image_bake_timeout: 45m
             disk_gb: 60
             tart_path: /opt/homebrew/bin/tart
             tart_softnet: false
@@ -188,7 +189,9 @@ final class ConfigUnknownKeysTests: XCTestCase {
               budget: {tart: 0.5, docker: 0.5}
               routes:
                 - {pattern: "acme/widgets", runtime: docker}
-            provision_script: /tmp/provision.sh
+            tart:
+              macos: {provision_script: /tmp/provision-macos.sh}
+              linux: {provision_script: /tmp/provision-linux.sh}
             toolchain_cache: {auto_prune: true, max_age_days: 30, max_gb: 20}
             max_project_images: 4
             projects:

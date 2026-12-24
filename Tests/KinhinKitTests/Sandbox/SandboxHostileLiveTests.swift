@@ -231,7 +231,7 @@ final class SandboxHostileLiveTests: XCTestCase {
                 return (sibling, String(match.1))
             }
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         throw XCTSkip("the sibling task did not start")
     }
 
@@ -269,10 +269,10 @@ final class SandboxHostileLiveTests: XCTestCase {
                 """)
             XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "DECOY-SIBLING-TOKEN", "not overwritten")
         } catch {
-            await sibling.destroy()
+            try await sibling.destroy()
             throw error
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         XCTAssertFalse(output.contains("DECOY-SIBLING-TOKEN"), output)
         XCTAssertTrue(output.contains("env-hidden"), output)
         XCTAssertTrue(output.contains("searched=some found=0"), output)
@@ -291,10 +291,10 @@ final class SandboxHostileLiveTests: XCTestCase {
                 \(searchAllProcesses(for: "DECOY-SIBLING-PLAIN"))
                 """)
         } catch {
-            await sibling.destroy()
+            try await sibling.destroy()
             throw error
         }
-        await sibling.destroy()
+        try await sibling.destroy()
         XCTAssertTrue(output.contains("READ-OTHER-ENV"), output)
         XCTAssertFalse(output.contains("found=0"), "positive control of the search: \(output)")
     }
@@ -444,10 +444,10 @@ final class SandboxHostileLiveTests: XCTestCase {
             _ = try await execution.wait()
             copied = try await execution.collectArtifacts(matching: ["*"], into: mac.url("artifacts"))
         } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(output.contains("HOOK-WRITTEN-DIRECTLY"), output)
         XCTAssertTrue(output.contains("HOOK-PLANTED"), "control: the rename gets a hook in, inside the run: \(output)")
         XCTAssertTrue(copied.contains("repo/kept.txt"), "control: artifacts were collected: \(copied)")

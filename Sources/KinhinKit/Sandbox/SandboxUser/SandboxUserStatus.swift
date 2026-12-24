@@ -7,6 +7,18 @@ import Foundation
 /// Whether `isolation: strict` tasks with `runtime: sandboxed` can run, for `kinhin sandbox status` and
 /// `kinhin doctor`. Reads only, plus one `sudo -n` per user that runs `exit 0` (the desktop app skips that one).
 public struct SandboxUserStatus: Codable, Sendable, Equatable {
+    /// Whether the root helper can make and remove the ephemeral users of `strict` runs (`EphemeralUserProvisioner`).
+    /// Present only when `probe` ran `sudo` (`checkingSudo`).
+    public struct EphemeralUserStatus: Codable, Sendable, Equatable {
+        public var ok: Bool
+        public var problems: [String]
+
+        public init(ok: Bool, problems: [String]) {
+            self.ok = ok
+            self.problems = problems
+        }
+    }
+
     public struct User: Codable, Sendable, Equatable {
         public var name: String
         public var uid: UInt32
@@ -32,10 +44,12 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
     public var problems: [String]
     /// The command that repairs a missing or broken install, nil when none is needed or it would not help.
     public var fix: String?
+    /// nil unless the ephemeral users were probed.
+    public var ephemeral: EphemeralUserStatus?
 
     public init(
         installed: Bool, ok: Bool, owner: String? = nil, users: [User] = [], problems: [String] = [],
-        fix: String? = nil
+        fix: String? = nil, ephemeral: EphemeralUserStatus? = nil
     ) {
         self.installed = installed
         self.ok = ok
@@ -43,6 +57,7 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
         self.users = users
         self.problems = problems
         self.fix = fix
+        self.ephemeral = ephemeral
     }
 
     /// Which of Node, ripgrep and `srt` a sandbox user could not run. Looks, but runs nothing: `install` calls it as
@@ -132,6 +147,18 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
                 User(
                     name: account.name, uid: account.uid, busy: FileLock.isHeld(URL(fileURLWithPath: account.lockFile)))
             )
+        }
+        if checkingSudo {
+            // A run makes its user through `sudo`; a rule written before ephemeral users existed fails here.
+            do {
+                try await EphemeralUserProvisioner(shell: shell, layout: layout).probe()
+                status.ephemeral = EphemeralUserStatus(ok: true, problems: [])
+            } catch {
+                let problem = error.localizedDescription
+                status.ephemeral = EphemeralUserStatus(ok: false, problems: [problem])
+                status.problems.append(problem)
+                broken = true
+            }
         }
         if broken { status.fix = installCommand }
         do {

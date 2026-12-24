@@ -51,7 +51,9 @@ public protocol TaskExecution: Sendable {
     func collectArtifacts(matching patterns: [String], into destination: URL) async throws -> [String]
 
     /// Destroys the instance and everything in it. Always called, after success, failure, timeout and cancellation.
-    func destroy() async
+    /// Throws when something is left behind (a user that could not be removed): the run then fails, and the
+    /// instance is not reused.
+    func destroy() async throws
 }
 
 /// Looks up the value of a `secrets:` Keychain item.
@@ -65,7 +67,7 @@ public protocol TaskSecretResolving: Sendable {
 /// |---|---|---|
 /// | `none` | | on this Mac (`HostTaskExecutor`) |
 /// | `shared` | unset or `sandboxed` | under `srt` (`SandboxTaskExecutor`) |
-/// | `strict` | `sandboxed` | under `srt` as a separate macOS user (`SandboxUserTaskExecutor`) |
+/// | `strict` | `sandboxed` | under `srt` as a macOS user made for the run (`EphemeralUserTaskExecutor`) |
 /// | `strict` | unset or `tart` | in a fresh Tart VM (`VMTaskExecutor`) |
 /// | `strict` | `container` | in a fresh Apple container (`VMTaskExecutor`) |
 /// | `shared` | `tart` or `container` | the same: a fresh instance per run |
@@ -94,8 +96,17 @@ public struct DefaultTaskExecutor: TaskExecutor {
             sandbox: SandboxTaskExecutor(
                 shell: processShell, workRoot: workRoot, launchd: Self.launchdKeeper,
                 ownUser: HostPlatform.hasMacRuntimes ? .system : nil),
-            sandboxUser: SandboxUserTaskExecutor(shell: processShell),
+            sandboxUser: Self.strictSandboxUsers(shell: processShell),
             virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
+    }
+
+    /// The `strict` sandbox user: a user made for each run (`EphemeralUserTaskExecutor`), or the older pool when
+    /// `KINHIN_SANDBOX_POOLED_USERS=1` says so.
+    static func strictSandboxUsers(shell: any ShellRunning) -> any TaskExecutor {
+        if ProcessInfo.processInfo.environment["KINHIN_SANDBOX_POOLED_USERS"] == "1" {
+            return SandboxUserTaskExecutor(shell: shell)
+        }
+        return EphemeralUserTaskExecutor(shell: shell)
     }
 
     /// Only macOS has a login session to put back.
