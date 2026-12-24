@@ -77,11 +77,9 @@ fn everything_this_engine_cannot_do_is_named() {
             "telemetry: {enabled: true, endpoint: 'http://localhost:4318'}",
             "telemetry",
         ),
-        ("alerts: {cooldown_seconds: 60}", "alerts"),
         ("image_updates: {check_interval_hours: 5}", "image_updates"),
         ("tasks: [{name: nightly, run: 'true', isolation: none}]", "tasks"),
         ("placement: {enabled: true}", "placement"),
-        ("eta: {enabled: true}", "eta"),
         ("registry_cache_path: /big/cache", "storage"),
         ("warm_pool: 1", "warm_pool"),
         ("warm_max_age_minutes: 5", "warm_max_age_minutes"),
@@ -112,15 +110,15 @@ fn settings_of_the_docker_section_are_named_too() {
 
 #[test]
 fn a_config_for_a_mac_is_refused_in_one_error() {
-    let github = accounts("{name: lab, forge: gitlab, scope: acme/web, labels: [a]}");
+    let github = accounts("{name: lab, forge: bitbucket, scope: acme/ci}");
     let routes = "[{pattern: acme/web, runtime: tart}]";
     let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer, routes: {routes}}}");
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, \
-         and this config asks for more: a fleet without docker:, account 'lab' (forge: gitlab), container, Tart VMs \
-         (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
+        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, Forgejo and \
+         Buildkite accounts, and this config asks for more: a fleet without docker:, account 'lab' (forge: bitbucket), \
+         container, Tart VMs (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
          settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
@@ -129,8 +127,9 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
 }
 
 #[test]
-fn what_is_missing_for_github_is_refused_by_name() {
+fn what_is_missing_for_a_forge_is_refused_by_name() {
     let hub = |more: &str| accounts(&format!("{{name: hub, forge: github, scope: acme/web{more}}}")) + DOCKER;
+    let kite = accounts("{name: kite, forge: buildkite, scope: acme/ci}");
     let to_host = "runtimes: {default: docker, routes: [{pattern: acme/api, runtime: host, consent: true}]}\n";
     for (text, expected) in [
         (hub(", scale_set: {name: mine}"), "account 'hub' (scale_set)"),
@@ -138,12 +137,24 @@ fn what_is_missing_for_github_is_refused_by_name() {
             hub("") + to_host,
             "account 'hub' (forge: github, with a route to runtime: host)",
         ),
+        (
+            accounts("{name: lab, forge: gitlab, scope: acme/web}") + DOCKER + to_host,
+            "account 'lab' (forge: gitlab, with a route to runtime: host)",
+        ),
+        (
+            kite.clone() + DOCKER,
+            "account 'kite' (forge: buildkite without isolation: shared or none)",
+        ),
     ] {
         let refusal = Settings::new(&config(&text, HostOs::Linux), &host()).unwrap_err();
         assert_eq!(refusal.0, [expected]);
     }
     let settings = Settings::new(&config(&(hub("") + "labels: [Mine]"), HostOs::Linux), &host()).unwrap();
     assert_eq!(settings.fleet_labels, ["Mine"]);
+    for isolation in ["shared", "none"] {
+        let text = format!("{kite}{DOCKER}isolation: {isolation}");
+        Settings::new(&config(&text, HostOs::Linux), &host()).unwrap();
+    }
 }
 
 /// `RuntimeRoutingTests` on `labelsFor`.

@@ -1,14 +1,14 @@
 //! A Gitea account for the scenarios, or one that removes its runners after a job, as GitHub.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit,
-    ForgeRegistration, ForgeRunner, JobCorrelation, PipelineDetail, PipelineJob, PipelineLog, PipelineStep,
-    QueueActionsForge, Secret,
+    AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, InstanceId, JobCorrelation, JobOutcome, PipelineDetail,
+    PipelineJob, PipelineLog, PipelineStep, QueueActionsForge, Secret,
 };
 use kinhin_testkit::control::{Control, FakeError};
 use kinhin_testkit::forge::{FakeForge, ForgeOperation};
@@ -35,8 +35,12 @@ pub struct TestForge {
     state: Mutex<State>,
     /// Whether waiting jobs can be queued again and skipped.
     pub has_queue_actions: AtomicBool,
+    /// Jobs that finished a while ago can be listed.
+    pub has_history: AtomicBool,
     /// A runner leaves the list after its job.
     pub deregisters: AtomicBool,
+    /// Each runner is made with a token of its own, as on GitLab, and no other token exists.
+    pub makes_runners: AtomicBool,
     /// The server says that its scope has many repositories.
     pub covers_many: AtomicBool,
 }
@@ -48,7 +52,9 @@ impl TestForge {
             fake: FakeForge::gitea().with_scope(scope),
             state: Mutex::default(),
             has_queue_actions: AtomicBool::new(false),
+            has_history: AtomicBool::new(true),
             deregisters: AtomicBool::new(false),
+            makes_runners: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
         }
     }
@@ -190,7 +196,11 @@ impl Forge for TestForge {
     }
 
     fn registration(&self) -> ForgeRegistration {
-        self.fake.registration()
+        if self.makes_runners.load(Ordering::SeqCst) {
+            ForgeRegistration::PerRunner
+        } else {
+            self.fake.registration()
+        }
     }
 
     fn covers_many_repositories(&self) -> bool {
@@ -225,6 +235,19 @@ impl Forge for TestForge {
         self.fake.mint_registration_token().await
     }
 
+    async fn registration_tokens(
+        &self,
+        runner_names: &[String],
+        labels: &[String],
+    ) -> Result<BTreeMap<String, Secret<String>>, ForgeError> {
+        self.fake.mint_registration_token().await?;
+        let token = |name: &String| {
+            self.set_runner(name, false, false);
+            (name.clone(), Secret::new(format!("own-{name}-{}", labels.join("+"))))
+        };
+        Ok(runner_names.iter().map(token).collect())
+    }
+
     async fn runners(&self) -> Result<Vec<ForgeRunner>, ForgeError> {
         self.fake.runners().await?;
         Ok(self.change(|state| {
@@ -251,7 +274,10 @@ impl Forge for TestForge {
         let retired = self.change(|state| state.retires.clone());
         let done = runners.iter().filter(|runner| retired.contains(&runner.name));
         let ids = done.clone().map(|runner| runner.id.clone()).collect();
-        done.for_each(|runner| self.remove_runner(&runner.name));
+        done.for_each(|runner| {
+            self.fake.report_finished(&runner.name);
+            self.remove_runner(&runner.name);
+        });
         ids
     }
 
@@ -283,6 +309,19 @@ impl Forge for TestForge {
         repository: Option<&str>,
     ) -> Result<Option<PipelineDetail>, ForgeError> {
         self.fake.pipeline_detail(runner_name, repository).await
+    }
+
+    async fn job_outcome(&self, job: &JobCorrelation) -> Result<Option<JobOutcome>, ForgeError> {
+        self.fake.job_outcome(job).await
+    }
+
+    async fn job_outcome_of_instance(&self, instance: &InstanceId) -> Result<Option<JobOutcome>, ForgeError> {
+        self.fake.job_outcome_of_instance(instance).await
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        let has_history = self.has_history.load(Ordering::SeqCst);
+        self.fake.history().filter(|_| has_history)
     }
 
     async fn pipeline_log(

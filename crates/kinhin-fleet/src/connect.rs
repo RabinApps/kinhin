@@ -1,4 +1,4 @@
-//! Connects accounts to GitHub, Gitea and Forgejo. The parts of `ForgeDescriptor` and `AccountConfig` this engine
+//! Connects accounts to GitHub, GitLab, Gitea, Forgejo and Buildkite. The parts of `ForgeDescriptor` and `AccountConfig` this engine
 //! needs.
 
 use std::sync::Arc;
@@ -6,9 +6,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use kinhin_config::Account;
 use kinhin_core::credentials::CredentialError;
+use kinhin_core::host;
 use kinhin_domain::{AccountName, Forge, ForgeId, Secret};
+use kinhin_forges::buildkite::{
+    BuildkiteClient, BuildkiteCredentials, BuildkiteForge, BuildkiteSettings, EngineProcess,
+};
 use kinhin_forges::gitea::{GiteaClient, GiteaCredentials, GiteaForge, GiteaServer, GiteaSettings};
 use kinhin_forges::github::{GitHubClient, GitHubCredentials, GitHubForge, GitHubSettings};
+use kinhin_forges::gitlab::{GitLabClient, GitLabCredentials, GitLabForge, GitLabSettings};
 use kinhin_forges::{ForgeHttp, Services};
 use tokio::task::spawn_blocking;
 
@@ -34,6 +39,8 @@ pub struct HttpConnector {
     http: ForgeHttp,
     services: Services,
     tokens: Arc<dyn TokenSource>,
+    /// Where Buildkite is, for the tests. It has one address, which no config can change.
+    buildkite: Option<String>,
 }
 
 impl HttpConnector {
@@ -43,8 +50,13 @@ impl HttpConnector {
     /// [`ConnectError`] when the HTTP client cannot be made.
     pub fn new(services: Services, tokens: Arc<dyn TokenSource>) -> Result<Self, ConnectError> {
         let http = ForgeHttp::new(services.clone());
-        http.map(|http| Self { http, services, tokens })
-            .map_err(ConnectError::from)
+        http.map(|http| Self {
+            http,
+            services,
+            tokens,
+            buildkite: None,
+        })
+        .map_err(ConnectError::from)
     }
 
     async fn token(&self, account: &Account) -> Result<Secret<String>, ConnectError> {
@@ -88,6 +100,8 @@ impl ForgeConnector for HttpConnector {
             // The settings refuse every forge that is not named here.
             ForgeId::Forgejo => self.gitea(GiteaServer::Forgejo, account, settings, token).await,
             ForgeId::GitHub => self.github(account, settings, token).await,
+            ForgeId::GitLab => self.gitlab(account, settings, token).await,
+            ForgeId::Buildkite => self.buildkite(account, token).await,
             _ => self.gitea(GiteaServer::Gitea, account, settings, token).await,
         }
     }
@@ -114,6 +128,43 @@ impl HttpConnector {
             served_labels: settings.all_labels(),
         };
         Ok(Arc::new(GitHubForge::connect(client, forge_settings).await?))
+    }
+
+    async fn gitlab(
+        &self,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let credentials = GitLabCredentials::new(
+            token,
+            account.scope.clone(),
+            account.instance.as_deref().filter(|instance| !instance.is_empty()),
+            account.allow_insecure_http,
+            &*self.services.redactor,
+        );
+        let client = credentials.and_then(|it| GitLabClient::new(self.http.clone(), it))?;
+        let forge_settings = GitLabSettings {
+            account: account.name.clone(),
+            labels: account.labels.clone().unwrap_or_else(|| settings.fleet_labels.clone()),
+            pool_labels: settings.all_labels(),
+        };
+        Ok(Arc::new(GitLabForge::connect(client, forge_settings).await?))
+    }
+
+    async fn buildkite(&self, account: &Account, token: Secret<String>) -> Result<Arc<dyn Forge>, ConnectError> {
+        let credentials = BuildkiteCredentials::new(token, account.scope.clone(), self.buildkite.as_deref());
+        let client = credentials.and_then(|it| BuildkiteClient::new(self.http.clone(), it))?;
+        let forge_settings = BuildkiteSettings {
+            account: account.name.clone(),
+            labels: account.labels.clone().unwrap_or_else(BuildkiteForge::default_labels),
+            engine: EngineProcess {
+                host: host::name(),
+                pid: std::process::id(),
+                is_running: host::has_process,
+            },
+        };
+        Ok(Arc::new(BuildkiteForge::connect(client, forge_settings).await?))
     }
 
     async fn gitea(

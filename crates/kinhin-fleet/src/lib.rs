@@ -1,7 +1,7 @@
 //! The engine: reconcile, lifecycle, adoption and healing.
 //!
-//! So far it serves GitHub, Gitea and Forgejo accounts with Linux containers in Docker, and the last two also with
-//! runners on the machine itself.
+//! So far it serves GitHub, GitLab, Gitea, Forgejo and Buildkite accounts with Linux containers in Docker, and Gitea and
+//! Forgejo also with runners on the machine itself. Buildkite only when it is not `isolation: strict`.
 //! A config that asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
 #![forbid(unsafe_code)]
 
@@ -11,6 +11,7 @@ mod board;
 mod connect;
 mod engine;
 mod error;
+mod eta;
 mod fleet;
 pub mod healing;
 mod hold;
@@ -33,11 +34,15 @@ mod status;
 mod store;
 mod sweep;
 mod teardown;
+mod usage;
 
 pub use connect::{HttpConnector, TokenSource};
 pub use engine::Engine;
 pub use error::{ActionError, ConnectError, EngineError, StartError};
+pub use eta::{EtaError, EtaStatus, StoreError};
 pub use parts::{ForgeConnector, Parts, Timings};
 pub use run_stamp::RunStamp;
+pub use settings::labels::of_docker as docker_labels;
 pub use settings::{AccountSettings, Settings, Unsupported};
 pub use status::{Alert, AttachedForge, FleetStatus, QueuedJob};
+pub use usage::Usage;

@@ -121,7 +121,15 @@ impl Fleet {
         let repositories = running.iter().filter(is_ours).filter_map(|job| job.repository.clone());
         let counts = by_repo.then(|| count(repositories));
         self.board.change(|status| status.running_by_repo = counts);
+        self.follow_only(&ids);
         for (id, record) in &records {
+            let mut own = running.iter().filter(|job| {
+                let runner = job.runner_name.as_deref();
+                runner.is_some_and(|runner| instance_of_runner(runner) == record.id)
+            });
+            if let Some(job) = own.find_map(|job| job.correlation.as_ref()) {
+                self.job_named(id, job);
+            }
             let stamp = Stamp::new(record, &self.runner_names(record), running, by_repo);
             self.update(id, |record| {
                 if record.phase == VmPhase::Busy || !busy.contains(&record.id) {

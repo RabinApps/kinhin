@@ -175,4 +175,9 @@ fn a_file_with_hardly_anything_has_the_defaults() {
         ]
     );
     assert_eq!(notes("image: mine"), <[&str; 0]>::default());
+    // Nothing else runs macOS.
+    for os in [HostOs::Linux, HostOs::Windows] {
+        let loaded = load_with("labels: [x]\ndocker: {image: runner}", os, &Disk::default());
+        assert_eq!(loaded.unwrap().notes, <[&str; 0]>::default(), "{os:?}");
+    }
 }

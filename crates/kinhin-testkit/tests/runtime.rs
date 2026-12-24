@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    ErrorCategory, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime,
-    RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    ErrorCategory, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationRequest, RepoRoute,
+    ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
 };
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::FakeForge;
@@ -474,4 +474,23 @@ async fn the_registration_script_is_built_from_the_request_and_recorded_when_it_
         fake.registration_script(request).await,
         Err(RuntimeError::Cancelled)
     ));
+}
+
+#[tokio::test]
+async fn usage_is_what_the_test_says() {
+    let fake = FakeRuntime::new(RuntimeId::Docker);
+    let usage = ResourceUsage {
+        cpu_percent: Some(12.5),
+        ..ResourceUsage::default()
+    };
+    fake.set_usage(&id("kinhin-1"), usage);
+    let cancel = CancellationToken::new();
+    let found = fake.usage(&cancel).await.unwrap();
+    assert_eq!(found, BTreeMap::from([(id("kinhin-1"), usage)]));
+
+    fake.control()
+        .fail_next(RuntimeOperation::Usage, || FakeError::new("down").into());
+    assert_eq!(fake.usage(&cancel).await.unwrap_err().to_string(), "down");
+    cancel.cancel();
+    assert!(matches!(fake.usage(&cancel).await, Err(RuntimeError::Cancelled)));
 }

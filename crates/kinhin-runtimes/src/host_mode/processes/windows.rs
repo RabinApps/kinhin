@@ -108,3 +108,16 @@ pub(in crate::host_mode) fn wait(mut runner: Child) {
 pub(in crate::host_mode) const fn earlier_daemon(_pid: u32) -> Option<Identity> {
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_error_of_windows_keeps_its_meaning() {
+        assert_eq!(
+            system_error(ERROR::ACCESS_DENIED).kind(),
+            io::ErrorKind::PermissionDenied
+        );
+    }
+}

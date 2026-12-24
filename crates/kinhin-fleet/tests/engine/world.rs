@@ -13,8 +13,8 @@ use kinhin_core::host::HostResources;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{
-    HostArch, HostFacts, HostOs, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId, Timestamp,
-    VmPhase, VmRecord,
+    HostArch, HostFacts, HostOs, HostUsage, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId,
+    Timestamp, VmPhase, VmRecord,
 };
 use kinhin_fleet::healing::{Advisor, HealingParts};
 use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, Timings};
@@ -59,6 +59,9 @@ pub struct Setup {
     pub is_private: bool,
 }
 
+/// From this many samples on, measuring the machine panics.
+pub const PROBE_PANICS: usize = 1_000;
+
 pub struct World {
     pub mode: Mode,
     pub folder: TempDir,
@@ -70,6 +73,8 @@ pub struct World {
     pub repairs: Arc<TestRepairs>,
     pub advisor: Arc<TestAdvisor>,
     pub disk_gb: Arc<AtomicU32>,
+    /// How often the machine was measured.
+    pub host_samples: Arc<AtomicUsize>,
     pub log: Log,
     pub engine: Arc<Engine>,
     parts: Parts,
@@ -222,6 +227,8 @@ impl Setup {
         );
         let disk_gb = Arc::new(AtomicU32::new(1_000));
         let probe = Arc::clone(&disk_gb);
+        let host_samples = Arc::new(AtomicUsize::new(0));
+        let measured = Arc::clone(&host_samples);
         let os = Arc::new(FaultyOs::new());
         let parts = Parts {
             settings: self.settings(),
@@ -234,11 +241,21 @@ impl Setup {
             redactor,
             naming: InstanceNaming::default(),
             state_directory: folder.path().to_owned(),
+            eta_file: folder.path().join("eta.sqlite"),
             run_stamp: RunStamp::new(folder.path(), Some("this boot".to_owned()), os.clone(), log.clone()),
             free_disk_gb: Arc::new(move || {
                 let free = probe.load(Ordering::SeqCst);
                 assert!(free != u32::MAX, "the probe panics");
                 free
+            }),
+            host_usage: Arc::new(move || {
+                let count = measured.fetch_add(1, Ordering::SeqCst);
+                assert!(count < PROBE_PANICS, "the probe panics");
+                Some(HostUsage {
+                    cpu_percent: (count > 0).then_some(50.0),
+                    memory_used_gb: 8.0,
+                    memory_total_gb: 16.0,
+                })
             }),
             healing: HealingParts {
                 repairs: repairs.clone(),
@@ -257,6 +274,7 @@ impl Setup {
             repairs,
             advisor,
             disk_gb,
+            host_samples,
             log,
             parts,
         }
@@ -278,6 +296,11 @@ impl World {
 
     pub fn account(&self, name: &str) -> &TestForge {
         &self.runtime.forges[name]
+    }
+
+    /// What keeps secrets out of the log and of errors.
+    pub fn redactor(&self) -> &LogRedactor {
+        &self.parts.redactor
     }
 
     pub fn docker(&self) -> &FakeRuntime {

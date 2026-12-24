@@ -49,13 +49,21 @@ impl PipelineCache {
 }
 
 impl Fleet {
+    /// The pipeline with the estimates of the time it needs.
     pub(crate) async fn pipeline_detail(&self, id: &str) -> Result<Option<PipelineDetail>, ActionError> {
         let record = self.named(id)?;
         let Some(forge) = self.forge_of_busy(&record) else {
             return Ok(None);
         };
-        let detail = self.forge_detail(&*forge, &record).await?;
-        Ok(detail.or_else(|| self.streamed_detail(&*forge, &record)))
+        match self.plain_detail(&*forge, &record).await? {
+            Some(detail) => Ok(Some(self.with_estimates(detail, &record).await)),
+            None => Ok(None),
+        }
+    }
+
+    async fn plain_detail(&self, forge: &dyn Forge, record: &VmRecord) -> Result<Option<PipelineDetail>, ActionError> {
+        let detail = self.forge_detail(forge, record).await?;
+        Ok(detail.or_else(|| self.streamed_detail(forge, record)))
     }
 
     pub(crate) async fn pipeline_log(
@@ -68,7 +76,7 @@ impl Fleet {
         let Some(forge) = self.forge_of_busy(&record) else {
             return Ok(None);
         };
-        let Some(detail) = self.pipeline_detail(id).await? else {
+        let Some(detail) = self.plain_detail(&*forge, &record).await? else {
             return Ok(None);
         };
         let unknown = || ActionError::UnknownPipelineJob(job.to_owned());

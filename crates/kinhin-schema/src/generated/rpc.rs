@@ -721,6 +721,9 @@ pub struct ConfigValidation {
     /// `runtimeRoutes`.
     #[serde(rename = "runtimeRoutes")]
     pub runtime_routes: i64,
+    /// `unsupported`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unsupported: Option<Vec<String>>,
     /// `valid`.
     pub valid: bool,
 }
@@ -739,6 +742,9 @@ pub struct ConfigValidationAccount {
 /// `DoctorReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoctorReply {
+    /// `alerts`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alerts: Option<DoctorReplyAlerts>,
     /// `auth`.
     pub auth: DoctorReplyAuth,
     /// `capacity`.
@@ -762,9 +768,49 @@ pub struct DoctorReply {
     pub not_checked: Vec<String>,
     /// `ready`.
     pub ready: bool,
+    /// `setupProblem`.
+    #[serde(rename = "setupProblem", skip_serializing_if = "Option::is_none")]
+    pub setup_problem: Option<SetupProblem>,
     /// `tokenChecks`.
     #[serde(rename = "tokenChecks", skip_serializing_if = "Option::is_none")]
     pub token_checks: Option<Vec<DoctorReplyTokenCheck>>,
+}
+
+/// `DoctorReplyAlerts`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyAlerts {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `ok`.
+    pub ok: bool,
+    /// `webhooks`.
+    pub webhooks: Vec<DoctorReplyAlertsWebhook>,
+}
+
+/// `DoctorReplyAlertsWebhook`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyAlertsWebhook {
+    /// `endpoint`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    /// `events`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub events: Option<Vec<String>>,
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `format`.
+    pub format: String,
+    /// `name`.
+    pub name: String,
+    /// `ok`.
+    pub ok: bool,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `tokenStored`.
+    #[serde(rename = "tokenStored", skip_serializing_if = "Option::is_none")]
+    pub token_stored: Option<bool>,
 }
 
 /// `DoctorReplyAuth`.
@@ -963,6 +1009,91 @@ pub struct DoctorRequest {
     #[serde(rename = "checkTokens", skip_serializing_if = "Option::is_none")]
     pub check_tokens: Option<bool>,
 }
+
+/// `ETAConfidence`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum EtaConfidence {
+    /// `low`.
+    Low,
+    /// `medium`.
+    Medium,
+    /// `high`.
+    High,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl EtaConfidence {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Low, Self::Medium, Self::High];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for EtaConfidence {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "low" => Self::Low,
+            "medium" => Self::Medium,
+            "high" => Self::High,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<EtaConfidence> for String {
+    fn from(value: EtaConfidence) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ETARebuildReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct EtaRebuildReply {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `rebuilt`.
+    pub rebuilt: bool,
+}
+
+/// `ETAStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct EtaStatus {
+    /// `enabled`.
+    pub enabled: bool,
+    /// `lookbackDays`.
+    #[serde(rename = "lookbackDays", skip_serializing_if = "Option::is_none")]
+    pub lookback_days: Option<i64>,
+    /// `minSamples`.
+    #[serde(rename = "minSamples", skip_serializing_if = "Option::is_none")]
+    pub min_samples: Option<i64>,
+    /// `queueClear`.
+    #[serde(rename = "queueClear", skip_serializing_if = "Option::is_none")]
+    pub queue_clear: Option<QueueClearEta>,
+    /// `runningJobEstimates`.
+    #[serde(rename = "runningJobEstimates", skip_serializing_if = "Option::is_none")]
+    pub running_job_estimates: Option<Vec<RunningJobEta>>,
+    /// `samples`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub samples: Option<i64>,
+    /// `storeBuilt`.
+    #[serde(rename = "storeBuilt")]
+    pub store_built: bool,
+}
+
+/// `ETAStoreRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct EtaStoreRequest {}
 
 /// `FleetJobsReportEntry`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1567,6 +1698,9 @@ pub struct HostInfoReply {
     /// `setupComplete`.
     #[serde(rename = "setupComplete")]
     pub setup_complete: bool,
+    /// `setupProblem`.
+    #[serde(rename = "setupProblem", skip_serializing_if = "Option::is_none")]
+    pub setup_problem: Option<SetupProblem>,
     /// `system`.
     pub system: HostInfoReplySystem,
 }
@@ -1745,6 +1879,9 @@ impl From<PipelineGranularity> for String {
 /// `PipelineJob`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PipelineJob {
+    /// `estimatedDurationSeconds`.
+    #[serde(rename = "estimatedDurationSeconds", skip_serializing_if = "Option::is_none")]
+    pub estimated_duration_seconds: Option<f64>,
     /// `finishedAt`.
     #[serde(rename = "finishedAt", skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<ReferenceDate>,
@@ -1846,6 +1983,9 @@ impl From<PipelineLogScope> for String {
 /// `PipelineStep`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PipelineStep {
+    /// `estimatedDurationSeconds`.
+    #[serde(rename = "estimatedDurationSeconds", skip_serializing_if = "Option::is_none")]
+    pub estimated_duration_seconds: Option<f64>,
     /// `finishedAt`.
     #[serde(rename = "finishedAt", skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<ReferenceDate>,
@@ -1925,6 +2065,45 @@ impl From<PipelineStepState> for String {
     fn from(value: PipelineStepState) -> Self {
         value.as_str().to_owned()
     }
+}
+
+/// `QueueClearETA`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct QueueClearEta {
+    /// `confidence`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<EtaConfidence>,
+    /// `effectiveJobCapacity`.
+    #[serde(rename = "effectiveJobCapacity")]
+    pub effective_job_capacity: i64,
+    /// `estimatedClearSeconds`.
+    #[serde(rename = "estimatedClearSeconds", skip_serializing_if = "Option::is_none")]
+    pub estimated_clear_seconds: Option<f64>,
+    /// `jobEstimates`.
+    #[serde(rename = "jobEstimates", skip_serializing_if = "Option::is_none")]
+    pub job_estimates: Option<Vec<QueueJobEta>>,
+    /// `medianDurationSeconds`.
+    #[serde(rename = "medianDurationSeconds", skip_serializing_if = "Option::is_none")]
+    pub median_duration_seconds: Option<f64>,
+    /// `queueDepth`.
+    #[serde(rename = "queueDepth")]
+    pub queue_depth: i64,
+    /// `samples`.
+    pub samples: i64,
+    /// `typicalDurationSeconds`.
+    #[serde(rename = "typicalDurationSeconds", skip_serializing_if = "Option::is_none")]
+    pub typical_duration_seconds: Option<f64>,
+}
+
+/// `QueueJobETA`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct QueueJobEta {
+    /// `estimatedFinishSeconds`.
+    #[serde(rename = "estimatedFinishSeconds", skip_serializing_if = "Option::is_none")]
+    pub estimated_finish_seconds: Option<f64>,
+    /// `id`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
 }
 
 /// `QueuedJobRequest`.
@@ -2007,6 +2186,12 @@ pub enum RpcMethod {
     ConfigValidate,
     /// `doctor`.
     Doctor,
+    /// `eta_clear`.
+    EtaClear,
+    /// `eta_rebuild`.
+    EtaRebuild,
+    /// `eta_status`.
+    EtaStatus,
     /// `host_info`.
     HostInfo,
     /// A value this version does not know, as it was read.
@@ -2049,6 +2234,9 @@ impl RpcMethod {
         Self::ConfigGet,
         Self::ConfigValidate,
         Self::Doctor,
+        Self::EtaClear,
+        Self::EtaRebuild,
+        Self::EtaStatus,
         Self::HostInfo,
     ];
 
@@ -2089,6 +2277,9 @@ impl RpcMethod {
             Self::ConfigGet => "config_get",
             Self::ConfigValidate => "config_validate",
             Self::Doctor => "doctor",
+            Self::EtaClear => "eta_clear",
+            Self::EtaRebuild => "eta_rebuild",
+            Self::EtaStatus => "eta_status",
             Self::HostInfo => "host_info",
             Self::Unknown(raw) => raw,
         }
@@ -2131,6 +2322,9 @@ impl From<String> for RpcMethod {
             "config_get" => Self::ConfigGet,
             "config_validate" => Self::ConfigValidate,
             "doctor" => Self::Doctor,
+            "eta_clear" => Self::EtaClear,
+            "eta_rebuild" => Self::EtaRebuild,
+            "eta_status" => Self::EtaStatus,
             "host_info" => Self::HostInfo,
             _ => Self::Unknown(raw),
         }
@@ -2303,6 +2497,18 @@ pub struct ResourceUsage {
     pub memory_used_mb: Option<i64>,
 }
 
+/// `RunningJobETA`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct RunningJobEta {
+    /// `estimatedRemainingSeconds`.
+    #[serde(rename = "estimatedRemainingSeconds", skip_serializing_if = "Option::is_none")]
+    pub estimated_remaining_seconds: Option<f64>,
+    /// `runner`.
+    pub runner: String,
+    /// `vm`.
+    pub vm: String,
+}
+
 /// `RunningJobStamp`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct RunningJobStamp {
@@ -2368,6 +2574,72 @@ impl From<String> for RuntimeId {
 
 impl From<RuntimeId> for String {
     fn from(value: RuntimeId) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `SetupProblem`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum SetupProblem {
+    /// `config_missing`.
+    ConfigMissing,
+    /// `no_accounts`.
+    NoAccounts,
+    /// `config_invalid`.
+    ConfigInvalid,
+    /// `unsupported`.
+    Unsupported,
+    /// `no_token`.
+    NoToken,
+    /// `other`.
+    Other,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl SetupProblem {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::ConfigMissing,
+        Self::NoAccounts,
+        Self::ConfigInvalid,
+        Self::Unsupported,
+        Self::NoToken,
+        Self::Other,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::ConfigMissing => "config_missing",
+            Self::NoAccounts => "no_accounts",
+            Self::ConfigInvalid => "config_invalid",
+            Self::Unsupported => "unsupported",
+            Self::NoToken => "no_token",
+            Self::Other => "other",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for SetupProblem {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "config_missing" => Self::ConfigMissing,
+            "no_accounts" => Self::NoAccounts,
+            "config_invalid" => Self::ConfigInvalid,
+            "unsupported" => Self::Unsupported,
+            "no_token" => Self::NoToken,
+            "other" => Self::Other,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<SetupProblem> for String {
+    fn from(value: SetupProblem) -> Self {
         value.as_str().to_owned()
     }
 }
@@ -2689,6 +2961,24 @@ pub const METHODS: &[MethodSpec] = &[
         gated: true,
         request: None,
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::EtaClear,
+        gated: true,
+        request: Some(PayloadSpec::required("ETAStoreRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::EtaRebuild,
+        gated: true,
+        request: Some(PayloadSpec::required("ETAStoreRequest")),
+        response: Some(PayloadSpec::required("ETARebuildReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::EtaStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("ETAStatus")),
     },
     MethodSpec {
         method: RpcMethod::HealingApprove,

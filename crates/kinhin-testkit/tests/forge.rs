@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kinhin_domain::{
-    ErrorCategory, Forge, ForgeError, ForgeExitSemantics, ForgeJob, ForgeRateLimit, ForgeRegistration, ForgeRunner,
-    JobCorrelation, JobOutcome, JobResult, PipelineDetail, PipelineJob, PipelineLog, PipelineLogScope,
-    PipelineStepState, Secret, Timestamp,
+    ErrorCategory, FinishedJob, Forge, ForgeError, ForgeExitSemantics, ForgeJob, ForgeRateLimit, ForgeRegistration,
+    ForgeRunner, InstanceNaming, JobCorrelation, JobOutcome, JobResult, PipelineDetail, PipelineJob, PipelineLog,
+    PipelineLogScope, PipelineStepState, Secret, Timestamp,
 };
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::{FakeForge, FakeQueue, ForgeOperation};
@@ -295,4 +295,35 @@ async fn pipelines_logs_and_outcomes_are_scripted() {
     assert!(forge.pipeline_detail("kinhin-1", None).await.is_err());
     assert!(forge.pipeline_log(&job, None).await.is_err());
     assert!(forge.job_outcome(&correlation).await.is_err());
+}
+
+#[tokio::test]
+async fn finished_jobs_are_found_by_instance_and_in_the_history() {
+    let forge = FakeForge::gitea();
+    let instance = InstanceNaming::default().existing_instance_id("kinhin-1").unwrap();
+    let at = |seconds| Timestamp::from_unix_seconds(seconds).unwrap();
+    let job = |seconds: Option<f64>| FinishedJob {
+        correlation: JobCorrelation::default(),
+        outcome: JobOutcome {
+            completed_at: seconds.map(at),
+            ..JobOutcome::default()
+        },
+    };
+    assert_eq!(forge.job_outcome_of_instance(&instance).await.unwrap(), None);
+    forge.set_outcome("kinhin-1", job(Some(5.0)).outcome);
+    let found = forge.job_outcome_of_instance(&instance).await.unwrap();
+    assert_eq!(found, Some(job(Some(5.0)).outcome));
+
+    let history = forge.history().unwrap();
+    assert_eq!(history.finished_jobs(at(0.0), 9).await.unwrap(), None);
+    forge.set_history(Some(vec![job(Some(30.0)), job(Some(20.0)), job(None), job(Some(5.0))]));
+    let all = history.finished_jobs(at(10.0), 9).await.unwrap().unwrap();
+    assert_eq!(all, [job(Some(30.0)), job(Some(20.0)), job(None)], "none from before");
+    assert_eq!(history.finished_jobs(at(10.0), 1).await.unwrap().unwrap(), all[..1]);
+
+    for operation in [ForgeOperation::JobOutcomeOfInstance, ForgeOperation::FinishedJobs] {
+        forge.control().fail_always(operation, offline);
+    }
+    assert!(forge.job_outcome_of_instance(&instance).await.is_err());
+    assert!(history.finished_jobs(at(0.0), 9).await.is_err());
 }

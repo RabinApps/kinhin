@@ -33,7 +33,7 @@ Every RPC method in [01](01-contracts.md) behaves identically. State files are s
 6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
 7. Setup mode and the added RPC methods the Flutter app needs ([rust-core.md](rust-core.md#what-the-flutter-app-adds)); each method lands with the slice that owns its code. Exit: a daemon with no config serves setup and then starts its fleet without a restart. Test: contract suite cases with no config, a bad config and no token.
 8. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
-9. Queue ETA: the history store, recording, rebuild and the three RPC methods ([rust-core.md](rust-core.md#queue-eta)). Its calculation is done in `kinhin-plan`. Exit: Swift and Rust read each other's `eta.sqlite` and answer `eta_status` alike. Test: store fault tests, contract suite, a Gitea end-to-end run.
+9. Queue ETA: the history store, recording, rebuild and the three RPC methods ([rust-core.md](rust-core.md#queue-eta)). Done, except that no forge lists its finished jobs yet. Exit: Swift and Rust read each other's `eta.sqlite` and answer `eta_status` alike. Test: store fault tests, contract suite, a Gitea end-to-end run.
 
 ## Test migration
 `KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
@@ -54,6 +54,8 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - After a repair healing looks at the setup and the runtimes anew, and forgets the failed starts of the runtime it installed. Swift judges the repair by what it found before.
 - Open healing events expire when the fleet stops, and their alert goes away.
 - `healing` shows the image as a problem only once Docker works.
+- The memory in use on a Mac is what Activity Monitor shows; Swift leaves out some inactive pages. A `docker stats` that keeps failing is logged once.
+- The history of finished jobs differs in the points listed under [Queue ETA](rust-core.md#queue-eta).
 
 Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 
@@ -72,6 +74,19 @@ Found by reading while porting, not reproduced in Swift.
 - After a runtime is repaired its starts still wait up to ten minutes for the earlier failures, with the same effect (`FleetEngine+Healing.swift:219-223`). Rust forgets them.
 - A repair that a model chose and that was put off is neither tried again nor shown (`HealingAgent+Escalation.swift:75`).
 - "re-attached account" is also said of an account that was attached all along (`FleetEngine+Healing.swift:208`). Rust says that nothing was changed.
+
+## Suspected bugs in the Swift queue ETA
+Found by reading `origin/feat/eta-design-ui` at `919b18a2` (pull request 284), not reproduced in Swift. Rust does not have them, except the last.
+- A rebuild gives a job of a forge the forge's id instead of the account's name, so with another account name it counts jobs twice (`FleetEngine+ETA.swift:356`, `:381-384`).
+- A rebuild also doubles jobs without an id: the stored and the remembered one (`FleetEngine+ETA.swift:371-376`).
+- A job that ends while a rebuild asks the forges is lost (`FleetEngine+ETA.swift:64-69`).
+- A rebuild deletes the history before it writes the new one, without a transaction (`TimingStore.swift:88-101`).
+- A write that fails is not logged, and `storeBuilt` is true all the same (`TimingStore.swift:62-73`, `:243-303`). There is no busy timeout.
+- After a restart `storeBuilt` is false when all stored jobs failed (`TimingStore.swift:51-53`), and an outcome the engine does not know counts as good after a
+  rebuild (`:385`).
+- Every write looks through all jobs for every step, which is slow with a high `max_samples` (`TimingStore.swift:326-333`).
+- Steps are matched to jobs without the forge, so two forges with the same ids mix (`TimingStore+Steps.swift:27`).
+- Only the first job of an instance is recorded, also with several runners in it (`JobTrace.attach`).
 
 ## Risks
 | Risk | Mitigation |

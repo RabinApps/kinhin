@@ -19,6 +19,7 @@ The support directory is `~/Library/Application Support/Kinhin` on macOS (the pl
   tokens-<service>.json (.lock)         token file backend
   token-key.cred (.lock)                sealed token key (systemd-creds)
   logs/kinhin.log[.1..]                 rotating log
+  eta.sqlite                            how long finished jobs took
   toolchain-cache/                      download cache, default permissions (mounted into guests)
   state/
     fleet.json                          VM records
@@ -134,6 +135,7 @@ startup, `running` records whose marker lock is free become `failed` with an int
 | `fleet-running` | text: the boot id (`kern.bootsessionuuid`; `boot_id` on Linux) while an engine runs a fleet; removed once a stop has torn the fleet down. A daemon starting in the same boot starts the fleet despite `autostart: false` |
 | `one-job-unenforced/<account>` | empty marker (account name percent-encoded); presence means one job per runner is not enforced |
 | `known-hosts/<instance>.known_hosts` | one line, `<instance> ssh-ed25519 <key>`, at most 4096 bytes; the pinned host key of a guest. Read back after a restart, and by the CLI, only from a private regular file (no symlink) of the same user; anything else is ignored with a warning |
+| `eta.sqlite` (in the support directory) | SQLite: `job_timings`, one row for each finished job, and `step_timings`, one for each of its steps. Only written with `eta:` on; rows older than `eta.lookback_days` are deleted. The Rust engine adds a column `forge` to `step_timings`, which Swift leaves alone. A damaged file is reported and not replaced |
 | `ssh-hostkey-unpinned` | text: why the last guest connection was unverified |
 | `logs/kinhin.log` | rotates at 5 MiB into `.1`, `.2`, `.3`; lines carry levels such as ` [error] ` which the restart code parses |
 

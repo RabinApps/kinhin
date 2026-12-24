@@ -147,6 +147,96 @@ async fn a_github_account_is_connected_with_the_labels_of_the_fleet() {
     );
 }
 
+// `MultiAccountEngineTests`, for GitLab
+#[tokio::test]
+async fn a_gitlab_account_is_connected_with_its_labels_or_those_of_the_fleet() {
+    let server = MockServer::start().await;
+    let project = r#"{"id": 7, "path_with_namespace": "acme/api"}"#;
+    // The path is `acme%2Fapi`, which is one part of it.
+    Mock::given(header("Private-Token", "token-of-main"))
+        .and(path("/sub/api/v4/projects/acme%2Fapi"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(project))
+        .mount(&server)
+        .await;
+    let fixture = Fixture::new();
+    for (labels, expected) in [("", "mine"), (", labels: [big]", "big")] {
+        let more = format!("forge: gitlab, instance: '{}/sub'{labels}", server.uri());
+        let connected = fixture.connect("main", &more).await.unwrap();
+        assert_eq!(connected.id(), ForgeId::GitLab);
+        assert_eq!(connected.account().as_str(), "main");
+        assert_eq!(connected.labels(), [expected]);
+        assert_eq!(connected.registration_url(), format!("{}/sub", server.uri()));
+    }
+    server.reset().await;
+    let more = format!("forge: gitlab, instance: '{}'", server.uri());
+    let unknown = fixture.connect("main", &more).await.err().unwrap().to_string();
+    assert!(unknown.contains("project or group 'acme/api'"), "{unknown}");
+    let mut settings = settings_of("{name: main, scope: acme/api, forge: gitlab}", "");
+    settings.accounts[0].account.instance = Some("https://git.example.com/api/v4".to_owned());
+    let refused = fixture
+        .connector
+        .connect(&settings.accounts[0], &settings, None)
+        .await
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(refused.starts_with("invalid GitLab instance URL"), "{refused}");
+}
+
+// `MultiAccountEngineTests`, for Buildkite
+#[tokio::test]
+async fn a_buildkite_account_is_connected_with_a_token_for_its_agents() {
+    let server = MockServer::start().await;
+    let scopes = r#"["read_agents","write_agents","read_builds","read_clusters","write_clusters"]"#;
+    let cluster = "/v2/organizations/acme/clusters/c-1";
+    for (method, at, body) in [
+        ("GET", "/v2/access-token", format!(r#"{{"scopes": {scopes}}}"#)),
+        (
+            "GET",
+            "/v2/organizations/acme/clusters",
+            r#"[{"id": "c-1", "name": "Api"}]"#.to_owned(),
+        ),
+        (
+            "GET",
+            &format!("{cluster}/queues"),
+            r#"[{"id": "q-1", "key": "kinhin"}, {"id": "q-2", "key": "big"}]"#.to_owned(),
+        ),
+        ("GET", &format!("{cluster}/tokens"), "[]".to_owned()),
+        (
+            "POST",
+            &format!("{cluster}/tokens"),
+            r#"{"id": "t-1", "token": "token-of-agents"}"#.to_owned(),
+        ),
+    ] {
+        let mock = Mock::given(wiremock::matchers::method(method)).and(path(at));
+        mock.and(header("Authorization", "Bearer token-of-main"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+    }
+    let mut fixture = Fixture::new();
+    fixture.connector.buildkite = Some(server.uri());
+    for (labels, expected) in [("", "queue=kinhin"), (", labels: [queue=big]", "queue=big")] {
+        let more = format!("isolation: shared, forge: buildkite{labels}");
+        let connected = fixture.connect("main", &more).await.unwrap();
+        assert_eq!(connected.id(), ForgeId::Buildkite);
+        assert_eq!(connected.account().as_str(), "main");
+        assert_eq!(connected.labels(), [expected]);
+        let token = connected.mint_registration_token().await.unwrap();
+        assert_eq!(token.expose(), "token-of-agents");
+    }
+    let received = server.received_requests().await.unwrap();
+    let made = String::from_utf8(received.last().unwrap().body.clone()).unwrap();
+    let owner = format!("kinhin: main @ {}/{}", host::name(), std::process::id());
+    assert!(made.contains(&owner), "{made}");
+    let more = "isolation: shared, forge: buildkite, labels: [queue=no]";
+    let refused = fixture.connect("main", more).await.err().unwrap().to_string();
+    assert!(refused.contains("has no queue 'no' (it has: kinhin, big)"), "{refused}");
+    fixture.connector.buildkite = Some("nowhere".to_owned());
+    let refused = fixture.connect("main", more).await.err().unwrap().to_string();
+    assert!(refused.starts_with("invalid Buildkite scope 'acme/api'"), "{refused}");
+}
+
 #[tokio::test]
 async fn an_account_that_cannot_be_connected_says_why() {
     // It knows none of the paths.

@@ -57,6 +57,15 @@ fn the_facts_describe_this_machine() {
 }
 
 #[test]
+fn a_process_is_known_by_its_number() {
+    assert!(host::has_process(std::process::id()));
+    // No system gives out numbers this high, and none gives out 0.
+    for nobody in [0, 2_147_483_000, u32::MAX] {
+        assert!(!host::has_process(nobody), "{nobody}");
+    }
+}
+
+#[test]
 fn the_name_is_the_one_the_machine_goes_by() {
     let (program, arguments) = if cfg!(windows) {
         ("hostname", None)

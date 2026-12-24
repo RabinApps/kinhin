@@ -100,7 +100,7 @@ impl PipelineStepState {
 }
 
 /// One step of a job.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineStep {
     /// Its name.
@@ -117,6 +117,10 @@ pub struct PipelineStep {
     /// only available per job, or at all.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log_ref: Option<String>,
+    /// How long such a step typically takes, from the jobs that finished on this fleet. Set while it waits or runs, and only
+    /// when the `eta:` history has enough of them. No forge fills it in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimated_duration_seconds: Option<f64>,
 }
 
 impl PipelineStep {
@@ -129,12 +133,13 @@ impl PipelineStep {
             started_at: None,
             finished_at: None,
             log_ref: None,
+            estimated_duration_seconds: None,
         }
     }
 }
 
 /// One job of a pipeline with its steps.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineJob {
     /// Stable within the pipeline (the forge's job id, else the name).
@@ -162,6 +167,10 @@ pub struct PipelineJob {
     /// Where the forge keeps its output (opaque to everything but that forge); `None` when it cannot be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log_ref: Option<String>,
+    /// How long such a job typically takes, from the jobs that finished on this fleet. Set while it waits or runs, and only
+    /// when the `eta:` history has enough of them. No forge fills it in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimated_duration_seconds: Option<f64>,
 }
 
 impl PipelineJob {
@@ -179,12 +188,13 @@ impl PipelineJob {
             is_current: false,
             runner_name: None,
             log_ref: None,
+            estimated_duration_seconds: None,
         }
     }
 }
 
 /// The live pipeline a VM's runner is part of: the pipeline's jobs (the VM's own flagged), each with its steps.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineDetail {
     /// The forge that runs it.

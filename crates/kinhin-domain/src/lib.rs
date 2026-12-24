@@ -8,6 +8,7 @@
 mod raw_enum;
 
 mod account;
+mod agent_tag;
 mod error;
 mod forge;
 mod host;
@@ -29,11 +30,12 @@ mod toolchains;
 mod usage;
 
 pub use account::{AccountName, InvalidAccountName};
+pub use agent_tag::{RUNTIME_TAG, split_agent_tag};
 pub use error::{CategorizedError, ErrorCategory, ForgeError, ProviderError, RuntimeError};
 pub use forge::{
-    Forge, ForgeCredentials, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener, ForgeRateLimit, ForgeRegistration,
-    ForgeRunner, GuestJobs, GuestJobsForge, HeldJobState, HeldJobsForge, JitForge, JobAcquisition, JobAcquisitionForge,
-    ListenerForge, QueueActionsForge, RegistrationToken,
+    FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, HeldJobState, HeldJobsForge, JitForge,
+    JobAcquisition, JobAcquisitionForge, ListenerForge, QueueActionsForge, RegistrationToken,
 };
 pub use host::{HostArch, HostFacts, HostOs, OsVersion};
 pub use host_sandbox::HostSandboxMode;

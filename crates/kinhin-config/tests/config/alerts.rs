@@ -141,3 +141,17 @@ fn a_bad_section_is_refused() {
         ),
     ]);
 }
+
+// Swift: `AlertEventKind.of(source:)`.
+#[test]
+fn a_source_belongs_to_the_kind_in_front_of_its_colon() {
+    for (source, kind) in [
+        ("disk", Some(AlertEventKind::Disk)),
+        ("queue:main", Some(AlertEventKind::Queue)),
+        ("spawn-backoff", Some(AlertEventKind::SpawnBackoff)),
+        ("healing", None),
+        ("", None),
+    ] {
+        assert_eq!(AlertEventKind::of(source), kind, "{source}");
+    }
+}

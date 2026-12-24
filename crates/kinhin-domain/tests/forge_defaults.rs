@@ -160,6 +160,7 @@ async fn a_forge_claims_nothing_it_did_not_implement() {
 
     assert!(forge.jit().is_none() && forge.queue_actions().is_none() && forge.listener().is_none());
     assert!(forge.job_acquisition().is_none() && forge.guest_jobs().is_none() && forge.held_jobs().is_none());
+    assert!(forge.history().is_none());
 }
 
 /// Gives a config to every runner but `b`, and fails for `broken`.

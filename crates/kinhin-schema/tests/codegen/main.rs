@@ -44,6 +44,18 @@ fn with_rust_methods(mut swift: Value, rust: &Value) -> Result<Value> {
             }
         }
     }
+    for (name, fields) in rust.get("x-fields").and_then(Value::as_object).into_iter().flatten() {
+        let properties = swift.pointer_mut(&format!("/$defs/{name}/properties"));
+        let properties = properties.and_then(Value::as_object_mut);
+        let (Some(properties), Some(fields)) = (properties, fields.as_object()) else {
+            return Err(format!("x-fields: {name} is not an object of the Swift schema"));
+        };
+        for (field, definition) in fields {
+            if properties.insert(field.clone(), definition.clone()).is_some() {
+                return Err(format!("x-fields: {name} has {field} already"));
+            }
+        }
+    }
     let names = swift.pointer_mut("/$defs/RPCMethod/enum").and_then(Value::as_array_mut);
     let added = rust.get("x-methods").and_then(Value::as_object).into_iter().flatten();
     names
@@ -190,6 +202,26 @@ fn a_name_that_both_schemas_have_is_an_error() {
     assert_eq!(merged.unwrap()["$defs"]["RPCMethod"]["enum"], json!(["ping", "doctor"]));
     let error = with_rust_methods(swift(), &json!({"$defs": {}, "x-methods": {"ping": {}}})).unwrap_err();
     assert_eq!(error, "x-methods: both schemas have ping");
+}
+
+#[test]
+fn the_rust_daemon_can_add_optional_fields_to_a_type_of_the_other_schema() {
+    let merged = |fields: Value| {
+        let step = json!({"properties": {"name": {"type": "string"}}, "required": ["name"], "type": "object"});
+        let swift = json!({"$defs": {"RPCMethod": {"enum": []}, "Step": step}, "x-methods": {}});
+        with_rust_methods(swift, &json!({"$defs": {}, "x-fields": fields, "x-methods": {}}))
+    };
+    let step = merged(json!({"Step": {"seconds": {"type": "number"}}})).unwrap()["$defs"]["Step"].clone();
+    assert_eq!(step["properties"]["seconds"], json!({"type": "number"}));
+    assert_eq!(step["required"], json!(["name"]));
+    assert_eq!(
+        merged(json!({"Step": {"name": {"type": "string"}}})).unwrap_err(),
+        "x-fields: Step has name already"
+    );
+    assert_eq!(
+        merged(json!({"Job": {}})).unwrap_err(),
+        "x-fields: Job is not an object of the Swift schema"
+    );
 }
 
 #[test]

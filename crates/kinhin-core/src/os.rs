@@ -124,6 +124,8 @@ pub trait Os: Send + Sync {
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// Removes a file or a symbolic link.
     fn remove_file(&self, path: &Path) -> io::Result<()>;
+    /// Removes a directory with everything in it. A symbolic link inside goes, and what it leads to stays.
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()>;
     /// Creates one directory. The mode only applies on Unix, before the process umask.
     fn create_dir(&self, path: &Path, mode: u32) -> io::Result<()>;
     /// The names in a directory, in no particular order.
@@ -194,6 +196,10 @@ impl Os for SystemOs {
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         fs::remove_file(path)
+    }
+
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        fs::remove_dir_all(path)
     }
 
     fn create_dir(&self, path: &Path, mode: u32) -> io::Result<()> {

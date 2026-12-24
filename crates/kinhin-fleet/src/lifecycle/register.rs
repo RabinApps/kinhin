@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use kinhin_domain::{Forge, ForgeError, RegistrationRequest, RepoRoute, RuntimeId, ShellResult, VmPhase};
+use kinhin_domain::{
+    Forge, ForgeError, ForgeRegistration, RegistrationRequest, RepoRoute, RuntimeId, Secret, ShellResult, VmPhase,
+};
 
 use super::Worker;
 use crate::error::LifecycleError;
@@ -22,10 +24,19 @@ impl Worker {
         self.enter(VmPhase::Registering);
         let forge = self.forge();
         self.require_host_scope(&*forge)?;
-        let token = forge.mint_registration_token().await?;
-        // What a failed script prints can hold it, and no pattern recognises it.
-        self.fleet.parts.redactor.register_registration_secret(token.expose());
         let names = self.fleet.runner_names(&self.record);
+        let labels = self.fleet.parts.settings.labels_on(runtime_of(&self.record));
+        let (token, runner_tokens) = if forge.registration() == ForgeRegistration::PerRunner {
+            // The forge makes each runner now. A registration that fails later has them deleted with the instance.
+            let tokens = forge.registration_tokens(&names, labels).await?;
+            (Secret::new(String::new()), tokens)
+        } else {
+            (forge.mint_registration_token().await?, BTreeMap::new())
+        };
+        // What a failed script prints can hold them, and no pattern recognises them.
+        for secret in runner_tokens.values().chain([&token]) {
+            self.fleet.parts.redactor.register_registration_secret(secret.expose());
+        }
         let route = self.route();
         self.fleet.update(&self.id, |record| {
             record.sandbox = Some(route.runner_sandbox);
@@ -34,11 +45,11 @@ impl Worker {
         let request = RegistrationRequest {
             forge: &*forge,
             token: &token,
-            runner_tokens: &BTreeMap::new(),
+            runner_tokens: &runner_tokens,
             instance: &self.id,
             runner_count: names.len(),
             route: &route,
-            labels: Some(self.fleet.parts.settings.labels_on(runtime_of(&self.record))),
+            labels: Some(labels),
         };
         let runtime = self.runtime();
         let script = runtime.registration_script(request).await?;

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::{ForgeError, JobCorrelation, JobOutcome, Secret};
+use crate::{ForgeError, JobCorrelation, JobOutcome, Secret, Timestamp};
 
 /// Runners register with a generated config instead of a registration token (GitHub scale sets).
 #[async_trait]
@@ -111,12 +111,29 @@ pub trait GuestJobsForge: Send + Sync {
 }
 
 /// The jobs an instance's runners have taken since they started.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuestJobs {
     /// Some runner took a job, finished or not.
     pub ran_job: bool,
     /// The last finished job's times and result, when the log has them.
     pub last_outcome: Option<JobOutcome>,
+}
+
+/// The forge lists jobs that finished a while ago, with their times. A rebuild of the `eta:` history reads them.
+#[async_trait]
+pub trait FinishedJobsForge: Send + Sync {
+    /// The newest jobs of the scope that finished at `since` or later, at most `limit`. `None` when this server cannot
+    /// list them, such as an older version.
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError>;
+}
+
+/// A job from a forge's history.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FinishedJob {
+    /// Which job it was.
+    pub correlation: JobCorrelation,
+    /// How it went.
+    pub outcome: JobOutcome,
 }
 
 /// `strict` runners hold their job before any of its code runs, until the host has closed the runner to further jobs (Azure

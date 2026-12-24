@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
-    RuntimeId, Secret, ShellResult,
+    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError,
+    RuntimeHealth, RuntimeId, Secret, ShellResult,
 };
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
 use tokio::sync::Notify;
@@ -131,6 +131,11 @@ impl Runtime for TestRuntime {
             return Err(RuntimeError::Cancelled);
         }
         Ok(())
+    }
+
+    async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
+        self.may_panic(RuntimeOperation::Usage);
+        self.fake.usage(cancel).await
     }
 
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {

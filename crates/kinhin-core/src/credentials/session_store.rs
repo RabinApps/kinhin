@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kinhin_domain::Secret;
 
-use super::{Account, CredentialError, CredentialStore, Repaired, Settings, place, place_in_ported_text};
+use super::{Account, CredentialError, CredentialStore, Repaired, Settings, place_in_ported_text};
 
 /// Reads tokens from `KINHIN_TOKEN_<ACCOUNT>`. What is saved lasts until the process ends and wins over the variable.
 pub(super) struct SessionStore {
@@ -97,7 +97,8 @@ impl CredentialStore for SessionStore {
         Ok(removed)
     }
 
+    /// Swift names the Keychain here, which this store never writes to.
     fn saved_place(&self) -> &'static str {
-        place(self.settings.platform)
+        "memory, until this process ends"
     }
 }

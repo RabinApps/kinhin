@@ -3,8 +3,8 @@
 use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase};
 use tokio::time::Instant;
 
-use super::Worker;
 use super::verdict::{Answer, Question, Verdict};
+use super::{FINISHED, Worker};
 use crate::error::LifecycleError;
 use crate::isolation::runtime_of;
 
@@ -94,7 +94,7 @@ impl Worker {
             self.warn("its runners vanished before they took a job");
             return "runners vanished".to_owned();
         }
-        "jobs finished".to_owned()
+        FINISHED.to_owned()
     }
 
     /// Whether the runners, which are gone, had a job as far as anyone can tell. Where a runner stays registered after

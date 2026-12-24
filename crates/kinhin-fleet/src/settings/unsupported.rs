@@ -1,8 +1,7 @@
 //! Which settings this engine cannot do yet.
 
 use kinhin_config::{
-    Account, Alerts, Config, Docker, Eta, Fleet, Guest, ImageUpdates, Placement, Storage, TartCache, Telemetry,
-    ToolchainCache, Vm,
+    Account, Config, Docker, Fleet, Guest, ImageUpdates, Placement, Storage, TartCache, Telemetry, ToolchainCache, Vm,
 };
 use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
 
@@ -12,8 +11,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo \
-     accounts, and this config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, GitLab, Gitea, \
+     Forgejo and Buildkite accounts, and this config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -21,7 +20,7 @@ pub struct Unsupported(pub Vec<String>);
 /// The Docker pool of a `config` this engine can serve in full.
 pub(super) fn check(config: &Config) -> Result<&Docker, Unsupported> {
     let docker = config.docker.as_ref().filter(|docker| docker.enabled);
-    let mut found = forges(&config.accounts, config.uses_host());
+    let mut found = forges(config);
     found.extend(sections(config));
     found.extend(limits(&config.fleet, &config.guest));
     found.extend(docker.into_iter().flat_map(images));
@@ -41,13 +40,22 @@ fn in_use<const N: usize>(settings: [(bool, &str); N]) -> Vec<String> {
     used.map(|(_, name)| name.to_owned()).collect()
 }
 
-/// What the accounts ask for. `uses_host` is whether some route sends jobs to the machine itself. Such a route can take
-/// the jobs of every account, by its pattern or by the label of those runners.
-fn forges(accounts: &[Account], uses_host: bool) -> Vec<String> {
+/// What the accounts ask for. A route to the machine itself can take the jobs of every account, by its pattern or by the
+/// label of those runners.
+fn forges(config: &Config) -> Vec<String> {
+    let (accounts, uses_host) = (&config.accounts, config.uses_host());
     let problem = |account: &Account| match account.forge {
         ForgeId::GitHub if account.scale_set.is_some() => Some("scale_set".to_owned()),
-        ForgeId::GitHub if uses_host => Some("forge: github, with a route to runtime: host".to_owned()),
-        ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => None,
+        ForgeId::GitHub | ForgeId::GitLab if uses_host => Some(format!(
+            "forge: {}, with a route to runtime: host",
+            account.forge.as_str()
+        )),
+        // A strict agent gets a token for one job, which this engine cannot reserve yet. With the token of the cluster its
+        // job could start more agents.
+        ForgeId::Buildkite if config.required_isolation(account) == IsolationMode::Strict => {
+            Some("forge: buildkite without isolation: shared or none".to_owned())
+        }
+        ForgeId::GitHub | ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo | ForgeId::Buildkite => None,
         other => Some(format!("forge: {}", other.as_str())),
     };
     let found = accounts
@@ -101,11 +109,9 @@ fn sections(config: &Config) -> Vec<String> {
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),
         (config.telemetry != Telemetry::default(), "telemetry"),
-        (config.alerts != Alerts::default(), "alerts"),
         (config.image_updates != ImageUpdates::default(), "image_updates"),
         (!config.tasks.is_empty(), "tasks"),
         (config.placement != Placement::default(), "placement"),
-        (config.eta != Eta::default(), "eta"),
         (config.storage != Storage::default(), "storage"),
     ])
 }

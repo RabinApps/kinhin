@@ -17,6 +17,9 @@ use crate::isolation::{is_strict, runner_names, runtime_of};
 use crate::lock::lock;
 use crate::reconcile::forget_jobs;
 
+/// Why an instance that ran its jobs is removed.
+pub(crate) const FINISHED: &str = "jobs finished";
+
 /// Where a lifecycle begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Entry {
@@ -56,6 +59,7 @@ impl Fleet {
             return;
         }
         let fleet = Arc::clone(self);
+        let (served, runtime) = (Arc::clone(&forge), runtime_of(&record));
         self.tasks.spawn(async move {
             let worker = Worker {
                 fleet: Arc::clone(&fleet),
@@ -69,6 +73,10 @@ impl Fleet {
                 .map_err(|panic| panic.to_string())
                 .and_then(|ended| ended.map_err(|error| error.to_string()));
             fleet.live_logs.forget(&id);
+            // Who cancels it either removes the instance or leaves it to the next engine, which sees the same end.
+            if !life.cancel.is_cancelled() && result.as_ref().is_ok_and(|reason| reason == FINISHED) {
+                fleet.job_finished(&id, runtime, served);
+            }
             fleet.conclude(&id, result, &life.cancel);
             lock(&fleet.lifecycles).remove(&id);
             // From here on a teardown may touch the instance.
@@ -151,14 +159,19 @@ impl Worker {
     /// Moves the record on, unless someone removes the instance already. An instance that was busy and is not any more
     /// shows no job: the next look at the running ones can be minutes away.
     fn enter(&self, phase: VmPhase) {
+        let mut takes_job = false;
         self.fleet.update(&self.id, |record| {
             if record.phase.is_active() {
                 if record.phase == VmPhase::Busy && phase != VmPhase::Busy {
                     forget_jobs(record);
                 }
+                takes_job = phase == VmPhase::Busy && record.phase != phase;
                 record.phase = phase;
             }
         });
+        if takes_job {
+            self.fleet.job_began(&self.id);
+        }
     }
 
     fn check(&self) -> Result<(), LifecycleError> {

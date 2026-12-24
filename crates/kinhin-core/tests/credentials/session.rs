@@ -45,7 +45,7 @@ fn nothing_is_written_and_another_store_does_not_see_it() {
     assert!(!host.support().exists());
     assert!(host.os.calls().is_empty());
     assert_eq!(token(host.store(&[MODE]).as_ref(), &github("work")), None);
-    assert_eq!(store.saved_place(), "the token file");
+    assert_eq!(store.saved_place(), "memory, until this process ends");
 }
 
 #[test]
@@ -81,10 +81,9 @@ fn the_log_says_once_that_the_environment_is_used_and_that_a_saved_token_will_no
 }
 
 #[test]
-fn on_windows_the_log_and_the_place_are_not_about_the_keychain() {
+fn on_windows_the_log_is_not_about_the_keychain() {
     let host = Host::new(Platform::Windows);
-    let store = host.store(&[MODE]);
-    assert_eq!(store.saved_place(), "the Windows Credential Manager");
+    host.store(&[MODE]);
     assert_eq!(
         host.logged(),
         [
@@ -92,6 +91,18 @@ fn on_windows_the_log_and_the_place_are_not_about_the_keychain() {
              Manager is not used"
         ]
     );
+}
+
+/// Messages must not send someone to a token file that nobody reads.
+#[test]
+fn the_environment_is_the_place_of_the_tokens() {
+    let host = Host::new(Platform::Linux);
+    let names = |variables: &[_]| {
+        let settings = host.settings(variables);
+        (settings.place(), settings.item_noun())
+    };
+    assert_eq!(names(&[MODE]), ("the environment", "environment variable"));
+    assert_eq!(names(&[]), ("the token file", "stored item"));
 }
 
 #[test]

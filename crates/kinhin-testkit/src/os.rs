@@ -21,6 +21,7 @@ pub enum Call {
     Sync,
     Rename,
     RemoveFile,
+    RemoveDirAll,
     CreateDir,
     ReadDir,
     SetMode,
@@ -242,6 +243,11 @@ impl Os for FaultyOs {
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.enter(Call::RemoveFile, Some(path))
             .and_then(|()| self.real.remove_file(path))
+    }
+
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        self.enter(Call::RemoveDirAll, Some(path))
+            .and_then(|()| self.real.remove_dir_all(path))
     }
 
     fn create_dir(&self, path: &Path, mode: u32) -> io::Result<()> {

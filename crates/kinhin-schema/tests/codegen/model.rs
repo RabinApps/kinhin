@@ -591,7 +591,6 @@ fn unique_names(items: &[Item]) -> Result<()> {
     check("types", items.iter().map(|item| item.name.clone()).collect())?;
     for item in items {
         match &item.shape {
-            Shape::Struct { fields, .. } if fields.is_empty() => return Err(format!("{}: no fields", item.name)),
             Shape::Struct { fields, .. } => {
                 check(&item.name, fields.iter().map(|field| pascal(&field.wire)).collect())?;
             }

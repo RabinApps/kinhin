@@ -4712,6 +4712,9 @@
       ],
       "path": "text / \"quoted\" 🦀",
       "runtimeRoutes": -3,
+      "unsupported": [
+        "text / \"quoted\" 🦀"
+      ],
       "valid": true
     },
     "future": {
@@ -4743,6 +4746,9 @@
       ],
       "path": "text / \"quoted\" 🦀",
       "runtimeRoutes": -3,
+      "unsupported": [
+        "text / \"quoted\" 🦀"
+      ],
       "valid": true
     },
     "futureRead": {
@@ -4762,6 +4768,9 @@
       ],
       "path": "text / \"quoted\" 🦀",
       "runtimeRoutes": -3,
+      "unsupported": [
+        "text / \"quoted\" 🦀"
+      ],
       "valid": true
     },
     "minimal": {
@@ -4802,6 +4811,24 @@
   },
   "DoctorReply": {
     "filled": {
+      "alerts": {
+        "enabled": true,
+        "ok": true,
+        "webhooks": [
+          {
+            "endpoint": "text / \"quoted\" 🦀",
+            "events": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fix": "text / \"quoted\" 🦀",
+            "format": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "ok": true,
+            "problem": "text / \"quoted\" 🦀",
+            "tokenStored": true
+          }
+        ]
+      },
       "auth": {
         "accounts": [
           {
@@ -4878,6 +4905,7 @@
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "setupProblem": "config_missing",
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -4889,6 +4917,36 @@
       ]
     },
     "future": {
+      "alerts": {
+        "enabled": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "webhooks": [
+          {
+            "endpoint": "text / \"quoted\" 🦀",
+            "events": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fix": "text / \"quoted\" 🦀",
+            "format": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "ok": true,
+            "problem": "text / \"quoted\" 🦀",
+            "tokenStored": true
+          }
+        ]
+      },
       "auth": {
         "accounts": [
           {
@@ -5031,6 +5089,7 @@
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "setupProblem": "value-from-the-future",
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -5048,6 +5107,24 @@
       ]
     },
     "futureRead": {
+      "alerts": {
+        "enabled": true,
+        "ok": true,
+        "webhooks": [
+          {
+            "endpoint": "text / \"quoted\" 🦀",
+            "events": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fix": "text / \"quoted\" 🦀",
+            "format": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "ok": true,
+            "problem": "text / \"quoted\" 🦀",
+            "tokenStored": true
+          }
+        ]
+      },
       "auth": {
         "accounts": [
           {
@@ -5124,6 +5201,7 @@
         "text / \"quoted\" 🦀"
       ],
       "ready": true,
+      "setupProblem": "value-from-the-future",
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -5153,6 +5231,128 @@
       },
       "notChecked": [],
       "ready": true
+    }
+  },
+  "DoctorReplyAlerts": {
+    "filled": {
+      "enabled": true,
+      "ok": true,
+      "webhooks": [
+        {
+          "endpoint": "text / \"quoted\" 🦀",
+          "events": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fix": "text / \"quoted\" 🦀",
+          "format": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true,
+          "problem": "text / \"quoted\" 🦀",
+          "tokenStored": true
+        }
+      ]
+    },
+    "future": {
+      "enabled": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "webhooks": [
+        {
+          "endpoint": "text / \"quoted\" 🦀",
+          "events": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fix": "text / \"quoted\" 🦀",
+          "format": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "ok": true,
+          "problem": "text / \"quoted\" 🦀",
+          "tokenStored": true
+        }
+      ]
+    },
+    "futureRead": {
+      "enabled": true,
+      "ok": true,
+      "webhooks": [
+        {
+          "endpoint": "text / \"quoted\" 🦀",
+          "events": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fix": "text / \"quoted\" 🦀",
+          "format": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "ok": true,
+          "problem": "text / \"quoted\" 🦀",
+          "tokenStored": true
+        }
+      ]
+    },
+    "minimal": {
+      "enabled": true,
+      "ok": true,
+      "webhooks": []
+    }
+  },
+  "DoctorReplyAlertsWebhook": {
+    "filled": {
+      "endpoint": "text / \"quoted\" 🦀",
+      "events": [
+        "text / \"quoted\" 🦀"
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "format": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true,
+      "problem": "text / \"quoted\" 🦀",
+      "tokenStored": true
+    },
+    "future": {
+      "endpoint": "text / \"quoted\" 🦀",
+      "events": [
+        "text / \"quoted\" 🦀"
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "format": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "ok": true,
+      "problem": "text / \"quoted\" 🦀",
+      "tokenStored": true
+    },
+    "futureRead": {
+      "endpoint": "text / \"quoted\" 🦀",
+      "events": [
+        "text / \"quoted\" 🦀"
+      ],
+      "fix": "text / \"quoted\" 🦀",
+      "format": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true,
+      "problem": "text / \"quoted\" 🦀",
+      "tokenStored": true
+    },
+    "minimal": {
+      "format": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "ok": true
     }
   },
   "DoctorReplyAuth": {
@@ -5629,6 +5829,166 @@
     "futureRead": {
       "checkTokens": true
     },
+    "minimal": {}
+  },
+  "ETAConfidence": {
+    "filled": "low",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "low"
+  },
+  "ETARebuildReply": {
+    "filled": {
+      "enabled": true,
+      "rebuilt": true
+    },
+    "future": {
+      "enabled": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "rebuilt": true
+    },
+    "futureRead": {
+      "enabled": true,
+      "rebuilt": true
+    },
+    "minimal": {
+      "enabled": true,
+      "rebuilt": true
+    }
+  },
+  "ETAStatus": {
+    "filled": {
+      "enabled": true,
+      "lookbackDays": -3,
+      "minSamples": -3,
+      "queueClear": {
+        "confidence": "low",
+        "effectiveJobCapacity": -3,
+        "estimatedClearSeconds": 1.5,
+        "jobEstimates": [
+          {
+            "estimatedFinishSeconds": 1.5,
+            "id": "text / \"quoted\" 🦀"
+          }
+        ],
+        "medianDurationSeconds": 1.5,
+        "queueDepth": -3,
+        "samples": -3,
+        "typicalDurationSeconds": 1.5
+      },
+      "runningJobEstimates": [
+        {
+          "estimatedRemainingSeconds": 1.5,
+          "runner": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "samples": -3,
+      "storeBuilt": true
+    },
+    "future": {
+      "enabled": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "lookbackDays": -3,
+      "minSamples": -3,
+      "queueClear": {
+        "confidence": "value-from-the-future",
+        "effectiveJobCapacity": -3,
+        "estimatedClearSeconds": 1.5,
+        "jobEstimates": [
+          {
+            "estimatedFinishSeconds": 1.5,
+            "id": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "medianDurationSeconds": 1.5,
+        "queueDepth": -3,
+        "samples": -3,
+        "typicalDurationSeconds": 1.5
+      },
+      "runningJobEstimates": [
+        {
+          "estimatedRemainingSeconds": 1.5,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "runner": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "samples": -3,
+      "storeBuilt": true
+    },
+    "futureRead": {
+      "enabled": true,
+      "lookbackDays": -3,
+      "minSamples": -3,
+      "queueClear": {
+        "confidence": "value-from-the-future",
+        "effectiveJobCapacity": -3,
+        "estimatedClearSeconds": 1.5,
+        "jobEstimates": [
+          {
+            "estimatedFinishSeconds": 1.5,
+            "id": "text / \"quoted\" 🦀"
+          }
+        ],
+        "medianDurationSeconds": 1.5,
+        "queueDepth": -3,
+        "samples": -3,
+        "typicalDurationSeconds": 1.5
+      },
+      "runningJobEstimates": [
+        {
+          "estimatedRemainingSeconds": 1.5,
+          "runner": "text / \"quoted\" 🦀",
+          "vm": "text / \"quoted\" 🦀"
+        }
+      ],
+      "samples": -3,
+      "storeBuilt": true
+    },
+    "minimal": {
+      "enabled": true,
+      "storeBuilt": true
+    }
+  },
+  "ETAStoreRequest": {
+    "filled": {},
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {},
     "minimal": {}
   },
   "FleetJobsReportEntry": {
@@ -6577,6 +6937,7 @@
         "tart"
       ],
       "setupComplete": true,
+      "setupProblem": "config_missing",
       "system": "linux"
     },
     "future": {
@@ -6595,6 +6956,7 @@
         "value-from-the-future"
       ],
       "setupComplete": true,
+      "setupProblem": "value-from-the-future",
       "system": "value-from-the-future"
     },
     "futureRead": {
@@ -6607,6 +6969,7 @@
         "value-from-the-future"
       ],
       "setupComplete": true,
+      "setupProblem": "value-from-the-future",
       "system": "value-from-the-future"
     },
     "minimal": {
@@ -6767,6 +7130,7 @@
       "granularity": "step",
       "jobs": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "id": "text / \"quoted\" 🦀",
           "isCurrent": true,
@@ -6777,6 +7141,7 @@
           "state": "pending",
           "steps": [
             {
+              "estimatedDurationSeconds": 1.5,
               "finishedAt": 800000000.5,
               "logRef": "text / \"quoted\" 🦀",
               "name": "text / \"quoted\" 🦀",
@@ -6801,6 +7166,7 @@
       "granularity": "value-from-the-future",
       "jobs": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "id": "text / \"quoted\" 🦀",
           "isCurrent": true,
@@ -6817,6 +7183,7 @@
           "state": "value-from-the-future",
           "steps": [
             {
+              "estimatedDurationSeconds": 1.5,
               "finishedAt": 800000000.5,
               "keyFromTheFuture": {
                 "nested": [
@@ -6853,6 +7220,7 @@
       "granularity": "value-from-the-future",
       "jobs": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "id": "text / \"quoted\" 🦀",
           "isCurrent": true,
@@ -6863,6 +7231,7 @@
           "state": "value-from-the-future",
           "steps": [
             {
+              "estimatedDurationSeconds": 1.5,
               "finishedAt": 800000000.5,
               "logRef": "text / \"quoted\" 🦀",
               "name": "text / \"quoted\" 🦀",
@@ -6898,6 +7267,7 @@
   },
   "PipelineJob": {
     "filled": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "id": "text / \"quoted\" 🦀",
       "isCurrent": true,
@@ -6908,6 +7278,7 @@
       "state": "pending",
       "steps": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "logRef": "text / \"quoted\" 🦀",
           "name": "text / \"quoted\" 🦀",
@@ -6918,6 +7289,7 @@
       "url": "text / \"quoted\" 🦀"
     },
     "future": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "id": "text / \"quoted\" 🦀",
       "isCurrent": true,
@@ -6934,6 +7306,7 @@
       "state": "value-from-the-future",
       "steps": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "keyFromTheFuture": {
             "nested": [
@@ -6950,6 +7323,7 @@
       "url": "text / \"quoted\" 🦀"
     },
     "futureRead": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "id": "text / \"quoted\" 🦀",
       "isCurrent": true,
@@ -6960,6 +7334,7 @@
       "state": "value-from-the-future",
       "steps": [
         {
+          "estimatedDurationSeconds": 1.5,
           "finishedAt": 800000000.5,
           "logRef": "text / \"quoted\" 🦀",
           "name": "text / \"quoted\" 🦀",
@@ -7044,6 +7419,7 @@
   },
   "PipelineStep": {
     "filled": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "logRef": "text / \"quoted\" 🦀",
       "name": "text / \"quoted\" 🦀",
@@ -7051,6 +7427,7 @@
       "state": "pending"
     },
     "future": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "keyFromTheFuture": {
         "nested": [
@@ -7064,6 +7441,7 @@
       "state": "value-from-the-future"
     },
     "futureRead": {
+      "estimatedDurationSeconds": 1.5,
       "finishedAt": 800000000.5,
       "logRef": "text / \"quoted\" 🦀",
       "name": "text / \"quoted\" 🦀",
@@ -7080,6 +7458,91 @@
     "future": "value-from-the-future",
     "futureRead": "value-from-the-future",
     "minimal": "pending"
+  },
+  "QueueClearETA": {
+    "filled": {
+      "confidence": "low",
+      "effectiveJobCapacity": -3,
+      "estimatedClearSeconds": 1.5,
+      "jobEstimates": [
+        {
+          "estimatedFinishSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀"
+        }
+      ],
+      "medianDurationSeconds": 1.5,
+      "queueDepth": -3,
+      "samples": -3,
+      "typicalDurationSeconds": 1.5
+    },
+    "future": {
+      "confidence": "value-from-the-future",
+      "effectiveJobCapacity": -3,
+      "estimatedClearSeconds": 1.5,
+      "jobEstimates": [
+        {
+          "estimatedFinishSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          }
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "medianDurationSeconds": 1.5,
+      "queueDepth": -3,
+      "samples": -3,
+      "typicalDurationSeconds": 1.5
+    },
+    "futureRead": {
+      "confidence": "value-from-the-future",
+      "effectiveJobCapacity": -3,
+      "estimatedClearSeconds": 1.5,
+      "jobEstimates": [
+        {
+          "estimatedFinishSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀"
+        }
+      ],
+      "medianDurationSeconds": 1.5,
+      "queueDepth": -3,
+      "samples": -3,
+      "typicalDurationSeconds": 1.5
+    },
+    "minimal": {
+      "effectiveJobCapacity": -3,
+      "queueDepth": -3,
+      "samples": -3
+    }
+  },
+  "QueueJobETA": {
+    "filled": {
+      "estimatedFinishSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "estimatedFinishSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "estimatedFinishSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
   },
   "QueuedJobRequest": {
     "filled": {
@@ -7223,6 +7686,33 @@
     },
     "minimal": {}
   },
+  "RunningJobETA": {
+    "filled": {
+      "estimatedRemainingSeconds": 1.5,
+      "runner": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "estimatedRemainingSeconds": 1.5,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runner": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "estimatedRemainingSeconds": 1.5,
+      "runner": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "runner": "text / \"quoted\" 🦀",
+      "vm": "text / \"quoted\" 🦀"
+    }
+  },
   "RunningJobStamp": {
     "filled": {
       "enqueuedAt": 800000000.5,
@@ -7261,6 +7751,12 @@
     "future": "value-from-the-future",
     "futureRead": "value-from-the-future",
     "minimal": "tart"
+  },
+  "SetupProblem": {
+    "filled": "config_missing",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "config_missing"
   },
   "StatusRequest": {
     "filled": {

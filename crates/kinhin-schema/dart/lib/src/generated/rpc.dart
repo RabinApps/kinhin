@@ -20,6 +20,9 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.deleteVm, gated: true, request: PayloadSpec('VMDeleteRequest', optional: false)),
   MethodSpec(RpcMethod.doctor, gated: false, request: PayloadSpec('DoctorRequest', optional: true), response: PayloadSpec('DoctorReply', optional: false)),
   MethodSpec(RpcMethod.drain, gated: true),
+  MethodSpec(RpcMethod.etaClear, gated: true, request: PayloadSpec('ETAStoreRequest', optional: false)),
+  MethodSpec(RpcMethod.etaRebuild, gated: true, request: PayloadSpec('ETAStoreRequest', optional: false), response: PayloadSpec('ETARebuildReply', optional: false)),
+  MethodSpec(RpcMethod.etaStatus, gated: false, response: PayloadSpec('ETAStatus', optional: false)),
   MethodSpec(RpcMethod.healingApprove, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
   MethodSpec(RpcMethod.healingDismiss, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
   MethodSpec(RpcMethod.healingStatus, gated: false, response: PayloadSpec('HealingSnapshot', optional: false)),
@@ -1115,6 +1118,7 @@ final class ConfigValidation {
     this.notes,
     required this.path,
     required this.runtimeRoutes,
+    this.unsupported,
     required this.valid,
   });
 
@@ -1129,6 +1133,7 @@ final class ConfigValidation {
       notes: readOptional(object, 'notes', listOf(readString)),
       path: readField(object, 'path', readString),
       runtimeRoutes: readField(object, 'runtimeRoutes', readInt),
+      unsupported: readOptional(object, 'unsupported', listOf(readString)),
       valid: readField(object, 'valid', readBool),
     );
   }
@@ -1151,6 +1156,9 @@ final class ConfigValidation {
   /// `runtimeRoutes`.
   final int runtimeRoutes;
 
+  /// `unsupported`.
+  final List<String>? unsupported;
+
   /// `valid`.
   final bool valid;
 
@@ -1162,6 +1170,7 @@ final class ConfigValidation {
     'notes': ?notes,
     'path': path,
     'runtimeRoutes': runtimeRoutes,
+    'unsupported': ?unsupported,
     'valid': valid,
   };
 }
@@ -1207,6 +1216,7 @@ final class ConfigValidationAccount {
 final class DoctorReply {
   /// Creates the value from its fields.
   const DoctorReply({
+    this.alerts,
     required this.auth,
     this.capacity,
     required this.checks,
@@ -1216,6 +1226,7 @@ final class DoctorReply {
     required this.host,
     required this.notChecked,
     required this.ready,
+    this.setupProblem,
     this.tokenChecks,
   });
 
@@ -1224,6 +1235,7 @@ final class DoctorReply {
   factory DoctorReply.fromJson(Object? json) {
     final object = readObject(json);
     return DoctorReply(
+      alerts: readOptional(object, 'alerts', DoctorReplyAlerts.fromJson),
       auth: readField(object, 'auth', DoctorReplyAuth.fromJson),
       capacity: readOptional(object, 'capacity', DoctorReplyCapacity.fromJson),
       checks: readField(object, 'checks', listOf(DoctorReplyCheck.fromJson)),
@@ -1233,9 +1245,13 @@ final class DoctorReply {
       host: readField(object, 'host', DoctorReplyHost.fromJson),
       notChecked: readField(object, 'notChecked', listOf(readString)),
       ready: readField(object, 'ready', readBool),
+      setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
       tokenChecks: readOptional(object, 'tokenChecks', listOf(DoctorReplyTokenCheck.fromJson)),
     );
   }
+
+  /// `alerts`.
+  final DoctorReplyAlerts? alerts;
 
   /// `auth`.
   final DoctorReplyAuth auth;
@@ -1264,11 +1280,15 @@ final class DoctorReply {
   /// `ready`.
   final bool ready;
 
+  /// `setupProblem`.
+  final SetupProblem? setupProblem;
+
   /// `tokenChecks`.
   final List<DoctorReplyTokenCheck>? tokenChecks;
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'alerts': ?alerts,
     'auth': auth,
     'capacity': ?capacity,
     'checks': checks,
@@ -1278,7 +1298,112 @@ final class DoctorReply {
     'host': host,
     'notChecked': notChecked,
     'ready': ready,
+    'setupProblem': ?setupProblem,
     'tokenChecks': ?tokenChecks,
+  };
+}
+
+/// `DoctorReplyAlerts`.
+final class DoctorReplyAlerts {
+  /// Creates the value from its fields.
+  const DoctorReplyAlerts({
+    required this.enabled,
+    required this.ok,
+    required this.webhooks,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyAlerts.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyAlerts(
+      enabled: readField(object, 'enabled', readBool),
+      ok: readField(object, 'ok', readBool),
+      webhooks: readField(object, 'webhooks', listOf(DoctorReplyAlertsWebhook.fromJson)),
+    );
+  }
+
+  /// `enabled`.
+  final bool enabled;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `webhooks`.
+  final List<DoctorReplyAlertsWebhook> webhooks;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'ok': ok,
+    'webhooks': webhooks,
+  };
+}
+
+/// `DoctorReplyAlertsWebhook`.
+final class DoctorReplyAlertsWebhook {
+  /// Creates the value from its fields.
+  const DoctorReplyAlertsWebhook({
+    this.endpoint,
+    this.events,
+    this.fix,
+    required this.format,
+    required this.name,
+    required this.ok,
+    this.problem,
+    this.tokenStored,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyAlertsWebhook.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyAlertsWebhook(
+      endpoint: readOptional(object, 'endpoint', readString),
+      events: readOptional(object, 'events', listOf(readString)),
+      fix: readOptional(object, 'fix', readString),
+      format: readField(object, 'format', readString),
+      name: readField(object, 'name', readString),
+      ok: readField(object, 'ok', readBool),
+      problem: readOptional(object, 'problem', readString),
+      tokenStored: readOptional(object, 'tokenStored', readBool),
+    );
+  }
+
+  /// `endpoint`.
+  final String? endpoint;
+
+  /// `events`.
+  final List<String>? events;
+
+  /// `fix`.
+  final String? fix;
+
+  /// `format`.
+  final String format;
+
+  /// `name`.
+  final String name;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `tokenStored`.
+  final bool? tokenStored;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'endpoint': ?endpoint,
+    'events': ?events,
+    'fix': ?fix,
+    'format': format,
+    'name': name,
+    'ok': ok,
+    'problem': ?problem,
+    'tokenStored': ?tokenStored,
   };
 }
 
@@ -1838,6 +1963,134 @@ final class DoctorRequest {
   Map<String, Object?> toJson() => {
     'checkTokens': ?checkTokens,
   };
+}
+
+/// `ETAConfidence`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const EtaConfidence(String raw) {
+  /// Reads the JSON form.
+  factory EtaConfidence.fromJson(Object? json) => EtaConfidence(readString(json));
+
+  /// `low`.
+  static const low = EtaConfidence('low');
+  /// `medium`.
+  static const medium = EtaConfidence('medium');
+  /// `high`.
+  static const high = EtaConfidence('high');
+
+  /// Every value this version knows.
+  static const List<EtaConfidence> known = [low, medium, high];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ETARebuildReply`.
+final class EtaRebuildReply {
+  /// Creates the value from its fields.
+  const EtaRebuildReply({
+    required this.enabled,
+    required this.rebuilt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory EtaRebuildReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return EtaRebuildReply(
+      enabled: readField(object, 'enabled', readBool),
+      rebuilt: readField(object, 'rebuilt', readBool),
+    );
+  }
+
+  /// `enabled`.
+  final bool enabled;
+
+  /// `rebuilt`.
+  final bool rebuilt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'rebuilt': rebuilt,
+  };
+}
+
+/// `ETAStatus`.
+final class EtaStatus {
+  /// Creates the value from its fields.
+  const EtaStatus({
+    required this.enabled,
+    this.lookbackDays,
+    this.minSamples,
+    this.queueClear,
+    this.runningJobEstimates,
+    this.samples,
+    required this.storeBuilt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory EtaStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return EtaStatus(
+      enabled: readField(object, 'enabled', readBool),
+      lookbackDays: readOptional(object, 'lookbackDays', readInt),
+      minSamples: readOptional(object, 'minSamples', readInt),
+      queueClear: readOptional(object, 'queueClear', QueueClearEta.fromJson),
+      runningJobEstimates: readOptional(object, 'runningJobEstimates', listOf(RunningJobEta.fromJson)),
+      samples: readOptional(object, 'samples', readInt),
+      storeBuilt: readField(object, 'storeBuilt', readBool),
+    );
+  }
+
+  /// `enabled`.
+  final bool enabled;
+
+  /// `lookbackDays`.
+  final int? lookbackDays;
+
+  /// `minSamples`.
+  final int? minSamples;
+
+  /// `queueClear`.
+  final QueueClearEta? queueClear;
+
+  /// `runningJobEstimates`.
+  final List<RunningJobEta>? runningJobEstimates;
+
+  /// `samples`.
+  final int? samples;
+
+  /// `storeBuilt`.
+  final bool storeBuilt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'lookbackDays': ?lookbackDays,
+    'minSamples': ?minSamples,
+    'queueClear': ?queueClear,
+    'runningJobEstimates': ?runningJobEstimates,
+    'samples': ?samples,
+    'storeBuilt': storeBuilt,
+  };
+}
+
+/// `ETAStoreRequest`.
+final class EtaStoreRequest {
+  /// Creates the value, which has no fields.
+  const EtaStoreRequest();
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when it is no object.
+  factory EtaStoreRequest.fromJson(Object? json) {
+    readObject(json);
+    return const EtaStoreRequest();
+  }
+
+  /// The JSON form, for `jsonEncode`.
+  Map<String, Object?> toJson() => {};
 }
 
 /// `FleetJobsReportEntry`.
@@ -2584,6 +2837,7 @@ final class HostInfoReply {
     required this.name,
     required this.runtimes,
     required this.setupComplete,
+    this.setupProblem,
     required this.system,
   });
 
@@ -2599,6 +2853,7 @@ final class HostInfoReply {
       name: readField(object, 'name', readString),
       runtimes: readField(object, 'runtimes', listOf(RuntimeId.fromJson)),
       setupComplete: readField(object, 'setupComplete', readBool),
+      setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
       system: readField(object, 'system', HostInfoReplySystem.fromJson),
     );
   }
@@ -2624,6 +2879,9 @@ final class HostInfoReply {
   /// `setupComplete`.
   final bool setupComplete;
 
+  /// `setupProblem`.
+  final SetupProblem? setupProblem;
+
   /// `system`.
   final HostInfoReplySystem system;
 
@@ -2636,6 +2894,7 @@ final class HostInfoReply {
     'name': name,
     'runtimes': runtimes,
     'setupComplete': setupComplete,
+    'setupProblem': ?setupProblem,
     'system': system,
   };
 }
@@ -2901,6 +3160,7 @@ extension type const PipelineGranularity(String raw) {
 final class PipelineJob {
   /// Creates the value from its fields.
   const PipelineJob({
+    this.estimatedDurationSeconds,
     this.finishedAt,
     required this.id,
     required this.isCurrent,
@@ -2918,6 +3178,7 @@ final class PipelineJob {
   factory PipelineJob.fromJson(Object? json) {
     final object = readObject(json);
     return PipelineJob(
+      estimatedDurationSeconds: readOptional(object, 'estimatedDurationSeconds', readDouble),
       finishedAt: readOptional(object, 'finishedAt', ReferenceDate.fromJson),
       id: readField(object, 'id', readString),
       isCurrent: readField(object, 'isCurrent', readBool),
@@ -2930,6 +3191,9 @@ final class PipelineJob {
       url: readOptional(object, 'url', readString),
     );
   }
+
+  /// `estimatedDurationSeconds`.
+  final double? estimatedDurationSeconds;
 
   /// `finishedAt`.
   final ReferenceDate? finishedAt;
@@ -2963,6 +3227,7 @@ final class PipelineJob {
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'estimatedDurationSeconds': ?estimatedDurationSeconds,
     'finishedAt': ?finishedAt,
     'id': id,
     'isCurrent': isCurrent,
@@ -3079,6 +3344,7 @@ extension type const PipelineLogScope(String raw) {
 final class PipelineStep {
   /// Creates the value from its fields.
   const PipelineStep({
+    this.estimatedDurationSeconds,
     this.finishedAt,
     this.logRef,
     required this.name,
@@ -3091,6 +3357,7 @@ final class PipelineStep {
   factory PipelineStep.fromJson(Object? json) {
     final object = readObject(json);
     return PipelineStep(
+      estimatedDurationSeconds: readOptional(object, 'estimatedDurationSeconds', readDouble),
       finishedAt: readOptional(object, 'finishedAt', ReferenceDate.fromJson),
       logRef: readOptional(object, 'logRef', readString),
       name: readField(object, 'name', readString),
@@ -3098,6 +3365,9 @@ final class PipelineStep {
       state: readField(object, 'state', PipelineStepState.fromJson),
     );
   }
+
+  /// `estimatedDurationSeconds`.
+  final double? estimatedDurationSeconds;
 
   /// `finishedAt`.
   final ReferenceDate? finishedAt;
@@ -3116,6 +3386,7 @@ final class PipelineStep {
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'estimatedDurationSeconds': ?estimatedDurationSeconds,
     'finishedAt': ?finishedAt,
     'logRef': ?logRef,
     'name': name,
@@ -3149,6 +3420,104 @@ extension type const PipelineStepState(String raw) {
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
+}
+
+/// `QueueClearETA`.
+final class QueueClearEta {
+  /// Creates the value from its fields.
+  const QueueClearEta({
+    this.confidence,
+    required this.effectiveJobCapacity,
+    this.estimatedClearSeconds,
+    this.jobEstimates,
+    this.medianDurationSeconds,
+    required this.queueDepth,
+    required this.samples,
+    this.typicalDurationSeconds,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory QueueClearEta.fromJson(Object? json) {
+    final object = readObject(json);
+    return QueueClearEta(
+      confidence: readOptional(object, 'confidence', EtaConfidence.fromJson),
+      effectiveJobCapacity: readField(object, 'effectiveJobCapacity', readInt),
+      estimatedClearSeconds: readOptional(object, 'estimatedClearSeconds', readDouble),
+      jobEstimates: readOptional(object, 'jobEstimates', listOf(QueueJobEta.fromJson)),
+      medianDurationSeconds: readOptional(object, 'medianDurationSeconds', readDouble),
+      queueDepth: readField(object, 'queueDepth', readInt),
+      samples: readField(object, 'samples', readInt),
+      typicalDurationSeconds: readOptional(object, 'typicalDurationSeconds', readDouble),
+    );
+  }
+
+  /// `confidence`.
+  final EtaConfidence? confidence;
+
+  /// `effectiveJobCapacity`.
+  final int effectiveJobCapacity;
+
+  /// `estimatedClearSeconds`.
+  final double? estimatedClearSeconds;
+
+  /// `jobEstimates`.
+  final List<QueueJobEta>? jobEstimates;
+
+  /// `medianDurationSeconds`.
+  final double? medianDurationSeconds;
+
+  /// `queueDepth`.
+  final int queueDepth;
+
+  /// `samples`.
+  final int samples;
+
+  /// `typicalDurationSeconds`.
+  final double? typicalDurationSeconds;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'confidence': ?confidence,
+    'effectiveJobCapacity': effectiveJobCapacity,
+    'estimatedClearSeconds': ?estimatedClearSeconds,
+    'jobEstimates': ?jobEstimates,
+    'medianDurationSeconds': ?medianDurationSeconds,
+    'queueDepth': queueDepth,
+    'samples': samples,
+    'typicalDurationSeconds': ?typicalDurationSeconds,
+  };
+}
+
+/// `QueueJobETA`.
+final class QueueJobEta {
+  /// Creates the value from its fields.
+  const QueueJobEta({
+    this.estimatedFinishSeconds,
+    this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory QueueJobEta.fromJson(Object? json) {
+    final object = readObject(json);
+    return QueueJobEta(
+      estimatedFinishSeconds: readOptional(object, 'estimatedFinishSeconds', readDouble),
+      id: readOptional(object, 'id', readString),
+    );
+  }
+
+  /// `estimatedFinishSeconds`.
+  final double? estimatedFinishSeconds;
+
+  /// `id`.
+  final String? id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'estimatedFinishSeconds': ?estimatedFinishSeconds,
+    'id': ?id,
+  };
 }
 
 /// `QueuedJobRequest`.
@@ -3255,11 +3624,17 @@ extension type const RpcMethod(String raw) {
   static const configValidate = RpcMethod('config_validate');
   /// `doctor`.
   static const doctor = RpcMethod('doctor');
+  /// `eta_clear`.
+  static const etaClear = RpcMethod('eta_clear');
+  /// `eta_rebuild`.
+  static const etaRebuild = RpcMethod('eta_rebuild');
+  /// `eta_status`.
+  static const etaStatus = RpcMethod('eta_status');
   /// `host_info`.
   static const hostInfo = RpcMethod('host_info');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, doctor, hostInfo];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, configEdit, configGet, configValidate, doctor, etaClear, etaRebuild, etaStatus, hostInfo];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -3462,6 +3837,43 @@ final class ResourceUsage {
   };
 }
 
+/// `RunningJobETA`.
+final class RunningJobEta {
+  /// Creates the value from its fields.
+  const RunningJobEta({
+    this.estimatedRemainingSeconds,
+    required this.runner,
+    required this.vm,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RunningJobEta.fromJson(Object? json) {
+    final object = readObject(json);
+    return RunningJobEta(
+      estimatedRemainingSeconds: readOptional(object, 'estimatedRemainingSeconds', readDouble),
+      runner: readField(object, 'runner', readString),
+      vm: readField(object, 'vm', readString),
+    );
+  }
+
+  /// `estimatedRemainingSeconds`.
+  final double? estimatedRemainingSeconds;
+
+  /// `runner`.
+  final String runner;
+
+  /// `vm`.
+  final String vm;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'estimatedRemainingSeconds': ?estimatedRemainingSeconds,
+    'runner': runner,
+    'vm': vm,
+  };
+}
+
 /// `RunningJobStamp`.
 final class RunningJobStamp {
   /// Creates the value from its fields.
@@ -3529,6 +3941,33 @@ extension type const RuntimeId(String raw) {
 
   /// Every value this version knows.
   static const List<RuntimeId> known = [tart, appleContainer, docker, host];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `SetupProblem`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const SetupProblem(String raw) {
+  /// Reads the JSON form.
+  factory SetupProblem.fromJson(Object? json) => SetupProblem(readString(json));
+
+  /// `config_missing`.
+  static const configMissing = SetupProblem('config_missing');
+  /// `no_accounts`.
+  static const noAccounts = SetupProblem('no_accounts');
+  /// `config_invalid`.
+  static const configInvalid = SetupProblem('config_invalid');
+  /// `unsupported`.
+  static const unsupported = SetupProblem('unsupported');
+  /// `no_token`.
+  static const noToken = SetupProblem('no_token');
+  /// `other`.
+  static const other = SetupProblem('other');
+
+  /// Every value this version knows.
+  static const List<SetupProblem> known = [configMissing, noAccounts, configInvalid, unsupported, noToken, other];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

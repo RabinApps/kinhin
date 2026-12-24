@@ -52,6 +52,15 @@ choice! {
     }
 }
 
+impl AlertEventKind {
+    /// What the alert of `source` is about: `queue:main` is about the queue. `None` for a source that `events` cannot name,
+    /// such as `healing`, which only a webhook without `events` gets.
+    #[must_use]
+    pub fn of(source: &str) -> Option<Self> {
+        find(source.split(':').next().unwrap_or(source))
+    }
+}
+
 /// `alerts:`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Alerts {

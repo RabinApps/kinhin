@@ -1,6 +1,6 @@
 //! How long the queue will take to clear, from how long finished jobs took.
 //!
-//! Ported from `FleetEngine+ETA.swift`, `FleetEngine+ETAEstimates.swift` and `ETAConfidence.swift` at `3373f2c8` (pull
+//! Ported from `FleetEngine+ETA.swift`, `FleetEngine+ETAEstimates.swift` and `ETAConfidence.swift` at `919b18a2` (pull
 //! request 284). The caller reads the history and the fleet's status, and passes both in with the time.
 
 mod confidence;

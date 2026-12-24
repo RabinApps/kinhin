@@ -11,10 +11,12 @@
 mod exec;
 mod health;
 mod provision;
+mod stats;
 mod versions;
 
 pub use versions::DockerVersions;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -23,7 +25,8 @@ use async_trait::async_trait;
 use kinhin_core::executable::{find, installer_directories};
 use kinhin_domain::{
     CacheAccess, InstanceId, InstanceNaming, InstanceState, LinuxPlatform, OutputSink, RegistrationGuest,
-    RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
+    ShellResult,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -209,6 +212,10 @@ impl Runtime for DockerRuntime {
             .iter()
             .filter_map(|name| self.naming.existing_instance_id(name).ok());
         Ok(ours.collect())
+    }
+
+    async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
+        self.stats(cancel).await
     }
 
     /// Asks twice, because Docker names the running containers and all of them, not the state of each. A `--rm` container

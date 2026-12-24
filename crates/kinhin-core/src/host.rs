@@ -15,8 +15,12 @@ mod cores;
 #[cfg_attr(target_os = "macos", path = "host/macos.rs")]
 #[cfg_attr(windows, path = "host/windows.rs")]
 mod platform;
+mod process;
 #[cfg(any(target_os = "linux", test))]
 mod release;
+mod usage;
+
+pub use usage::UsageProbe;
 
 /// The system this was built for.
 pub const OS: HostOs = match Platform::CURRENT {
@@ -95,6 +99,13 @@ pub fn chip() -> String {
 #[must_use]
 pub fn boot_id() -> Option<String> {
     platform::boot_id()
+}
+
+/// Whether a process with the number `pid` runs on this machine, whoever started it. The number may have gone to another
+/// process than the one it was noted for.
+#[must_use]
+pub fn has_process(pid: u32) -> bool {
+    process::exists(pid)
 }
 
 fn name_or_localhost(name: String) -> String {

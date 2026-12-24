@@ -21,8 +21,9 @@ fn marked(mut labels: Vec<String>, marker: &str) -> Vec<String> {
     labels
 }
 
-/// The labels its runners register with: those of the fleet, without what a Linux container is not.
-pub(super) fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
+/// The labels the runners in Docker register with: those of the fleet, without what a Linux container is not.
+#[must_use]
+pub fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
     let own = docker.platform.runner_label();
     let inherited = fleet.iter().filter(|label| !label.eq_ignore_ascii_case("macos"));
     let labels: Vec<String> = if docker.fleet_labels {

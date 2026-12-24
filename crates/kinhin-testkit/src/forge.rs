@@ -5,9 +5,9 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit, ForgeRegistration,
-    ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail, PipelineJob, PipelineLog, PipelineStep, RedactedText,
-    Secret,
+    FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, InstanceId, JobCorrelation, JobOutcome, PipelineDetail,
+    PipelineJob, PipelineLog, PipelineStep, RedactedText, Secret, Timestamp,
 };
 
 use crate::control::{Control, Unmasked, lock};
@@ -35,6 +35,10 @@ pub enum ForgeOperation {
     PipelineLog,
     /// [`Forge::job_outcome`], about the job's id.
     JobOutcome,
+    /// [`Forge::job_outcome_of_instance`], about the instance.
+    JobOutcomeOfInstance,
+    /// [`FinishedJobsForge::finished_jobs`].
+    FinishedJobs,
 }
 
 /// The jobs that wait on a [`FakeForge`]. They are named `job 0`, `job 1` and so on; the lists are cycled through them,
@@ -67,6 +71,7 @@ struct State {
     logs: BTreeMap<String, PipelineLog>,
     outcomes: BTreeMap<String, JobOutcome>,
     finished: BTreeSet<String>,
+    history: Option<Vec<FinishedJob>>,
     rate_limit: Option<ForgeRateLimit>,
     limited_to_one_job: Option<bool>,
 }
@@ -185,9 +190,14 @@ impl FakeForge {
         lock(&self.state).logs.insert(job_id.into(), log);
     }
 
-    /// Sets what the forge says a job did.
+    /// Sets what the forge says a job did. The name of an instance stands for the job that ran on it.
     pub fn set_outcome(&self, job_id: impl Into<String>, outcome: JobOutcome) {
         lock(&self.state).outcomes.insert(job_id.into(), outcome);
+    }
+
+    /// Sets the jobs that finished a while ago, the newest first. `None`: this server cannot list them.
+    pub fn set_history(&self, history: Option<Vec<FinishedJob>>) {
+        lock(&self.state).history = history;
     }
 
     /// The forge's event stream reports that a runner finished a job.
@@ -353,6 +363,17 @@ impl Forge for FakeForge {
         Ok(lock(&self.state).outcomes.get(job_id).cloned())
     }
 
+    async fn job_outcome_of_instance(&self, instance: &InstanceId) -> Result<Option<JobOutcome>, ForgeError> {
+        self.control
+            .enter(ForgeOperation::JobOutcomeOfInstance, instance.as_str())
+            .await?;
+        Ok(lock(&self.state).outcomes.get(instance.as_str()).cloned())
+    }
+
+    fn history(&self) -> Option<&dyn FinishedJobsForge> {
+        Some(self)
+    }
+
     async fn pipeline_log(
         &self,
         job: &PipelineJob,
@@ -360,5 +381,15 @@ impl Forge for FakeForge {
     ) -> Result<Option<PipelineLog>, ForgeError> {
         self.control.enter(ForgeOperation::PipelineLog, &job.id).await?;
         Ok(lock(&self.state).logs.get(&job.id).cloned())
+    }
+}
+
+#[async_trait]
+impl FinishedJobsForge for FakeForge {
+    async fn finished_jobs(&self, since: Timestamp, limit: usize) -> Result<Option<Vec<FinishedJob>>, ForgeError> {
+        self.control.enter(ForgeOperation::FinishedJobs, "").await?;
+        let history = lock(&self.state).history.clone();
+        let is_new = |job: &FinishedJob| job.outcome.completed_at.is_none_or(|completed| completed >= since);
+        Ok(history.map(|jobs| jobs.into_iter().filter(is_new).take(limit).collect()))
     }
 }

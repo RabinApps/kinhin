@@ -106,6 +106,15 @@ async fn a_failed_listing_never_reads_as_gone() {
 }
 
 #[tokio::test]
+async fn a_runtime_measures_nothing_unless_it_says_so() {
+    let runtime = Minimal {
+        present: Some(vec![id("kinhin-1")]),
+    };
+    let usage = runtime.usage(&CancellationToken::new()).await.unwrap();
+    assert_eq!(usage, BTreeMap::new());
+}
+
+#[tokio::test]
 async fn a_runtime_has_no_live_output_unless_it_says_so() {
     let runtime = Minimal { present: Some(vec![]) };
     let written = Mutex::new(String::new());

@@ -190,6 +190,12 @@
         "runtimeRoutes": {
           "type": "integer"
         },
+        "unsupported": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "valid": {
           "type": "boolean"
         }
@@ -232,6 +238,9 @@
     "DoctorReply": {
       "type": "object",
       "properties": {
+        "alerts": {
+          "$ref": "#/$defs/DoctorReplyAlerts"
+        },
         "auth": {
           "$ref": "#/$defs/DoctorReplyAuth"
         },
@@ -265,6 +274,9 @@
         "ready": {
           "type": "boolean"
         },
+        "setupProblem": {
+          "$ref": "#/$defs/SetupProblem"
+        },
         "tokenChecks": {
           "type": "array",
           "items": {
@@ -279,6 +291,65 @@
         "host",
         "notChecked",
         "ready"
+      ]
+    },
+    "DoctorReplyAlerts": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "webhooks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DoctorReplyAlertsWebhook"
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "ok",
+        "webhooks"
+      ]
+    },
+    "DoctorReplyAlertsWebhook": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fix": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "tokenStored": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "ok"
       ]
     },
     "DoctorReplyAuth": {
@@ -591,6 +662,9 @@
         "setupComplete": {
           "type": "boolean"
         },
+        "setupProblem": {
+          "$ref": "#/$defs/SetupProblem"
+        },
         "system": {
           "$ref": "#/$defs/HostInfoReplySystem"
         }
@@ -613,12 +687,161 @@
         "macos",
         "windows"
       ]
+    },
+    "SetupProblem": {
+      "type": "string",
+      "enum": [
+        "config_missing",
+        "no_accounts",
+        "config_invalid",
+        "unsupported",
+        "no_token",
+        "other"
+      ]
+    },
+    "ETAConfidence": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "ETARebuildReply": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "rebuilt": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "rebuilt"
+      ]
+    },
+    "ETAStatus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "lookbackDays": {
+          "type": "integer"
+        },
+        "minSamples": {
+          "type": "integer"
+        },
+        "queueClear": {
+          "$ref": "#/$defs/QueueClearETA"
+        },
+        "runningJobEstimates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunningJobETA"
+          }
+        },
+        "samples": {
+          "type": "integer"
+        },
+        "storeBuilt": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "storeBuilt"
+      ]
+    },
+    "ETAStoreRequest": {
+      "type": "object",
+      "properties": {}
+    },
+    "QueueClearETA": {
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/ETAConfidence"
+        },
+        "effectiveJobCapacity": {
+          "type": "integer"
+        },
+        "estimatedClearSeconds": {
+          "type": "number"
+        },
+        "jobEstimates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueueJobETA"
+          }
+        },
+        "medianDurationSeconds": {
+          "type": "number"
+        },
+        "queueDepth": {
+          "type": "integer"
+        },
+        "samples": {
+          "type": "integer"
+        },
+        "typicalDurationSeconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "effectiveJobCapacity",
+        "queueDepth",
+        "samples"
+      ]
+    },
+    "QueueJobETA": {
+      "type": "object",
+      "properties": {
+        "estimatedFinishSeconds": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "RunningJobETA": {
+      "type": "object",
+      "properties": {
+        "estimatedRemainingSeconds": {
+          "type": "number"
+        },
+        "runner": {
+          "type": "string"
+        },
+        "vm": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "runner",
+        "vm"
+      ]
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Written by hand. The methods that only the Rust daemon has, in the form of rpc.schema.json, which is generated from the Swift types and cannot hold them. Objects are open: a reader ignores keys it does not know.",
   "title": "kinhin daemon RPC, Rust daemon only",
+  "x-fields": {
+    "PipelineJob": {
+      "estimatedDurationSeconds": {
+        "type": "number"
+      }
+    },
+    "PipelineStep": {
+      "estimatedDurationSeconds": {
+        "type": "number"
+      }
+    }
+  },
   "x-methods": {
     "config_edit": {
       "gated": true,
@@ -640,6 +863,19 @@
       "request": "DoctorRequest",
       "requestOptional": true,
       "response": "DoctorReply"
+    },
+    "eta_clear": {
+      "gated": true,
+      "request": "ETAStoreRequest"
+    },
+    "eta_rebuild": {
+      "gated": true,
+      "request": "ETAStoreRequest",
+      "response": "ETARebuildReply"
+    },
+    "eta_status": {
+      "gated": false,
+      "response": "ETAStatus"
     },
     "host_info": {
       "gated": false,

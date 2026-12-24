@@ -180,6 +180,8 @@ impl Fleet {
                         record.phase = VmPhase::Busy;
                     }
                 });
+                // Its lifecycle finds it busy already, and would not count from any time.
+                self.job_began(id);
                 false
             }
             Ok(_) => true,

@@ -2,13 +2,13 @@
 //! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that a Docker pool and the machine itself need.
 
 mod host;
-mod labels;
+pub(crate) mod labels;
 mod network;
 mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Healing, Route};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, Route};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
 use kinhin_plan::scale::{Bounds, Budget};
@@ -60,6 +60,7 @@ pub struct Settings {
     pub(crate) poll_interval: u32,
     pub(crate) auto_resume: bool,
     pub(crate) healing: Healing,
+    pub(crate) eta: Eta,
     /// For the log, when the engine starts.
     pub(crate) notes: Vec<String>,
 }
@@ -110,6 +111,7 @@ impl Settings {
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
+            eta: config.eta.clone(),
             notes: notes(config, docker.platform.is_emulated(host.arch), docker_cap),
             accounts,
         })

@@ -13,6 +13,7 @@ use crate::lock::lock;
 use crate::parts::Parts;
 use crate::settings::HostPool;
 use crate::status::{Alert, AttachedForge, FleetStatus};
+use crate::usage::Usage;
 
 /// Runs a fleet: starts instances for the jobs that wait and removes them afterwards.
 ///
@@ -91,6 +92,11 @@ impl Engine {
     /// Looks at the queue at once instead of at the next turn. During a look, it starts another one after it.
     pub fn poll_now(&self) {
         self.fleet.wake.notify_one();
+    }
+
+    /// The CPU and memory in use, at most half a minute old. Waits for a new sample when there is none.
+    pub async fn usage(&self) -> Usage {
+        self.fleet.usage().await
     }
 
     /// The fleet as it is now.

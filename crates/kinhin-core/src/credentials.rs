@@ -144,6 +144,26 @@ impl Settings {
     fn uses_environment(&self) -> bool {
         is_environment_mode(cfg!(debug_assertions), &self.environment)
     }
+
+    /// What messages call the place where [`open`] looks for tokens, as [`place`] does.
+    #[must_use]
+    pub fn place(&self) -> &'static str {
+        if self.uses_environment() {
+            "the environment"
+        } else {
+            place(self.platform)
+        }
+    }
+
+    /// What messages call one entry of it, as [`item_noun`] does.
+    #[must_use]
+    pub fn item_noun(&self) -> &'static str {
+        if self.uses_environment() {
+            "environment variable"
+        } else {
+            item_noun(self.platform)
+        }
+    }
 }
 
 fn is_environment_mode(is_debug_build: bool, environment: &Environment) -> bool {

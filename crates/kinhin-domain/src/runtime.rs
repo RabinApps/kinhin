@@ -6,7 +6,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
-use crate::{HostFacts, HostOs, InstanceId, RegistrationRequest, RepoRoute, RuntimeError, Secret, ShellResult};
+use crate::{
+    HostFacts, HostOs, InstanceId, RegistrationRequest, RepoRoute, ResourceUsage, RuntimeError, Secret, ShellResult,
+};
 
 raw_enum! {
     /// Where runner workloads execute.
@@ -172,6 +174,12 @@ pub trait Runtime: Send + Sync {
             .iter()
             .map(|id| (id.clone(), state_from_listing(id, &present)))
             .collect())
+    }
+
+    /// The CPU and memory in use by this fleet's running instances, in one answer. One that is missing could not be
+    /// measured. Nothing by default, as on the host itself, whose jobs count as the machine's own use.
+    async fn usage(&self, _cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
+        Ok(BTreeMap::new())
     }
 
     /// The script that turns the provisioned instance into registered runners. The engine runs it with

@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
-    RuntimeId, Secret, ShellResult,
+    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError,
+    RuntimeHealth, RuntimeId, Secret, ShellResult,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -30,6 +30,8 @@ pub enum RuntimeOperation {
     StreamExec,
     /// [`Runtime::existing_instance_ids`], and the one listing behind [`Runtime::state`] and [`Runtime::states`].
     List,
+    /// [`Runtime::usage`].
+    Usage,
     /// [`Runtime::registration_script`].
     RegistrationScript,
     /// [`Runtime::teardown`].
@@ -38,13 +40,14 @@ pub enum RuntimeOperation {
 
 impl RuntimeOperation {
     /// Every operation.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Provision,
         Self::AwaitReady,
         Self::RequireVerifiedConnections,
         Self::ExecRegistration,
         Self::StreamExec,
         Self::List,
+        Self::Usage,
         Self::RegistrationScript,
         Self::Teardown,
     ];
@@ -58,6 +61,7 @@ struct State {
     live_output: Option<Vec<String>>,
     routes: Vec<RepoRoute>,
     scripts: Vec<String>,
+    usage: BTreeMap<InstanceId, ResourceUsage>,
 }
 
 /// A runtime that keeps its instances in a map. It starts out healthy and empty, every command succeeds with no output,
@@ -80,6 +84,7 @@ impl FakeRuntime {
             live_output: None,
             routes: Vec::new(),
             scripts: Vec::new(),
+            usage: BTreeMap::new(),
         };
         Self {
             id,
@@ -128,6 +133,11 @@ impl FakeRuntime {
     /// Gives the runtime live step output, in these pieces.
     pub fn set_live_output(&self, chunks: &[&str]) {
         lock(&self.state).live_output = Some(chunks.iter().map(|chunk| (*chunk).to_owned()).collect());
+    }
+
+    /// Sets what an instance uses, whether it runs or not.
+    pub fn set_usage(&self, id: &InstanceId, usage: ResourceUsage) {
+        lock(&self.state).usage.insert(id.clone(), usage);
     }
 
     /// The route of each [`Runtime::provision`] that succeeded, in order.
@@ -250,6 +260,14 @@ impl Runtime for FakeRuntime {
         Ok(lock(&self.state).instances.keys().cloned().collect())
     }
 
+    async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
+        cancel
+            .run_until_cancelled(self.control.enter(RuntimeOperation::Usage, ""))
+            .await
+            .ok_or(RuntimeError::Cancelled)??;
+        Ok(lock(&self.state).usage.clone())
+    }
+
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
         self.control.enter(RuntimeOperation::List, id).await?;
         Ok(lock(&self.state)
@@ -271,12 +289,14 @@ impl Runtime for FakeRuntime {
         self.control
             .enter(RuntimeOperation::RegistrationScript, request.instance)
             .await?;
+        let own = request.runner_tokens.values().map(|token| token.expose().as_str());
+        let tokens: Vec<_> = [request.token.expose().as_str()].into_iter().chain(own).collect();
         Ok(Secret::new(format!(
             "register {} x{} at {} with {}",
             request.instance,
             request.runner_count,
             request.forge.registration_url(),
-            request.token.expose()
+            tokens.join(" ")
         )))
     }
 

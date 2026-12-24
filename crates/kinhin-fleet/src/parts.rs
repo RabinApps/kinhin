@@ -9,7 +9,7 @@ use kinhin_core::clock::Clock;
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{Forge, InstanceNaming, Runtime, Secret};
+use kinhin_domain::{Forge, HostUsage, InstanceNaming, Runtime, Secret};
 
 use crate::error::ConnectError;
 use crate::healing::{HealingParts, HealingTimings};
@@ -52,10 +52,14 @@ pub struct Parts {
     pub naming: InstanceNaming,
     /// The folder of `fleet.json`, which has to exist.
     pub state_directory: PathBuf,
+    /// `eta.sqlite`, whose folder has to exist. Made once `eta:` is on.
+    pub eta_file: PathBuf,
     /// Remembers that the fleet runs, in case this process crashes.
     pub run_stamp: RunStamp,
     /// The disk that is free for new instances, in GB.
     pub free_disk_gb: Arc<dyn Fn() -> u32 + Send + Sync>,
+    /// Measures the CPU and memory in use by this machine. Called off the async threads.
+    pub host_usage: Arc<dyn Fn() -> Option<HostUsage> + Send + Sync>,
     /// What healing needs.
     pub healing: HealingParts,
     /// How long the engine waits for what.

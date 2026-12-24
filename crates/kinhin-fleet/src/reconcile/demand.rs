@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp};
+use kinhin_domain::{Forge, ForgeError, RuntimeId, Timestamp};
 
 use super::queue::{Answer, by_repo, enqueued_at, merge, waiting};
 use crate::fleet::{Fleet, Forges};
@@ -73,13 +73,14 @@ impl Fleet {
     }
 
     /// Asks every forge the same, a few at a time. The answers are in the order of the accounts.
-    pub(super) async fn ask<F>(
+    pub(crate) async fn ask<T, F>(
         &self,
         forges: &Forges,
         question: impl Fn(Arc<dyn Forge>) -> F,
-    ) -> Vec<(String, Result<Vec<ForgeJob>, String>)>
+    ) -> Vec<(String, Result<T, String>)>
     where
-        F: Future<Output = Result<Vec<ForgeJob>, ForgeError>> + Send + 'static,
+        T: Send + 'static,
+        F: Future<Output = Result<T, ForgeError>> + Send + 'static,
     {
         let calls: Vec<_> = forges
             .iter()

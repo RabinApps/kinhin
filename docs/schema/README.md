@@ -85,7 +85,7 @@ makes to a real daemon against the file.
 [rpc-rust.schema.json](rpc-rust.schema.json) has the methods that only the Rust daemon answers, in the same form. It is written by hand,
 because there is no Swift type to generate it from. A reference to a type of the other file starts with its name:
 `rpc.schema.json#/$defs/RuntimeID`. `config.schema.json` stands for the whole config, with the types that are generated from that file; a part of it cannot be
-referred to. After a change to either file, generate the Rust and Dart types, which are made from both:
+referred to. `x-fields` adds optional fields to types of `rpc.schema.json`, by the name of the type. After a change to either file, generate the Rust and Dart types, which are made from both:
 
 ```bash
 KINHIN_UPDATE_SCHEMA_TYPES=1 cargo test -p kinhin-schema --test codegen

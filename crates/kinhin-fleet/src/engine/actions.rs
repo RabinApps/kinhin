@@ -6,6 +6,7 @@ use kinhin_domain::{ForgeId, PipelineDetail, PipelineLog, Secret};
 
 use super::Engine;
 use crate::error::ActionError;
+use crate::eta::EtaStatus;
 use crate::healing::HealingStatus;
 use crate::lock::lock;
 use crate::status::QueuedJob;
@@ -142,6 +143,34 @@ impl Engine {
     pub async fn dismiss_healing(&self, id: &str) -> Result<(), ActionError> {
         let _control = self.control.lock().await;
         self.fleet.dismiss_healing(id)
+    }
+
+    /// When the queue will be clear, from how long finished jobs took. Without `eta: {enabled: true}` it says only that.
+    pub async fn eta_status(&self) -> EtaStatus {
+        self.fleet.eta_status().await
+    }
+
+    /// Whether finished jobs are recorded.
+    #[must_use]
+    pub fn records_jobs(&self) -> bool {
+        self.fleet.parts.settings.eta.enabled
+    }
+
+    /// Forgets how long finished jobs took. Does nothing while `eta:` is off.
+    ///
+    /// # Errors
+    /// [`ActionError::Eta`] when the file could not be changed.
+    pub async fn eta_clear(&self) -> Result<(), ActionError> {
+        Ok(self.fleet.eta_clear().await?)
+    }
+
+    /// Adds the jobs to the history that are missing there: those this engine recorded since it was made, and those the
+    /// forges list. Returns `false`, and changes nothing, when there is no job at all or `eta:` is off.
+    ///
+    /// # Errors
+    /// [`ActionError::Eta`] when the file could not be changed. A forge that does not answer is left out.
+    pub async fn eta_rebuild(&self) -> Result<bool, ActionError> {
+        Ok(self.fleet.eta_rebuild().await?)
     }
 
     /// Cancels the waiting jobs of a forge and queues them again. As in Swift this is for the account that is named like

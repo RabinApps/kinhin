@@ -55,7 +55,10 @@ async fn what_cannot_be_registered_is_refused() {
     };
     let error = script(&gitea, &cached).await.unwrap_err();
     assert!(matches!(provider(&error), Error::CacheUnsupported(_)));
-    // Until kinhin-bootstrap has every forge.
+    // No token was made for its runner.
     let error = script(&FakeForge::gitlab(), &plain).await.unwrap_err();
-    assert!(error.to_string().contains("GitLab"), "{error}");
+    assert!(
+        error.to_string().contains("no GitLab runner token for kinhin-1"),
+        "{error}"
+    );
 }

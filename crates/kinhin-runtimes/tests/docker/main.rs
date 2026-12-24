@@ -9,6 +9,7 @@ mod live;
 mod networks;
 mod registration;
 mod strict;
+mod usage;
 
 use std::io;
 use std::path::PathBuf;

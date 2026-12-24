@@ -1,6 +1,6 @@
 //! The whole config, and how it is read.
 
-use kinhin_domain::{ForgeId, IsolationMode, LinuxPlatform, RuntimeId};
+use kinhin_domain::{ForgeId, HostOs, IsolationMode, LinuxPlatform, RuntimeId};
 
 use crate::accounts::{self, Account};
 use crate::alerts::{self, Alerts};
@@ -102,7 +102,8 @@ pub fn load(text: &str, facts: &Facts) -> std::result::Result<Loaded, ConfigErro
     let warnings = check_schema(&written, &document)?;
     let config = read(&written, facts)?;
     let mut notes = Vec::new();
-    if written.image.is_none() {
+    // Swift says so on Linux too, where there are no macOS runners.
+    if written.image.is_none() && facts.host.os == HostOs::MacOs {
         notes.push(format!(
             "image: is not set, so macOS runners use the default image '{DEFAULT_IMAGE}'; set image: to name the image \
              you prepared"

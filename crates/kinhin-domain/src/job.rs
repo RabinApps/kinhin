@@ -44,7 +44,7 @@ raw_enum! {
 
 /// What a forge reports about a finished job: its verdict, its own times and its steps. A missing result is "unknown",
 /// never a guess.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct JobOutcome {
     /// How it ended.
     pub result: Option<JobResult>,

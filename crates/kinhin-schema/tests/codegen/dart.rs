@@ -138,6 +138,19 @@ fn types(out: &mut String, items: &[Item]) {
 }
 
 fn class(out: &mut String, name: &str, fields: &[Field]) {
+    if fields.is_empty() {
+        // Dart has no empty list of named parameters.
+        push(
+            out,
+            format_args!(
+                "final class {name} {{\n  /// Creates the value, which has no fields.\n  const {name}();\n\n  \
+             /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when it is no object.\n  \
+             factory {name}.fromJson(Object? json) {{\n    readObject(json);\n    return const {name}();\n  }}\n\n  \
+             /// The JSON form, for `jsonEncode`.\n  Map<String, Object?> toJson() => {{}};\n}}\n"
+            ),
+        );
+        return;
+    }
     push(
         out,
         format_args!("final class {name} {{\n  /// Creates the value from its fields.\n  const {name}({{\n"),

@@ -6,6 +6,8 @@ use kinhin_domain::{
 };
 use kinhin_plan::healing::Outcome;
 
+use crate::eta::EtaError;
+
 /// Why an engine cannot be made.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -120,6 +122,9 @@ pub enum ActionError {
     /// Nothing is repaired while the fleet is stopped.
     #[error("the fleet is stopped; start it before approving a fix")]
     HealingStopped,
+    /// The history behind the estimates could not be used.
+    #[error(transparent)]
+    Eta(#[from] EtaError),
     /// The forge failed.
     #[error(transparent)]
     Forge(#[from] ForgeError),
@@ -134,7 +139,8 @@ impl CategorizedError for ActionError {
             | Self::NoQueueActions(_)
             | Self::UnknownHealingEvent(_)
             | Self::HealingEventClosed { .. }
-            | Self::HealingStopped => ErrorCategory::Runtime,
+            | Self::HealingStopped
+            | Self::Eta(_) => ErrorCategory::Runtime,
             Self::NotAttached { category, .. } => *category,
             Self::Forge(error) => error.category(),
         }
