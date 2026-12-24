@@ -89,7 +89,7 @@ fn unknown(docker: &Docker, why: &str) -> String {
     format!("could not look for image '{}': {why}", docker.image)
 }
 
-pub(super) fn checks(
+pub(crate) fn checks(
     os: HostOs,
     arch: HostArch,
     docker: &Docker,

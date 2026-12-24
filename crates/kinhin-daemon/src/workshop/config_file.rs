@@ -2,11 +2,10 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use kinhin_config::{Config, ConfigError, Edit, EditError, Loaded, Setting, Values, edit};
+use kinhin_config::{ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit};
 use kinhin_core::os::FileKind;
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, write_private_file};
 use kinhin_core::redact::MASK;
-use kinhin_domain::Redactor;
 use kinhin_fleet::Settings;
 use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
@@ -19,9 +18,21 @@ pub(crate) enum ChangeError {
     /// There is no config file to change, or it cannot be read.
     #[error(transparent)]
     Setup(#[from] SetupError),
-    /// It holds what `config_get` put in the place of a secret.
-    #[error("{MASK} stands for a secret that was cut out, so it cannot be saved. Edit config.yaml itself")]
+    /// A new value holds what `config_get` put in the place of a secret.
+    #[error("{MASK} stands for a secret that was cut out, so it cannot be a new value. Type the value itself")]
     Masked,
+    /// The secrets in the text of the file are not in one value each, so nothing says where they belong.
+    #[error("{MASK} stands for a secret that cannot be put back into this file. Edit config.yaml itself")]
+    Unclear,
+    /// A secret cannot go back to where the new text has a mask.
+    #[error("nothing was saved: {0}")]
+    NotRestored(#[from] RestoreError),
+    /// It could, but it would mean something else there, or be shown.
+    #[error(
+        "nothing was saved: a hidden value would no longer be hidden, or be read differently, because of what was \
+         changed around it. Type the value where the text has {MASK}, or undo that change"
+    )]
+    NotHidden,
     #[error(transparent)]
     Edit(#[from] EditError),
     /// What an edit makes of the file does not load.
@@ -29,7 +40,7 @@ pub(crate) enum ChangeError {
     Invalid(ConfigError),
     /// The new text does not load.
     #[error("config validation failed — nothing was saved:\n\n{0}")]
-    Rejected(ConfigError),
+    Rejected(String),
     /// The disk refused.
     #[error("config could not be written: {0}")]
     NotWritten(#[from] kinhin_core::Error),
@@ -51,17 +62,19 @@ impl Workshop {
             return Ok(ConfigEditReplyOutcome::Conflict);
         }
         let old = self.config_text(bytes)?;
-        if has_mask(change) {
-            return Err(ChangeError::Masked);
-        }
         let new = match change {
             ConfigChange::Edits(edits) => {
+                if edits.iter().any(has_mask) {
+                    return Err(ChangeError::Masked);
+                }
                 let new = edit(&old, edits)?;
                 self.load(&new).map_err(ChangeError::Invalid)?;
                 new
             }
+            ConfigChange::Text(text) if text.contains(MASK) => self.with_secrets(&old, text)?,
             ConfigChange::Text(text) => {
-                self.load(text).map_err(ChangeError::Rejected)?;
+                self.load(text)
+                    .map_err(|error| ChangeError::Rejected(error.to_string()))?;
                 text.clone()
             }
         };
@@ -85,10 +98,34 @@ impl Workshop {
         Ok(ConfigEditReplyOutcome::Saved)
     }
 
+    /// `text`, which a client made from what it was shown of `old`, with the secrets that were cut out. Each one goes back
+    /// to where it was or the text is refused, so that this cannot bring one to a place where it is shown.
+    fn with_secrets(&self, old: &str, text: &str) -> Result<String, ChangeError> {
+        let loaded = self.load(old).ok();
+        let shown = self.view(old, loaded.as_ref().map(|loaded| &loaded.config));
+        if shown.text() == text {
+            return Ok(old.to_owned());
+        }
+        let shown = shown.parts().ok_or(ChangeError::Unclear)?;
+        let restored = shown.restore(text)?;
+        let loaded = self.load(restored.text()).map_err(|_| {
+            // The reason can quote a secret, whole or in part. So it is asked of the text that has none.
+            let error = self.load(restored.readable()).err().map(|error| error.to_string());
+            let unknown = "a value that is hidden here does not fit to the rest of the new text";
+            ChangeError::Rejected(Restored::with_masks(error.as_deref().unwrap_or(unknown)))
+        })?;
+        let now = self.view(restored.text(), Some(&loaded.config));
+        let is_hidden = now.parts().is_some_and(|now| restored.is_hidden_in(shown, now));
+        is_hidden
+            .then(|| restored.text().to_owned())
+            .ok_or(ChangeError::NotHidden)
+    }
+
     /// The config file as it is now. One that is missing, cannot be read or does not load has a `problem`.
     pub(crate) fn config_reply(&self) -> ConfigReply {
         let path = self.paths.config().display().to_string();
         let without_text = |error: &SetupError, revision: String| ConfigReply {
+            config: None,
             masked: false,
             path: path.clone(),
             problem: Some(self.without_secrets(&error.to_string(), None)),
@@ -105,13 +142,16 @@ impl Workshop {
             Err(error) => return without_text(&error, revision),
         };
         let loaded = self.load(&text);
-        let shown = self.without_secrets(&text, loaded.as_ref().ok().map(|loaded| &loaded.config));
+        let config = loaded.as_ref().ok().map(|loaded| &loaded.config);
+        let shown = self.view(&text, config);
         ConfigReply {
-            masked: shown != text,
+            // It would only say half of what a file that does not load means.
+            config: config.and(shown.parts()).and_then(Shown::read),
+            masked: shown.text() != text,
             path,
             problem: loaded.err().map(|error| self.without_secrets(&error.to_string(), None)),
             revision,
-            text: shown,
+            text: shown.text().to_owned(),
         }
     }
 
@@ -185,26 +225,10 @@ impl Workshop {
         }
         Ok(loaded)
     }
-
-    /// `text` of the config without what gives access to something. Tokens are never in it, but the address of a webhook
-    /// can be a secret, so only its host is left, as in Swift's doctor. While `config` does not load nobody knows which
-    /// addresses are webhooks, and all of them are cut.
-    pub(crate) fn without_secrets(&self, text: &str, config: Option<&Config>) -> String {
-        let webhooks = config.iter().flat_map(|config| &config.alerts.webhooks);
-        let mut shown = text.to_owned();
-        // An address can be written in a way that the text does not have, such as with an escape. Then all are cut too.
-        let mut is_known = config.is_some();
-        for webhook in webhooks {
-            is_known &= text.contains(&webhook.url);
-            shown = shown.replace(&webhook.url, &cut_addresses(&webhook.url, |_| true));
-        }
-        let shown = cut_addresses(&shown, |before| !is_known || is_after_url_key(before));
-        self.redactor.redact(&shown)
-    }
 }
 
-/// Whether something in `change` came from an answer that had secrets cut out.
-fn has_mask(change: &ConfigChange) -> bool {
+/// Whether something in `edit` came from an answer that had secrets cut out.
+fn has_mask(edit: &Edit) -> bool {
     let is_masked = |text: &String| text.contains(MASK);
     let in_values = |values: &Values| {
         values.iter().any(|(_, setting)| match setting {
@@ -213,14 +237,11 @@ fn has_mask(change: &ConfigChange) -> bool {
             Some(Setting::Flag(_) | Setting::Number(_) | Setting::Shares(_)) | None => false,
         })
     };
-    match change {
-        ConfigChange::Text(text) => is_masked(text),
-        ConfigChange::Edits(edits) => edits.iter().any(|edit| match edit {
-            Edit::Set(values) => in_values(values),
-            Edit::Add { name, values, .. } => is_masked(name) || in_values(values),
-            Edit::Update { new_name, values, .. } => new_name.iter().any(is_masked) || in_values(values),
-            Edit::Remove { .. } => false,
-        }),
+    match edit {
+        Edit::Set(values) => in_values(values),
+        Edit::Add { name, values, .. } => is_masked(name) || in_values(values),
+        Edit::Update { new_name, values, .. } => new_name.iter().any(is_masked) || in_values(values),
+        Edit::Remove { .. } => false,
     }
 }
 
@@ -229,81 +250,4 @@ fn revision(bytes: &[u8]) -> String {
     let mut hasher = DefaultHasher::new();
     bytes.hash(&mut hasher);
     format!("{:016x}", hasher.finish())
-}
-
-/// Leaves only the scheme and the host of the addresses that `applies` to, by the text in front of them.
-fn cut_addresses(text: &str, applies: impl Fn(&str) -> bool) -> String {
-    let mut shown = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find("://") {
-        let (before, after) = rest.split_at(start + "://".len());
-        shown.push_str(before);
-        // A comma or a bracket can be a part of it, so what follows one is cut with it.
-        let ends = |letter: char| letter.is_whitespace() || matches!(letter, '"' | '\'');
-        let (address, next) = after.split_at(after.find(ends).unwrap_or(after.len()));
-        rest = next;
-        let (host, path) = address.split_at(address.find(['/', '?', '#']).unwrap_or(address.len()));
-        let (user, host) = host.rsplit_once('@').map_or((false, host), |(_, host)| (true, host));
-        // What follows a mask is no part of the address any more.
-        let is_cut = path.trim_start_matches('/').starts_with(MASK);
-        if !is_cut && (user || path.len() > 1) && applies(&shown) {
-            shown.push_str(host);
-            shown.push('/');
-            shown.push_str(MASK);
-        } else {
-            shown.push_str(address);
-        }
-    }
-    shown + rest
-}
-
-/// Whether `before`, which ends with the scheme of an address, has the key `url` in front of it.
-fn is_after_url_key(before: &str) -> bool {
-    let blank = |letter: char| letter.is_whitespace() || matches!(letter, '"' | '\'');
-    let key = before
-        .trim_end_matches("://")
-        .trim_end_matches(char::is_alphanumeric)
-        .trim_end_matches(blank);
-    let key = key
-        .strip_suffix(':')
-        .map(|key| key.trim_end_matches(blank).to_lowercase());
-    key.is_some_and(|key| key.ends_with("url"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_the_host_of_an_address_is_left() {
-        for (text, expected) in [
-            ("url: https://h/a/b", "url: https://h/[REDACTED]"),
-            ("url: 'https://h?k=1', x: 1", "url: 'https://h/[REDACTED]', x: 1"),
-            (
-                "a https://h:1/ b http://u:p@h c",
-                "a https://h:1/ b http://h/[REDACTED] c",
-            ),
-            ("https://h", "https://h"),
-            ("{url: https://h/[REDACTED]}", "{url: https://h/[REDACTED]}"),
-            ("no address", "no address"),
-        ] {
-            assert_eq!(cut_addresses(text, |_| true), expected);
-            assert_eq!(cut_addresses(text, |_| false), text);
-        }
-    }
-
-    #[test]
-    fn the_key_in_front_says_what_an_address_is() {
-        for before in [
-            "url: https://",
-            "# URL : \"http://",
-            "{\"url\": 'https://",
-            "url:\n    https://",
-        ] {
-            assert!(is_after_url_key(before), "{before}");
-        }
-        for before in ["instance: https://", "see https://", "https://"] {
-            assert!(!is_after_url_key(before), "{before}");
-        }
-    }
 }

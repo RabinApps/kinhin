@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::future::Future;
 use std::io::{self, Write};
@@ -19,8 +19,8 @@ use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, EndRequests, HostAgentSource, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop, service_binary,
-    socket_path,
+    Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop,
+    service_binary, socket_path,
 };
 use kinhin_domain::{BuildKind, InstanceNaming};
 
@@ -250,6 +250,7 @@ impl Machine {
         let supervisor = (self.executable)().unwrap_or_default();
         let path = self.variable("PATH");
         let docker = own_docker(self.variable("KINHIN_DOCKER_PATH"), BuildKind::CURRENT);
+        let timings = timings(self.variable("KINHIN_HEALING_TIMINGS").as_deref(), BuildKind::CURRENT);
         let (log, writer) = Log::new(options, Arc::clone(&redactor), Arc::clone(&self.clock), self.log);
         let machine = ThisMachine {
             support: paths.support().to_owned(),
@@ -264,6 +265,7 @@ impl Machine {
             log: log.clone(),
             redactor: Arc::clone(&redactor),
             naming: naming.clone(),
+            agent_source: self.agent_source,
         };
         let credentials = credentials::Settings {
             os: Arc::clone(&os),
@@ -284,7 +286,7 @@ impl Machine {
             credentials,
             outside: Arc::new(machine),
             boot_id: boot_id(),
-            timings: Timings::default(),
+            timings,
         };
         Ok((workshop, writer))
     }
@@ -301,6 +303,15 @@ fn own_docker(path: Option<OsString>, build: BuildKind) -> Option<PathBuf> {
     path.filter(|_| build == BuildKind::Debug).map(PathBuf::from)
 }
 
+/// How long the engine waits for what. In a debug build a test can have healing look every few seconds.
+fn timings(healing: Option<&OsStr>, build: BuildKind) -> Timings {
+    let mut timings = Timings::default();
+    if build == BuildKind::Debug && healing.is_some_and(|speed| speed == "fast") {
+        timings.healing = HealingTimings::FAST;
+    }
+    timings
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,5 +322,18 @@ mod tests {
         assert_eq!(own_docker(path(), BuildKind::Debug), Some(PathBuf::from("/tmp/docker")));
         assert_eq!(own_docker(path(), BuildKind::Release), None);
         assert_eq!(own_docker(None, BuildKind::Debug), None);
+    }
+
+    #[test]
+    fn only_a_debug_build_heals_faster() {
+        let healing = |speed: Option<&str>, build| timings(speed.map(OsStr::new), build).healing;
+        assert_eq!(healing(Some("fast"), BuildKind::Debug), HealingTimings::FAST);
+        for (speed, build) in [
+            (Some("fast"), BuildKind::Release),
+            (Some("slow"), BuildKind::Debug),
+            (None, BuildKind::Debug),
+        ] {
+            assert_eq!(healing(speed, build), HealingTimings::default());
+        }
     }
 }

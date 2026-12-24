@@ -4,5 +4,6 @@
 pub mod backoff;
 pub mod cadence;
 pub mod eta;
+pub mod healing;
 pub mod labels;
 pub mod scale;

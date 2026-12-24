@@ -9,9 +9,11 @@ repository.workspace = true
 
 [dependencies]
 kinhin-domain.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

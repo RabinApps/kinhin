@@ -6,6 +6,7 @@ use kinhin_domain::{ForgeId, PipelineDetail, PipelineLog, Secret};
 
 use super::Engine;
 use crate::error::ActionError;
+use crate::healing::HealingStatus;
 use crate::lock::lock;
 use crate::status::QueuedJob;
 
@@ -110,6 +111,37 @@ impl Engine {
         }
         self.poll_now();
         Ok(())
+    }
+
+    /// Everything healing remembers. [`status`](Self::status) has the open events and the newest others only.
+    #[must_use]
+    pub fn healing(&self) -> HealingStatus {
+        self.fleet.healing_status(true)
+    }
+
+    /// Begins the repair that waits for approval as the event `id`. Returns at once: it may take minutes, and
+    /// [`healing`](Self::healing) shows how it ends.
+    ///
+    /// # Errors
+    /// [`ActionError::HealingStopped`] while the engine does not run, [`ActionError::UnknownHealingEvent`], and
+    /// [`ActionError::HealingEventClosed`] when the event does not wait for approval.
+    pub async fn approve_healing(&self, id: &str) -> Result<(), ActionError> {
+        // Neither during a start nor during an end, which waits for the tasks there are.
+        let _control = self.control.lock().await;
+        if !self.fleet.board.is_running() {
+            return Err(ActionError::HealingStopped);
+        }
+        self.fleet.approve_healing(id)
+    }
+
+    /// Closes the event `id`. Its problem is left alone until it has gone away.
+    ///
+    /// # Errors
+    /// [`ActionError::UnknownHealingEvent`], and [`ActionError::HealingEventClosed`] when the event does not wait for the
+    /// user.
+    pub async fn dismiss_healing(&self, id: &str) -> Result<(), ActionError> {
+        let _control = self.control.lock().await;
+        self.fleet.dismiss_healing(id)
     }
 
     /// Cancels the waiting jobs of a forge and queues them again. As in Swift this is for the account that is named like

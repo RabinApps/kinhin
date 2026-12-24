@@ -12,6 +12,7 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{Forge, InstanceNaming, Runtime, Secret};
 
 use crate::error::ConnectError;
+use crate::healing::{HealingParts, HealingTimings};
 use crate::run_stamp::RunStamp;
 use crate::settings::{AccountSettings, Settings};
 
@@ -55,6 +56,8 @@ pub struct Parts {
     pub run_stamp: RunStamp,
     /// The disk that is free for new instances, in GB.
     pub free_disk_gb: Arc<dyn Fn() -> u32 + Send + Sync>,
+    /// What healing needs.
+    pub healing: HealingParts,
     /// How long the engine waits for what.
     pub timings: Timings,
 }
@@ -92,6 +95,8 @@ pub struct Timings {
     pub retry: Duration,
     /// The longest such wait.
     pub max_retry: Duration,
+    /// Those of healing.
+    pub healing: HealingTimings,
 }
 
 impl Timings {
@@ -119,6 +124,7 @@ impl Default for Timings {
             hold: seconds(3_600),
             retry: seconds(30),
             max_retry: seconds(300),
+            healing: HealingTimings::default(),
         }
     }
 }

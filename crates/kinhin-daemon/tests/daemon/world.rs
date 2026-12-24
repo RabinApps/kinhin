@@ -16,8 +16,8 @@ use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, Connect, Daemon, DockerFindings, Doorway, Error, ImageFound, Incoming, Listen, Outside, Stream, Terminal,
-    Workshop,
+    Client, Connect, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming, Listen, Outside,
+    Stream, Terminal, Workshop,
 };
 use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
@@ -55,6 +55,10 @@ pub struct TestOutside {
     /// What the doctor finds.
     pub docker: Mutex<DockerFindings>,
     pub panics: AtomicBool,
+    /// Whether the runner agent of host mode is there, or why nobody knows.
+    pub agent: Mutex<Result<bool, String>>,
+    /// Why it cannot be installed.
+    pub agent_problem: Mutex<Option<&'static str>>,
 }
 
 #[async_trait]
@@ -85,6 +89,18 @@ impl Outside for TestOutside {
         let mut findings = self.docker.lock().unwrap().clone();
         findings.health = findings.health.filter(|_| docker.is_some());
         findings
+    }
+
+    async fn has_host_agent(&self) -> Result<bool, String> {
+        self.agent.lock().unwrap().clone()
+    }
+
+    async fn install_host_agent(&self) -> Result<String, String> {
+        if let Some(problem) = self.agent_problem.lock().unwrap().take() {
+            return Err(problem.to_owned());
+        }
+        *self.agent.lock().unwrap() = Ok(true);
+        Ok("9.9.9".to_owned())
     }
 
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
@@ -248,6 +264,8 @@ impl World {
                     has_sandbox: None,
                 }),
                 panics: AtomicBool::new(false),
+                agent: Mutex::new(Ok(false)),
+                agent_problem: Mutex::default(),
             }),
             door: Arc::default(),
             redactor: Arc::new(LogRedactor::new().unwrap()),
@@ -327,6 +345,13 @@ impl World {
             boot_id: self.boot_id.clone(),
             timings: Timings {
                 spawn: Duration::ZERO,
+                healing: HealingTimings {
+                    interval: Duration::from_millis(20),
+                    cooldown: Duration::from_millis(50),
+                    age_percent: 0,
+                    advisor_recheck: Duration::from_millis(20),
+                    probe: Duration::from_millis(20),
+                },
                 ..Timings::default()
             },
         };

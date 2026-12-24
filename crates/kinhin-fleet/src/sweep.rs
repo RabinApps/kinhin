@@ -151,8 +151,11 @@ impl Fleet {
             }
             match instances.states(&ids).await {
                 Ok(states) => {
-                    for (id, _) in states.iter().filter(|(_, state)| **state != InstanceState::Running) {
-                        self.schedule_teardown(id, "the held instance no longer runs");
+                    let gone = states.iter().filter(|(_, state)| **state != InstanceState::Running);
+                    // One that is being removed already was recorded, or somebody asked for it.
+                    let begun = |id| self.schedule_teardown(id, "the held instance no longer runs").is_some();
+                    for (id, state) in gone.filter(|(id, _)| begun(id)) {
+                        self.note_recycled(id.as_str(), *state);
                     }
                 }
                 Err(error) => {

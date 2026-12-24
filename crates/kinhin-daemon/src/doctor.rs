@@ -14,6 +14,7 @@ use kinhin_domain::{HostArch, HostOs};
 use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyTokenCheck};
 
 pub(crate) use accounts::{TokenFindings, TokenState, probed};
+pub(crate) use docker::checks as docker_checks;
 
 use crate::DockerFindings;
 
@@ -112,7 +113,13 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
 }
 
 /// One row of the list. `action` is what Swift's app offers to repair it with.
-fn check(id: &str, title: &str, ok: bool, detail: impl Into<String>, action: Option<&str>) -> DoctorReplyCheck {
+pub(crate) fn check(
+    id: &str,
+    title: &str,
+    ok: bool,
+    detail: impl Into<String>,
+    action: Option<&str>,
+) -> DoctorReplyCheck {
     DoctorReplyCheck {
         action: action.map(str::to_owned),
         detail: detail.into(),

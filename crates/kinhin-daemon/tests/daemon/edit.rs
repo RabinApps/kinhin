@@ -116,7 +116,9 @@ fn on_disk(world: &World) -> String {
 async fn an_edit_changes_one_line_and_the_fleet() {
     let world = World::new();
     // An address behind `url:` counts as that of a webhook, also in a comment.
-    let old = format!("# url: https://hooks.example.com/secret\n{CONFIG}max_runners: 4 # enough\n");
+    let old = format!(
+        "# url: https://hooks.example.com/secret\n{CONFIG}healing: {{enabled: false}}\nmax_runners: 4 # enough\n"
+    );
     world.configure(&old);
     let daemon = world.start().await;
     let edits = vec![
@@ -263,21 +265,19 @@ async fn a_wrong_config_is_not_written() {
     daemon.end().await.unwrap();
 }
 
-/// What `config_get` cut out is gone for good if it is saved.
+/// An edit has only new values, so a mask in one stands for nothing.
 #[tokio::test]
-async fn a_masked_text_is_never_saved() {
+async fn a_mask_is_no_new_value() {
     let world = World::new();
     world.configure(&with_webhook());
     let daemon = world.start().await;
-    let shown = get(&daemon).await;
-    assert!(shown.masked);
     let url = "https://hooks.example.com/[REDACTED]";
     let update = |new_name: Option<&str>, values| ConfigEditRequestEdit {
         new_name: new_name.map(str::to_owned),
         ..webhook(ConfigEditRequestEditAction::Update, "chat", values)
     };
     let add = |name: &str, values| webhook(ConfigEditRequestEditAction::Add, name, values);
-    let mut answers = vec![replace(&daemon, &shown.text).await];
+    let mut answers = Vec::new();
     for change in [
         update(None, vec![text("url", url)]),
         update(Some("[REDACTED]"), Vec::new()),
@@ -308,12 +308,15 @@ async fn a_masked_text_is_never_saved() {
 #[tokio::test]
 async fn a_disk_that_refuses_leaves_the_file_as_it_was() {
     let world = World::new();
+    // Healing keeps a file of its own, whose writes could meet the faults planned here.
+    let config = format!("{CONFIG}healing: {{enabled: false}}\n");
+    world.configure(&config);
     let daemon = world.start().await;
     world.os.fail(Call::Rename, 1, ErrorKind::StorageFull);
     let change = || vec![set(vec![number("poll_interval", 45)])];
     let why = edit(&daemon, change()).await.unwrap_err();
     assert!(why.starts_with("config could not be written: "), "{why}");
-    assert_eq!(on_disk(&world), CONFIG);
+    assert_eq!(on_disk(&world), config);
     let left: Vec<_> = fs::read_dir(world.paths().support())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -418,5 +421,181 @@ async fn an_edit_can_end_the_setup_mode() {
         (ConfigEditReplyOutcome::Saved, None)
     );
     assert!(daemon.status().await.running);
+    daemon.end().await.unwrap();
+}
+
+/// The whole text goes back with its masks: the secrets are still there, and only what was changed is new.
+#[tokio::test]
+async fn a_text_with_masks_keeps_the_secrets() {
+    let world = World::new();
+    let old = format!("# url: https://hooks.example.com/T0/older\n{}", with_webhook());
+    world.configure(&old);
+    let daemon = world.start().await;
+    let shown = get(&daemon).await;
+    assert!(shown.masked && !shown.text.contains("secret") && !shown.text.contains("older"));
+    let same = replace(&daemon, &shown.text).await.unwrap();
+    assert_eq!(same.outcome, ConfigEditReplyOutcome::Unchanged);
+
+    let more = ", {name: new, url: 'https://hooks.example.com/T9/typed'}]}\npoll_interval: 45\n";
+    let reply = replace(&daemon, &shown.text.replace("]}\n", more)).await.unwrap();
+    assert_eq!(reply.outcome, ConfigEditReplyOutcome::Saved);
+    assert_eq!(on_disk(&world), old.replace("]}\n", more));
+    let text = reply.config.text;
+    assert!(
+        !["secret", "older", "typed"].iter().any(|part| text.contains(part)),
+        "{text}"
+    );
+
+    // The text is of an older file now.
+    let asked = ConfigEditRequest {
+        edits: None,
+        revision: shown.revision,
+        text: Some(shown.text),
+    };
+    let late = send(&daemon, &asked).await.unwrap();
+    assert_eq!(late.outcome, ConfigEditReplyOutcome::Conflict);
+    daemon.end().await.unwrap();
+}
+
+/// A secret that goes on from one value to the next belongs to none of them.
+#[tokio::test]
+async fn a_secret_over_several_values_is_hidden_but_not_put_back() {
+    let world = World::new();
+    world.redactor.register_secret("one, two, three");
+    let old = format!("{CONFIG}x-list: [one, two, three]\n");
+    world.configure(&old);
+    let daemon = world.start().await;
+    let shown = get(&daemon).await;
+    assert_eq!(shown.text, old.replace("one, two, three", "[REDACTED]"));
+    // As values it cannot be hidden, so there are none.
+    assert!(shown.masked && shown.config.is_none() && shown.problem.is_none());
+    let same = replace(&daemon, &shown.text).await.unwrap();
+    assert_eq!(same.outcome, ConfigEditReplyOutcome::Unchanged);
+    let changed = replace(&daemon, &format!("{}# more\n", shown.text)).await.unwrap_err();
+    assert!(changed.contains("cannot be put back into this file"), "{changed}");
+    assert_eq!(on_disk(&world), old);
+    daemon.end().await.unwrap();
+}
+
+/// Whatever is done to a text with masks, no secret comes out: not in the file, an answer or the log.
+#[tokio::test]
+async fn a_mask_cannot_bring_a_secret_to_light() {
+    let world = World::new();
+    let hook = "https://hooks.example.com/T1/secret";
+    // The same address in a comment and a note, where only the webhook says that it is a secret.
+    let old = format!("{}x-note: {{seen: '{hook}'}} # {hook}\n", with_webhook());
+    world.configure(&old);
+    let daemon = world.start().await;
+    let shown = get(&daemon).await.text;
+    let mask = "https://hooks.example.com/[REDACTED]";
+    assert_eq!(shown.matches(mask).count(), 3);
+    let webhooks = shown.split_once("alerts:").unwrap().1.split_once('\n').unwrap().0;
+    for (from, to, expected) in [
+        (
+            "x-note",
+            format!("labels: ['{mask}']\nx-note"),
+            "labels: there is no hidden",
+        ),
+        (
+            "x-note",
+            format!("x-copy: '{mask}'\nx-note"),
+            "x-copy: there is no hidden",
+        ),
+        ("x-note", format!("# {mask} too\nx-note"), "has a hidden part"),
+        (
+            "name: chat",
+            "name: other".to_owned(),
+            "alerts.webhooks.other: there is no hidden",
+        ),
+        (
+            "url: 'https://hooks.example.com",
+            "url: 'https://evil.example.com".to_owned(),
+            "was changed",
+        ),
+        (
+            "url: 'https",
+            "format: 'https".to_owned(),
+            "alerts.webhooks.chat.format: there is no hidden",
+        ),
+        ("{name: chat", "&x {name: chat".to_owned(), ""),
+        ("[{name: chat", "[*x, &x {name: chat".to_owned(), "not valid YAML"),
+        ("seen: ", "seen: &x ".to_owned(), ""),
+        ("} #", "} # [REDACTED]".to_owned(), "has a hidden part"),
+        // Without the webhook its address is no secret any more.
+        (webhooks, " {}".to_owned(), "would no longer be hidden"),
+        // A value that does not fit is not repeated.
+        (", url:", ", format: nonsense, url:".to_owned(), "nothing was saved"),
+        ("x-note", "x-note: 1\nunknown".to_owned(), "unknown: there is no hidden"),
+    ] {
+        assert!(shown.contains(from), "{from}");
+        world.configure(&old);
+        let answer = replace(&daemon, &shown.replacen(from, &to, 1)).await;
+        match answer {
+            Ok(reply) => assert!(expected.is_empty() && !reply.config.text.contains("secret"), "{to}"),
+            Err(why) => {
+                assert!(!expected.is_empty() && why.contains(expected), "{to}: {why}");
+                assert!(!why.contains("secret"), "{why}");
+                assert_eq!(on_disk(&world), old);
+            }
+        }
+        assert!(!daemon.logged("T1/secret"), "{to}");
+    }
+    daemon.end().await.unwrap();
+}
+
+/// While a file does not load, more is hidden than what a good one hides.
+#[tokio::test]
+async fn a_file_that_does_not_load_can_be_mended_with_its_masks() {
+    let world = World::new();
+    let daemon = world.start().await;
+    // As the name of a key the address would be shown, and logged as an unknown key of a newer version.
+    let key = "'https://hooks.example.com/T2/secret': 1\n";
+    world.configure(&format!("{}{key}", with_webhook()));
+    let shown = get(&daemon).await;
+    assert!(shown.problem.is_some() && shown.config.is_none());
+    let newer = replace(&daemon, &format!("{}version: 2\n", shown.text))
+        .await
+        .unwrap_err();
+    assert!(newer.contains("would no longer be hidden"), "{newer}");
+    // That of the webhook is hidden there too, also in the log.
+    let same = format!("{}'https://hooks.example.com/T1/secret': 1\n", with_webhook());
+    world.configure(&same);
+    let text = format!("{}version: 2\n", get(&daemon).await.text);
+    let reply = replace(&daemon, &text).await.unwrap();
+    assert_eq!(
+        (reply.outcome, reply.config.text),
+        (ConfigEditReplyOutcome::Saved, text)
+    );
+    assert_eq!(on_disk(&world), format!("{same}version: 2\n"));
+    assert!(daemon.logged("is newer than this") && !daemon.logged("secret"));
+
+    // Why it still does not load is said without what is hidden.
+    world.configure(&format!("{}{key}", with_webhook()));
+    let still = replace(&daemon, &format!("{}max_runners: 3\n", shown.text))
+        .await
+        .unwrap_err();
+    assert!(still.contains("Unknown keys") && !still.contains("secret"), "{still}");
+    assert!(still.contains("[REDACTED]") && !still.contains("_REDACTED_"), "{still}");
+    let lines: Vec<_> = shown.text.lines().filter(|line| !line.starts_with("'https")).collect();
+    replace(&daemon, &(lines.join("\n") + "\n")).await.unwrap();
+    assert_eq!(on_disk(&world), with_webhook());
+
+    // Only the hidden value is wrong, so nothing can be said about it.
+    let instance = format!("{CONFIG}alerts: {{webhooks: [{{name: chat, url: 'ftp://h/secret'}}]}}\n");
+    world.configure(&instance);
+    let shown = get(&daemon).await;
+    let wrong = replace(&daemon, &format!("{}# more\n", shown.text)).await.unwrap_err();
+    assert!(
+        wrong.contains("nothing was saved") && !wrong.contains("secret"),
+        "{wrong}"
+    );
+    assert!(!daemon.logged("secret"));
+
+    // This one is not YAML, so nobody knows where a mask belongs.
+    world.configure(&format!("{}nonsense: [", with_webhook()));
+    let shown = get(&daemon).await;
+    assert!(shown.masked);
+    let unclear = replace(&daemon, &format!("{}]", shown.text)).await.unwrap_err();
+    assert!(unclear.contains("cannot be put back into this file"), "{unclear}");
     daemon.end().await.unwrap();
 }

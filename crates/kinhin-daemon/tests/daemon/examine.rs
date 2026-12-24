@@ -11,6 +11,7 @@ use kinhin_schema::rpc::{
     HostInfoReplySystem, RpcMethod, RpcResponse, RuntimeId,
 };
 use serde::de::DeserializeOwned;
+use serde_json::json;
 
 use crate::world::{CONFIG, PANIC, World};
 
@@ -98,6 +99,38 @@ async fn the_config_is_shown_as_it_is() {
     daemon.end().await.unwrap();
 }
 
+/// The app fills its fields from it and does not read YAML.
+#[tokio::test]
+async fn the_config_comes_as_values_too() {
+    let world = World::new();
+    let hook = "alerts: {webhooks: [{name: 1.10, url: 'https://hooks.example.com/T1/secret', min_severity: ~}]}\n";
+    world.configure(&format!(
+        "x-more: &more {{labels: [a, 7]}}\n<<: *more\n{CONFIG}{hook}auto_resume: off\npoll_interval: 0x2d\n"
+    ));
+    let daemon = world.start().await;
+    let get = async || ask::<ConfigReply>(&daemon.client, RpcMethod::ConfigGet).await;
+    let reply = get().await;
+    let config = serde_json::to_value(reply.config.unwrap()).unwrap();
+    assert_eq!(config["accounts"][0]["scope"], "acme/api");
+    assert_eq!(
+        config["alerts"]["webhooks"],
+        json!([{"name": "1.10", "url": "https://hooks.example.com/[REDACTED]"}])
+    );
+    assert_eq!(
+        (&config["auto_resume"], &config["poll_interval"]),
+        (&json!("off"), &json!(45))
+    );
+    assert_eq!(config["labels"], json!(["a", 7]));
+    // What the file leaves out has a default that is not in it.
+    let keys: Vec<_> = config.as_object().unwrap().keys().map(String::as_str).collect();
+    assert!(!keys.contains(&"max_runners") && !keys.contains(&"x-more"), "{keys:?}");
+
+    world.configure(&format!("{CONFIG}max_runners: -1\n"));
+    let wrong = get().await;
+    assert!(wrong.problem.is_some() && wrong.config.is_none());
+    daemon.end().await.unwrap();
+}
+
 /// Whoever knows the address of a webhook can write to it.
 #[tokio::test]
 async fn secrets_do_not_leave_the_machine() {
@@ -115,19 +148,27 @@ async fn secrets_do_not_leave_the_machine() {
     assert_eq!(shown.problem, None);
     assert_eq!(shown.text, hook("https://hooks.example.com/[REDACTED]"));
 
-    // Written so that the text does not have the address: nobody knows which one it is, and all are cut.
+    // Written so that the text does not have the address, or used through an alias.
     let shown = get(&hook(r#""https://hooks.example.com/\u0054secret""#)).await;
     assert_eq!(shown.problem, None);
-    assert!(
-        !shown.text.contains("secret") && !shown.text.contains("docs"),
-        "{}",
-        shown.text
-    );
+    assert_eq!(shown.text, hook(r#""https://hooks.example.com/[REDACTED]""#));
+    let alias = format!("x-hook: &hook https://hooks.example.com/T1/secret\n{}", hook("*hook"));
+    let shown = get(&alias).await;
+    assert_eq!(shown.text, alias.replace("T1/secret", "[REDACTED]"));
 
-    // The same while the config does not load, also in the reason.
+    // While the config does not load nobody knows which address is that of a webhook, so all are cut, also in the reason.
     let shown = get(&format!("{}nonsense: [", hook("https://hooks.example.com/T1/secret"))).await;
     assert!(shown.masked && shown.problem.is_some());
     assert!(!shown.text.contains("secret"), "{}", shown.text);
+
+    // A value is hidden to its end, whatever key it has and however it is written.
+    let notes = "x-notes:\n  password: correct horse # mine\n  API_TOKEN: {from: 'it''s here'}\n  run: [--token, abcdef]\n  \
+                 authorization: token qwerty\n  secret: |\n    line one\n    line two\n";
+    let shown = get(&format!("{CONFIG}{notes}")).await;
+    let expected = "x-notes:\n  password: [REDACTED] # mine\n  API_TOKEN: {from: '[REDACTED]'}\n  run: [--token, \
+                    [REDACTED]]\n  authorization: token [REDACTED]\n  secret: |\n    [REDACTED]\n";
+    assert_eq!(shown.text, format!("{CONFIG}{expected}"));
+    assert!(shown.config.is_some());
 
     let token = format!("{CONFIG}# gh{}\n", "p_0123456789abcdefghijklmnopqrstuvwxyz");
     let shown = get(&token).await;
@@ -161,11 +202,11 @@ async fn a_config_can_be_checked_before_it_is_saved() {
     // It loads, but this engine cannot run it.
     let text = CONFIG.replace(
         "forge: gitea, scope: acme/api, instance: 'https://git.example.com'",
-        "forge: github, scope: a/b",
+        "forge: gitlab, scope: a/b",
     );
-    let github = validate(client, &text).await;
-    assert!(github.valid);
-    let notes = github.notes.unwrap();
+    let gitlab = validate(client, &text).await;
+    assert!(gitlab.valid);
+    let notes = gitlab.notes.unwrap();
     assert!(
         notes.iter().any(|note| note.contains("the Rust engine only")),
         "{notes:?}"
@@ -257,7 +298,7 @@ async fn a_token_that_cannot_be_checked_fails() {
     );
     world.configure(&CONFIG.replace(
         "forge: gitea, scope: acme/api, instance: 'https://git.example.com'",
-        "forge: github, scope: a/b",
+        "forge: gitlab, scope: a/b",
     ));
     let checks = check_tokens(&daemon.client).await.token_checks.unwrap();
     assert!(

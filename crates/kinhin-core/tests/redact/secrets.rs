@@ -24,6 +24,16 @@ fn a_known_secret_is_masked_wherever_it_is() {
 }
 
 #[test]
+fn a_known_secret_is_found_in_every_form() {
+    let redactor = knowing(&["known, secret"]);
+    for text in ["a known, secret", "known%2C%20secret"] {
+        assert!(redactor.finds_known(text), "{text}");
+    }
+    // What only looks like a secret is not known.
+    assert!(!redactor.finds_known("known, --token abcdef"));
+}
+
+#[test]
 fn the_longer_of_two_nested_secrets_is_masked_whole() {
     let redactor = knowing(&["inner-secret-value"]);
     redactor.register_registration_secret("outer-inner-secret-value-tail");

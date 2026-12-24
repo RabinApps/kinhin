@@ -20,6 +20,7 @@ scenarios!(
     an_instance_nobody_can_ask_about_stays,
     a_server_without_a_runner_list_shows_when_nothing_runs,
     a_runner_the_forge_takes_away_is_done,
+    a_runner_that_deregisters_is_done,
     a_job_that_ended_is_not_shown_any_more,
     a_late_answer_does_not_show_an_ended_job_again,
 );
@@ -53,6 +54,41 @@ async fn a_shared_runner_is_done_after_a_while_without_a_job(mode: Mode) {
     }
     assert!(world.logged("deleting instance (jobs finished)"));
     world.stop_clean().await;
+}
+
+/// `DeregisteredSlotWatchTests` and `GitHubRunnersFinishedTests`: a runner seen at work, one whose job only the
+/// forge knows, one nobody saw at all, and one that vanished.
+async fn a_runner_that_deregisters_is_done(mode: Mode) {
+    for (is_busy, is_reported, is_seen, reason) in [
+        (true, false, true, "jobs finished"),
+        (false, true, true, "jobs finished"),
+        (false, true, false, "jobs finished"),
+        (false, false, true, "runners vanished"),
+    ] {
+        let world = Setup::new(mode).config(SHARED).build();
+        world.forge().deregisters.store(true, Ordering::SeqCst);
+        world.runtime.registers.store(is_seen, Ordering::SeqCst);
+        world.engine.start().await.unwrap();
+        world.forge().queue(1);
+        world.engine.poll_now();
+        let name = world.until_one(VmPhase::Ready).await;
+        // The watch has to see it before it leaves.
+        let lists = || world.forge().control().count(ForgeOperation::Runners);
+        let before = lists();
+        world.until_so("some lists", |_| lists() > before + 3).await;
+        if is_busy {
+            world.forge().take_job(&name);
+            world.until_one(VmPhase::Busy).await;
+        }
+        world.engine.pause();
+        if is_reported {
+            world.forge().fake().report_finished(&name);
+        }
+        world.forge().finish_job(&name, true);
+        world.until_phase(VmPhase::Ready, 0).await;
+        assert!(world.logged(&format!("deleting instance ({reason})")), "{reason}");
+        world.stop_clean().await;
+    }
 }
 
 async fn a_forge_that_goes_down_removes_nothing(mode: Mode) {

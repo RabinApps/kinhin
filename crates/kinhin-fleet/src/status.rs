@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use kinhin_domain::{ForgeId, RedactedText, RuntimeId, Timestamp, VmRecord};
 use kinhin_plan::cadence::Slowdown;
 
+use crate::healing::HealingStatus;
+
 /// The fleet at one moment.
 #[allow(
     clippy::struct_excessive_bools,
@@ -57,6 +59,8 @@ pub struct FleetStatus {
     pub alerts: Vec<Alert>,
     /// Why the disk holds back new instances, if it does.
     pub disk_pressure_notice: Option<String>,
+    /// What healing is doing: the open events, and the newest others.
+    pub healing: HealingStatus,
     /// When the engine last looked at everything.
     pub updated_at: Timestamp,
 }

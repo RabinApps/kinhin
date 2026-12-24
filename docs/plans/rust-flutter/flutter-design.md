@@ -212,7 +212,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
 | Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon:** `host_info`, `config_get` (the text and a `revision`, not the settings yet), `config_edit`, `config_validate` and `doctor`. Their final types
+- **Done in the Rust daemon:** `host_info`, `config_get` (the text, the settings and a `revision`), `config_edit`, `config_validate` and `doctor`. Their final types
   are in [rpc-protocol.md](../../rpc-protocol.md#4-methods); they are not those of `app/lib/schema/`, which has to map them.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by

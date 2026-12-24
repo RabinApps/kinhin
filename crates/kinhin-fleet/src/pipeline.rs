@@ -8,11 +8,12 @@ use kinhin_domain::{
     Forge, PipelineDetail, PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep,
     PipelineStepState, ReferenceDate, VmPhase, VmRecord,
 };
+use kinhin_forges::clean_log;
 use tokio::time::Instant;
 
 use crate::error::ActionError;
 use crate::fleet::Fleet;
-use crate::live_log::{Wanted, clean};
+use crate::live_log::Wanted;
 use crate::lock::lock;
 
 /// How long an answer is used again.
@@ -109,7 +110,7 @@ impl Fleet {
             since: job.started_at.map(ReferenceDate::timestamp),
             only_current: is_step,
         };
-        let (text, truncated) = clean(&self.live_logs.read(&record.id, wanted, &self.parts.redactor)?);
+        let (text, truncated) = clean_log(&self.live_logs.read(&record.id, wanted, &self.parts.redactor)?);
         Some(PipelineLog {
             text,
             scope: if is_step {

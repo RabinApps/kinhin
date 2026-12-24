@@ -90,7 +90,8 @@ impl Fleet {
         });
     }
 
-    fn detached(&self) -> Vec<AccountSettings> {
+    /// The accounts without a forge.
+    pub(crate) fn detached(&self) -> Vec<AccountSettings> {
         let forges = self.forges();
         let accounts = self.parts.settings.accounts.iter();
         accounts
@@ -100,7 +101,7 @@ impl Fleet {
     }
 
     /// Tries each account that is not attached. One that fails costs the others nothing.
-    async fn attach_detached(self: &Arc<Self>) {
+    pub(crate) async fn attach_detached(self: &Arc<Self>) {
         for account in self.detached() {
             if lock(&self.run).is_cancelled() {
                 return;

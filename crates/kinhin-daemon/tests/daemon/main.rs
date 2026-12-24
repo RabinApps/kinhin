@@ -2,9 +2,11 @@
 #![cfg(test)]
 
 mod calls;
+mod config_types;
 mod edit;
 mod ending;
 mod examine;
+mod healing;
 mod machine;
 mod reload;
 mod setup;

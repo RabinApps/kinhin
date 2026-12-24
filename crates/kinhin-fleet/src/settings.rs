@@ -8,7 +8,7 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Route};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Healing, Route};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, VmRecord};
 use kinhin_plan::scale::{Bounds, Budget};
@@ -30,11 +30,13 @@ pub struct AccountSettings {
     pub refusal: Option<String>,
 }
 
-/// Everything the engine takes from the config and the machine: one Docker pool that serves Gitea
-/// and Forgejo accounts, and the machine itself for the jobs that a route sends there.
+/// Everything the engine takes from the config and the machine: one Docker pool that serves the
+/// accounts, and the machine itself for the jobs that a route sends there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub(crate) accounts: Vec<AccountSettings>,
+    /// `labels:` of the config. GitHub jobs that ask for all of them are the fleet's.
+    pub(crate) fleet_labels: Vec<String>,
     /// The labels the runners in Docker register with.
     labels: Vec<String>,
     /// The runners on the machine itself, if a route sends jobs to them.
@@ -57,6 +59,7 @@ pub struct Settings {
     /// Seconds between two looks at the queue.
     pub(crate) poll_interval: u32,
     pub(crate) auto_resume: bool,
+    pub(crate) healing: Healing,
     /// For the log, when the engine starts.
     pub(crate) notes: Vec<String>,
 }
@@ -85,6 +88,7 @@ impl Settings {
         Ok(Self {
             host: HostPool::new(config, &routes),
             routes,
+            fleet_labels: config.fleet.labels.clone(),
             labels: labels::of_docker(&config.fleet.labels, docker),
             image: docker.image.clone(),
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
@@ -105,6 +109,7 @@ impl Settings {
             disk_reserve_gb: config.reserve.disk_gb,
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
+            healing: config.healing.clone(),
             notes: notes(config, docker.platform.is_emulated(host.arch), docker_cap),
             accounts,
         })
@@ -172,18 +177,14 @@ impl AccountSettings {
     }
 }
 
-/// What someone who reads the config would not expect. The two settings that are not served are no reason to refuse a
-/// config: healing is on by default, and `image` only names a macOS VM.
+/// What someone who reads the config would not expect. `image` is not served, which is no reason to refuse a config: it
+/// only names a macOS VM.
 fn notes(config: &Config, is_emulated: bool, docker_cap: i64) -> Vec<String> {
     let image = &config.image.name;
     let notes = [
         is_emulated.then(|| LinuxPlatform::EMULATION_NOTICE.to_owned()),
         (docker_cap < 1).then(|| {
             "this machine has no room for a runner: `reserve` and the size in `docker` leave none, or `max_slots` is 0"
-                .to_owned()
-        }),
-        config.healing.enabled.then(|| {
-            "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them"
                 .to_owned()
         }),
         (image != DEFAULT_IMAGE)

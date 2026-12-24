@@ -73,7 +73,6 @@ fn everything_this_engine_cannot_do_is_named() {
         ("max_project_images: 3", "max_project_images"),
         ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
         ("tart_cache: {max_gb: 5}", "tart_cache"),
-        ("healing: {enabled: false}", "healing"),
         (
             "telemetry: {enabled: true, endpoint: 'http://localhost:4318'}",
             "telemetry",
@@ -113,20 +112,38 @@ fn settings_of_the_docker_section_are_named_too() {
 
 #[test]
 fn a_config_for_a_mac_is_refused_in_one_error() {
-    let github = accounts("{name: hub, forge: github, scope: acme/web}");
+    let github = accounts("{name: lab, forge: gitlab, scope: acme/web, labels: [a]}");
     let routes = "[{pattern: acme/web, runtime: tart}]";
     let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer, routes: {routes}}}");
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker or on the machine itself, for Gitea and Forgejo accounts, and this \
-         config asks for more: a fleet without docker:, account 'hub' (forge: github), container, Tart VMs \
+        "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, \
+         and this config asks for more: a fleet without docker:, account 'lab' (forge: gitlab), container, Tart VMs \
          (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
          settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
     let refusal = Settings::new(&config(&text, HostOs::MacOs), &host()).unwrap_err();
     assert_eq!(refusal.0[0], "a fleet without docker:");
+}
+
+#[test]
+fn what_is_missing_for_github_is_refused_by_name() {
+    let hub = |more: &str| accounts(&format!("{{name: hub, forge: github, scope: acme/web{more}}}")) + DOCKER;
+    let to_host = "runtimes: {default: docker, routes: [{pattern: acme/api, runtime: host, consent: true}]}\n";
+    for (text, expected) in [
+        (hub(", scale_set: {name: mine}"), "account 'hub' (scale_set)"),
+        (
+            hub("") + to_host,
+            "account 'hub' (forge: github, with a route to runtime: host)",
+        ),
+    ] {
+        let refusal = Settings::new(&config(&text, HostOs::Linux), &host()).unwrap_err();
+        assert_eq!(refusal.0, [expected]);
+    }
+    let settings = Settings::new(&config(&(hub("") + "labels: [Mine]"), HostOs::Linux), &host()).unwrap();
+    assert_eq!(settings.fleet_labels, ["Mine"]);
 }
 
 /// `RuntimeRoutingTests` on `labelsFor`.
@@ -177,30 +194,23 @@ fn capacity_is_what_the_host_and_the_limits_leave() {
 
 #[test]
 fn what_is_not_as_expected_is_pointed_out() {
-    let healing = "healing is on, but the Rust engine cannot heal yet: it reports problems and repairs none of them";
     let image = "image: my-base is not used: it is for macOS VMs. Containers run docker.image";
     let emulated = LinuxPlatform::EMULATION_NOTICE;
     let no_room =
         "this machine has no room for a runner: `reserve` and the size in `docker` leave none, or `max_slots` is 0";
     for (config, expected) in [
-        ("docker: {image: runner}", vec![healing]),
-        (
-            "docker: {image: runner, platform: linux/arm64}",
-            vec![emulated, healing],
-        ),
-        ("docker: {image: runner}\nimage: my-base", vec![healing, image]),
-        ("docker: {image: runner}\nimage: tahoe-base", vec![healing]),
+        ("docker: {image: runner}", vec![]),
+        ("docker: {image: runner, platform: linux/arm64}", vec![emulated]),
+        ("docker: {image: runner}\nimage: my-base", vec![image]),
+        ("docker: {image: runner}\nimage: tahoe-base", vec![]),
         (
             "docker: {image: runner}\nreserve: {cpu: 64, memory_gb: 1}",
-            vec![no_room, healing],
+            vec![no_room],
         ),
         (
             "docker: {image: runner}\nrunner_sandbox: true\nruntimes: {routes: [{pattern: acme/api, runtime: host, \
              consent: true}]}",
-            vec![
-                healing,
-                "runner_sandbox is on, but it is for containers: runners on this machine itself have none",
-            ],
+            vec!["runner_sandbox is on, but it is for containers: runners on this machine itself have none"],
         ),
     ] {
         assert_eq!(settings(config).notes, expected, "{config}");

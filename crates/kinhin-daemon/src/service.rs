@@ -19,16 +19,13 @@ use kinhin_schema::rpc::{self, RpcMethod};
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::workshop::Built;
-use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, fleet_status};
+use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, fleet_status, healing};
 
 /// The methods of features that are not ported.
 const NOT_PORTED: &[RpcMethod] = &[
     RpcMethod::BenchStart,
     RpcMethod::BenchStatus,
     RpcMethod::BenchCancel,
-    RpcMethod::HealingStatus,
-    RpcMethod::HealingApprove,
-    RpcMethod::HealingDismiss,
     RpcMethod::TelemetryStatus,
 ];
 
@@ -155,6 +152,31 @@ impl Service {
         Ok(Answer::empty())
     }
 
+    /// Uses a new token for the GitHub account named `github`, else for the first one.
+    async fn replace_github_token(&self, token: &SecretText) -> Result<Answer, Refusal> {
+        let account = match self.fleet() {
+            Fleet::Present(built) => {
+                let mut accounts = built.config.accounts.iter().filter(|it| it.forge == ForgeId::GitHub);
+                let first = accounts.clone().next();
+                let named = accounts.find(|it| it.name.as_str() == ForgeId::GitHub.as_str());
+                let Some(account) = named.or(first) else {
+                    let text = "GitHub token replaced but GitHub is not configured — ignoring";
+                    self.log().warn("engine", text);
+                    return Ok(Answer::empty());
+                };
+                account.clone()
+            }
+            Fleet::Missing(_) => {
+                self.set_up(Launch::AsConfigured).await?;
+                return Ok(Answer::empty());
+            }
+        };
+        let answer = self.replace_token(account.name.as_str(), token).await?;
+        let text = format!("GitHub credentials replaced (scope: {})", account.scope);
+        self.log().info("engine", &text);
+        Ok(answer)
+    }
+
     fn status(&self) -> Result<Answer, Refusal> {
         let status: rpc::FleetStatus = match self.fleet() {
             Fleet::Present(built) => fleet_status::on_the_wire(built.engine.status(), built.config.runtimes.is_some()),
@@ -179,10 +201,7 @@ impl Handler for Service {
             Call::Start => return self.start().await,
             Call::ReloadConfig => self.reload().await?,
             Call::ReplaceAccountToken { account, token } => return self.replace_token(&account, &token).await,
-            Call::ReplaceToken { .. } => {
-                let text = "GitHub token replaced but GitHub is not configured — ignoring";
-                self.log().warn("engine", text);
-            }
+            Call::ReplaceToken { token } => return self.replace_github_token(&token).await,
             Call::Stop => self.engine()?.stop().await,
             Call::Pause => self.engine()?.pause(),
             // Without a fleet nothing is held back, and no task runs in this daemon.
@@ -208,9 +227,9 @@ impl Handler for Service {
             Call::BenchStart(_) | Call::BenchStatus { .. } | Call::BenchCancel { .. } => {
                 return Err(not_ported("benchmarks"));
             }
-            Call::HealingStatus | Call::HealingApprove { .. } | Call::HealingDismiss { .. } => {
-                return Err(not_ported("the healing agent"));
-            }
+            Call::HealingStatus => return Answer::with(&healing::on_the_wire(self.engine()?.healing())),
+            Call::HealingApprove { id } => self.engine()?.approve_healing(&id).await?,
+            Call::HealingDismiss { id } => self.engine()?.dismiss_healing(&id).await?,
             Call::HostInfo => return self.host_info().await,
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,

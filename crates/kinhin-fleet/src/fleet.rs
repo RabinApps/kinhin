@@ -15,6 +15,7 @@ use tokio_util::task::TaskTracker;
 use crate::accounts::Retry;
 use crate::board::Board;
 use crate::error::EngineError;
+use crate::healing::Healer;
 use crate::hold::DrainHold;
 use crate::isolation::runtime_of;
 use crate::live_log::LiveLogs;
@@ -50,9 +51,9 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
-/// | in `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
+/// | in `healer`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
-/// Each is a leaf: no two of them are held at once, except `writing` in [`Store`], and none across an await.
+/// Each is a leaf: no two of them are held at once, except `writing` in [`Store`] and the file in [`Healer`], and none across an await.
 ///
 /// Every task is spawned on `tasks`, which the engine waits for. One that works for an instance runs inside
 /// [`supervised`], so that a panic is a failure of that instance only.
@@ -65,6 +66,7 @@ pub(crate) struct Fleet {
     pub(crate) pacer: Pacer,
     pub(crate) marks: OneJobMarks,
     pub(crate) hold: DrainHold,
+    pub(crate) healer: Healer,
     pub(crate) pipelines: PipelineCache,
     pub(crate) live_logs: LiveLogs,
     pub(crate) run: Mutex<CancellationToken>,
@@ -105,13 +107,13 @@ impl Fleet {
             board.alert("store:fleet", Some(set_aside.message()));
         }
         Ok(Self {
-            now,
             store,
             board,
             directory: Directory::new(parts.timings.runner_list),
             pacer: Pacer::new(parts.timings.spawn),
             marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join("one-job-unenforced")),
             hold: DrainHold::default(),
+            healer: Healer::new(&parts, now.clone()),
             pipelines: PipelineCache::default(),
             live_logs: LiveLogs::default(),
             run: Mutex::default(),
@@ -128,6 +130,7 @@ impl Fleet {
             teardown_slots: Semaphore::new(TEARDOWNS),
             forge_reads: Arc::new(Semaphore::new(FORGE_READS)),
             wake: Notify::new(),
+            now,
             parts,
         })
     }
@@ -159,7 +162,12 @@ impl Fleet {
 
     /// The one `record`'s instance is on.
     pub(crate) fn runtime_of(&self, record: &VmRecord) -> &Arc<dyn Runtime> {
-        if runtime_of(record) == RuntimeId::Host {
+        self.runtime(runtime_of(record))
+    }
+
+    /// The runtime `id`. There are two: whatever is not on the machine itself is in Docker.
+    pub(crate) fn runtime(&self, id: RuntimeId) -> &Arc<dyn Runtime> {
+        if id == RuntimeId::Host {
             &self.parts.host
         } else {
             &self.parts.runtime

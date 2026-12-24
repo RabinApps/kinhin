@@ -40,6 +40,23 @@ tokens, Docker with its image, the capacity and the free disk, and names in `not
 because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin-rs doctor`
 does not exist yet.
 
+### Healing in Rust
+
+The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, Ollama in `kinhin-features`, and the setup checks in
+`kinhin-daemon`. `healing_status`, `healing_approve` and `healing_dismiss` work, and both engines read each other's `healing.json`.
+
+| Repair | In Rust |
+|---|---|
+| Re-attach an account, reclaim idle instances, install the agent of host mode | Works. The last one needs a yes |
+| Recycle an instance that is gone | The sweep does it, healing records it |
+| Tokens, Docker images, stuck instances | Shown to the user, as in Swift |
+| Remove unused Docker images | Not available: Docker cannot say yet which ones are kinhin's |
+| Install Docker, everything for Tart and Apple container, the toolchain cache, image updates | Not available. An event says so when it would have been the repair |
+
+- The pressure on CPU and memory is not measured, so it is no signal.
+- Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.
+- `kinhin-rs` has no `heal` command yet, although the texts name it, as Swift's do.
+
 ## Test migration
 Matching `KinhinKitTests` groups per area; golden doctor and telemetry corpora are new.
 
@@ -54,7 +71,7 @@ Per feature behind the same engine flag; features not yet ported fall back to th
 
 ## Definition of done
 - [ ] Every module has parity tests green on the OSes it supports.
-- [ ] Decision recorded for Foundation Models healing.
+- [x] Decision recorded for Foundation Models healing: a call to the helper, and the rules alone until it exists.
 - [ ] No feature remains Swift-only except those on the helper list in [09](09-macos-helper.md).
 
 **Open questions:** Whether `Video` and `Mobile` ship on Linux and Windows at G6 and G7 or stay macOS-only.

@@ -1,4 +1,5 @@
-//! Connects accounts to Gitea and Forgejo. The parts of `ForgeDescriptor` and `AccountConfig` this engine needs.
+//! Connects accounts to GitHub, Gitea and Forgejo. The parts of `ForgeDescriptor` and `AccountConfig` this engine
+//! needs.
 
 use std::sync::Arc;
 
@@ -7,6 +8,7 @@ use kinhin_config::Account;
 use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{AccountName, Forge, ForgeId, Secret};
 use kinhin_forges::gitea::{GiteaClient, GiteaCredentials, GiteaForge, GiteaServer, GiteaSettings};
+use kinhin_forges::github::{GitHubClient, GitHubCredentials, GitHubForge, GitHubSettings};
 use kinhin_forges::{ForgeHttp, Services};
 use tokio::task::spawn_blocking;
 
@@ -28,13 +30,13 @@ pub trait TokenSource: Send + Sync {
 }
 
 /// Connects accounts over HTTP.
-pub struct GiteaConnector {
+pub struct HttpConnector {
     http: ForgeHttp,
     services: Services,
     tokens: Arc<dyn TokenSource>,
 }
 
-impl GiteaConnector {
+impl HttpConnector {
     /// Uses one HTTP client for every account.
     ///
     /// # Errors
@@ -69,7 +71,7 @@ impl GiteaConnector {
 }
 
 #[async_trait]
-impl ForgeConnector for GiteaConnector {
+impl ForgeConnector for HttpConnector {
     async fn connect(
         &self,
         account: &AccountSettings,
@@ -81,22 +83,55 @@ impl ForgeConnector for GiteaConnector {
             Some(token) => token,
             None => self.token(account).await?,
         };
-        let server = if account.forge == ForgeId::Forgejo {
-            GiteaServer::Forgejo
-        } else {
-            GiteaServer::Gitea
+        self.warn_about_plain_http(account, account.instance.as_deref().unwrap_or_default());
+        match account.forge {
+            // The settings refuse every forge that is not named here.
+            ForgeId::Forgejo => self.gitea(GiteaServer::Forgejo, account, settings, token).await,
+            ForgeId::GitHub => self.github(account, settings, token).await,
+            _ => self.gitea(GiteaServer::Gitea, account, settings, token).await,
+        }
+    }
+}
+
+impl HttpConnector {
+    async fn github(
+        &self,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let credentials = GitHubCredentials::new(
+            token,
+            account.scope.clone(),
+            account.instance.as_deref().filter(|instance| !instance.is_empty()),
+            account.allow_insecure_http,
+            &*self.services.redactor,
+        );
+        let client = credentials.and_then(|it| GitHubClient::new(self.http.clone(), it))?;
+        let forge_settings = GitHubSettings {
+            account: account.name.clone(),
+            labels: settings.fleet_labels.clone(),
+            served_labels: settings.all_labels(),
         };
-        let instance = account.instance.as_deref().unwrap_or_default();
-        self.warn_about_plain_http(account, instance);
+        Ok(Arc::new(GitHubForge::connect(client, forge_settings).await?))
+    }
+
+    async fn gitea(
+        &self,
+        server: GiteaServer,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
         let credentials = GiteaCredentials::new(
             server,
             token,
             account.scope.clone(),
-            instance,
+            account.instance.as_deref().unwrap_or_default(),
             account.allow_insecure_http,
             &*self.services.redactor,
-        )?;
-        let client = GiteaClient::new(self.http.clone(), credentials)?;
+        );
+        let client = credentials.and_then(|it| GiteaClient::new(self.http.clone(), it))?;
         let forge_settings = GiteaSettings {
             account: account.name.clone(),
             labels: account.labels.clone().unwrap_or_else(|| vec![DEFAULT_LABEL.to_owned()]),

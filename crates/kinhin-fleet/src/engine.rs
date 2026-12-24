@@ -98,6 +98,7 @@ impl Engine {
     pub fn status(&self) -> FleetStatus {
         let mut status = self.fleet.board.read();
         status.records = self.fleet.store.all();
+        status.healing = self.fleet.healing_status(false);
         status.draining = self.fleet.hold.is_active(self.fleet.now.clock());
         let attached = self.fleet.forges().into_iter();
         status.forges = attached
@@ -142,6 +143,7 @@ impl Engine {
         lock(&self.fleet.run).cancel();
         self.fleet.drain().await;
         lock(&self.fleet.held).clear();
+        self.fleet.end_healing();
         self.fleet.board.change(|status| status.running = false);
     }
 }
@@ -170,6 +172,7 @@ impl Fleet {
         // Nobody listens when the caller gave up waiting; the engine runs all the same.
         let _ = started.send(result);
         if has_started {
+            self.tasks.spawn(Arc::clone(self).heal(run.clone()));
             self.reconcile(run).await;
         }
     }

@@ -24,11 +24,20 @@ fn runners(list: &str) -> Vec<ForgeRunner> {
 
 impl Watch {
     fn new(names: &str, is_one_job: bool) -> Self {
+        Self::on(ForgeExitSemantics::IdleGrace, names, is_one_job)
+    }
+
+    /// On a forge that removes its runners after one job, as GitHub.
+    fn deregistering(names: &str) -> Self {
+        Self::on(ForgeExitSemantics::Deregisters, names, false)
+    }
+
+    fn on(semantics: ForgeExitSemantics, names: &str, is_one_job: bool) -> Self {
         let start = Instant::now();
         let names = names.split_whitespace().map(str::to_owned).collect();
         let deadline = start + Duration::from_mins(2);
         Self {
-            verdict: Verdict::new(names, is_one_job, GRACE, deadline),
+            verdict: Verdict::new(names, semantics, is_one_job, GRACE, deadline),
             start,
         }
     }
@@ -44,6 +53,10 @@ impl Watch {
     }
 }
 
+fn owned(names: &str) -> BTreeSet<String> {
+    names.split_whitespace().map(str::to_owned).collect()
+}
+
 const READY: Option<VmPhase> = Some(VmPhase::Ready);
 const BUSY: Option<VmPhase> = Some(VmPhase::Busy);
 
@@ -52,9 +65,9 @@ fn an_instance_is_done_once_its_runner_was_idle_for_the_grace() {
     let mut watch = Watch::new("a", false);
     assert_eq!(watch.look(0, ""), (None, None));
     assert_eq!(watch.look(1, "a?"), (READY, None), "it has not connected");
-    assert!(!watch.verdict.has_been_online());
+    assert!(!watch.verdict.has_worked());
     assert_eq!(watch.look(2, "a other"), (READY, None));
-    assert!(watch.verdict.has_been_online());
+    assert!(watch.verdict.has_worked());
     assert_eq!(watch.look(20, "!a"), (BUSY, None));
     assert_eq!(watch.look(40, "a"), (READY, None));
     assert_eq!(watch.look(69, "a"), (READY, None));
@@ -147,4 +160,54 @@ fn a_dropped_runner_at_work_keeps_the_instance_even_offline() {
         watch.answer(Question::Missing, "a b?"),
         Answer::Partial { missing: 1, left: 1 }
     );
+}
+
+#[test]
+fn a_runner_that_leaves_the_list_of_its_forge_has_finished() {
+    let mut watch = Watch::deregistering("a b");
+    assert_eq!(watch.look(0, ""), (None, None), "none has registered yet");
+    assert_eq!(watch.look(1, "a? b"), (READY, None));
+    assert_eq!(watch.look(2, "!a b"), (BUSY, None));
+    assert_eq!(watch.look(3, "b"), (READY, None), "b still waits for a job");
+    // It waits for as long as it takes.
+    assert_eq!(watch.look(5_000, "b"), (READY, None));
+    assert_eq!(watch.look(5_001, ""), (None, Some(Question::Gone)));
+    assert_eq!(watch.answer(Question::Gone, "b"), Answer::Keep);
+    assert_eq!(watch.answer(Question::Gone, "c"), Answer::Finished);
+}
+
+#[test]
+fn a_runner_that_was_listed_but_never_online_can_have_finished() {
+    let mut watch = Watch::deregistering("a b");
+    watch.look(0, "a? b");
+    assert_eq!(watch.look(1, "").1, Some(Question::Gone));
+    // b goes on, and a is not taken for one that failed to register.
+    assert_eq!(watch.look(121, "!b"), (BUSY, Some(Question::Missing)));
+    assert_eq!(watch.answer(Question::Missing, "!b"), Answer::Keep);
+    assert_eq!(
+        watch.answer(Question::Missing, "a? !b"),
+        Answer::Partial { missing: 1, left: 1 }
+    );
+
+    for list in ["", "a?"] {
+        let mut lost = Watch::deregistering("a");
+        assert_eq!(lost.look(121, list).1, Some(Question::Missing));
+        assert_eq!(lost.answer(Question::Missing, list), Answer::NeverRegistered);
+    }
+}
+
+#[test]
+fn a_forge_can_tell_that_a_runner_nobody_saw_has_finished() {
+    let mut watch = Watch::deregistering("a b");
+    assert_eq!(watch.verdict.unseen(&runners("b?")), ["a"]);
+    watch.verdict.report(BTreeSet::new());
+    assert!(!watch.verdict.has_worked() && !watch.verdict.has_reports());
+    watch.verdict.report(owned("a"));
+    assert!(watch.verdict.has_worked() && watch.verdict.has_reports());
+    assert_eq!(watch.verdict.unseen(&[]), [""; 0]);
+    assert_eq!(watch.look(1, "").1, Some(Question::Gone));
+    assert_eq!(watch.verdict.expected(), ["a", "b"]);
+
+    let mut stays = Watch::new("a", false);
+    assert_eq!(stays.verdict.unseen(&[]), [""; 0], "such a forge is not asked");
 }

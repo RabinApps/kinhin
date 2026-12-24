@@ -1,6 +1,6 @@
 //! Watching a registered instance until its work is done.
 
-use kinhin_domain::{ForgeRunner, InstanceState};
+use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase};
 use tokio::time::Instant;
 
 use super::Worker;
@@ -23,7 +23,8 @@ impl Worker {
         let end = started + timings.lifetime.max(boot_timeout);
         let names = self.fleet.runner_names(&self.record);
         let deadline = started + timings.registration.max(boot_timeout);
-        let mut verdict = Verdict::new(names, self.is_one_job(), timings.idle, deadline);
+        let semantics = self.forge().exit_semantics();
+        let mut verdict = Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline);
         let mut has_worked = false;
         let mut liveness = Liveness {
             asked: started,
@@ -33,7 +34,7 @@ impl Worker {
             self.check()?;
             let reason = self.look(&mut verdict).await;
             // A runner that came online proves that the start worked. A script that ended well does not.
-            if verdict.has_been_online() && !has_worked {
+            if verdict.has_worked() && !has_worked {
                 has_worked = true;
                 self.fleet.start_worked(runtime_of(&self.record));
             }
@@ -52,6 +53,10 @@ impl Worker {
     /// Looks at the runners once. A list that cannot be read changes nothing.
     async fn look(&self, verdict: &mut Verdict) -> Option<String> {
         let runners = self.listed(false).await?;
+        let unseen = verdict.unseen(&runners);
+        if !unseen.is_empty() {
+            verdict.report(self.forge().runners_reported_finished(&unseen).await);
+        }
         let sight = verdict.look(&runners, Instant::now());
         if let Some(phase) = sight.phase {
             self.enter(phase);
@@ -63,7 +68,7 @@ impl Worker {
         };
         match verdict.answer(question, &fresh) {
             Answer::Keep => None,
-            Answer::Finished => Some(self.finished(question)),
+            Answer::Finished => Some(self.finished(question, verdict).await),
             Answer::NeverRegistered => {
                 self.warn("its runners never came online");
                 let runtime = runtime_of(&self.record);
@@ -79,12 +84,33 @@ impl Worker {
         }
     }
 
-    fn finished(&self, question: Question) -> String {
+    async fn finished(&self, question: Question, verdict: &Verdict) -> String {
+        let is_gone = question == Question::Gone;
         // Such a runner can come and go without any list that shows it online.
-        if question == Question::Gone && self.is_one_job() {
+        if is_gone && self.is_one_job() {
             self.fleet.start_worked(runtime_of(&self.record));
         }
+        if is_gone && !self.has_served(verdict).await {
+            self.warn("its runners vanished before they took a job");
+            return "runners vanished".to_owned();
+        }
         "jobs finished".to_owned()
+    }
+
+    /// Whether the runners, which are gone, had a job as far as anyone can tell. Where a runner stays registered after
+    /// a job, one that is gone tells nothing else.
+    async fn has_served(&self, verdict: &Verdict) -> bool {
+        let forge = self.forge();
+        let is_busy = || {
+            self.fleet
+                .store
+                .get(self.id.as_str())
+                .is_some_and(|record| record.phase == VmPhase::Busy)
+        };
+        forge.exit_semantics() == ForgeExitSemantics::IdleGrace
+            || verdict.has_reports()
+            || is_busy()
+            || !forge.runners_reported_finished(&verdict.expected()).await.is_empty()
     }
 
     async fn listed(&self, fresh: bool) -> Option<Vec<ForgeRunner>> {

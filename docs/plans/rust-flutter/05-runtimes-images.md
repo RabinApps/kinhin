@@ -46,7 +46,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - The jobs do not get kinhin's own variables (`KINHIN_*`, `CREDENTIALS_DIRECTORY`). They have the rights of the user kinhin runs as, and no limits of memory or processors, as in Swift.
 - Isolation on the host is refused: the fleet starts no runner there and says so in an alert, and the runtime refuses too.
 - Live output works on the host. In Swift it does not.
-- Nothing installs the agent by itself: Swift's healing does that after a yes, and healing is not ported. The version is Gitea's newest, or 3.5.0 when its
+- Nothing installs the agent by itself: healing asks first, as in Swift, or the user runs `kinhin-rs setup repair host-agent`. The version is Gitea's newest, or 3.5.0 when its
   feed does not answer. The SHA-256 comes from the `checksums.txt` of the same release, so a release that was tampered with at its source passes, as in
   Swift. Without a digest nothing is installed. An agent that is there is never replaced.
 - Rust takes the plain program instead of the `.xz` that Swift takes, so it unpacks nothing. Gitea has none for Windows on ARM: the command says so.

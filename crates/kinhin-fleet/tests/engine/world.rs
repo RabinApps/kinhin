@@ -16,6 +16,7 @@ use kinhin_domain::{
     HostArch, HostFacts, HostOs, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId, Timestamp,
     VmPhase, VmRecord,
 };
+use kinhin_fleet::healing::{Advisor, HealingParts};
 use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, Timings};
 use kinhin_testkit::os::FaultyOs;
 use kinhin_testkit::runtime::FakeRuntime;
@@ -24,6 +25,7 @@ use tokio::time::{Instant, timeout};
 
 use crate::connector::{StoppedClock, TestClock, TestConnector};
 use crate::forge::TestForge;
+use crate::healer::{TestAdvisor, TestRepairs};
 use crate::runtime::{Teardowns, TestRuntime};
 
 pub const NOW: f64 = 1_797_000_000.0;
@@ -49,6 +51,10 @@ pub struct Setup {
     /// More of its section `docker`.
     pub docker: &'static str,
     pub timings: Timings,
+    /// The section `healing`. Off, except where a scenario is about it: it would act in the middle of the others.
+    pub healing: &'static str,
+    /// Whether there is an advisor.
+    pub has_advisor: bool,
     /// Every account is on a server in the local network.
     pub is_private: bool,
 }
@@ -61,6 +67,8 @@ pub struct World {
     /// What runs on the machine itself.
     pub host: Arc<TestRuntime>,
     pub connector: Arc<TestConnector>,
+    pub repairs: Arc<TestRepairs>,
+    pub advisor: Arc<TestAdvisor>,
     pub disk_gb: Arc<AtomicU32>,
     pub log: Log,
     pub engine: Arc<Engine>,
@@ -96,6 +104,8 @@ impl Setup {
             more: "",
             docker: "",
             timings,
+            healing: "enabled: false",
+            has_advisor: false,
             is_private: false,
         }
     }
@@ -145,8 +155,8 @@ impl Setup {
         });
         let accounts = accounts.collect::<Vec<_>>().join(", ");
         let text = format!(
-            "accounts: [{accounts}]\ndocker: {{image: runner, max_slots: 20{}}}\nhealing: {{enabled: true}}\n{}",
-            self.docker, self.more
+            "accounts: [{accounts}]\ndocker: {{image: runner, max_slots: 20{}}}\nhealing: {{{}}}\n{}",
+            self.docker, self.healing, self.more
         );
         let naming = InstanceNaming::default();
         let facts = Facts {
@@ -199,6 +209,9 @@ impl Setup {
             forges,
             ..TestConnector::default()
         });
+        let repairs = Arc::new(TestRepairs::default());
+        let advisor = Arc::new(TestAdvisor::default());
+        let asked: Option<Arc<dyn Advisor>> = if self.has_advisor { Some(advisor.clone()) } else { None };
         let clock: Arc<dyn Clock> = Arc::new(TestClock(Instant::now()));
         let redactor = Arc::new(LogRedactor::new().unwrap());
         let (log, _writer) = Log::new(
@@ -227,6 +240,10 @@ impl Setup {
                 assert!(free != u32::MAX, "the probe panics");
                 free
             }),
+            healing: HealingParts {
+                repairs: repairs.clone(),
+                advisor: asked,
+            },
             timings: self.timings,
         };
         World {
@@ -237,6 +254,8 @@ impl Setup {
             runtime,
             host,
             connector,
+            repairs,
+            advisor,
             disk_gb,
             log,
             parts,

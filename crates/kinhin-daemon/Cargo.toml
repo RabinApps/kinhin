@@ -15,6 +15,7 @@ async-trait.workspace = true
 kinhin-config.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
+kinhin-features.workspace = true
 kinhin-fleet.workspace = true
 kinhin-forges.workspace = true
 kinhin-plan.workspace = true
@@ -41,6 +42,7 @@ kinhin-testkit.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+wiremock.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { workspace = true, features = ["process"] }

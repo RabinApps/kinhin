@@ -1,13 +1,16 @@
 //! The real collaborators, as far as they work without a Docker and a forge.
 
 use std::env::consts::EXE_SUFFIX;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kinhin_daemon::{ImageFound, Outside, ThisMachine, Workshop};
-use kinhin_domain::{RuntimeHealth, RuntimeId};
+use kinhin_daemon::{HostAgentSource, ImageFound, Outside, ThisMachine, Workshop};
+use kinhin_domain::{HostArch, HostOs, RuntimeHealth, RuntimeId};
 use kinhin_testkit::command::{FakeRunner, Reply};
-use kinhin_testkit::os::FaultyOs;
+use kinhin_testkit::os::{Call, FaultyOs};
+use wiremock::matchers::path;
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::world::{CONFIG, World};
 
@@ -26,6 +29,7 @@ fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> 
         log: workshop.log.clone(),
         redactor: workshop.redactor.clone(),
         naming: workshop.naming.clone(),
+        agent_source: HostAgentSource::default(),
     }
 }
 
@@ -97,6 +101,49 @@ async fn the_doctor_asks_docker() {
     assert_eq!(found.image, Some(ImageFound::Unknown("permission denied".to_owned())));
     let found = machine.examine_docker(Some(docker)).await;
     assert!(matches!(found.image, Some(ImageFound::Unknown(why)) if why.contains("No such file")));
+}
+
+/// `HostRunnerInstallerTests`, as healing uses it.
+#[tokio::test]
+async fn the_runner_agent_is_installed_from_its_releases() {
+    // The SHA-256 of `abc`, as FIPS 180 gives it.
+    const DIGEST: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    let server = MockServer::start().await;
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    machine.agent_source = HostAgentSource {
+        releases: server.uri(),
+        os: HostOs::Linux,
+        arch: HostArch::X86_64,
+    };
+    assert_eq!(machine.has_host_agent().await, Ok(false));
+    let problem = machine.install_host_agent().await.unwrap_err();
+    assert!(problem.contains("404"), "{problem}");
+    assert_eq!(machine.has_host_agent().await, Ok(false));
+
+    let folder = "/gitea/runner/releases/download/v9.9.9";
+    for (at, body) in [
+        (
+            "/api/v1/repos/gitea/runner/releases/latest".to_owned(),
+            r#"{"tag_name": "v9.9.9"}"#.to_owned(),
+        ),
+        (
+            format!("{folder}/checksums.txt"),
+            format!("{DIGEST}  gitea-runner-9.9.9-linux-amd64\n"),
+        ),
+        (format!("{folder}/gitea-runner-9.9.9-linux-amd64"), "abc".to_owned()),
+    ] {
+        let answer = ResponseTemplate::new(200).set_body_string(body);
+        Mock::given(path(at)).respond_with(answer).mount(&server).await;
+    }
+    assert_eq!(machine.install_host_agent().await.as_deref(), Ok("9.9.9"));
+    assert_eq!(machine.has_host_agent().await, Ok(true));
+
+    let os = Arc::new(FaultyOs::new());
+    os.fail(Call::CheckExecutable, 1, ErrorKind::Other);
+    machine.os = os;
+    assert!(machine.has_host_agent().await.is_err());
 }
 
 #[tokio::test]

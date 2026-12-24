@@ -7,6 +7,7 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{RedactedText, RuntimeId, Timestamp};
 use tokio::sync::watch;
 
+use crate::healing::HealingStatus;
 use crate::lock::lock;
 use crate::pins::Pins;
 use crate::settings::Settings;
@@ -89,6 +90,13 @@ impl Board {
             records: Vec::new(),
             alerts: Vec::new(),
             disk_pressure_notice: None,
+            // The engine fills it in.
+            healing: HealingStatus {
+                enabled: settings.healing.enabled,
+                automatic: false,
+                advisor: None,
+                events: Vec::new(),
+            },
             updated_at: now,
         };
         Self {

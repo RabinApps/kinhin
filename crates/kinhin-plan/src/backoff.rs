@@ -90,6 +90,13 @@ impl SpawnBackoff {
         })
     }
 
+    /// The runtimes where the last starts all failed, at least two of them, with how many and why the last one did. Also
+    /// those that do not wait any more: only a start that works ends a streak.
+    pub fn failing(&self) -> impl Iterator<Item = (RuntimeId, usize, &RedactedText)> {
+        let streaks = self.streaks.iter().filter(|(_, streak)| streak.failures > 1);
+        streaks.map(|(runtime, streak)| (*runtime, streak.failures, &streak.reason))
+    }
+
     fn waiting(&self, now: Timestamp) -> impl Iterator<Item = (RuntimeId, &Streak, f64)> {
         self.streaks
             .iter()
@@ -156,6 +163,16 @@ mod tests {
         backoff.record_success(Docker);
         assert_eq!(backoff, SpawnBackoff::default());
         assert_eq!(fail(&mut backoff, Docker, "c", 0.0), 0);
+    }
+
+    #[test]
+    fn a_runtime_is_failing_from_its_second_failure_until_a_success() {
+        let mut backoff = SpawnBackoff::default();
+        fail(&mut backoff, Docker, "a", 0.0);
+        assert_eq!(backoff.failing().count(), 0);
+        fail(&mut backoff, Docker, "b", 0.0);
+        let reason = RedactedText::new("b", &Unchanged);
+        assert_eq!(backoff.failing().collect::<Vec<_>>(), [(Docker, 2, &reason)]);
     }
 
     #[test]

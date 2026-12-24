@@ -60,6 +60,12 @@ impl LogRedactor {
         self.registry.add_registration(secret);
     }
 
+    /// Whether `text` holds a known secret in any of its forms.
+    #[must_use]
+    pub fn finds_known(&self, text: &str) -> bool {
+        !self.occurrences(text.as_bytes()).ranges.is_empty()
+    }
+
     /// The start of a server's answer for an error message, at most `limit` bytes. Masked before it is cut: a cut through
     /// a secret leaves a piece that nothing recognises.
     #[must_use]

@@ -10,8 +10,9 @@ use crate::output::Output;
 
 /// Run and control kinhin's fleet of CI runners.
 ///
-/// This is an early version of kinhin in Rust. It only runs jobs of Gitea and Forgejo so far, in Docker containers or on
-/// this machine itself, and has only the commands below. Use `kinhin` for everything else.
+/// This is an early version of kinhin in Rust. It only runs jobs of GitHub, Gitea and Forgejo so far, in Docker
+/// containers or, except for GitHub, on this machine itself, and has only the commands below. Use `kinhin` for
+/// everything else.
 #[derive(Debug, Parser)]
 #[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
 pub(crate) struct Arguments {

@@ -50,6 +50,10 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - A teardown that failed is tried again only when no job can run in the instance, or after six hours; a delete that a client asked for does not wait. Swift removes the instance with the job.
 - Host mode also runs on Linux. Swift allows it on a Mac only.
 - An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
+- Healing never removes Docker images, because it cannot tell kinhin's from the user's. Swift removes any unused one after a yes.
+- After a repair healing looks at the setup and the runtimes anew, and forgets the failed starts of the runtime it installed. Swift judges the repair by what it found before.
+- Open healing events expire when the fleet stops, and their alert goes away.
+- `healing` shows the image as a problem only once Docker works.
 
 Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
 
@@ -59,6 +63,15 @@ Found by reading while porting, not reproduced in Swift. The Rust port behaves t
 - With `runners_per_vm` above 1, jobs are compared with instances, so the wrong account can get the next instance (`ScalePlan+Account.swift`).
 - `min_runners` can pass a runtime's cap, Tart's limit of two VMs included (`ScalePlan.swift`). This may be intended.
 - While borrowing, `topUpOverfills` leaves out the reserved instances (`ScalePlan+Resized.swift`).
+
+## Suspected bugs in the Swift healing code
+Found by reading while porting, not reproduced in Swift.
+- `prune_images` offers every unused Docker image of the user, not only kinhin's, and the text to approve does not say so (`ImageInventory.swift:302-318`, `ImagePrunePlan.swift:75-98`). Rust does not have this repair.
+- A model's reply with a huge probability ends the daemon: `Int(...)` traps (`OllamaDecisionAdvisor.swift:74`). Rust limits it to 0 to 1.
+- What a check found counts for 300 seconds, a repair is judged after 120, so a repair that worked can look as if it did not (`HealingAgent.swift:31`, `:37` and `:126`). Rust checks again after a repair.
+- After a runtime is repaired its starts still wait up to ten minutes for the earlier failures, with the same effect (`FleetEngine+Healing.swift:219-223`). Rust forgets them.
+- A repair that a model chose and that was put off is neither tried again nor shown (`HealingAgent+Escalation.swift:75`).
+- "re-attached account" is also said of an account that was attached all along (`FleetEngine+Healing.swift:208`). Rust says that nothing was changed.
 
 ## Risks
 | Risk | Mitigation |

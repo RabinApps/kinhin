@@ -3,7 +3,6 @@
 //! Gitea and Forgejo serve no log over their API. Their runner keeps a copy of each task's log in its instance, and a
 //! script there prints what is added to it.
 
-mod clean;
 mod pages;
 
 use std::collections::BTreeMap;
@@ -12,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{InstanceId, RuntimeId, Timestamp};
 
-pub(crate) use self::clean::clean;
 use self::pages::Pages;
 use crate::lock::lock;
 

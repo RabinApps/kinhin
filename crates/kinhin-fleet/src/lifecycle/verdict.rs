@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use kinhin_domain::{ForgeRunner, VmPhase};
+use kinhin_domain::{ForgeExitSemantics, ForgeRunner, VmPhase};
 use tokio::time::Instant;
 
 /// What an instance seems to need.
@@ -50,14 +50,20 @@ pub(super) struct Sight {
 /// What was seen of the runners of one instance.
 pub(super) struct Verdict {
     names: Vec<String>,
-    /// The server removes the runner after its job, so one that is gone has finished, even if no list showed it online.
-    is_one_job: bool,
-    idle_grace: Duration,
+    /// The forge removes a runner after its job, so one that was listed and is gone has finished, even if no list
+    /// showed it online.
+    leaves: bool,
+    /// How long idle runners wait for another job; `None` on a forge that removes them after one.
+    idle_grace: Option<Duration>,
     /// When every runner has to be online.
     deadline: Instant,
     /// The runners the instance still answers for. One that misses the deadline is dropped, and taken back when it comes
     /// online late.
     expected: BTreeSet<String>,
+    /// The runners that were listed once, online or not, and those the forge says have finished.
+    listed: BTreeSet<String>,
+    /// The runners the forge says have finished a job.
+    reported: BTreeSet<String>,
     /// The runners that were online once.
     online: BTreeSet<String>,
     /// The runners a fresh list showed at work, online or not.
@@ -66,22 +72,59 @@ pub(super) struct Verdict {
 }
 
 impl Verdict {
-    pub(super) fn new(names: Vec<String>, is_one_job: bool, idle_grace: Duration, deadline: Instant) -> Self {
+    /// The runners `names` of a forge with these `semantics`. With `is_one_job` its server removes them after their job
+    /// whatever the semantics say, and they were listed: the script fails when a registration does.
+    pub(super) fn new(
+        names: Vec<String>,
+        semantics: ForgeExitSemantics,
+        is_one_job: bool,
+        idle: Duration,
+        deadline: Instant,
+    ) -> Self {
+        let deregisters = semantics == ForgeExitSemantics::Deregisters;
+        let expected: BTreeSet<_> = names.iter().cloned().collect();
         Self {
-            expected: names.iter().cloned().collect(),
+            listed: if is_one_job { expected.clone() } else { BTreeSet::new() },
+            expected,
             names,
-            is_one_job,
-            idle_grace,
+            leaves: deregisters || is_one_job,
+            idle_grace: (!deregisters).then_some(idle),
             deadline,
+            reported: BTreeSet::new(),
             online: BTreeSet::new(),
             serving: BTreeSet::new(),
             idle_since: None,
         }
     }
 
-    /// Whether some runner was online.
-    pub(super) fn has_been_online(&self) -> bool {
-        !self.online.is_empty()
+    /// Whether some runner was online, or worked without being seen.
+    pub(super) fn has_worked(&self) -> bool {
+        !(self.online.is_empty() && self.reported.is_empty())
+    }
+
+    /// The runners the instance answers for.
+    pub(super) fn expected(&self) -> Vec<String> {
+        self.expected.iter().cloned().collect()
+    }
+
+    /// The runners that no list showed yet, not even `runners`. On a forge that removes them after their job, one may
+    /// have come and gone between two lists, which only the forge can tell. Empty on the others.
+    pub(super) fn unseen(&mut self, runners: &[ForgeRunner]) -> Vec<String> {
+        self.note(runners);
+        let has_grace = self.idle_grace.is_some();
+        let unseen = self.expected.difference(&self.listed).filter(|_| !has_grace);
+        unseen.cloned().collect()
+    }
+
+    /// Takes in which runners the forge says have finished a job.
+    pub(super) fn report(&mut self, finished: BTreeSet<String>) {
+        self.listed.extend(finished.iter().cloned());
+        self.reported.extend(finished);
+    }
+
+    /// Whether the forge said that some runner has finished a job.
+    pub(super) fn has_reports(&self) -> bool {
+        !self.reported.is_empty()
     }
 
     /// Takes in a list that may be a few seconds old.
@@ -97,11 +140,10 @@ impl Verdict {
             Some(Question::Gone)
         } else if !self.is_complete() {
             (now > self.deadline).then_some(Question::Missing)
-        } else if is_present && !is_busy {
-            let since = *self.idle_since.get_or_insert(now);
-            (now - since >= self.idle_grace).then_some(Question::Idle)
         } else {
-            None
+            let grace = self.idle_grace.filter(|_| is_present && !is_busy);
+            let is_over = grace.is_some_and(|grace| now - *self.idle_since.get_or_insert(now) >= grace);
+            is_over.then_some(Question::Idle)
         };
         let phase = if is_busy { VmPhase::Busy } else { VmPhase::Ready };
         Sight {
@@ -157,15 +199,16 @@ impl Verdict {
         }
     }
 
-    /// Whether `name`, which was never online, failed to register: it does not work, and it did not finish either. Only
-    /// a one-job runner that is gone from the list has finished.
+    /// Whether `name`, which was never online, failed to register: it does not work, and it did not finish either. One
+    /// has finished only when it is gone from a list it was on, on a forge that takes it off.
     fn is_missing(&self, name: &str, fresh: &[ForgeRunner]) -> bool {
         let runner = fresh.iter().find(|runner| runner.name == name);
-        runner.map_or(!self.is_one_job, |runner| !runner.busy)
+        runner.map_or(!(self.leaves && self.listed.contains(name)), |runner| !runner.busy)
     }
 
     /// Takes in what a list shows. Returns whether a runner that was dropped is back; it gets the whole idle time.
     fn admit(&mut self, runners: &[ForgeRunner]) -> bool {
+        self.note(runners);
         let online = runners.iter().filter(|runner| runner.online);
         self.online.extend(online.map(|runner| runner.name.clone()));
         let before = self.expected.len();
@@ -181,6 +224,10 @@ impl Verdict {
         took_back
     }
 
+    fn note(&mut self, runners: &[ForgeRunner]) {
+        self.listed.extend(runners.iter().map(|runner| runner.name.clone()));
+    }
+
     fn expects(&self, runner: &ForgeRunner) -> bool {
         self.expected.contains(&runner.name)
     }
@@ -190,10 +237,9 @@ impl Verdict {
         self.expected.is_subset(&self.online)
     }
 
-    /// Whether every runner has finished if none is listed. The registration of a one-job runner succeeded, so it was
-    /// listed once.
+    /// Whether every runner has finished if none is listed.
     fn is_finished(&self) -> bool {
-        self.is_complete() || self.is_one_job
+        self.is_complete() || self.leaves && self.expected.is_subset(&self.listed)
     }
 }
 

@@ -1,4 +1,4 @@
-//! A Gitea account for the scenarios.
+//! A Gitea account for the scenarios, or one that removes its runners after a job, as GitHub.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,6 +35,8 @@ pub struct TestForge {
     state: Mutex<State>,
     /// Whether waiting jobs can be queued again and skipped.
     pub has_queue_actions: AtomicBool,
+    /// A runner leaves the list after its job.
+    pub deregisters: AtomicBool,
     /// The server says that its scope has many repositories.
     pub covers_many: AtomicBool,
 }
@@ -46,6 +48,7 @@ impl TestForge {
             fake: FakeForge::gitea().with_scope(scope),
             state: Mutex::default(),
             has_queue_actions: AtomicBool::new(false),
+            deregisters: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
         }
     }
@@ -195,11 +198,15 @@ impl Forge for TestForge {
     }
 
     fn exit_semantics(&self) -> ForgeExitSemantics {
-        self.fake.exit_semantics()
+        if self.deregisters.load(Ordering::SeqCst) {
+            ForgeExitSemantics::Deregisters
+        } else {
+            self.fake.exit_semantics()
+        }
     }
 
     fn removes_one_job_runners(&self) -> bool {
-        true
+        !self.deregisters.load(Ordering::SeqCst)
     }
 
     fn runners_limited_to_one_job(&self) -> Option<bool> {
@@ -227,6 +234,10 @@ impl Forge for TestForge {
                 state.runners.clone()
             }
         }))
+    }
+
+    async fn runners_reported_finished(&self, names: &[String]) -> BTreeSet<String> {
+        self.fake.runners_reported_finished(names).await
     }
 
     async fn unlisted_runner_activity(&self, _fresh: bool) -> Result<Option<usize>, ForgeError> {

@@ -4,6 +4,7 @@ use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{
     AccountName, CategorizedError, DateError, ErrorCategory, ForgeError, ForgeId, RedactedText, RuntimeError,
 };
+use kinhin_plan::healing::Outcome;
 
 /// Why an engine cannot be made.
 #[derive(Debug, thiserror::Error)]
@@ -105,6 +106,20 @@ pub enum ActionError {
         /// What kind of failure that was.
         category: ErrorCategory,
     },
+    /// Healing has no event with this id.
+    #[error("'{0}' is not a healing event — see `kinhin heal` for the open ones")]
+    UnknownHealingEvent(String),
+    /// The event does not wait for the user.
+    #[error("healing event {id} is {}, not waiting on you", .outcome.as_str())]
+    HealingEventClosed {
+        /// The event.
+        id: String,
+        /// How far it is.
+        outcome: Outcome,
+    },
+    /// Nothing is repaired while the fleet is stopped.
+    #[error("the fleet is stopped; start it before approving a fix")]
+    HealingStopped,
     /// The forge failed.
     #[error(transparent)]
     Forge(#[from] ForgeError),
@@ -113,9 +128,13 @@ pub enum ActionError {
 impl CategorizedError for ActionError {
     fn category(&self) -> ErrorCategory {
         match self {
-            Self::UnknownVm(_) | Self::UnknownQueuedJob(_) | Self::UnknownPipelineJob(_) | Self::NoQueueActions(_) => {
-                ErrorCategory::Runtime
-            }
+            Self::UnknownVm(_)
+            | Self::UnknownQueuedJob(_)
+            | Self::UnknownPipelineJob(_)
+            | Self::NoQueueActions(_)
+            | Self::UnknownHealingEvent(_)
+            | Self::HealingEventClosed { .. }
+            | Self::HealingStopped => ErrorCategory::Runtime,
             Self::NotAttached { category, .. } => *category,
             Self::Forge(error) => error.category(),
         }

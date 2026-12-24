@@ -53,7 +53,7 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 
 | Package | Work | Crates |
 |---|---|---|
-| F1 GitHub | Classic runners, JIT, scale sets, token health | `kinhin-forges` |
+| F1 GitHub, classic runners written | Done in Docker, against a mock server. Still to do: a real GitHub, scale sets with JIT, and host mode | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | F2 GitLab, Buildkite | Both adapters | `kinhin-forges`, after F1 |
 | F3 Azure DevOps, Bitbucket | Both adapters. Bitbucket under `strict` needs `kinhin-outside` | `kinhin-forges`, after F2 |
 | R1 Host mode, done for Gitea and Forgejo | Still to do: a real download of the agent, which the build machine could not reach, and a real job on macOS and Windows (Linux is done). Each other forge brings its own registration | `kinhin-runtimes`, `kinhin-bootstrap` |
@@ -66,7 +66,7 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 
 | Package | Work | Crates |
 |---|---|---|
-| E1 Healing | Checks, repairs, approval over RPC; then Ollama | `kinhin-fleet`, `kinhin-features` |
+| E1 Healing, written | Done: checks, repairs, approval over RPC, Ollama. What it cannot do yet is in [07](07-features.md#healing-in-rust). Still to do: a real Ollama, and a real download of the agent | `kinhin-fleet`, `kinhin-features` |
 | E2 Queue ETA | The history file and the RPC fields. The calculation is ported | `kinhin-fleet`, `kinhin-daemon` |
 | E3 Tasks | Cron, executors, secrets, the templates of develop | `kinhin-features` |
 | E4 Telemetry and alerts | Same names as Swift | `kinhin-features` |

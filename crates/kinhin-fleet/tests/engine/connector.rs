@@ -63,6 +63,8 @@ pub struct TestConnector {
     pub tokens: Mutex<Vec<String>>,
     /// No account has a token while this is set.
     pub has_no_tokens: AtomicBool,
+    /// Nor has this one.
+    pub tokenless: Mutex<Option<&'static str>>,
     /// An attempt waits while this is set.
     pub is_held: AtomicBool,
     pub reached: Notify,
@@ -87,7 +89,8 @@ impl ForgeConnector for TestConnector {
         }
         assert!(!self.panics.swap(false, Ordering::SeqCst), "the connector panics");
         let name = &account.account.name;
-        if self.has_no_tokens.load(Ordering::SeqCst) {
+        let is_tokenless = *self.tokenless.lock().unwrap() == Some(name.as_str());
+        if is_tokenless || self.has_no_tokens.load(Ordering::SeqCst) {
             return Err(ConnectError::NoToken(name.clone()));
         }
         let mut failures = self.failures.lock().unwrap_or_else(PoisonError::into_inner);

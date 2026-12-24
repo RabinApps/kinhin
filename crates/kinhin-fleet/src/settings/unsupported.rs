@@ -1,8 +1,8 @@
 //! Which settings this engine cannot do yet.
 
 use kinhin_config::{
-    Account, Alerts, Config, Docker, Eta, Fleet, Guest, Healing, ImageUpdates, Placement, Storage, TartCache,
-    Telemetry, ToolchainCache, Vm,
+    Account, Alerts, Config, Docker, Eta, Fleet, Guest, ImageUpdates, Placement, Storage, TartCache, Telemetry,
+    ToolchainCache, Vm,
 };
 use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
 
@@ -12,8 +12,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker or on the machine itself, for Gitea and Forgejo accounts, and this \
-     config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo \
+     accounts, and this config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -21,7 +21,7 @@ pub struct Unsupported(pub Vec<String>);
 /// The Docker pool of a `config` this engine can serve in full.
 pub(super) fn check(config: &Config) -> Result<&Docker, Unsupported> {
     let docker = config.docker.as_ref().filter(|docker| docker.enabled);
-    let mut found = forges(&config.accounts);
+    let mut found = forges(&config.accounts, config.uses_host());
     found.extend(sections(config));
     found.extend(limits(&config.fleet, &config.guest));
     found.extend(docker.into_iter().flat_map(images));
@@ -41,11 +41,20 @@ fn in_use<const N: usize>(settings: [(bool, &str); N]) -> Vec<String> {
     used.map(|(_, name)| name.to_owned()).collect()
 }
 
-fn forges(accounts: &[Account]) -> Vec<String> {
-    accounts
+/// What the accounts ask for. `uses_host` is whether some route sends jobs to the machine itself. Such a route can take
+/// the jobs of every account, by its pattern or by the label of those runners.
+fn forges(accounts: &[Account], uses_host: bool) -> Vec<String> {
+    let problem = |account: &Account| match account.forge {
+        ForgeId::GitHub if account.scale_set.is_some() => Some("scale_set".to_owned()),
+        ForgeId::GitHub if uses_host => Some("forge: github, with a route to runtime: host".to_owned()),
+        ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => None,
+        other => Some(format!("forge: {}", other.as_str())),
+    };
+    let found = accounts
         .iter()
-        .filter(|account| !matches!(account.forge, ForgeId::Gitea | ForgeId::Forgejo))
-        .map(|account| format!("account '{}' (forge: {})", account.name, account.forge.as_str()))
+        .filter_map(|account| Some((&account.name, problem(account)?)));
+    found
+        .map(|(name, problem)| format!("account '{name}' ({problem})"))
         .collect()
 }
 
@@ -91,7 +100,6 @@ fn sections(config: &Config) -> Vec<String> {
         (config.max_project_images != MAX_PROJECT_IMAGES, "max_project_images"),
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),
-        (config.healing != Healing::default(), "healing"),
         (config.telemetry != Telemetry::default(), "telemetry"),
         (config.alerts != Alerts::default(), "alerts"),
         (config.image_updates != ImageUpdates::default(), "image_updates"),

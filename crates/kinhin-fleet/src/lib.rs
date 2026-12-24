@@ -1,6 +1,7 @@
-//! The engine: reconcile, lifecycle and adoption.
+//! The engine: reconcile, lifecycle, adoption and healing.
 //!
-//! So far it serves Gitea and Forgejo accounts, with Linux containers in Docker and with runners on the machine itself.
+//! So far it serves GitHub, Gitea and Forgejo accounts with Linux containers in Docker, and the last two also with
+//! runners on the machine itself.
 //! A config that asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
 #![forbid(unsafe_code)]
 
@@ -11,6 +12,7 @@ mod connect;
 mod engine;
 mod error;
 mod fleet;
+pub mod healing;
 mod hold;
 mod isolation;
 mod lifecycle;
@@ -32,7 +34,7 @@ mod store;
 mod sweep;
 mod teardown;
 
-pub use connect::{GiteaConnector, TokenSource};
+pub use connect::{HttpConnector, TokenSource};
 pub use engine::Engine;
 pub use error::{ActionError, ConnectError, EngineError, StartError};
 pub use parts::{ForgeConnector, Parts, Timings};

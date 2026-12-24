@@ -13,10 +13,11 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime};
-use kinhin_fleet::{ConnectError, ForgeConnector, GiteaConnector, TokenSource};
+use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_runtimes::{
-    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostRuntime, HostSettings, system_interfaces,
+    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgentInstaller, HostAgentSource, HostRuntime,
+    HostSettings, system_interfaces,
 };
 
 use super::{DockerFindings, Outside};
@@ -47,6 +48,8 @@ pub struct ThisMachine {
     pub redactor: Arc<LogRedactor>,
     /// How instances are named.
     pub naming: InstanceNaming,
+    /// Where the runner agent of host mode is downloaded from.
+    pub agent_source: HostAgentSource,
 }
 
 impl ThisMachine {
@@ -65,6 +68,11 @@ impl ThisMachine {
             host,
             self.services(),
         )
+    }
+
+    fn installer(&self) -> HostAgentInstaller {
+        let (source, files) = (self.agent_source.clone(), Arc::clone(&self.os));
+        HostAgentInstaller::new(&self.support, source, files, self.log.clone())
     }
 
     fn services(&self) -> kinhin_runtimes::Services {
@@ -100,6 +108,17 @@ impl Outside for ThisMachine {
         self.docker_findings(docker).await
     }
 
+    async fn has_host_agent(&self) -> Result<bool, String> {
+        self.installer().is_installed().await.map_err(|error| error.to_string())
+    }
+
+    async fn install_host_agent(&self) -> Result<String, String> {
+        let installed = self.installer().install().await;
+        installed
+            .map(|version| version.as_str().to_owned())
+            .map_err(|error| error.to_string())
+    }
+
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
         let services = kinhin_forges::Services {
             redactor: Arc::clone(&self.redactor),
@@ -107,7 +126,7 @@ impl Outside for ThisMachine {
             pacer: Arc::new(SystemPacer),
             log: self.log.clone(),
         };
-        let connector = GiteaConnector::new(services, tokens);
+        let connector = HttpConnector::new(services, tokens);
         connector.map(|connector| -> Arc<dyn ForgeConnector> { Arc::new(connector) })
     }
 }

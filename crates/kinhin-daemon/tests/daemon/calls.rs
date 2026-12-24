@@ -3,20 +3,20 @@
 use kinhin_daemon::{Client, Error};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest, HealingEventRequest, PipelineLogRequest,
-    QueuedJobRequest, RpcMethod, TokenReplaceRequest,
+    AccountTokenReplaceRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest, PipelineLogRequest, QueuedJobRequest,
+    RpcMethod, TokenReplaceRequest,
 };
 use kinhin_testkit::runtime::RuntimeOperation;
 use serde::Serialize;
 
-use crate::world::{World, until};
+use crate::world::{CONFIG, World, until};
 
 async fn tell(client: &Client, method: RpcMethod) {
     client.command(method, None).await.unwrap();
 }
 
 /// Why the daemon refused.
-async fn refusal(client: &Client, method: RpcMethod, parameters: &(impl Serialize + Sync)) -> String {
+pub async fn refusal(client: &Client, method: RpcMethod, parameters: &(impl Serialize + Sync)) -> String {
     match client.command_with(method, parameters).await {
         Err(Error::Rejected(why)) => why,
         other => panic!("not refused: {other:?}"),
@@ -140,7 +140,6 @@ async fn features_that_are_not_ported_are_refused_and_not_advertised() {
     let daemon = world.start().await;
     let client = &daemon.client;
     let run = BenchStatusRequest { run_id: None };
-    let event = HealingEventRequest { id: "1".to_owned() };
     let options = serde_json::json!({"intensity": "quick", "suites": []});
     let benchmarks = "kinhin's Rust daemon does not have benchmarks yet";
     assert!(refusal(client, RpcMethod::BenchStart, &options).await.contains("bench"));
@@ -154,24 +153,16 @@ async fn features_that_are_not_ported_are_refused_and_not_advertised() {
             .await
             .starts_with(benchmarks)
     );
-    let healing = "kinhin's Rust daemon does not have the healing agent yet";
-    for method in [
-        RpcMethod::HealingStatus,
-        RpcMethod::HealingApprove,
-        RpcMethod::HealingDismiss,
-    ] {
-        assert!(refusal(client, method, &event).await.starts_with(healing));
-    }
-    let telemetry = refusal(client, RpcMethod::TelemetryStatus, &event).await;
+    let telemetry = refusal(client, RpcMethod::TelemetryStatus, &run).await;
     assert!(telemetry.contains("does not have telemetry yet"));
 
     let capabilities = client.ping().await.unwrap().capabilities.unwrap();
     assert!(
         !capabilities
             .iter()
-            .any(|name| ["bench", "healing", "telemetry"].iter().any(|it| name.starts_with(it)))
+            .any(|name| ["bench", "telemetry"].iter().any(|it| name.starts_with(it)))
     );
-    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 7);
+    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 4);
     daemon.end().await.unwrap();
 }
 
@@ -208,6 +199,45 @@ async fn a_token_is_swapped() {
     };
     daemon.client.command_with(RpcMethod::ReplaceToken, &pat).await.unwrap();
     assert!(daemon.logged("GitHub token replaced but GitHub is not configured — ignoring"));
+    daemon.end().await.unwrap();
+}
+
+/// `FleetEngine.replaceCredentials` and `KinhinConfig.primaryGitHub`: the account named `github`, else the first.
+#[tokio::test]
+async fn a_github_token_is_for_the_first_account_of_github() {
+    let account = |name: &str| format!("{{name: {name}, forge: github, scope: acme/{name}}}");
+    let docker = "docker: {image: runner}\nhealing: {enabled: false}";
+    let pat = TokenReplaceRequest {
+        pat: SecretText::new("a-pat".to_owned()),
+    };
+    for (accounts, expected) in [
+        (account("hub") + ", " + &account("github"), "acme/github"),
+        (account("hub") + ", " + &account("lab"), "acme/hub"),
+    ] {
+        let mut world = World::empty();
+        let variables = ["KINHIN_TOKEN_HUB", "KINHIN_TOKEN_LAB", "KINHIN_TOKEN_GITHUB"];
+        let tokens = variables.map(|name| (name, "a-stored-token".to_owned()));
+        world.environment.extend(tokens);
+        world.configure(&format!("accounts: [{accounts}]\n{docker}"));
+        let daemon = world.start().await;
+        let method = RpcMethod::ReplaceToken;
+        world.refuse("the token was refused");
+        let why = refusal(&daemon.client, method.clone(), &pat).await;
+        assert!(why.contains("the token was refused") && !why.contains("a-pat"), "{why}");
+        let replaced = format!("GitHub credentials replaced (scope: {expected})");
+        assert!(!daemon.logged(&replaced));
+        daemon.client.command_with(method, &pat).await.unwrap();
+        assert!(daemon.logged(&replaced));
+        daemon.end().await.unwrap();
+    }
+
+    // Without a fleet it is a reason to try again, with the token the caller has stored.
+    let world = World::empty();
+    let daemon = world.start().await;
+    refusal(&daemon.client, RpcMethod::ReplaceToken, &pat).await;
+    world.configure(CONFIG);
+    daemon.client.command_with(RpcMethod::ReplaceToken, &pat).await.unwrap();
+    assert!(daemon.status().await.running);
     daemon.end().await.unwrap();
 }
 

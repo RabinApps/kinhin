@@ -4,6 +4,7 @@
 mod config_file;
 mod docker;
 mod machine;
+mod secrets;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -117,6 +118,12 @@ pub trait Outside: Send + Sync {
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
 
+    /// Whether what runs jobs on the machine itself is installed, or why nobody can tell.
+    async fn has_host_agent(&self) -> Result<bool, String>;
+
+    /// Installs it. Returns its version, or why it is not there. Only called when there is none.
+    async fn install_host_agent(&self) -> Result<String, String>;
+
     /// Reaches the forges of the accounts whose tokens `tokens` has.
     ///
     /// # Errors
@@ -189,7 +196,8 @@ impl Workshop {
     pub fn config(&self) -> Result<Config, SetupError> {
         let Loaded { config, warnings, .. } = self.load(&self.config_text(self.config_bytes()?)?)?;
         for warning in &warnings {
-            self.log.warn("config", warning);
+            // It names a key, which can hold anything.
+            self.log.warn("config", &self.without_secrets(warning, Some(&config)));
         }
         Ok(config)
     }
@@ -252,6 +260,7 @@ impl Workshop {
             free_disk_gb: Arc::new(move || outside.free_disk_gb()),
             run_stamp: self.run_stamp(),
             timings: self.timings,
+            healing: self.healing(config),
         })
     }
 

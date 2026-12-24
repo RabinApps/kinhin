@@ -1147,9 +1147,12 @@ dependencies = [
  "base64 0.23.1",
  "granit-parser",
  "jiff",
+ "kinhin-core",
  "kinhin-domain",
  "rustls-pki-types",
  "rustls-webpki",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.24",
  "winsafe",
@@ -1195,6 +1198,7 @@ dependencies = [
  "kinhin-config",
  "kinhin-core",
  "kinhin-domain",
+ "kinhin-features",
  "kinhin-fleet",
  "kinhin-forges",
  "kinhin-plan",
@@ -1212,6 +1216,7 @@ dependencies = [
  "tokio-util",
  "widestring",
  "winsafe",
+ "wiremock",
 ]
 
 [[package]]
@@ -1231,12 +1236,26 @@ dependencies = [
 [[package]]
 name = "kinhin-features"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "kinhin-config",
+ "kinhin-core",
+ "kinhin-domain",
+ "kinhin-fleet",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "wiremock",
+]
 
 [[package]]
 name = "kinhin-fleet"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "futures-util",
  "kinhin-config",
  "kinhin-core",
  "kinhin-domain",
@@ -1256,6 +1275,7 @@ name = "kinhin-forges"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "futures-util",
  "getrandom 0.4.4",
  "httpdate",
  "kinhin-core",
@@ -1283,6 +1303,8 @@ version = "0.0.0"
 dependencies = [
  "kinhin-domain",
  "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

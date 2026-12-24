@@ -33,6 +33,14 @@ impl Fleet {
         plan
     }
 
+    /// The instances an idle fleet can spare: those above `min_runners` and `min_idle`.
+    pub(crate) fn reclaimable(&self) -> Vec<(InstanceId, VmRecord)> {
+        let ids = self.plan_input(&Demand::default()).idle_reclaimable();
+        let mut records = self.records();
+        records.retain(|(id, _)| ids.iter().any(|spare| spare == id.as_str()));
+        records
+    }
+
     fn plan_input(&self, demand: &Demand) -> Input {
         let settings = &self.parts.settings;
         let docker = RuntimeId::Docker;
@@ -158,7 +166,7 @@ impl Fleet {
 
     /// Whether `record`'s instance is `ready` and its forge says now that no runner of it works. The phase comes from a
     /// list that is a few seconds old: a job that a runner took since then may be the one that left the queue.
-    pub(super) async fn is_still_idle(&self, id: &InstanceId, record: &VmRecord) -> bool {
+    pub(crate) async fn is_still_idle(&self, id: &InstanceId, record: &VmRecord) -> bool {
         let forge = record.platform.as_deref().and_then(|account| self.forge(account));
         let Some(forge) = forge.filter(|_| record.phase == VmPhase::Ready) else {
             return false;

@@ -1,6 +1,6 @@
 //! The engine's status as `status` answers it. `FleetEngine.status` and `Daemon.answerWithoutEngine`.
 //!
-//! What this engine does not do is left out, as an older daemon would: the healing agent, and the CPU and memory in use.
+//! What this engine does not do is left out, as an older daemon would: the CPU and memory in use.
 
 use std::collections::BTreeMap;
 
@@ -8,6 +8,8 @@ use kinhin_domain::Timestamp;
 use kinhin_fleet::{Alert, AttachedForge, FleetStatus, QueuedJob};
 use kinhin_plan::cadence::Slowdown;
 use kinhin_schema::rpc;
+
+use crate::healing;
 
 /// `status` on the wire. `is_partitioned` says whether the config has `runtimes:`: only then does Swift list the share
 /// of each runtime.
@@ -30,7 +32,7 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
         disk_pressure_notice: status.disk_pressure_notice,
         draining: Some(status.draining),
         forges: Some(status.forges.into_iter().map(forge).collect()),
-        healing: None,
+        healing: Some(healing::on_the_wire(status.healing)),
         host: None,
         image_notice: None,
         job_capacity: status.job_capacity,
@@ -183,6 +185,7 @@ fn record(record: kinhin_domain::VmRecord) -> rpc::VmRecord {
 #[cfg(test)]
 mod tests {
     use kinhin_domain::{ForgeId, RedactedText, RuntimeId, VmRecord};
+    use kinhin_fleet::healing::HealingStatus;
     use kinhin_testkit::control::Unmasked;
     use serde_json::{Value, json};
 
@@ -251,6 +254,12 @@ mod tests {
                 })
                 .into(),
             disk_pressure_notice: Some("the disk is full".to_owned()),
+            healing: HealingStatus {
+                enabled: true,
+                automatic: true,
+                advisor: None,
+                events: Vec::new(),
+            },
             updated_at: at(6),
         }
     }
@@ -275,6 +284,7 @@ mod tests {
                 {"source": "about the last", "message": "the last"},
             ],
             "lastError": "the last", "diskPressureNotice": "the disk is full", "runningTasks": 0, "updatedAt": 6.0,
+            "healing": {"enabled": true, "automatic": true, "events": []},
         });
         assert_eq!(status, expected);
     }

@@ -47,6 +47,7 @@
 //! | `service` | Carries out calls with that engine, or says why there is none |
 //! | `doctor` | Turns what was found on the machine into the doctor's report |
 //! | `fleet_status` | The engine's status on the wire |
+//! | `healing` | The setup checks and the model that the healing of the fleet uses, and its state on the wire |
 //! | `handoff` | What a restart passes on |
 //! | `installed` | Installs, restarts and removes the service that runs the daemon |
 //! | `run` | The daemon from its start to its end |
@@ -61,6 +62,7 @@ mod error;
 mod fleet_status;
 mod handler;
 mod handoff;
+mod healing;
 mod installed;
 mod lock;
 mod run;
@@ -87,6 +89,7 @@ pub use signals::EndRequests;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
 pub use kinhin_fleet::Timings;
+pub use kinhin_fleet::healing::HealingTimings;
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 // For the command that installs the runner agent of host mode, which needs no daemon.

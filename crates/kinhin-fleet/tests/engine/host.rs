@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use kinhin_domain::{InstanceState, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{InstanceNaming, InstanceState, RuntimeId, VmPhase, VmRecord};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::runtime::RuntimeOperation;
 
@@ -60,6 +60,9 @@ async fn each_job_runs_where_its_route_says(mode: Mode) {
         .await;
     world.forge().queue_named(&["Build"]);
     world.forge().finish_job(&host.id, true);
+    // Its processes ended too. The forge alone would not do: the watch may not have seen the runner before it went.
+    let host_id = InstanceNaming::default().existing_instance_id(&host.id).unwrap();
+    world.host.fake.set_state(&host_id, InstanceState::Stopped);
     world.until_so("one left", |status| status.records.len() == 1).await;
     assert_eq!(world.on_host().await, [""; 0]);
     assert_eq!(world.names(), std::slice::from_ref(&docker.id));

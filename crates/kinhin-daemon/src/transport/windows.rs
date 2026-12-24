@@ -31,8 +31,8 @@ type Pipe = DuplexPipeStream<pipe_mode::Bytes>;
 
 /// How many bytes each direction of a pipe holds that nobody has read yet.
 const BUFFER_BYTES: u32 = 64 * 1024;
-/// How long a client waits before it tries to connect again.
-const RETRY_DELAY: Duration = Duration::from_millis(100);
+/// How long a client waits before it tries to connect again. Short, because of many that wait only one gets in each time.
+const RETRY_DELAY: Duration = Duration::from_millis(10);
 /// Reads and writes do not block. The async runtime needs it.
 const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
 /// The server may see who we are, but not act as us.

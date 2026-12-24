@@ -34,7 +34,7 @@ impl TokenSource for Tokens {
 }
 
 struct Fixture {
-    connector: GiteaConnector,
+    connector: HttpConnector,
     log: Log,
 }
 
@@ -54,7 +54,7 @@ impl Fixture {
             pacer: Arc::new(SystemPacer),
             log: log.clone(),
         };
-        let connector = GiteaConnector::new(services, Arc::new(Tokens)).unwrap();
+        let connector = HttpConnector::new(services, Arc::new(Tokens)).unwrap();
         Self { connector, log }
     }
 
@@ -98,6 +98,55 @@ async fn an_account_is_connected_under_its_own_name() {
     }
 }
 
+// `MultiAccountEngineTests`, the attached GitHub account
+#[tokio::test]
+async fn a_github_account_is_connected_with_the_labels_of_the_fleet() {
+    let server = MockServer::start().await;
+    let answer = |status, body: &str| ResponseTemplate::new(status).set_body_string(body);
+    for (at, answer) in [
+        (
+            "/api/v3/repos/acme/api/actions/runners/registration-token",
+            answer(
+                201,
+                r#"{"token": "registration", "expires_at": "2099-01-01T00:00:00Z"}"#,
+            ),
+        ),
+        (
+            "/api/v3/repos/acme/api/actions/runs",
+            answer(200, r#"{"total_count": 0, "workflow_runs": []}"#),
+        ),
+    ] {
+        let mock = Mock::given(path(at)).and(header("Authorization", "Bearer token-of-main"));
+        mock.respond_with(answer).mount(&server).await;
+    }
+    let fixture = Fixture::new();
+    let more = format!("forge: github, instance: '{}'", server.uri());
+    let connected = fixture.connect("main", &more).await.unwrap();
+    assert_eq!(connected.id(), ForgeId::GitHub);
+    assert_eq!(connected.account().as_str(), "main");
+    assert_eq!(connected.labels(), ["mine"]);
+    assert_eq!(connected.registration_url(), format!("{}/acme/api", server.uri()));
+
+    server.reset().await;
+    let refused = fixture.connect("main", &more).await.err().unwrap();
+    assert!(refused.to_string().contains("PAT can't reach 'acme/api'"), "{refused}");
+    // An empty address is the one of github.com, which this test must not ask: the store has no token for it.
+    let hosted = fixture
+        .connect("new", "forge: github, instance: ''")
+        .await
+        .err()
+        .unwrap();
+    assert!(hosted.to_string().contains("no token stored"));
+    let with_path = fixture
+        .connect("main", "forge: github, instance: 'https://git.example.com/sub'")
+        .await;
+    let text = with_path.err().unwrap().to_string();
+    assert!(
+        text.starts_with("invalid GitHub enterprise instance URL: https://git.example.com/sub"),
+        "{text}"
+    );
+}
+
 #[tokio::test]
 async fn an_account_that_cannot_be_connected_says_why() {
     // It knows none of the paths.
@@ -128,6 +177,12 @@ async fn an_account_that_cannot_be_connected_says_why() {
     );
     let refused = fixture.connect("main", &no_server).await.err().unwrap();
     assert!(refused.to_string().contains("404"));
+    // The config refuses such an address before.
+    let mut settings = settings_of(&format!("{{name: main, scope: acme/api, {good}}}"), "");
+    settings.accounts[0].account.instance = Some("git.example.com".to_owned());
+    let account = &settings.accounts[0];
+    let odd = fixture.connector.connect(account, &settings, None).await.err().unwrap();
+    assert!(odd.to_string().contains("git.example.com"), "{odd}");
 }
 
 #[test]
