@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'line_icon.dart';
 
@@ -14,7 +15,7 @@ class AppBanner extends StatelessWidget {
   /// The window's class: in Narrow the button goes under the text.
   final WidthClass widthClass;
 
-  /// The warning or the error colour.
+  /// The warning or the error colour, or the accent for something good to know.
   final Color color;
 
   /// What the user can do about it.
@@ -38,7 +39,7 @@ class AppBanner extends StatelessWidget {
           spacing: 10,
           crossAxisAlignment: widthClass.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           children: [
-            LineIconView(LineIcon.alert, color: color),
+            LineIconView(color == context.colors.accent ? LineIcon.info : LineIcon.alert, color: color),
             Expanded(
               child: widthClass.isNarrow
                   ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [words, ?action])

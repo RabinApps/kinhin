@@ -71,9 +71,13 @@ class AppRow extends StatelessWidget {
                   // Two lines of it end at the row's end too.
                   textAlign: beside ? TextAlign.end : null,
                 );
+          final oneLine =
+              error == null &&
+              lines.every((line) => line.isEmpty) &&
+              (beside || (answer ?? buttons.firstOrNull) == null);
           return Row(
             spacing: 10,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: oneLine ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
               ?leading,
               Expanded(

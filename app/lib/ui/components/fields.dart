@@ -271,8 +271,8 @@ class AppSelect<T> extends StatelessWidget {
               onTap: enabled ? () => menu.isOpen ? menu.close() : menu.open() : null,
               borderRadius: BorderRadius.circular(8),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 34),
-                padding: const EdgeInsetsDirectional.only(start: 10, end: 7, top: 6, bottom: 6),
+                constraints: const BoxConstraints(minHeight: 36),
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 9, top: 6, bottom: 6),
                 decoration: _box(context, error: error != null),
                 child: Row(
                   spacing: 6,

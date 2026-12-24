@@ -9,7 +9,6 @@ import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
-import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'accounts_words.dart';
 import 'config_problem.dart';
@@ -49,7 +48,6 @@ class _Page extends StatelessWidget {
     final config = context.watch<ConfigController>();
     final accounts = context.watch<AccountsController>();
     final enabled = config.failure == null && accounts.failure == null;
-    final subtitle = context.onMac ? t.subtitle.mac : t.subtitle.computer;
     final loads = config.value?.config != null && accounts.value != null;
     // What was known last stays on screen, greyed, while the daemon does not answer.
     Widget greyed(Widget child) => Opacity(opacity: enabled ? 1 : 0.5, child: child);
@@ -69,10 +67,8 @@ class _Page extends StatelessWidget {
     return PageLayout(
       widthClass: widthClass,
       title: context.t.sections.accounts,
-      subtitle: subtitle,
+      subtitle: context.onMac ? t.subtitle.mac : t.subtitle.computer,
       banners: [
-        if (widthClass.isNarrow)
-          Text(subtitle, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted)),
         ...connectionBanners(context, [config, accounts], widthClass: widthClass),
         ...configProblemBanner(context, widthClass: widthClass),
         if (loads) greyed(ForgePicker(form, enabled: enabled)),
