@@ -9,17 +9,23 @@ use kinhin_core::clock::Clock;
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{Forge, InstanceNaming, Runtime};
+use kinhin_domain::{Forge, InstanceNaming, Runtime, Secret};
 
 use crate::error::ConnectError;
+use crate::run_stamp::RunStamp;
 use crate::settings::{AccountSettings, Settings};
 
 /// Connects an account to its forge.
 #[async_trait]
 pub trait ForgeConnector: Send + Sync {
     /// The forge of `account`, once it answered and accepted the account's token. Its [`Forge::account`] is the
-    /// account's name.
-    async fn connect(&self, account: &AccountSettings, settings: &Settings) -> Result<Arc<dyn Forge>, ConnectError>;
+    /// account's name. `token` takes the place of the stored one.
+    async fn connect(
+        &self,
+        account: &AccountSettings,
+        settings: &Settings,
+        token: Option<Secret<String>>,
+    ) -> Result<Arc<dyn Forge>, ConnectError>;
 }
 
 /// Everything an [`Engine`](crate::Engine) works with.
@@ -43,6 +49,8 @@ pub struct Parts {
     pub naming: InstanceNaming,
     /// The folder of `fleet.json`, which has to exist.
     pub state_directory: PathBuf,
+    /// Remembers that the fleet runs, in case this process crashes.
+    pub run_stamp: RunStamp,
     /// The disk that is free for new instances, in GB.
     pub free_disk_gb: Arc<dyn Fn() -> u32 + Send + Sync>,
     /// How long the engine waits for what.

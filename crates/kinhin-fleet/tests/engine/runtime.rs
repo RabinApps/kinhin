@@ -7,11 +7,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    InstanceId, InstanceState, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
-    ShellResult,
+    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
+    RuntimeId, Secret, ShellResult,
 };
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
 use tokio::sync::Notify;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::forge::TestForge;
@@ -25,6 +26,12 @@ pub struct TestRuntime {
     /// The next call of this operation panics.
     pub panics: Mutex<Option<RuntimeOperation>>,
     pub teardowns: Teardowns,
+    /// A stream of output goes on after what there is, until it is cancelled.
+    pub keeps_streams: AtomicBool,
+    /// How many streams have delivered what there is.
+    pub delivered: AtomicUsize,
+    /// When each stream began.
+    pub streams: Mutex<Vec<Instant>>,
 }
 
 /// Counts the teardowns that run at the same time.
@@ -105,6 +112,25 @@ impl Runtime for TestRuntime {
             self.bring_online(&text);
         }
         Ok(result)
+    }
+
+    async fn stream_exec(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        script: &str,
+        timeout: Duration,
+        cancel: &CancellationToken,
+        out: &dyn OutputSink,
+    ) -> Result<(), RuntimeError> {
+        self.streams.lock().unwrap().push(Instant::now());
+        self.fake.stream_exec(id, ip, script, timeout, cancel, out).await?;
+        self.delivered.fetch_add(1, Ordering::SeqCst);
+        if self.keeps_streams.load(Ordering::SeqCst) {
+            cancel.cancelled().await;
+            return Err(RuntimeError::Cancelled);
+        }
+        Ok(())
     }
 
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {

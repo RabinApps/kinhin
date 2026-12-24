@@ -13,16 +13,24 @@ impl Fleet {
     /// Tears `id` down in a task of its own, which runs to its end whatever happens. Its record stays, as `deleting`,
     /// until the instance is gone; the next pass tries again what failed. Does nothing when that is under way
     /// already.
-    pub(crate) fn schedule_teardown(self: &Arc<Self>, id: &InstanceId, reason: impl Into<String>) {
+    ///
+    /// The answer is cancelled when the teardown has ended, well or not; `None` when nothing was begun here.
+    pub(crate) fn schedule_teardown(
+        self: &Arc<Self>,
+        id: &InstanceId,
+        reason: impl Into<String>,
+    ) -> Option<CancellationToken> {
         if !lock(&self.teardowns).insert(id.clone()) {
-            return;
+            return None;
         }
         lock(&self.held).remove(id);
         self.info(id.as_str(), &format!("deleting instance ({})", reason.into()));
         self.update(id, |record| record.phase = VmPhase::Deleting);
         let ended = self.end_lifecycle(id);
-        let (fleet, id) = (Arc::clone(self), id.clone());
+        let done = CancellationToken::new();
+        let (fleet, id, guard) = (Arc::clone(self), id.clone(), done.clone().drop_guard());
         self.tasks.spawn(async move {
+            let _guard = guard;
             let work = Arc::clone(&fleet).tear_down(id.clone(), ended);
             let result = supervised(&fleet.tasks, work).await;
             let result = result.unwrap_or_else(|panic| Err(panic.to_string()));
@@ -30,6 +38,7 @@ impl Fleet {
             lock(&fleet.teardowns).remove(&id);
             fleet.board.touch();
         });
+        Some(done)
     }
 
     /// Cancels the lifecycle of `id`. The answer is cancelled when it has ended; `None` when there is none.

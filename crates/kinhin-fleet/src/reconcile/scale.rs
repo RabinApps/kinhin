@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
-use kinhin_plan::scale::{Disk, IdleKey, Input, Plan, ScaleDown, Slot, admit_by_disk};
+use kinhin_plan::scale::{Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
@@ -45,6 +45,10 @@ impl Fleet {
         input.records = self.store.all();
         input.attached = self.forges().into_keys().filter(is_served).collect();
         input.failed_accounts.clone_from(&demand.failed);
+        input.pins = Pins {
+            runtimes: demand.has_pin.then_some(docker).into_iter().collect(),
+            images: Vec::new(),
+        };
         input.runners_per_vm = settings.runners;
         input.bounds = settings.bounds;
         input.runtimes = BTreeSet::from([docker]);
@@ -160,7 +164,12 @@ impl Fleet {
         match self.observe(&*forge, record, true).await {
             Ok(runners) if runners.iter().any(|runner| runner.busy) => {
                 self.info(id.as_str(), "keeping: its runner took a job since the pass began");
-                self.update(id, |record| record.phase = VmPhase::Busy);
+                self.update(id, |record| {
+                    // It may be being deleted by now. A failed teardown is only tried again while the record says so.
+                    if record.phase == VmPhase::Ready {
+                        record.phase = VmPhase::Busy;
+                    }
+                });
                 false
             }
             Ok(_) => true,

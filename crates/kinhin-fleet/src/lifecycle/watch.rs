@@ -85,8 +85,9 @@ impl Worker {
     }
 
     async fn listed(&self, fresh: bool) -> Option<Vec<ForgeRunner>> {
-        let runners = self.fleet.observe(&*self.forge, &self.record, fresh).await;
-        let name = self.forge.name();
+        let forge = self.forge();
+        let runners = self.fleet.observe(&*forge, &self.record, fresh).await;
+        let name = forge.name();
         runners
             .inspect_err(|error| self.warn(&format!("{name} runner list failed; retrying: {error}")))
             .ok()

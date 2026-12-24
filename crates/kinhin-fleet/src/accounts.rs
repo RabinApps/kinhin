@@ -3,9 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use kinhin_domain::{CategorizedError, ErrorCategory, Forge, Secret};
 use tokio::time::Instant;
 
-use crate::error::ConnectError;
+use crate::error::{ActionError, ConnectError};
 use crate::fleet::{Fleet, supervised};
 use crate::lock::lock;
 use crate::settings::AccountSettings;
@@ -95,39 +96,97 @@ impl Fleet {
             if lock(&self.run).is_cancelled() {
                 return;
             }
-            let source = format!("account:{}", account.name());
-            let problem = self.attach(account).await.err();
-            if let Some(problem) = &problem {
-                self.error("engine", problem);
+            let name = account.name().to_owned();
+            match self.connect(account, None).await {
+                Ok(forge) => self.attached(&name, &forge, false),
+                Err(problem) => {
+                    self.not_attached(&name, &problem);
+                    // A new token may have attached it meanwhile. It cleared the alert after that, so one of the two sees
+                    // the other.
+                    if self.forge(&name).is_some() {
+                        self.board.alert(&source_of(&name), None);
+                    }
+                }
             }
-            self.board.alert(&source, problem);
         }
     }
 
-    /// Attaches one account, or says why not.
-    async fn attach(self: &Arc<Self>, account: AccountSettings) -> Result<(), String> {
+    /// Attaches `account` with a new token in the place of the forge it has, if any. The instances go on. What fails
+    /// leaves that forge where it is.
+    pub(crate) async fn attach_again(
+        self: &Arc<Self>,
+        account: AccountSettings,
+        token: Secret<String>,
+    ) -> Result<(), ActionError> {
         let name = account.name().to_owned();
-        let attached = format!(
-            "account '{name}' attached ({}: {})",
-            account.account.forge.as_str(),
-            account.account.scope
-        );
-        let fleet = Arc::clone(self);
-        let connect = async move { fleet.parts.connector.connect(&account, &fleet.parts.settings).await };
-        match supervised(&self.tasks, connect).await {
-            Ok(Ok(forge)) => {
-                lock(&self.forges).insert(name, forge);
-                self.info("engine", &attached);
+        match self.connect(account, Some(token)).await {
+            Ok(forge) => {
+                self.attached(&name, &forge, true);
                 Ok(())
             }
-            // This text names the account already.
-            Ok(Err(error @ (ConnectError::NoToken(_) | ConnectError::UnreadableToken { .. }))) => {
-                Err(error.to_string())
+            Err(problem) => {
+                self.not_attached(&name, &problem);
+                Err(problem)
             }
-            Ok(Err(error @ ConnectError::Forge(_))) => Err(format!("account '{name}': {error}")),
-            Err(panic) => Err(format!("account '{name}': {panic}")),
         }
     }
+
+    /// Uses `forge` for the account `name` from now on. One that is there already stays unless `replaces` is set: it may
+    /// have a newer token.
+    fn attached(&self, name: &str, forge: &Arc<dyn Forge>, replaces: bool) {
+        let mut forges = lock(&self.forges);
+        if replaces || !forges.contains_key(name) {
+            forges.insert(name.to_owned(), Arc::clone(forge));
+        }
+        drop(forges);
+        let text = format!(
+            "account '{name}' attached ({}: {})",
+            forge.id().as_str(),
+            forge.credentials().scope
+        );
+        self.info("engine", &text);
+        self.board.alert(&source_of(name), None);
+    }
+
+    fn not_attached(&self, name: &str, problem: &ActionError) {
+        self.error("engine", &problem.to_string());
+        self.board.alert(&source_of(name), Some(problem.to_string()));
+    }
+
+    /// Connects one account, or says why not.
+    async fn connect(
+        self: &Arc<Self>,
+        account: AccountSettings,
+        token: Option<Secret<String>>,
+    ) -> Result<Arc<dyn Forge>, ActionError> {
+        let name = account.name().to_owned();
+        let fleet = Arc::clone(self);
+        let connect = async move {
+            let parts = &fleet.parts;
+            parts.connector.connect(&account, &parts.settings, token).await
+        };
+        let (problem, category) = match supervised(&self.tasks, connect).await {
+            Ok(Ok(forge)) => return Ok(forge),
+            Ok(Err(error)) => {
+                let text = match &error {
+                    // This text names the account already.
+                    ConnectError::NoToken(_) | ConnectError::UnreadableToken { .. } => error.to_string(),
+                    ConnectError::Forge(_) => format!("account '{name}': {error}"),
+                };
+                (text, error.category())
+            }
+            Err(panic) => (format!("account '{name}': {panic}"), ErrorCategory::Runtime),
+        };
+        Err(ActionError::NotAttached {
+            problem: self.redacted(&problem),
+            category,
+        })
+    }
+}
+
+/// The source of the alert about an account that is not attached.
+fn source_of(account: &str) -> String {
+    format!("account:{account}")
 }
 
 #[cfg(test)]

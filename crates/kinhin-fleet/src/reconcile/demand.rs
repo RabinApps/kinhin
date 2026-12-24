@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use kinhin_domain::{Forge, ForgeError, ForgeJob, Timestamp};
 
-use super::queue::{Answer, by_repo, enqueued_at, listed, merge};
+use super::queue::{Answer, by_repo, enqueued_at, merge, waiting};
 use crate::fleet::{Fleet, Forges};
 
 /// The jobs of one pass.
@@ -18,6 +18,8 @@ pub(super) struct Demand {
     pub(super) jobs: BTreeMap<String, (i64, Vec<Timestamp>)>,
     /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
     pub(super) failed: BTreeSet<String>,
+    /// The user wants one of the jobs to run next.
+    pub(super) has_pin: bool,
 }
 
 impl Demand {
@@ -31,6 +33,7 @@ impl Demand {
             depth: answers.iter().map(|answer| answer.jobs.len()).sum(),
             jobs: wanted.collect(),
             failed,
+            has_pin: false,
         }
     }
 }
@@ -44,8 +47,8 @@ impl Fleet {
             return Demand::default();
         }
         let (answers, failed) = self.read_queues(&forges).await;
-        let demand = Demand::new(&answers, failed);
-        self.publish_queue(&answers, demand.depth, is_paused);
+        let mut demand = Demand::new(&answers, failed);
+        demand.has_pin = self.publish_queue(&answers, &demand, is_paused);
         if is_paused {
             // Nobody answering is not an empty queue.
             if demand.depth == 0 && !answers.is_empty() {
@@ -125,22 +128,24 @@ impl Fleet {
     }
 
     /// Shows the queue. When no forge answered the last one stays, with its date: an empty one would look healthy.
-    fn publish_queue(&self, answers: &[Answer], depth: usize, is_paused: bool) {
+    /// Returns whether one of the jobs is pinned.
+    fn publish_queue(&self, answers: &[Answer], demand: &Demand, is_paused: bool) -> bool {
         if answers.is_empty() {
-            return;
+            return false;
         }
         let now = self.now.get();
-        self.board.change(|status| {
+        // An account that did not answer may still have the job of a pin.
+        let is_complete = demand.failed.is_empty();
+        self.board.show_queue(waiting(answers), is_complete, |status| {
             status.queue_polled_at = Some(now);
             status.queue_by_forge = answers
                 .iter()
                 .map(|answer| (answer.account.clone(), answer.jobs.len()))
                 .collect();
-            status.queued_jobs = listed(answers);
             if !is_paused {
-                status.queue_depth = depth;
+                status.queue_depth = demand.depth;
                 status.queue_by_repo = by_repo(answers);
             }
-        });
+        })
     }
 }

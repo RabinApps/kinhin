@@ -1,6 +1,8 @@
 //! What can go wrong in the engine.
 
-use kinhin_domain::{AccountName, DateError, ForgeError, RuntimeError};
+use kinhin_domain::{
+    AccountName, CategorizedError, DateError, ErrorCategory, ForgeError, ForgeId, RedactedText, RuntimeError,
+};
 
 /// Why an engine cannot be made.
 #[derive(Debug, thiserror::Error)]
@@ -43,9 +45,59 @@ pub enum ConnectError {
     Forge(ForgeError),
 }
 
+impl CategorizedError for ConnectError {
+    fn category(&self) -> ErrorCategory {
+        match self {
+            Self::NoToken(_) | Self::UnreadableToken { .. } => ErrorCategory::Auth,
+            Self::Forge(error) => error.category(),
+        }
+    }
+}
+
 impl From<kinhin_forges::Error> for ConnectError {
     fn from(error: kinhin_forges::Error) -> Self {
         Self::Forge(error.into())
+    }
+}
+
+/// Why the engine did not do what a client asked for. The texts are those of Swift's `EngineError`, which clients show.
+#[derive(Debug, thiserror::Error)]
+pub enum ActionError {
+    /// The name is not one of kinhin's, or no instance has it.
+    #[error("'{0}' is not a VM managed by kinhin")]
+    UnknownVm(String),
+    /// No job in the queue has this id, or several begin with it.
+    #[error("no queued job '{0}': it may have already started (run `kinhin queue` for the current list)")]
+    UnknownQueuedJob(String),
+    /// The instance's pipeline has no such job, or the job no such step. Holds the job.
+    #[error("'{0}' is not a job of this VM's pipeline")]
+    UnknownPipelineJob(String),
+    /// The jobs that wait on this forge cannot be queued again or skipped.
+    #[error("no queue implementation for {}", .0.display_name())]
+    NoQueueActions(ForgeId),
+    /// The account could not be attached with a new token: the forge refused it or did not answer. What was attached
+    /// before stays.
+    #[error("{problem}")]
+    NotAttached {
+        /// Why, with the account's name. The status shows the same.
+        problem: RedactedText,
+        /// What kind of failure that was.
+        category: ErrorCategory,
+    },
+    /// The forge failed.
+    #[error(transparent)]
+    Forge(#[from] ForgeError),
+}
+
+impl CategorizedError for ActionError {
+    fn category(&self) -> ErrorCategory {
+        match self {
+            Self::UnknownVm(_) | Self::UnknownQueuedJob(_) | Self::UnknownPipelineJob(_) | Self::NoQueueActions(_) => {
+                ErrorCategory::Runtime
+            }
+            Self::NotAttached { category, .. } => *category,
+            Self::Forge(error) => error.category(),
+        }
     }
 }
 

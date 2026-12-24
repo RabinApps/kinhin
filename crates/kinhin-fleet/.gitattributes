@@ -1,0 +1,2 @@
+# This script runs in the instances, where Bash takes no CRLF.
+/src/live_log/tail.sh text eol=lf

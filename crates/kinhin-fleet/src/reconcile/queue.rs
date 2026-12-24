@@ -2,12 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_domain::{ForgeJob, Timestamp};
+use kinhin_domain::{ForgeJob, RuntimeId, Timestamp};
 
 use crate::status::QueuedJob;
-
-/// The most jobs the status lists.
-const LISTED: usize = 200;
 
 /// What one account's forge answered.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,8 +44,8 @@ fn key(job: &ForgeJob) -> Option<(String, String)> {
     Some((job.repository.clone()?, id))
 }
 
-/// The first jobs in the queue, the oldest first and those without a date last.
-pub(super) fn listed(answers: &[Answer]) -> Vec<QueuedJob> {
+/// The jobs in the queue, the oldest first and those without a date last.
+pub(super) fn waiting(answers: &[Answer]) -> Vec<QueuedJob> {
     let mut jobs: Vec<_> = answers
         .iter()
         .flat_map(|answer| answer.jobs.iter().map(|job| (answer.account.as_str(), job)))
@@ -64,8 +61,10 @@ pub(super) fn listed(answers: &[Answer]) -> Vec<QueuedJob> {
         account: account.to_owned(),
         enqueued_at: enqueued_at(job),
         position,
+        pool: RuntimeId::Docker,
+        pinned: false,
     };
-    (1..).zip(jobs).take(LISTED).map(entry).collect()
+    (1..).zip(jobs).map(entry).collect()
 }
 
 /// A name for a job that stays the same between two looks at the queue. Equal jobs without an id share one.

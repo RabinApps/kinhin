@@ -4,18 +4,37 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{RedactedText, Timestamp};
+use kinhin_domain::{RedactedText, RuntimeId, Timestamp};
 use tokio::sync::watch;
 
 use crate::lock::lock;
+use crate::pins::Pins;
 use crate::settings::Settings;
-use crate::status::{Alert, FleetStatus};
+use crate::status::{Alert, FleetStatus, QueuedJob};
+
+/// The most jobs the status lists.
+const LISTED: usize = 200;
 
 /// Holds the status and tells when it changes.
 pub(crate) struct Board {
-    status: Mutex<FleetStatus>,
+    /// The pins are under the lock of the queue they are about, so that the status never shows one without the other.
+    state: Mutex<State>,
     redactor: Arc<LogRedactor>,
     changes: watch::Sender<u64>,
+}
+
+struct State {
+    status: FleetStatus,
+    pins: Pins,
+}
+
+impl State {
+    /// Lists `jobs` by the pins. Returns whether one of them is pinned.
+    fn list(&mut self, jobs: Vec<QueuedJob>) -> bool {
+        self.status.queued_jobs = self.pins.arrange(jobs);
+        self.status.queued_jobs.truncate(LISTED);
+        self.status.queued_jobs.first().is_some_and(|job| job.pinned)
+    }
 }
 
 impl Board {
@@ -24,6 +43,7 @@ impl Board {
         let status = FleetStatus {
             running: false,
             paused: false,
+            draining: false,
             auto_resume: settings.auto_resume,
             poll_interval: settings.poll_interval,
             current_poll_interval: None,
@@ -38,6 +58,7 @@ impl Board {
             capacity_cap: settings.bounds.capacity,
             job_capacity: settings.bounds.job_capacity(settings.runners),
             docker_cap: settings.docker_cap,
+            runtime: RuntimeId::Docker,
             forges: Vec::new(),
             records: Vec::new(),
             alerts: Vec::new(),
@@ -45,7 +66,10 @@ impl Board {
             updated_at: now,
         };
         Self {
-            status: Mutex::new(status),
+            state: Mutex::new(State {
+                status,
+                pins: Pins::default(),
+            }),
             redactor,
             changes: watch::Sender::new(0),
         }
@@ -53,22 +77,22 @@ impl Board {
 
     /// What is on it now.
     pub(crate) fn read(&self) -> FleetStatus {
-        lock(&self.status).clone()
+        lock(&self.state).status.clone()
     }
 
     /// Whether the engine looks after the fleet.
     pub(crate) fn is_running(&self) -> bool {
-        lock(&self.status).running
+        lock(&self.state).status.running
     }
 
     /// Whether new instances are held back.
     pub(crate) fn is_paused(&self) -> bool {
-        lock(&self.status).paused
+        lock(&self.state).status.paused
     }
 
     /// Changes the status.
     pub(crate) fn change(&self, change: impl FnOnce(&mut FleetStatus)) {
-        change(&mut lock(&self.status));
+        change(&mut lock(&self.state).status);
         self.touch();
     }
 
@@ -82,6 +106,47 @@ impl Board {
                 message,
             }));
         });
+    }
+
+    /// Shows `jobs`, which wait, with the pinned ones first. When they are all there are (`is_complete`), the pins of
+    /// others are forgotten. `change` changes the rest of the status with it. Returns whether one of them is pinned.
+    pub(crate) fn show_queue(
+        &self,
+        jobs: Vec<QueuedJob>,
+        is_complete: bool,
+        change: impl FnOnce(&mut FleetStatus),
+    ) -> bool {
+        let mut state = lock(&self.state);
+        change(&mut state.status);
+        if is_complete {
+            state.pins.keep_only(&jobs);
+        }
+        let has_pin = state.list(jobs);
+        drop(state);
+        self.touch();
+        has_pin
+    }
+
+    /// Pins the listed job `id` names, see [`Pins::add`].
+    pub(crate) fn pin(&self, id: &str, index: Option<usize>) -> Option<QueuedJob> {
+        let mut state = lock(&self.state);
+        let jobs = std::mem::take(&mut state.status.queued_jobs);
+        let job = state.pins.add(id, index, &jobs);
+        state.list(jobs);
+        drop(state);
+        self.touch();
+        job
+    }
+
+    /// Clears the pin `id` names, see [`Pins::remove`].
+    pub(crate) fn unpin(&self, id: &str) -> bool {
+        let mut state = lock(&self.state);
+        let jobs = std::mem::take(&mut state.status.queued_jobs);
+        let is_clear = state.pins.remove(id, &jobs);
+        state.list(jobs);
+        drop(state);
+        self.touch();
+        is_clear
     }
 
     /// Tells that something the status shows has changed.

@@ -66,9 +66,14 @@ impl GiteaConnector {
 
 #[async_trait]
 impl ForgeConnector for GiteaConnector {
-    async fn connect(&self, account: &AccountSettings, settings: &Settings) -> Result<Arc<dyn Forge>, ConnectError> {
+    async fn connect(
+        &self,
+        account: &AccountSettings,
+        settings: &Settings,
+        token: Option<Secret<String>>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
         let account = &account.account;
-        let token = self.token(account)?;
+        let token = token.map_or_else(|| self.token(account), Ok)?;
         let server = if account.forge == ForgeId::Forgejo {
             GiteaServer::Forgejo
         } else {

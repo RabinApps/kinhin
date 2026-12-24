@@ -7,7 +7,7 @@ mod sort;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, VmRecord};
+use kinhin_domain::{Forge, InstanceId, VmPhase, VmRecord};
 use tokio::time::Instant;
 
 use self::decide::{Decision, Finding, Listing, decide, needs_listing};
@@ -82,7 +82,11 @@ impl Fleet {
             Decision::Drive { forge, entry, phase } => {
                 lock(&self.held).remove(&id);
                 self.info(id.as_str(), &format!("recovered; going on from {}", phase.as_str()));
-                self.update(&id, |record| record.phase = phase);
+                self.update(&id, |record| {
+                    if record.phase != VmPhase::Deleting {
+                        record.phase = phase;
+                    }
+                });
                 record.phase = phase;
                 self.drive(id, record, forge, entry);
             }

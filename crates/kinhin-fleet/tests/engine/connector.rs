@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use kinhin_core::clock::Clock;
-use kinhin_domain::Forge;
+use kinhin_domain::{Forge, Secret};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings};
 use kinhin_testkit::control::FakeError;
 use tokio::sync::Notify;
@@ -57,6 +57,10 @@ pub struct TestConnector {
     /// How many attempts of an account fail.
     pub failures: Mutex<BTreeMap<&'static str, usize>>,
     pub panics: AtomicBool,
+    /// What an account gets with a new token instead of its forge.
+    pub renewed: Mutex<BTreeMap<&'static str, Arc<TestForge>>>,
+    /// The new tokens, in order.
+    pub tokens: Mutex<Vec<String>>,
     /// No account has a token while this is set.
     pub has_no_tokens: AtomicBool,
     /// An attempt waits while this is set.
@@ -67,7 +71,16 @@ pub struct TestConnector {
 
 #[async_trait]
 impl ForgeConnector for TestConnector {
-    async fn connect(&self, account: &AccountSettings, _settings: &Settings) -> Result<Arc<dyn Forge>, ConnectError> {
+    async fn connect(
+        &self,
+        account: &AccountSettings,
+        _settings: &Settings,
+        token: Option<Secret<String>>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let is_renewed = token.is_some();
+        if let Some(token) = token {
+            self.tokens.lock().unwrap().push(token.expose().clone());
+        }
         if self.is_held.swap(false, Ordering::SeqCst) {
             self.reached.notify_one();
             self.release.notified().await;
@@ -82,6 +95,8 @@ impl ForgeConnector for TestConnector {
             *left -= 1;
             return Err(ConnectError::Forge(FakeError::auth("the token was refused").into()));
         }
-        Ok(self.forges[name.as_str()].clone())
+        let renewed = self.renewed.lock().unwrap().get(name.as_str()).cloned();
+        let renewed = renewed.filter(|_| is_renewed);
+        Ok(renewed.unwrap_or_else(|| self.forges[name.as_str()].clone()))
     }
 }
