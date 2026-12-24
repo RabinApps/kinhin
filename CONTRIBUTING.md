@@ -240,6 +240,8 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   path. If a line cannot be reached, change the code so that it does not exist.
 - A new dependency between two crates needs a line in `crates/allowed-dependencies.json` and in the table in the design.
   Any crate may use `kinhin-testkit` in `[dev-dependencies]`, and nowhere else.
+- A debug build of `kinhin-rs` runs the `docker` that `KINHIN_DOCKER_PATH` names, so that a test can bring a fake one.
+  Release builds ignore the variable.
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 
