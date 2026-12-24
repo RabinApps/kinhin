@@ -81,9 +81,11 @@ final class _SlowClient implements KinhinClient {
 void main() {
   testWidgets('shows the runtimes, the jobs and the queue', (tester) async {
     await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    // The time goes on while the page opens, so a slow machine sees a few seconds more or less.
+    expect(find.textContaining(RegExp(r'^Queue age 4\ds · checking every 5s$')), findsAtLeast(1));
+    expect(find.textContaining(RegExp(r'^waiting 8m · ≈ 1m 4\ds left$')), findsAtLeast(1));
     for (final text in const [
       'Queue 4 · Desired 4 · Cap 6 · 8 job slots',
-      'Queue age 42s · checking every 5s',
       'queued: acme/web ×2, acme/api ×1',
       '3 instances · cap 2',
       'acme/web · build · CPU 120% · RAM 3.2/8 GB',
@@ -96,7 +98,6 @@ void main() {
       '▲',
       '#1',
       '#3',
-      'waiting 8m · ≈ 1m 48s left',
       'background daemon',
       'Baking image for acme/api (go@1.22.5), using base meanwhile',
     ]) {

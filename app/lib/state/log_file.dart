@@ -21,23 +21,27 @@ final class LogFile {
   final int keep;
 
   final StringSink _problems;
-  RandomAccessFile? _file;
+  bool _isRestricted = false;
   bool _hasFailed = false;
 
   /// Adds [line]. The app goes on without a log when that fails, and says so once.
+  ///
+  /// The file is open only while it is written: on Windows an open file has a fixed name and cannot be deleted.
   void write(String line) {
     try {
-      final file = _file ??= _open();
-      final isFull = file.lengthSync() > 0 && file.lengthSync() + line.length > maxBytes;
-      (isFull ? _file = _rotate(file) : file).writeStringSync('$line\n');
+      _prepare();
+      final file = File(path);
+      if (file.existsSync() && file.lengthSync() > 0 && file.lengthSync() + line.length > maxBytes) _rotate();
+      file.writeAsStringSync('$line\n', mode: FileMode.append);
+      if (!_isRestricted) _restrict(path, '600');
+      _isRestricted = true;
     } on IOException catch (error) {
-      _file = null;
       if (!_hasFailed) _problems.writeln('kinhin: could not write the log: $error; continuing without file logging');
       _hasFailed = true;
     }
   }
 
-  RandomAccessFile _open() {
+  void _prepare() {
     if (!folder.existsSync()) {
       folder.createSync(recursive: true);
       _restrict(folder.path, '700');
@@ -47,16 +51,13 @@ final class LogFile {
         when type != FileSystemEntityType.file && type != FileSystemEntityType.notFound) {
       throw FileSystemException('not a file', path);
     }
-    final file = File(path).openSync(mode: FileMode.append);
-    _restrict(path, '600');
-    return file;
   }
 
-  RandomAccessFile _rotate(RandomAccessFile full) {
+  void _rotate() {
     try {
-      full.closeSync();
       // First, so that the older files stay as they are when it fails.
       File(path).renameSync('$path.0');
+      _isRestricted = false;
       for (var number = keep - 1; number > 0; number--) {
         final older = File('$path.$number');
         if (older.existsSync()) older.renameSync('$path.${number + 1}');
@@ -65,11 +66,10 @@ final class LogFile {
     } on FileSystemException {
       // On Windows a viewer that has the file open is in the way of the new name, so there is a while to close it.
       final file = File(path);
-      if (file.existsSync() && file.lengthSync() < 2 * maxBytes) return _open();
+      if (file.existsSync() && file.lengthSync() < 2 * maxBytes) return;
       // An empty file still keeps the log small.
-      File(path).writeAsStringSync('');
+      file.writeAsStringSync('');
     }
-    return _open();
   }
 
   static void _restrict(String path, String mode) {
