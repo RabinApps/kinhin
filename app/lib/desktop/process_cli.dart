@@ -48,10 +48,26 @@ bool isOnReadOnlyVolume(String path, String mounts) {
   return options?.split(', ').contains('read-only') ?? false;
 }
 
+/// The command that ends the program [pid] and everything that it started, on Windows. Without it a `docker` that the CLI
+/// had started would go on, because ending a program there says nothing to the others.
+List<String> taskkill(int pid) => [
+  // By its full path, because Windows looks for a name in the current folder too.
+  p.windows.join(Platform.environment['SystemRoot'] ?? r'C:\Windows', 'System32', 'taskkill.exe'),
+  ...['/T', '/F', '/PID', '$pid'],
+];
+
 /// Runs the CLI as a program of its own, without a shell.
 final class ProcessCli implements BundledCli {
   /// Creates the CLI at [path]. What `mount` prints tells whether the app [goesAway]; without [_mounts] it never does.
-  ProcessCli(this.path, {this._mounts, this._grace = const Duration(seconds: 15)});
+  ///
+  /// It is stopped with SIGTERM, which it passes on to what it started. Windows has no such request, so there [taskkill]
+  /// ends all of them at once, and the CLI puts nothing back. [stopWith] is another command for that.
+  ProcessCli(
+    this.path, {
+    this._mounts,
+    this._grace = const Duration(seconds: 15),
+    List<String> Function(int pid)? stopWith,
+  }) : _stopWith = stopWith ?? (Platform.isWindows ? taskkill : null);
 
   /// The most output that is kept of each stream, in characters. The end is what counts.
   static const _keptOutput = 256 * 1024;
@@ -63,6 +79,8 @@ final class ProcessCli implements BundledCli {
 
   /// How long it may take to put back what it held, before it is killed.
   final Duration _grace;
+
+  final List<String> Function(int pid)? _stopWith;
 
   // The app does not move while it runs.
   late final Future<bool> _goesAway = _look();
@@ -98,8 +116,8 @@ final class ProcessCli implements BundledCli {
         stop.then((why) {
           if (hasEnded) return;
           stopped = why;
-          process.kill();
           kill = Timer(_grace, () => process.kill(ProcessSignal.sigkill));
+          _stop(process).ignore();
         }),
       );
       // It may be gone before this arrives.
@@ -107,6 +125,8 @@ final class ProcessCli implements BundledCli {
       process.stdin.close().ignore();
       final (output, errors) = (_Tail(process.stdout), _Tail(process.stderr));
       final code = await process.exitCode;
+      // From here on its number may be that of another program.
+      hasEnded = true;
       // A program that it started may hold these open for longer.
       await Future.wait([output.done, errors.done]).timeout(const Duration(seconds: 2), onTimeout: () => const []);
       // What was finished in time counts, also when somebody asked it to stop.
@@ -115,10 +135,21 @@ final class ProcessCli implements BundledCli {
     } on ProcessException catch (error) {
       throw CliNotStarted(error.message);
     } finally {
-      hasEnded = true;
       limit.cancel();
       kill?.cancel();
     }
+  }
+
+  Future<void> _stop(Process process) async {
+    if (_stopWith case final command?) {
+      final [program, ...arguments] = command(process.pid);
+      try {
+        await Process.run(program, arguments);
+      } on ProcessException {
+        // Then at least the CLI itself ends.
+      }
+    }
+    process.kill();
   }
 }
 

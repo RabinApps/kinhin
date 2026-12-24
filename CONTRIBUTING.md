@@ -272,7 +272,9 @@ scripts/app-check.sh --build                         # also builds the app for t
 - `scripts/check.sh` also runs this gate when `flutter` is installed. CI runs it on Linux, macOS and Windows
   (`.github/workflows/app.yml`).
 - **Coverage is 100% of the lines in `app/lib`.** Only generated code may be left out, with a reason, in
-  `app/coverage-exclusions.json`. The first line of a `const` constructor never counts, because the compiler runs it.
+  `app/coverage-exclusions.json`. A small file that only macOS and Linux use may be left out on Windows alone, as
+  `{"windows": "reason"}`; the other two systems still count it. The first line of a `const` constructor never counts,
+  because the compiler runs it.
 - After changing a string in `app/lib/i18n/`, run `dart run tool/import_translations.dart` and `dart run slang` in `app/`,
   and commit what they write.
 - UI changes start in `design/kinhin-flutter.fig`; see [design/src/flutter/README.md](design/src/flutter/README.md).

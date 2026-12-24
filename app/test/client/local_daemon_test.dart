@@ -1,6 +1,3 @@
-@TestOn('!windows')
-library;
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +8,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:path/path.dart' as p;
 
 final class _NoDaemon implements RpcChannel {
   @override
@@ -25,9 +23,9 @@ void main() {
     root = Directory.systemTemp.createTempSync('kinhin-machine');
     asked = [];
     for (final path in ['kinhin.app/Contents/Resources/bin/kinhin', 'app/kinhin', 'app/kinhin.exe']) {
-      final file = File('${root.path}/$path')..createSync(recursive: true);
-      file.writeAsStringSync('#!/bin/sh\necho "kinhin 2.0.0"\n');
-      Process.runSync('chmod', ['+x', file.path]);
+      File('${root.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('#!/bin/sh\necho "kinhin 2.0.0"\n');
     }
   });
   tearDown(() => root.deleteSync(recursive: true));
@@ -57,11 +55,17 @@ void main() {
       final it = await local.settings.installation();
       expect((it.cli, it.daemonInstalled, it.commandLine != null), (AppCli.ready, false, hasLink), reason: system);
       expect(local.installs, isTrue);
-      await expectLater(local.doctor(), throwsA(isA<UnreadableAnswer>()), reason: 'it only knows its version');
-      expect(local.config.path, '${root.path}/support/config.yaml');
+      await expectLater(local.doctor(), throwsA(isA<DaemonRefused>()), reason: 'the system cannot run that file');
+      expect(local.config.path, p.join('${root.path}/support', 'config.yaml'));
     }
     expect(asked, ['/sbin/mount'], reason: 'only macOS runs apps from disk images');
   });
+
+  test('runs that CLI', () async {
+    Process.runSync('chmod', ['+x', '${root.path}/app/kinhin']);
+    final local = make('linux', 'app/kinhin_app');
+    await expectLater(local.doctor(), throwsA(isA<UnreadableAnswer>()), reason: 'it only knows its version');
+  }, testOn: '!windows');
 
   test('a disk image is asked for on macOS', () async {
     final local = make(
@@ -70,7 +74,7 @@ void main() {
       mounts: '/dev/disk5 on ${root.path} (hfs, local, read-only)\n',
     );
     expect((await local.settings.installation()).cli, AppCli.needsMove);
-  });
+  }, testOn: '!windows'); // A path with a drive letter is in no output of `mount`.
 
   test('a debug build has no CLI and installs nothing by itself', () async {
     final local = make('linux', 'none/kinhin_app', isDebug: true);

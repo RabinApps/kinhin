@@ -4,9 +4,11 @@ import 'package:path/path.dart' as p;
 
 import '../rpc/rpc_failure.dart';
 import '../schema/settings.dart';
+import 'install_source.dart';
 
 /// The command `kinhin` in a terminal: a link to the CLI in the app, for installs that did not make one. Only a link into
-/// another copy of the app is ever replaced; any other `kinhin` is left alone. `CommandLineTool.swift`.
+/// another copy of the app is ever replaced; any other `kinhin` is left alone. macOS and Linux only.
+/// `CommandLineTool.swift`.
 final class CommandLineLink {
   /// Creates the link of the user whose home folder is [home] to the CLI at [_cli], which is null in a build without one.
   /// The app itself is the program at [_app]. [_goesAway] is whether it runs from a disk image.
@@ -42,7 +44,7 @@ final class CommandLineLink {
       final type = await FileSystemEntity.type(path, followLinks: false);
       if (type == FileSystemEntityType.notFound) continue;
       if (type != FileSystemEntityType.link) {
-        return CommandLineTool(CommandLineState.foreign, path: path, source: _installerOf(path));
+        return CommandLineTool(CommandLineState.foreign, path: path, source: installerOf(path));
       }
       final resolved = await _resolved(path);
       if (resolved == ours) {
@@ -51,7 +53,7 @@ final class CommandLineLink {
       if (_isInAnApp(await Link(path).target()) || _isInAnApp(resolved)) {
         return CommandLineTool(CommandLineState.otherCopy, path: path);
       }
-      return CommandLineTool(CommandLineState.foreign, path: path, source: _installerOf(resolved));
+      return CommandLineTool(CommandLineState.foreign, path: path, source: installerOf(resolved));
     }
     for (final folder in folders) {
       if (await Directory(folder).exists() ? _canWrite(folder) : folder == folders.last) {
@@ -96,14 +98,4 @@ final class CommandLineLink {
       (p.isAbsolute(path) &&
           p.basename(_app) != 'kinhin' &&
           File(p.join(p.dirname(path), p.basename(_app))).existsSync());
-
-  /// Who installed the program at [path], when that is known. `InstallSource.classify`.
-  static String? _installerOf(String path) {
-    if (path.contains('/Cellar/kinhin-cli/')) return 'brew formula';
-    final [prefix, ...packages] = path.split('/lib/node_modules/');
-    // Inside a project, or in the store of pnpm, it is not npm's to look after.
-    final isGlobal = packages.length == 1 && !prefix.contains('/node_modules') && !path.contains('/.pnpm/');
-    if (isGlobal && packages.single.startsWith(RegExp('@kinhin/cli|kinhin-cli'))) return 'npm';
-    return RegExp(r'/kinhin/versions/[^/]+/kinhin$').hasMatch(path) ? 'managed CLI' : null;
-  }
 }

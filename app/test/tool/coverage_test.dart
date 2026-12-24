@@ -32,6 +32,28 @@ void main() {
     ]);
   });
 
+  test('a file for macOS and Linux only is left out on Windows, and nowhere else', () {
+    const written = {
+      'lib/a.g.dart': 'Generated.',
+      'lib/posix.dart': {'windows': 'Windows has no user ids.'},
+    };
+    expect(exclusionsOn('windows', written), ['lib/a.g.dart', 'lib/posix.dart']);
+    expect(exclusionsOn('linux', written), ['lib/a.g.dart']);
+    expect(exclusionsOn('macos', written), ['lib/a.g.dart']);
+  });
+
+  test('refuses an exclusion without a reason, or for another system', () {
+    for (final value in [
+      '',
+      null,
+      {'windows': ''},
+      {'linux': 'Hard to test.'},
+      {'windows': 'No.', 'macos': 'No.'},
+    ]) {
+      expect(() => exclusionsOn('linux', {'lib/a.dart': value}), throwsFormatException, reason: '$value');
+    }
+  });
+
   test('the generated test loads each file', () {
     expect(everyFileTest(['lib/ui/a.dart']), contains("import 'package:kinhin_app/ui/a.dart' as file0;"));
   });

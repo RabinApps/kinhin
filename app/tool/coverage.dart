@@ -59,12 +59,25 @@ List<String> countedFiles(Iterable<String> all, Iterable<String> exclusions) {
   ]..sort();
 }
 
+/// The patterns in [written], the content of coverage-exclusions.json, that count on [system], the name from
+/// [Platform.operatingSystem]. Each has its reason as the value, or `{"windows": reason}` for a file that is for macOS
+/// and Linux only. Nothing can be left out on those two alone, so every line runs on at least one system.
+List<String> exclusionsOn(String system, Map<String, Object?> written) => [
+  for (final MapEntry(:key, :value) in written.entries)
+    if (switch (value) {
+      final String reason when reason.isNotEmpty => true,
+      {'windows': final String reason} when value.length == 1 && reason.isNotEmpty => system == 'windows',
+      _ => throw FormatException('coverage-exclusions.json: $key needs a reason, or {"windows": reason}'),
+    })
+      key,
+];
+
 void main(List<String> arguments) {
-  final exclusions = jsonDecode(File('coverage-exclusions.json').readAsStringSync()) as Map<String, Object?>;
+  final written = jsonDecode(File('coverage-exclusions.json').readAsStringSync()) as Map<String, Object?>;
   final files = countedFiles([
     for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
       if (file.path.endsWith('.dart')) file.path.replaceAll(r'\', '/'),
-  ], exclusions.keys);
+  ], exclusionsOn(Platform.operatingSystem, written));
   switch (arguments) {
     case ['prepare']:
       File('test/every_file_test.dart').writeAsStringSync(everyFileTest(files));
