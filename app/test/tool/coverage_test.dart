@@ -12,6 +12,14 @@ void main() {
     ]);
   });
 
+  test('a constant constructor runs in the compiler, but another line does not', () {
+    const source =
+        'final class A {\n  const A();\n  const A.named({required this.b});\n  A.other() : b = const B();\n}\n';
+    expect(coverageProblems(lcov: 'SF:lib/a.dart\nDA:2,0\nDA:3,0\nDA:4,0\n', sources: {'lib/a.dart': source}), [
+      'lib/a.dart:4 never ran',
+    ]);
+  });
+
   test('refuses a file that switches coverage off, and an empty report', () {
     expect(coverageProblems(lcov: '', sources: {'lib/a.dart': '// coverage:ignore-line'}), hasLength(2));
     expect(coverageProblems(lcov: 'SF:lib/a.dart\nDA:1,1\n', sources: {'lib/a.dart': ''}), isEmpty);
