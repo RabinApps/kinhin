@@ -2,16 +2,23 @@
 
 use std::collections::BTreeMap;
 
-use kinhin_domain::{ForgeId, RedactedText, Timestamp, VmRecord};
+use kinhin_domain::{ForgeId, RedactedText, RuntimeId, Timestamp, VmRecord};
 use kinhin_plan::cadence::Slowdown;
 
 /// The fleet at one moment.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag of its own in the status clients read"
+)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct FleetStatus {
     /// Whether the engine looks after the fleet.
     pub running: bool,
     /// Whether new instances are held back.
     pub paused: bool,
+    /// Whether new instances are held back because a restart is waited for. Unlike a pause, an empty queue never ends
+    /// this.
+    pub draining: bool,
     /// Whether a pause ends by itself once the queue is empty.
     pub auto_resume: bool,
     /// `poll_interval` in seconds.
@@ -28,7 +35,7 @@ pub struct FleetStatus {
     pub queue_by_forge: BTreeMap<String, usize>,
     /// The jobs that wait, by repository; `None` when every account is one repository.
     pub queue_by_repo: Option<BTreeMap<String, usize>>,
-    /// The first jobs in the queue, oldest first.
+    /// The first jobs in the queue: the pinned ones in the order of the pins, then the others, oldest first.
     pub queued_jobs: Vec<QueuedJob>,
     /// The jobs that run on this fleet, by repository; `None` when every account is one repository.
     pub running_by_repo: Option<BTreeMap<String, usize>>,
@@ -40,6 +47,8 @@ pub struct FleetStatus {
     pub job_capacity: i64,
     /// The most instances Docker has room for.
     pub docker_cap: i64,
+    /// Where the instances run.
+    pub runtime: RuntimeId,
     /// The accounts whose forge answers.
     pub forges: Vec<AttachedForge>,
     /// The instances.
@@ -93,6 +102,10 @@ pub struct QueuedJob {
     pub account: String,
     /// When the forge queued it, when it says.
     pub enqueued_at: Option<Timestamp>,
-    /// Its place in the queue, from 1.
+    /// Its place in the queue by age, from 1. A pin does not change it.
     pub position: usize,
+    /// Where it is going to run.
+    pub pool: RuntimeId,
+    /// Whether the user wants it to run next.
+    pub pinned: bool,
 }

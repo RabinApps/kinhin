@@ -27,7 +27,7 @@ use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{AccountName, BuildKind, InstanceNaming, LinuxPlatform, Secret, VmPhase};
-use kinhin_fleet::{Engine, FleetStatus, GiteaConnector, Parts, Settings, Timings, TokenSource};
+use kinhin_fleet::{Engine, FleetStatus, GiteaConnector, Parts, RunStamp, Settings, Timings, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_runtimes::{DockerRuntime, DockerSettings, Host, system_interfaces};
 use serde_json::{Value, json};
@@ -211,6 +211,7 @@ fn engine(folder: &Path, instance: &str, token: &str) -> (Engine, Log) {
         redactor,
         naming,
         state_directory: folder.to_owned(),
+        run_stamp: RunStamp::new(folder, kinhin_core::host::boot_id(), Arc::new(SystemOs), log.clone()),
         free_disk_gb: Arc::new(move || free_disk_gb(&SystemOs, &disk)),
         timings: Timings::default(),
     });

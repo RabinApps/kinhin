@@ -1,5 +1,7 @@
 //! The handle on the engine. `FleetEngine+Control.swift`.
 
+mod actions;
+
 use std::sync::Arc;
 
 use tokio::sync::{oneshot, watch};
@@ -78,11 +80,11 @@ impl Engine {
         self.fleet.info("engine", "paused (no new instances will be started)");
     }
 
-    /// Ends a pause and looks at the queue at once.
+    /// Ends a pause and what [`drain`](Self::drain) began, and looks at the queue at once.
     pub fn resume(&self) {
         self.fleet.board.change(|status| status.paused = false);
         self.fleet.info("engine", "resumed");
-        self.poll_now();
+        self.undrain();
     }
 
     /// Looks at the queue at once instead of at the next turn. During a look, it starts another one after it.
@@ -95,6 +97,7 @@ impl Engine {
     pub fn status(&self) -> FleetStatus {
         let mut status = self.fleet.board.read();
         status.records = self.fleet.store.all();
+        status.draining = self.fleet.hold.is_active(self.fleet.now.clock());
         let attached = self.fleet.forges().into_iter();
         status.forges = attached
             .map(|(account, forge)| AttachedForge {
@@ -129,6 +132,7 @@ impl Engine {
                 self.fleet.schedule_teardown(&id, "engine stopped");
             }
             self.fleet.drain().await;
+            self.fleet.parts.run_stamp.clear();
         }
     }
 
@@ -198,6 +202,8 @@ impl Fleet {
         if let Some(set_aside) = self.store.reload() {
             self.board.alert("store:fleet", Some(set_aside.message()));
         }
+        // From here on instances of this fleet may run.
+        self.parts.run_stamp.mark();
         self.recover().await;
         Ok(())
     }

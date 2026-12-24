@@ -171,6 +171,10 @@ impl Memory {
     pub async fn open(&self) -> DuplexStream {
         let (ours, theirs) = duplex(PIPE_BYTES);
         self.0.send(Ok(Incoming::Peer(Box::new(theirs)))).await.ok();
+        if self.0.is_closed() {
+            // What is sent while the receiver goes away can stay in the channel, where nobody closes it.
+            return duplex(PIPE_BYTES).0;
+        }
         ours
     }
 

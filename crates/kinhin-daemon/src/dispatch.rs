@@ -121,7 +121,10 @@ impl Dispatcher {
     }
 
     fn ping(&self) -> PingReply {
-        let served = RpcMethod::KNOWN.iter().filter(|method| self.serves(method));
+        let unported = self.handler.unported();
+        let served = RpcMethod::KNOWN
+            .iter()
+            .filter(|method| self.serves(method) && !unported.contains(method));
         PingReply {
             capabilities: Some(served.map(|method| method.as_str().to_owned()).collect()),
             pong: true,
@@ -222,7 +225,8 @@ impl Job {
     }
 }
 
-fn date(time: SystemTime) -> Result<Timestamp, DateError> {
+/// A date for the wire.
+pub(crate) fn date(time: SystemTime) -> Result<Timestamp, DateError> {
     let seconds = time
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or_else(|before| -before.duration().as_secs_f64(), |after| after.as_secs_f64());

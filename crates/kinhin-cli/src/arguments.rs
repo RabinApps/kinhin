@@ -1,0 +1,110 @@
+//! The command line. `CommandCatalog` for the commands that are ported.
+
+use std::ffi::OsString;
+
+use clap::error::ErrorKind;
+use clap::{Args, Parser, Subcommand};
+
+use crate::failure::{Failure, USAGE};
+use crate::output::Output;
+
+/// Run and control kinhin's fleet of CI runners.
+///
+/// This is an early version of kinhin in Rust. It only runs Docker containers for Gitea and Forgejo so far, and has only
+/// the commands below. Use `kinhin` for everything else.
+#[derive(Debug, Parser)]
+#[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
+pub(crate) struct Arguments {
+    #[command(subcommand)]
+    pub(crate) command: Command,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum Command {
+    /// Run the fleet and answer the app and the other commands, until SIGTERM or Ctrl-C
+    ///
+    /// The instances stay when it ends, and the next daemon goes on with them.
+    Daemon,
+    /// Show the fleet's status
+    ///
+    /// Exits 0 when a daemon is running, 1 when it is not.
+    Status(Format),
+    /// Start the daemon's fleet, or run the fleet here until Ctrl-C when no daemon is running
+    Start,
+    /// Stop the daemon's fleet and remove its instances
+    Stop(Format),
+    /// Start no new instances until `resume`
+    Pause(Format),
+    /// Go on after `pause`
+    Resume(Format),
+    /// Show the last log lines
+    Logs {
+        /// How many lines
+        #[arg(short = 'n', value_name = "N", default_value = "50", allow_hyphen_values = true)]
+        count: String,
+    },
+}
+
+/// How a command answers.
+#[derive(Args, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Format {
+    /// Machine-readable output on stdout
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// Print nothing; the exit code is the answer
+    #[arg(long, short)]
+    pub(crate) quiet: bool,
+}
+
+impl Command {
+    pub(crate) const fn is_json(&self) -> bool {
+        match self {
+            Self::Status(format) | Self::Stop(format) | Self::Pause(format) | Self::Resume(format) => format.json,
+            Self::Daemon | Self::Start | Self::Logs { .. } => false,
+        }
+    }
+}
+
+/// Why no command runs.
+pub(crate) enum Stop {
+    /// The user asked for the help or the version.
+    Answer(String),
+    /// The command line is wrong.
+    Usage {
+        why: String,
+        /// `--json` is on it.
+        is_json: bool,
+    },
+}
+
+impl Stop {
+    /// Prints it and returns the exit code.
+    pub(crate) fn show(self, output: &mut Output) -> u8 {
+        match self {
+            Self::Answer(text) => {
+                output.print(&text);
+                0
+            }
+            Self::Usage { why, is_json } => {
+                output.use_json(is_json);
+                output.fail(&Failure::new(why, USAGE))
+            }
+        }
+    }
+}
+
+/// Reads the command line, whose first word is the name of the program.
+pub(crate) fn parse(arguments: &[OsString]) -> Result<Arguments, Stop> {
+    Arguments::try_parse_from(arguments).map_err(|error| {
+        let text = error.render().to_string();
+        let text = text.trim_end();
+        if matches!(error.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+            Stop::Answer(text.to_owned())
+        } else {
+            Stop::Usage {
+                why: text.strip_prefix("error: ").unwrap_or(text).to_owned(),
+                is_json: arguments.iter().any(|argument| argument == "--json"),
+            }
+        }
+    })
+}

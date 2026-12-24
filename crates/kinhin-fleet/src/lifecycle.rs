@@ -1,5 +1,6 @@
 //! One instance from its start to the end of its job. `FleetLifecycle.swift`.
 
+mod follow;
 mod register;
 mod verdict;
 mod watch;
@@ -31,18 +32,28 @@ struct Worker {
     fleet: Arc<Fleet>,
     id: InstanceId,
     record: VmRecord,
+    /// The forge the account had when this began. Use [`Worker::forge`].
     forge: Arc<dyn Forge>,
     cancel: CancellationToken,
 }
 
 impl Fleet {
-    /// Drives the instance of `record`, which nothing else does, until it can be removed, and has it removed.
+    /// Drives the instance of `record`, which nothing else does, until it can be removed, and has it removed. Does
+    /// nothing when a client has it deleted already.
     pub(crate) fn drive(self: &Arc<Self>, id: InstanceId, record: VmRecord, forge: Arc<dyn Forge>, entry: Entry) {
         let life = Life {
             cancel: lock(&self.run).child_token(),
             ended: CancellationToken::new(),
         };
         lock(&self.lifecycles).insert(id.clone(), life.clone());
+        // Looked up only now: a teardown that begins after this finds the lifecycle, and one that began before is seen
+        // here.
+        let is_deleted = |record: VmRecord| record.phase == VmPhase::Deleting;
+        if self.store.get(id.as_str()).is_none_or(is_deleted) || lock(&self.teardowns).contains(&id) {
+            lock(&self.lifecycles).remove(&id);
+            life.ended.cancel();
+            return;
+        }
         let fleet = Arc::clone(self);
         self.tasks.spawn(async move {
             let worker = Worker {
@@ -56,6 +67,7 @@ impl Fleet {
             let result = result
                 .map_err(|panic| panic.to_string())
                 .and_then(|ended| ended.map_err(|error| error.to_string()));
+            fleet.live_logs.forget(&id);
             fleet.conclude(&id, result, &life.cancel);
             lock(&fleet.lifecycles).remove(&id);
             // From here on a teardown may touch the instance.
@@ -91,16 +103,24 @@ impl Fleet {
 impl Worker {
     /// Returns why the instance is to be removed.
     async fn run(self, entry: Entry) -> Result<String, LifecycleError> {
+        let mut address = self.record.ip.clone();
         if entry != Entry::Registered {
             if entry == Entry::New {
                 let turn = self.fleet.pacer.take();
                 self.wait_until(turn).await?;
             }
-            let ip = self.boot().await?;
-            self.register(ip.as_deref()).await?;
+            address = self.boot().await?;
+            self.register(address.as_deref()).await?;
             self.enter(VmPhase::Ready);
         }
-        self.watch().await
+        self.watch_and_follow(address.as_deref()).await
+    }
+
+    /// The forge of the account. After a new token that is another one than at the start, whose token may not work any
+    /// more.
+    fn forge(&self) -> Arc<dyn Forge> {
+        let attached = self.fleet.forge(self.forge.account().as_str());
+        attached.unwrap_or(Arc::clone(&self.forge))
     }
 
     /// Makes the instance, or starts the one that is there, and waits until it answers.

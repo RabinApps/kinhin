@@ -1,18 +1,21 @@
 //! Taking over the instances an earlier engine left. `recoverIfNeeded` in `FleetReconcile.swift` and
 //! `FleetAdoption.swift`.
 
+mod claim;
 mod decide;
 mod sort;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, VmRecord};
+use kinhin_domain::{Forge, InstanceId, VmPhase, VmRecord};
 use tokio::time::Instant;
 
+use self::claim::{Claim, claim};
 use self::decide::{Decision, Finding, Listing, decide, needs_listing};
-use self::sort::sort;
+use self::sort::{sort, unclaimed};
 use crate::fleet::{Fleet, Forges};
+use crate::lifecycle::Entry;
 use crate::lock::lock;
 use crate::runners::Unread;
 
@@ -25,7 +28,12 @@ impl Fleet {
             let text = format!("could not list docker instances ({error}); keeping their records");
             self.warn("engine", &text);
         });
-        let sorted = sort(self.store.all(), listed.ok().as_deref(), &self.parts.naming);
+        let sorted = sort(
+            self.store.all(),
+            listed.ok().as_deref(),
+            &self.parts.naming,
+            self.now.get(),
+        );
         for note in &sorted.notes {
             self.warn("engine", note);
         }
@@ -34,9 +42,12 @@ impl Fleet {
         *lock(&self.held) = active.map(|(id, _)| (id.clone(), now)).collect();
         let records = sorted.kept.into_iter().map(|(_, record)| record).collect();
         self.store.replace_all(records);
-        for id in &sorted.unknown {
-            self.schedule_teardown(id, "no record says which account it is for");
-        }
+    }
+
+    /// Holds an instance that has no record until the forges say whether it runs a job.
+    pub(crate) fn hold_unclaimed(&self, id: InstanceId) {
+        self.store.upsert(unclaimed(&id, self.now.get()));
+        lock(&self.held).insert(id, Instant::now());
     }
 
     /// Looks at every held instance again. The pass does it before the plan, which counts them.
@@ -52,16 +63,19 @@ impl Fleet {
             .collect();
         let listings = self.listings(records.iter().map(|(.., record)| record), &forges).await;
         for (id, since, record) in records {
-            let account = record.platform.as_deref().unwrap_or_default();
-            let decision = decide(&Finding {
-                record: &record,
-                names: self.runner_names(&record),
-                settings: &self.parts.settings,
-                timings: &self.parts.timings,
-                forge: forges.get(account),
-                listing: listings.get(account),
-                held: since.elapsed(),
-            });
+            let decision = match &record.platform {
+                Some(account) => decide(&Finding {
+                    record: &record,
+                    account,
+                    names: self.runner_names(&record),
+                    settings: &self.parts.settings,
+                    timings: &self.parts.timings,
+                    forge: forges.get(account),
+                    listing: listings.get(account),
+                    held: since.elapsed(),
+                }),
+                None => self.claim(&id, since, &forges, &listings),
+            };
             self.follow(id, record, decision);
         }
         let held = lock(&self.held).keys().map(InstanceId::to_string).collect::<Vec<_>>();
@@ -73,6 +87,27 @@ impl Fleet {
         self.board.alert("adoption", (!held.is_empty()).then_some(alert));
     }
 
+    /// How an instance goes on whose record names no account.
+    fn claim(
+        &self,
+        id: &InstanceId,
+        since: Instant,
+        forges: &Forges,
+        listings: &BTreeMap<String, Listing>,
+    ) -> Decision {
+        let accounts = self.parts.settings.accounts().iter();
+        let answers = accounts.map(|account| (account.name(), listings.get(account.name())));
+        match claim(id, answers, since.elapsed(), self.parts.timings.longest_job()) {
+            Claim::Unclear => Decision::Hold,
+            Claim::Nobody => Decision::Delete("it has no record, and no forge has a job in it".to_owned()),
+            Claim::Busy(account) => forges.get(&account).map_or(Decision::Hold, |forge| Decision::Drive {
+                forge: Arc::clone(forge),
+                entry: Entry::Registered,
+                phase: VmPhase::Busy,
+            }),
+        }
+    }
+
     fn follow(self: &Arc<Self>, id: InstanceId, mut record: VmRecord, decision: Decision) {
         match decision {
             Decision::Hold => {}
@@ -82,8 +117,15 @@ impl Fleet {
             Decision::Drive { forge, entry, phase } => {
                 lock(&self.held).remove(&id);
                 self.info(id.as_str(), &format!("recovered; going on from {}", phase.as_str()));
-                self.update(&id, |record| record.phase = phase);
+                let account = forge.account().to_string();
+                self.update(&id, |record| {
+                    if record.phase != VmPhase::Deleting {
+                        record.phase = phase;
+                    }
+                    record.platform = Some(account.clone());
+                });
                 record.phase = phase;
+                record.platform = Some(account);
                 self.drive(id, record, forge, entry);
             }
         }
@@ -92,17 +134,17 @@ impl Fleet {
     /// The runners on each forge that some of `records` cannot do without. Each forge is asked once. One that does not
     /// answer is left out, so its instances are held.
     async fn listings(&self, records: impl Iterator<Item = &VmRecord>, forges: &Forges) -> BTreeMap<String, Listing> {
-        let accounts = records
-            .filter(|record| needs_listing(record))
-            .filter_map(|record| record.platform.as_deref());
-        let asked: Forges = accounts
-            .filter_map(|account| forges.get_key_value(account))
-            .map(|(account, forge)| (account.clone(), Arc::clone(forge)))
-            .collect();
+        let records: Vec<_> = records.collect();
+        let is_asked = |account: &str| {
+            records.iter().any(|record| match record.platform.as_deref() {
+                Some(own) => own == account && needs_listing(record),
+                None => true,
+            })
+        };
         let mut listings = BTreeMap::new();
-        for (account, forge) in asked {
-            match self.listing(&*forge).await {
-                Ok(listing) => drop(listings.insert(account, listing)),
+        for (account, forge) in forges.iter().filter(|(account, _)| is_asked(account)) {
+            match self.listing(&**forge).await {
+                Ok(listing) => drop(listings.insert(account.clone(), listing)),
                 Err(error) => {
                     let text = format!("could not read the runners of account '{account}' for recovery: {error}");
                     self.warn("engine", &text);

@@ -23,7 +23,11 @@ tokio = { workspace = true, features = ["io-util", "process"] }
 tokio-util.workspace = true
 unicode-segmentation.workspace = true
 
+# The sealed token file of Linux.
 [target.'cfg(unix)'.dependencies]
+aes-gcm.workspace = true
+hkdf.workspace = true
+sha2.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "system", "time"] }
 
 # Foundation is what the Swift engine asks about the Mac, and has the only figure for disk space that macOS can clear.

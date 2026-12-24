@@ -45,6 +45,7 @@ impl Case {
         let names = crate::isolation::runner_names(&self.record, 1);
         let decision = decide(&Finding {
             record: &self.record,
+            account: self.record.platform.as_deref().unwrap(),
             names,
             settings: &self.settings,
             timings: &Timings::default(),
@@ -167,14 +168,9 @@ fn an_instance_waits_for_its_forge_but_not_for_ever() {
 /// `testInstanceOfARemovedAccountIsReleasedAtOnce`
 #[test]
 fn an_instance_of_an_account_that_is_gone_is_removed() {
-    for (platform, expected) in [
-        (Some("other"), "delete: account other is no longer configured"),
-        (None, "delete: account (none) is no longer configured"),
-    ] {
-        let mut case = case(VmPhase::Ready, "shared", 1);
-        case.record.platform = platform.map(str::to_owned);
-        assert_eq!(case.decide(), expected);
-    }
+    let mut case = case(VmPhase::Ready, "shared", 1);
+    case.record.platform = Some("other".to_owned());
+    assert_eq!(case.decide(), "delete: account other is no longer configured");
 }
 
 #[test]

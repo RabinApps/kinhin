@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -16,7 +16,7 @@ use kinhin_domain::{
     HostArch, HostFacts, HostOs, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId, Timestamp,
     VmPhase, VmRecord,
 };
-use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, Settings, Timings};
+use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, Timings};
 use kinhin_testkit::os::FaultyOs;
 use kinhin_testkit::runtime::FakeRuntime;
 use tempfile::TempDir;
@@ -186,6 +186,9 @@ impl Setup {
             registers: AtomicBool::new(true),
             panics: Mutex::default(),
             teardowns: Teardowns::default(),
+            keeps_streams: AtomicBool::new(true),
+            delivered: AtomicUsize::new(0),
+            streams: Mutex::default(),
         });
         let connector = Arc::new(TestConnector {
             forges,
@@ -212,6 +215,7 @@ impl Setup {
             redactor,
             naming: InstanceNaming::default(),
             state_directory: folder.path().to_owned(),
+            run_stamp: RunStamp::new(folder.path(), Some("this boot".to_owned()), os.clone(), log.clone()),
             free_disk_gb: Arc::new(move || {
                 let free = probe.load(Ordering::SeqCst);
                 assert!(free != u32::MAX, "the probe panics");
@@ -360,6 +364,26 @@ impl World {
     pub fn restarted(mut self) -> Self {
         self.engine = Arc::new(Engine::new(self.parts.clone()).unwrap());
         self
+    }
+
+    /// Another part of the program, which only has the files.
+    pub const fn run_stamp(&self) -> &RunStamp {
+        &self.parts.run_stamp
+    }
+
+    /// The first instance is busy with the first job, which the record has.
+    pub async fn until_busy(&self) -> String {
+        self.forge().queue(1);
+        let name = self.until_one(VmPhase::Ready).await;
+        self.forge().take_job(&name);
+        self.until_so("a busy instance", |status| {
+            status
+                .records
+                .iter()
+                .any(|record| record.phase == VmPhase::Busy && record.job.is_some())
+        })
+        .await;
+        name
     }
 
     /// Another engine, made while the machine's clock shows `date`.

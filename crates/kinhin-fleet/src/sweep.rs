@@ -81,7 +81,12 @@ impl Fleet {
         self.board.alert("orphans", (!seen.is_empty()).then_some(alert));
         let grace = self.parts.timings.orphan;
         for id in overdue(seen, grace, now) {
-            self.schedule_teardown(&id, format!("no record for {} s", grace.as_secs()));
+            let text = format!(
+                "no record for {} s; asking every forge whether it runs a job",
+                grace.as_secs()
+            );
+            self.warn(id.as_str(), &text);
+            self.hold_unclaimed(id);
         }
     }
 

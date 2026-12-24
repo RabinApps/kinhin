@@ -13,3 +13,24 @@ workspace = true
 [[bin]]
 name = "kinhin-rs"
 path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+kinhin-core.workspace = true
+kinhin-daemon.workspace = true
+kinhin-domain.workspace = true
+kinhin-schema.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+kinhin-testkit.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "process"] }
+wiremock.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }

@@ -160,11 +160,11 @@ async fn a_pause_ends_by_itself_when_nothing_waits(mode: Mode) {
     assert_eq!(status.records[0].job.as_deref(), Some("job 0"));
 
     // An outage is not an empty queue.
-    forge.queue(0);
     forge
         .control()
         .fail_always(ForgeOperation::QueuedJobs, || FakeError::new("down").into());
     world.until_alert("queue:main").await;
+    forge.queue(0);
     world.passes(1).await;
     assert!(world.engine.status().paused);
     forge
@@ -199,8 +199,8 @@ async fn a_queue_that_cannot_be_read_removes_nothing(mode: Mode) {
     other
         .control()
         .fail_always(ForgeOperation::QueuedJobs, || FakeError::new("down").into());
-    world.account("main").queue(0);
     assert_eq!(world.until_alert("queue:other").await, "down");
+    world.account("main").queue(0);
     world.passes(2).await;
     assert_eq!(world.names(), [name]);
     assert!(world.logged("holding scale-down: could not read the queue of other"));

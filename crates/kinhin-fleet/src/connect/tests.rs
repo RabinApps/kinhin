@@ -52,7 +52,7 @@ impl Fixture {
 
     async fn connect(&self, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
         let settings = settings_of(&format!("{{name: {name}, scope: acme/api, {more}}}"), "labels: [mine]");
-        self.connector.connect(&settings.accounts[0], &settings).await
+        self.connector.connect(&settings.accounts[0], &settings, None).await
     }
 }
 

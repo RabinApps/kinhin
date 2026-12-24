@@ -1,8 +1,9 @@
 //! RPC server, client and service lifecycle. The protocol is `docs/rpc-protocol.md`.
 //!
-//! The RPC and the daemon lock are ported; the start of the daemon, its restart and its service files are not yet.
+//! [`Daemon`] is the whole daemon: it loads the config, runs the fleet engine and serves the RPC. [`Terminal`] runs the
+//! engine without the RPC, for `kinhin start` with no daemon. The restart and the service files are not ported yet.
 //!
-//! A daemon takes its [`DaemonLock`], [`bind`]s the socket and runs a [`Server`] until its token is cancelled:
+//! Underneath, a daemon takes its [`DaemonLock`], [`bind`]s the socket and runs a [`Server`] until its token is cancelled:
 //!
 //! ```
 //! use std::sync::Arc;
@@ -42,17 +43,29 @@
 //! | `server` | Accepts connections and shuts down |
 //! | `client` | Calls a daemon |
 //! | `lock` | Lets one daemon run per support directory |
+//! | `workshop` | Turns the config file into an engine |
+//! | `service` | Carries out calls with that engine, or says why there is none |
+//! | `fleet_status` | The engine's status on the wire |
+//! | `handoff` | What a restart passes on |
+//! | `run` | The daemon from its start to its end |
+//! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
 
 mod call;
 mod client;
 mod dispatch;
 mod error;
+mod fleet_status;
 mod handler;
+mod handoff;
 mod lock;
+mod run;
 mod server;
+mod service;
+mod signals;
 mod transport;
 mod wire;
+mod workshop;
 
 use std::path::PathBuf;
 
@@ -63,8 +76,13 @@ pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
 pub use lock::DaemonLock;
+pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
+pub use signals::EndRequests;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
+// What a [`Workshop`] needs of the engine.
+pub use kinhin_fleet::Timings;
+pub use workshop::{Built, Outside, SetupError, ThisMachine, Workshop};
 
 /// The daemon's socket.
 #[must_use]

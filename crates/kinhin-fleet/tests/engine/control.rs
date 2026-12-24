@@ -28,11 +28,11 @@ scenarios!(
 
 const SHARED: &str = "isolation: shared\nmax_runners: 1";
 
-type Ending = Pin<Box<dyn Future<Output = ()>>>;
+pub type Ending = Pin<Box<dyn Future<Output = ()>>>;
 
 /// Begins to end the engine: the runs of it are cancelled when this returns. Await the answer for the rest, which may wait
 /// for what the scenario holds.
-async fn end(world: &World, removes: bool) -> Ending {
+pub async fn end(world: &World, removes: bool) -> Ending {
     let engine = Arc::clone(&world.engine);
     let mut ending: Ending = Box::pin(async move {
         if removes {

@@ -82,6 +82,13 @@ pub fn name() -> String {
     name_or_localhost(platform::name())
 }
 
+/// Tells this boot from every other one of this machine, as text. `None` when the machine does not say. On Windows it is the
+/// number of the boot. On Linux and macOS it is the id that the Swift engine uses too.
+#[must_use]
+pub fn boot_id() -> Option<String> {
+    platform::boot_id()
+}
+
 fn name_or_localhost(name: String) -> String {
     if name.is_empty() { "localhost".to_owned() } else { name }
 }

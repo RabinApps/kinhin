@@ -90,7 +90,7 @@ fn the_oldest_job_is_first_and_one_without_a_date_last() {
         answer("a", true, "undated@r/one new@r/one#7+30 old@r/two+10"),
         answer("b", false, "middle@r/three+20"),
     ]);
-    let listed = listed(&answers);
+    let listed = waiting(&answers);
     let shown: Vec<_> = listed.iter().map(|job| (job.position, job.id.as_str())).collect();
     let expected = [
         (1, "a/r/two/old"),
@@ -113,16 +113,6 @@ fn a_job_without_an_id_is_named_by_what_it_asks_for() {
         ..ForgeJob::new("build")
     };
     assert_eq!(queue_key("main", &labeled), "main/-/build[docker,x64]");
-}
-
-#[test]
-fn the_status_lists_a_limited_number() {
-    let jobs = vec![job("x"); LISTED + 1];
-    let answers = [Answer {
-        jobs,
-        ..answer("a", false, "")
-    }];
-    assert_eq!(listed(&answers).len(), LISTED);
 }
 
 #[test]

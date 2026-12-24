@@ -15,11 +15,14 @@ use tokio_util::task::TaskTracker;
 use crate::accounts::Retry;
 use crate::board::Board;
 use crate::error::EngineError;
+use crate::hold::DrainHold;
+use crate::live_log::LiveLogs;
 use crate::lock::lock;
 use crate::now::Now;
 use crate::one_job::OneJobMarks;
 use crate::pacer::Pacer;
 use crate::parts::Parts;
+use crate::pipeline::PipelineCache;
 use crate::runners::Directory;
 use crate::store::Store;
 use crate::sweep::Sightings;
@@ -37,14 +40,14 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | Lock | Guards | Held |
 /// |---|---|---|
 /// | `run` | the token that ends everything the engine started since the last start | to copy it, or put a new one there |
-/// | `forges` | the forge of each attached account | to copy it, or add one |
+/// | `forges` | the forge of each attached account | to copy it, or add or replace one |
 /// | `retry` | when an account that failed is tried again | to read or change it |
 /// | `backoff` | the starts that failed in a row | to read or change it |
 /// | `held` | the recovered instances nothing drives yet, and since when | to copy it, or add or remove one |
 /// | `lifecycles` | how to end each lifecycle and see its end | to add, find or remove one; cancelling under it wakes tasks and runs nothing |
 /// | `teardowns` | the instances that are being torn down | to add, find or remove one |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
-/// | in `store`, `board`, `directory`, `pacer` | see there | |
+/// | in `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
 /// Each is a leaf: no two of them are held at once, except `writing` in [`Store`], and none across an await.
 ///
@@ -58,6 +61,9 @@ pub(crate) struct Fleet {
     pub(crate) directory: Directory,
     pub(crate) pacer: Pacer,
     pub(crate) marks: OneJobMarks,
+    pub(crate) hold: DrainHold,
+    pub(crate) pipelines: PipelineCache,
+    pub(crate) live_logs: LiveLogs,
     pub(crate) run: Mutex<CancellationToken>,
     pub(crate) forges: Mutex<Forges>,
     pub(crate) retry: Mutex<Retry>,
@@ -100,6 +106,9 @@ impl Fleet {
             directory: Directory::new(parts.timings.runner_list),
             pacer: Pacer::new(parts.timings.spawn),
             marks: OneJobMarks::new(Arc::clone(&parts.os), parts.state_directory.join("one-job-unenforced")),
+            hold: DrainHold::default(),
+            pipelines: PipelineCache::default(),
+            live_logs: LiveLogs::default(),
             run: Mutex::default(),
             forges: Mutex::default(),
             retry: Mutex::new(Retry::new(parts.timings.retry)),

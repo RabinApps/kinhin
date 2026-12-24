@@ -1,0 +1,69 @@
+//! The commands. `RunCommands.swift`.
+
+mod control;
+mod start;
+mod status;
+
+use kinhin_daemon::{Daemon, SocketDoorway};
+use kinhin_domain::Redactor;
+
+use crate::arguments::Command;
+use crate::failure::Failure;
+use crate::output::Output;
+use crate::process::Machine;
+use control::Action;
+
+/// The version the daemon reports.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// How many log lines are shown when `-n` is no number, and the most there can be.
+const LOG_LINES: (usize, usize) = (50, 5_000);
+
+/// Runs `command` and returns the exit code of a command that did not fail.
+pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output) -> Result<u8, Failure> {
+    match command {
+        Command::Daemon => daemon(machine).await,
+        Command::Status(format) => status::run(machine, format, output).await,
+        Command::Start => start::run(machine, output).await,
+        Command::Stop(format) => control::run(&machine, Action::Stop, format, output).await,
+        Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
+        Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
+        Command::Logs { count } => logs(&machine, &count, output),
+    }
+}
+
+async fn daemon(machine: Machine) -> Result<u8, Failure> {
+    // Before anything is started, so that a request to end is never missed.
+    let ended = machine.listen()?;
+    let (workshop, writer) = machine.workshop()?;
+    let doorway = SocketDoorway::new(workshop.os.clone(), &workshop.paths);
+    let daemon = Daemon {
+        workshop,
+        writer,
+        doorway: std::sync::Arc::new(doorway),
+        version: VERSION.to_owned(),
+    };
+    daemon.run(ended).await.map_err(Failure::from).and(Ok(0))
+}
+
+/// Shows the end of the log file.
+fn logs(machine: &Machine, count: &str, output: &mut Output) -> Result<u8, Failure> {
+    let (usual, most) = LOG_LINES;
+    let count = count
+        .parse::<i64>()
+        .map_or(usual, |count| usize::try_from(count).unwrap_or(1));
+    let count = count.clamp(1, most);
+    let redactor = machine.redactor()?;
+    let folder = machine.paths().logs();
+    // A log that is missing or cannot be read is an empty one, as in Swift.
+    let log = std::fs::read(folder.join("kinhin.log")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    let mut newest: Vec<_> = log.lines().rev().filter(|line| !line.is_empty()).take(count).collect();
+    newest.reverse();
+    if newest.is_empty() {
+        output.print(&format!("no log lines yet; logs live at {}", folder.display()));
+    }
+    for line in newest {
+        output.print(&redactor.redact(line));
+    }
+    Ok(0)
+}

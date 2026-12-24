@@ -1,12 +1,14 @@
 //! A Gitea account for the scenarios.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use async_trait::async_trait;
 use kinhin_domain::{
     AccountName, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob, ForgeRateLimit,
-    ForgeRegistration, ForgeRunner, JobCorrelation, Secret,
+    ForgeRegistration, ForgeRunner, JobCorrelation, PipelineDetail, PipelineJob, PipelineLog, PipelineStep,
+    QueueActionsForge, Secret,
 };
 use kinhin_testkit::control::{Control, FakeError};
 use kinhin_testkit::forge::{FakeForge, ForgeOperation};
@@ -22,6 +24,8 @@ struct State {
     rate_limit: Option<ForgeRateLimit>,
     retires: BTreeSet<String>,
     hides_activity: bool,
+    /// What was done with the waiting jobs.
+    actions: Vec<&'static str>,
 }
 
 /// The testkit's forge under an account's name, with its own runners and jobs.
@@ -29,6 +33,8 @@ pub struct TestForge {
     account: AccountName,
     fake: FakeForge,
     state: Mutex<State>,
+    /// Whether waiting jobs can be queued again and skipped.
+    pub has_queue_actions: AtomicBool,
 }
 
 impl TestForge {
@@ -37,11 +43,21 @@ impl TestForge {
             account: AccountName::new(account).unwrap(),
             fake: FakeForge::gitea().with_scope(scope),
             state: Mutex::default(),
+            has_queue_actions: AtomicBool::new(false),
         }
     }
 
     fn change<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
         change(&mut self.state.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The testkit's forge behind it.
+    pub const fn fake(&self) -> &FakeForge {
+        &self.fake
+    }
+
+    pub fn queue_actions_done(&self) -> Vec<&'static str> {
+        self.change(|state| state.actions.clone())
     }
 
     pub const fn control(&self) -> &Control<ForgeOperation, ForgeError> {
@@ -225,5 +241,49 @@ impl Forge for TestForge {
 
     fn rate_limit(&self) -> Option<ForgeRateLimit> {
         self.change(|state| state.rate_limit)
+    }
+
+    async fn pipeline_detail(
+        &self,
+        runner_name: &str,
+        repository: Option<&str>,
+    ) -> Result<Option<PipelineDetail>, ForgeError> {
+        self.fake.pipeline_detail(runner_name, repository).await
+    }
+
+    async fn pipeline_log(
+        &self,
+        job: &PipelineJob,
+        step: Option<&PipelineStep>,
+    ) -> Result<Option<PipelineLog>, ForgeError> {
+        self.fake.pipeline_log(job, step).await
+    }
+
+    fn queue_actions(&self) -> Option<&dyn QueueActionsForge> {
+        self.has_queue_actions.load(Ordering::SeqCst).then_some(self)
+    }
+}
+
+/// The first of each succeeds, the second fails.
+#[async_trait]
+impl QueueActionsForge for TestForge {
+    async fn requeue_queued_jobs(&self) -> Result<(), ForgeError> {
+        self.act("requeue")
+    }
+
+    async fn skip_queued_jobs(&self) -> Result<(), ForgeError> {
+        self.act("skip")
+    }
+}
+
+impl TestForge {
+    fn act(&self, action: &'static str) -> Result<(), ForgeError> {
+        self.change(|state| {
+            if state.actions.contains(&action) {
+                return Err(FakeError::new("the forge is busy").into());
+            }
+            state.actions.push(action);
+            Ok(())
+        })
     }
 }

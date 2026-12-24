@@ -6,11 +6,13 @@
 //! the jumping clock alone.
 #![cfg(test)]
 
+mod actions;
 mod adoption;
 mod connector;
 mod control;
 mod failures;
 mod forge;
+mod pipelines;
 mod runtime;
 mod scaling;
 mod starting;

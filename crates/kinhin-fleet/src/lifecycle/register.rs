@@ -20,7 +20,8 @@ impl Worker {
     /// how the next engine knows that a strict instance may have run its job.
     pub(super) async fn register(&self, ip: Option<&str>) -> Result<(), LifecycleError> {
         self.enter(VmPhase::Registering);
-        let token = self.forge.mint_registration_token().await?;
+        let forge = self.forge();
+        let token = forge.mint_registration_token().await?;
         // What a failed script prints can hold it, and no pattern recognises it.
         self.fleet.parts.redactor.register_registration_secret(token.expose());
         let names = self.fleet.runner_names(&self.record);
@@ -30,7 +31,7 @@ impl Worker {
             record.runner_sudo = Some(route.runner_user_sudo);
         });
         let request = RegistrationRequest {
-            forge: &*self.forge,
+            forge: &*forge,
             token: &token,
             runner_tokens: &BTreeMap::new(),
             instance: &self.id,
@@ -63,9 +64,10 @@ impl Worker {
         if !self.is_one_job() || (refusal.is_none() && !result.succeeded()) {
             return;
         }
-        let account = self.forge.account();
+        let forge = self.forge();
+        let account = forge.account();
         if let Some(refusal) = refusal {
-            self.forge.mark_runners_not_limited_to_one_job();
+            forge.mark_runners_not_limited_to_one_job();
             self.warn(&format!("account '{account}': {refusal}"));
         }
         self.fleet.record_one_job(account.as_str(), refusal.is_none());

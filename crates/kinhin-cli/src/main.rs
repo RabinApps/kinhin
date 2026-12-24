@@ -1,10 +1,12 @@
-//! The kinhin command.
+//! The `kinhin-rs` command: an early version of `kinhin` in Rust.
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 
-/// The Rust command serves nothing yet. It says so and fails, so that no script mistakes it for the Swift one.
-fn main() -> ExitCode {
-    eprintln!("kinhin-rs is not ready for use yet: use the kinhin command");
-    ExitCode::FAILURE
+use kinhin_cli::Process;
+
+/// Makes the one async runtime of the process.
+#[tokio::main]
+async fn main() -> ExitCode {
+    ExitCode::from(kinhin_cli::run(Process::current()).await)
 }

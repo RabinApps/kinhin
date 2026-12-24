@@ -49,7 +49,8 @@ impl Fleet {
         let demand = self.poll_demand(is_paused).await;
         let plan = self.plan(&demand);
         // Asked again: a pause or a stop may have come while the forges were asked.
-        if !is_paused && !self.board.is_paused() && !run.is_cancelled() {
+        let is_held = self.board.is_paused() || self.hold.is_active(self.now.clock());
+        if !is_paused && !is_held && !run.is_cancelled() {
             self.scale_up(&plan, demand.depth);
             self.scale_down(&plan, &demand).await;
         }

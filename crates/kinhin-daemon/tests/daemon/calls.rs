@@ -1,0 +1,221 @@
+//! What each call does: `DaemonHandlerTests` and `docs/rpc-protocol.md`.
+
+use kinhin_daemon::{Client, Error};
+use kinhin_schema::SecretText;
+use kinhin_schema::rpc::{
+    AccountTokenReplaceRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest, HealingEventRequest, PipelineLogRequest,
+    QueuedJobRequest, RpcMethod, TokenReplaceRequest,
+};
+use kinhin_testkit::runtime::RuntimeOperation;
+use serde::Serialize;
+
+use crate::world::{World, until};
+
+async fn tell(client: &Client, method: RpcMethod) {
+    client.command(method, None).await.unwrap();
+}
+
+/// Why the daemon refused.
+async fn refusal(client: &Client, method: RpcMethod, parameters: &(impl Serialize + Sync)) -> String {
+    match client.command_with(method, parameters).await {
+        Err(Error::Rejected(why)) => why,
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn the_fleet_is_stopped_started_paused_and_drained() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let state = async || {
+        let status = daemon.status().await;
+        (status.running, status.paused, status.draining)
+    };
+    tell(client, RpcMethod::Stop).await;
+    assert_eq!(state().await, (false, false, Some(false)));
+    assert!(!world.file("fleet-running").exists());
+    tell(client, RpcMethod::Start).await;
+    tell(client, RpcMethod::Pause).await;
+    assert_eq!(state().await, (true, true, Some(false)));
+    tell(client, RpcMethod::Drain).await;
+    assert_eq!(state().await, (true, true, Some(true)));
+    tell(client, RpcMethod::Undrain).await;
+    assert_eq!(state().await, (true, true, Some(false)));
+    tell(client, RpcMethod::Drain).await;
+    // `DaemonDrainTests`: a resume is also the way out of a drain.
+    tell(client, RpcMethod::Resume).await;
+    assert_eq!(state().await, (true, false, Some(false)));
+    tell(client, RpcMethod::CancelTasks).await;
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn an_instance_can_be_deleted_and_a_job_pinned() {
+    let world = World::new();
+    world.wait_for_jobs(1);
+    let daemon = world.start().await;
+    let status = daemon
+        .until_status("an instance and a job", |status| {
+            !status.records.is_empty() && status.queued_jobs.as_ref().is_some_and(|jobs| !jobs.is_empty())
+        })
+        .await;
+    let client = &daemon.client;
+    let id = status.records[0].id.clone();
+    assert_eq!(client.pipeline_detail(&id).await.unwrap(), None);
+    let log = |id: &str, step_index| PipelineLogRequest {
+        id: id.to_owned(),
+        job_id: "1".to_owned(),
+        step_index,
+    };
+    assert_eq!(client.pipeline_log(&log(&id, Some(0))).await.unwrap(), None);
+
+    let job = status.queued_jobs.unwrap()[0].id.clone().unwrap();
+    let pin = |id: &str, index| QueuedJobRequest {
+        id: id.to_owned(),
+        index,
+    };
+    for index in [None, Some(0)] {
+        client
+            .command_with(RpcMethod::PinQueuedJob, &pin(&job, index))
+            .await
+            .unwrap();
+        let queued = daemon.status().await.queued_jobs.unwrap();
+        assert_eq!(queued[0].pinned, Some(true));
+        client
+            .command_with(RpcMethod::UnpinQueuedJob, &pin(&job, None))
+            .await
+            .unwrap();
+    }
+
+    tell(client, RpcMethod::Pause).await;
+    let asked = kinhin_schema::rpc::VmDeleteRequest { id };
+    client.command_with(RpcMethod::DeleteVm, &asked).await.unwrap();
+    until("it is gone", async || daemon.status().await.records.is_empty()).await;
+    assert!(world.outside.runtime.control().count(RuntimeOperation::Teardown) > 0);
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn what_cannot_be_done_is_refused_with_the_reason() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let vm = "'kinhin-1-deadbeef' is not a VM managed by kinhin";
+    let unknown = kinhin_schema::rpc::VmDeleteRequest {
+        id: "kinhin-1-deadbeef".to_owned(),
+    };
+    assert_eq!(refusal(client, RpcMethod::DeleteVm, &unknown).await, vm);
+    assert_eq!(refusal(client, RpcMethod::PipelineDetail, &unknown).await, vm);
+    let log = PipelineLogRequest {
+        id: "kinhin-1-deadbeef".to_owned(),
+        job_id: "1".to_owned(),
+        step_index: None,
+    };
+    assert_eq!(refusal(client, RpcMethod::PipelineLog, &log).await, vm);
+    for (method, index) in [
+        (RpcMethod::PinQueuedJob, None),
+        (RpcMethod::PinQueuedJob, Some(0)),
+        (RpcMethod::UnpinQueuedJob, None),
+    ] {
+        let job = QueuedJobRequest {
+            id: String::new(),
+            index,
+        };
+        assert!(refusal(client, method, &job).await.starts_with("no queued job ''"));
+    }
+    let gitea = ForgeJobsRequest { forge: ForgeId::Gitea };
+    for method in [RpcMethod::RequeueQueuedJobs, RpcMethod::SkipQueuedJobs] {
+        assert_eq!(
+            refusal(client, method, &gitea).await,
+            "no queue implementation for Gitea"
+        );
+    }
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn features_that_are_not_ported_are_refused_and_not_advertised() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let run = BenchStatusRequest { run_id: None };
+    let event = HealingEventRequest { id: "1".to_owned() };
+    let options = serde_json::json!({"intensity": "quick", "suites": []});
+    let benchmarks = "kinhin's Rust daemon does not have benchmarks yet";
+    assert!(refusal(client, RpcMethod::BenchStart, &options).await.contains("bench"));
+    assert!(
+        refusal(client, RpcMethod::BenchStatus, &run)
+            .await
+            .starts_with(benchmarks)
+    );
+    assert!(
+        refusal(client, RpcMethod::BenchCancel, &run)
+            .await
+            .starts_with(benchmarks)
+    );
+    let healing = "kinhin's Rust daemon does not have the healing agent yet";
+    for method in [
+        RpcMethod::HealingStatus,
+        RpcMethod::HealingApprove,
+        RpcMethod::HealingDismiss,
+    ] {
+        assert!(refusal(client, method, &event).await.starts_with(healing));
+    }
+    let telemetry = refusal(client, RpcMethod::TelemetryStatus, &event).await;
+    assert!(telemetry.contains("does not have telemetry yet"));
+
+    let capabilities = client.ping().await.unwrap().capabilities.unwrap();
+    assert!(
+        !capabilities
+            .iter()
+            .any(|name| ["bench", "healing", "telemetry"].iter().any(|it| name.starts_with(it)))
+    );
+    assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - 7);
+    daemon.end().await.unwrap();
+}
+
+/// `DaemonHandlerTests`: a swap for an account that is not configured is ignored.
+#[tokio::test]
+async fn a_token_is_swapped() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let swap = |account: &str| AccountTokenReplaceRequest {
+        account: account.to_owned(),
+        token: SecretText::new("another-token".to_owned()),
+    };
+    let method = RpcMethod::ReplaceAccountToken;
+    daemon
+        .client
+        .command_with(method.clone(), &swap("gitea"))
+        .await
+        .unwrap();
+    daemon
+        .client
+        .command_with(method.clone(), &swap("nobody"))
+        .await
+        .unwrap();
+    assert!(daemon.logged("token replaced for unknown account 'nobody' — ignoring"));
+    world.refuse("the token was refused");
+    let why = refusal(&daemon.client, method, &swap("gitea")).await;
+    assert!(
+        why.contains("the token was refused") && !why.contains("another-token"),
+        "{why}"
+    );
+
+    let pat = TokenReplaceRequest {
+        pat: SecretText::new("a-pat".to_owned()),
+    };
+    daemon.client.command_with(RpcMethod::ReplaceToken, &pat).await.unwrap();
+    assert!(daemon.logged("GitHub token replaced but GitHub is not configured — ignoring"));
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_status_can_be_asked_for_with_usage() {
+    let world = World::new();
+    let daemon = world.start().await;
+    // Nothing measures it yet, so it is left out as when the machine cannot.
+    assert_eq!(daemon.client.status(true).await.unwrap().host, None);
+    daemon.end().await.unwrap();
+}

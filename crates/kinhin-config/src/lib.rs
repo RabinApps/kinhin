@@ -63,7 +63,7 @@ pub use facts::{Facts, FileId, HostProbe};
 pub use fleet::Fleet;
 pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
 pub use image_updates::{ImageUpdateMode, ImageUpdates};
-pub use images::Image;
+pub use images::{DEFAULT_IMAGE, Image};
 pub use machine::Machine;
 pub use placement::{Placement, Size};
 pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
