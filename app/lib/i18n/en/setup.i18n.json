@@ -1,0 +1,161 @@
+{
+  "header": "Step {n} of {total} — {title}",
+  "badge": "Step {n} of {total}",
+  "steps": {
+    "connect": "Connect your code",
+    "machine": {
+      "mac": "Get this Mac ready",
+      "computer": "Get this machine ready"
+    },
+    "review": "Review & Start"
+  },
+  "subtitles": {
+    "connect": {
+      "mac": "Pick every forge kinhin should serve and paste a token. It stays in your Keychain.",
+      "computer": "Pick every forge kinhin should serve and paste a token. It stays in this machine's credential store."
+    },
+    "machine": "Install what you need to run jobs. You can add more later in Runtimes.",
+    "review": "Check the summary, then start. Change any of it later in Accounts and Runtimes."
+  },
+  "buttons": {
+    "skip": "Skip for now",
+    "openConfig": "Open config.yaml",
+    "next": "Continue",
+    "start": "Start fleet"
+  },
+  "startFailed": "Couldn't start the fleet",
+  "blockers": {
+    "connect": "Connect {forges} and choose a repository, project or group (step 1).",
+    "runtime": "Set up something to run jobs on (step 2): a Linux runtime (Docker or Apple container), or tart for macOS jobs.",
+    "runtimeDocker": "Set up something to run jobs on (step 2): Docker.",
+    "label": "Cannot continue yet: {reasons}",
+    "none": "Ready to start."
+  },
+  "mac": {
+    "title": "macOS jobs (optional)",
+    "subtitle": "Run macOS workflows in disposable virtual machines powered by tart. Skip this if you only need Linux jobs.",
+    "tart": "tart",
+    "baseImage": "Base image",
+    "prepare": "Prepare image",
+    "rebuild": "Rebuild image…",
+    "needsTart": "needs tart first",
+    "imageReady": "{image} ready ✓",
+    "imageMissing": "{image} not prepared yet — takes a while, once",
+    "imageBuilding": "Preparing the runner image — this takes a while…",
+    "cost": "Preparing the macOS image downloads and stores about {gb} GB and takes roughly {time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.",
+    "costTime": "20 to 60 minutes",
+    "rebuildTitle": "Rebuild the runner image?",
+    "rebuildMessage": "This replaces the existing image with a fresh bake from the selected base image and takes a while. Running VMs keep working; new ones use the rebuilt image.",
+    "rebuildConfirm": "Rebuild"
+  },
+  "linux": {
+    "title": "Linux jobs (optional)",
+    "subtitle": {
+      "mac": "Turn one on to run Linux workflows. Without tart, this is all you need.",
+      "computer": "Turn it on to run Linux workflows."
+    },
+    "setUp": "Set up Linux jobs…",
+    "none": "No Linux runtime is active.",
+    "appleContainer": "Apple container",
+    "docker": "Docker",
+    "tart": "Tart (Linux VM)",
+    "buildImage": "Build image…",
+    "macosLabel": "Your fleet labels include “macos”, so macOS jobs would be sent to this Linux VM. In config.yaml, remove “macos” from labels (add “linux” if jobs ask for it).",
+    "tartImage": "Base image saved. Rebuild the image for it to take effect.",
+    "switchedOn": {
+      "mac": "tart isn't installed, so {runtime} is on for Linux jobs. Change it below any time.",
+      "computer": "{runtime} is installed, so it is on for Linux jobs. Change it any time."
+    },
+    "chooseTitle": "Choose a Linux runtime",
+    "chooseHint": "Pick how this Mac runs Linux jobs. You can change this later in Runtimes.",
+    "summaries": {
+      "appleContainer": "VM-grade isolation, no daemon, high density, 8 GB/instance — Debian/Ubuntu-based image only, no amd64, beta.",
+      "docker": "Highest density if a Docker provider already runs; amd64 via emulation with JIT/Go/Java/.NET caveats; shared kernel.",
+      "tart": "Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image."
+    },
+    "needs": {
+      "appleContainer": "Apple container CLI (brew install container)",
+      "docker": "Docker Desktop, OrbStack or colima",
+      "tart": "tart (for macOS VMs too)"
+    },
+    "use": "Use it",
+    "installAndUse": "Install & use it",
+    "startAndUse": "Start service & use it",
+    "unavailable": "needs tart first"
+  },
+  "tools": {
+    "installed": "installed ✓",
+    "missing": "not installed",
+    "missingBecause": "not installed — {reason}",
+    "stopped": "installed, but its service isn't running",
+    "unsupported": "not supported — {reason}",
+    "install": "Install…",
+    "startService": "Start service"
+  },
+  "install": {
+    "title": "Install {tool}?",
+    "hint": "kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.",
+    "confirm": "Install",
+    "copy": "Copy Command",
+    "copied": "Copied",
+    "download": "Download {tool}",
+    "failed": "Couldn't start the install",
+    "brewTitle": "Homebrew isn't installed",
+    "brewHint": "kinhin installs {tool} with Homebrew. Install Homebrew first, or download {tool} yourself.",
+    "getBrew": "Get Homebrew"
+  },
+  "buildFailed": "Couldn't start the build",
+  "notSaved": "Not saved — {reason}",
+  "review": {
+    "title": "Review",
+    "serving": "Serving:",
+    "servingNothing": "Serving:  — not chosen yet",
+    "account": "•  {target} — {forge}, account {name}",
+    "runsOn": "Runs on:  {runtimes}",
+    "image": "Image:  still being prepared (about {gb} GB). It keeps going in the background; macOS jobs start once it finishes.",
+    "capacity": "Capacity:  {shares}",
+    "needed": "Still needed:",
+    "item": "•  {what}",
+    "autostart": "Start the fleet automatically at login",
+    "labels": {
+      "serving": "Serving",
+      "runsOn": "Runs on",
+      "image": "Image",
+      "capacity": "Capacity",
+      "needed": "Still needed"
+    },
+    "nothingChosen": "not chosen yet",
+    "imageShort": "still being prepared (about {gb} GB)",
+    "accountShort": "{target} — {forge}, account {name}"
+  },
+  "runsOn": {
+    "mac": "macOS jobs (tart)",
+    "both": "macOS jobs (tart) and Linux jobs ({linux})",
+    "linux": "Linux jobs only ({linux}) — macOS jobs need tart, which isn't set up",
+    "linuxHost": "Linux jobs ({linux})",
+    "nothing": "nothing yet"
+  },
+  "tune": {
+    "title": "Tune it (optional)",
+    "subtitle": "Split your capacity and see how toolchains work.",
+    "single": {
+      "mac": "Only one runtime is enabled, so there's nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac's capacity.",
+      "computer": "Only one runtime is enabled, so there's nothing to split."
+    },
+    "shares": "Shares always total 100%. {runtime} gets what the others leave: {percent}%.",
+    "share": "{runtime}, share in %",
+    "toolchains": "Toolchains",
+    "intro": "Every repo needs its own toolchains, and nothing is chosen in this app. Declare them in the repo's .kinhin/config.yml (or the older .kinhin.yml; enabled by a projects: entry with repo_file: true in config.yaml), or list them directly under projects[].toolchains in config.yaml.",
+    "repoTitle": "In the repo: .kinhin/config.yml",
+    "repoNote": "Commit this as .kinhin/config.yml in the repo, then enable it in config.yaml with the second snippet.",
+    "honorTitle": "In config.yaml: honor the repo file",
+    "honorNote": {
+      "mac": "Off by default: a repo file chooses what is installed on this Mac.",
+      "computer": "Off by default: a repo file chooses what is installed on this machine."
+    },
+    "directTitle": "In config.yaml: toolchains listed directly",
+    "directNote": "No repo file needed. These versions apply to every matching repo.",
+    "none": "Repos with neither get the plain base image, with no toolchains baked in. Their jobs can still run `kinhin-toolchain install` per job.",
+    "docs": "Read the docs: per-project toolchains"
+  }
+}

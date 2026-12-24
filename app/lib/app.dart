@@ -11,6 +11,7 @@ import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/app_preferences.dart';
+import 'state/accounts_controller.dart';
 import 'state/config_controller.dart';
 import 'state/eta_controller.dart';
 import 'state/fleet_controller.dart';
@@ -18,6 +19,7 @@ import 'state/host_controller.dart';
 import 'state/isolation_controller.dart';
 import 'state/jobs_controller.dart';
 import 'state/sheet_controllers.dart';
+import 'state/setup_controller.dart';
 import 'state/shell_model.dart';
 import 'state/toolchains_controller.dart';
 import 'state/preferences_store.dart';
@@ -92,6 +94,8 @@ class KinhinApp extends StatelessWidget {
         ]),
       ),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
+      ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
+      ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
     ],
     child: TranslationProvider(
       child: Builder(

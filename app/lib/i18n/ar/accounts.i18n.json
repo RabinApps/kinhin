@@ -1,0 +1,89 @@
+{
+  "picker": {
+    "title": "أين توجد شيفرتك؟",
+    "hint": "حدّد كل forge يجب أن يخدمه kinhin؛ يحصل كل منها على بطاقته أدناه.",
+    "experimental": "تجريبي"
+  },
+  "status": {
+    "notConnected": "غير متصل بعد.",
+    "noToken": "لا يوجد رمز بعد — الصق واحدًا للاتصال.",
+    "stored": {
+      "mac": "الرمز مخزّن في Keychain ✓ — الصق رمزًا جديدًا فقط لاستبداله."
+    },
+    "locked": {
+      "mac": "خطأ Keychain — {reason}"
+    },
+    "needsServer": "أدخل عنوان خادم {forge} أولًا.",
+    "needsToken": "الصق رمزًا أولًا.",
+    "checking": "جارٍ التحقق من الرمز…",
+    "refused": "لم يعمل ذلك الرمز — {reason}\nيحتاج — {needs}",
+    "connected": {
+      "few": "تم الاتصال ✓ — {n} مستودعات ظاهرة. اختر واحدًا أدناه.",
+      "many": "تم الاتصال ✓ — {n} مستودعًا ظاهرًا. اختر واحدًا أدناه.",
+      "one": "تم الاتصال ✓ — مستودع واحد ظاهر. اختر واحدًا أدناه.",
+      "other": "تم الاتصال ✓ — {n} مستودع ظاهر. اختر واحدًا أدناه.",
+      "two": "تم الاتصال ✓ — مستودعان ظاهران. اختر واحدًا أدناه.",
+      "zero": "تم الاتصال ✓ — {n} مستودع ظاهر. اختر واحدًا أدناه."
+    },
+    "serving": "يخدم الآن {scope} ✓",
+    "servingOn": "يخدم الآن {scope} على {forge} ✓",
+    "tokenNotSaved": "تعذّر حفظ الرمز — {reason}",
+    "notSaved": "لم يُحفظ — {reason}",
+    "notRemoved": "تعذّرت الإزالة — {reason}"
+  },
+  "card": {
+    "serverOf": "عنوان خادم {forge}",
+    "tokenOf": "رمز وصول {name}",
+    "pasteToken": "الصق رمز وصول {forge}",
+    "connect": "اتصال",
+    "replace": "استبدال",
+    "connectFirst": "اتصل أولًا لاختيار مستودع",
+    "scopeOf": "مستودع {forge} أو المؤسسة المراد خدمتها",
+    "gitHubHint": {
+      "mac": "استخدم owner/name لمستودع واحد، أو اسم مؤسسة فقط لخدمة كل مستودعاتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا. تُستضاف GitHub افتراضيًا على github.com. أضف مضيف enterprise فقط لـ GHES (https://github.example.com) أو إقامة بيانات GHEC (https://acme.ghe.com)."
+    },
+    "hint": {
+      "mac": "استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا."
+    }
+  },
+  "scopeLabel": {
+    "repository": "مستودع أو مؤسسة",
+    "gitlab": "مجموعة أو مشروع",
+    "buildkite": "المؤسسة والمجموعة",
+    "azuredevops": "Agent pool",
+    "bitbucket": "Workspace أو workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name، أو اسم مؤسسة",
+    "gitlab": "group/subgroup أو group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "agent pool name",
+    "bitbucket": "workspace، أو workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "مثال: https://github.example.com أو https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (اختياري)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "إيقاف خدمة {name}؟",
+    "message": "سيؤدي هذا إلى إزالة حسابه ورمزه.",
+    "confirm": "إزالة الحساب والرمز"
+  },
+  "more": {
+    "title": "حسابات أخرى…",
+    "subtitle": "اخدم حسابات إضافية (مؤسسة أخرى أو خادمًا ثانيًا أو مجموعة GitLab) برموزها الخاصة.",
+    "pastePersonal": "الصق رمز وصول شخصي",
+    "add": "إضافة حساب",
+    "name": "الاسم",
+    "nameHint": "الاسم، مثل work",
+    "addButton": "إضافة حساب",
+    "added": "تمت إضافة '{name}' — الصق رمزه أدناه.",
+    "removed": "تمت إزالة '{name}'.",
+    "notAdded": "لم تتم الإضافة — {reason}",
+    "needsServer": "لم تتم الإضافة — أدخل عنوان خادم {forge}."
+  },
+  "needs": {
+    "title": "أذونات الرمز المطلوبة"
+  }
+}

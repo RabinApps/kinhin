@@ -52,8 +52,9 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$phases$en phases = Translations$phases$en.internal(_root);
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
   late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
+  late final Translations$accounts$en accounts = Translations$accounts$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
-  late final Translations$tasks$en tasks = Translations$tasks$en.internal(_root);
+  late final Translations$setup$en setup = Translations$setup$en.internal(_root);
 }
 
 // Path: sections
@@ -311,6 +312,36 @@ class Translations$jobs$en {
   String get cancelFailed => 'Couldn\'t stop it';
 }
 
+// Path: accounts
+class Translations$accounts$en {
+  Translations$accounts$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$accounts$subtitle$en subtitle = Translations$accounts$subtitle$en.internal(_root);
+
+  /// en: 'config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.'
+  String configProblem({required Object reason}) =>
+      'config.yaml has a problem — ${reason}. Fix it in Runtimes → Edit YAML.';
+
+  /// en: 'Open config'
+  String get openConfig => 'Open config';
+
+  /// en: 'Couldn't open it'
+  String get openFailed => 'Couldn\'t open it';
+
+  late final Translations$accounts$picker$en picker = Translations$accounts$picker$en.internal(_root);
+  late final Translations$accounts$status$en status = Translations$accounts$status$en.internal(_root);
+  late final Translations$accounts$card$en card = Translations$accounts$card$en.internal(_root);
+  late final Translations$accounts$scopeLabel$en scopeLabel = Translations$accounts$scopeLabel$en.internal(_root);
+  late final Translations$accounts$scopeHint$en scopeHint = Translations$accounts$scopeHint$en.internal(_root);
+  late final Translations$accounts$serverHint$en serverHint = Translations$accounts$serverHint$en.internal(_root);
+  late final Translations$accounts$removal$en removal = Translations$accounts$removal$en.internal(_root);
+  late final Translations$accounts$more$en more = Translations$accounts$more$en.internal(_root);
+  late final Translations$accounts$needs$en needs = Translations$accounts$needs$en.internal(_root);
+}
+
 // Path: fleet
 class Translations$fleet$en {
   Translations$fleet$en.internal(this._root);
@@ -329,92 +360,344 @@ class Translations$fleet$en {
   late final Translations$fleet$queue$en queue = Translations$fleet$queue$en.internal(_root);
 }
 
-// Path: tasks
-class Translations$tasks$en {
-  Translations$tasks$en.internal(this._root);
+// Path: setup
+class Translations$setup$en {
+  Translations$setup$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Cron jobs and one-off tasks, each run on its own.'
-  String get subtitle => 'Cron jobs and one-off tasks, each run on its own.';
+  /// en: 'Step {n} of {total} — {title}'
+  String header({required Object n, required Object total, required Object title}) =>
+      'Step ${n} of ${total} — ${title}';
 
-  /// en: 'New Task…'
-  String get newTask => 'New Task…';
+  /// en: 'Step {n} of {total}'
+  String badge({required Object n, required Object total}) => 'Step ${n} of ${total}';
 
-  /// en: 'Run a Command…'
-  String get runCommand => 'Run a Command…';
+  late final Translations$setup$steps$en steps = Translations$setup$steps$en.internal(_root);
+  late final Translations$setup$subtitles$en subtitles = Translations$setup$subtitles$en.internal(_root);
+  late final Translations$setup$buttons$en buttons = Translations$setup$buttons$en.internal(_root);
 
-  /// en: 'The kinhin daemon isn't running, so no scheduled task will start. Missed runs follow each task's missed setting when it returns.'
-  String get stopped =>
-      'The kinhin daemon isn\'t running, so no scheduled task will start. Missed runs follow each task\'s missed setting when it returns.';
+  /// en: 'Couldn't start the fleet'
+  String get startFailed => 'Couldn\'t start the fleet';
 
-  /// en: 'Open Daemon Settings'
-  String get openDaemonSettings => 'Open Daemon Settings';
+  late final Translations$setup$blockers$en blockers = Translations$setup$blockers$en.internal(_root);
+  late final Translations$setup$mac$en mac = Translations$setup$mac$en.internal(_root);
+  late final Translations$setup$linux$en linux = Translations$setup$linux$en.internal(_root);
+  late final Translations$setup$tools$en tools = Translations$setup$tools$en.internal(_root);
+  late final Translations$setup$install$en install = Translations$setup$install$en.internal(_root);
 
-  /// en: 'Tasks are read-only until the daemon is back.'
-  String get readOnly => 'Tasks are read-only until the daemon is back.';
+  /// en: 'Couldn't start the build'
+  String get buildFailed => 'Couldn\'t start the build';
 
-  /// en: 'Open config.yaml'
-  String get openConfig => 'Open config.yaml';
+  /// en: 'Not saved — {reason}'
+  String notSaved({required Object reason}) => 'Not saved — ${reason}';
 
-  /// en: 'Couldn't open {path}'
-  String cannotOpen({required Object path}) => 'Couldn\'t open ${path}';
+  late final Translations$setup$review$en review = Translations$setup$review$en.internal(_root);
+  late final Translations$setup$runsOn$en runsOn = Translations$setup$runsOn$en.internal(_root);
+  late final Translations$setup$tune$en tune = Translations$setup$tune$en.internal(_root);
+}
 
-  late final Translations$tasks$empty$en empty = Translations$tasks$empty$en.internal(_root);
+// Path: accounts.subtitle
+class Translations$accounts$subtitle$en {
+  Translations$accounts$subtitle$en.internal(this._root);
 
-  /// en: 'A scheduled run was missed. {name} ran once to catch up.'
-  String caughtUp({required Object name}) => 'A scheduled run was missed. ${name} ran once to catch up.';
+  final Translations _root; // ignore: unused_field
 
-  /// en: '{name} missed a scheduled run while kinhin was not running.'
-  String missedRun({required Object name}) => '${name} missed a scheduled run while kinhin was not running.';
+  // Translations
 
-  /// en: 'See run'
-  String get seeRun => 'See run';
+  /// en: 'Where kinhin picks up jobs. Tokens live in your Keychain, never in a file.'
+  String get mac => 'Where kinhin picks up jobs. Tokens live in your Keychain, never in a file.';
 
-  late final Translations$tasks$tiles$en tiles = Translations$tasks$tiles$en.internal(_root);
-  late final Translations$tasks$list$en list = Translations$tasks$list$en.internal(_root);
+  /// en: 'Where kinhin picks up jobs. Tokens live in this machine's credential store, never in config.yaml.'
+  String get computer =>
+      'Where kinhin picks up jobs. Tokens live in this machine\'s credential store, never in config.yaml.';
+}
 
-  /// en: 'Select a task'
-  String get select => 'Select a task';
+// Path: accounts.picker
+class Translations$accounts$picker$en {
+  Translations$accounts$picker$en.internal(this._root);
 
-  /// en: '‹ All tasks'
-  String get back => '‹ All tasks';
+  final Translations _root; // ignore: unused_field
 
-  /// en: 'Run now'
-  String get runNow => 'Run now';
+  // Translations
 
-  /// en: 'Edit…'
-  String get edit => 'Edit…';
+  /// en: 'Where does your code live?'
+  String get title => 'Where does your code live?';
 
-  /// en: 'Cancel run'
-  String get cancelRun => 'Cancel run';
+  /// en: 'Select every forge kinhin should serve; each gets its own card below.'
+  String get hint => 'Select every forge kinhin should serve; each gets its own card below.';
 
-  /// en: '{schedule} · next run {time}'
-  String nextRunAt({required Object schedule, required Object time}) => '${schedule} · next run ${time}';
+  /// en: 'Experimental'
+  String get experimental => 'Experimental';
+}
 
-  late final Translations$tasks$running$en running = Translations$tasks$running$en.internal(_root);
-  late final Translations$tasks$places$en places = Translations$tasks$places$en.internal(_root);
-  late final Translations$tasks$states$en states = Translations$tasks$states$en.internal(_root);
-  late final Translations$tasks$triggers$en triggers = Translations$tasks$triggers$en.internal(_root);
-  late final Translations$tasks$reasons$en reasons = Translations$tasks$reasons$en.internal(_root);
-  late final Translations$tasks$schedule$en schedule = Translations$tasks$schedule$en.internal(_root);
-  late final Translations$tasks$time$en time = Translations$tasks$time$en.internal(_root);
-  late final Translations$tasks$bytes$en bytes = Translations$tasks$bytes$en.internal(_root);
-  late final Translations$tasks$overlap$en overlap = Translations$tasks$overlap$en.internal(_root);
-  late final Translations$tasks$whenMissed$en whenMissed = Translations$tasks$whenMissed$en.internal(_root);
-  late final Translations$tasks$check$en check = Translations$tasks$check$en.internal(_root);
-  late final Translations$tasks$history$en history = Translations$tasks$history$en.internal(_root);
-  late final Translations$tasks$log$en log = Translations$tasks$log$en.internal(_root);
-  late final Translations$tasks$artifacts$en artifacts = Translations$tasks$artifacts$en.internal(_root);
-  late final Translations$tasks$settings$en settings = Translations$tasks$settings$en.internal(_root);
-  late final Translations$tasks$isolationDetail$en isolationDetail = Translations$tasks$isolationDetail$en.internal(
+// Path: accounts.status
+class Translations$accounts$status$en {
+  Translations$accounts$status$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Not connected yet.'
+  String get notConnected => 'Not connected yet.';
+
+  /// en: 'No token yet — paste one to connect.'
+  String get noToken => 'No token yet — paste one to connect.';
+
+  late final Translations$accounts$status$stored$en stored = Translations$accounts$status$stored$en.internal(_root);
+  late final Translations$accounts$status$locked$en locked = Translations$accounts$status$locked$en.internal(_root);
+
+  /// en: 'Enter your {forge} server address first.'
+  String needsServer({required Object forge}) => 'Enter your ${forge} server address first.';
+
+  /// en: 'Paste a token first.'
+  String get needsToken => 'Paste a token first.';
+
+  /// en: 'Checking the token…'
+  String get checking => 'Checking the token…';
+
+  /// en: 'That token didn't work — {reason} It needs — {needs}'
+  String refused({required Object reason, required Object needs}) =>
+      'That token didn\'t work — ${reason}\nIt needs — ${needs}';
+
+  /// en: '(one) {Connected ✓ — {n} repository visible. Pick one below.} (other) {Connected ✓ — {n} repositories visible. Pick one below.}'
+  String connected({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: 'Connected ✓ — ${n} repository visible. Pick one below.',
+    other: 'Connected ✓ — ${n} repositories visible. Pick one below.',
+  );
+
+  /// en: 'Now serving {scope} ✓'
+  String serving({required Object scope}) => 'Now serving ${scope} ✓';
+
+  /// en: 'Now serving {scope} on {forge} ✓'
+  String servingOn({required Object scope, required Object forge}) => 'Now serving ${scope} on ${forge} ✓';
+
+  /// en: 'Couldn't save the token — {reason}'
+  String tokenNotSaved({required Object reason}) => 'Couldn\'t save the token — ${reason}';
+
+  /// en: 'Not saved — {reason}'
+  String notSaved({required Object reason}) => 'Not saved — ${reason}';
+
+  /// en: 'Couldn't remove — {reason}'
+  String notRemoved({required Object reason}) => 'Couldn\'t remove — ${reason}';
+}
+
+// Path: accounts.card
+class Translations$accounts$card$en {
+  Translations$accounts$card$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Server address'
+  String get server => 'Server address';
+
+  /// en: '{forge} server address'
+  String serverOf({required Object forge}) => '${forge} server address';
+
+  /// en: 'Access token'
+  String get token => 'Access token';
+
+  /// en: '{name} access token'
+  String tokenOf({required Object name}) => '${name} access token';
+
+  /// en: 'Paste a {forge} access token'
+  String pasteToken({required Object forge}) => 'Paste a ${forge} access token';
+
+  /// en: 'Connect'
+  String get connect => 'Connect';
+
+  /// en: 'Replace'
+  String get replace => 'Replace';
+
+  /// en: 'Connect first to choose a repository'
+  String get connectFirst => 'Connect first to choose a repository';
+
+  /// en: 'Show the repositories that the token can see'
+  String get showRepositories => 'Show the repositories that the token can see';
+
+  /// en: '{forge} repository or organization to serve'
+  String scopeOf({required Object forge}) => '${forge} repository or organization to serve';
+
+  late final Translations$accounts$card$gitHubHint$en gitHubHint = Translations$accounts$card$gitHubHint$en.internal(
     _root,
   );
-  late final Translations$tasks$failures$en failures = Translations$tasks$failures$en.internal(_root);
-  late final Translations$tasks$form$en form = Translations$tasks$form$en.internal(_root);
-  late final Translations$tasks$command$en command = Translations$tasks$command$en.internal(_root);
+  late final Translations$accounts$card$hint$en hint = Translations$accounts$card$hint$en.internal(_root);
+}
+
+// Path: accounts.scopeLabel
+class Translations$accounts$scopeLabel$en {
+  Translations$accounts$scopeLabel$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Repository or org'
+  String get repository => 'Repository or org';
+
+  /// en: 'Group or project'
+  String get gitlab => 'Group or project';
+
+  /// en: 'Organization and cluster'
+  String get buildkite => 'Organization and cluster';
+
+  /// en: 'Agent pool'
+  String get azuredevops => 'Agent pool';
+
+  /// en: 'Workspace or workspace/repo'
+  String get bitbucket => 'Workspace or workspace/repo';
+}
+
+// Path: accounts.scopeHint
+class Translations$accounts$scopeHint$en {
+  Translations$accounts$scopeHint$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'owner/name, or an org name'
+  String get repository => 'owner/name, or an org name';
+
+  /// en: 'group/subgroup or group/project'
+  String get gitlab => 'group/subgroup or group/project';
+
+  /// en: 'org-slug/cluster'
+  String get buildkite => 'org-slug/cluster';
+
+  /// en: 'agent pool name'
+  String get azuredevops => 'agent pool name';
+
+  /// en: 'workspace, or workspace/repo-slug'
+  String get bitbucket => 'workspace, or workspace/repo-slug';
+}
+
+// Path: accounts.serverHint
+class Translations$accounts$serverHint$en {
+  Translations$accounts$serverHint$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'e.g. https://github.example.com or https://acme.ghe.com'
+  String get github => 'e.g. https://github.example.com or https://acme.ghe.com';
+
+  /// en: 'https://gitlab.com (optional)'
+  String get gitlab => 'https://gitlab.com (optional)';
+
+  /// en: 'https://gitea.example.com'
+  String get gitea => 'https://gitea.example.com';
+
+  /// en: 'https://dev.azure.com/your-org'
+  String get azuredevops => 'https://dev.azure.com/your-org';
+}
+
+// Path: accounts.removal
+class Translations$accounts$removal$en {
+  Translations$accounts$removal$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Stop serving {name}?'
+  String title({required Object name}) => 'Stop serving ${name}?';
+
+  /// en: 'This removes its account and token.'
+  String get message => 'This removes its account and token.';
+
+  /// en: 'Remove account and token'
+  String get confirm => 'Remove account and token';
+}
+
+// Path: accounts.more
+class Translations$accounts$more$en {
+  Translations$accounts$more$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'More accounts…'
+  String get title => 'More accounts…';
+
+  /// en: 'Serve additional accounts (another org, a second server, a GitLab group) with their own tokens.'
+  String get subtitle =>
+      'Serve additional accounts (another org, a second server, a GitLab group) with their own tokens.';
+
+  /// en: 'The add form is hidden until config.yaml loads.'
+  String get hidden => 'The add form is hidden until config.yaml loads.';
+
+  /// en: 'Paste a personal access token'
+  String get pastePersonal => 'Paste a personal access token';
+
+  /// en: 'Add an account'
+  String get add => 'Add an account';
+
+  /// en: 'Forge'
+  String get forge => 'Forge';
+
+  /// en: 'Name'
+  String get name => 'Name';
+
+  /// en: 'name, e.g. work'
+  String get nameHint => 'name, e.g. work';
+
+  /// en: 'Add account'
+  String get addButton => 'Add account';
+
+  /// en: 'Added '{name}' — paste its token below.'
+  String added({required Object name}) => 'Added \'${name}\' — paste its token below.';
+
+  /// en: 'Removed '{name}'.'
+  String removed({required Object name}) => 'Removed \'${name}\'.';
+
+  /// en: 'Not added — {reason}'
+  String notAdded({required Object reason}) => 'Not added — ${reason}';
+
+  /// en: 'Not added — enter the {forge} server address.'
+  String needsServer({required Object forge}) => 'Not added — enter the ${forge} server address.';
+
+  /// en: 'an account named '{name}' already exists'
+  String nameTaken({required Object name}) => 'an account named \'${name}\' already exists';
+}
+
+// Path: accounts.needs
+class Translations$accounts$needs$en {
+  Translations$accounts$needs$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Token permissions needed'
+  String get title => 'Token permissions needed';
+
+  /// en: 'Create token…'
+  String get create => 'Create token…';
+
+  /// en: 'Create token: {kind}'
+  String createFor({required Object kind}) => 'Create token: ${kind}';
+
+  late final Translations$accounts$needs$kinds$en kinds = Translations$accounts$needs$kinds$en.internal(_root);
+  late final Translations$accounts$needs$github$en github = Translations$accounts$needs$github$en.internal(_root);
+  late final Translations$accounts$needs$gitea$en gitea = Translations$accounts$needs$gitea$en.internal(_root);
+  late final Translations$accounts$needs$gitlab$en gitlab = Translations$accounts$needs$gitlab$en.internal(_root);
+  late final Translations$accounts$needs$buildkite$en buildkite = Translations$accounts$needs$buildkite$en.internal(
+    _root,
+  );
+  late final Translations$accounts$needs$azuredevops$en azuredevops =
+      Translations$accounts$needs$azuredevops$en.internal(_root);
+  late final Translations$accounts$needs$bitbucket$en bitbucket = Translations$accounts$needs$bitbucket$en.internal(
+    _root,
+  );
 }
 
 // Path: fleet.state
@@ -662,994 +945,817 @@ class Translations$fleet$queue$en {
   String more({required Object n}) => '${n} more';
 }
 
-// Path: tasks.empty
-class Translations$tasks$empty$en {
-  Translations$tasks$empty$en.internal(this._root);
+// Path: setup.steps
+class Translations$setup$steps$en {
+  Translations$setup$steps$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'No tasks yet'
-  String get title => 'No tasks yet';
+  /// en: 'Connect your code'
+  String get connect => 'Connect your code';
 
-  /// en: 'Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.'
-  String get text =>
-      'Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.';
+  late final Translations$setup$steps$machine$en machine = Translations$setup$steps$machine$en.internal(_root);
+
+  /// en: 'Review & Start'
+  String get review => 'Review & Start';
 }
 
-// Path: tasks.tiles
-class Translations$tasks$tiles$en {
-  Translations$tasks$tiles$en.internal(this._root);
+// Path: setup.subtitles
+class Translations$setup$subtitles$en {
+  Translations$setup$subtitles$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
+  late final Translations$setup$subtitles$connect$en connect = Translations$setup$subtitles$connect$en.internal(_root);
 
-  /// en: 'Next run'
-  String get nextRun => 'Next run';
+  /// en: 'Install what you need to run jobs. You can add more later in Runtimes.'
+  String get machine => 'Install what you need to run jobs. You can add more later in Runtimes.';
 
-  /// en: 'Last 24 hours'
-  String get lastDay => 'Last 24 hours';
-
-  /// en: '(one) {{n} succeeded} (other) {{n} succeeded}'
-  String succeeded({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-    n,
-    one: '${n} succeeded',
-    other: '${n} succeeded',
-  );
-
-  /// en: '{failed} failed · {missed} missed'
-  String failedMissed({required Object failed, required Object missed}) => '${failed} failed · ${missed} missed';
-
-  /// en: 'Running now'
-  String get runningNow => 'Running now';
-
-  /// en: '(one) {{n} task} (other) {{n} tasks}'
-  String tasks({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} task', other: '${n} tasks');
-
-  /// en: '{sandboxed} sandboxed · {vm} in a VM · {unisolated} unisolated'
-  String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
-      '${sandboxed} sandboxed · ${vm} in a VM · ${unisolated} unisolated';
-
-  /// en: '{n} in Docker'
-  String docker({required Object n}) => '${n} in Docker';
+  /// en: 'Check the summary, then start. Change any of it later in Accounts and Runtimes.'
+  String get review => 'Check the summary, then start. Change any of it later in Accounts and Runtimes.';
 }
 
-// Path: tasks.list
-class Translations$tasks$list$en {
-  Translations$tasks$list$en.internal(this._root);
+// Path: setup.buttons
+class Translations$setup$buttons$en {
+  Translations$setup$buttons$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'All tasks'
-  String get title => 'All tasks';
+  /// en: 'Skip for now'
+  String get skip => 'Skip for now';
 
-  /// en: 'CI jobs stay on Fleet. These are runs kinhin starts itself.'
-  String get subtitle => 'CI jobs stay on Fleet. These are runs kinhin starts itself.';
+  /// en: 'Open config.yaml'
+  String get openConfig => 'Open config.yaml';
 
-  /// en: 'Task'
-  String get task => 'Task';
+  /// en: 'Continue'
+  String get next => 'Continue';
 
-  /// en: 'Isolation'
-  String get isolation => 'Isolation';
-
-  /// en: 'Next run'
-  String get nextRun => 'Next run';
-
-  /// en: 'Last run'
-  String get lastRun => 'Last run';
-
-  /// en: 'On'
-  String get on => 'On';
-
-  /// en: 'Disabled'
-  String get disabled => 'Disabled';
-
-  /// en: '{place} · next {next} · last {last}'
-  String line({required Object place, required Object next, required Object last}) =>
-      '${place} · next ${next} · last ${last}';
-
-  /// en: 'Schedule {name}'
-  String schedule({required Object name}) => 'Schedule ${name}';
-
-  /// en: '{name} is unisolated: it runs as your user with no sandbox.'
-  String unisolated({required Object name}) => '${name} is unisolated: it runs as your user with no sandbox.';
-
-  /// en: '{name} can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.'
-  String cannotRunMac({required Object name}) =>
-      '${name} can\'t run: on a Mac, isolation strict doesn\'t allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.';
-
-  /// en: '{name} can't run on this machine with its isolation and runtime. Change them in its settings.'
-  String cannotRun({required Object name}) =>
-      '${name} can\'t run on this machine with its isolation and runtime. Change them in its settings.';
+  /// en: 'Start fleet'
+  String get start => 'Start fleet';
 }
 
-// Path: tasks.running
-class Translations$tasks$running$en {
-  Translations$tasks$running$en.internal(this._root);
+// Path: setup.blockers
+class Translations$setup$blockers$en {
+  Translations$setup$blockers$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Running · started {time}'
-  String since({required Object time}) => 'Running · started ${time}';
+  /// en: 'Connect {forges} and choose a repository, project or group (step 1).'
+  String connect({required Object forges}) => 'Connect ${forges} and choose a repository, project or group (step 1).';
 
-  /// en: '{used} of {all} retries used'
-  String retries({required Object used, required Object all}) => '${used} of ${all} retries used';
+  /// en: 'Set up something to run jobs on (step 2): a Linux runtime (Docker or Apple container), or tart for macOS jobs.'
+  String get runtime =>
+      'Set up something to run jobs on (step 2): a Linux runtime (Docker or Apple container), or tart for macOS jobs.';
 
-  /// en: 'Output shows the newest 500 lines. The full log is saved when the run ends.'
-  String get note => 'Output shows the newest 500 lines. The full log is saved when the run ends.';
+  /// en: 'Set up something to run jobs on (step 2): Docker.'
+  String get runtimeDocker => 'Set up something to run jobs on (step 2): Docker.';
+
+  /// en: 'Cannot continue yet: {reasons}'
+  String label({required Object reasons}) => 'Cannot continue yet: ${reasons}';
+
+  /// en: 'Ready to start.'
+  String get none => 'Ready to start.';
 }
 
-// Path: tasks.places
-class Translations$tasks$places$en {
-  Translations$tasks$places$en.internal(this._root);
+// Path: setup.mac
+class Translations$setup$mac$en {
+  Translations$setup$mac$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'VM'
-  String get vm => 'VM';
+  /// en: 'macOS jobs (optional)'
+  String get title => 'macOS jobs (optional)';
+
+  /// en: 'Run macOS workflows in disposable virtual machines powered by tart. Skip this if you only need Linux jobs.'
+  String get subtitle =>
+      'Run macOS workflows in disposable virtual machines powered by tart. Skip this if you only need Linux jobs.';
+
+  /// en: 'tart'
+  String get tart => 'tart';
+
+  /// en: 'Base image'
+  String get baseImage => 'Base image';
+
+  /// en: 'Prepare image'
+  String get prepare => 'Prepare image';
+
+  /// en: 'Rebuild image…'
+  String get rebuild => 'Rebuild image…';
+
+  /// en: 'needs tart first'
+  String get needsTart => 'needs tart first';
+
+  /// en: '{image} ready ✓'
+  String imageReady({required Object image}) => '${image} ready ✓';
+
+  /// en: '{image} not prepared yet — takes a while, once'
+  String imageMissing({required Object image}) => '${image} not prepared yet — takes a while, once';
+
+  /// en: 'Preparing the runner image — this takes a while…'
+  String get imageBuilding => 'Preparing the runner image — this takes a while…';
+
+  /// en: 'Preparing the macOS image downloads and stores about {gb} GB and takes roughly {time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.'
+  String cost({required Object gb, required Object time}) =>
+      'Preparing the macOS image downloads and stores about ${gb} GB and takes roughly ${time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.';
+
+  /// en: '20 to 60 minutes'
+  String get costTime => '20 to 60 minutes';
+
+  /// en: 'Rebuild the runner image?'
+  String get rebuildTitle => 'Rebuild the runner image?';
+
+  /// en: 'This replaces the existing image with a fresh bake from the selected base image and takes a while. Running VMs keep working; new ones use the rebuilt image.'
+  String get rebuildMessage =>
+      'This replaces the existing image with a fresh bake from the selected base image and takes a while. Running VMs keep working; new ones use the rebuilt image.';
+
+  /// en: 'Rebuild'
+  String get rebuildConfirm => 'Rebuild';
+}
+
+// Path: setup.linux
+class Translations$setup$linux$en {
+  Translations$setup$linux$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Linux jobs (optional)'
+  String get title => 'Linux jobs (optional)';
+
+  late final Translations$setup$linux$subtitle$en subtitle = Translations$setup$linux$subtitle$en.internal(_root);
+
+  /// en: 'Set up Linux jobs…'
+  String get setUp => 'Set up Linux jobs…';
+
+  /// en: 'No Linux runtime is active.'
+  String get none => 'No Linux runtime is active.';
+
+  /// en: 'Apple container'
+  String get appleContainer => 'Apple container';
 
   /// en: 'Docker'
   String get docker => 'Docker';
 
-  /// en: 'Sandboxed'
-  String get sandboxed => 'Sandboxed';
+  /// en: 'Tart (Linux VM)'
+  String get tart => 'Tart (Linux VM)';
 
-  /// en: 'Sandbox user'
-  String get sandboxUser => 'Sandbox user';
+  /// en: 'Build image…'
+  String get buildImage => 'Build image…';
 
-  /// en: 'Sandbox (you)'
-  String get sandboxYou => 'Sandbox (you)';
+  /// en: 'Your fleet labels include “macos”, so macOS jobs would be sent to this Linux VM. In config.yaml, remove “macos” from labels (add “linux” if jobs ask for it).'
+  String get macosLabel =>
+      'Your fleet labels include “macos”, so macOS jobs would be sent to this Linux VM. In config.yaml, remove “macos” from labels (add “linux” if jobs ask for it).';
 
-  /// en: 'Unisolated'
-  String get unisolated => 'Unisolated';
+  /// en: 'Base image saved. Rebuild the image for it to take effect.'
+  String get tartImage => 'Base image saved. Rebuild the image for it to take effect.';
 
-  /// en: 'Can't run'
-  String get unavailable => 'Can\'t run';
+  late final Translations$setup$linux$switchedOn$en switchedOn = Translations$setup$linux$switchedOn$en.internal(_root);
+
+  /// en: 'Choose a Linux runtime'
+  String get chooseTitle => 'Choose a Linux runtime';
+
+  /// en: 'Pick how this Mac runs Linux jobs. You can change this later in Runtimes.'
+  String get chooseHint => 'Pick how this Mac runs Linux jobs. You can change this later in Runtimes.';
+
+  late final Translations$setup$linux$summaries$en summaries = Translations$setup$linux$summaries$en.internal(_root);
+  late final Translations$setup$linux$needs$en needs = Translations$setup$linux$needs$en.internal(_root);
+
+  /// en: 'Use it'
+  String get use => 'Use it';
+
+  /// en: 'Install & use it'
+  String get installAndUse => 'Install & use it';
+
+  /// en: 'Start service & use it'
+  String get startAndUse => 'Start service & use it';
+
+  /// en: 'needs tart first'
+  String get unavailable => 'needs tart first';
 }
 
-// Path: tasks.states
-class Translations$tasks$states$en {
-  Translations$tasks$states$en.internal(this._root);
+// Path: setup.tools
+class Translations$setup$tools$en {
+  Translations$setup$tools$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'never run'
-  String get neverRun => 'never run';
+  /// en: 'installed ✓'
+  String get installed => 'installed ✓';
 
-  /// en: 'running'
-  String get running => 'running';
+  /// en: 'not installed'
+  String get missing => 'not installed';
 
-  /// en: 'succeeded'
-  String get succeeded => 'succeeded';
+  /// en: 'not installed — {reason}'
+  String missingBecause({required Object reason}) => 'not installed — ${reason}';
 
-  /// en: 'failed'
-  String get failed => 'failed';
+  /// en: 'installed, but its service isn't running'
+  String get stopped => 'installed, but its service isn\'t running';
 
-  /// en: 'timed out'
-  String get timedOut => 'timed out';
+  /// en: 'not supported — {reason}'
+  String unsupported({required Object reason}) => 'not supported — ${reason}';
 
-  /// en: 'cancelled'
-  String get cancelled => 'cancelled';
+  /// en: 'Install…'
+  String get install => 'Install…';
 
-  /// en: 'skipped'
-  String get skipped => 'skipped';
-
-  /// en: 'missed'
-  String get missed => 'missed';
+  /// en: 'Start service'
+  String get startService => 'Start service';
 }
 
-// Path: tasks.triggers
-class Translations$tasks$triggers$en {
-  Translations$tasks$triggers$en.internal(this._root);
+// Path: setup.install
+class Translations$setup$install$en {
+  Translations$setup$install$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'schedule'
-  String get schedule => 'schedule';
+  /// en: 'Install {tool}?'
+  String title({required Object tool}) => 'Install ${tool}?';
 
-  /// en: 'manual'
-  String get manual => 'manual';
+  /// en: 'kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.'
+  String get hint =>
+      'kinhin will run this with Homebrew. It may take several minutes, and some installers ask for your password or need a first launch afterwards.';
 
-  /// en: 'missed → run once'
-  String get catchUp => 'missed → run once';
+  /// en: 'Install'
+  String get confirm => 'Install';
 
-  /// en: 'check'
-  String get check => 'check';
+  /// en: 'Copy Command'
+  String get copy => 'Copy Command';
+
+  /// en: 'Copied'
+  String get copied => 'Copied';
+
+  /// en: 'Download {tool}'
+  String download({required Object tool}) => 'Download ${tool}';
+
+  /// en: 'Couldn't start the install'
+  String get failed => 'Couldn\'t start the install';
+
+  /// en: 'Homebrew isn't installed'
+  String get brewTitle => 'Homebrew isn\'t installed';
+
+  /// en: 'kinhin installs {tool} with Homebrew. Install Homebrew first, or download {tool} yourself.'
+  String brewHint({required Object tool}) =>
+      'kinhin installs ${tool} with Homebrew. Install Homebrew first, or download ${tool} yourself.';
+
+  /// en: 'Get Homebrew'
+  String get getBrew => 'Get Homebrew';
 }
 
-// Path: tasks.reasons
-class Translations$tasks$reasons$en {
-  Translations$tasks$reasons$en.internal(this._root);
+// Path: setup.review
+class Translations$setup$review$en {
+  Translations$setup$review$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'exited with code {code}'
-  String exited({required Object code}) => 'exited with code ${code}';
+  /// en: 'Review'
+  String get title => 'Review';
 
-  /// en: 'exceeded the {limit} timeout and was stopped'
-  String timedOut({required Object limit}) => 'exceeded the ${limit} timeout and was stopped';
+  /// en: 'Serving:'
+  String get serving => 'Serving:';
 
-  /// en: 'interrupted: the process running it ended'
-  String get interrupted => 'interrupted: the process running it ended';
+  /// en: 'Serving: — not chosen yet'
+  String get servingNothing => 'Serving:  — not chosen yet';
 
-  /// en: 'skipped: an earlier run is still going (concurrency: forbid)'
-  String get overlapped => 'skipped: an earlier run is still going (concurrency: forbid)';
+  /// en: '• {target} — {forge}, account {name}'
+  String account({required Object target, required Object forge, required Object name}) =>
+      '•  ${target} — ${forge}, account ${name}';
 
-  /// en: 'skipped: the queue of waiting runs is full'
-  String get queueFull => 'skipped: the queue of waiting runs is full';
+  /// en: 'Runs on: {runtimes}'
+  String runsOn({required Object runtimes}) => 'Runs on:  ${runtimes}';
 
-  /// en: '(one) {missed {n} scheduled run since {time} while kinhin was not running} (other) {missed {n} scheduled runs since {time} while kinhin was not running}'
-  String missed({required num n, required Object time}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-        n,
-        one: 'missed ${n} scheduled run since ${time} while kinhin was not running',
-        other: 'missed ${n} scheduled runs since ${time} while kinhin was not running',
-      );
+  /// en: 'Image: still being prepared (about {gb} GB). It keeps going in the background; macOS jobs start once it finishes.'
+  String image({required Object gb}) =>
+      'Image:  still being prepared (about ${gb} GB). It keeps going in the background; macOS jobs start once it finishes.';
+
+  /// en: 'Capacity: {shares}'
+  String capacity({required Object shares}) => 'Capacity:  ${shares}';
+
+  /// en: 'Still needed:'
+  String get needed => 'Still needed:';
+
+  /// en: '• {what}'
+  String item({required Object what}) => '•  ${what}';
+
+  /// en: 'Start the fleet automatically at login'
+  String get autostart => 'Start the fleet automatically at login';
+
+  late final Translations$setup$review$labels$en labels = Translations$setup$review$labels$en.internal(_root);
+
+  /// en: 'not chosen yet'
+  String get nothingChosen => 'not chosen yet';
+
+  /// en: 'still being prepared (about {gb} GB)'
+  String imageShort({required Object gb}) => 'still being prepared (about ${gb} GB)';
+
+  /// en: '{target} — {forge}, account {name}'
+  String accountShort({required Object target, required Object forge, required Object name}) =>
+      '${target} — ${forge}, account ${name}';
 }
 
-// Path: tasks.schedule
-class Translations$tasks$schedule$en {
-  Translations$tasks$schedule$en.internal(this._root);
+// Path: setup.runsOn
+class Translations$setup$runsOn$en {
+  Translations$setup$runsOn$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Run by hand'
-  String get byHand => 'Run by hand';
+  /// en: 'macOS jobs (tart)'
+  String get mac => 'macOS jobs (tart)';
 
-  /// en: 'Every {time}'
-  String every({required Object time}) => 'Every ${time}';
+  /// en: 'macOS jobs (tart) and Linux jobs ({linux})'
+  String both({required Object linux}) => 'macOS jobs (tart) and Linux jobs (${linux})';
 
-  /// en: '{schedule} · {zone}'
-  String inZone({required Object schedule, required Object zone}) => '${schedule} · ${zone}';
+  /// en: 'Linux jobs only ({linux}) — macOS jobs need tart, which isn't set up'
+  String linux({required Object linux}) => 'Linux jobs only (${linux}) — macOS jobs need tart, which isn\'t set up';
 
-  /// en: 'Every hour'
-  String get hourly => 'Every hour';
+  /// en: 'Linux jobs ({linux})'
+  String linuxHost({required Object linux}) => 'Linux jobs (${linux})';
 
-  /// en: 'Every day at {time}'
-  String daily({required Object time}) => 'Every day at ${time}';
-
-  /// en: 'Weekdays at {time}'
-  String weekdays({required Object time}) => 'Weekdays at ${time}';
-
-  /// en: 'First of the month at {time}'
-  String monthly({required Object time}) => 'First of the month at ${time}';
-
-  late final Translations$tasks$schedule$days$en days = Translations$tasks$schedule$days$en.internal(_root);
+  /// en: 'nothing yet'
+  String get nothing => 'nothing yet';
 }
 
-// Path: tasks.time
-class Translations$tasks$time$en {
-  Translations$tasks$time$en.internal(this._root);
+// Path: setup.tune
+class Translations$setup$tune$en {
+  Translations$setup$tune$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'now'
-  String get now => 'now';
+  /// en: 'Tune it (optional)'
+  String get title => 'Tune it (optional)';
 
-  /// en: 'in {n} min'
-  String inMinutes({required Object n}) => 'in ${n} min';
+  /// en: 'Split your capacity and see how toolchains work.'
+  String get subtitle => 'Split your capacity and see how toolchains work.';
 
-  /// en: 'in {n} h'
-  String inHours({required Object n}) => 'in ${n} h';
+  late final Translations$setup$tune$single$en single = Translations$setup$tune$single$en.internal(_root);
 
-  /// en: '(one) {in {n} day} (other) {in {n} days}'
-  String inDays({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'in ${n} day', other: 'in ${n} days');
+  /// en: 'Shares always total 100%. {runtime} gets what the others leave: {percent}%.'
+  String shares({required Object runtime, required Object percent}) =>
+      'Shares always total 100%. ${runtime} gets what the others leave: ${percent}%.';
 
-  /// en: 'Today {time}'
-  String today({required Object time}) => 'Today ${time}';
+  /// en: '{runtime}, share in %'
+  String share({required Object runtime}) => '${runtime}, share in %';
 
-  /// en: 'Yesterday {time}'
-  String yesterday({required Object time}) => 'Yesterday ${time}';
+  /// en: 'Toolchains'
+  String get toolchains => 'Toolchains';
 
-  /// en: '{day} {time}'
-  String dayAt({required Object day, required Object time}) => '${day} ${time}';
+  /// en: 'Every repo needs its own toolchains, and nothing is chosen in this app. Declare them in the repo's .kinhin/config.yml (or the older .kinhin.yml; enabled by a projects: entry with repo_file: true in config.yaml), or list them directly under projects[].toolchains in config.yaml.'
+  String get intro =>
+      'Every repo needs its own toolchains, and nothing is chosen in this app. Declare them in the repo\'s .kinhin/config.yml (or the older .kinhin.yml; enabled by a projects: entry with repo_file: true in config.yaml), or list them directly under projects[].toolchains in config.yaml.';
 
-  /// en: '{s} s'
-  String seconds({required Object s}) => '${s} s';
+  /// en: 'In the repo: .kinhin/config.yml'
+  String get repoTitle => 'In the repo: .kinhin/config.yml';
 
-  /// en: '{m} min'
-  String minutes({required Object m}) => '${m} min';
+  /// en: 'Commit this as .kinhin/config.yml in the repo, then enable it in config.yaml with the second snippet.'
+  String get repoNote =>
+      'Commit this as .kinhin/config.yml in the repo, then enable it in config.yaml with the second snippet.';
 
-  /// en: '{m} min {s} s'
-  String minutesSeconds({required Object m, required Object s}) => '${m} min ${s} s';
+  /// en: 'In config.yaml: honor the repo file'
+  String get honorTitle => 'In config.yaml: honor the repo file';
 
-  /// en: '{h} h'
-  String hours({required Object h}) => '${h} h';
+  late final Translations$setup$tune$honorNote$en honorNote = Translations$setup$tune$honorNote$en.internal(_root);
 
-  /// en: '{h} h {m} min'
-  String hoursMinutes({required Object h, required Object m}) => '${h} h ${m} min';
+  /// en: 'In config.yaml: toolchains listed directly'
+  String get directTitle => 'In config.yaml: toolchains listed directly';
+
+  /// en: 'No repo file needed. These versions apply to every matching repo.'
+  String get directNote => 'No repo file needed. These versions apply to every matching repo.';
+
+  /// en: 'Repos with neither get the plain base image, with no toolchains baked in. Their jobs can still run `kinhin-toolchain install` per job.'
+  String get none =>
+      'Repos with neither get the plain base image, with no toolchains baked in. Their jobs can still run `kinhin-toolchain install` per job.';
+
+  /// en: 'Read the docs: per-project toolchains'
+  String get docs => 'Read the docs: per-project toolchains';
 }
 
-// Path: tasks.bytes
-class Translations$tasks$bytes$en {
-  Translations$tasks$bytes$en.internal(this._root);
+// Path: accounts.status.stored
+class Translations$accounts$status$stored$en {
+  Translations$accounts$status$stored$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: '{n} B'
-  String b({required Object n}) => '${n} B';
+  /// en: 'Token stored in your Keychain ✓ — paste a new one only to replace it.'
+  String get mac => 'Token stored in your Keychain ✓ — paste a new one only to replace it.';
 
-  /// en: '{n} KB'
-  String kb({required Object n}) => '${n} KB';
-
-  /// en: '{n} MB'
-  String mb({required Object n}) => '${n} MB';
-
-  /// en: '{n} GB'
-  String gb({required Object n}) => '${n} GB';
+  /// en: 'Token stored on this machine ✓ — paste a new one only to replace it.'
+  String get computer => 'Token stored on this machine ✓ — paste a new one only to replace it.';
 }
 
-// Path: tasks.overlap
-class Translations$tasks$overlap$en {
-  Translations$tasks$overlap$en.internal(this._root);
+// Path: accounts.status.locked
+class Translations$accounts$status$locked$en {
+  Translations$accounts$status$locked$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Skip the new run'
-  String get skip => 'Skip the new run';
+  /// en: 'Keychain error — {reason}'
+  String mac({required Object reason}) => 'Keychain error — ${reason}';
 
-  /// en: 'Queue the new run'
-  String get queue => 'Queue the new run';
-
-  /// en: 'Run both'
-  String get both => 'Run both';
+  /// en: 'Credential store error — {reason}'
+  String computer({required Object reason}) => 'Credential store error — ${reason}';
 }
 
-// Path: tasks.whenMissed
-class Translations$tasks$whenMissed$en {
-  Translations$tasks$whenMissed$en.internal(this._root);
+// Path: accounts.card.gitHubHint
+class Translations$accounts$card$gitHubHint$en {
+  Translations$accounts$card$gitHubHint$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Skip it'
-  String get skip => 'Skip it';
+  /// en: 'Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in your Keychain, never in a file. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com).'
+  String get mac =>
+      'Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in your Keychain, never in a file. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com).';
 
-  /// en: 'Run once on wake'
-  String get runOnce => 'Run once on wake';
+  /// en: 'Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in this machine's credential store, never in config.yaml. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com).'
+  String get computer =>
+      'Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in this machine\'s credential store, never in config.yaml. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com).';
 }
 
-// Path: tasks.check
-class Translations$tasks$check$en {
-  Translations$tasks$check$en.internal(this._root);
+// Path: accounts.card.hint
+class Translations$accounts$card$hint$en {
+  Translations$accounts$card$hint$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Check'
-  String get title => 'Check';
+  /// en: 'Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in your Keychain, never in a file.'
+  String get mac =>
+      'Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in your Keychain, never in a file.';
 
-  /// en: 'Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.'
-  String get subtitle =>
-      'Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.';
-
-  /// en: 'Check'
-  String get button => 'Check';
-
-  /// en: 'Checking on the runner…'
-  String get running => 'Checking on the runner…';
-
-  /// en: 'Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.'
-  String get never =>
-      'Not checked yet. A check starts the task\'s VM, container or sandbox once and runs the command as written.';
-
-  /// en: 'The check did not work: {reason}'
-  String failed({required Object reason}) => 'The check did not work: ${reason}';
-
-  /// en: 'found'
-  String get found => 'found';
-
-  /// en: 'found · {version}'
-  String foundVersion({required Object version}) => 'found · ${version}';
-
-  /// en: 'missing'
-  String get missing => 'missing';
-
-  /// en: 'unknown'
-  String get unknown => 'unknown';
-
-  late final Translations$tasks$check$summary$en summary = Translations$tasks$check$summary$en.internal(_root);
+  /// en: 'Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in this machine's credential store, never in config.yaml.'
+  String get computer =>
+      'Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in this machine\'s credential store, never in config.yaml.';
 }
 
-// Path: tasks.history
-class Translations$tasks$history$en {
-  Translations$tasks$history$en.internal(this._root);
+// Path: accounts.needs.kinds
+class Translations$accounts$needs$kinds$en {
+  Translations$accounts$needs$kinds$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Run history'
-  String get title => 'Run history';
+  /// en: 'Fine-grained token'
+  String get fineGrained => 'Fine-grained token';
 
-  /// en: 'The last 50 runs, with their logs and artifacts.'
-  String get subtitle => 'The last 50 runs, with their logs and artifacts.';
+  /// en: 'Classic token'
+  String get classic => 'Classic token';
 
-  /// en: 'No runs yet.'
-  String get none => 'No runs yet.';
+  /// en: '{kind}, one repository'
+  String oneRepository({required Object kind}) => '${kind}, one repository';
 
-  /// en: 'Started'
-  String get started => 'Started';
+  /// en: '{kind}, whole organization'
+  String organization({required Object kind}) => '${kind}, whole organization';
 
-  /// en: 'Trigger'
-  String get trigger => 'Trigger';
+  /// en: 'Access token'
+  String get access => 'Access token';
 
-  /// en: 'Duration'
-  String get duration => 'Duration';
+  /// en: 'Personal access token'
+  String get personal => 'Personal access token';
 
-  /// en: 'Exit'
-  String get exit => 'Exit';
+  /// en: 'Project or group access token'
+  String get projectOrGroup => 'Project or group access token';
 
-  /// en: 'Result'
-  String get result => 'Result';
+  /// en: 'API access token'
+  String get api => 'API access token';
 
-  /// en: '{trigger} · {duration} · {exit}'
-  String line({required Object trigger, required Object duration, required Object exit}) =>
-      '${trigger} · ${duration} · ${exit}';
+  /// en: 'Repository access token'
+  String get repository => 'Repository access token';
 
-  /// en: 'exit {code}'
-  String exitCode({required Object code}) => 'exit ${code}';
-
-  /// en: 'timeout'
-  String get timeout => 'timeout';
+  /// en: 'Workspace access token'
+  String get workspace => 'Workspace access token';
 }
 
-// Path: tasks.log
-class Translations$tasks$log$en {
-  Translations$tasks$log$en.internal(this._root);
+// Path: accounts.needs.github
+class Translations$accounts$needs$github$en {
+  Translations$accounts$needs$github$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Log'
-  String get title => 'Log';
+  /// en: 'Repository access: only '{scope}''
+  String onlyRepository({required Object scope}) => 'Repository access: only \'${scope}\'';
 
-  /// en: 'live'
-  String get live => 'live';
+  /// en: 'Repository permissions → Administration: Read and write (register and remove runners)'
+  String get administration => 'Repository permissions → Administration: Read and write (register and remove runners)';
 
-  /// en: 'finished'
-  String get finished => 'finished';
+  /// en: 'Repository permissions → Actions: Read-only (see queued and running jobs)'
+  String get actions => 'Repository permissions → Actions: Read-only (see queued and running jobs)';
 
-  /// en: 'No output.'
-  String get none => 'No output.';
+  /// en: 'Repository permissions → Metadata: Read-only (added automatically)'
+  String get metadata => 'Repository permissions → Metadata: Read-only (added automatically)';
 
-  /// en: 'Output shows the newest 500 lines.'
-  String get newest => 'Output shows the newest 500 lines.';
+  /// en: 'Resource owner: the organization '{scope}''
+  String owner({required Object scope}) => 'Resource owner: the organization \'${scope}\'';
+
+  /// en: 'Repository access: All repositories'
+  String get allRepositories => 'Repository access: All repositories';
+
+  /// en: 'Organization permissions → Self-hosted runners: Read and write (register and remove runners; the only fine-grained permission org endpoints accept)'
+  String get runners =>
+      'Organization permissions → Self-hosted runners: Read and write (register and remove runners; the only fine-grained permission org endpoints accept)';
+
+  /// en: 'Repository permissions → Actions: Read-only (see queued and running jobs — the only fine-grained runs access; GitHub has no organization-level runs permission for tokens)'
+  String get orgActions =>
+      'Repository permissions → Actions: Read-only (see queued and running jobs — the only fine-grained runs access; GitHub has no organization-level runs permission for tokens)';
+
+  /// en: 'Scope: repo'
+  String get classicRepository => 'Scope: repo';
+
+  /// en: 'Scopes: admin:org, repo — repo covers runners and jobs for every repository; admin:org manages runners'
+  String get classicOrganization =>
+      'Scopes: admin:org, repo — repo covers runners and jobs for every repository; admin:org manages runners';
+
+  /// en: 'Fine-grained and classic tokens cannot read organization-wide runs at once (GitHub documents no org-level runs endpoint) — kinhin reads each repository's runs separately.'
+  String get note =>
+      'Fine-grained and classic tokens cannot read organization-wide runs at once (GitHub documents no org-level runs endpoint) — kinhin reads each repository\'s runs separately.';
 }
 
-// Path: tasks.artifacts
-class Translations$tasks$artifacts$en {
-  Translations$tasks$artifacts$en.internal(this._root);
+// Path: accounts.needs.gitea
+class Translations$accounts$needs$gitea$en {
+  Translations$accounts$needs$gitea$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Artifacts'
-  String get title => 'Artifacts';
+  /// en: 'Scope: write:repository (register and remove runners, read queued jobs, list repositories)'
+  String get repository => 'Scope: write:repository (register and remove runners, read queued jobs, list repositories)';
 
-  /// en: 'Copied out before the run's folder was deleted.'
-  String get subtitle => 'Copied out before the run\'s folder was deleted.';
+  /// en: 'Scope: write:organization (register and remove the organization's runners)'
+  String get organization => 'Scope: write:organization (register and remove the organization\'s runners)';
+
+  /// en: 'Scope: read:repository (list repositories, read queued jobs)'
+  String get read => 'Scope: read:repository (list repositories, read queued jobs)';
+
+  /// en: 'Organization scope only — {scope}'
+  String onlyOrganization({required Object scope}) => 'Organization scope only — ${scope}';
+
+  /// en: 'The token's user must own the repository (or be an administrator); scopes alone aren't enough.'
+  String get repositoryNote =>
+      'The token\'s user must own the repository (or be an administrator); scopes alone aren\'t enough.';
+
+  /// en: 'The token's user must own the organization (or be an administrator); scopes alone aren't enough.'
+  String get organizationNote =>
+      'The token\'s user must own the organization (or be an administrator); scopes alone aren\'t enough.';
 }
 
-// Path: tasks.settings
-class Translations$tasks$settings$en {
-  Translations$tasks$settings$en.internal(this._root);
+// Path: accounts.needs.gitlab
+class Translations$accounts$needs$gitlab$en {
+  Translations$accounts$needs$gitlab$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Settings'
-  String get title => 'Settings';
+  /// en: 'Scopes: create_runner, manage_runner, read_api (or api)'
+  String get scopes => 'Scopes: create_runner, manage_runner, read_api (or api)';
 
-  /// en: 'Changes apply to the next run.'
-  String get subtitle => 'Changes apply to the next run.';
+  /// en: 'Role: Maintainer (project) or Owner (group)'
+  String get role => 'Role: Maintainer (project) or Owner (group)';
 
-  /// en: 'Schedule'
-  String get schedule => 'Schedule';
-
-  /// en: 'Command'
-  String get command => 'Command';
-
-  /// en: 'Isolation'
-  String get isolation => 'Isolation';
-
-  /// en: 'When a run overlaps'
-  String get overlap => 'When a run overlaps';
-
-  /// en: 'When missed'
-  String get missed => 'When missed';
-
-  /// en: 'Timeout'
-  String get timeout => 'Timeout';
-
-  /// en: 'Network'
-  String get network => 'Network';
-
-  /// en: 'No network'
-  String get noNetwork => 'No network';
-
-  /// en: 'Keep artifacts'
-  String get artifacts => 'Keep artifacts';
-
-  /// en: 'Environment'
-  String get environment => 'Environment';
-
-  /// en: 'Secret {name}'
-  String secret({required Object name}) => 'Secret ${name}';
-
-  /// en: 'Also an env var'
-  String get alsoEnv => 'Also an env var';
-
-  /// en: 'stored'
-  String get stored => 'stored';
-
-  /// en: 'missing'
-  String get missing => 'missing';
-
-  /// en: '{env} · {state}'
-  String secretState({required Object env, required Object state}) => '${env} · ${state}';
+  /// en: 'Creating runners needs Maintainer on a project or Owner on a group, and GitLab 16.0 or later.'
+  String get note => 'Creating runners needs Maintainer on a project or Owner on a group, and GitLab 16.0 or later.';
 }
 
-// Path: tasks.isolationDetail
-class Translations$tasks$isolationDetail$en {
-  Translations$tasks$isolationDetail$en.internal(this._root);
+// Path: accounts.needs.buildkite
+class Translations$accounts$needs$buildkite$en {
+  Translations$accounts$needs$buildkite$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'A fresh Tart VM per run, deleted afterwards'
-  String get vm => 'A fresh Tart VM per run, deleted afterwards';
+  /// en: 'Organization access: {name}'
+  String organization({required Object name}) => 'Organization access: ${name}';
 
-  /// en: 'A fresh Apple container per run, deleted afterwards'
-  String get container => 'A fresh Apple container per run, deleted afterwards';
+  /// en: 'Organization access: the organization to serve'
+  String get anyOrganization => 'Organization access: the organization to serve';
 
-  /// en: 'A fresh Docker container per run, deleted afterwards · shares its kernel'
-  String get docker => 'A fresh Docker container per run, deleted afterwards · shares its kernel';
+  /// en: 'REST API scopes: {scopes}'
+  String scopes({required Object scopes}) => 'REST API scopes: ${scopes}';
 
-  /// en: 'Profile: {profile} · runs as a separate sandbox user'
-  String sandboxUser({required Object profile}) => 'Profile: ${profile} · runs as a separate sandbox user';
-
-  /// en: 'Profile: {profile} · runs as you, so it can read your other processes'
-  String sandboxYou({required Object profile}) =>
-      'Profile: ${profile} · runs as you, so it can read your other processes';
+  /// en: 'kinhin creates a cluster agent token ("kinhin: <account>") for its agents and replaces it on each start.'
+  String get note =>
+      'kinhin creates a cluster agent token ("kinhin: <account>") for its agents and replaces it on each start.';
 }
 
-// Path: tasks.failures
-class Translations$tasks$failures$en {
-  Translations$tasks$failures$en.internal(this._root);
+// Path: accounts.needs.azuredevops
+class Translations$accounts$needs$azuredevops$en {
+  Translations$accounts$needs$azuredevops$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Couldn't run {name}'
-  String run({required Object name}) => 'Couldn\'t run ${name}';
+  /// en: 'Scope: Agent Pools (Read & manage) — nothing else'
+  String get scope => 'Scope: Agent Pools (Read & manage) — nothing else';
 
-  /// en: 'Couldn't cancel the run'
-  String get cancel => 'Couldn\'t cancel the run';
+  /// en: 'Role: Administrator on the agent pool'
+  String get role => 'Role: Administrator on the agent pool';
 
-  /// en: 'Couldn't change {name}'
-  String enabled({required Object name}) => 'Couldn\'t change ${name}';
-
-  /// en: 'Couldn't run the command'
-  String get command => 'Couldn\'t run the command';
+  /// en: 'Agents register with this token, so it is copied into every runner instance: use a dedicated token with only this scope.'
+  String get note =>
+      'Agents register with this token, so it is copied into every runner instance: use a dedicated token with only this scope.';
 }
 
-// Path: tasks.form
-class Translations$tasks$form$en {
-  Translations$tasks$form$en.internal(this._root);
+// Path: accounts.needs.bitbucket
+class Translations$accounts$needs$bitbucket$en {
+  Translations$accounts$needs$bitbucket$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'New task'
-  String get newTitle => 'New task';
+  /// en: 'Scopes: runner:write, runner:read, pipeline:read (repository tokens)'
+  String get repository => 'Scopes: runner:write, runner:read, pipeline:read (repository tokens)';
 
-  /// en: 'Edit {name}'
-  String editTitle({required Object name}) => 'Edit ${name}';
+  /// en: 'Scopes: runner (or runner:write + runner:read), pipeline (or pipeline:read)'
+  String get workspace => 'Scopes: runner (or runner:write + runner:read), pipeline (or pipeline:read)';
 
-  /// en: 'Add Task'
-  String get add => 'Add Task';
-
-  late final Translations$tasks$form$source$en source = Translations$tasks$form$source$en.internal(_root);
-
-  /// en: 'Task'
-  String get task => 'Task';
-
-  /// en: 'Name'
-  String get name => 'Name';
-
-  /// en: 'Command or script'
-  String get command => 'Command or script';
-
-  /// en: 'Schedule'
-  String get schedule => 'Schedule';
-
-  /// en: 'Every…'
-  String get everyInterval => 'Every…';
-
-  /// en: 'Cron expression'
-  String get cronExpression => 'Cron expression';
-
-  /// en: 'By hand'
-  String get byHand => 'By hand';
-
-  /// en: 'Time zone'
-  String get timeZone => 'Time zone';
-
-  /// en: 'Interval (for example 30m or 6h)'
-  String get interval => 'Interval (for example 30m or 6h)';
-
-  /// en: 'Next: {times}'
-  String next({required Object times}) => 'Next: ${times}';
-
-  /// en: 'If the previous run is still going'
-  String get overlap => 'If the previous run is still going';
-
-  /// en: 'Skip'
-  String get overlapSkip => 'Skip';
-
-  /// en: 'Queue'
-  String get overlapQueue => 'Queue';
-
-  /// en: 'Allow overlap'
-  String get overlapAllow => 'Allow overlap';
-
-  /// en: 'If the Mac was asleep at the time'
-  String get missedMac => 'If the Mac was asleep at the time';
-
-  /// en: 'If this machine was asleep at the time'
-  String get missed => 'If this machine was asleep at the time';
-
-  /// en: 'Timeout (min)'
-  String get timeout => 'Timeout (min)';
-
-  /// en: 'Retries'
-  String get retries => 'Retries';
-
-  /// en: 'Isolation'
-  String get isolation => 'Isolation';
-
-  /// en: 'None'
-  String get modeNone => 'None';
-
-  /// en: 'None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.'
-  String get noneWarning =>
-      'None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.';
-
-  /// en: 'None runs as your user with full access. Choose another isolation unless this task needs your own files.'
-  String get noneWarningOther =>
-      'None runs as your user with full access. Choose another isolation unless this task needs your own files.';
-
-  /// en: 'I understand this task is not isolated'
-  String get consent => 'I understand this task is not isolated';
-
-  /// en: 'Runtime'
-  String get runtime => 'Runtime';
-
-  /// en: 'Tart VM'
-  String get tart => 'Tart VM';
-
-  /// en: 'Container'
-  String get container => 'Container';
-
-  /// en: 'Image (optional)'
-  String get image => 'Image (optional)';
-
-  /// en: 'A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists.'
-  String get vmHelp =>
-      'A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists.';
-
-  /// en: 'A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.'
-  String get dockerHelp =>
-      'A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.';
-
-  /// en: 'Profile'
-  String get profile => 'Profile';
-
-  /// en: 'Generic'
-  String get generic => 'Generic';
-
-  /// en: 'Node'
-  String get node => 'Node';
-
-  /// en: 'Xcode'
-  String get xcode => 'Xcode';
-
-  /// en: 'Network hosts (optional)'
-  String get network => 'Network hosts (optional)';
-
-  /// en: 'Inspect HTTPS'
-  String get inspect => 'Inspect HTTPS';
-
-  /// en: 'The sandbox decrypts HTTPS to these hosts and refuses a request meant for another site. Programs that pin certificates stop working.'
-  String get inspectHelp =>
-      'The sandbox decrypts HTTPS to these hosts and refuses a request meant for another site. Programs that pin certificates stop working.';
-
-  /// en: 'Inspect HTTPS needs a network host.'
-  String get inspectNeedsHost => 'Inspect HTTPS needs a network host.';
-
-  /// en: 'Runs as a separate sandbox user, not as you, so it can't read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml.'
-  String get sandboxUserHelp =>
-      'Runs as a separate sandbox user, not as you, so it can\'t read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml.';
-
-  /// en: 'Runs in the sandbox as you, so it can read your other processes. It has no network unless hosts are listed here.'
-  String get sandboxYouHelp =>
-      'Runs in the sandbox as you, so it can read your other processes. It has no network unless hosts are listed here.';
-
-  /// en: 'Environment'
-  String get environment => 'Environment';
-
-  /// en: 'Plain variables. Values are stored as text in config.yaml.'
-  String get environmentHelp => 'Plain variables. Values are stored as text in config.yaml.';
-
-  /// en: 'Value'
-  String get value => 'Value';
-
-  /// en: 'Add variable'
-  String get addVariable => 'Add variable';
-
-  /// en: 'Remove variable'
-  String get removeVariable => 'Remove variable';
-
-  /// en: 'Secrets'
-  String get secrets => 'Secrets';
-
-  /// en: 'Values go to the Keychain, never to a file.'
-  String get secretsHelp => 'Values go to the Keychain, never to a file.';
-
-  /// en: 'The daemon keeps the values in its own secret file, never in config.yaml.'
-  String get secretsHelpOther => 'The daemon keeps the values in its own secret file, never in config.yaml.';
-
-  /// en: 'Keychain item'
-  String get item => 'Keychain item';
-
-  /// en: 'Secret name'
-  String get itemOther => 'Secret name';
-
-  /// en: 'Paste value'
-  String get pasteValue => 'Paste value';
-
-  /// en: 'Add secret'
-  String get addSecret => 'Add secret';
-
-  /// en: 'Remove secret'
-  String get removeSecret => 'Remove secret';
-
-  /// en: 'Also set as an environment variable'
-  String get secretEnv => 'Also set as an environment variable';
-
-  /// en: 'A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed.'
-  String get secretEnvDocker => 'A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed.';
-
-  /// en: 'Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.'
-  String get secretEnvNone =>
-      'Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.';
-
-  /// en: 'Only isolation strict can also set secrets as environment variables. Otherwise another job of your user could read them.'
-  String get secretEnvOther =>
-      'Only isolation strict can also set secrets as environment variables. Otherwise another job of your user could read them.';
-
-  /// en: 'Runs the task once on its runner, with a probe for each tool it needs.'
-  String get checkSubtitle => 'Runs the task once on its runner, with a probe for each tool it needs.';
-
-  /// en: 'Not checked yet. A check is a real run, so it can have side effects.'
-  String get checkNever => 'Not checked yet. A check is a real run, so it can have side effects.';
-
-  late final Translations$tasks$form$problems$en problems = Translations$tasks$form$problems$en.internal(_root);
+  /// en: 'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.'
+  String get note =>
+      'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.';
 }
 
-// Path: tasks.command
-class Translations$tasks$command$en {
-  Translations$tasks$command$en.internal(this._root);
+// Path: setup.steps.machine
+class Translations$setup$steps$machine$en {
+  Translations$setup$steps$machine$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Run a Command'
-  String get title => 'Run a Command';
+  /// en: 'Get this Mac ready'
+  String get mac => 'Get this Mac ready';
 
-  /// en: 'Runs once, in a fresh sandbox. Nothing is scheduled.'
-  String get subtitle => 'Runs once, in a fresh sandbox. Nothing is scheduled.';
-
-  /// en: 'Command'
-  String get command => 'Command';
-
-  /// en: 'Isolation'
-  String get isolation => 'Isolation';
-
-  /// en: 'Timeout'
-  String get timeout => 'Timeout';
-
-  /// en: 'Run'
-  String get run => 'Run';
+  /// en: 'Get this machine ready'
+  String get computer => 'Get this machine ready';
 }
 
-// Path: tasks.schedule.days
-class Translations$tasks$schedule$days$en {
-  Translations$tasks$schedule$days$en.internal(this._root);
+// Path: setup.subtitles.connect
+class Translations$setup$subtitles$connect$en {
+  Translations$setup$subtitles$connect$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Sundays at {time}'
-  String sunday({required Object time}) => 'Sundays at ${time}';
+  /// en: 'Pick every forge kinhin should serve and paste a token. It stays in your Keychain.'
+  String get mac => 'Pick every forge kinhin should serve and paste a token. It stays in your Keychain.';
 
-  /// en: 'Mondays at {time}'
-  String monday({required Object time}) => 'Mondays at ${time}';
-
-  /// en: 'Tuesdays at {time}'
-  String tuesday({required Object time}) => 'Tuesdays at ${time}';
-
-  /// en: 'Wednesdays at {time}'
-  String wednesday({required Object time}) => 'Wednesdays at ${time}';
-
-  /// en: 'Thursdays at {time}'
-  String thursday({required Object time}) => 'Thursdays at ${time}';
-
-  /// en: 'Fridays at {time}'
-  String friday({required Object time}) => 'Fridays at ${time}';
-
-  /// en: 'Saturdays at {time}'
-  String saturday({required Object time}) => 'Saturdays at ${time}';
+  /// en: 'Pick every forge kinhin should serve and paste a token. It stays in this machine's credential store.'
+  String get computer =>
+      'Pick every forge kinhin should serve and paste a token. It stays in this machine\'s credential store.';
 }
 
-// Path: tasks.check.summary
-class Translations$tasks$check$summary$en {
-  Translations$tasks$check$summary$en.internal(this._root);
+// Path: setup.linux.subtitle
+class Translations$setup$linux$subtitle$en {
+  Translations$setup$linux$subtitle$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'missing {tools}'
-  String missing({required Object tools}) => 'missing ${tools}';
+  /// en: 'Turn one on to run Linux workflows. Without tart, this is all you need.'
+  String get mac => 'Turn one on to run Linux workflows. Without tart, this is all you need.';
 
-  /// en: '(one) {{n} tool not probed} (other) {{n} tools not probed}'
-  String notProbed({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-    n,
-    one: '${n} tool not probed',
-    other: '${n} tools not probed',
-  );
-
-  /// en: 'no tools named'
-  String get noTools => 'no tools named';
-
-  /// en: '1 tool found'
-  String get oneFound => '1 tool found';
-
-  /// en: '(one) {all {n} tools found} (other) {all {n} tools found}'
-  String allFound({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
-    n,
-    one: 'all ${n} tools found',
-    other: 'all ${n} tools found',
-  );
-
-  /// en: 'the run succeeded'
-  String get succeeded => 'the run succeeded';
-
-  /// en: 'the run failed (exit {code})'
-  String failed({required Object code}) => 'the run failed (exit ${code})';
-
-  /// en: 'the run timed out'
-  String get timedOut => 'the run timed out';
-
-  /// en: 'the run was cancelled'
-  String get cancelled => 'the run was cancelled';
-
-  /// en: 'the run was skipped'
-  String get skipped => 'the run was skipped';
-
-  /// en: 'the run is still going'
-  String get running => 'the run is still going';
-
-  /// en: 'the run was missed'
-  String get missed => 'the run was missed';
-
-  /// en: '{tools} · {run}'
-  String both({required Object tools, required Object run}) => '${tools} · ${run}';
+  /// en: 'Turn it on to run Linux workflows.'
+  String get computer => 'Turn it on to run Linux workflows.';
 }
 
-// Path: tasks.form.source
-class Translations$tasks$form$source$en {
-  Translations$tasks$form$source$en.internal(this._root);
+// Path: setup.linux.switchedOn
+class Translations$setup$linux$switchedOn$en {
+  Translations$setup$linux$switchedOn$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'From the source'
-  String get title => 'From the source';
+  /// en: 'tart isn't installed, so {runtime} is on for Linux jobs. Change it below any time.'
+  String mac({required Object runtime}) =>
+      'tart isn\'t installed, so ${runtime} is on for Linux jobs. Change it below any time.';
 
-  /// en: 'Choose a File or Folder…'
-  String get choose => 'Choose a File or Folder…';
-
-  /// en: 'Choose a File…'
-  String get file => 'Choose a File…';
-
-  /// en: 'Choose a Folder…'
-  String get folder => 'Choose a Folder…';
-
-  /// en: 'kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.'
-  String get help =>
-      'kinhin reads the folder\'s manifests, or the script\'s shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.';
-
-  /// en: 'kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner sees no folder of this machine, so a script is copied into the task.'
-  String get helpOther =>
-      'kinhin reads the folder\'s manifests, or the script\'s shebang and commands, and fills the task in. A runner sees no folder of this machine, so a script is copied into the task.';
-
-  /// en: 'Reading the source…'
-  String get reading => 'Reading the source…';
-
-  /// en: 'Language'
-  String get language => 'Language';
-
-  /// en: 'detected'
-  String get detected => 'detected';
-
-  /// en: 'the script calls {command}'
-  String called({required Object command}) => 'the script calls ${command}';
-
-  /// en: '{spec} · {source}'
-  String origin({required Object spec, required Object source}) => '${spec} · ${source}';
-
-  /// en: 'No tool was detected; the command below is a starting point.'
-  String get noTools => 'No tool was detected; the command below is a starting point.';
+  /// en: '{runtime} is installed, so it is on for Linux jobs. Change it any time.'
+  String computer({required Object runtime}) =>
+      '${runtime} is installed, so it is on for Linux jobs. Change it any time.';
 }
 
-// Path: tasks.form.problems
-class Translations$tasks$form$problems$en {
-  Translations$tasks$form$problems$en.internal(this._root);
+// Path: setup.linux.summaries
+class Translations$setup$linux$summaries$en {
+  Translations$setup$linux$summaries$en.internal(this._root);
 
   final Translations _root; // ignore: unused_field
 
   // Translations
 
-  /// en: 'Enter a name.'
-  String get noName => 'Enter a name.';
+  /// en: 'VM-grade isolation, no daemon, high density, 8 GB/instance — Debian/Ubuntu-based image only, no amd64, beta.'
+  String get appleContainer =>
+      'VM-grade isolation, no daemon, high density, 8 GB/instance — Debian/Ubuntu-based image only, no amd64, beta.';
 
-  /// en: 'Enter a command or script.'
-  String get noCommand => 'Enter a command or script.';
+  /// en: 'Highest density if a Docker provider already runs; amd64 via emulation with JIT/Go/Java/.NET caveats; shared kernel.'
+  String get docker =>
+      'Highest density if a Docker provider already runs; amd64 via emulation with JIT/Go/Java/.NET caveats; shared kernel.';
 
-  /// en: 'Each environment variable needs a name.'
-  String get envWithoutName => 'Each environment variable needs a name.';
+  /// en: 'Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image.'
+  String get tart =>
+      'Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image.';
+}
 
-  /// en: 'Each secret needs a name.'
-  String get secretWithoutName => 'Each secret needs a name.';
+// Path: setup.linux.needs
+class Translations$setup$linux$needs$en {
+  Translations$setup$linux$needs$en.internal(this._root);
 
-  /// en: 'Confirm that this task is not isolated.'
-  String get noConsent => 'Confirm that this task is not isolated.';
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Apple container CLI (brew install container)'
+  String get appleContainer => 'Apple container CLI (brew install container)';
+
+  /// en: 'Docker Desktop, OrbStack or colima'
+  String get docker => 'Docker Desktop, OrbStack or colima';
+
+  /// en: 'tart (for macOS VMs too)'
+  String get tart => 'tart (for macOS VMs too)';
+}
+
+// Path: setup.review.labels
+class Translations$setup$review$labels$en {
+  Translations$setup$review$labels$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Serving'
+  String get serving => 'Serving';
+
+  /// en: 'Runs on'
+  String get runsOn => 'Runs on';
+
+  /// en: 'Image'
+  String get image => 'Image';
+
+  /// en: 'Capacity'
+  String get capacity => 'Capacity';
+
+  /// en: 'Still needed'
+  String get needed => 'Still needed';
+}
+
+// Path: setup.tune.single
+class Translations$setup$tune$single$en {
+  Translations$setup$tune$single$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Only one runtime is enabled, so there's nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac's capacity.'
+  String get mac =>
+      'Only one runtime is enabled, so there\'s nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac\'s capacity.';
+
+  /// en: 'Only one runtime is enabled, so there's nothing to split.'
+  String get computer => 'Only one runtime is enabled, so there\'s nothing to split.';
+}
+
+// Path: setup.tune.honorNote
+class Translations$setup$tune$honorNote$en {
+  Translations$setup$tune$honorNote$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Off by default: a repo file chooses what is installed on this Mac.'
+  String get mac => 'Off by default: a repo file chooses what is installed on this Mac.';
+
+  /// en: 'Off by default: a repo file chooses what is installed on this machine.'
+  String get computer => 'Off by default: a repo file chooses what is installed on this machine.';
 }

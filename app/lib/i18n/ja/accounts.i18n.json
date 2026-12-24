@@ -1,0 +1,84 @@
+{
+  "picker": {
+    "title": "コードはどこにありますか?",
+    "hint": "kinhin が処理するフォージをすべて選択してください。それぞれ下に専用のカードが表示されます。",
+    "experimental": "実験的"
+  },
+  "status": {
+    "notConnected": "まだ接続されていません。",
+    "noToken": "トークンがまだありません — 貼り付けて接続してください。",
+    "stored": {
+      "mac": "トークンはキーチェーンに保存されています ✓ — 置き換える場合のみ新しいものを貼り付けてください。"
+    },
+    "locked": {
+      "mac": "キーチェーンエラー — {reason}"
+    },
+    "needsServer": "先に {forge} のサーバアドレスを入力してください。",
+    "needsToken": "先にトークンを貼り付けてください。",
+    "checking": "トークンを確認中…",
+    "refused": "そのトークンは使用できませんでした — {reason}\n必要な権限 — {needs}",
+    "connected": {
+      "other": "接続しました ✓ — {n} 件のリポジトリが表示されています。下から 1 つ選択してください。"
+    },
+    "serving": "{scope} を処理中 ✓",
+    "servingOn": "{forge} の {scope} を処理中 ✓",
+    "tokenNotSaved": "トークンを保存できませんでした — {reason}",
+    "notSaved": "保存しませんでした — {reason}",
+    "notRemoved": "削除できませんでした — {reason}"
+  },
+  "card": {
+    "serverOf": "{forge} サーバアドレス",
+    "tokenOf": "{name} アクセストークン",
+    "pasteToken": "{forge} アクセストークンを貼り付け",
+    "connect": "接続",
+    "replace": "置き換え",
+    "connectFirst": "先に接続してリポジトリを選択してください",
+    "scopeOf": "{forge} の対象リポジトリまたは組織",
+    "gitHubHint": {
+      "mac": "1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンはファイルではなくキーチェーンに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。"
+    },
+    "hint": {
+      "mac": "1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。"
+    }
+  },
+  "scopeLabel": {
+    "repository": "リポジトリまたは組織",
+    "gitlab": "グループまたはプロジェクト",
+    "buildkite": "組織とクラスタ",
+    "azuredevops": "エージェントプール",
+    "bitbucket": "ワークスペースまたは workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name、または組織名",
+    "gitlab": "group/subgroup または group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "エージェントプール名",
+    "bitbucket": "workspace、または workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "例: https://github.example.com または https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (省略可)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "{name} の処理を停止しますか?",
+    "message": "これにより、アカウントとトークンが削除されます。",
+    "confirm": "アカウントとトークンを削除"
+  },
+  "more": {
+    "title": "その他のアカウント…",
+    "subtitle": "追加のアカウント (別の組織、2 番目のサーバ、GitLab グループなど) を、それぞれのトークンで処理します。",
+    "pastePersonal": "パーソナルアクセストークンを貼り付け",
+    "add": "アカウントを追加",
+    "name": "名前",
+    "nameHint": "名前 (例: work)",
+    "addButton": "アカウントを追加",
+    "added": "「{name}」を追加しました — 下にトークンを貼り付けてください。",
+    "removed": "「{name}」を削除しました。",
+    "notAdded": "追加しませんでした — {reason}",
+    "needsServer": "追加しませんでした — {forge} のサーバアドレスを入力してください。"
+  },
+  "needs": {
+    "title": "トークンに必要な権限"
+  }
+}

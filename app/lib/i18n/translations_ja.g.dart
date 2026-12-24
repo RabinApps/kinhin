@@ -55,9 +55,11 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$jobs$ja jobs = _Translations$jobs$ja._(_root);
   @override
+  late final _Translations$accounts$ja accounts = _Translations$accounts$ja._(_root);
+  @override
   late final _Translations$fleet$ja fleet = _Translations$fleet$ja._(_root);
   @override
-  late final _Translations$tasks$ja tasks = _Translations$tasks$ja._(_root);
+  late final _Translations$setup$ja setup = _Translations$setup$ja._(_root);
 }
 
 // Path: sections
@@ -174,6 +176,33 @@ class _Translations$jobs$ja extends Translations$jobs$en {
   String get cancelled => 'キャンセルしました。';
 }
 
+// Path: accounts
+class _Translations$accounts$ja extends Translations$accounts$en {
+  _Translations$accounts$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$accounts$picker$ja picker = _Translations$accounts$picker$ja._(_root);
+  @override
+  late final _Translations$accounts$status$ja status = _Translations$accounts$status$ja._(_root);
+  @override
+  late final _Translations$accounts$card$ja card = _Translations$accounts$card$ja._(_root);
+  @override
+  late final _Translations$accounts$scopeLabel$ja scopeLabel = _Translations$accounts$scopeLabel$ja._(_root);
+  @override
+  late final _Translations$accounts$scopeHint$ja scopeHint = _Translations$accounts$scopeHint$ja._(_root);
+  @override
+  late final _Translations$accounts$serverHint$ja serverHint = _Translations$accounts$serverHint$ja._(_root);
+  @override
+  late final _Translations$accounts$removal$ja removal = _Translations$accounts$removal$ja._(_root);
+  @override
+  late final _Translations$accounts$more$ja more = _Translations$accounts$more$ja._(_root);
+  @override
+  late final _Translations$accounts$needs$ja needs = _Translations$accounts$needs$ja._(_root);
+}
+
 // Path: fleet
 class _Translations$fleet$ja extends Translations$fleet$en {
   _Translations$fleet$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -201,75 +230,231 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   late final _Translations$fleet$queue$ja queue = _Translations$fleet$queue$ja._(_root);
 }
 
-// Path: tasks
-class _Translations$tasks$ja extends Translations$tasks$en {
-  _Translations$tasks$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup
+class _Translations$setup$ja extends Translations$setup$en {
+  _Translations$setup$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get subtitle => 'Cron ジョブと 1 回限りのタスクを、それぞれ個別に実行します。';
+  String header({required Object n, required Object total, required Object title}) => 'ステップ ${n}/${total} — ${title}';
   @override
-  String get newTask => '新しいタスク…';
+  late final _Translations$setup$steps$ja steps = _Translations$setup$steps$ja._(_root);
   @override
-  String get stopped => 'kinhin デーモンが実行されていないため、スケジュールされたタスクは開始されません。デーモンが戻ると、逃した実行は各タスクの実行を逃した場合の設定に従います。';
+  late final _Translations$setup$buttons$ja buttons = _Translations$setup$buttons$ja._(_root);
   @override
-  String get openDaemonSettings => 'デーモン設定を開く';
+  String get startFailed => 'フリートを開始できませんでした';
   @override
-  String get readOnly => 'デーモンが戻るまでタスクは読み取り専用です。';
+  late final _Translations$setup$blockers$ja blockers = _Translations$setup$blockers$ja._(_root);
   @override
-  String get openConfig => 'config.yaml を開く';
+  late final _Translations$setup$mac$ja mac = _Translations$setup$mac$ja._(_root);
   @override
-  late final _Translations$tasks$empty$ja empty = _Translations$tasks$empty$ja._(_root);
+  late final _Translations$setup$linux$ja linux = _Translations$setup$linux$ja._(_root);
   @override
-  String caughtUp({required Object name}) => 'スケジュールされた実行を逃しました。${name} が追いつくために 1 回実行しました。';
+  late final _Translations$setup$tools$ja tools = _Translations$setup$tools$ja._(_root);
   @override
-  String missedRun({required Object name}) => 'kinhin が実行されていない間に、${name} がスケジュールされた実行を逃しました。';
+  late final _Translations$setup$install$ja install = _Translations$setup$install$ja._(_root);
   @override
-  String get seeRun => '実行を表示';
+  String notSaved({required Object reason}) => '保存しませんでした — ${reason}';
   @override
-  late final _Translations$tasks$tiles$ja tiles = _Translations$tasks$tiles$ja._(_root);
+  late final _Translations$setup$review$ja review = _Translations$setup$review$ja._(_root);
   @override
-  late final _Translations$tasks$list$ja list = _Translations$tasks$list$ja._(_root);
+  late final _Translations$setup$runsOn$ja runsOn = _Translations$setup$runsOn$ja._(_root);
   @override
-  String get back => '‹ すべてのタスク';
+  late final _Translations$setup$tune$ja tune = _Translations$setup$tune$ja._(_root);
+}
+
+// Path: accounts.picker
+class _Translations$accounts$picker$ja extends Translations$accounts$picker$en {
+  _Translations$accounts$picker$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
   @override
-  String get runNow => '今すぐ実行';
+  String get title => 'コードはどこにありますか?';
   @override
-  String get edit => '編集…';
+  String get hint => 'kinhin が処理するフォージをすべて選択してください。それぞれ下に専用のカードが表示されます。';
   @override
-  String nextRunAt({required Object schedule, required Object time}) => '${schedule} · 次回実行 ${time}';
+  String get experimental => '実験的';
+}
+
+// Path: accounts.status
+class _Translations$accounts$status$ja extends Translations$accounts$status$en {
+  _Translations$accounts$status$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
   @override
-  late final _Translations$tasks$places$ja places = _Translations$tasks$places$ja._(_root);
+  String get notConnected => 'まだ接続されていません。';
   @override
-  late final _Translations$tasks$states$ja states = _Translations$tasks$states$ja._(_root);
+  String get noToken => 'トークンがまだありません — 貼り付けて接続してください。';
   @override
-  late final _Translations$tasks$triggers$ja triggers = _Translations$tasks$triggers$ja._(_root);
+  late final _Translations$accounts$status$stored$ja stored = _Translations$accounts$status$stored$ja._(_root);
   @override
-  late final _Translations$tasks$reasons$ja reasons = _Translations$tasks$reasons$ja._(_root);
+  late final _Translations$accounts$status$locked$ja locked = _Translations$accounts$status$locked$ja._(_root);
   @override
-  late final _Translations$tasks$schedule$ja schedule = _Translations$tasks$schedule$ja._(_root);
+  String needsServer({required Object forge}) => '先に ${forge} のサーバアドレスを入力してください。';
   @override
-  late final _Translations$tasks$overlap$ja overlap = _Translations$tasks$overlap$ja._(_root);
+  String get needsToken => '先にトークンを貼り付けてください。';
   @override
-  late final _Translations$tasks$whenMissed$ja whenMissed = _Translations$tasks$whenMissed$ja._(_root);
+  String get checking => 'トークンを確認中…';
   @override
-  late final _Translations$tasks$check$ja check = _Translations$tasks$check$ja._(_root);
+  String refused({required Object reason, required Object needs}) => 'そのトークンは使用できませんでした — ${reason}\n必要な権限 — ${needs}';
   @override
-  late final _Translations$tasks$history$ja history = _Translations$tasks$history$ja._(_root);
+  String connected({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(
+    n,
+    other: '接続しました ✓ — ${n} 件のリポジトリが表示されています。下から 1 つ選択してください。',
+  );
   @override
-  late final _Translations$tasks$log$ja log = _Translations$tasks$log$ja._(_root);
+  String serving({required Object scope}) => '${scope} を処理中 ✓';
   @override
-  late final _Translations$tasks$artifacts$ja artifacts = _Translations$tasks$artifacts$ja._(_root);
+  String servingOn({required Object forge, required Object scope}) => '${forge} の ${scope} を処理中 ✓';
   @override
-  late final _Translations$tasks$settings$ja settings = _Translations$tasks$settings$ja._(_root);
+  String tokenNotSaved({required Object reason}) => 'トークンを保存できませんでした — ${reason}';
   @override
-  late final _Translations$tasks$isolationDetail$ja isolationDetail = _Translations$tasks$isolationDetail$ja._(_root);
+  String notSaved({required Object reason}) => '保存しませんでした — ${reason}';
   @override
-  late final _Translations$tasks$form$ja form = _Translations$tasks$form$ja._(_root);
+  String notRemoved({required Object reason}) => '削除できませんでした — ${reason}';
+}
+
+// Path: accounts.card
+class _Translations$accounts$card$ja extends Translations$accounts$card$en {
+  _Translations$accounts$card$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
   @override
-  late final _Translations$tasks$command$ja command = _Translations$tasks$command$ja._(_root);
+  String serverOf({required Object forge}) => '${forge} サーバアドレス';
+  @override
+  String tokenOf({required Object name}) => '${name} アクセストークン';
+  @override
+  String pasteToken({required Object forge}) => '${forge} アクセストークンを貼り付け';
+  @override
+  String get connect => '接続';
+  @override
+  String get replace => '置き換え';
+  @override
+  String get connectFirst => '先に接続してリポジトリを選択してください';
+  @override
+  String scopeOf({required Object forge}) => '${forge} の対象リポジトリまたは組織';
+  @override
+  late final _Translations$accounts$card$gitHubHint$ja gitHubHint = _Translations$accounts$card$gitHubHint$ja._(_root);
+  @override
+  late final _Translations$accounts$card$hint$ja hint = _Translations$accounts$card$hint$ja._(_root);
+}
+
+// Path: accounts.scopeLabel
+class _Translations$accounts$scopeLabel$ja extends Translations$accounts$scopeLabel$en {
+  _Translations$accounts$scopeLabel$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get repository => 'リポジトリまたは組織';
+  @override
+  String get gitlab => 'グループまたはプロジェクト';
+  @override
+  String get buildkite => '組織とクラスタ';
+  @override
+  String get azuredevops => 'エージェントプール';
+  @override
+  String get bitbucket => 'ワークスペースまたは workspace/repo';
+}
+
+// Path: accounts.scopeHint
+class _Translations$accounts$scopeHint$ja extends Translations$accounts$scopeHint$en {
+  _Translations$accounts$scopeHint$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get repository => 'owner/name、または組織名';
+  @override
+  String get gitlab => 'group/subgroup または group/project';
+  @override
+  String get buildkite => 'org-slug/cluster';
+  @override
+  String get azuredevops => 'エージェントプール名';
+  @override
+  String get bitbucket => 'workspace、または workspace/repo-slug';
+}
+
+// Path: accounts.serverHint
+class _Translations$accounts$serverHint$ja extends Translations$accounts$serverHint$en {
+  _Translations$accounts$serverHint$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get github => '例: https://github.example.com または https://acme.ghe.com';
+  @override
+  String get gitlab => 'https://gitlab.com (省略可)';
+  @override
+  String get azuredevops => 'https://dev.azure.com/your-org';
+}
+
+// Path: accounts.removal
+class _Translations$accounts$removal$ja extends Translations$accounts$removal$en {
+  _Translations$accounts$removal$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String title({required Object name}) => '${name} の処理を停止しますか?';
+  @override
+  String get message => 'これにより、アカウントとトークンが削除されます。';
+  @override
+  String get confirm => 'アカウントとトークンを削除';
+}
+
+// Path: accounts.more
+class _Translations$accounts$more$ja extends Translations$accounts$more$en {
+  _Translations$accounts$more$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'その他のアカウント…';
+  @override
+  String get subtitle => '追加のアカウント (別の組織、2 番目のサーバ、GitLab グループなど) を、それぞれのトークンで処理します。';
+  @override
+  String get pastePersonal => 'パーソナルアクセストークンを貼り付け';
+  @override
+  String get add => 'アカウントを追加';
+  @override
+  String get name => '名前';
+  @override
+  String get nameHint => '名前 (例: work)';
+  @override
+  String get addButton => 'アカウントを追加';
+  @override
+  String added({required Object name}) => '「${name}」を追加しました — 下にトークンを貼り付けてください。';
+  @override
+  String removed({required Object name}) => '「${name}」を削除しました。';
+  @override
+  String notAdded({required Object reason}) => '追加しませんでした — ${reason}';
+  @override
+  String needsServer({required Object forge}) => '追加しませんでした — ${forge} のサーバアドレスを入力してください。';
+}
+
+// Path: accounts.needs
+class _Translations$accounts$needs$ja extends Translations$accounts$needs$en {
+  _Translations$accounts$needs$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'トークンに必要な権限';
 }
 
 // Path: fleet.state
@@ -419,531 +604,406 @@ class _Translations$fleet$queue$ja extends Translations$fleet$queue$en {
   String get next => '次';
 }
 
-// Path: tasks.empty
-class _Translations$tasks$empty$ja extends Translations$tasks$empty$en {
-  _Translations$tasks$empty$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.steps
+class _Translations$setup$steps$ja extends Translations$setup$steps$en {
+  _Translations$setup$steps$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'タスクはまだありません';
+  String get connect => 'コードを接続';
   @override
-  String get text => 'スクリプトやコマンドをスケジュールします。実行ごとに新しい VM か専用フォルダを持つサンドボックスが用意され、保持する成果物を除いて終了後に削除されます。';
+  late final _Translations$setup$steps$machine$ja machine = _Translations$setup$steps$machine$ja._(_root);
+  @override
+  String get review => '確認して開始';
 }
 
-// Path: tasks.tiles
-class _Translations$tasks$tiles$ja extends Translations$tasks$tiles$en {
-  _Translations$tasks$tiles$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.buttons
+class _Translations$setup$buttons$ja extends Translations$setup$buttons$en {
+  _Translations$setup$buttons$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get nextRun => '次回実行';
+  String get skip => '今はスキップ';
   @override
-  String get lastDay => '過去 24 時間';
+  String get openConfig => 'config.yaml を開く';
   @override
-  String succeeded({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 件成功');
+  String get next => '続ける';
   @override
-  String failedMissed({required Object failed, required Object missed}) => '${failed} 件失敗 · ${missed} 件未実行';
-  @override
-  String get runningNow => '現在実行中';
-  @override
-  String tasks({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} タスク');
-  @override
-  String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
-      'サンドボックス ${sandboxed} · VM ${vm} · 分離なし ${unisolated}';
-  @override
-  String docker({required Object n}) => 'Docker ${n}';
+  String get start => 'フリートを開始';
 }
 
-// Path: tasks.list
-class _Translations$tasks$list$ja extends Translations$tasks$list$en {
-  _Translations$tasks$list$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.blockers
+class _Translations$setup$blockers$ja extends Translations$setup$blockers$en {
+  _Translations$setup$blockers$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'すべてのタスク';
+  String connect({required Object forges}) => '${forges} に接続し、リポジトリ、プロジェクト、またはグループを選択してください (ステップ 1)。';
   @override
-  String get subtitle => 'CI ジョブは Fleet に残ります。これは kinhin 自体が開始する実行です。';
+  String get runtime => 'ジョブを実行する環境をセットアップしてください (ステップ 2): Linux ランタイム (Docker または Apple コンテナ)、または macOS ジョブ用の tart。';
   @override
-  String get task => 'タスク';
-  @override
-  String get isolation => '分離';
-  @override
-  String get nextRun => '次回実行';
-  @override
-  String get on => 'オン';
-  @override
-  String schedule({required Object name}) => '${name} をスケジュール';
-  @override
-  String unisolated({required Object name}) => '${name} は分離されていません: サンドボックスなしであなたのユーザーとして実行されます。';
-  @override
-  String cannotRunMac({required Object name}) =>
-      '${name} は実行できません。Mac では isolation strict で Docker を使えません。config.yaml で runtime を tart、container、sandboxed のいずれかにするか、isolation を shared にしてください。';
+  String label({required Object reasons}) => 'まだ続行できません: ${reasons}';
 }
 
-// Path: tasks.places
-class _Translations$tasks$places$ja extends Translations$tasks$places$en {
-  _Translations$tasks$places$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.mac
+class _Translations$setup$mac$ja extends Translations$setup$mac$en {
+  _Translations$setup$mac$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get vm => 'VM';
+  String get title => 'macOS ジョブ (省略可)';
+  @override
+  String get subtitle => 'tart を使用した使い捨て仮想マシンで macOS ワークフローを実行します。Linux ジョブだけが必要な場合はスキップしてください。';
+  @override
+  String get tart => 'tart';
+  @override
+  String get baseImage => 'ベースイメージ';
+  @override
+  String get prepare => 'イメージを準備';
+  @override
+  String get rebuild => 'イメージを再構築…';
+  @override
+  String get needsTart => '先に tart が必要です';
+  @override
+  String imageReady({required Object image}) => '${image} 準備完了 ✓';
+  @override
+  String imageMissing({required Object image}) => '${image} は未準備です — 初回のみ時間がかかります';
+  @override
+  String get imageBuilding => 'ランナーイメージを準備中です — しばらくかかります…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'macOS イメージの準備では、約 ${gb} GB をダウンロードして保存し、1 回あたり${time}ほどかかります。実行中でもフリートを開始できます。処理はバックグラウンドで続行され、完了すると macOS ジョブが始まります。Linux ランタイムははるかに小さくなります。';
+  @override
+  String get costTime => '20〜60 分';
+  @override
+  String get rebuildTitle => 'ランナーイメージを再構築しますか?';
+  @override
+  String get rebuildMessage =>
+      '既存のイメージを、選択したベースイメージから新しくビルドしたものに置き換えます。時間がかかります。実行中の VM は動作を続け、新しい VM は再構築したイメージを使用します。';
+  @override
+  String get rebuildConfirm => '再構築';
+}
+
+// Path: setup.linux
+class _Translations$setup$linux$ja extends Translations$setup$linux$en {
+  _Translations$setup$linux$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Linux ジョブ (省略可)';
+  @override
+  late final _Translations$setup$linux$subtitle$ja subtitle = _Translations$setup$linux$subtitle$ja._(_root);
+  @override
+  String get setUp => 'Linux ジョブをセットアップ…';
+  @override
+  String get appleContainer => 'Apple コンテナ';
   @override
   String get docker => 'Docker';
   @override
-  String get sandboxed => 'サンドボックス';
+  String get tart => 'Tart (Linux VM)';
   @override
-  String get sandboxUser => '専用ユーザ';
+  String get buildImage => 'イメージをビルド…';
   @override
-  String get sandboxYou => 'サンドボックス(自分)';
+  String get macosLabel =>
+      'フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。';
   @override
-  String get unisolated => '非分離';
+  String get tartImage => 'ベースイメージを保存しました。反映するにはイメージを再構築してください。';
   @override
-  String get unavailable => '実行できません';
+  late final _Translations$setup$linux$switchedOn$ja switchedOn = _Translations$setup$linux$switchedOn$ja._(_root);
+  @override
+  String get chooseTitle => 'Linux ランタイムを選択';
+  @override
+  late final _Translations$setup$linux$summaries$ja summaries = _Translations$setup$linux$summaries$ja._(_root);
+  @override
+  late final _Translations$setup$linux$needs$ja needs = _Translations$setup$linux$needs$ja._(_root);
+  @override
+  String get use => '使用';
+  @override
+  String get installAndUse => 'インストールして使用';
+  @override
+  String get startAndUse => 'サービスを開始して使用';
+  @override
+  String get unavailable => '先に tart が必要です';
 }
 
-// Path: tasks.states
-class _Translations$tasks$states$ja extends Translations$tasks$states$en {
-  _Translations$tasks$states$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.tools
+class _Translations$setup$tools$ja extends Translations$setup$tools$en {
+  _Translations$setup$tools$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get neverRun => '未実行';
+  String get installed => 'インストール済み ✓';
   @override
-  String get running => '実行中';
+  String get missing => '未インストール';
   @override
-  String get succeeded => '成功';
+  String get stopped => 'インストール済みですが、サービスが実行されていません';
   @override
-  String get failed => '失敗';
+  String unsupported({required Object reason}) => '非対応 — ${reason}';
   @override
-  String get timedOut => 'タイムアウト';
+  String get install => 'インストール…';
   @override
-  String get cancelled => 'キャンセル';
-  @override
-  String get skipped => 'スキップ';
-  @override
-  String get missed => '逃した';
+  String get startService => 'サービスを開始';
 }
 
-// Path: tasks.triggers
-class _Translations$tasks$triggers$ja extends Translations$tasks$triggers$en {
-  _Translations$tasks$triggers$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.install
+class _Translations$setup$install$ja extends Translations$setup$install$en {
+  _Translations$setup$install$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get schedule => 'スケジュール';
+  String title({required Object tool}) => '${tool} をインストールしますか?';
   @override
-  String get manual => '手動';
+  String get hint => 'kinhin は Homebrew でこれを実行します。数分かかる場合があり、インストーラによってはパスワードの入力が必要だったり、あとで初回起動が必要だったりします。';
   @override
-  String get catchUp => '逃した → 1 回実行';
+  String get confirm => 'インストール';
   @override
-  String get check => 'チェック';
+  String get copy => 'コマンドをコピー';
+  @override
+  String get copied => 'コピーしました';
+  @override
+  String download({required Object tool}) => '${tool} をダウンロード';
+  @override
+  String get brewTitle => 'Homebrew がインストールされていません';
+  @override
+  String brewHint({required Object tool}) =>
+      'kinhin は Homebrew で ${tool} をインストールします。先に Homebrew をインストールするか、${tool} を自分でダウンロードしてください。';
+  @override
+  String get getBrew => 'Homebrew を入手';
 }
 
-// Path: tasks.reasons
-class _Translations$tasks$reasons$ja extends Translations$tasks$reasons$en {
-  _Translations$tasks$reasons$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.review
+class _Translations$setup$review$ja extends Translations$setup$review$en {
+  _Translations$setup$review$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String exited({required Object code}) => '終了コード ${code} で終了しました';
+  String get serving => '処理中:';
   @override
-  String timedOut({required Object limit}) => 'タイムアウト ${limit} を超えたため停止されました';
+  String get servingNothing => '処理中:  — まだ選択されていません';
   @override
-  String get interrupted => '中断: 実行していたプロセスが終了しました';
+  String account({required Object target, required Object forge, required Object name}) =>
+      '•  ${target} — ${forge}、アカウント ${name}';
   @override
-  String get overlapped => 'スキップ: 前の実行がまだ続いています (concurrency: forbid)';
+  String runsOn({required Object runtimes}) => '実行先:  ${runtimes}';
   @override
-  String get queueFull => 'スキップ: 待機中の実行キューがいっぱいです';
+  String image({required Object gb}) => 'イメージ:  準備中です (約 ${gb} GB)。バックグラウンドで続行され、完了すると macOS ジョブが開始されます。';
   @override
-  String missed({required num n, required Object time}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(
-        n,
-        other: 'kinhin が実行されていない間に ${n} 以降の予約実行が ${time} 回逃されました',
-      );
+  String capacity({required Object shares}) => 'キャパシティ:  ${shares}';
+  @override
+  String get needed => '必要なもの:';
+  @override
+  String get autostart => 'ログイン時にフリートを自動的に開始';
+  @override
+  late final _Translations$setup$review$labels$ja labels = _Translations$setup$review$labels$ja._(_root);
 }
 
-// Path: tasks.schedule
-class _Translations$tasks$schedule$ja extends Translations$tasks$schedule$en {
-  _Translations$tasks$schedule$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.runsOn
+class _Translations$setup$runsOn$ja extends Translations$setup$runsOn$en {
+  _Translations$setup$runsOn$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get byHand => '手動で実行';
+  String get mac => 'macOS ジョブ (tart)';
   @override
-  String every({required Object time}) => '${time} ごと';
+  String both({required Object linux}) => 'macOS ジョブ (tart) と Linux ジョブ (${linux})';
+  @override
+  String linux({required Object linux}) => 'Linux ジョブのみ (${linux}) — macOS ジョブには、未セットアップの tart が必要です';
+  @override
+  String get nothing => 'まだありません';
 }
 
-// Path: tasks.overlap
-class _Translations$tasks$overlap$ja extends Translations$tasks$overlap$en {
-  _Translations$tasks$overlap$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.tune
+class _Translations$setup$tune$ja extends Translations$setup$tune$en {
+  _Translations$setup$tune$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get skip => '新しい実行をスキップ';
+  String get title => '調整 (省略可)';
   @override
-  String get queue => '新しい実行をキューに追加';
+  late final _Translations$setup$tune$single$ja single = _Translations$setup$tune$single$ja._(_root);
   @override
-  String get both => '両方を実行';
+  String get toolchains => 'ツールチェーン';
+  @override
+  String get intro =>
+      'リポジトリごとに独自のツールチェーンが必要ですが、このアプリでは何も選択しません。リポジトリの .kinhin/config.yml (または旧 .kinhin.yml。config.yaml で projects: エントリに repo_file: true を指定すると有効) で宣言するか、config.yaml の projects[].toolchains に直接記載してください。';
+  @override
+  String get repoTitle => 'リポジトリ内: .kinhin/config.yml';
+  @override
+  String get repoNote => 'これを .kinhin/config.yml としてリポジトリにコミットし、2 番目のスニペットで config.yaml で有効にします。';
+  @override
+  String get honorTitle => 'config.yaml で: リポジトリのファイルを使用';
+  @override
+  late final _Translations$setup$tune$honorNote$ja honorNote = _Translations$setup$tune$honorNote$ja._(_root);
+  @override
+  String get directTitle => 'config.yaml で: ツールチェーンを直接記載';
+  @override
+  String get directNote => 'リポジトリのファイルは不要です。これらのバージョンは、一致するすべてのリポジトリに適用されます。';
+  @override
+  String get none => 'どちらもないリポジトリはプレーンなベースイメージを使用し、ツールチェーンはビルドされません。ジョブごとに `kinhin-toolchain install` を実行することもできます。';
+  @override
+  String get docs => 'ドキュメントを読む: プロジェクトごとのツールチェーン';
 }
 
-// Path: tasks.whenMissed
-class _Translations$tasks$whenMissed$ja extends Translations$tasks$whenMissed$en {
-  _Translations$tasks$whenMissed$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: accounts.status.stored
+class _Translations$accounts$status$stored$ja extends Translations$accounts$status$stored$en {
+  _Translations$accounts$status$stored$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get skip => 'スキップ';
-  @override
-  String get runOnce => '復帰時に 1 回実行';
+  String get mac => 'トークンはキーチェーンに保存されています ✓ — 置き換える場合のみ新しいものを貼り付けてください。';
 }
 
-// Path: tasks.check
-class _Translations$tasks$check$ja extends Translations$tasks$check$en {
-  _Translations$tasks$check$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: accounts.status.locked
+class _Translations$accounts$status$locked$ja extends Translations$accounts$status$locked$en {
+  _Translations$accounts$status$locked$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'チェック';
-  @override
-  String get subtitle => 'タスクをランナーで 1 回実行し、見つかったツールを一覧表示します。再試行なしの実際の実行です。';
-  @override
-  String get button => 'チェック';
-  @override
-  String get running => 'ランナーでチェック中…';
-  @override
-  String get never => 'まだチェックしていません。チェックはタスクの VM、コンテナ、またはサンドボックスを 1 回起動し、コマンドを書かれたとおりに実行します。';
-  @override
-  String get found => '見つかりました';
-  @override
-  String get missing => '未保存';
-  @override
-  String get unknown => '不明';
-  @override
-  late final _Translations$tasks$check$summary$ja summary = _Translations$tasks$check$summary$ja._(_root);
+  String mac({required Object reason}) => 'キーチェーンエラー — ${reason}';
 }
 
-// Path: tasks.history
-class _Translations$tasks$history$ja extends Translations$tasks$history$en {
-  _Translations$tasks$history$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: accounts.card.gitHubHint
+class _Translations$accounts$card$gitHubHint$ja extends Translations$accounts$card$gitHubHint$en {
+  _Translations$accounts$card$gitHubHint$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => '実行履歴';
-  @override
-  String get subtitle => '直近 50 回の実行と、そのログおよびアーティファクト。';
-  @override
-  String get none => '実行はまだありません。';
+  String get mac =>
+      '1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンはファイルではなくキーチェーンに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。';
 }
 
-// Path: tasks.log
-class _Translations$tasks$log$ja extends Translations$tasks$log$en {
-  _Translations$tasks$log$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: accounts.card.hint
+class _Translations$accounts$card$hint$ja extends Translations$accounts$card$hint$en {
+  _Translations$accounts$card$hint$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'ログ';
-  @override
-  String get finished => '完了';
-  @override
-  String get none => '出力はありません。';
-  @override
-  String get newest => '出力には最新の 500 行が表示されます。';
+  String get mac => '1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。';
 }
 
-// Path: tasks.artifacts
-class _Translations$tasks$artifacts$ja extends Translations$tasks$artifacts$en {
-  _Translations$tasks$artifacts$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.steps.machine
+class _Translations$setup$steps$machine$ja extends Translations$setup$steps$machine$en {
+  _Translations$setup$steps$machine$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'アーティファクト';
-  @override
-  String get subtitle => '実行のフォルダーが削除される前にコピーされました。';
+  String get mac => 'この Mac を準備';
 }
 
-// Path: tasks.settings
-class _Translations$tasks$settings$ja extends Translations$tasks$settings$en {
-  _Translations$tasks$settings$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.linux.subtitle
+class _Translations$setup$linux$subtitle$ja extends Translations$setup$linux$subtitle$en {
+  _Translations$setup$linux$subtitle$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => '設定';
-  @override
-  String get schedule => 'スケジュール';
-  @override
-  String get command => 'コマンド';
-  @override
-  String get isolation => '分離';
-  @override
-  String get overlap => '実行が重なった場合';
-  @override
-  String get missed => '実行を逃した場合';
-  @override
-  String get timeout => 'タイムアウト';
-  @override
-  String get network => 'ネットワーク';
-  @override
-  String get noNetwork => 'ネットワークなし';
-  @override
-  String get artifacts => 'アーティファクトを保持';
-  @override
-  String get environment => '環境変数';
-  @override
-  String get stored => '保存済み';
-  @override
-  String get missing => '未保存';
+  String get mac => 'Linux ワークフローを実行するには、いずれかをオンにします。tart がなければ、これだけで十分です。';
 }
 
-// Path: tasks.isolationDetail
-class _Translations$tasks$isolationDetail$ja extends Translations$tasks$isolationDetail$en {
-  _Translations$tasks$isolationDetail$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.linux.switchedOn
+class _Translations$setup$linux$switchedOn$ja extends Translations$setup$linux$switchedOn$en {
+  _Translations$setup$linux$switchedOn$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get vm => '実行ごとに新しい Tart VM を作り、終了後に削除します';
-  @override
-  String get container => '実行ごとに新しい Apple コンテナを作り、終了後に削除します';
-  @override
-  String get docker => '実行ごとに新しい Docker コンテナを作り、終了後に削除します · カーネルは共有されます';
-  @override
-  String sandboxUser({required Object profile}) => 'プロファイル: ${profile} · 専用のサンドボックスユーザとして実行';
-  @override
-  String sandboxYou({required Object profile}) => 'プロファイル: ${profile} · あなたとして実行されるため、他のプロセスを読み取れます';
+  String mac({required Object runtime}) => 'tart がインストールされていないため、Linux ジョブには ${runtime} が有効になっています。いつでも下で変更できます。';
 }
 
-// Path: tasks.form
-class _Translations$tasks$form$ja extends Translations$tasks$form$en {
-  _Translations$tasks$form$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.linux.summaries
+class _Translations$setup$linux$summaries$ja extends Translations$setup$linux$summaries$en {
+  _Translations$setup$linux$summaries$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get newTitle => '新しいタスク';
+  String get appleContainer => 'VM 並みの分離、デーモン不要、高密度、1 インスタンスあたり 8 GB — Debian/Ubuntu ベースのイメージのみ、amd64 非対応、ベータ版。';
   @override
-  String get add => 'タスクを追加';
+  String get docker => 'すでに Docker プロバイダが動作している場合は最も高密度。amd64 はエミュレーションで、JIT/Go/Java/.NET に注意点があります。カーネルは共有されます。';
   @override
-  late final _Translations$tasks$form$source$ja source = _Translations$tasks$form$source$ja._(_root);
-  @override
-  String get task => 'タスク';
-  @override
-  String get name => '名前';
-  @override
-  String get command => 'コマンドまたはスクリプト';
-  @override
-  String get schedule => 'スケジュール';
-  @override
-  String get cronExpression => 'Cron 式';
-  @override
-  String get byHand => '手動';
-  @override
-  String get timeZone => 'タイムゾーン';
-  @override
-  String get interval => '間隔 (例: 30m または 6h)';
-  @override
-  String next({required Object times}) => '次回: ${times}';
-  @override
-  String get overlap => '前回の実行がまだ続いている場合';
-  @override
-  String get overlapSkip => 'スキップ';
-  @override
-  String get overlapQueue => 'キュー';
-  @override
-  String get overlapAllow => '重複を許可';
-  @override
-  String get missedMac => 'その時点で Mac がスリープしていた場合';
-  @override
-  String get timeout => 'タイムアウト (分)';
-  @override
-  String get retries => '再試行';
-  @override
-  String get isolation => '分離';
-  @override
-  String get modeNone => 'なし';
-  @override
-  String get noneWarning => '「なし」はあなたのユーザーとしてフルアクセスで実行されます。キーチェーンやファイルが必要な場合を除き、VM かサンドボックスを選んでください。';
-  @override
-  String get consent => 'このタスクが分離されていないことを理解しています';
-  @override
-  String get runtime => 'ランタイム';
-  @override
-  String get tart => 'Tart VM';
-  @override
-  String get container => 'コンテナ';
-  @override
-  String get image => 'イメージ (任意)';
-  @override
-  String get vmHelp =>
-      '実行ごとに新しい Tart VM または Apple コンテナを作成し、後で削除します。イメージは `kinhin image prepare` でビルドしたもので、チェックに記載されたツールがすでに含まれている必要があります。';
-  @override
-  String get dockerHelp =>
-      '実行ごとに制限を強めた新しい Docker コンテナを作成し、後で削除します。ほかのコンテナと 1 つの Linux カーネルを共有するため、VM より保護は弱くなります。Docker が起動していて、イメージに bash とチェックに記載されたツールが含まれている必要があります。イメージを空欄にすると、Docker ランナーのイメージを使います。';
-  @override
-  String get profile => 'プロファイル';
-  @override
-  String get generic => '汎用';
-  @override
-  String get node => 'Node';
-  @override
-  String get xcode => 'Xcode';
-  @override
-  String get network => 'ネットワークホスト (任意)';
-  @override
-  String get inspect => 'HTTPS を検査';
-  @override
-  String get inspectHelp => 'サンドボックスはこれらのホストへの HTTPS を復号し、別のサイト宛てのリクエストを拒否します。証明書をピン留めするプログラムは動作しなくなります。';
-  @override
-  String get inspectNeedsHost => 'HTTPS の検査にはネットワークホストが必要です。';
-  @override
-  String get sandboxUserHelp =>
-      'あなたではなく専用のサンドボックスユーザとして実行されるため、あなたのプロセスを読み取れません。iOS シミュレータとログインキーチェーンでの署名は使えず、config.yaml にホストを指定しない限りネットワークもありません。自分のユーザで実行するには、config.yaml で `isolation: shared` を指定してください。';
-  @override
-  String get environment => '環境変数';
-  @override
-  String get environmentHelp => '通常の変数です。値は config.yaml にテキストとして保存されます。';
-  @override
-  String get value => '値';
-  @override
-  String get addVariable => '変数を追加';
-  @override
-  String get removeVariable => '変数を削除';
-  @override
-  String get secrets => 'シークレット';
-  @override
-  String get item => 'キーチェーン項目';
-  @override
-  String get addSecret => 'シークレットを追加';
-  @override
-  String get removeSecret => 'シークレットを削除';
-  @override
-  String get secretEnvDocker => 'Docker タスクはシークレットをファイルとしてのみ受け取ります。Env を使うには、VM かサンドボックスを選んでください。';
-  @override
-  String get checkSubtitle => 'タスクをランナーで 1 回実行し、必要なツールごとにプローブします。';
-  @override
-  String get checkNever => 'まだチェックしていません。チェックは実際の実行なので、副作用がある場合があります。';
-  @override
-  late final _Translations$tasks$form$problems$ja problems = _Translations$tasks$form$problems$ja._(_root);
+  String get tart => '完全な制御: 任意のディストロ、カーネルモジュール、長時間の sudo。密度は最も低く、1 インスタンスあたり 50 GB で、ISO または公開イメージが必要です。';
 }
 
-// Path: tasks.command
-class _Translations$tasks$command$ja extends Translations$tasks$command$en {
-  _Translations$tasks$command$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.linux.needs
+class _Translations$setup$linux$needs$ja extends Translations$setup$linux$needs$en {
+  _Translations$setup$linux$needs$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get command => 'コマンド';
+  String get appleContainer => 'Apple container CLI (brew install container)';
   @override
-  String get isolation => '分離';
+  String get docker => 'Docker Desktop、OrbStack、または colima';
   @override
-  String get timeout => 'タイムアウト';
-  @override
-  String get run => '実行';
+  String get tart => 'tart (macOS VM にも使用)';
 }
 
-// Path: tasks.check.summary
-class _Translations$tasks$check$summary$ja extends Translations$tasks$check$summary$en {
-  _Translations$tasks$check$summary$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.review.labels
+class _Translations$setup$review$labels$ja extends Translations$setup$review$labels$en {
+  _Translations$setup$review$labels$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String missing({required Object tools}) => '不足: ${tools}';
+  String get image => 'イメージ';
   @override
-  String notProbed({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 個のツールが未確認');
-  @override
-  String get noTools => 'ツールは指定されていません';
-  @override
-  String get oneFound => '1 個のツールが見つかりました';
-  @override
-  String allFound({required num n}) =>
-      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} 個すべてのツールが見つかりました');
-  @override
-  String get succeeded => '実行は成功しました';
-  @override
-  String failed({required Object code}) => '実行は失敗しました（終了コード ${code}）';
-  @override
-  String get timedOut => '実行がタイムアウトしました';
-  @override
-  String get cancelled => '実行はキャンセルされました';
-  @override
-  String get skipped => '実行はスキップされました';
-  @override
-  String get running => '実行はまだ進行中です';
-  @override
-  String get missed => '実行は逃されました';
+  String get capacity => 'キャパシティ';
 }
 
-// Path: tasks.form.source
-class _Translations$tasks$form$source$ja extends Translations$tasks$form$source$en {
-  _Translations$tasks$form$source$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.tune.single
+class _Translations$setup$tune$single$ja extends Translations$setup$tune$single$en {
+  _Translations$setup$tune$single$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get title => 'ソースから';
-  @override
-  String get choose => 'ファイルまたはフォルダを選択…';
-  @override
-  String get help =>
-      'kinhin はフォルダーのマニフェスト、またはスクリプトの shebang とコマンドを読み取り、タスクを埋めます。ランナーの VM はこの Mac のフォルダーを見えないため、スクリプトはタスクにコピーされます。';
-  @override
-  String get reading => 'ソースを読み取り中…';
-  @override
-  String get language => '言語';
-  @override
-  String get detected => '検出済み';
-  @override
-  String called({required Object command}) => 'スクリプトが ${command} を呼び出します';
-  @override
-  String get noTools => 'ツールは検出されませんでした。下のコマンドは出発点です。';
+  String get mac =>
+      '有効なランタイムが 1 つだけのため、分割するものがありません。この Mac のキャパシティを分けるには、前のステップで別のランタイム (Docker、Apple コンテナ、tart) を有効にしてください。';
 }
 
-// Path: tasks.form.problems
-class _Translations$tasks$form$problems$ja extends Translations$tasks$form$problems$en {
-  _Translations$tasks$form$problems$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+// Path: setup.tune.honorNote
+class _Translations$setup$tune$honorNote$ja extends Translations$setup$tune$honorNote$en {
+  _Translations$setup$tune$honorNote$ja._(TranslationsJa root) : this._root = root, super.internal(root);
 
   final TranslationsJa _root; // ignore: unused_field
 
   // Translations
   @override
-  String get envWithoutName => '各環境変数に名前が必要です。';
+  String get mac => 'デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。';
 }
