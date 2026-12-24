@@ -62,6 +62,10 @@ class RuntimeSettingsCard extends StatelessWidget {
   /// The window's class.
   final WidthClass widthClass;
 
+  static bool _needsAttention(RuntimeTool tool) =>
+      tool.status.health == RuntimeToolHealth.broken ||
+      tool.status.health == RuntimeToolHealth.ready && tool.status.problem != null;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -75,7 +79,8 @@ class RuntimeSettingsCard extends StatelessWidget {
         AppBadge(words.card.unisolated, color: colors.error)
       else if (on && tool != null)
         switch (tool.status.health) {
-          RuntimeToolHealth.ready => AppBadge(words.card.ready, color: colors.ok),
+          // A tool that answers can still lack something, such as Apple container its kernel.
+          RuntimeToolHealth.ready when tool.status.problem == null => AppBadge(words.card.ready, color: colors.ok),
           RuntimeToolHealth.missing => AppBadge(words.card.missing(tool: t.toolName(runtime)), color: colors.error),
           _ => AppBadge(words.card.needsAttention, color: colors.warn),
         },
@@ -106,8 +111,7 @@ class RuntimeSettingsCard extends StatelessWidget {
           ),
           children: [
             if (isHost) ...[Note(words.host.noSwitch), if (!onMac) Note(words.host.rights, color: colors.warn)],
-            if (on && tool != null && tool.status.health == RuntimeToolHealth.broken && tool.serviceRunning != false)
-              _ProblemRow(tool),
+            if (on && tool != null && _needsAttention(tool) && tool.serviceRunning != false) _ProblemRow(tool),
             if (!isHost && tool != null && (on || !tool.installed)) _ToolRow(runtime, tool, view),
             if (on)
               switch (runtime) {
