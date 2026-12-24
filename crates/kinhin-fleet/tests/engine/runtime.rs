@@ -1,6 +1,6 @@
 //! A Docker whose registration script really registers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -8,8 +8,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_domain::{
     InstanceId, InstanceState, IsolationMode, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime,
-    RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
 };
+use kinhin_testkit::control::FakeError;
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
 use tokio::sync::Notify;
 use tokio::time::Instant;
@@ -34,6 +35,14 @@ pub struct TestRuntime {
     pub delivered: AtomicUsize,
     /// When each stream began.
     pub streams: Mutex<Vec<Instant>>,
+    /// Every instance keeps its runner outside.
+    pub has_outside_runners: AtomicBool,
+    /// The container pools without an image; `None` when the images cannot be listed.
+    pub without_image: Mutex<Option<BTreeSet<String>>>,
+    /// How often it was asked to clean up after its instances.
+    pub leftovers: AtomicUsize,
+    /// Cleaning up fails.
+    pub is_untidy: AtomicBool,
 }
 
 /// Counts the teardowns that run at the same time.
@@ -143,6 +152,23 @@ impl Runtime for TestRuntime {
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
         self.may_panic(RuntimeOperation::List);
         self.fake.existing_instance_ids().await
+    }
+
+    async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
+        let pools = self.without_image.lock().unwrap().clone();
+        pools.ok_or_else(|| FakeError::new("no list").into())
+    }
+
+    async fn sweep_leftovers(&self, _: Duration, _: Timestamp) -> Result<(), RuntimeError> {
+        self.leftovers.fetch_add(1, Ordering::SeqCst);
+        if self.is_untidy.load(Ordering::SeqCst) {
+            return Err(FakeError::new("a busy network").into());
+        }
+        Ok(())
+    }
+
+    fn keeps_runner_outside(&self, id: &InstanceId) -> bool {
+        self.has_outside_runners.load(Ordering::SeqCst) || self.fake.keeps_runner_outside(id)
     }
 
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {

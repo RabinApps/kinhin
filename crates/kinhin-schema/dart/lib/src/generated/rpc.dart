@@ -1628,6 +1628,7 @@ final class DoctorReply {
     required this.notChecked,
     required this.ready,
     this.sandbox,
+    this.sandboxUser,
     this.security,
     this.setupProblem,
     this.tokenChecks,
@@ -1651,6 +1652,7 @@ final class DoctorReply {
       notChecked: readField(object, 'notChecked', listOf(readString)),
       ready: readField(object, 'ready', readBool),
       sandbox: readOptional(object, 'sandbox', DoctorReplySandbox.fromJson),
+      sandboxUser: readOptional(object, 'sandboxUser', DoctorReplySandboxUser.fromJson),
       security: readOptional(object, 'security', DoctorReplySecurity.fromJson),
       setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
       tokenChecks: readOptional(object, 'tokenChecks', listOf(DoctorReplyTokenCheck.fromJson)),
@@ -1696,6 +1698,9 @@ final class DoctorReply {
   /// `sandbox`.
   final DoctorReplySandbox? sandbox;
 
+  /// `sandboxUser`.
+  final DoctorReplySandboxUser? sandboxUser;
+
   /// `security`.
   final DoctorReplySecurity? security;
 
@@ -1720,6 +1725,7 @@ final class DoctorReply {
     'notChecked': notChecked,
     'ready': ready,
     'sandbox': ?sandbox,
+    'sandboxUser': ?sandboxUser,
     'security': ?security,
     'setupProblem': ?setupProblem,
     'tokenChecks': ?tokenChecks,
@@ -2440,6 +2446,37 @@ final class DoctorReplySandbox {
     'hostWouldBlock': hostWouldBlock,
     'ok': ok,
     'required': required,
+  };
+}
+
+/// `DoctorReplySandboxUser`.
+final class DoctorReplySandboxUser {
+  /// Creates the value from its fields.
+  const DoctorReplySandboxUser({
+    required this.required,
+    required this.status,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplySandboxUser.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplySandboxUser(
+      required: readField(object, 'required', readBool),
+      status: readField(object, 'status', IsolationUsers.fromJson),
+    );
+  }
+
+  /// `required`.
+  final bool required;
+
+  /// `status`.
+  final IsolationUsers status;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'required': required,
+    'status': status,
   };
 }
 
@@ -3914,9 +3951,13 @@ extension type const IsolationRefusalCode(String raw) {
   static const sharedVirtualMachine = IsolationRefusalCode('sharedVirtualMachine');
   /// `noOneJobLimit`.
   static const noOneJobLimit = IsolationRefusalCode('noOneJobLimit');
+  /// `outsideRunner`.
+  static const outsideRunner = IsolationRefusalCode('outsideRunner');
+  /// `widenedContainer`.
+  static const widenedContainer = IsolationRefusalCode('widenedContainer');
 
   /// Every value this version knows.
-  static const List<IsolationRefusalCode> known = [privateServer, sharedVirtualMachine, noOneJobLimit];
+  static const List<IsolationRefusalCode> known = [privateServer, sharedVirtualMachine, noOneJobLimit, outsideRunner, widenedContainer];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

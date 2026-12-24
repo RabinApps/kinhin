@@ -5,7 +5,7 @@
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
 
 use crate::refusals::Refusals;
-use crate::settings::Settings;
+use crate::settings::{AccountSettings, Pool, Settings};
 
 /// Why an instance that [`Settings::accepts`] refuses is removed.
 pub(crate) const UNFIT: &str = "isolation: built with less than its jobs need";
@@ -18,19 +18,23 @@ pub(crate) fn built_mode(record: &VmRecord) -> IsolationMode {
     })
 }
 
-/// Where `record`'s instance is. One without a runtime is from a build that did not write it, and this engine has no
-/// other than these two.
+/// Where `record`'s instance is. One without a runtime is from a build that did not write it, and one in a VM is not from
+/// this engine: both count as Docker's, which does not know the second.
 pub(crate) fn runtime_of(record: &VmRecord) -> RuntimeId {
-    if record.runtime_id() == Some(RuntimeId::Host) {
-        RuntimeId::Host
-    } else {
-        RuntimeId::Docker
+    match record.runtime_id() {
+        Some(known @ (RuntimeId::Host | RuntimeId::AppleContainer)) => known,
+        Some(RuntimeId::Docker | RuntimeId::Tart) | None => RuntimeId::Docker,
     }
 }
 
 /// Whether `record`'s instance serves one job and must not be used after it.
 pub(crate) fn is_strict(record: &VmRecord) -> bool {
     built_mode(record) == IsolationMode::Strict
+}
+
+/// Whether the runner of `record`'s instance stays on this machine and gets a fresh container for each step.
+pub(crate) fn is_outside(record: &VmRecord) -> bool {
+    record.outside_runner == Some(true)
 }
 
 /// The policy an instance is built and registered with. Which jobs it gets is not known then, so their origin is not.
@@ -60,22 +64,38 @@ pub(crate) fn instance_of_runner(name: &str) -> &str {
         .map_or(name, |(instance, _)| instance)
 }
 
+/// Writes into `record` that its runner stays outside, which it only does under `strict` and alone.
+pub(crate) fn stamp_outside(record: &mut VmRecord) {
+    record.outside_runner = Some(true);
+    record.isolation = Some(IsolationMode::Strict.as_str().to_owned());
+    record.runners = Some(1);
+}
+
 impl Settings {
     /// Whether `record`'s instance is isolated enough for the jobs of its account. Without a configured account that is
     /// for the jobs of any.
     pub(crate) fn accepts(&self, record: &VmRecord, refusals: &Refusals) -> bool {
         let account = record.platform.as_deref().and_then(|name| self.account(name));
-        let is_refused = refusals.refuse_record(record);
+        let is_refused = refusals.refuse_record(record, self.pool_of(record).name.as_deref());
         let strictest = || self.accounts.iter().map(|account| account.isolation).min();
         let required = account.map(|account| account.isolation).or_else(strictest);
         // The modes are ordered from the strictest.
         let is_enough = built_mode(record) <= required.unwrap_or(IsolationMode::Strict);
-        let is_foreign = record.outside_runner == Some(true);
+        // A runner outside holds the credential of its account, so it is of use to that one only. One inside may hold none
+        // that is good for more than one job.
+        let is_apart = if is_outside(record) {
+            account.is_some_and(AccountSettings::has_outside_front_end)
+        } else {
+            !account.is_some_and(AccountSettings::needs_outside_runner)
+        };
+        if is_refused || !is_apart {
+            return false;
+        }
         if runtime_of(record) == RuntimeId::Host {
             // Its jobs were sent there without isolation. Who may do that was settled with the route.
-            return !is_refused && !is_foreign && self.runs(RuntimeId::Host);
+            return self.runs(RuntimeId::Host);
         }
-        !is_refused && is_enough && !is_foreign && (is_strict(record) || self.meets_guest_settings(record))
+        is_enough && (is_strict(record) || self.meets_guest_settings(record))
     }
 
     /// The mode of a container on `runtime` whose record is lost. It can only have been built without isolation where
@@ -86,22 +106,27 @@ impl Settings {
         has_none.then_some(IsolationMode::Off)
     }
 
-    /// Writes into the record of a new instance on `runtime` what it is built with. `account` is the isolation of the
-    /// one it is for.
-    pub(crate) fn stamp(&self, record: &mut VmRecord, runtime: RuntimeId, account: IsolationMode) {
-        record.set_runtime_id(Some(runtime));
+    /// Writes into the record of a new instance what it is built with for `account`: a container from `pool`, or without
+    /// one an instance on the machine itself.
+    pub(crate) fn stamp(&self, record: &mut VmRecord, pool: Option<&Pool>, account: &AccountSettings) {
+        record.set_runtime_id(Some(pool.map_or(RuntimeId::Host, |pool| pool.runtime)));
         record.runners = Some(self.runners);
         record.softnet = Some(false);
-        if runtime == RuntimeId::Host {
+        let Some(pool) = pool else {
             // It has no size, no isolation and no user of its own, whatever the account asks for.
             record.sandbox = Some(false);
             record.runner_sudo = Some(false);
             return;
+        };
+        record.pool.clone_from(&pool.name);
+        let mode = account.isolation;
+        if account.needs_outside_runner() {
+            stamp_outside(record);
         }
-        let route = self.route(IsolationPolicy::new(account, false, JobOrigin::Unknown));
-        record.cpus = Some(self.shape.cpu);
-        record.memory_gb = Some(self.shape.memory_gb);
-        record.isolation = Some(account.as_str().to_owned());
+        let route = self.route(IsolationPolicy::new(mode, false, JobOrigin::Unknown), pool);
+        record.cpus = Some(pool.shape.cpu);
+        record.memory_gb = Some(pool.shape.memory_gb);
+        record.isolation = Some(mode.as_str().to_owned());
         record.sandbox = Some(route.runner_sandbox);
         record.runner_sudo = Some(route.runner_user_sudo);
     }
@@ -109,11 +134,11 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
-    use kinhin_domain::{Timestamp, VmPhase};
+    use kinhin_domain::{BuildKind, HostOs, StepPairings, Timestamp, VmPhase};
 
     use super::*;
     use crate::refusals::OneJob;
-    use crate::settings::tests::settings_of;
+    use crate::settings::tests::{settings_of, settings_on};
 
     fn record(account: Option<&str>, isolation: Option<&str>) -> VmRecord {
         let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
@@ -153,11 +178,38 @@ mod tests {
                 "{account:?} {isolation:?}"
             );
         }
-        let outside = VmRecord {
-            outside_runner: Some(true),
-            ..record(Some("main"), Some("strict"))
+    }
+
+    /// `FleetEngine.servesOutside`: a helper holds the credential of one account.
+    #[test]
+    fn a_runner_outside_serves_only_the_account_whose_credential_it_has() {
+        let bucket = |isolation: &str| {
+            let other = "{name: main, forge: gitea, scope: a/b, instance: 'https://main.org', isolation: strict}";
+            let entries = format!("{{name: bucket, forge: bitbucket, scope: a/c, isolation: {isolation}}}, {other}");
+            let served = StepPairings::served(BuildKind::Debug, |_| Some("1".to_owned()));
+            settings_on(HostOs::Linux, &entries, "").serving(served)
         };
-        assert!(!settings.accepts(&outside, &refusals));
+        for (settings, account, is_outside, fits) in [
+            (bucket("strict"), Some("bucket"), true, true),
+            (bucket("strict"), Some("bucket"), false, false),
+            // It is safer than it has to be.
+            (bucket("shared"), Some("bucket"), true, true),
+            (bucket("shared"), Some("bucket"), false, true),
+            (bucket("strict"), Some("main"), true, false),
+            (bucket("strict"), Some("main"), false, true),
+            (bucket("strict"), None, true, false),
+        ] {
+            let mut record = record(account, Some("strict"));
+            record.outside_runner = is_outside.then_some(true);
+            let refusals = settings.refusals(|_| OneJob::Held);
+            assert_eq!(settings.accepts(&record, &refusals), fits, "{account:?} {is_outside}");
+        }
+        // Without the pairing there is no such runner, also none from before.
+        let unserved = bucket("strict").serving(StepPairings::served(BuildKind::Release, |_| None));
+        let refusals = unserved.refusals(|_| OneJob::Held);
+        let mut old = record(Some("bucket"), Some("strict"));
+        stamp_outside(&mut old);
+        assert!(!unserved.accepts(&old, &refusals));
     }
 
     /// `FleetEngine.adoptedStamp`: a container whose record is lost counts as what the loosest account builds.

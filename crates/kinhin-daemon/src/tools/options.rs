@@ -1,6 +1,6 @@
-//! The ways to install Docker. `RuntimeInstaller.options` and `HostRequirements`.
+//! The ways to install Docker and Apple's `container`. `RuntimeInstaller.options` and `HostRequirements`.
 
-use kinhin_domain::{HostFacts, HostOs};
+use kinhin_domain::{HostArch, HostFacts, HostOs};
 use kinhin_schema::rpc::InstallChoice;
 
 /// Docker Desktop supports the current macOS and the two before it, so this moves yearly. Below it, it may still work.
@@ -8,6 +8,41 @@ const DESKTOP_MACOS: u32 = 15;
 /// Docker Desktop does not start with less.
 const DESKTOP_MEMORY_GB: u32 = 4;
 const DESKTOP_URL: &str = "https://www.docker.com/products/docker-desktop/";
+
+/// The makers of Apple's `container` do not support older ones.
+const CONTAINER_MACOS: u32 = 26;
+
+/// Why a Mac with these facts cannot run Apple's `container`, if it cannot.
+pub(crate) fn container_blocked(host: &HostFacts) -> Option<String> {
+    let version = host.os_version;
+    if host.arch != HostArch::Arm64 {
+        Some("Apple container needs a Mac with Apple silicon.".to_owned())
+    } else if version.major < CONTAINER_MACOS {
+        Some(format!(
+            "Apple container needs macOS {CONTAINER_MACOS} or later (this Mac runs {version})."
+        ))
+    } else {
+        None
+    }
+}
+
+/// The ways to install Apple's `container`.
+pub(super) fn container() -> Vec<InstallChoice> {
+    let detail = "Linux containers as lightweight VMs (Apple silicon, recent macOS). Installs the container CLI, then \
+                  starts its system service. The Homebrew build is ad-hoc signed: keeping its data on an external \
+                  volume needs a fresh Full Disk Access grant after every upgrade, so use Apple's signed installer for \
+                  that.";
+    vec![InstallChoice {
+        command: Some("brew install container && container system start --enable-kernel-install".to_owned()),
+        needs_homebrew: true,
+        ..option(
+            "container-brew",
+            "Apple container via Homebrew",
+            detail,
+            "https://github.com/apple/container/releases",
+        )
+    }]
+}
 
 /// The ways that work on `host`, the best one first.
 pub(super) fn docker(host: &HostFacts) -> Vec<InstallChoice> {

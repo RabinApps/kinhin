@@ -8,6 +8,7 @@ use kinhin_domain::{
     ForgeRateLimit, InstanceNaming, InstanceState, JobCorrelation, JobOutcome, JobResult, PipelineStep,
     PipelineStepState, ResourceUsage, Timestamp, VmPhase,
 };
+use kinhin_fleet::FleetStatus;
 use kinhin_plan::healing::{Outcome, SignalKind};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
@@ -190,6 +191,10 @@ async fn every_job_of_an_instance_counts(mode: Mode) {
         world.forge().finish_job(&name, false);
         let ended = || recorder.read().counted(Counter::JobsCompleted).len();
         world.until_so("the end of the job", |_| ended() == count).await;
+        // The end can count before the status shows it, and the next job would then be taken for this one.
+        let is_idle =
+            |status: &FleetStatus| status.records[0].phase == VmPhase::Ready && status.records[0].job.is_none();
+        world.until_so("an idle instance", is_idle).await;
     }
     world.engine.stop().await;
     let found = recorder.read();

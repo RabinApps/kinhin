@@ -246,7 +246,7 @@ async fn the_look_from_the_inside_compares_with_the_outside() {
         );
     }
     let marker = rig.sandbox.work.join(".outside-marker");
-    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "outside");
+    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "kinhin");
     assert!(script.contains(".outside-marker'"), "{script}");
     // Without a way to compare nobody knows.
     for listed in ["", "ipc:[1]\n", "a\nb\nc\nd\ne\n"] {
@@ -289,18 +289,26 @@ async fn a_start_that_is_cancelled_leaves_nothing() {
 async fn an_entry_of_allow_read_that_leads_to_keys_now_stays_closed() {
     let rig = Rig::running([]);
     let mut asked = attempt("true");
-    asked.task.allow_read = vec!["~/.ssh".to_owned(), "~/site".to_owned()];
+    asked.task.allow_read = ["/home", "~/.ssh", "~/site"].map(str::to_owned).to_vec();
     rig.start(asked).await.unwrap();
     let settings: serde_json::Value = serde_json::from_str(&rig.read("srt.json")).unwrap();
     let readable = settings["filesystem"]["allowRead"].to_string();
-    assert!(readable.contains("site") && !readable.contains(".ssh"), "{readable}");
-    let lines = rig.lines();
     assert!(
-        lines
-            .iter()
-            .any(|line| line.contains(".ssh would open a home folder or keys now")),
-        "{lines:?}"
+        readable.contains("site") && !readable.contains("\"/home\""),
+        "{readable}"
     );
+    // The home folder of this machine is one of the paths, and the rules do not know those of Windows.
+    let closed = if cfg!(windows) {
+        &["/home"][..]
+    } else {
+        &["/home", ".ssh"]
+    };
+    let lines = rig.lines();
+    for path in closed {
+        let told = format!("{path} would open a home folder or keys now");
+        assert!(lines.iter().any(|line| line.contains(&told)), "{lines:?}");
+        assert!(!readable.contains(&format!("{path}\"")), "{readable}");
+    }
 }
 
 #[tokio::test]

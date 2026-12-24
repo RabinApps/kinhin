@@ -6,6 +6,9 @@ use std::io;
 use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, symlink};
 use std::path::Path;
 
+use kinhin_core::log::Log;
+use rustix::process::geteuid;
+
 use crate::Error;
 use crate::layout::Layout;
 use crate::text::is_plain_path;
@@ -33,6 +36,24 @@ pub fn link_directory(runtime: Option<&str>, user: u32, runtimes: &str, temporar
         let why = format!("{fallback}, which is not a folder of this user's alone (0700)");
         Err(Error::refused(why))
     }
+}
+
+/// [`link_directory`] of the user of this process, whose `$XDG_RUNTIME_DIR` is `runtime`.
+///
+/// # Errors
+/// As there.
+pub fn own_link_directory(runtime: Option<&str>) -> Result<String, Error> {
+    link_directory(runtime, geteuid().as_raw(), "/run/user", "/tmp")
+}
+
+/// What was `found`, else no folder: then nothing can start, and `log` says why, but what is there is still found and
+/// removed.
+#[must_use]
+pub fn or_nowhere(found: Result<String, Error>, log: &Log) -> String {
+    found.unwrap_or_else(|error| {
+        log.warn("engine", &format!("no runner can stay outside its containers: {error}"));
+        String::new()
+    })
 }
 
 /// A folder itself, not a link to one.

@@ -47,7 +47,7 @@ async fn what_cannot_be_registered_is_refused() {
     let error = script(&gitea, &outside).await.unwrap_err();
     assert_eq!(
         error.to_string(),
-        "kinhin-1 keeps its runner outside the VM: no script registers it"
+        "kinhin-1 keeps its runner outside the VM: it needs the credential of one runner"
     );
     let cached = RepoRoute {
         cache_mount: true,

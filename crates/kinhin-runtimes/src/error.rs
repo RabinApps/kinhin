@@ -47,7 +47,7 @@ pub enum Error {
         "isolation: strict refuses this: {0}. Remove it, or set isolation: shared for the repositories that need it \
          (docs/isolation.md)"
     )]
-    StrictRefused(&'static str),
+    StrictRefused(String),
     /// A strict container asks for a kernel of its own that this host does not have.
     #[error(
         "docker.runtime_sandbox: {name} needs the {binary} binary on this host, and none was found (checked PATH, \
@@ -63,20 +63,23 @@ pub enum Error {
     /// The firewall's image could not be built, because its files could not be written.
     #[error("isolation: strict firewall: writing the build context failed: {0}")]
     FirewallContext(#[source] kinhin_core::Error),
-    /// The runner of this instance belongs outside the container, which this crate does not do.
+    /// The runner of this instance belongs outside the container, and that cannot be.
     #[error("{instance} keeps its runner outside the VM: {reason}")]
     OutsideRunner {
         /// The instance.
         instance: InstanceId,
-        /// What is missing.
-        reason: &'static str,
+        /// Why not.
+        reason: String,
     },
     /// The route shares the toolchain cache, which this crate does not mount yet.
     #[error(
-        "{0} was not started: share_cache is on, and this version cannot mount the toolchain cache in a Docker container. \
+        "{0} was not started: share_cache is on, and this version cannot mount the toolchain cache in a container. \
          Turn share_cache off for this project"
     )]
     CacheUnsupported(InstanceId),
+    /// The route names a pool of containers that the runtime does not have.
+    #[error("container: there is no pool {0:?}, as after a change of the config")]
+    NoSuchPool(String),
     /// Something on the machine asks for isolation, which host mode does not have.
     #[error(
         "{0} asks for isolation on the host, but kinhin cannot run a CI runner agent inside the sandbox yet; no \

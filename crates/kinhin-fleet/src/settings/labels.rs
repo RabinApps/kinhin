@@ -1,16 +1,68 @@
 //! The labels of each pool. `RuntimePool.labelsFor` in `RuntimeRouting.swift`.
 
-use kinhin_config::{Docker, ToolchainPlatform, tool_labels};
+use kinhin_config::{Config, Container, Docker, Pool, ToolchainPlatform, tool_labels};
 use kinhin_domain::LinuxPlatform;
 
 /// The label that names the Docker pool, for a workflow that wants a container.
 pub(super) const DOCKER: &str = "kinhin-docker";
+/// The one of the Apple containers.
+pub(super) const APPLE: &str = "kinhin-container";
 /// The one of the runners on the machine itself, as `kinhin_bootstrap::HOST_MARKER`, which adds it too.
 pub(super) const HOST: &str = "kinhin-host";
 
 /// The labels of the runners on the machine itself.
 pub(super) fn of_host(fleet: &[String]) -> Vec<String> {
     marked(fleet.to_vec(), HOST)
+}
+
+/// The label that names the Apple container pool `name` alone.
+pub(super) fn of_pool(name: &str) -> String {
+    format!("{APPLE}-{name}")
+}
+
+/// Those of the fleet that fit a Linux guest.
+fn without_macos(fleet: &[String]) -> Vec<String> {
+    let mut labels = fleet.to_vec();
+    labels.retain(|label| !label.eq_ignore_ascii_case("macos"));
+    labels
+}
+
+/// `labels` with `x64` where the guests are of that kind, instead of the `arm64` of the Mac.
+fn fitting(mut labels: Vec<String>, platform: LinuxPlatform) -> Vec<String> {
+    let own = platform.runner_label();
+    if platform == LinuxPlatform::Amd64 {
+        labels.retain(|label| !label.eq_ignore_ascii_case(LinuxPlatform::Arm64.runner_label()));
+        if !labels.iter().any(|label| label.eq_ignore_ascii_case(own)) {
+            labels.push(own.to_owned());
+        }
+    }
+    labels
+}
+
+/// The labels the runners of an Apple container pool register with. It `inherits` those of the fleet or has only its own.
+pub(super) fn of_apple(fleet: &[String], pool: &Pool, inherits: bool) -> Vec<String> {
+    let mut labels = if inherits { without_macos(fleet) } else { Vec::new() };
+    for label in pool.advertised_labels().iter().flatten() {
+        labels = marked(labels, label);
+    }
+    let mut labels = fitting(marked(labels, APPLE), pool.platform);
+    if let Some(name) = &pool.name {
+        labels = marked(labels, &of_pool(name));
+    }
+    labels
+}
+
+/// The labels that the runners in the Apple containers of `config` register with, of its default pool.
+#[must_use]
+pub fn of_container(config: &Config, container: &Container) -> Vec<String> {
+    let pool = container.default_pool();
+    of_apple(&config.fleet.labels, pool, inherits(config, pool))
+}
+
+/// Whether the runners of `pool` also have the labels of the fleet. One runtime alone has them: `fleet_labels` is for
+/// telling the runtimes of a fleet apart.
+pub(super) const fn inherits(config: &Config, pool: &Pool) -> bool {
+    pool.fleet_labels || config.runtimes.is_none()
 }
 
 /// `labels` with `marker`, once.
@@ -25,21 +77,12 @@ fn marked(mut labels: Vec<String>, marker: &str) -> Vec<String> {
 /// of the toolchains in the image.
 #[must_use]
 pub fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
-    let own = docker.platform.runner_label();
-    let inherited = fleet.iter().filter(|label| !label.eq_ignore_ascii_case("macos"));
-    let labels: Vec<String> = if docker.fleet_labels {
-        inherited.cloned().collect()
+    let labels = if docker.fleet_labels {
+        without_macos(fleet)
     } else {
-        vec![own.to_owned()]
+        vec![docker.platform.runner_label().to_owned()]
     };
-    let mut labels = marked(labels, DOCKER);
-    // The fleet's `arm64` is that of a Mac.
-    if docker.platform == LinuxPlatform::Amd64 {
-        labels.retain(|label| !label.eq_ignore_ascii_case(LinuxPlatform::Arm64.runner_label()));
-        if !labels.iter().any(|label| label.eq_ignore_ascii_case(own)) {
-            labels.push(own.to_owned());
-        }
-    }
+    let mut labels = fitting(marked(labels, DOCKER), docker.platform);
     let toolchains = docker.toolchains.iter();
     for label in toolchains.flat_map(|toolchains| tool_labels(toolchains, ToolchainPlatform::Linux)) {
         labels = marked(labels, &label);

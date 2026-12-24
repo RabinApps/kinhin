@@ -12,12 +12,13 @@ use tokio::time::Instant;
 use super::watch::Watched;
 use super::{FINISHED, Worker};
 use crate::error::LifecycleError;
-use crate::isolation::runtime_of;
+use crate::isolation::{is_outside, runtime_of};
 use crate::reconcile::Replacement;
 
 /// How long reading the log in the instance may take.
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// What the runtime of the machine itself takes for `kinhin_runtimes::HOST_GUEST_JOBS`. There is no shell for a script.
+/// What a runtime takes for `kinhin_runtimes::HOST_GUEST_JOBS` where the runner is on this machine. There is no shell for
+/// a script.
 const HOST_GUEST_JOBS: &str = "kinhin-host-guest-jobs";
 /// In looks at a runner: the wait between two questions whether the replacement is there. Each asks the forge, and
 /// Bitbucket allows only about 1000 requests an hour.
@@ -74,7 +75,7 @@ impl Worker {
 
     /// What the runners' log says; `None` when nobody can read it.
     async fn read_guest_jobs(&self, guest: &dyn GuestJobsForge) -> Option<GuestJobs> {
-        let script = if runtime_of(&self.record) == RuntimeId::Host {
+        let script = if runtime_of(&self.record) == RuntimeId::Host || is_outside(&self.record) {
             HOST_GUEST_JOBS.to_owned()
         } else {
             guest.guest_jobs_script(&self.fleet.runner_names(&self.record))

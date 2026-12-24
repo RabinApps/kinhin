@@ -15,6 +15,7 @@ mod supervisor;
 pub use archive::ArchiveError;
 pub use installer::{HostAgentInstaller, HostAgentSource, InstallError, Installed};
 pub use kinhin_bootstrap::HostAgent;
+pub(crate) use output::step_log;
 pub use output::{HOST_GUEST_JOBS, HOST_OUTPUT, HOST_OUTPUT_AGAIN};
 /// Makes this process the one that everything it starts from now on ends with, however it ends.
 ///
@@ -281,7 +282,8 @@ fn agents_folder(support: &Path) -> PathBuf {
 }
 
 /// The folder with the programs of `agent`, for the kinhin that keeps its files in `support`.
-fn agent_folder(support: &Path, agent: HostAgent) -> PathBuf {
+#[must_use]
+pub fn agent_folder(support: &Path, agent: HostAgent) -> PathBuf {
     let folder = agents_folder(support);
     agent.folder().map_or(folder.clone(), |name| folder.join(name))
 }

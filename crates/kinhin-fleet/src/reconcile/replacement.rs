@@ -23,8 +23,8 @@ impl Fleet {
         self.board.is_paused() || self.hold.is_active(self.now.clock())
     }
 
-    /// What replaces the instance of `record`, which is retiring. Nothing but its account and its runtime tells the
-    /// instances of this engine apart.
+    /// What replaces the instance of `record`, which is retiring. Nothing but its account, its runtime and its
+    /// container pool tells the instances of this engine apart.
     pub(crate) fn replacement(&self, record: &VmRecord) -> Replacement {
         let mut input = self.plan_input(&Demand::default());
         let runtime = runtime_of(record);
@@ -34,6 +34,7 @@ impl Fleet {
                 && other.retiring != Some(true)
                 && other.platform == record.platform
                 && runtime_of(other) == runtime
+                && other.pool == record.pool
         });
         let names: Vec<_> = others.flat_map(|other| self.runner_names(other)).collect();
         if !names.is_empty() {
@@ -44,7 +45,12 @@ impl Fleet {
             .retain(|account| Some(account) == record.platform.as_ref());
         // A runtime on which nothing started lately gets its instances later.
         let is_later = input.held_runtimes.contains(&runtime);
-        if is_later || Plan::make(&input).slots.iter().any(|slot| slot.runtime == runtime) {
+        if is_later
+            || Plan::make(&input)
+                .slots
+                .iter()
+                .any(|slot| slot.runtime == runtime && slot.pool == record.pool)
+        {
             Replacement::Coming
         } else {
             Replacement::None

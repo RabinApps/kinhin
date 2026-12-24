@@ -235,11 +235,12 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 - **`profiles`:** what a task may reach with each profile: where it can write, what it cannot read, and which hosts it reaches. Absent on Windows, which has no sandbox.
 - **`refusedAccounts`:** the names of the accounts that get no runner here, because `strict` cannot hold for them.
 - **`accountRefusals`:** the same accounts, each with the `reason` in words and a `code`: `privateServer` (a strict container cannot reach the server), `sharedVirtualMachine` (all
-  containers here share one) or `noOneJobLimit` (the server lets a runner take more than one job). Absent when `config.yaml` does not load, as nobody knows the accounts then.
+  containers here share one), `noOneJobLimit` (the server lets a runner take more than one job) or `outsideRunner` (its runner has to stay outside its guest, which is not served here). Absent when `config.yaml` does not load, as nobody knows the accounts then.
 - **`gvisorInstalled`:** absent where gVisor cannot run.
-- **`users`:** the sandbox users of macOS. This daemon has none yet, so it is absent.
+- **`users`:** the sandbox users of macOS, what is wrong with them, and with the programs they need. Absent elsewhere. `doctor` has the same as `sandboxUser`, with `required` when a task runs as one.
 - **`ownUserAllowed`:** whether a task may run in the sandbox as the user themselves. Always true on Linux, the consent of an administrator on a Mac, and absent on Windows.
-  `allow_own_user_sandbox` is refused, and `capabilities` does not name it.
+  `allow_own_user_sandbox` changes it, and `capabilities` names it on a Mac only. macOS asks for an administrator each time, so give the call five minutes. A refusal that starts with
+  `cancelled: ` means that the person did not agree, and nothing has changed.
 
 ### Saving a task
 `task` has the shape of a task in `task_list`, with every field that is required there.

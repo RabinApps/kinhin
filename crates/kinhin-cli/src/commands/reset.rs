@@ -1,5 +1,6 @@
 //! `reset`. `ResetCommand.swift`.
 
+use kinhin_core::paths::Platform;
 use kinhin_daemon::{ResetPlan, ResetScope};
 use tokio::task::spawn_blocking;
 
@@ -19,10 +20,10 @@ pub(super) async fn run(
 ) -> Result<u8, Failure> {
     let input = machine.input();
     let scope = match scope {
-        Some(name) => named(name)?,
-        None if machine.is_interactive => pick(&input, output).await?,
+        Some(name) => named(name, machine.platform)?,
+        None if machine.is_interactive => pick(&input, machine.platform, output).await?,
         None => {
-            let scopes = names("|");
+            let scopes = names(machine.platform, "|");
             let text = format!(
                 "kinhin reset needs --scope {scopes} when stdin is not a terminal (add --yes to run without prompts)"
             );
@@ -61,19 +62,27 @@ pub(super) async fn run(
     Ok(NEEDS_ATTENTION)
 }
 
-fn names(between: &str) -> String {
-    ResetScope::OFFERED.map(ResetScope::as_str).join(between)
+fn names(platform: Platform, between: &str) -> String {
+    let names: Vec<_> = ResetScope::offered(platform)
+        .iter()
+        .map(|scope| scope.as_str())
+        .collect();
+    names.join(between)
 }
 
-fn named(name: &str) -> Result<ResetScope, Failure> {
-    let wrong = || Failure::new(format!("--scope must be one of: {}", names(", ")), USAGE);
+fn named(name: &str, platform: Platform) -> Result<ResetScope, Failure> {
+    let wrong = || Failure::new(format!("--scope must be one of: {}", names(platform, ", ")), USAGE);
     ResetScope::named(name).ok_or_else(wrong)
 }
 
 /// The menu.
-async fn pick(input: &Input, output: &mut Output) -> Result<ResetScope, Failure> {
-    let scopes = || (1..).map(|number: usize| number.to_string()).zip(ResetScope::OFFERED);
-    let count = ResetScope::OFFERED.len();
+async fn pick(input: &Input, platform: Platform, output: &mut Output) -> Result<ResetScope, Failure> {
+    let scopes = || {
+        (1..)
+            .map(|number: usize| number.to_string())
+            .zip(ResetScope::offered(platform))
+    };
+    let count = ResetScope::offered(platform).len();
     output.print("What should kinhin reset?");
     for (number, scope) in scopes() {
         output.print(&format!("  {number}. {} — {}", scope.label(), scope.summary()));
@@ -82,7 +91,7 @@ async fn pick(input: &Input, output: &mut Output) -> Result<ResetScope, Failure>
     let answer = input.line().await.unwrap_or_default();
     let picked = scopes().find(|(number, _)| *number == answer);
     let wrong = || Failure::new(format!("pick a number between 1 and {count}"), USAGE);
-    picked.map(|(_, scope)| scope).ok_or_else(wrong)
+    picked.map(|(_, scope)| *scope).ok_or_else(wrong)
 }
 
 /// Shows the plan and asks twice. Everything but `y` or `yes` and then the word cancels, and so does the end of the input.
@@ -102,7 +111,8 @@ const fn next_steps(scope: ResetScope) -> &'static str {
     match scope {
         ResetScope::Daemon => "daemon removed — `kinhin daemon install` reinstalls it",
         // Swift's next command makes a starter config by itself.
-        ResetScope::Config | ResetScope::Sandbox | ResetScope::All => {
+        ResetScope::Sandbox => "`kinhin sandbox setup` makes the sandbox users again",
+        ResetScope::Config | ResetScope::All => {
             "kinhin has been reset — `kinhin config init` makes a starter config; store a token with `kinhin auth set`"
         }
     }

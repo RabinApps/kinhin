@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use kinhin_core::os::Os;
 use kinhin_core::private_file::write_private_file;
-use rustix::process::{Pid, PidfdFlags, Signal, geteuid, pidfd_open, pidfd_send_signal};
+use rustix::process::{Pid, PidfdFlags, Signal, geteuid, pidfd_open, pidfd_send_signal, setsid};
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
@@ -82,6 +82,13 @@ fn session(leader: &ProcessIdentity) -> Vec<ProcessIdentity> {
     };
     let members = table().into_iter().filter(is_member);
     members.map(|process| process.identity).collect()
+}
+
+/// Begins a session of this process's own, so that nothing that ends those of whoever started it reaches it, and so that
+/// [`end_session`] knows its children.
+pub fn begin_session() {
+    // A process that a shell with job control started leads its group, and has to do without. systemd's lead a session.
+    let _ = setsid();
 }
 
 /// Ends everything that `leader`, a helper, started and that is still there. Repeats, because a process can start another

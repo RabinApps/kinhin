@@ -170,6 +170,16 @@ fn what_strict_refuses_is_not_ready() {
 }
 
 #[test]
+fn what_strict_bitbucket_jobs_wait_for_is_named() {
+    let found = IsolationFindings {
+        outside_lacks: Some("socat is not installed".to_owned()),
+        ..IsolationFindings::default()
+    };
+    let warnings = report_on("", found).security.unwrap().warnings;
+    assert_eq!(warnings, ["strict Bitbucket jobs wait: socat is not installed"]);
+}
+
+#[test]
 fn everything_that_weakens_the_isolation_is_named() {
     let account = "{name: a, forge: gitea, scope: acme/api, instance: 'http://git.example.com', \
                    allow_insecure_http: true, isolation: none}";
@@ -212,7 +222,15 @@ fn everything_that_weakens_the_isolation_is_named() {
 /// The task that `more` describes, on Linux.
 fn problem(os: HostOs, more: &str, sandbox: Option<&[Check]>, docker: Option<&RuntimeHealth>) -> String {
     let config = config(&format!("tasks: [{{name: a, run: ls, {more}}}]"));
-    task_problem(config.tasks.first().unwrap(), os, sandbox, docker).unwrap_or_default()
+    task_problem(
+        config.tasks.first().unwrap(),
+        os,
+        sandbox,
+        docker,
+        os == HostOs::MacOs,
+        Some("no users"),
+    )
+    .unwrap_or_default()
 }
 
 #[test]
@@ -247,6 +265,16 @@ fn a_task_runs_where_all_it_needs_is_there() {
             "this Linux host has no Tart VMs",
         ),
         (problem(HostOs::Windows, host, None, None), ""),
+        // Its administrator has not allowed it there.
+        (problem(HostOs::MacOs, host, None, None), ""),
+        (
+            problem(HostOs::MacOs, "isolation: strict, runtime: sandboxed", None, None),
+            "no users",
+        ),
+        (
+            problem(HostOs::MacOs, sandboxed, Some(&bad), None),
+            "tasks that run as your own user are off",
+        ),
         (
             problem(HostOs::Windows, sandboxed, None, None),
             "the sandbox (runtime: sandboxed) is not",
@@ -257,6 +285,30 @@ fn a_task_runs_where_all_it_needs_is_there() {
     }
 }
 
+#[test]
+fn a_mac_says_whether_tasks_can_have_a_user_of_their_own() {
+    let users = IsolationUsers {
+        fix: None,
+        installed: false,
+        ok: false,
+        per_task_users: None,
+        problems: Vec::new(),
+        tool_problems: Vec::new(),
+        users: Vec::new(),
+    };
+    let found = IsolationFindings {
+        sandbox_user: Some(users.clone()),
+        needs_sandbox_user: true,
+        ..IsolationFindings::default()
+    };
+    // The tasks that need them are listed with the reason.
+    let reply = report_on("", found);
+    assert!(reply.ready);
+    let told = reply.sandbox_user.unwrap();
+    assert!(told.required);
+    assert_eq!(told.status, users);
+}
+
 /// The loader refuses it too, but a task can come from a draft.
 #[test]
 fn a_container_cannot_hold_a_task_to_hosts() {
@@ -264,6 +316,6 @@ fn a_container_cannot_hold_a_task_to_hosts() {
         .tasks
         .remove(0);
     task.network.push("example.com".to_owned());
-    let found = task_problem(&task, HostOs::Linux, None, None).unwrap();
+    let found = task_problem(&task, HostOs::Linux, None, None, false, None).unwrap();
     assert!(found.contains("no host allow-list"));
 }

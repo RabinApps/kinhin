@@ -7,20 +7,23 @@ mod answers;
 mod config;
 mod edit;
 mod room;
+mod users;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use kinhin_config::Docker;
+use kinhin_config::{Docker, Machine};
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, Account};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::{executable, host};
 use kinhin_domain::{LinuxPlatform, Secret};
 use kinhin_features::alerts::Situation;
-use kinhin_features::sandbox::{Sandbox, SandboxPolicy};
+use kinhin_features::sandbox::{
+    HelperProcess, LaunchdKeeper, MacParts, OWN_USER_FILE, Sandbox, SandboxPolicy, exposed_variables,
+};
 use kinhin_features::tasks::{
     DockerExecutor, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets, TaskStore,
 };
@@ -102,8 +105,22 @@ pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
         let value = environment.value(name)?;
         Some((name.to_owned(), value.to_string_lossy().into_owned()))
     });
+    let commands = workshop.outside.task_commands();
+    let kinhin = workshop.outside.task_supervisor();
     Sandbox {
-        commands: workshop.outside.task_commands(),
+        mac: MacParts {
+            helper: Arc::new(HelperProcess::beside(&kinhin, Arc::clone(&commands))),
+            kinhin,
+            launchd: LaunchdKeeper::new(
+                Arc::clone(&commands),
+                Arc::clone(&workshop.os),
+                workshop.log.clone(),
+                &workshop.home,
+            ),
+            own_user_file: PathBuf::from(OWN_USER_FILE),
+            exposed: exposed_variables(environment.names()),
+        },
+        commands,
         os: Arc::clone(&workshop.os),
         system: host::OS,
         arch: host::ARCH,
@@ -114,6 +131,7 @@ pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
         sockets: PathBuf::from("/tmp"),
         processes: PathBuf::from("/proc"),
         environment: inherited.collect(),
+        probe: Arc::new(Machine),
         redactor: Arc::clone(&workshop.redactor),
         log: workshop.log.clone(),
     }
@@ -179,6 +197,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
             os: host::OS,
             host: Arc::new(host),
             sandbox: Arc::new(SandboxExecutor(sandbox(workshop))),
+            sandbox_user: users::user_executor(workshop),
             docker: Arc::new(docker),
         }),
         secrets: Arc::new(StoredSecrets(workshop.credentials.clone())),

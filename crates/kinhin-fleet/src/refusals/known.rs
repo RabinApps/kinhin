@@ -49,16 +49,25 @@ impl Settings {
                 OneJob::Held
             }
         });
-        let shared_vm = Refusal::docker(self.os);
         let refused = self.accounts.iter().filter_map(|account| {
             let name = account.name();
-            let is_left = account.has_host_route && !refusals.refuse(name, RuntimeId::Host);
-            if is_left || !refusals.refuse(name, RuntimeId::Docker) {
+            let is_left = |on: &RuntimeId| {
+                let has_jobs = *on != RuntimeId::Host || account.has_host_route;
+                has_jobs && !refusals.refuse(name, *on)
+            };
+            if refusals.places.iter().any(is_left) {
                 return None;
             }
             let key = format!("accounts.{name}");
-            let mut own = refusals.entries.iter().filter(|(entry, _)| *entry == key);
-            let why = own.next().map(|(_, why)| why).or(shared_vm.as_ref());
+            let own = |(entry, _): &&(String, Refusal)| *entry == key;
+            // Else it is the containers themselves that strict refuses.
+            let shared = |(entry, _): &&(String, Refusal)| !entry.starts_with("accounts.");
+            let mut entries = refusals.entries.iter();
+            let why = entries
+                .clone()
+                .find(own)
+                .or_else(|| entries.find(shared))
+                .map(|(_, why)| why);
             why.map(|why| RefusedAccount {
                 name: name.to_owned(),
                 code: why.code,

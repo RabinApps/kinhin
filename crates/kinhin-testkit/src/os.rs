@@ -68,6 +68,7 @@ struct State {
     kind: Option<FileKind>,
     transfer_limit: Option<usize>,
     is_read_only: bool,
+    root: Option<PathBuf>,
 }
 
 /// The real machine with planned faults. Without any it behaves as [`SystemOs`], so what a test sees on disk is real.
@@ -127,6 +128,11 @@ impl FaultyOs {
         self.state().transfer_limit = Some(bytes);
     }
 
+    /// Finds every path that is not in `folder` below it, so that it stands for `/`.
+    pub fn serve_below(&self, folder: &Path) {
+        self.state().root = Some(folder.to_owned());
+    }
+
     /// Every call so far, failed ones included, in order.
     #[must_use]
     pub fn calls(&self) -> Vec<Recorded> {
@@ -141,6 +147,14 @@ impl FaultyOs {
             .iter()
             .filter(|recorded| recorded.call == call)
             .count()
+    }
+
+    fn place(&self, path: &Path) -> PathBuf {
+        let root = self.state().root.clone().filter(|root| !path.starts_with(root));
+        root.map_or_else(
+            || path.to_owned(),
+            |root| root.join(path.strip_prefix("/").unwrap_or(path)),
+        )
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -205,7 +219,7 @@ impl FaultyOs {
 impl Os for FaultyOs {
     fn open(&self, path: &Path, how: OpenHow) -> io::Result<File> {
         self.enter(Call::Open, Some(path))
-            .and_then(|()| self.real.open(path, how))
+            .and_then(|()| self.real.open(&self.place(path), how))
     }
 
     fn read(&self, file: &File, buffer: &mut [u8]) -> io::Result<usize> {
@@ -237,32 +251,32 @@ impl Os for FaultyOs {
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.enter(Call::Rename, Some(from))
-            .and_then(|()| self.real.rename(from, to))
+            .and_then(|()| self.real.rename(&self.place(from), &self.place(to)))
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.enter(Call::RemoveFile, Some(path))
-            .and_then(|()| self.real.remove_file(path))
+            .and_then(|()| self.real.remove_file(&self.place(path)))
     }
 
     fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
         self.enter(Call::RemoveDirAll, Some(path))
-            .and_then(|()| self.real.remove_dir_all(path))
+            .and_then(|()| self.real.remove_dir_all(&self.place(path)))
     }
 
     fn create_dir(&self, path: &Path, mode: u32) -> io::Result<()> {
         self.enter(Call::CreateDir, Some(path))
-            .and_then(|()| self.real.create_dir(path, mode))
+            .and_then(|()| self.real.create_dir(&self.place(path), mode))
     }
 
     fn read_dir(&self, path: &Path) -> io::Result<Vec<OsString>> {
         self.enter(Call::ReadDir, Some(path))
-            .and_then(|()| self.real.read_dir(path))
+            .and_then(|()| self.real.read_dir(&self.place(path)))
     }
 
     fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
         self.enter(Call::SetMode, Some(path))
-            .and_then(|()| self.real.set_mode(path, mode))
+            .and_then(|()| self.real.set_mode(&self.place(path), mode))
     }
 
     fn set_file_mode(&self, file: &File, mode: u32) -> io::Result<()> {
@@ -272,13 +286,13 @@ impl Os for FaultyOs {
 
     fn metadata(&self, path: &Path) -> io::Result<FileInfo> {
         self.enter(Call::Metadata, Some(path))
-            .and_then(|()| self.real.metadata(path))
+            .and_then(|()| self.real.metadata(&self.place(path)))
             .map(|info| self.with_owner(info))
     }
 
     fn symlink_metadata(&self, path: &Path) -> io::Result<FileInfo> {
         self.enter(Call::SymlinkMetadata, Some(path))
-            .and_then(|()| self.real.symlink_metadata(path))
+            .and_then(|()| self.real.symlink_metadata(&self.place(path)))
             .map(|info| self.with_owner(info))
     }
 
@@ -290,7 +304,7 @@ impl Os for FaultyOs {
 
     fn check_executable(&self, path: &Path) -> io::Result<()> {
         self.enter(Call::CheckExecutable, Some(path))
-            .and_then(|()| self.real.check_executable(path))
+            .and_then(|()| self.real.check_executable(&self.place(path)))
     }
 
     fn lock_exclusive(&self, file: &File) -> io::Result<()> {
@@ -310,12 +324,12 @@ impl Os for FaultyOs {
 
     fn disk_space(&self, path: &Path) -> io::Result<DiskSpace> {
         self.enter(Call::DiskSpace, Some(path))
-            .and_then(|()| self.real.disk_space(path))
+            .and_then(|()| self.real.disk_space(&self.place(path)))
     }
 
     fn is_read_only_volume(&self, path: &Path) -> io::Result<bool> {
         self.enter(Call::IsReadOnlyVolume, Some(path))
-            .and_then(|()| self.real.is_read_only_volume(path))
+            .and_then(|()| self.real.is_read_only_volume(&self.place(path)))
             .map(|is_read_only| is_read_only || self.state().is_read_only)
     }
 

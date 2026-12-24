@@ -5,10 +5,11 @@
 
 mod known;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use kinhin_domain::{Forge, HostOs, IsolationMode, RuntimeId, VmRecord};
+use kinhin_domain::{Forge, ForgeId, HostOs, IsolationMode, RuntimeId, StepFrontEnd, StepPairings, VmRecord};
 
 use crate::fleet::Fleet;
 use crate::isolation::runtime_of;
@@ -16,9 +17,6 @@ use crate::lock::lock;
 use crate::settings::{AccountSettings, Settings};
 
 pub use known::{RefusedAccount, StrictRefusals, is_one_job_unenforced};
-
-/// The runtimes of this engine.
-const RUNTIMES: [RuntimeId; 2] = [RuntimeId::Docker, RuntimeId::Host];
 
 /// Whether the server of an account holds a runner to one job, so that the credential a job can read is good for
 /// nothing after it.
@@ -64,8 +62,13 @@ pub enum RefusalCode {
     PrivateServer,
     /// All containers here share one virtual machine.
     SharedVm,
+    /// The containers of a pool can do more than a strict one may.
+    WidenedContainer,
     /// The server does not hold a runner to one job, or nobody knows whether it does.
     NoOneJobLimit,
+    /// The runner's credential is good for more than one job, so the runner has to stay outside its guest, which it cannot
+    /// there.
+    OutsideRunner,
 }
 
 /// Why `strict` starts no runner somewhere. The texts are those of Swift.
@@ -73,7 +76,7 @@ pub enum RefusalCode {
 pub(crate) struct Refusal {
     code: RefusalCode,
     reason: String,
-    remedy: &'static str,
+    remedy: Cow<'static, str>,
 }
 
 impl fmt::Display for Refusal {
@@ -95,7 +98,9 @@ impl Refusal {
                 "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never \
                  register"
             ),
-            remedy: "Set isolation: shared to use it (at the top level for an account with many repositories)",
+            remedy: Cow::Borrowed(
+                "Set isolation: shared to use it (at the top level for an account with many repositories)",
+            ),
         }
     }
 
@@ -109,8 +114,29 @@ impl Refusal {
         Some(Self {
             code: RefusalCode::SharedVm,
             reason: format!("the Docker runtime on {name} puts every runner in one shared VM"),
-            remedy: "Remove it, or set isolation: shared for the repositories that need it",
+            remedy: Cow::Borrowed("Remove it, or set isolation: shared for the repositories that need it"),
         })
+    }
+
+    /// A pool of Apple containers with more access than strict gives, for `reason`.
+    fn widened(reason: &str) -> Self {
+        Self {
+            code: RefusalCode::WidenedContainer,
+            reason: reason.to_owned(),
+            remedy: Cow::Borrowed("Remove it, or set isolation: shared for the repositories that need it"),
+        }
+    }
+
+    /// Bitbucket's jobs in a fleet with Apple containers, beside which this engine keeps no runner.
+    fn outside_apple() -> Self {
+        Self {
+            code: RefusalCode::OutsideRunner,
+            reason:
+                "strict Bitbucket jobs need a runner outside their container, which the Rust engine cannot keep for \
+                     an Apple container yet"
+                    .to_owned(),
+            remedy: Cow::Borrowed("Use the Swift engine, or set isolation: shared to use it"),
+        }
     }
 
     /// A server that does not hold a runner to one job, in a fleet with no strict container to hide the runner's
@@ -124,9 +150,11 @@ impl Refusal {
                  the instance is deleted",
                 one_job.reason()
             ),
-            remedy: "Add an Apple container pool (or Docker on a Linux host), upgrade the server (Forgejo 11 LTS can \
-                     go straight to 15 LTS), or set isolation: shared to use it (at the top level for an account with \
-                     many repositories)",
+            remedy: Cow::Borrowed(
+                "Add an Apple container pool (or Docker on a Linux host), upgrade the server (Forgejo 11 LTS can go \
+                 straight to 15 LTS), or set isolation: shared to use it (at the top level for an account with many \
+                 repositories)",
+            ),
         }
     }
 
@@ -139,9 +167,46 @@ impl Refusal {
                  host runs as its runner's user and can read it",
                 one_job.reason()
             ),
-            remedy: "Route its jobs to an Apple container (or Docker on a Linux host), upgrade the server (Forgejo 11 \
-                     LTS can go straight to 15 LTS), or set isolation: shared to use this one (at the top level for an \
-                     account with many repositories)",
+            remedy: Cow::Borrowed(
+                "Route its jobs to an Apple container (or Docker on a Linux host), upgrade the server (Forgejo 11 LTS \
+                 can go straight to 15 LTS), or set isolation: shared to use this one (at the top level for an account \
+                 with many repositories)",
+            ),
+        }
+    }
+
+    /// A fleet with nowhere to keep a Bitbucket runner apart from its steps, where `pairings` are served on a machine with
+    /// `os`.
+    fn outside_nowhere(pairings: &StepPairings, os: HostOs) -> Self {
+        let places = pairings.places(StepFrontEnd::AtlassianTart, os, false);
+        Self {
+            code: RefusalCode::OutsideRunner,
+            reason: format!(
+                "strict Bitbucket jobs run only in {places}, and this fleet has no Tart pool and no Apple container pool \
+                 that strict allows"
+            ),
+            remedy: Cow::Borrowed(
+                "Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, or an Apple container pool \
+                 without docker: true or widening flags:, or set isolation: shared to use it",
+            ),
+        }
+    }
+
+    /// Bitbucket's jobs on the machine itself. The strict containers of the fleet still serve them.
+    fn outside_on_host(pairings: &StepPairings, os: HostOs) -> Self {
+        let places = |one| pairings.places(StepFrontEnd::AtlassianTart, os, one);
+        Self {
+            code: RefusalCode::OutsideRunner,
+            reason: format!(
+                "a Bitbucket step on the host runs as the same user as its runner and can read its OAuth secret; only {} \
+                 keep the runner apart",
+                places(false)
+            ),
+            remedy: Cow::Owned(format!(
+                "Route its jobs to {}, or set isolation: shared to use this one (at the top level for an account with \
+                 many repositories)",
+                places(true)
+            )),
         }
     }
 }
@@ -149,8 +214,14 @@ impl Refusal {
 /// Every refusal there is now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Refusals {
+    /// The runtimes of this fleet, and always the machine itself: a label can send a job there.
+    places: Vec<RuntimeId>,
     /// Each configured account with the runtimes it gets no runner on.
     accounts: BTreeMap<String, BTreeSet<RuntimeId>>,
+    /// The strict accounts, which get no runner in the `widened` pools.
+    strict: BTreeSet<String>,
+    /// The named container pools that strict starts nothing in.
+    widened: BTreeSet<String>,
     /// The parts of the config that start nothing, for the user: those that are refused as a whole, then the others.
     entries: Vec<(String, Refusal)>,
 }
@@ -163,7 +234,18 @@ impl Refusals {
 
     /// Whether `account` gets no runner at all.
     pub(crate) fn refuse_all_of(&self, account: &str) -> bool {
-        RUNTIMES.into_iter().all(|runtime| self.refuse(account, runtime))
+        self.places.iter().all(|runtime| self.refuse(account, *runtime))
+    }
+
+    /// Whether `account` gets no runner in the named container pool `pool`.
+    pub(crate) fn refuse_pool(&self, account: &str, pool: Option<&str>) -> bool {
+        self.strict.contains(account) && pool.is_some_and(|pool| self.widened.contains(pool))
+    }
+
+    /// The named container pools that no account gets a runner in.
+    pub(crate) fn closed_pools(&self) -> BTreeSet<String> {
+        let is_closed = self.accounts.keys().all(|account| self.strict.contains(account));
+        self.widened.iter().filter(|_| is_closed).cloned().collect()
     }
 
     /// Whether no account gets a runner on `runtime`.
@@ -171,13 +253,14 @@ impl Refusals {
         self.accounts.values().all(|on| on.contains(&runtime))
     }
 
-    /// Whether the instance of `record` may get no job, for the forge of its account or, without one, of any.
-    pub(crate) fn refuse_record(&self, record: &VmRecord) -> bool {
+    /// Whether the instance of `record`, from the container pool `pool` if it has a name, may get no job, for the forge of
+    /// its account or, without one, of any.
+    pub(crate) fn refuse_record(&self, record: &VmRecord, pool: Option<&str>) -> bool {
         let runtime = runtime_of(record);
         let account = record.platform.as_deref();
         match account.filter(|account| self.accounts.contains_key(*account)) {
-            Some(account) => self.refuse(account, runtime),
-            None => self.refuse_everyone(runtime),
+            Some(account) => self.refuse(account, runtime) || self.refuse_pool(account, pool),
+            None => self.refuse_everyone(runtime) || pool.is_some_and(|pool| self.closed_pools().contains(pool)),
         }
     }
 
@@ -205,43 +288,103 @@ impl Refusals {
 impl Settings {
     /// What is refused, when `one_job` says what the server of each account does.
     pub(crate) fn refusals(&self, one_job: impl Fn(&str) -> OneJob) -> Refusals {
-        let mut refusals = Refusals::default();
+        let used: Vec<_> = self.pools.runtimes().collect();
+        let has_docker = used.contains(&RuntimeId::Docker);
+        let mut refusals = Refusals {
+            places: used.into_iter().chain([RuntimeId::Host]).collect(),
+            ..Refusals::default()
+        };
+        let shared_vm = Refusal::docker(self.os).filter(|_| has_docker);
+        let (widened, sound): (Vec<_>, Vec<_>) = self
+            .pools
+            .on(RuntimeId::AppleContainer)
+            .filter(|pool| pool.is_enabled)
+            .partition(|pool| pool.widened.is_some());
+        // Where strict starts nothing, whichever account asks.
+        let mut closed = BTreeSet::new();
+        closed.extend(shared_vm.as_ref().map(|_| RuntimeId::Docker));
+        closed.extend(widened.first().filter(|_| sound.is_empty()).map(|pool| pool.runtime));
+        let has_container = refusals
+            .places
+            .iter()
+            .any(|on| *on != RuntimeId::Host && !closed.contains(on));
         let mut partial = Vec::new();
-        let shared_vm = Refusal::docker(self.os);
-        let mut has_strict = false;
         for account in &self.accounts {
             let name = account.name();
             let is_strict = account.isolation == IsolationMode::Strict;
-            has_strict |= is_strict;
-            let refused = if is_strict {
-                refuse_account(account, one_job(name), shared_vm.is_some())
+            let refused = if account.needs_outside_runner() {
+                self.refuse_outside_runner(&refusals.places)
+            } else if is_strict {
+                refuse_account(account, one_job(name), has_container, &refusals.places)
             } else {
                 Vec::new()
             };
             let mut on = BTreeSet::new();
-            on.extend(shared_vm.iter().filter(|_| is_strict).map(|_| RuntimeId::Docker));
-            on.extend(refused.iter().map(|(runtime, _)| *runtime));
-            let key = format!("accounts.{name}");
-            match refused.as_slice() {
-                [(_, refusal), _] => refusals.entries.push((key, refusal.clone())),
-                [(RuntimeId::Host, _)] if !account.has_host_route => {}
-                [(runtime, refusal)] => partial.push((format!("{key} on {}", runtime.as_str()), refusal.clone())),
-                _ => {}
+            if is_strict {
+                refusals.strict.insert(name.to_owned());
+                on.clone_from(&closed);
             }
+            on.extend(refused.iter().map(|(runtime, _)| *runtime));
             refusals.accounts.insert(name.to_owned(), on);
+            let key = format!("accounts.{name}");
+            let is_whole = refused.len() == refusals.places.len();
+            if let Some((_, refusal)) = refused.first().filter(|_| is_whole) {
+                refusals.entries.push((key, refusal.clone()));
+                continue;
+            }
+            for (runtime, refusal) in refused {
+                if runtime != RuntimeId::Host || account.has_host_route {
+                    partial.push((format!("{key} on {}", runtime.as_str()), refusal));
+                }
+            }
         }
-        let docker = shared_vm.filter(|_| has_strict);
-        refusals
-            .entries
-            .extend(docker.map(|refusal| ("docker".to_owned(), refusal)));
+        if !refusals.strict.is_empty() {
+            for pool in &widened {
+                let reason = pool.widened.as_deref().unwrap_or_default();
+                refusals.entries.push((pool.container_key(), Refusal::widened(reason)));
+            }
+            let docker = shared_vm.map(|refusal| ("docker".to_owned(), refusal));
+            refusals.entries.extend(docker);
+        }
+        refusals.widened = widened.into_iter().filter_map(|pool| pool.name.clone()).collect();
         refusals.entries.extend(partial);
         refusals
     }
+
+    /// Whether some runner stays outside its Docker containers.
+    #[must_use]
+    pub fn has_outside_runners(&self) -> bool {
+        self.serves_outside() && self.accounts.iter().any(AccountSettings::needs_outside_runner)
+    }
+
+    fn serves_outside(&self) -> bool {
+        self.pairings.serves_on(ForgeId::Bitbucket, RuntimeId::Docker, self.os)
+    }
+
+    /// Where among `places` an account gets no runner whose credential no guest may hold.
+    fn refuse_outside_runner(&self, places: &[RuntimeId]) -> Vec<(RuntimeId, Refusal)> {
+        let (pairings, os) = (&self.pairings, self.os);
+        if self.serves_outside() {
+            return vec![(RuntimeId::Host, Refusal::outside_on_host(pairings, os))];
+        }
+        let refusal = if places.contains(&RuntimeId::AppleContainer) {
+            Refusal::outside_apple()
+        } else {
+            Refusal::outside_nowhere(pairings, os)
+        };
+        places.iter().map(|on| (*on, refusal.clone())).collect()
+    }
 }
 
-/// Where a strict account gets no runner for what its server is: nowhere, on one runtime, or on both.
-fn refuse_account(account: &AccountSettings, one_job: OneJob, is_docker_refused: bool) -> Vec<(RuntimeId, Refusal)> {
-    let everywhere = |refusal: Refusal| RUNTIMES.map(|runtime| (runtime, refusal.clone())).to_vec();
+/// Where among `places` a strict account gets no runner for what its server is. `has_container` when strict starts
+/// containers in this fleet.
+fn refuse_account(
+    account: &AccountSettings,
+    one_job: OneJob,
+    has_container: bool,
+    places: &[RuntimeId],
+) -> Vec<(RuntimeId, Refusal)> {
+    let everywhere = |refusal: Refusal| places.iter().map(|on| (*on, refusal.clone())).collect();
     let private = account.private_server.as_deref().map(Refusal::private_server);
     match private {
         // The machine itself reaches such a server.
@@ -250,12 +393,14 @@ fn refuse_account(account: &AccountSettings, one_job: OneJob, is_docker_refused:
     }
     let is_held = one_job == OneJob::Held;
     // Only a strict container hides the credential, and there is none for this account.
-    if !is_held && (is_docker_refused || private.is_some()) {
+    if !is_held && (!has_container || private.is_some()) {
         return everywhere(Refusal::server(one_job));
     }
-    let docker = private.map(|refusal| (RuntimeId::Docker, refusal));
-    let host = (!is_held).then(|| (RuntimeId::Host, Refusal::on_host(one_job)));
-    docker.into_iter().chain(host).collect()
+    let refusal = |on: &RuntimeId| match on {
+        RuntimeId::Host => (!is_held).then(|| Refusal::on_host(one_job)),
+        _ => private.clone(),
+    };
+    places.iter().filter_map(|on| Some((*on, refusal(on)?))).collect()
 }
 
 impl Fleet {
@@ -289,6 +434,7 @@ impl Fleet {
 #[cfg(test)]
 mod tests {
     use RuntimeId::{Docker, Host};
+    use kinhin_domain::BuildKind;
     use kinhin_testkit::forge::FakeForge;
 
     use super::*;
@@ -396,6 +542,63 @@ mod tests {
         assert_eq!(settings.refusals(|_| OneJob::Held).message(), None);
     }
 
+    /// `OutsideRunnersOnDockerTests` and `OutsideRunnersConfigTests`
+    #[test]
+    fn a_runner_that_no_guest_may_hold_needs_a_place_of_its_own() {
+        let bucket = "{name: main, forge: bitbucket, scope: acme/api}";
+        let refused = |os, build, more| {
+            let served = StepPairings::served(build, |_| Some("1".to_owned()));
+            let refusals = settings_on(os, bucket, more).serving(served).refusals(|_| OneJob::Held);
+            let on = [Docker, Host].into_iter().filter(|on| refusals.refuse("main", *on));
+            let entries = refusals.entries.iter().map(|(key, why)| format!("{key}: {why}"));
+            (on.collect::<Vec<_>>(), entries.collect::<Vec<_>>())
+        };
+        let nowhere = |places: &str| {
+            format!(
+                "accounts.main: isolation: strict refuses this: strict Bitbucket jobs run only in {places}, and this \
+                 fleet has no Tart pool and no Apple container pool that strict allows. Give the fleet a Tart pool (a \
+                 runtimes: section, with tart on) on a Mac, or an Apple container pool without docker: true or widening \
+                 flags:, or set isolation: shared to use it (docs/isolation.md)"
+            )
+        };
+        // A release serves no Docker, whatever its variables say.
+        let released = refused(HostOs::Linux, BuildKind::Release, HOST_ROUTE);
+        assert_eq!(
+            released,
+            (vec![Docker, Host], vec![nowhere("Tart VMs or Apple containers")])
+        );
+        // On a Mac all containers share one VM.
+        for build in [BuildKind::Release, BuildKind::Debug] {
+            let (on, entries) = refused(HostOs::MacOs, build, "");
+            assert_eq!((on, entries.len()), (vec![Docker, Host], 2), "{entries:?}");
+            assert_eq!(entries[0], nowhere("Tart VMs or Apple containers"));
+        }
+        // Nobody asked for the machine itself, so nobody is told.
+        assert_eq!(refused(HostOs::Linux, BuildKind::Debug, ""), (vec![Host], vec![]));
+        let on_host = "accounts.main on host: isolation: strict refuses this: a Bitbucket step on the host runs as the \
+                       same user as its runner and can read its OAuth secret; only Tart VMs, Apple containers or Docker \
+                       containers keep the runner apart. Route its jobs to a Tart VM, an Apple container or a Docker \
+                       container, or set isolation: shared to use this one (at the top level for an account with many \
+                       repositories) (docs/isolation.md)";
+        assert_eq!(
+            refused(HostOs::Linux, BuildKind::Debug, HOST_ROUTE),
+            (vec![Host], vec![on_host.to_owned()])
+        );
+        let (on, entries) = refused(HostOs::Linux, BuildKind::Release, "isolation: shared");
+        assert_eq!((on, entries), (vec![], vec![]));
+        let trial = StepPairings::served(BuildKind::Debug, |_| Some("1".to_owned()));
+        let has_outside = |os, more| {
+            let settings = settings_on(os, bucket, more).serving(trial.clone());
+            settings.has_outside_runners()
+        };
+        let found = [
+            has_outside(HostOs::Linux, ""),
+            has_outside(HostOs::Linux, "isolation: shared"),
+            has_outside(HostOs::MacOs, ""),
+        ];
+        assert_eq!(found, [true, false, false]);
+    }
+
     #[test]
     fn an_instance_without_a_known_account_may_serve_any() {
         let near = "{name: near, forge: gitea, scope: a/b, instance: 'https://10.0.0.1'}";
@@ -406,9 +609,9 @@ mod tests {
             platform: account.map(str::to_owned),
             ..VmRecord::new("kinhin-1", kinhin_domain::VmPhase::Ready, now)
         };
-        assert!(refusals.refuse_record(&record(Some("near"))));
-        assert!(!refusals.refuse_record(&record(Some("main"))));
-        assert!(!refusals.refuse_record(&record(Some("gone"))) && !refusals.refuse_record(&record(None)));
+        assert!(refusals.refuse_record(&record(Some("near")), None));
+        assert!(!refusals.refuse_record(&record(Some("main")), None));
+        assert!(!refusals.refuse_record(&record(Some("gone")), None) && !refusals.refuse_record(&record(None), None));
         assert!(refusals.refuse_all_of("near") && !refusals.refuse_everyone(Docker));
         let pairs = refusals.pairs().into_iter().collect::<Vec<_>>();
         assert_eq!(pairs, [("near".to_owned(), Docker), ("near".to_owned(), Host)]);

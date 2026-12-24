@@ -1,0 +1,442 @@
+//! `ContainerPoolRoutingTests`, `RuntimeRoutingTests`, `ContainerPoolCapacityTests` and `PartitionedCapacityTests`.
+
+use kinhin_config::ScaleSet;
+use kinhin_domain::{ForgeJob, HostArch, HostOs, IsolationPolicy, Timestamp, VmPhase, VmRecord};
+
+use super::*;
+use crate::refusals::OneJob;
+use crate::settings::tests::{config, gitea};
+use crate::settings::{Settings, Unsupported};
+
+const POOLS: &str = "labels: [self-hosted, arm64, macos]
+container:
+  platform: linux/arm64
+  pools:
+    big: {image: ci, cpus: 4, memory_gb: 12, labels: [linux, big], max: 2}
+    linux: {image: ci, cpus: 2, memory_gb: 7, labels: [linux], min_idle: 1}
+";
+const PLAIN: &str = "container: {image: ci, platform: linux/arm64, cpus: 4, memory_gb: 8}\n";
+const DOCKER: &str = "docker: {image: runner, platform: linux/arm64, cpus: 2, memory_gb: 4}\n";
+const NO_TART: &str = "tart: {enabled: false}";
+
+/// What a Mac with 10 cores and 36 GB makes of `more`, or of a whole config.
+fn load(more: &str) -> Result<Settings, Unsupported> {
+    let text = if more.starts_with("accounts") {
+        more.to_owned()
+    } else {
+        gitea(more)
+    };
+    let host = HostResources {
+        logical_cores: 10,
+        memory_gb: 36,
+        free_disk_gb: 1_000,
+        arch: HostArch::Arm64,
+    };
+    Settings::on(HostOs::MacOs, &config(&text, HostOs::MacOs), &host)
+}
+
+fn settings(more: &str) -> Settings {
+    load(more).unwrap()
+}
+
+fn owned(labels: &[&str]) -> Vec<String> {
+    labels.iter().map(|label| (*label).to_owned()).collect()
+}
+
+/// The name of the pool for a job with these labels.
+fn pool<'a>(settings: &'a Settings, labels: &[&str]) -> Option<&'a str> {
+    settings.pools.for_labels(&owned(labels))?.name.as_deref()
+}
+
+#[test]
+fn each_pool_registers_its_labels_and_both_markers() {
+    use RuntimeId::{AppleContainer, Host};
+    let fleet = settings(POOLS);
+    let labels = |name| fleet.labels_on(AppleContainer, name).join(" ");
+    let big = "self-hosted arm64 linux big kinhin-container kinhin-container-big";
+    let linux = "self-hosted arm64 linux kinhin-container kinhin-container-linux";
+    assert_eq!(
+        (labels(Some("big")).as_str(), labels(Some("linux")).as_str()),
+        (big, linux)
+    );
+    // An instance without a pool, or from one that is gone, runs as the default one. So does one from another runtime.
+    assert_eq!([labels(None), labels(Some("gone"))], [linux, linux]);
+    assert_eq!(fleet.labels_on(Host, None).join(" "), linux);
+    let all = "self-hosted arm64 linux kinhin-container kinhin-container-linux big kinhin-container-big";
+    assert_eq!(fleet.all_labels().join(" "), all);
+    assert_eq!(settings(PLAIN).pools.default().container_key(), "container");
+
+    let own = POOLS.replace("max: 2", "fleet_labels: false");
+    let split = settings(&format!("{own}runtimes: {{default: appleContainer, {NO_TART}}}"));
+    let big = split.labels_on(AppleContainer, Some("big")).join(" ");
+    assert_eq!(big, "linux big kinhin-container kinhin-container-big");
+    // On its one runtime a fleet keeps its labels, as before there were pools.
+    let alone = settings(&own);
+    let big = alone.labels_on(AppleContainer, Some("big")).join(" ");
+    assert!(big.starts_with("self-hosted arm64 linux big"), "{big}");
+
+    let section = PLAIN.replace("image: ci", "image: ci, labels: [linux]");
+    let plain = settings(&format!("labels: [self-hosted, arm64]\n{section}"));
+    let labels = plain.labels_on(AppleContainer, None).join(" ");
+    assert_eq!(labels, "self-hosted arm64 linux kinhin-container");
+    let emulated = settings(&format!(
+        "labels: [self-hosted, arm64]\n{}",
+        PLAIN.replace("linux/arm64", "linux/amd64")
+    ));
+    let labels = emulated.labels_on(AppleContainer, None).join(" ");
+    assert_eq!(labels, "self-hosted kinhin-container x64");
+    assert_eq!(emulated.notes, [LinuxPlatform::EMULATION_NOTICE]);
+}
+
+#[test]
+fn the_most_specific_pool_gets_a_job() {
+    let fleet = settings(POOLS);
+    for (labels, expected) in [
+        (vec!["self-hosted", "arm64", "linux"], "linux"),
+        (vec!["self-hosted", "arm64", "linux", "big"], "big"),
+        (vec!["self-hosted", "ARM64", "LINUX", "Big"], "big"),
+        // Nobody claims these, so the default pool gets them.
+        (vec!["self-hosted", "arm64"], "linux"),
+        (vec!["self-hosted", "arm64", "big"], "linux"),
+        (vec![], "linux"),
+        (vec!["x64", "arm64"], "linux"),
+        // The name of a pool comes first.
+        (vec!["self-hosted", "kinhin-container-big"], "big"),
+        (vec!["linux", "big", "kinhin-container-linux"], "linux"),
+        (vec!["KINHIN-CONTAINER-BIG"], "big"),
+    ] {
+        assert_eq!(pool(&fleet, &labels), Some(expected), "{labels:?}");
+    }
+    // A runner of the other architecture would never take it.
+    assert_eq!(pool(&fleet, &["linux", "x64"]), None);
+    let marked = settings(
+        "container: {pools: {android: {image: a, labels: [linux], platform: linux/amd64}, linux: {image: b, labels: \
+         [linux, big], platform: linux/arm64, default: true}}}",
+    );
+    assert_eq!(
+        pool(&marked, &[]),
+        Some("linux"),
+        "the mark counts more than fewer labels"
+    );
+    assert_eq!(pool(&marked, &["x64"]), Some("android"));
+}
+
+#[test]
+fn a_job_that_asks_for_a_tool_gets_a_pool_that_has_it() {
+    let two = |second: &str| {
+        settings(&format!(
+            "container: {{pools: {{v1: {{image: a, labels: [linux], platform: linux/arm64, toolchains: {{specs: \
+             [go@1.22.0]}}}}, v2: {{image: b, labels: [linux], platform: {second}, toolchains: {{specs: \
+             [go@1.23.4]}}}}}}}}"
+        ))
+    };
+    let fleet = two("linux/arm64");
+    for (labels, expected) in [
+        (vec!["linux", "go-1-23-4"], Some("v2")),
+        (vec!["linux", "go-1-22-0"], Some("v1")),
+        (vec!["linux"], Some("v1")),
+        (vec!["linux", "go-1-22-0", "go-1-23-4"], None),
+        (vec!["linux", "extra", "go-1-23-4"], Some("v2")),
+    ] {
+        assert_eq!(pool(&fleet, &labels), expected, "{labels:?}");
+    }
+    // What only the other architecture has still counts as a tool.
+    let mixed = two("linux/amd64");
+    assert_eq!(pool(&mixed, &["linux", "arm64", "go-1-23-4"]), None);
+    assert_eq!(pool(&mixed, &["linux", "arm64", "go-1-22-0"]), Some("v1"));
+
+    let three = |more: &str| {
+        settings(&format!(
+            "container: {{pools: {{a: {{image: a, labels: [p, q], toolchains: {{specs: [go@1.22.0]}}{more}}}, m: \
+             {{image: m, labels: [linux]}}, z: {{image: z, labels: [r], toolchains: {{specs: [go@1.22.0]}}}}}}}}"
+        ))
+    };
+    assert_eq!(pool(&three(""), &["go-1-22-0"]), Some("z"), "the fewest labels");
+    assert_eq!(pool(&three(", default: true"), &["go-1-22-0"]), Some("a"));
+}
+
+#[test]
+fn a_job_runs_in_a_container_where_a_route_or_a_label_says_so() {
+    use RuntimeId::{AppleContainer, Docker, Host};
+    let routes = "[{pattern: acme/web, runtime: appleContainer}, {pattern: acme/web@Lint, runtime: docker}]";
+    let fleet = settings(&format!(
+        "{POOLS}{DOCKER}runtimes: {{default: docker, {NO_TART}, routes: {routes}}}"
+    ));
+    let job = |repository: &str, name: &str, labels: &[&str], hint| ForgeJob {
+        repository: Some(repository.to_owned()),
+        labels: Some(owned(labels)),
+        runtime_hint: hint,
+        ..ForgeJob::new(name)
+    };
+    for (job, expected) in [
+        (job("acme/web", "Build", &[], None), AppleContainer),
+        (job("Acme/Web", "Lint / all", &[], None), Docker),
+        (job("acme/api", "Build", &["linux"], None), Docker),
+        (job("acme/api", "Build", &["kinhin-container"], None), AppleContainer),
+        (
+            job("acme/api", "Build", &["kinhin-container-big"], None),
+            AppleContainer,
+        ),
+        // There are no runners on the machine itself.
+        (job("acme/api", "Build", &["kinhin-host"], Some(Host)), Docker),
+        (job("acme/api", "Build", &[], Some(AppleContainer)), AppleContainer),
+    ] {
+        assert_eq!(fleet.runtime_for(&job), expected, "{job:?}");
+    }
+    let linux = job("acme/web", "Build", &["linux", "big"], None);
+    assert_eq!(fleet.pool_for(&linux, AppleContainer).unwrap(), Some("big"));
+    assert_eq!(fleet.pool_for(&linux, Docker).unwrap(), None);
+    let x64 = job("acme/web", "Build", &["x64"], None);
+    assert!(fleet.pool_for(&x64, AppleContainer).is_err());
+
+    // `x64` finds the one runtime that has it, unless the default does.
+    let emulated = DOCKER.replace("arm64", "amd64");
+    let mixed = |default: &str| {
+        settings(&format!(
+            "labels: [self-hosted]\n{PLAIN}{emulated}runtimes: {{default: {default}, {NO_TART}}}"
+        ))
+    };
+    for (default, expected) in [("appleContainer", Docker), ("docker", Docker)] {
+        let found = mixed(default).runtime_for(&job("acme/api", "Build", &["X64"], None));
+        assert_eq!(found, expected, "{default}");
+    }
+    let found = mixed("appleContainer").runtime_for(&job("acme/api", "Build", &["arm64"], None));
+    assert_eq!(found, AppleContainer);
+}
+
+/// The host has 8 cores and 32 GB to give.
+#[test]
+fn the_host_is_shared_out_between_the_runtimes() {
+    use RuntimeId::{AppleContainer, Docker};
+    let caps = |more: &str| {
+        let fleet = settings(&format!("max_runners: 50\n{more}"));
+        let cap = |runtime| fleet.shares.caps.get(&runtime).copied();
+        (cap(AppleContainer), cap(Docker), fleet.bounds.capacity)
+    };
+    let both = format!("{PLAIN}{DOCKER}");
+    // One runtime alone has it all, and Apple's comes first.
+    assert_eq!(caps(PLAIN), (Some(2), None, 2));
+    assert_eq!(caps(&both), (Some(2), None, 2));
+    assert_eq!(caps(DOCKER), (None, Some(4), 4));
+    for (runtimes, expected) in [
+        ("default: appleContainer, budget: {docker: 0.5}", (Some(1), Some(2), 3)),
+        ("default: docker, budget: {appleContainer: 0.5}", (Some(1), Some(2), 3)),
+        // The share of the default is what is left, whatever is written.
+        (
+            "default: docker, budget: {appleContainer: 0.5, docker: 0.1}",
+            (Some(1), Some(2), 3),
+        ),
+        ("default: appleContainer", (Some(2), Some(8), 2)),
+        // Each may grow to the whole host while the other is idle.
+        (
+            "default: docker, budget: {appleContainer: 0.5}, borrow_idle: true",
+            (Some(1), Some(2), 6),
+        ),
+    ] {
+        let more = format!("{both}runtimes: {{{NO_TART}, {runtimes}}}");
+        assert_eq!(caps(&more), expected, "{runtimes}");
+    }
+    let borrowing = settings(&format!(
+        "{both}runtimes: {{{NO_TART}, default: docker, borrow_idle: true}}"
+    ));
+    let borrow = borrowing.shares.borrow.unwrap();
+    assert_eq!((borrow.usable, borrow.docker_max_slots), (Budget::new(8, 32), Some(8)));
+    assert_eq!(borrow.shapes[&AppleContainer], Budget::new(4, 8));
+}
+
+#[test]
+fn named_pools_share_the_part_of_their_runtime() {
+    use RuntimeId::AppleContainer;
+    let alone = settings(&format!("max_runners: 50\n{POOLS}"));
+    // As many as of the smallest size; the plan asks whether the real one fits.
+    assert_eq!(alone.shares.caps[&AppleContainer], 4);
+    assert_eq!(alone.shares.containers, Some(Budget::new(8, 32)));
+    assert_eq!(settings(PLAIN).shares.containers, None);
+    let split = settings(&format!(
+        "{POOLS}{DOCKER}runtimes: {{{NO_TART}, default: docker, budget: {{appleContainer: 0.3}}}}"
+    ));
+    assert_eq!(split.shares.containers, Some(Budget::new(2, 9)));
+    // Without a share they have no room.
+    let none = settings(&format!("{POOLS}{DOCKER}runtimes: {{{NO_TART}, default: docker}}"));
+    assert_eq!(none.shares.containers, Some(Budget::default()));
+
+    let disks = |more: &str| {
+        let own = POOLS.replace("max: 2", "disk_gb: 30");
+        let fleet = settings(&format!("{own}{more}"));
+        [Some("big"), Some("linux")].map(|name| fleet.pools.of(AppleContainer, name).disk_gb)
+    };
+    assert_eq!(disks(""), [30, 8]);
+    assert_eq!(disks("disk_gb: 5"), [5, 5]);
+}
+
+#[test]
+fn a_fleet_without_room_says_so() {
+    let full = settings(&format!("{PLAIN}reserve: {{cpu: 64, memory_gb: 1}}"));
+    let note = &full.notes[0];
+    assert!(
+        note.starts_with("this machine has no room for an Apple container"),
+        "{note}"
+    );
+    // A pool that is switched off counts for nothing.
+    let off = settings(&POOLS.replace("max: 2", "enabled: false"));
+    assert_eq!(off.pools.named().count(), 2);
+    assert!(!off.all_labels().contains(&"big".to_owned()));
+}
+
+#[test]
+fn what_apple_containers_cannot_do_yet_is_refused_by_name() {
+    let refused = |more: &str| load(more).unwrap_err().0;
+    let routes = "routes: [{pattern: acme/web, runtime: tart}]";
+    let cache = "container.docker with a cache (write docker: {cache: false})";
+    for (more, expected) in [
+        (PLAIN.replace("cpus: 4", "docker: true"), vec![cache]),
+        (
+            PLAIN.replace("cpus: 4", "docker: {cache: false, build_cache: true}"),
+            vec![cache],
+        ),
+        (
+            format!("{PLAIN}runtimes: {{default: appleContainer, {routes}}}"),
+            vec!["Tart VMs (runtimes.tart.enabled)", "runtimes.routes to a VM"],
+        ),
+        (
+            format!("{PLAIN}runtimes: {{}}"),
+            vec!["Tart VMs (runtimes.tart.enabled)", "runtimes.default"],
+        ),
+        (
+            format!("{PLAIN}runtimes: {{default: appleContainer, {NO_TART}, budget: {{tart: 0.5}}}}"),
+            vec!["runtimes.budget"],
+        ),
+        (
+            String::new(),
+            vec!["a fleet without docker:", "Tart VMs (runtimes.tart.enabled)"],
+        ),
+    ] {
+        assert_eq!(refused(&more), expected, "{more}");
+    }
+    let inner = PLAIN.replace("cpus: 4", "docker: {cache: false}");
+    assert!(load(&inner).is_ok());
+    let github = |more: &str| {
+        format!("accounts: [{{name: hub, forge: github, scope: acme/web, scale_set: {{name: ci}}}}]\n{more}")
+    };
+    assert_eq!(refused(&github(POOLS)), ["scale_set with container.pools"]);
+
+    let set = ScaleSet {
+        name: "ci".to_owned(),
+        runner_group: None,
+    };
+    let names = |more: &str| {
+        let sets = settings(&github(more)).scale_sets(&set).into_iter();
+        sets.map(|set| set.name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(PLAIN), ["ci"]);
+    let both = format!("{PLAIN}{DOCKER}runtimes: {{default: docker, {NO_TART}}}");
+    assert_eq!(names(&both), ["ci-container", "ci-docker"]);
+}
+
+/// `StrictRefusalTests`: strict starts nothing in a pool with more access than it gives, and the others go on.
+#[test]
+fn strict_refuses_a_widened_pool_alone() {
+    let widened = POOLS.replace("max: 2", "flags: ['--cap-add', 'ALL']");
+    let refusals = |more: &str| {
+        let fleet = settings(more);
+        let refusals = fleet.refusals(|_| OneJob::Held);
+        let known = fleet.strict_refusals(|_| false);
+        (fleet, refusals, known)
+    };
+    let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+    let record = |account: Option<&str>, pool: &str| {
+        let mut record = VmRecord::new("kinhin-1", VmPhase::Ready, created);
+        record.platform = account.map(str::to_owned);
+        record.pool = Some(pool.to_owned());
+        record.isolation = Some("strict".to_owned());
+        record.set_runtime_id(Some(RuntimeId::AppleContainer));
+        record
+    };
+    let (fleet, one, known) = refusals(&widened);
+    assert!(one.refuse_pool("main", Some("big")) && !one.refuse_pool("main", Some("linux")));
+    assert!(!one.refuse_pool("main", None) && !one.refuse_all_of("main"));
+    assert_eq!(one.closed_pools().into_iter().collect::<Vec<_>>(), ["big"]);
+    let (key, why) = &known.entries[0];
+    assert_eq!(known.entries.len(), 1);
+    assert_eq!(key, "container.pools.big");
+    assert!(why.contains("flags: --cap-add widens its access"), "{why}");
+    assert!(known.accounts.is_empty());
+    for (account, pool, fits) in [
+        (Some("main"), "linux", true),
+        (Some("main"), "big", false),
+        (None, "big", false),
+        (None, "linux", true),
+    ] {
+        let found = fleet.accepts(&record(account, pool), &one);
+        assert_eq!(found, fits, "{account:?} {pool}");
+    }
+
+    // With nothing else the account gets no runner at all.
+    let (_, all, known) = refusals(&PLAIN.replace("cpus: 4", "docker: {cache: false}"));
+    assert!(all.refuse_all_of("main") || !known.accounts.is_empty());
+    assert_eq!(known.entries[0].0, "container");
+    assert!(known.accounts[0].reason.contains("docker: true"), "{known:?}");
+
+    let (_, shared, known) = refusals(&format!("{widened}isolation: shared"));
+    assert!(!shared.refuse_pool("main", Some("big")) && known.entries.is_empty());
+    assert!(shared.closed_pools().is_empty());
+}
+
+/// An Apple container is a strict one, so it hides a credential that a server would take twice.
+#[test]
+fn a_strict_container_serves_an_old_server() {
+    let route = "routes: [{pattern: acme/api@Deploy, runtime: host, consent: true, isolation: none}]";
+    let fleet = settings(&format!(
+        "{PLAIN}runtimes: {{default: appleContainer, {NO_TART}, {route}}}"
+    ));
+    let refusals = fleet.refusals(|_| OneJob::Missing);
+    assert!(refusals.refuse("main", RuntimeId::Host) && !refusals.refuse("main", RuntimeId::AppleContainer));
+    let keys: Vec<_> = fleet
+        .strict_refusals(|_| true)
+        .entries
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    assert_eq!(keys, ["accounts.main on host"]);
+
+    // Nothing here keeps a runner outside an Apple container.
+    let bitbucket = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci}}]\n{PLAIN}");
+    let known = settings(&bitbucket).strict_refusals(|_| false);
+    assert_eq!(known.entries.len(), 1);
+    assert!(
+        known.accounts[0]
+            .reason
+            .contains("cannot keep for an Apple container yet"),
+        "{known:?}"
+    );
+}
+
+#[test]
+fn a_new_container_is_built_as_its_pool_says() {
+    let fleet = settings(POOLS);
+    let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+    let mut record = VmRecord::new("kinhin-1", VmPhase::Cloning, created);
+    let big = fleet.pools.of(RuntimeId::AppleContainer, Some("big"));
+    fleet.stamp(&mut record, Some(big), &fleet.accounts[0]);
+    assert_eq!(
+        (record.pool.as_deref(), record.cpus, record.memory_gb),
+        (Some("big"), Some(4), Some(12))
+    );
+    assert_eq!(record.runtime_id(), Some(RuntimeId::AppleContainer));
+    let route = fleet.route_of(&record);
+    assert_eq!(
+        (route.image.as_str(), route.container_pool.as_deref()),
+        ("ci", Some("big"))
+    );
+    assert_eq!(fleet.docker_image(), "");
+    let default = fleet.route(IsolationPolicy::default(), fleet.pools.default());
+    assert_eq!(default.container_pool.as_deref(), Some("linux"));
+}
+
+#[test]
+fn the_doctor_shows_the_labels_of_the_default_pool() {
+    let text = gitea("container: {image: ci, platform: linux/arm64, labels: [fast]}\nlabels: [team, macos]");
+    let config = config(&text, HostOs::MacOs);
+    let found = labels::of_container(&config, config.container.as_ref().unwrap());
+    assert_eq!(found, ["team", "fast", "kinhin-container"]);
+}

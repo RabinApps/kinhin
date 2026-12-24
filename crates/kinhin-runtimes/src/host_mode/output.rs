@@ -50,32 +50,36 @@ pub(super) fn guest_jobs(os: &dyn Os, instance: &Path) -> io::Result<String> {
     os.read_dir(instance).map(|runners| {
         let logs = runners
             .iter()
-            .filter_map(|runner| step_lines(&instance.join(runner).join(LOG)).ok());
-        let logs = logs.map(|lines| format!("{BITBUCKET_LOG_HEADER}\n{lines}"));
+            .filter_map(|runner| File::open(instance.join(runner).join(LOG)).ok());
+        let logs = logs.map(|log| step_lines(&mut BufReader::new(log)));
         format!("+0000\n{}", logs.collect::<String>())
     })
 }
 
-/// The last lines about steps in a runner's log. They start with their time in brackets.
-fn step_lines(log: &Path) -> io::Result<String> {
+/// The same for the one `log` of a runner outside its container, whose times are in UTC too.
+pub(crate) fn step_log(log: Option<&[u8]>) -> String {
+    let lines = log.map(|mut log| step_lines(&mut log)).unwrap_or_default();
+    format!("+0000\n{lines}")
+}
+
+/// The last lines about steps in a runner's log, below the line that begins a log. They start with their time in brackets.
+fn step_lines(log: &mut dyn BufRead) -> String {
     let is_about_step = |line: &String| {
         let message = line.strip_prefix('[').and_then(|line| line.split_once("] "));
         let starts = |(_, message): (&str, &str)| BITBUCKET_STEP_LINES.iter().any(|start| message.starts_with(start));
         message.is_some_and(starts)
     };
-    File::open(log).map(|file| {
-        let mut last = VecDeque::new();
-        // A log that cannot be read further ends there.
-        let lines = BufReader::new(file).split(b'\n').map_while(Result::ok);
-        let lines = lines.map(|line| String::from_utf8_lossy(&line).chars().take(STEP_CHARACTERS).collect());
-        for line in lines.filter(is_about_step) {
-            last.push_back(line + "\n");
-            if last.len() > STEP_LINES {
-                last.pop_front();
-            }
+    let mut last = VecDeque::new();
+    // A log that cannot be read further ends there.
+    let lines = log.split(b'\n').map_while(Result::ok);
+    let lines = lines.map(|line| String::from_utf8_lossy(&line).chars().take(STEP_CHARACTERS).collect());
+    for line in lines.filter(is_about_step) {
+        last.push_back(line + "\n");
+        if last.len() > STEP_LINES {
+            last.pop_front();
         }
-        last.into_iter().collect()
-    })
+    }
+    format!("{BITBUCKET_LOG_HEADER}\n{}", last.into_iter().collect::<String>())
 }
 
 #[derive(Clone, Copy)]

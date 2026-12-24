@@ -21,6 +21,7 @@ kinhin-domain.workspace = true
 kinhin-fleet.workspace = true
 kinhin-runtimes.workspace = true
 percent-encoding.workspace = true
+plist.workspace = true
 regex.workspace = true
 # gRPC runs over HTTP/2.
 reqwest = { workspace = true, features = ["http2"] }

@@ -1,13 +1,16 @@
-//! The network firewall of a strict Docker container. Ported from `GuestFirewall.swift` and `StrictKernelSurface.swift`.
+//! The network firewall of a strict container. Ported from `GuestFirewall.swift` and `StrictKernelSurface.swift`.
 //!
 //! The container reaches the public internet, and not this machine, the LAN or any other private range (`firewall/main.go`
-//! has the rules). A short-lived helper container that joins its network namespace loads them. The container is then
-//! probed from inside, and one that they do not hold in is not used.
+//! has the rules). In Docker a short-lived helper container that joins its network namespace loads them. An Apple container
+//! has a virtual machine of its own, whose init image loads them before anything else starts. Either way the container is
+//! then probed from inside, and one that they do not hold in is not used.
 
 mod image;
+mod init_image;
+mod kernel;
 
-pub(crate) use image::HelperImage;
-pub use image::firewall_image;
+pub(crate) use image::FirewallImages;
+pub use image::{firewall_image, firewall_init_image};
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -31,38 +34,79 @@ const TIMEOUT: Duration = Duration::from_mins(1);
 /// How interfaces that only containers use are named.
 const VIRTUAL: [&str; 4] = ["bridge", "docker", "br-", "veth"];
 
-/// The `run` flags of a strict container.
+/// The `run` flags that every strict container has.
 pub(crate) fn run_flags<'a>() -> impl Iterator<Item = &'a str> {
     RESOLVERS.into_iter().flat_map(|resolver| ["--dns", resolver])
 }
 
-/// Loads the rules into the running container `id`, then probes it. When this fails, nothing may run in the container and
-/// the caller has to remove it.
-pub(crate) async fn enforce(
+/// The `run` flags of a strict Apple container: the init image that loads the rules, this machine's networks for it to
+/// block, and what turns off the parts of the kernel that a job is kept away from.
+pub(crate) async fn init_flags(
     tool: &Tool,
-    image: &HelperImage,
+    images: &FirewallImages,
+    host: &Host,
+    cancel: &CancellationToken,
+) -> Result<Vec<String>, RuntimeError> {
+    let blocks: Vec<_> = blocks(&interfaces(tool, host)).collect();
+    let mut flags = vec!["--init-image".to_owned(), images.init(tool, host, cancel).await?];
+    if !blocks.is_empty() {
+        flags.extend(["--kernel-arg".to_owned(), format!("kinhin_block={}", blocks.join(","))]);
+    }
+    flags.extend(kernel::arguments());
+    flags.extend(run_flags().map(str::to_owned));
+    Ok(flags)
+}
+
+/// Checks from inside the running Apple container `id` that its rules and the limits of its kernel are in force. When this
+/// fails, nothing may run in the container and the caller has to remove it.
+pub(crate) async fn check_init(
+    tool: &Tool,
     host: &Host,
     id: &InstanceId,
     cancel: &CancellationToken,
 ) -> Result<(), RuntimeError> {
-    let interfaces = (host.interfaces)().unwrap_or_else(|error| {
+    probe(
+        tool,
+        id,
+        &interfaces(tool, host),
+        &kernel::settings_check("/proc"),
+        cancel,
+    )
+    .await
+}
+
+/// This machine's interfaces. When they cannot be read, the private ranges are still blocked.
+fn interfaces(tool: &Tool, host: &Host) -> Vec<HostInterface> {
+    (host.interfaces)().unwrap_or_else(|error| {
         let text = format!("this machine's addresses cannot be read, so only the private ranges are blocked: {error}");
         tool.services().log.warn("firewall", &text);
         Vec::new()
-    });
-    apply(tool, image, host, id, &interfaces, cancel).await?;
-    probe(tool, id, &interfaces, cancel).await
+    })
+}
+
+/// Loads the rules into the running Docker container `id`, then probes it. When this fails, nothing may run in the container and
+/// the caller has to remove it.
+pub(crate) async fn enforce(
+    tool: &Tool,
+    images: &FirewallImages,
+    host: &Host,
+    id: &InstanceId,
+    cancel: &CancellationToken,
+) -> Result<(), RuntimeError> {
+    let interfaces = interfaces(tool, host);
+    apply(tool, images, host, id, &interfaces, cancel).await?;
+    probe(tool, id, &interfaces, &kernel::seccomp_check("/proc"), cancel).await
 }
 
 async fn apply(
     tool: &Tool,
-    image: &HelperImage,
+    images: &FirewallImages,
     host: &Host,
     id: &InstanceId,
     interfaces: &[HostInterface],
     cancel: &CancellationToken,
 ) -> Result<(), RuntimeError> {
-    let tag = image.ensure(tool, host, cancel).await?;
+    let tag = images.helper(tool, host, cancel).await?;
     let network = format!("container:{id}");
     let flags = [
         "run",
@@ -94,9 +138,10 @@ async fn probe(
     tool: &Tool,
     id: &InstanceId,
     interfaces: &[HostInterface],
+    kernel_check: &str,
     cancel: &CancellationToken,
 ) -> Result<(), RuntimeError> {
-    let script = probe_script(&probe_targets(interfaces));
+    let script = probe_script(kernel_check, &probe_targets(interfaces));
     let command = tool.command(["exec", id.as_str(), "/bin/bash", "-c", &script], TIMEOUT);
     let result = tool.run(&command, cancel).await?;
     if result.succeeded() && result.output_lines().any(|line| line == PROBE_MARKER) {
@@ -128,9 +173,9 @@ fn probe_targets(interfaces: &[HostInterface]) -> Vec<String> {
 }
 
 /// Connects to the gateway and `targets` from inside. Only the answer the rules give passes: a connection, a refusal and
-/// silence each mean that the packet got out. The seccomp profile is checked first.
-fn probe_script(targets: &[String]) -> String {
-    let (check, targets) = (seccomp_check("/proc"), targets.join(" "));
+/// silence each mean that the packet got out. `check` is about the kernel and comes first.
+fn probe_script(check: &str, targets: &[String]) -> String {
+    let targets = targets.join(" ");
     format!(
         r#"export LC_ALL=C
 {check}
@@ -150,18 +195,6 @@ for address in "$gateway" {targets}; do
   esac
 done
 echo {PROBE_MARKER}"#
-    )
-}
-
-/// Shell lines that end the probe when the daemon applies no seccomp profile. The profile keeps a job away from the parts
-/// of the kernel where bugs keep turning up, and the firewall's rules live in that kernel. `proc` is for tests.
-fn seccomp_check(proc: &str) -> String {
-    format!(
-        r#"seccomp=
-while read -r key value; do
-  if [ "$key" = Seccomp: ]; then seccomp=$value; fi
-done < {proc}/self/status
-[ "$seccomp" = 2 ] || {{ echo "the Docker daemon applies no seccomp profile (mode ${{seccomp:-unknown}}); remove seccomp-profile: unconfined from its settings"; exit 1; }}"#
     )
 }
 
@@ -208,35 +241,14 @@ mod tests {
     // The heredoc in GuestFirewall.probeScript, which another engine must be able to compare byte by byte.
     #[test]
     fn the_probe_tries_the_gateway_and_then_the_targets() {
-        let script = probe_script(&["203.0.113.20".to_owned(), "192.168.64.1".to_owned()]);
+        let script = probe_script(
+            &kernel::seccomp_check("/proc"),
+            &["203.0.113.20".to_owned(), "192.168.64.1".to_owned()],
+        );
         assert!(script.starts_with("export LC_ALL=C\nseccomp=\nwhile read -r key value; do\n"));
         assert!(script.contains("done < /proc/self/status\n"));
         assert!(script.contains("[ ${#hop} -eq 8 ] || { echo \"no default gateway to probe\"; exit 1; }\n"));
         assert!(script.contains("\nfor address in \"$gateway\" 203.0.113.20 192.168.64.1; do\n"));
         assert!(script.ends_with("\ndone\necho kinhin-firewall-holds"));
-    }
-
-    /// `StrictKernelSurfaceTests.testTheCheckRefusesADockerDaemonWithoutSeccomp`, with the bash of this machine.
-    #[cfg(unix)]
-    #[test]
-    fn the_check_refuses_a_daemon_without_seccomp() {
-        let proc = tempfile::tempdir().unwrap();
-        std::fs::create_dir(proc.path().join("self")).unwrap();
-        for (status, passes) in [
-            ("Name:\tbash\nSeccomp:\t2\nSeccomp_filters:\t1\n", true),
-            ("Name:\tbash\nSeccomp:\t0\nSeccomp_filters:\t0\n", false),
-            ("Name:\tbash\n", false),
-        ] {
-            std::fs::write(proc.path().join("self/status"), status).unwrap();
-            let script = format!("{}\necho passed", seccomp_check(proc.path().to_str().unwrap()));
-            let output = std::process::Command::new("bash")
-                .args(["-c", &script])
-                .output()
-                .unwrap();
-            let said = String::from_utf8(output.stdout).unwrap();
-            assert_eq!(output.status.success(), passes, "{said}");
-            assert_eq!(said == "passed\n", passes, "{said}");
-            assert_eq!(said.contains("no seccomp profile"), !passes, "{said}");
-        }
     }
 }

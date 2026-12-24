@@ -38,6 +38,10 @@ pub struct Spec {
     /// The platform of the containers, such as `linux/arm64`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub platform: Option<String>,
+    /// The Docker runtime of the containers (`docker.runtime_sandbox`), such as `runsc`; without it Docker's own. The
+    /// Swift engine does not write it: there the steps of such a runner ignore that setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_runtime: Option<String>,
 }
 
 impl Spec {

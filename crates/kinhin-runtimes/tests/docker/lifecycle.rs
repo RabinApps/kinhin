@@ -169,7 +169,8 @@ async fn what_this_version_cannot_do_is_refused_before_anything_runs() {
     let error = runtime.provision(&id("kinhin-a"), &outside, &cancel).await.unwrap_err();
     assert_eq!(
         error.to_string(),
-        "kinhin-a keeps its runner outside the VM: this version cannot run one yet"
+        "kinhin-a keeps its runner outside the VM: kinhin runs strict Bitbucket steps in Docker containers only once that \
+         has passed a live run against Bitbucket"
     );
     assert!(matches!(provider(&error), Error::OutsideRunner { .. }));
     assert_eq!(bench.docker.calls().len(), 0);
@@ -182,7 +183,7 @@ async fn what_this_version_cannot_do_is_refused_before_anything_runs() {
         let error = runtime.provision(&id("kinhin-a"), &cached, &cancel).await.unwrap_err();
         assert_eq!(
             error.to_string(),
-            "kinhin-a was not started: share_cache is on, and this version cannot mount the toolchain cache in a Docker \
+            "kinhin-a was not started: share_cache is on, and this version cannot mount the toolchain cache in a \
              container. Turn share_cache off for this project"
         );
     }

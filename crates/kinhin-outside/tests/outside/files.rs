@@ -109,7 +109,7 @@ fn a_step_ends_when_the_disk_cannot_hold_it() {
     let gone = limit.excess(look(9 * GB, None)).unwrap();
     assert_eq!(
         gone.to_string(),
-        "the step's disk of 20.0 GB (vm.disk_gb) is no longer mounted"
+        "the step's disk of 20.0 GB (docker.disk_gb) is no longer mounted"
     );
     let unknown = Excess::Unknown("EIO".to_owned());
     assert_eq!(
@@ -118,7 +118,7 @@ fn a_step_ends_when_the_disk_cannot_hold_it() {
     );
 
     let full =
-        "kinhin: the step's folders on this Linux host are full: together they hold at most 20.0 GB (vm.disk_gb)\n";
+        "kinhin: the step's folders on this Linux host are full: together they hold at most 20.0 GB (docker.disk_gb)\n";
     assert_eq!(limit.full_message(look(0, Some(1000))).as_deref(), Some(full));
     assert_eq!(limit.full_message(look(0, Some(GB))), None);
     assert_eq!(limit.full_message(look(0, None)), None);

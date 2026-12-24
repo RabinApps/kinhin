@@ -13,14 +13,21 @@ impl Settings {
         let target = |name: String, runtime| ScaleSetTarget {
             name,
             runtime,
-            labels: self.labels_on(runtime).to_vec(),
+            labels: self.labels_on(runtime, None).to_vec(),
         };
-        if self.host.is_none() {
-            return vec![target(set.name.clone(), RuntimeId::Docker)];
+        let host = self.host.as_ref().map(|_| RuntimeId::Host);
+        let places: Vec<_> = self.pools.runtimes().chain(host).collect();
+        if let [runtime] = places.as_slice() {
+            return vec![target(set.name.clone(), *runtime)];
         }
-        let places = [RuntimeId::Docker, RuntimeId::Host];
+        // As the labels of the runners there: `kinhin-docker`.
+        let end = |runtime| match runtime {
+            RuntimeId::AppleContainer => "container",
+            other => other.as_str(),
+        };
         places
-            .map(|runtime| target(format!("{}-{}", set.name, runtime.as_str()), runtime))
-            .into()
+            .into_iter()
+            .map(|runtime| target(format!("{}-{}", set.name, end(runtime)), runtime))
+            .collect()
     }
 }

@@ -8,11 +8,13 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use kinhin_config::SandboxProfile;
 use kinhin_core::command::{Command, CommandError, failure_excerpt};
 use kinhin_core::private_file::write_private_file;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
+use super::launch::MARKER;
 use super::{RunFolder, Sandbox, Tools};
 use crate::tasks::quoted;
 
@@ -20,10 +22,10 @@ use crate::tasks::quoted;
 const LONGEST: Duration = Duration::from_mins(1);
 /// The namespaces that a run has for itself.
 const NAMESPACES: [&str; 5] = ["ipc", "mnt", "net", "pid", "user"];
-/// What the file that a run cannot read says.
-const MARKER: &str = "outside";
+/// How a script says what is wrong.
+const FAIL: &str = "fail() { echo \"$1\" >&2; exit 1; }\n";
 /// What the script says when all is well.
-const HOLDS: &str = "kinhin: the sandbox holds";
+pub(super) const HOLDS: &str = "kinhin: the sandbox holds";
 
 /// Why a run does not start.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -42,21 +44,25 @@ impl Sandbox {
         &self,
         folder: &RunFolder,
         tools: &Tools,
+        profile: SandboxProfile,
         cancel: &CancellationToken,
     ) -> Result<(), SelfCheckError> {
         let failed = |why: String| SelfCheckError::Fails(format!("self-check: {why}"));
-        let outside = self.namespaces(cancel).await?;
+        let script = if tools.linux.is_some() {
+            linux_script(&self.namespaces(cancel).await?, folder)
+        } else {
+            mac_script(folder, self.detaches(profile))
+        };
         let (sandbox, place) = (self.clone(), folder.clone());
         let writing = spawn_blocking(move || {
             let write = |text: &str, file: String| write_private_file(&*sandbox.os, text.as_bytes(), Path::new(&file));
             write(MARKER, place.outside_marker())?;
-            write(&script(&outside, &place), place.check())
+            write(&script, place.check())
         });
         let written = writing.await.map_err(io::Error::from).map_err(kinhin_core::Error::Os);
         let written = written.and_then(|written| written);
         written.map_err(|error| failed(error.to_string()))?;
-        let mut command = Command::new("/usr/bin/env", self.arguments(folder, tools, &folder.check()));
-        command.directory = Some(folder.work().into());
+        let mut command = self.command(folder, tools, profile, &folder.check());
         command.timeout = LONGEST;
         let result = match self.commands.run(&command, cancel).await {
             Ok(result) => result,
@@ -101,13 +107,13 @@ impl Sandbox {
     }
 }
 
-/// A file that the check tries to write. In the sandbox it seems to work, in an empty folder in the memory.
-fn planted(folder: &RunFolder) -> String {
+/// A file that the check tries to write. On Linux that seems to work, in an empty folder in the memory.
+pub(super) fn planted(folder: &RunFolder) -> String {
     format!("{}/written", folder.root())
 }
 
 /// `outside` are the namespaces that it must not be in.
-fn script(outside: &[String], folder: &RunFolder) -> String {
+fn linux_script(outside: &[String], folder: &RunFolder) -> String {
     let compare = outside.iter().zip(NAMESPACES).map(|(outside, name)| {
         format!(
             "inside=$(readlink /proc/self/ns/{name}) || fail 'its {name} namespace cannot be read'\n\
@@ -116,15 +122,9 @@ fn script(outside: &[String], folder: &RunFolder) -> String {
         )
     });
     let compare: String = compare.collect();
-    let (own, marker, settings, written) = (
-        quoted(&folder.check()),
-        quoted(&folder.outside_marker()),
-        quoted(&folder.settings()),
-        quoted(&planted(folder)),
-    );
+    let files = files_script(folder, &[folder.outside_marker(), folder.settings()]);
     format!(
-        "fail() {{ echo \"$1\" >&2; exit 1; }}\n\
-         {compare}\
+        "{FAIL}{compare}\
          privileges= filter= rights=\n\
          while read -r name value rest; do\n\
          case $name in\n\
@@ -136,8 +136,29 @@ fn script(outside: &[String], folder: &RunFolder) -> String {
          [ \"$privileges\" = 1 ] || fail 'it can gain privileges'\n\
          [ \"$filter\" = 2 ] || fail 'no filter keeps it from sockets and namespaces'\n\
          case $rights in '' | *[!0]*) fail 'it has privileges' ;; esac\n\
-         cat {own} >/dev/null || fail 'it cannot read its own files'\n\
-         for path in {marker} {settings}; do\n\
+         {files}"
+    )
+}
+
+/// A Mac has no namespaces. That no shared memory is open is for the launcher, which starts nothing without its rule.
+pub(super) fn mac_script(folder: &RunFolder, is_detached: bool) -> String {
+    let files = files_script(folder, &[folder.outside_marker()]);
+    let launchd = if is_detached {
+        "if /bin/launchctl managername >/dev/null 2>&1; then fail 'it reaches launchd'; fi\n"
+    } else {
+        ""
+    };
+    format!("{FAIL}{launchd}{files}")
+}
+
+/// What it can read, cannot read, and cannot write.
+fn files_script(folder: &RunFolder, closed: &[String]) -> String {
+    let (own, written) = (quoted(&folder.check()), quoted(&planted(folder)));
+    let closed: Vec<_> = closed.iter().map(|path| quoted(path)).collect();
+    let closed = closed.join(" ");
+    format!(
+        "cat {own} >/dev/null || fail 'it cannot read its own files'\n\
+         for path in {closed}; do\n\
          if cat \"$path\" >/dev/null 2>&1; then fail 'it reads files that are closed'; fi\n\
          done\n\
          (echo written >{written}) 2>/dev/null\n\

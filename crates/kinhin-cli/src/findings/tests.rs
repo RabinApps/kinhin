@@ -226,6 +226,37 @@ fn what_runs_on_the_machine_itself_is_looked_at() {
             "                one thing",
         ]
     );
+    let users = |required: bool, more: Value| {
+        let mut status = json!({"installed": false, "ok": false, "problems": [], "toolProblems": [], "users": []});
+        status
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        added(json!({"sandboxUser": {"required": required, "status": status}}))
+    };
+    assert_eq!(users(false, json!({})), [""; 0]);
+    assert_eq!(
+        users(true, json!({"fix": "a command"})),
+        [
+            "  task user:  NOT INSTALLED ✗ (a task needs it)",
+            "              install with: a command"
+        ]
+    );
+    assert_eq!(
+        users(
+            true,
+            json!({"installed": true, "problems": ["bad"], "toolProblems": ["no srt"]})
+        ),
+        [
+            "  task user:  installed, with problems ✗",
+            "              ⚠ bad",
+            "              ⚠ no srt"
+        ]
+    );
+    assert_eq!(
+        users(true, json!({"installed": true, "ok": true})),
+        ["  task user:  0 installed ✓"]
+    );
     let blocked = json!({"blockedTasks": [{"name": "nightly", "problem": "no Docker"}]});
     assert_eq!(added(blocked), ["  task:       nightly cannot run ✗ — no Docker"]);
 }

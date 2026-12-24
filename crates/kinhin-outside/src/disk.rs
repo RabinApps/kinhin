@@ -64,7 +64,7 @@ impl fmt::Display for Excess {
             ),
             Self::Unmounted { limit } => write!(
                 formatter,
-                "the step's disk of {} (vm.disk_gb) is no longer mounted",
+                "the step's disk of {} (docker.disk_gb) is no longer mounted",
                 size(*limit)
             ),
             Self::Unknown(why) => write!(formatter, "the disk space the step uses cannot be measured: {why}"),
@@ -103,7 +103,8 @@ impl DiskLimit {
         let is_full = look.left.is_some_and(|left| left < FULL_MARGIN);
         is_full.then(|| {
             format!(
-                "kinhin: the step's folders on this Linux host are full: together they hold at most {} (vm.disk_gb)\n",
+                "kinhin: the step's folders on this Linux host are full: together they hold at most {} \
+                 (docker.disk_gb)\n",
                 size(self.limit)
             )
         })

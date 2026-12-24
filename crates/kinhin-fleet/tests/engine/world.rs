@@ -1,6 +1,6 @@
 //! An engine with a fake Docker and fake accounts, and what the scenarios do with it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -13,8 +13,8 @@ use kinhin_core::host::HostResources;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{
-    HostArch, HostFacts, HostOs, HostUsage, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId,
-    Timestamp, VmPhase, VmRecord,
+    BuildKind, HostArch, HostFacts, HostOs, HostUsage, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime,
+    RuntimeId, StepPairings, Timestamp, VmPhase, VmRecord,
 };
 use kinhin_fleet::healing::{Advisor, HealingParts};
 use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, Timings};
@@ -58,6 +58,12 @@ pub struct Setup {
     pub has_advisor: bool,
     /// Every account is on a server in the local network.
     pub is_private: bool,
+    /// `container:` of a Mac, which has Apple containers. "" for a Linux machine.
+    pub container: &'static str,
+    /// The account of this name is one of Bitbucket.
+    pub bitbucket: &'static str,
+    /// `strict` serves Bitbucket in Docker containers, as in a trial.
+    pub has_trial: bool,
 }
 
 /// From this many samples on, measuring the machine panics.
@@ -74,6 +80,8 @@ pub struct World {
     pub repairs: Arc<TestRepairs>,
     pub advisor: Arc<TestAdvisor>,
     pub images: Arc<TestImages>,
+    /// The Apple containers of a Mac.
+    pub apple: Option<Arc<TestRuntime>>,
     pub disk_gb: Arc<AtomicU32>,
     /// How often the machine was measured.
     pub host_samples: Arc<AtomicUsize>,
@@ -114,6 +122,9 @@ impl Setup {
             healing: "enabled: false",
             has_advisor: false,
             is_private: false,
+            container: "",
+            bitbucket: "",
+            has_trial: false,
         }
     }
 
@@ -123,6 +134,19 @@ impl Setup {
             Mode::Paused => Timings::default().idle,
             Mode::Threads => Duration::from_millis(100),
         };
+        self
+    }
+
+    /// The first account is one of Bitbucket.
+    pub fn bitbucket(mut self, has_trial: bool) -> Self {
+        self.bitbucket = self.accounts[0].0;
+        self.has_trial = has_trial;
+        self
+    }
+
+    /// It runs on a Mac with this in `container:`.
+    pub fn container(mut self, container: &'static str) -> Self {
+        self.container = container;
         self
     }
 
@@ -153,6 +177,9 @@ impl Setup {
 
     fn settings(&self) -> Settings {
         let accounts = self.accounts.iter().map(|(name, scope)| {
+            if *name == self.bitbucket {
+                return format!("{{name: {name}, forge: bitbucket, scope: {scope}}}");
+            }
             let host = if self.is_private {
                 "10.0.0.1".to_owned()
             } else {
@@ -168,10 +195,16 @@ impl Setup {
         // Following an image writes a file, in the middle of the scenarios about a disk that fails.
         let follows = self.more.contains("image_updates");
         let text = text + if follows { "" } else { "\nimage_updates: {mode: off}" };
+        let is_mac = !self.container.is_empty();
+        let (text, os) = if is_mac {
+            (format!("{text}\ncontainer: {{{}}}", self.container), HostOs::MacOs)
+        } else {
+            (text, HostOs::Linux)
+        };
         let naming = InstanceNaming::default();
         let facts = Facts {
             host: HostFacts {
-                os: HostOs::Linux,
+                os,
                 arch: HostArch::X86_64,
                 memory_gb: 128,
                 os_version: OsVersion {
@@ -192,7 +225,13 @@ impl Setup {
             free_disk_gb: 1_000,
             arch: HostArch::X86_64,
         };
-        Settings::on(HostOs::Linux, &load(&text, &facts).unwrap().config, &host).unwrap()
+        let settings = Settings::on(os, &load(&text, &facts).unwrap().config, &host).unwrap();
+        let build = if self.has_trial {
+            BuildKind::Debug
+        } else {
+            BuildKind::Release
+        };
+        settings.serving(StepPairings::served(build, |_| Some("1".to_owned())))
     }
 
     pub fn build(self) -> World {
@@ -213,8 +252,13 @@ impl Setup {
                 keeps_streams: AtomicBool::new(true),
                 delivered: AtomicUsize::new(0),
                 streams: Mutex::default(),
+                has_outside_runners: AtomicBool::new(false),
+                without_image: Mutex::new(Some(BTreeSet::new())),
+                leftovers: AtomicUsize::new(0),
+                is_untidy: AtomicBool::new(false),
             })
         };
+        let apple = (!self.container.is_empty()).then(|| runtime(RuntimeId::AppleContainer));
         let (runtime, host) = (runtime(RuntimeId::Docker), runtime(RuntimeId::Host));
         let connector = Arc::new(TestConnector {
             forges,
@@ -240,6 +284,7 @@ impl Setup {
         let parts = Parts {
             settings: self.settings(),
             runtime: runtime.clone(),
+            apple: apple.clone().map(|apple| -> Arc<dyn Runtime> { apple }),
             host: host.clone(),
             connector: connector.clone(),
             os: os.clone(),
@@ -277,6 +322,7 @@ impl Setup {
             folder,
             os,
             runtime,
+            apple,
             host,
             connector,
             repairs,
@@ -310,6 +356,11 @@ impl World {
     /// What keeps secrets out of the log and of errors.
     pub fn redactor(&self) -> &LogRedactor {
         &self.parts.redactor
+    }
+
+    /// The Apple containers of a Mac.
+    pub fn apple(&self) -> &TestRuntime {
+        self.apple.as_deref().unwrap()
     }
 
     pub fn docker(&self) -> &FakeRuntime {

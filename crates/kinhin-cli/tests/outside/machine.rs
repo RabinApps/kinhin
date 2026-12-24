@@ -1,0 +1,215 @@
+//! This machine as the daemon has it, in a folder of the test, and what an instance leaves on it.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use kinhin_config::Docker;
+use kinhin_core::clock::SystemClock;
+use kinhin_core::command::{Reach, SystemRunner};
+use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::os::SystemOs;
+use kinhin_core::redact::LogRedactor;
+use kinhin_daemon::{HostAgentSource, Outside as _, RunnerFeeds, ThisMachine};
+use kinhin_domain::{
+    BuildKind, InstanceId, InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute,
+    Runtime, Secret, StepPairings,
+};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+use tokio::time::sleep;
+use tokio_util::sync::CancellationToken;
+
+use crate::server::Server;
+
+/// `docker.disk_gb` here.
+pub const DISK_GB: u32 = 2;
+const BOOT_TIME: Duration = Duration::from_mins(1);
+/// The runner's id at Bitbucket, and what proves that it is that one. Nothing real.
+const BUNDLE: &str = "{0a1b2c3d-0000-4000-8000-000000000001}|{0a1b2c3d-0000-4000-8000-000000000002}|\
+                      {0a1b2c3d-0000-4000-8000-000000000003}|a-client|not-a-real-secret";
+
+fn variable(name: &str) -> String {
+    env::var(name).unwrap_or_else(|_| panic!("scripts/rust/outside-test.sh sets {name}"))
+}
+
+/// Waits for what another process does.
+pub async fn eventually(what: &str, is_so: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !is_so() {
+        assert!(start.elapsed() < Duration::from_mins(1), "{what} does not come");
+        sleep(Duration::from_millis(50)).await;
+    }
+}
+
+pub struct Machine {
+    support: PathBuf,
+    prefix: String,
+    naming: InstanceNaming,
+    pub server: Server,
+}
+
+impl Machine {
+    pub async fn new(name: &str) -> Self {
+        let support = PathBuf::from(variable("KINHIN_OUTSIDE_FOLDER")).join(name);
+        let java = support.join("host-runner/bitbucket-runner/jdk/bin/java");
+        fs::create_dir_all(java.parent().unwrap()).unwrap();
+        fs::write(&java, include_str!("java")).unwrap();
+        fs::set_permissions(&java, fs::Permissions::from_mode(0o755)).unwrap();
+        let prefix = format!("{}{name}-", variable("KINHIN_OUTSIDE_PREFIX"));
+        Self {
+            support,
+            naming: InstanceNaming::resolve(Some(&prefix), BuildKind::Debug).unwrap(),
+            prefix,
+            server: Server::start(variable("KINHIN_OUTSIDE_PORT").parse().unwrap()).await,
+        }
+    }
+
+    /// What a new daemon with this folder makes of this machine.
+    pub fn outside(&self) -> ThisMachine {
+        let redactor = Arc::new(LogRedactor::new().unwrap());
+        let clock = Arc::new(SystemClock::new());
+        let (log, writer) = Log::new(
+            LogOptions::default(),
+            redactor.clone(),
+            clock.clone(),
+            Box::new(io::stderr()),
+        );
+        std::thread::spawn(|| writer.run());
+        let mut environment: BTreeMap<_, _> = env::vars().collect();
+        environment.insert("KINHIN_INSTANCE_PREFIX".to_owned(), self.prefix.clone());
+        environment.insert("KINHIN_TRIAL_BITBUCKET_DOCKER".to_owned(), "1".to_owned());
+        ThisMachine {
+            support: self.support.clone(),
+            home: self.support.clone(),
+            path: env::var_os("PATH"),
+            docker: None,
+            pairings: StepPairings::served(BuildKind::Debug, |name| environment.get(name).cloned()),
+            environment,
+            runner: Arc::new(SystemRunner::new(Reach::Process)),
+            supervisor: env!("CARGO_BIN_EXE_kinhin-rs").into(),
+            temporary_directory: env::temp_dir(),
+            os: Arc::new(SystemOs),
+            clock,
+            log,
+            redactor,
+            naming: self.naming.clone(),
+            agent_source: HostAgentSource::default(),
+            runner_feeds: RunnerFeeds::default(),
+        }
+    }
+
+    pub fn runtime(&self) -> Arc<dyn Runtime> {
+        let docker = Docker {
+            image: variable("KINHIN_OUTSIDE_IMAGE"),
+            base_image: None,
+            cpus: 2,
+            memory_gb: 2,
+            disk_gb: Some(DISK_GB.into()),
+            max_slots: 1,
+            min_idle: 0,
+            platform: if cfg!(target_arch = "aarch64") {
+                LinuxPlatform::Arm64
+            } else {
+                LinuxPlatform::Amd64
+            },
+            fleet_labels: false,
+            enabled: true,
+            provision_script: None,
+            toolchains: None,
+            runtime_sandbox: None,
+        };
+        self.outside().runtime(&docker, 1)
+    }
+
+    /// Does what the fleet does for a strict Bitbucket job.
+    pub async fn start(&self, runtime: &Arc<dyn Runtime>) -> InstanceId {
+        let id = self.naming.instance_id(&format!("{}0a1b2c", self.prefix)).unwrap();
+        let mut route = RepoRoute::new("team/project", "", true, BOOT_TIME);
+        route.outside_runner = true;
+        route.isolation = IsolationPolicy::new(IsolationMode::Strict, true, JobOrigin::Trusted);
+        let cancel = CancellationToken::new();
+        runtime.provision(&id, &route, &cancel).await.unwrap();
+        self.exec(runtime, &id, &format!("{id}\n{BUNDLE}\n")).await;
+        id
+    }
+
+    pub async fn exec(&self, runtime: &Arc<dyn Runtime>, id: &InstanceId, script: &str) -> String {
+        let (script, cancel) = (Secret::new(script.to_owned()), CancellationToken::new());
+        let result = runtime.exec_registration(id, None, script, BOOT_TIME, &cancel).await;
+        result.unwrap().stdout
+    }
+
+    /// The containers of the instances here.
+    pub fn containers(&self) -> Vec<String> {
+        let filter = format!("name=^{}", self.prefix);
+        let listed = Command::new("docker")
+            .args(["ps", "--all", "--format", "{{.Names}}", "--filter", &filter])
+            .output()
+            .unwrap();
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// What is mounted in the folder of the test.
+    pub fn mounts(&self) -> Vec<String> {
+        let table = fs::read_to_string("/proc/self/mountinfo").unwrap();
+        let places = table.lines().map(|line| line.split(' ').nth(4).unwrap().to_owned());
+        places
+            .filter(|place| place.starts_with(self.support.to_str().unwrap()))
+            .collect()
+    }
+
+    /// The command lines of the processes that work in the folder of the test.
+    fn processes(&self) -> Vec<String> {
+        let commands = fs::read_dir("/proc").unwrap().filter_map(|entry| {
+            // One can end in between.
+            let command = fs::read(entry.ok()?.path().join("cmdline")).ok()?;
+            Some(String::from_utf8_lossy(&command).replace('\0', " "))
+        });
+        commands
+            .filter(|command| command.contains(self.support.to_str().unwrap()))
+            .collect()
+    }
+
+    fn helper(&self, id: &InstanceId) -> Pid {
+        let state = self
+            .support
+            .join("outside-runners")
+            .join(id.as_str())
+            .join("state.json");
+        let state: serde_json::Value = serde_json::from_slice(&fs::read(state).unwrap()).unwrap();
+        Pid::from_raw(state["helper"]["pid"].as_i64().unwrap().try_into().unwrap()).unwrap()
+    }
+
+    pub fn is_helper_alive(&self, id: &InstanceId) -> bool {
+        test_kill_process(self.helper(id)).is_ok()
+    }
+
+    pub fn kill_helper(&self, id: &InstanceId) {
+        kill_process(self.helper(id), Signal::KILL).unwrap();
+    }
+
+    /// The logs of the helper and the runner, for a test that fails.
+    pub fn logs(&self, id: &InstanceId) -> String {
+        let folder = self.support.join("outside-runners").join(id.as_str());
+        let logs = [folder.join("helper.log"), folder.join(id.as_str()).join("runner.log")];
+        logs.map(|log| fs::read_to_string(log).unwrap_or_default()).join("\n")
+    }
+
+    pub fn assert_nothing_is_left(&self) {
+        assert_eq!(self.containers(), [""; 0]);
+        assert_eq!(self.mounts(), [""; 0]);
+        assert_eq!(self.processes(), [""; 0]);
+        let folders = fs::read_dir(self.support.join("outside-runners")).unwrap();
+        assert_eq!(folders.count(), 0);
+    }
+}

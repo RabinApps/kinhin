@@ -16,6 +16,8 @@ pub enum Placement {
     Host,
     /// On this machine, in the sandbox.
     Sandbox,
+    /// On this Mac, in the sandbox and as a user that is made for the run: `isolation: strict`.
+    SandboxUser,
     /// In a container of its own.
     Docker,
 }
@@ -27,6 +29,7 @@ impl Placement {
         match self {
             Self::Host => format!("this {}, unisolated", os.noun()),
             Self::Sandbox => "sandbox".to_owned(),
+            Self::SandboxUser => "sandbox user".to_owned(),
             Self::Docker => "Docker container".to_owned(),
         }
     }
@@ -57,9 +60,9 @@ pub fn placement(task: &Task, os: HostOs) -> Result<Placement, StartError> {
             HostOs::Linux if is_strict => Err(StartError::Refused(TaskProblem::Sandbox {
                 problem: SandboxProblem::UsersNeedMac {},
             })),
-            HostOs::MacOs if is_strict => missing("the sandbox user (isolation: strict, runtime: sandboxed) is"),
-            HostOs::Linux => Ok(Placement::Sandbox),
-            HostOs::MacOs | HostOs::Windows => missing("the sandbox (runtime: sandboxed) is"),
+            HostOs::MacOs if is_strict => Ok(Placement::SandboxUser),
+            HostOs::Linux | HostOs::MacOs => Ok(Placement::Sandbox),
+            HostOs::Windows => missing("the sandbox (runtime: sandboxed) is"),
         };
     }
     match (task.runtime, os) {
@@ -83,6 +86,8 @@ pub struct PlacedExecutor {
     pub host: Arc<dyn Executor>,
     /// For [`Placement::Sandbox`].
     pub sandbox: Arc<dyn Executor>,
+    /// For [`Placement::SandboxUser`], which only a Mac has.
+    pub sandbox_user: Arc<dyn Executor>,
     /// For [`Placement::Docker`].
     pub docker: Arc<dyn Executor>,
 }
@@ -93,6 +98,7 @@ impl Executor for PlacedExecutor {
         match placement(&attempt.task, self.os)? {
             Placement::Host => self.host.start(attempt, cancel).await,
             Placement::Sandbox => self.sandbox.start(attempt, cancel).await,
+            Placement::SandboxUser => self.sandbox_user.start(attempt, cancel).await,
             Placement::Docker => self.docker.start(attempt, cancel).await,
         }
     }
@@ -100,6 +106,7 @@ impl Executor for PlacedExecutor {
     async fn sweep(&self) {
         self.host.sweep().await;
         self.sandbox.sweep().await;
+        self.sandbox_user.sweep().await;
         self.docker.sweep().await;
     }
 }
@@ -134,9 +141,9 @@ mod tests {
         let on_linux = "this Linux host has no Tart VMs";
         for (isolation, runtime, expected) in [
             (none, None, ["Host"; 3]),
-            (shared, None, [sandbox, "Sandbox", sandbox]),
-            (shared, Some(TaskRuntime::Sandboxed), [sandbox, "Sandbox", sandbox]),
-            (strict, Some(TaskRuntime::Sandboxed), ["the sandbox user", "", sandbox]),
+            (shared, None, ["Sandbox", "Sandbox", sandbox]),
+            (shared, Some(TaskRuntime::Sandboxed), ["Sandbox", "Sandbox", sandbox]),
+            (strict, Some(TaskRuntime::Sandboxed), ["SandboxUser", "", sandbox]),
             (shared, Some(TaskRuntime::Docker), ["Docker"; 3]),
             (
                 strict,
@@ -160,8 +167,22 @@ mod tests {
 
     #[test]
     fn a_place_has_a_name() {
-        let names = [Placement::Host, Placement::Sandbox, Placement::Docker].map(|place| place.describe(HostOs::Linux));
-        assert_eq!(names, ["this Linux host, unisolated", "sandbox", "Docker container"]);
+        let names = [
+            Placement::Host,
+            Placement::Sandbox,
+            Placement::SandboxUser,
+            Placement::Docker,
+        ];
+        let names = names.map(|place| place.describe(HostOs::Linux));
+        assert_eq!(
+            names,
+            [
+                "this Linux host, unisolated",
+                "sandbox",
+                "sandbox user",
+                "Docker container"
+            ]
+        );
     }
 
     #[test]
@@ -176,14 +197,35 @@ mod tests {
 
     #[tokio::test]
     async fn a_task_reaches_only_its_own_executor() {
-        let [host, sandbox, docker] = [(); 3].map(|()| FakeExecutor::new([]));
-        let executor = PlacedExecutor {
+        let fakes = [(); 4].map(|()| FakeExecutor::new([]));
+        let [host, sandbox, sandbox_user, docker] = fakes.clone();
+        let mut executor = PlacedExecutor {
             os: HostOs::Linux,
-            host: host.clone(),
-            sandbox: sandbox.clone(),
-            docker: docker.clone(),
+            host,
+            sandbox,
+            sandbox_user,
+            docker,
         };
-        let started = async |task: Task| {
+        for (os, task, expected) in [
+            (HostOs::Linux, asks(TaskIsolation::None, None), Some([1, 0, 0, 0])),
+            (
+                HostOs::Linux,
+                asks(TaskIsolation::Strict, Some(TaskRuntime::Docker)),
+                Some([1, 0, 0, 1]),
+            ),
+            (HostOs::Linux, asks(TaskIsolation::Shared, None), Some([1, 1, 0, 1])),
+            (
+                HostOs::MacOs,
+                asks(TaskIsolation::Strict, Some(TaskRuntime::Sandboxed)),
+                Some([1, 1, 1, 1]),
+            ),
+            (
+                HostOs::Linux,
+                asks(TaskIsolation::Shared, Some(TaskRuntime::Tart)),
+                None,
+            ),
+        ] {
+            executor.os = os;
             let attempt = Attempt {
                 task,
                 run: "1".to_owned(),
@@ -192,21 +234,11 @@ mod tests {
                 secrets: std::collections::BTreeMap::new(),
             };
             let is_started = executor.start(attempt, &CancellationToken::new()).await.is_ok();
-            let count = |executor: &FakeExecutor| executor.attempts.lock().unwrap().len();
-            (is_started, count(&host), count(&sandbox), count(&docker))
-        };
-        assert_eq!(started(asks(TaskIsolation::None, None)).await, (true, 1, 0, 0));
-        assert_eq!(
-            started(asks(TaskIsolation::Strict, Some(TaskRuntime::Docker))).await,
-            (true, 1, 0, 1)
-        );
-        assert_eq!(started(asks(TaskIsolation::Shared, None)).await, (true, 1, 1, 1));
-        assert_eq!(
-            started(asks(TaskIsolation::Shared, Some(TaskRuntime::Tart))).await,
-            (false, 1, 1, 1)
-        );
+            assert_eq!(is_started, expected.is_some());
+            let counts = fakes.each_ref().map(|executor| executor.attempts.lock().unwrap().len());
+            assert_eq!(counts, expected.unwrap_or([1; 4]));
+        }
         executor.sweep().await;
-        let sweeps = [&host, &sandbox, &docker].map(|executor| *executor.sweeps.lock().unwrap());
-        assert_eq!(sweeps, [1; 3]);
+        assert_eq!(fakes.map(|executor| *executor.sweeps.lock().unwrap()), [1; 4]);
     }
 }

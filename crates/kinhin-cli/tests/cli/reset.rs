@@ -165,3 +165,14 @@ async fn what_goes_wrong_has_its_exit_code() {
     assert_eq!(world.run(&["reset", "--yes", "--scope", "all"]).await.code, 1);
     assert!(is_there(&world));
 }
+
+/// The daemon tests what is removed.
+#[tokio::test]
+async fn a_mac_can_lose_only_its_sandbox_users() {
+    let mut world = world("");
+    world.platform = Platform::MacOs;
+    let outcome = world.run(&["reset", "--scope", "sandbox", "--yes"]).await;
+    let expected = "`kinhin sandbox setup` makes the sandbox users again\n";
+    assert!(outcome.stdout.ends_with(expected), "{outcome:?}");
+    assert!(is_there(&world));
+}

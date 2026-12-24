@@ -54,7 +54,24 @@ impl Fleet {
         self.sweep_instances(&mut sightings.instances, now).await;
         self.sweep_runners(&mut sightings.runners, now).await;
         self.sweep_held().await;
+        self.sweep_leftovers().await;
         *lock(&self.sightings) = sightings;
+    }
+
+    /// Lets each runtime remove what an instance of its own left behind, such as a network.
+    async fn sweep_leftovers(&self) {
+        for (runtime, instances) in self.runtimes() {
+            let swept = instances
+                .sweep_leftovers(self.parts.timings.orphan, self.now.get())
+                .await;
+            if let Err(error) = swept.or_else(|error| if self.needs(runtime) { Err(error) } else { Ok(()) }) {
+                let runtime = runtime.as_str();
+                self.warn(
+                    "engine",
+                    &format!("could not clean up after the instances on {runtime}: {error}"),
+                );
+            }
+        }
     }
 
     /// The instances that have a record or are being removed.
@@ -76,6 +93,7 @@ impl Fleet {
                         |id: &InstanceId| self.parts.naming.is_generated(id.as_str()) && !known.contains(id);
                     unknown.extend(ids.into_iter().filter(is_unknown).map(|id| (runtime, id)));
                 }
+                Err(_) if !self.needs(runtime) && !seen.keys().any(|(on, _)| *on == runtime) => {}
                 Err(error) => {
                     let name = runtime.as_str();
                     self.warn("engine", &format!("orphan sweep could not list {name}: {error}"));

@@ -529,7 +529,7 @@ async fn a_step_whose_disk_is_gone_ends_once() {
     bench.world.set_left(None);
     // The disk is seen to be gone while a command runs, and the guest does not go at once.
     bench.world.fail("destroy", 2);
-    let why = unavailable("stopped, because the step's disk of 5.0 GB (vm.disk_gb) is no longer mounted");
+    let why = unavailable("stopped, because the step's disk of 5.0 GB (docker.disk_gb) is no longer mounted");
     assert_eq!(bench.ssh(&address, "waits").await.unwrap_err(), why);
     let events = bench.world.events();
     assert_eq!(events[1..], ["destroy", "destroy", "destroy", "take back", "discard"]);
@@ -543,7 +543,7 @@ async fn a_step_whose_disk_is_gone_ends_once() {
     assert_eq!(
         logged(&bench.log),
         [
-            "stopping the step: the step's disk of 5.0 GB (vm.disk_gb) is no longer mounted",
+            "stopping the step: the step's disk of 5.0 GB (docker.disk_gb) is no longer mounted",
             "deleting the stopped step's VM failed; trying again: destroy failed",
             "deleting the stopped step's VM failed; trying again: destroy failed",
         ]
@@ -643,7 +643,7 @@ async fn a_command_that_filled_the_disk_is_told_so() {
     let (status, said) = bench.ssh(&address, "x").await.unwrap();
     assert_eq!(status, 1);
     assert!(
-        said.ends_with("are full: together they hold at most 5.0 GB (vm.disk_gb)\n"),
+        said.ends_with("are full: together they hold at most 5.0 GB (docker.disk_gb)\n"),
         "{said}"
     );
 }

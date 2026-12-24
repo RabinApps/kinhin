@@ -8,6 +8,7 @@ mod files;
 mod front_end;
 #[cfg(target_os = "linux")]
 mod linux;
+mod prerequisite;
 mod protocol;
 mod sandbox;
 mod tunnel;

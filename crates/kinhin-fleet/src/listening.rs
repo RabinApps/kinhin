@@ -68,16 +68,20 @@ impl Fleet {
             i64::try_from(found.count()).unwrap_or(i64::MAX)
         };
         let free_gb = i64::from((self.parts.free_disk_gb)()) - settings.disk_reserve_gb;
-        // An instance that needs no disk always has enough of it.
-        let on_disk = free_gb.checked_div(settings.disk_per_instance_gb).unwrap_or(i64::MAX);
-        let free = (settings.bounds.capacity - count(&|_, _| true)).min(on_disk);
-        let in_docker = settings.docker_cap - count(&|runtime, _| runtime == RuntimeId::Docker);
+        let in_all = settings.bounds.capacity - count(&|_, _| true);
+        let room = |runtime| {
+            let there = count(&|on, _| on == runtime);
+            let cap = settings.shares.caps.get(&runtime).map(|cap| cap - there);
+            // An instance that needs no disk always has enough of it.
+            let size_gb = settings.pools.on(runtime).map(|pool| pool.disk_gb).max().unwrap_or(0);
+            let on_disk = free_gb.checked_div(size_gb).unwrap_or(i64::MAX);
+            in_all.min(on_disk).min(cap.unwrap_or(i64::MAX))
+        };
         let held = lock(&self.backoff).held(self.now.get());
-        let places = [(RuntimeId::Docker, free.min(in_docker)), (RuntimeId::Host, free)];
-        let places = places
-            .into_iter()
-            .filter(|(runtime, _)| settings.runs(*runtime) && !refusals.refuse(account, *runtime))
-            .filter(|(runtime, _)| !held.contains(runtime));
+        let places = settings
+            .runtimes()
+            .filter(|runtime| !refusals.refuse(account, *runtime) && !held.contains(runtime))
+            .map(|runtime| (runtime, room(runtime)));
         places
             .map(|(runtime, free)| {
                 let own = count(&|on, is_own| is_own && on == runtime);

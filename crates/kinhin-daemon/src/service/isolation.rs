@@ -21,6 +21,8 @@ pub(super) struct OnDisk {
     refused: StrictRefusals,
     /// What the routes to the machine itself ask for, and why nothing starts there.
     host: Option<(HostSandboxMode, Option<String>)>,
+    /// Whether some runner stays outside its Docker containers.
+    has_outside_runners: bool,
     has_plain_tokens: bool,
     /// What each task lacks, in the order of the config.
     tasks: Vec<Option<String>>,
@@ -35,21 +37,6 @@ pub(super) fn used_docker(config: &Config) -> Option<Docker> {
 
 fn uses_docker(task: &Task) -> bool {
     placement(task, host::OS) == Ok(Placement::Docker)
-}
-
-/// Why nobody can change here whether sandboxed tasks run as the user themselves. `SandboxCommand.setOwnUser`.
-#[must_use]
-pub const fn own_user_refusal(os: HostOs) -> &'static str {
-    match os {
-        HostOs::MacOs => {
-            "this version of kinhin cannot change yet whether sandboxed tasks run as your own user: that needs an \
-             administrator"
-        }
-        HostOs::Linux => {
-            "sandboxed tasks always run as your own user on Linux: only macOS asks an administrator for it"
-        }
-        HostOs::Windows => "Windows has no sandbox for tasks",
-    }
 }
 
 fn profile(reach: ProfileReach) -> IsolationProfile {
@@ -67,7 +54,9 @@ fn refused_account(refused: RefusedAccount) -> IsolationRefusedAccount {
         code: match refused.code {
             RefusalCode::PrivateServer => IsolationRefusalCode::PrivateServer,
             RefusalCode::SharedVm => IsolationRefusalCode::SharedVirtualMachine,
+            RefusalCode::WidenedContainer => IsolationRefusalCode::WidenedContainer,
             RefusalCode::NoOneJobLimit => IsolationRefusalCode::NoOneJobLimit,
+            RefusalCode::OutsideRunner => IsolationRefusalCode::OutsideRunner,
         },
         name: refused.name,
         reason: refused.reason,
@@ -76,17 +65,17 @@ fn refused_account(refused: RefusedAccount) -> IsolationRefusedAccount {
 
 impl Service {
     pub(super) async fn isolation_status(&self) -> Result<Answer, Refusal> {
-        Answer::with(&self.workshop.isolation_status().await?)
+        Answer::with(&self.workshop.isolation_status(false).await?)
     }
 }
 
 impl Workshop {
     /// Whether tasks can run in the sandbox here, what it allows, and which accounts `strict` cannot serve. It needs no
-    /// daemon.
+    /// daemon. With `asks_root` it also tries on a Mac whether `sudo` makes the users of single runs.
     ///
     /// # Errors
     /// When looking breaks down.
-    pub async fn isolation_status(&self) -> Result<IsolationStatusReply, SetupError> {
+    pub async fn isolation_status(&self, asks_root: bool) -> Result<IsolationStatusReply, SetupError> {
         let workshop = self.clone();
         let look = move || {
             // Without a good config nobody knows which accounts there are. The page is about the machine then.
@@ -104,8 +93,7 @@ impl Workshop {
             gvisor_installed: (host::OS == HostOs::Linux).then_some(has_gvisor),
             own_user_allowed: status.own_user_allowed,
             profiles: status.profiles.map(|all| all.into_iter().map(profile).collect()),
-            // Only a Mac has them, and this version cannot use them yet.
-            users: None,
+            users: self.users_status(host::OS, asks_root).await,
         })
     }
 
@@ -133,27 +121,46 @@ impl Workshop {
             }),
             None => None,
         };
+        let is_own_user_off = sandbox(self).is_own_user_off().await;
+        let as_users = config
+            .tasks
+            .iter()
+            .any(|task| placement(task, host::OS) == Ok(Placement::SandboxUser));
+        let users_problem = self.users_problem(host::OS).await;
+        let users = self.users_status(host::OS, as_users).await;
         let blocked = config.tasks.iter().zip(found.tasks).filter_map(|(task, lacks)| {
-            let machine = task_problem(task, host::OS, checks.as_deref(), docker.health.as_ref());
+            let machine = task_problem(
+                task,
+                host::OS,
+                checks.as_deref(),
+                docker.health.as_ref(),
+                is_own_user_off,
+                users_problem.as_deref(),
+            );
             let problem = machine.or(lacks)?;
             Some((task.name.clone(), self.redactor.redact(&problem)))
         });
+        let outside_lacks = self.outside.outside_lacks().await;
         IsolationFindings {
             refused: found.refused,
+            outside_lacks: outside_lacks.filter(|_| found.has_outside_runners),
             host,
             blocked: blocked.collect(),
             sandbox: checks,
+            sandbox_user: users,
+            needs_sandbox_user: as_users,
             has_plain_tokens: found.has_plain_tokens,
         }
     }
 
     pub(super) fn isolation_on_disk(&self, config: &Config, host: &HostResources) -> OnDisk {
         // Without settings there is no fleet either, and the report says why.
-        let settings = Settings::new(config, host).ok();
+        let settings = self.fleet_settings(config, host).ok();
         let uses_host = settings.as_ref().filter(|_| config.uses_host());
         OnDisk {
             refused: self.refused(settings.as_ref()),
             host: uses_host.map(|settings| (settings.host_sandbox(), settings.host_refusal())),
+            has_outside_runners: settings.as_ref().is_some_and(Settings::has_outside_runners),
             has_plain_tokens: offers_encryption(&self.credentials),
             tasks: config.tasks.iter().map(|task| self.task_lacks(task)).collect(),
         }
@@ -170,7 +177,7 @@ impl Workshop {
 
     /// The accounts of `config` that get no runner, because `strict` cannot serve them.
     fn refused_accounts(&self, config: &Config) -> Vec<IsolationRefusedAccount> {
-        let settings = Settings::new(config, &self.outside.resources()).ok();
+        let settings = self.fleet_settings(config, &self.outside.resources()).ok();
         let refused = self.refused(settings.as_ref()).accounts;
         refused.into_iter().map(refused_account).collect()
     }
@@ -218,7 +225,9 @@ mod tests {
         let told = [
             RefusalCode::PrivateServer,
             RefusalCode::SharedVm,
+            RefusalCode::WidenedContainer,
             RefusalCode::NoOneJobLimit,
+            RefusalCode::OutsideRunner,
         ];
         let told = told.map(|code| {
             let (name, reason) = ("main".to_owned(), "why".to_owned());
@@ -229,16 +238,10 @@ mod tests {
         let expected = [
             IsolationRefusalCode::PrivateServer,
             IsolationRefusalCode::SharedVirtualMachine,
+            IsolationRefusalCode::WidenedContainer,
             IsolationRefusalCode::NoOneJobLimit,
+            IsolationRefusalCode::OutsideRunner,
         ];
         assert_eq!(told, expected);
-    }
-
-    #[test]
-    fn every_system_says_why_the_own_user_cannot_be_chosen() {
-        let texts = [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(own_user_refusal);
-        assert!(
-            texts[0].contains("cannot change yet") && texts[1].contains("on Linux") && texts[2].contains("Windows")
-        );
     }
 }

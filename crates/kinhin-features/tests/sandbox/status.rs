@@ -5,7 +5,6 @@ use std::io;
 use kinhin_config::SandboxProfile;
 use kinhin_domain::HostOs;
 use kinhin_features::sandbox::install_command;
-use kinhin_testkit::command::Reply;
 use kinhin_testkit::os::Call;
 
 use crate::rig::{Rig, says};
@@ -63,14 +62,14 @@ async fn one_that_does_not_hold_or_cannot_be_tried_cannot() {
 
 #[tokio::test]
 async fn a_mac_has_xcode_and_asks_an_administrator() {
-    let mut rig = Rig::new();
-    rig.sandbox.system = HostOs::MacOs;
+    let mut rig = Rig::mac([]);
     rig.sandbox.home = "/Users/me".into();
     rig.sandbox.support = "/Users/me/support".into();
-    rig.runner
-        .on("DARWIN_USER_TEMP_DIR", [Reply::says("/var/folders/ab/T/\n")]);
     let status = rig.sandbox.status().await;
-    assert!(!status.is_usable());
+    assert_eq!(status.checks.last().unwrap().detail, "the sandbox holds");
+    assert_eq!(status.own_user_allowed, Some(true));
+    std::fs::write(rig.at("own-user"), "no").unwrap();
+    assert_eq!(rig.sandbox.status().await.own_user_allowed, Some(false));
     assert_eq!(status.install_command, Some(install_command(HostOs::MacOs)));
     let profiles = status.profiles.unwrap();
     let xcode = profiles.last().unwrap();
@@ -85,6 +84,18 @@ async fn a_mac_has_xcode_and_asks_an_administrator() {
         "/private/var/folders",
     ];
     assert_eq!(xcode.unreadable, folders);
+}
+
+#[tokio::test]
+async fn a_mac_that_does_not_tell_who_it_is_cannot_be_tried() {
+    let rig = Rig::mac_of("", []);
+    let status = rig.sandbox.status().await;
+    let last = status.checks.last().unwrap();
+    assert!(
+        !last.is_ok && last.detail.contains("does not tell who runs kinhin"),
+        "{}",
+        last.detail
+    );
 }
 
 #[tokio::test]

@@ -35,7 +35,7 @@ use super::scratch;
 use crate::{SECRET, bundle, log, logged};
 
 /// Its first child is the sandbox and plays Java: it reads its secret, prints it, and waits for its end or for `finish`.
-const BUBBLEWRAP: &str = r#"#!/bin/sh
+pub(super) const BUBBLEWRAP: &str = r#"#!/bin/sh
 root='@ROOT@'
 sh -c '
     trap "echo bye; exit 0" TERM
@@ -166,7 +166,7 @@ struct Bench {
     times: Times,
 }
 
-fn script(path: &Path, text: &str) -> String {
+pub(super) fn script(path: &Path, text: &str) -> String {
     fs::write(path, text).unwrap();
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     path.to_str().unwrap().to_owned()

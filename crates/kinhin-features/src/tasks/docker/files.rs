@@ -1,27 +1,67 @@
-//! Brings files out of a container. The end of `VMTaskExecution.swift`.
+//! Brings files out of a container, or from a user whose files this one cannot read. The end of `VMTaskExecution.swift`.
 //!
 //! The container is not trusted. Nothing it sends is unpacked here: each name is checked, and each file comes as base64
 //! and is written by this side.
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_domain::HostOs;
+use tokio::task::spawn_blocking;
 
 use super::super::RuntimeProblem;
 use super::super::artifacts::{MOST_BYTES, MOST_FILES};
 use super::super::glob::matches;
 use super::super::host::quoted;
-use super::script::WORK;
+use super::super::store::{COMPONENT, random_id};
 
 /// The most bytes a listing may have.
 pub(super) const LONGEST_LISTING: usize = 16 * 1024 * 1024;
 /// Room in an answer for what is not of the files.
 const NOISE: u64 = 1024 * 1024;
+
+/// Whom the files are asked of.
+#[async_trait]
+pub(in crate::tasks) trait Guest: Send + Sync {
+    /// What `script` prints there. The guest is not trusted, so it fails when that is more than `limit` bytes.
+    async fn ask(&self, script: String, limit: usize) -> Result<String, String>;
+}
+
+/// Copies the files in the folder `work` of `guest` that match `patterns` to `destination`, on a host with `system`. `work` is
+/// a word of the shell. Returns their paths.
+pub(in crate::tasks) async fn collect(
+    guest: &dyn Guest,
+    work: &str,
+    (os, log, system): (&Arc<dyn Os>, &Log, HostOs),
+    patterns: &[String],
+    destination: &Path,
+) -> Result<Vec<String>, String> {
+    let id = random_id(&**os, 16).map_err(|error| error.to_string())?;
+    let marker = format!("kinhin-artifact-{id}");
+    let listing = guest.ask(list_script(work, &marker), LONGEST_LISTING).await?;
+    let selection = select(&listing, &marker, patterns, system);
+    if let Some(file) = &selection.left_out {
+        let text = format!("artifact limit reached; {file} and later files were not collected");
+        log.warn(COMPONENT, &text);
+    }
+    if selection.files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let script = fetch_script(work, &selection.files, &marker);
+    let sent = guest.ask(script, transfer_limit(&selection.files, &marker)).await?;
+    let (os, destination) = (Arc::clone(os), destination.to_path_buf());
+    let most = usize::try_from(MOST_BYTES).unwrap_or(usize::MAX);
+    let writing = spawn_blocking(move || write(&*os, &sent, &marker, &selection.files, &destination, most));
+    // It fails only when the process ends.
+    writing.await.unwrap_or(Err(String::new()))
+}
 
 /// A file in the container.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,11 +80,11 @@ pub(super) struct Selection {
 }
 
 /// Prints the marker, then `<size> ./<path>` and a NUL for each file. It follows no link and leaves out `.git`. When the
-/// task put a link in the place of its folder there is nothing, or the files would be those behind the link.
-pub(super) fn list_script(marker: &str) -> String {
+/// task put a link in the place of its folder `work` there is nothing, or the files would be those behind the link.
+pub(super) fn list_script(work: &str, marker: &str) -> String {
     format!(
-        r#"if [ -L {WORK} ]; then printf '%s' '{marker}'; exit 0; fi
-cd {WORK} || exit 1
+        r#"if [ -L {work} ]; then printf '%s' '{marker}'; exit 0; fi
+cd {work} || exit 1
 printf '%s' '{marker}'
 find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {{}} +
 "#
@@ -52,13 +92,13 @@ find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\0" "$(
 }
 
 /// Prints the marker in front of each file and at the end.
-pub(super) fn fetch_script(files: &[Remote], marker: &str) -> String {
+pub(super) fn fetch_script(work: &str, files: &[Remote], marker: &str) -> String {
     let one = |file: &Remote| {
         let path = quoted(&format!("./{}", file.path));
         format!("printf '%s' '{marker}'\nbase64 < {path} || exit 1\n")
     };
     let all: String = files.iter().map(one).collect();
-    format!("[ ! -L {WORK} ] && cd {WORK} || exit 1\n{all}printf '%s' '{marker}'\n")
+    format!("[ ! -L {work} ] && cd {work} || exit 1\n{all}printf '%s' '{marker}'\n")
 }
 
 /// The files in `listing` that match, in the order of their names, up to the limits.

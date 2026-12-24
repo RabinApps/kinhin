@@ -3,7 +3,7 @@
 use std::fs;
 
 use kinhin_domain::{HostArch, HostOs};
-use kinhin_features::sandbox::{MINIMUM_NODE, SRT_VERSION, install_command};
+use kinhin_features::sandbox::{HELPER_NAME, MINIMUM_NODE, SRT_VERSION, install_command};
 use kinhin_testkit::command::{FakeRunner, Reply};
 
 use crate::rig::{Rig, attempt};
@@ -29,7 +29,10 @@ async fn everything_is_there_with_its_version() {
     );
     assert_eq!(checks[0].minimum, Some(MINIMUM_NODE));
     assert!(checks[1..].iter().all(|check| check.minimum.is_none()));
-    assert_eq!(tools.unwrap().bubblewrap, rig.at("programs").join("bwrap"));
+    assert_eq!(
+        tools.unwrap().linux.unwrap().bubblewrap,
+        rig.at("programs").join("bwrap")
+    );
 }
 
 #[tokio::test]
@@ -124,10 +127,11 @@ async fn a_missing_filter_is_refused() {
 
 #[tokio::test]
 async fn root_is_refused() {
-    let rig = Rig::new();
-    rig.os.act_as(0);
-    let why = rig.refusal(attempt("true")).await;
-    assert!(why.contains("user: kinhin runs as root here"), "{why}");
+    for rig in [Rig::new(), Rig::mac([])] {
+        rig.os.act_as(0);
+        let why = rig.refusal(attempt("true")).await;
+        assert!(why.contains("user: kinhin runs as root here"), "{why}");
+    }
 }
 
 #[tokio::test]
@@ -143,8 +147,10 @@ async fn a_system_that_forbids_namespaces_is_named() {
 
 #[tokio::test]
 async fn a_mac_and_windows_say_what_they_do_not_have() {
-    let mut rig = Rig::new();
-    rig.sandbox.system = HostOs::MacOs;
+    let mut rig = Rig::mac([]);
+    // It is there, and a Mac does not use it.
+    assert_eq!(rig.sandbox.requirements().await.1.unwrap().linux, None);
+    *rig.helper.is_missing.lock().unwrap() = true;
     let (checks, tools) = rig.sandbox.requirements().await;
     let names: Vec<_> = checks.iter().map(|check| (check.name, check.is_ok)).collect();
     let programs = [
@@ -152,7 +158,8 @@ async fn a_mac_and_windows_say_what_they_do_not_have() {
         ("ripgrep", true),
         ("srt", true),
         ("sandbox-exec", true),
-        ("kinhin", false),
+        (HELPER_NAME, false),
+        ("environment", true),
     ];
     assert_eq!((names, tools), (programs.to_vec(), None));
     rig.missing.lock().unwrap().insert("sandbox-exec");

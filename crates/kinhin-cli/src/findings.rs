@@ -143,6 +143,22 @@ fn here(found: &DoctorReply, text: &mut Text) {
             text.more(&format!("  {what}"));
         }
     }
+    // A Mac without them is fine as long as no task asks for one.
+    if let Some(users) = found.sandbox_user.as_ref().filter(|users| users.required) {
+        let status = &users.status;
+        let state = match (status.ok, status.installed) {
+            (true, _) => format!("{} installed ✓", status.users.len()),
+            (false, true) => "installed, with problems ✗".to_owned(),
+            (false, false) => "NOT INSTALLED ✗ (a task needs it)".to_owned(),
+        };
+        text.row("task user", &state);
+        for problem in status.problems.iter().chain(&status.tool_problems) {
+            text.more(&format!("⚠ {problem}"));
+        }
+        if let Some(fix) = &status.fix {
+            text.more(&format!("install with: {fix}"));
+        }
+    }
     // Swift leaves it to the sandbox row to say so.
     for task in &found.blocked_tasks {
         text.row("task", &format!("{} cannot run ✗ — {}", task.name, task.problem));

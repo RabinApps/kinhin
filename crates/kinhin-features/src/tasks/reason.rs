@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::describe_seconds;
-use crate::sandbox::{SandboxLimit, install_command};
+use crate::sandbox::{ALLOW_OWN_USER, SandboxLimit, install_command};
 
 /// Why a run ended, was left out or did not take place.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -191,8 +191,41 @@ pub enum SandboxProblem {
         #[serde(rename = "_0")]
         path: String,
     },
+    /// The run as a separate user did not come about.
+    SeparateUser {
+        /// Why.
+        detail: String,
+    },
+    /// This Mac has no separate users for tasks.
+    #[serde(rename_all = "camelCase")]
+    UsersNotInstalled {
+        /// What installs them.
+        install_command: String,
+    },
+    /// They are there for someone else.
+    UsersWrongOwner {
+        /// For whom.
+        owner: String,
+    },
+    /// They are of another version, or someone changed their files.
+    UsersNeedReinstall {
+        /// What installs them again.
+        install_command: String,
+    },
+    /// One of them has the number of the user themselves.
+    #[serde(rename = "usersUseYourID")]
+    UsersUseYourId {},
     /// Only a Mac has the separate users it needs.
     UsersNeedMac {},
+    /// What an earlier run left could not be removed.
+    CouldNotClean {
+        /// Of which user.
+        user: String,
+        /// Why not.
+        detail: String,
+    },
+    /// The administrator of this Mac has not allowed runs as the user themselves.
+    OwnUserOff {},
     /// What only the Swift engine knows.
     #[serde(untagged)]
     Unknown(Value),
@@ -394,6 +427,27 @@ impl SandboxProblem {
                 host::OS.noun()
             ),
             Self::RelativePath { path } => format!("sandbox paths must be absolute, got '{path}'"),
+            Self::SeparateUser { detail } => format!("sandbox user: {detail}"),
+            Self::UsersNotInstalled { install_command } => format!(
+                "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which is not \
+                 installed, so nothing was run. Install it with: {install_command} (or set isolation: shared to run in the \
+                 sandbox as your own user)"
+            ),
+            Self::UsersWrongOwner { owner } => {
+                format!("sandbox user: the sandbox users are installed for {owner}, not for you")
+            }
+            Self::UsersNeedReinstall { install_command } => format!(
+                "sandbox user: the sandbox users were installed by an older kinhin, or their files were changed, so nothing \
+                 was run. Install again with: {install_command}"
+            ),
+            Self::UsersUseYourId {} => "sandbox user: a sandbox user has your own user id; nothing was run".to_owned(),
+            Self::CouldNotClean { user, detail } => format!(
+                "sandbox user: could not clean {user} ({detail}), so it was not used. Check `kinhin sandbox status`"
+            ),
+            Self::OwnUserOff {} => format!(
+                "sandboxed tasks that run as your own user are off on this Mac, so nothing was run. Use isolation: strict \
+                 with runtime: sandboxed (a separate sandbox user) or a VM, or allow them with: {ALLOW_OWN_USER}"
+            ),
             Self::UsersNeedMac {} => {
                 "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which a Linux \
                   host does not have, so nothing was run. Use runtime: docker, or set isolation: shared to run in the \
@@ -576,6 +630,62 @@ mod tests {
                 }),
                 in_task(json!({"sandbox": {"_0": {"usersNeedMac": {}}}})),
                 "sandbox user: isolation: strict with runtime: sandboxed",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::SeparateUser { detail: detail() },
+                }),
+                in_task(json!({"sandbox": {"_0": {"separateUser": {"detail": "why"}}}})),
+                "sandbox user: why",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::UsersNotInstalled {
+                        install_command: detail(),
+                    },
+                }),
+                in_task(json!({"sandbox": {"_0": {"usersNotInstalled": {"installCommand": "why"}}}})),
+                "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which is not installed",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::UsersWrongOwner { owner: detail() },
+                }),
+                in_task(json!({"sandbox": {"_0": {"usersWrongOwner": {"owner": "why"}}}})),
+                "sandbox user: ",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::UsersNeedReinstall {
+                        install_command: detail(),
+                    },
+                }),
+                in_task(json!({"sandbox": {"_0": {"usersNeedReinstall": {"installCommand": "why"}}}})),
+                "sandbox user: ",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::UsersUseYourId {},
+                }),
+                in_task(json!({"sandbox": {"_0": {"usersUseYourID": {}}}})),
+                "sandbox user: ",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::CouldNotClean {
+                        user: detail(),
+                        detail: detail(),
+                    },
+                }),
+                in_task(json!({"sandbox": {"_0": {"couldNotClean": {"user": "why", "detail": "why"}}}})),
+                "sandbox user: ",
+            ),
+            (
+                failed(TaskProblem::Sandbox {
+                    problem: SandboxProblem::OwnUserOff {},
+                }),
+                in_task(json!({"sandbox": {"_0": {"ownUserOff": {}}}})),
+                "sandboxed tasks that run as your own user are off",
             ),
             (
                 failed(TaskProblem::Sandbox {

@@ -294,6 +294,6 @@ mod real {
         let id = fs::read_to_string(file).unwrap();
         let stat = fs::read_to_string(format!("/proc/{}/stat", id.trim())).unwrap_or_default();
         // Nobody may have asked how it ended yet, so it can still be there, as a zombie.
-        assert_eq!(stat.split(") ").nth(1).map_or("Z", |rest| &rest[..1]), "Z");
+        assert!(stat.split(") ").nth(1).unwrap_or("Z").starts_with('Z'));
     }
 }

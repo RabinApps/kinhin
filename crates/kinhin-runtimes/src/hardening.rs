@@ -15,12 +15,13 @@ const KEPT_CAPABILITIES: [&str; 8] = [
     "NET_BIND_SERVICE",
 ];
 
+/// The flags that both tools know.
+pub(crate) fn capability_flags<'a>() -> impl Iterator<Item = &'a str> {
+    let kept = KEPT_CAPABILITIES.iter().flat_map(|name| ["--cap-add", *name]);
+    ["--cap-drop", "ALL"].into_iter().chain(kept)
+}
+
 /// The flags for Docker, in Swift's order.
-pub(crate) fn docker_flags() -> Vec<&'static str> {
-    let kept = KEPT_CAPABILITIES.iter().flat_map(|name| ["--cap-add", name]);
-    ["--cap-drop", "ALL"]
-        .into_iter()
-        .chain(kept)
-        .chain(["--security-opt", "no-new-privileges"])
-        .collect()
+pub(crate) fn docker_flags<'a>() -> impl Iterator<Item = &'a str> {
+    capability_flags().chain(["--security-opt", "no-new-privileges"])
 }

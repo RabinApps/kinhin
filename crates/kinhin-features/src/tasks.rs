@@ -12,6 +12,8 @@ mod record;
 mod run_folder;
 mod runner;
 mod sandbox;
+#[cfg(unix)]
+mod sandbox_user;
 mod schedule;
 mod scheduler;
 mod store;
@@ -29,6 +31,8 @@ pub use record::{PendingRun, RunRecord, RunRequest, RunStatus, RunTrigger, Sched
 pub(crate) use run_folder::{remove as remove_run_folder, volume_of};
 pub use runner::{OnEvent, RunEvent, TaskRunner};
 pub use sandbox::SandboxExecutor;
+#[cfg(unix)]
+pub use sandbox_user::SandboxUserExecutor;
 pub use schedule::{count_runs, describe_schedule, describe_seconds, local_time, next_run};
 pub use scheduler::{Schedule, Scheduler, TaskSource};
 pub(crate) use store::random_id;

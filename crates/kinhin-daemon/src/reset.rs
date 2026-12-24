@@ -1,9 +1,10 @@
 //! Removes what kinhin keeps on this machine, for ever. `ResetEverything.swift`, without what this version does not make:
-//! Tart VMs, their images and the sandbox users of a Mac. The plan says so when there may be some.
+//! Tart VMs and their images. The plan says so when there may be some.
 //!
 //! [`Reset::plan`] only reads. Whoever calls [`Reset::execute`] has shown the user that plan and asked twice.
 
 mod plan;
+mod sandbox;
 
 use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
@@ -18,14 +19,15 @@ use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
 
 pub use plan::{ResetPlan, ResetScope};
+pub use sandbox::UsersUninstall;
 
 use crate::{Client, Error, InstalledDaemon, ServiceError, SetupError, Workshop};
 
 /// Why nothing was reset, or not all of it.
 #[derive(Debug, thiserror::Error)]
 pub enum ResetError {
-    /// This version never makes any, and does not know how to remove them.
-    #[error("only a Mac has sandbox users, and this version cannot remove them: use `kinhin reset --scope sandbox`")]
+    /// There are none to remove.
+    #[error("only a Mac has sandbox users")]
     NoSandbox,
     /// Emptying it would remove much more than kinhin's files.
     #[error(
@@ -71,8 +73,8 @@ pub struct Reset {
     pub platform: Platform,
     /// The value of `PATH`, where `tart` may be.
     pub path: Option<OsString>,
-    /// Where the homes of the sandbox users of a Mac are.
-    pub sandbox_homes: PathBuf,
+    /// Removes the sandbox users of a Mac.
+    pub sandbox: UsersUninstall,
 }
 
 impl Reset {
@@ -81,7 +83,7 @@ impl Reset {
     /// # Errors
     /// [`ResetError`] when this version cannot do it here.
     pub async fn plan(&self, scope: ResetScope) -> Result<ResetPlan, ResetError> {
-        if scope == ResetScope::Sandbox {
+        if scope == ResetScope::Sandbox && self.platform != Platform::MacOs {
             return Err(ResetError::NoSandbox);
         }
         if scope == ResetScope::Daemon && self.service.is_none() {
@@ -89,7 +91,8 @@ impl Reset {
         }
         let paths = &self.workshop.paths;
         let mut plan = ResetPlan::new(scope, self.platform, paths.support().to_owned());
-        plan.is_daemon_alive = self.daemon.is_alive().await;
+        // The fleet does not use the sandbox users, so it goes on without them.
+        plan.is_daemon_alive = scope != ResetScope::Sandbox && self.daemon.is_alive().await;
         if plan.is_daemon_alive {
             plan.running_jobs = self.running_jobs().await;
         }
@@ -101,14 +104,17 @@ impl Reset {
                 plan.problems.push(text.to_owned());
             }
         }
-        let (workshop, path, sandbox) = (self.workshop.clone(), self.path.clone(), self.sandbox_homes.clone());
+        let (workshop, path, sandbox) = (self.workshop.clone(), self.path.clone(), self.sandbox.homes.clone());
         let look = spawn_blocking(move || {
             if scope.includes_config() {
                 look_at_files(&workshop, &mut plan)?;
             }
             if scope == ResetScope::All && plan.platform == Platform::MacOs {
-                look_at_virtual_machines(&workshop, path.as_deref(), &sandbox, &mut plan);
+                look_at_virtual_machines(&workshop, path.as_deref(), &mut plan);
             }
+            let may_have_users = [ResetScope::All, ResetScope::Sandbox].contains(&scope);
+            plan.has_sandbox_users =
+                may_have_users && plan.platform == Platform::MacOs && workshop.os.metadata(&sandbox).is_ok();
             Ok(plan)
         });
         look.await.map_err(ResetError::Broken).and_then(|plan| plan)
@@ -133,6 +139,14 @@ impl Reset {
         {
             service.uninstall(&CancellationToken::new()).await?;
             report.completed.push(format!("removed the daemon {}", service.name()));
+        }
+        if plan.has_sandbox_users {
+            match self.sandbox.run(&self.workshop.redactor).await {
+                Ok(()) => report.completed.push("removed the sandbox users".to_owned()),
+                Err(why) => report.left_behind.push(why),
+            }
+        } else if plan.scope == ResetScope::Sandbox {
+            report.completed.push("no sandbox users installed".to_owned());
         }
         let (workshop, files) = (self.workshop.clone(), plan.config_files.clone());
         let kept = spawn_blocking(move || delete(&workshop, &files)).await;
@@ -220,7 +234,7 @@ fn look_at_files(workshop: &Workshop, plan: &mut ResetPlan) -> Result<(), ResetE
 }
 
 /// What a Mac may have that only the Swift command removes.
-fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, sandbox: &Path, plan: &mut ResetPlan) {
+fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, plan: &mut ResetPlan) {
     let configured = match workshop.config() {
         Ok(config) => config.guest.tart_path,
         Err(SetupError::NoConfig(_)) => None,
@@ -232,11 +246,6 @@ fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, sandbox: 
     let configured = configured.as_deref().map(Path::new);
     if configured.is_some() || executable::find(&*workshop.os, "tart", None, path, &[]).is_some() {
         let text = "this version cannot remove Tart VMs and images; they stay (`kinhin cleanup --yes` removes them)";
-        plan.problems.push(text.to_owned());
-    }
-    if workshop.os.metadata(sandbox).is_ok() {
-        let text = "this version cannot remove the kinhin sandbox users; they stay (`kinhin reset --scope sandbox` \
-                    removes them)";
         plan.problems.push(text.to_owned());
     }
 }

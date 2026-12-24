@@ -5287,6 +5287,28 @@
         "ok": true,
         "required": true
       },
+      "sandboxUser": {
+        "required": true,
+        "status": {
+          "fix": "text / \"quoted\" 🦀",
+          "installed": true,
+          "ok": true,
+          "perTaskUsers": true,
+          "problems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "toolProblems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "users": [
+            {
+              "busy": true,
+              "name": "text / \"quoted\" 🦀",
+              "uid": -3
+            }
+          ]
+        }
+      },
       "security": {
         "insecureHTTPAccounts": [
           "text / \"quoted\" 🦀"
@@ -5549,6 +5571,46 @@
         "ok": true,
         "required": true
       },
+      "sandboxUser": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "required": true,
+        "status": {
+          "fix": "text / \"quoted\" 🦀",
+          "installed": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "ok": true,
+          "perTaskUsers": true,
+          "problems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "toolProblems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "users": [
+            {
+              "busy": true,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "name": "text / \"quoted\" 🦀",
+              "uid": -3
+            }
+          ]
+        }
+      },
       "security": {
         "insecureHTTPAccounts": [
           "text / \"quoted\" 🦀"
@@ -5726,6 +5788,28 @@
         ],
         "ok": true,
         "required": true
+      },
+      "sandboxUser": {
+        "required": true,
+        "status": {
+          "fix": "text / \"quoted\" 🦀",
+          "installed": true,
+          "ok": true,
+          "perTaskUsers": true,
+          "problems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "toolProblems": [
+            "text / \"quoted\" 🦀"
+          ],
+          "users": [
+            {
+              "busy": true,
+              "name": "text / \"quoted\" 🦀",
+              "uid": -3
+            }
+          ]
+        }
       },
       "security": {
         "insecureHTTPAccounts": [
@@ -6459,6 +6543,102 @@
       "hostWouldBlock": [],
       "ok": true,
       "required": true
+    }
+  },
+  "DoctorReplySandboxUser": {
+    "filled": {
+      "required": true,
+      "status": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "required": true,
+      "status": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "futureRead": {
+      "required": true,
+      "status": {
+        "fix": "text / \"quoted\" 🦀",
+        "installed": true,
+        "ok": true,
+        "perTaskUsers": true,
+        "problems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "toolProblems": [
+          "text / \"quoted\" 🦀"
+        ],
+        "users": [
+          {
+            "busy": true,
+            "name": "text / \"quoted\" 🦀",
+            "uid": -3
+          }
+        ]
+      }
+    },
+    "minimal": {
+      "required": true,
+      "status": {
+        "installed": true,
+        "ok": true,
+        "problems": [],
+        "toolProblems": [],
+        "users": []
+      }
     }
   },
   "DoctorReplySecurity": {

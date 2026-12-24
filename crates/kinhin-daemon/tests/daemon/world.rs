@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Docker, Webhook};
+use kinhin_config::{Account, Container, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
@@ -17,10 +17,13 @@ use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, Connect, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming, Listen, Outside,
-    Programs, Stream, Terminal, ThisMachine, Workshop,
+    Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming,
+    Listen, Outside, Programs, Stream, Terminal, ThisMachine, Workshop,
 };
-use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret};
+use kinhin_domain::{
+    BuildKind, Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret,
+    StepPairings,
+};
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{BakedImages, DockerImages};
@@ -61,6 +64,8 @@ pub struct TestOutside {
     pub connector_panics: AtomicBool,
     /// What the doctor finds.
     pub docker: Mutex<DockerFindings>,
+    /// What it finds of Apple's `container`, on a Mac.
+    pub container: Mutex<Option<ContainerFindings>>,
     pub panics: AtomicBool,
     /// Whether the runner agent of host mode is there, or why nobody knows.
     pub agent: Mutex<Result<bool, String>>,
@@ -116,8 +121,20 @@ impl Outside for TestOutside {
         1_000
     }
 
-    fn runtime(&self, _docker: &Docker) -> Arc<dyn Runtime> {
+    fn runtime(&self, _docker: &Docker, _reserve_disk_gb: u32) -> Arc<dyn Runtime> {
         self.runtime.clone()
+    }
+
+    fn apple_runtime(&self, _container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
+        None
+    }
+
+    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
+        container.and(self.container.lock().unwrap().clone())
+    }
+
+    async fn outside_lacks(&self) -> Option<String> {
+        Some("socat is not installed".to_owned())
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {
@@ -312,6 +329,8 @@ pub struct World {
     pub clock: Arc<dyn Clock>,
     pub environment: Vec<(&'static str, String)>,
     pub boot_id: Option<String>,
+    /// Where `strict` keeps a runner outside its guest.
+    pub pairings: StepPairings,
     /// Whose store of tokens it uses.
     pub platform: Platform,
 }
@@ -343,6 +362,7 @@ impl World {
                     versions: None,
                     has_sandbox: None,
                 }),
+                container: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),
@@ -364,6 +384,7 @@ impl World {
                 ("KINHIN_TOKEN_GITEA", "a-stored-token".to_owned()),
             ],
             boot_id: Some("this boot".to_owned()),
+            pairings: StepPairings::served(BuildKind::Release, |_| None),
             platform: Platform::CURRENT,
         }
     }
@@ -422,6 +443,7 @@ impl World {
             log: log.clone(),
             redactor: self.redactor.clone(),
             naming: InstanceNaming::default(),
+            pairings: self.pairings.clone(),
             credentials: credentials::Settings {
                 os: self.os.clone(),
                 log,

@@ -1,17 +1,16 @@
 //! Whether the sandbox can be used on this machine, and what it allows. The data of the page Isolation.
 
 use std::io;
-use std::path::Path;
 
-use kinhin_config::{Machine, SandboxProfile};
+use kinhin_config::{HostProbe, SandboxProfile};
 use kinhin_core::command::Command;
 use kinhin_domain::HostOs;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Check, OWN_USER_FILE, PrepareError, Request, RunFolder, Sandbox, SandboxHost, SandboxPolicy, SelfCheckError, Tools,
-    Wishes, install_command, is_own_user_allowed, text,
+    Check, PrepareError, Request, RunFolder, Sandbox, SandboxHost, SandboxPolicy, SelfCheckError, Tools, Wishes,
+    install_command, text,
 };
 use crate::tasks::random_id;
 
@@ -79,9 +78,14 @@ impl Sandbox {
         SandboxStatus {
             checks,
             install_command: is_known.then(|| install_command(self.system)),
-            profiles: is_known.then(|| profiles.iter().map(|profile| reach(*profile, &host)).collect()),
+            profiles: is_known.then(|| {
+                profiles
+                    .iter()
+                    .map(|profile| reach(*profile, &host, &*self.probe))
+                    .collect()
+            }),
             own_user_allowed: match self.system {
-                HostOs::MacOs => Some(is_own_user_allowed(&*self.os, Path::new(OWN_USER_FILE))),
+                HostOs::MacOs => Some(!self.is_own_user_off().await),
                 HostOs::Linux => Some(true),
                 HostOs::Windows => None,
             },
@@ -92,20 +96,25 @@ impl Sandbox {
     async fn try_out(&self, tools: &Tools) -> Result<(), String> {
         let id = random_id(&*self.os, 8).map_err(|error| error.to_string())?;
         let folder = self.folder(&format!("self-check-{id}"));
+        let profile = SandboxProfile::Generic;
+        let user = self.mac_user(profile).await.map_err(|problem| problem.describe())?;
         let (sandbox, place, theirs) = (self.clone(), folder.clone(), tools.clone());
         let preparing = spawn_blocking(move || {
             let request = Request {
-                profile: SandboxProfile::Generic,
+                profile,
                 hosts: &[],
                 reads: &[],
                 inspect_tls: false,
             };
-            sandbox.prepare(&place, &theirs, &request)
+            sandbox.prepare(&place, &theirs, &user, &request)
         });
         let prepared = preparing.await.map_err(io::Error::from);
         let prepared = prepared.map_err(PrepareError::from).and_then(|prepared| prepared);
         let tried = match prepared {
-            Ok(_owner) => self.self_check(&folder, tools, &CancellationToken::new()).await,
+            Ok(_owner) => {
+                self.self_check(&folder, tools, profile, &CancellationToken::new())
+                    .await
+            }
             Err(error) => Err(SelfCheckError::Fails(error.to_string())),
         };
         let removed = self.clean_up(&folder).await;
@@ -113,7 +122,7 @@ impl Sandbox {
     }
 
     /// The temporary folder that macOS has for this user, or nothing elsewhere.
-    async fn darwin_temp(&self) -> String {
+    pub(super) async fn darwin_temp(&self) -> String {
         if self.system != HostOs::MacOs {
             return String::new();
         }
@@ -124,9 +133,9 @@ impl Sandbox {
     }
 }
 
-fn reach(profile: SandboxProfile, host: &SandboxHost) -> ProfileReach {
+fn reach(profile: SandboxProfile, host: &SandboxHost, probe: &dyn HostProbe) -> ProfileReach {
     let folder = RunFolder::new(RUN, "/tmp");
-    let policy = SandboxPolicy::new(profile, &folder, host, &Wishes::default(), &Machine);
+    let policy = SandboxPolicy::new(profile, &folder, host, &Wishes::default(), probe);
     let marker = folder.outside_marker();
     // macOS reaches these folders by two names.
     let is_in = |path: &str, outer: &String| {

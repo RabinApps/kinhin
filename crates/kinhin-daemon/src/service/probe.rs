@@ -152,7 +152,7 @@ impl Workshop {
                 .map_err(Refusal::from)
                 .and_then(|text| Ok(workshop.load(&text)?.config))
                 .and_then(|config| {
-                    let settings = Settings::new(&config, &workshop.outside.resources());
+                    let settings = workshop.fleet_settings(&config, &workshop.outside.resources());
                     settings.map(|settings| (config, settings)).map_err(Refusal::from)
                 })
         };

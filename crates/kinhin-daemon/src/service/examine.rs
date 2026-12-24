@@ -7,7 +7,7 @@ use kinhin_config::Config;
 use kinhin_core::credentials;
 use kinhin_core::host::{self, HostResources};
 use kinhin_domain::{AccountName, HostOs, Redactor};
-use kinhin_fleet::{ForgeConnector, Settings};
+use kinhin_fleet::ForgeConnector;
 use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
@@ -15,6 +15,7 @@ use tokio::task::{JoinError, spawn_blocking};
 use super::isolation::{self, used_docker};
 use super::{Fleet, Service};
 use crate::doctor::{ConfigFound, Exam, FORGES, IsolationFindings, TokenFindings, TokenState, probed, report};
+use crate::healing::used_container;
 use crate::workshop::Gap;
 use crate::{Answer, Refusal, SetupError, Workshop};
 
@@ -30,8 +31,6 @@ impl Service {
     pub(super) async fn host_info(&self) -> Result<Answer, Refusal> {
         let outside = Arc::clone(&self.workshop.outside);
         let (host, name, chip) = spawn_blocking(move || (outside.resources(), host::name(), host::chip())).await?;
-        // The runtimes of this engine, which work on every system. Swift's others are not offered: no job could use them.
-        let runtimes = vec![rpc::RuntimeId::Docker, rpc::RuntimeId::Host];
         let gap = self.gap();
         Answer::with(&HostInfoReply {
             chip,
@@ -39,7 +38,7 @@ impl Service {
             daemon_version: self.version.clone(),
             memory_gb: host.memory_gb.into(),
             name,
-            runtimes,
+            runtimes: runtimes(host::OS),
             setup_complete: gap.is_none(),
             setup_problem: gap.map(|gap| gap.problem),
             system: system(host::OS),
@@ -73,6 +72,15 @@ impl Service {
             Fleet::Present(_) => None,
         }
     }
+}
+
+/// The runtimes of this engine on `os`. Tart is not offered: no job could use it yet.
+fn runtimes(os: HostOs) -> Vec<rpc::RuntimeId> {
+    let mut runtimes = vec![rpc::RuntimeId::Docker, rpc::RuntimeId::Host];
+    if os == HostOs::MacOs {
+        runtimes.insert(0, rpc::RuntimeId::AppleContainer);
+    }
+    runtimes
 }
 
 const fn system(os: HostOs) -> HostInfoReplySystem {
@@ -118,6 +126,8 @@ impl Workshop {
             .outside
             .examine_docker(config.config().and_then(used_docker).as_ref())
             .await;
+        let container = config.config().and_then(used_container);
+        let container = self.outside.examine_container(container).await;
         let isolation = match config.config().zip(isolation) {
             Some((config, found)) => self.examine_isolation(config, found, &docker).await,
             None => IsolationFindings::default(),
@@ -137,6 +147,7 @@ impl Workshop {
             config,
             no_fleet,
             docker,
+            container,
             isolation,
             tokens,
             token_checks,
@@ -199,7 +210,7 @@ impl Workshop {
             let accounts = config.accounts.iter();
             accounts.map(|account| probed(account, Err(why.clone()))).collect()
         };
-        let settings = match Settings::new(config, host) {
+        let settings = match self.fleet_settings(config, host) {
             Ok(settings) => Arc::new(settings),
             Err(unsupported) => return Ok(everywhere(unsupported.to_string())),
         };
@@ -246,5 +257,13 @@ mod tests {
         ] {
             assert_eq!(system(os), name);
         }
+    }
+
+    #[test]
+    fn only_a_mac_has_apple_containers() {
+        let (docker, host) = (rpc::RuntimeId::Docker, rpc::RuntimeId::Host);
+        assert_eq!(runtimes(HostOs::Linux), [docker.clone(), host.clone()]);
+        assert_eq!(runtimes(HostOs::Windows), runtimes(HostOs::Linux));
+        assert_eq!(runtimes(HostOs::MacOs), [rpc::RuntimeId::AppleContainer, docker, host]);
     }
 }

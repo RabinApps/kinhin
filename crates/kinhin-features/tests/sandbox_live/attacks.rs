@@ -94,7 +94,7 @@ async fn nothing_outside_the_run_is_written() {
     for target in &targets {
         assert!(!Path::new(target).exists(), "{target}");
     }
-    assert_eq!(fs::read_to_string(world.path(marker)).unwrap(), "outside");
+    assert_eq!(fs::read_to_string(world.path(marker)).unwrap(), "kinhin");
     let control = world.outside(&write);
     for target in &targets {
         assert!(Path::new(target).exists(), "{target}: {control}");

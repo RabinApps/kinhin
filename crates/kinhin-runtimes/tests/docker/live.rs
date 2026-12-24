@@ -2,7 +2,7 @@
 //! small image, so it only runs when asked to:
 //!
 //! ```text
-//! cargo test -p kinhin-runtimes --test docker -- --ignored
+//! cargo test -p kinhin-runtimes --test docker -- --ignored --skip apple
 //! ```
 
 use std::env;
@@ -35,7 +35,7 @@ const fn host_os() -> HostOs {
 }
 
 /// Containers of this test only: never the prefix of a fleet.
-fn naming() -> InstanceNaming {
+pub fn naming() -> InstanceNaming {
     InstanceNaming::resolve(Some("krtlive-"), BuildKind::Debug).unwrap()
 }
 
@@ -63,7 +63,7 @@ fn runtime() -> DockerRuntime {
 }
 
 /// Two names no other run has.
-fn new_ids() -> [InstanceId; 2] {
+pub fn new_ids() -> [InstanceId; 2] {
     let since_1970 = SystemTime::UNIX_EPOCH.elapsed().unwrap();
     let now = Timestamp::from_unix_seconds(since_1970.as_secs_f64()).unwrap();
     [0, 1].map(|n| naming().mint(now, since_1970.subsec_nanos() ^ std::process::id() ^ n))

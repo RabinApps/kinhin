@@ -27,6 +27,7 @@ pub mod layout;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod mount_table;
+pub mod prerequisite;
 pub mod process_table;
 pub mod program;
 pub mod relay;

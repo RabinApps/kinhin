@@ -3,7 +3,7 @@
 //! The container is always as closed as that of a `strict` runner: it has no kernel of its own to fall back on. What the
 //! task is given goes in on the standard input of its shell, and nothing of the host is shared with it.
 
-mod files;
+pub(super) mod files;
 mod script;
 
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use super::artifacts::MOST_BYTES;
+use super::host::{COPYING, NO_LIMIT, RETAINED};
 use super::store::COMPONENT;
 use super::{Attempt, Execution, Executor, LostError, RuntimeProblem, StartError, TaskProblem};
 
@@ -34,12 +34,6 @@ use super::{Attempt, Execution, Executor, LostError, RuntimeProblem, StartError,
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
 /// How long Docker may take to name its containers.
 const LISTING: Duration = Duration::from_mins(2);
-/// How long it may take to copy the files out.
-const COPYING: Duration = Duration::from_mins(10);
-/// The runner of the task keeps the time. This is only not for ever.
-const NO_LIMIT: Duration = Duration::from_hours(24 * 365 * 10);
-/// How much of the output is kept beside the log.
-const RETAINED: usize = 64 * 1024;
 /// How many characters of an error are told.
 const EXCERPT: usize = 500;
 /// How many seconds the record of a dead run is kept when its container is not there: Docker may still pull the image for
@@ -337,8 +331,8 @@ struct DockerExecution {
     attempt: Attempt,
 }
 
-impl DockerExecution {
-    /// What `script` prints in the container. The container is not trusted, so there is a limit.
+#[async_trait]
+impl files::Guest for DockerExecution {
     async fn ask(&self, script: String, limit: usize) -> Result<String, String> {
         let command = Command {
             output_limit: Some(limit),
@@ -376,27 +370,8 @@ impl Execution for DockerExecution {
     }
 
     async fn collect(&self, patterns: &[String], destination: &Path) -> Result<Vec<String>, String> {
-        let executor = &self.executor;
-        let id = super::store::random_id(&*executor.os, 16).map_err(|error| error.to_string())?;
-        let marker = format!("kinhin-artifact-{id}");
-        let listing = self.ask(files::list_script(&marker), files::LONGEST_LISTING).await?;
-        let selection = files::select(&listing, &marker, patterns, executor.system);
-        if let Some(file) = &selection.left_out {
-            let text = format!("artifact limit reached; {file} and later files were not collected");
-            executor.log.warn(COMPONENT, &text);
-        }
-        if selection.files.is_empty() {
-            return Ok(Vec::new());
-        }
-        let script = files::fetch_script(&selection.files, &marker);
-        let sent = self
-            .ask(script, files::transfer_limit(&selection.files, &marker))
-            .await?;
-        let (os, destination) = (Arc::clone(&executor.os), destination.to_path_buf());
-        let most = usize::try_from(MOST_BYTES).unwrap_or(usize::MAX);
-        let writing = spawn_blocking(move || files::write(&*os, &sent, &marker, &selection.files, &destination, most));
-        // It fails only when the process ends.
-        writing.await.unwrap_or(Err(String::new()))
+        let DockerExecutor { os, log, system, .. } = &self.executor;
+        files::collect(self, script::WORK, (os, log, *system), patterns, destination).await
     }
 
     async fn destroy(&self) -> Result<(), String> {

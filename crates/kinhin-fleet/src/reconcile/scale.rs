@@ -4,13 +4,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use kinhin_domain::{Forge, ForgeRunner, InstanceId, RuntimeId, VmPhase, VmRecord};
-use kinhin_plan::scale::{Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
+use kinhin_plan::scale::{ContainerPool, Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
 use crate::lifecycle::Entry;
 use crate::lock::lock;
-use crate::settings::AccountSettings;
+use crate::settings::{AccountSettings, Pool};
+
+/// What the idle runners of `pool` are counted by.
+fn floor_of(pool: &Pool) -> IdleKey {
+    match &pool.name {
+        Some(name) => IdleKey::container_pool(name),
+        None => IdleKey::runtime(pool.runtime),
+    }
+}
 
 impl Fleet {
     /// Every record with its checked name.
@@ -43,11 +51,11 @@ impl Fleet {
 
     pub(super) fn plan_input(&self, demand: &Demand) -> Input {
         let settings = &self.parts.settings;
-        let docker = RuntimeId::Docker;
+        let default = settings.pools.default().runtime;
         let refusals = self.refusals();
         let is_served = |account: &String| settings.account(account).is_some() && !refusals.refuse_all_of(account);
         let now = self.now.get();
-        let mut input = Input::new(now, docker);
+        let mut input = Input::new(now, default);
         input.records = self.store.all();
         input.attached = self.forges().into_keys().filter(is_served).collect();
         // Such a forge lists a job until it is done, so an instance with a job covers its own.
@@ -61,12 +69,13 @@ impl Fleet {
         };
         input.runners_per_vm = settings.runners;
         input.bounds = settings.bounds;
-        input.runtimes = BTreeSet::from([docker, RuntimeId::Host]);
-        input.runtimes.retain(|runtime| settings.runs(*runtime));
+        input.runtimes = settings.runtimes().collect();
         // An instance on the machine itself has no size, so only the limits of the fleet count for it.
-        input.runtime_caps = BTreeMap::from([(docker, settings.docker_cap)]);
-        input.shapes = BTreeMap::from([(docker, settings.shape)]);
-        input.min_idle = BTreeMap::from([(IdleKey::runtime(docker), settings.min_idle)]);
+        input.runtime_caps.clone_from(&settings.shares.caps);
+        input.shapes.clone_from(&settings.shares.shapes);
+        input.borrow.clone_from(&settings.shares.borrow);
+        let floors = settings.pools.iter().filter(|pool| pool.is_enabled);
+        input.min_idle = floors.map(|pool| (floor_of(pool), pool.min_idle)).collect();
         input.held_runtimes = lock(&self.backoff).held(now);
         for (account, jobs) in &demand.jobs {
             let counts = jobs.iter().map(|(runtime, (count, _))| (*runtime, *count));
@@ -74,13 +83,57 @@ impl Fleet {
             let dates = jobs.iter().map(|(runtime, (_, dates))| (*runtime, dates.clone()));
             input.queue_dates.insert(account.clone(), dates.collect());
         }
+        self.plan_pools(&mut input, demand);
         input.refused = refusals.pairs();
-        // The floors are of runners in Docker.
-        if refusals.refuse_everyone(docker) {
+        input.containers.unavailable.extend(refusals.closed_pools());
+        // A floor names no account, so it goes only when none may use the pool.
+        let is_closed = |key: &IdleKey| {
+            let mut pools = settings.pools.iter().filter(|pool| floor_of(pool) == *key);
+            pools.any(|pool| {
+                let is_named = pool
+                    .name
+                    .as_ref()
+                    .is_some_and(|name| refusals.closed_pools().contains(name));
+                is_named || refusals.refuse_everyone(pool.runtime)
+            })
+        };
+        input.min_idle.retain(|key, _| !is_closed(key));
+        if refusals.refuse_everyone(default) {
             input.bounds.min_runners = 0;
-            input.min_idle.clear();
         }
         input
+    }
+
+    /// Tells the plan about the named container pools, if there are any.
+    fn plan_pools(&self, input: &mut Input, demand: &Demand) {
+        let settings = &self.parts.settings;
+        let Some((default, _)) = settings.pools.named().next() else {
+            return;
+        };
+        for (account, by_pool) in &demand.by_pool {
+            let mut counts = BTreeMap::new();
+            let all_dates = input.per_account.dates.entry(account.clone()).or_default();
+            for (pool, (count, dates)) in by_pool {
+                *input.containers.demand.entry(pool.clone()).or_default() += count;
+                all_dates.insert(IdleKey::container_pool(pool), dates.clone());
+                counts.insert(pool.clone(), *count);
+            }
+            input.per_account.container_pools.insert(account.clone(), counts);
+        }
+        let shape = |pool: &Pool| ContainerPool {
+            shape: pool.shape,
+            max: pool.max,
+        };
+        let pools = settings.pools.named();
+        input.containers.pools = pools.map(|(name, pool)| (name.to_owned(), shape(pool))).collect();
+        default.clone_into(&mut input.containers.default_pool);
+        input.containers.budget = settings.shares.containers;
+        // Nothing starts in a pool that is switched off or has no image. What runs there goes on.
+        let off = settings.pools.named().filter(|(_, pool)| !pool.is_enabled);
+        let mut excluded: BTreeSet<_> = off.map(|(name, _)| name.to_owned()).collect();
+        excluded.extend(self.unbuilt_pools());
+        let demand = input.per_account.container_pools.clone();
+        input.exclude_container_pools(&excluded, &demand);
     }
 
     /// Starts the planned instances, as far as the disk can hold them. Nothing in here waits.
@@ -98,11 +151,13 @@ impl Fleet {
         let account = |slot: &Slot| {
             let settings = self.parts.settings.account(&slot.account);
             // Where no account may start, the plan names one all the same.
-            let settings = settings.filter(|_| !refusals.refuse(&slot.account, slot.runtime));
+            let is_refused = refusals.refuse(&slot.account, slot.runtime)
+                || refusals.refuse_pool(&slot.account, slot.pool.as_deref());
+            let settings = settings.filter(|_| !is_refused);
             settings.zip(self.forge(&slot.account))
         };
         for ((settings, forge), slot) in slots.iter().filter_map(|slot| account(slot).zip(Some(slot))) {
-            self.start(settings, slot.runtime, forge);
+            self.start(settings, slot, forge);
         }
         let summary = lock(&self.backoff).summary(self.now.get());
         self.board.alert("spawn-backoff", summary);
@@ -111,18 +166,21 @@ impl Fleet {
     /// The slots the free disk can hold. The disk is measured once: each instance then takes its share of that.
     fn admit(&self, slots: Vec<Slot>) -> Vec<Slot> {
         let settings = &self.parts.settings;
-        let (size_gb, reserve_gb) = (settings.disk_per_instance_gb, settings.disk_reserve_gb);
+        let reserve_gb = settings.disk_reserve_gb;
         let free_gb = if slots.is_empty() {
             0
         } else {
             (self.parts.free_disk_gb)().into()
         };
-        let admission = admit_by_disk(slots, Disk { free_gb, reserve_gb }, |_| size_gb);
+        let admission = admit_by_disk(slots, Disk { free_gb, reserve_gb }, |slot| {
+            settings.pools.of(slot.runtime, slot.pool.as_deref()).disk_gb
+        });
         let notice = admission.blocked.map(|shortage| {
             format!(
-                "disk pressure: {} GB free, a new docker instance needs {size_gb} GB + {reserve_gb} GB reserve — holding \
-                 spawns",
-                shortage.available_gb
+                "disk pressure: {} GB free, a new {} instance needs {} GB + {reserve_gb} GB reserve — holding spawns",
+                shortage.available_gb,
+                shortage.runtime.as_str(),
+                shortage.needed_gb - reserve_gb
             )
         });
         if let Some(notice) = &notice {
@@ -133,7 +191,7 @@ impl Fleet {
         admission.admitted
     }
 
-    fn start(self: &Arc<Self>, account: &AccountSettings, runtime: RuntimeId, forge: Arc<dyn Forge>) {
+    fn start(self: &Arc<Self>, account: &AccountSettings, slot: &Slot, forge: Arc<dyn Forge>) {
         let mut entropy = [0; 4];
         if let Err(error) = self.parts.os.random(&mut entropy) {
             self.error("engine", &format!("could not name a new instance: {error}"));
@@ -143,7 +201,10 @@ impl Fleet {
         let id = self.parts.naming.mint(now, u32::from_be_bytes(entropy));
         let mut record = VmRecord::new(id.as_str(), VmPhase::Cloning, now);
         record.platform = Some(account.name().to_owned());
-        self.parts.settings.stamp(&mut record, runtime, account.isolation);
+        let settings = &self.parts.settings;
+        let pool = Some(slot).filter(|slot| slot.runtime != RuntimeId::Host);
+        let pool = pool.map(|slot| settings.pools.of(slot.runtime, slot.pool.as_deref()));
+        settings.stamp(&mut record, pool, account);
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();
@@ -202,7 +263,14 @@ impl Fleet {
             Ok(runners) if runners.iter().any(|runner| runner.busy) => {
                 self.info(id.as_str(), "keeping: its runner took a job since the pass began");
                 // Its lifecycle finds it busy already, and would not count from any time.
-                self.job_began(id);
+                // Unless that job is over by now.
+                if self
+                    .store
+                    .get(id.as_str())
+                    .is_some_and(|now| now.phase == VmPhase::Ready)
+                {
+                    self.job_began(id);
+                }
                 self.update(id, |record| {
                     // It may be being deleted by now. A failed teardown is only tried again while the record says so.
                     if record.phase == VmPhase::Ready {

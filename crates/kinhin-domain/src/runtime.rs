@@ -1,6 +1,6 @@
 //! Where a job runs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     HostFacts, HostOs, InstanceId, RegistrationRequest, RepoRoute, ResourceUsage, RuntimeError, Secret, ShellResult,
+    Timestamp,
 };
 
 raw_enum! {
@@ -156,6 +157,12 @@ pub trait Runtime: Send + Sync {
         Err(RuntimeError::StreamUnsupported)
     }
 
+    /// Whether the runner of `id` is on this machine and only its steps are inside: one short look at the disk, so that is
+    /// also known when the record is lost.
+    fn keeps_runner_outside(&self, _id: &InstanceId) -> bool {
+        false
+    }
+
     /// This fleet's instances that exist in the runtime, whatever their state. Fails when the runtime cannot be asked: a
     /// failed listing must never read as "no instances".
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError>;
@@ -185,6 +192,18 @@ pub trait Runtime: Send + Sync {
     /// The script that turns the provisioned instance into registered runners. The engine runs it with
     /// [`exec_registration`](Runtime::exec_registration).
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError>;
+
+    /// The pools of this runtime whose image is not there, so that none of their runners could start. None by default:
+    /// only Apple `container` has pools with images of their own. Fails when the runtime cannot be asked.
+    async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
+        Ok(BTreeSet::new())
+    }
+
+    /// Removes what instances left behind that are gone, once it is older than `grace`: something younger may belong to
+    /// one that is just being made. Nothing by default.
+    async fn sweep_leftovers(&self, _grace: Duration, _now: Timestamp) -> Result<(), RuntimeError> {
+        Ok(())
+    }
 
     /// Stops and removes the instance. One that is already gone is success. Fails when it could not be removed, so the
     /// engine keeps the record and tries again instead of leaking the instance.

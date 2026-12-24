@@ -33,7 +33,7 @@ Dependencies point down only. CI fails on an edge that is not in this table (`ca
 | 4 | `kinhin-outside` | `OutsideRunner/`, `StepEnvironment/`: the detached helper, its broker, sandbox, disk and shims | runtimes |
 | 5 | `kinhin-fleet` | `FleetEngine*`, reconcile, lifecycle, adoption, `FleetStore`, status, the healing loop | plan, images, forges, runtimes, config |
 | 6 | `kinhin-features` | Tasks, sandbox, setup, doctor, OTel backend, alerting, cache, benchmarks, workflow, mobile, video | fleet, outside |
-| 7 | `kinhin-daemon` | `Fleet/RPC/` server and client, `Fleet/Daemon/` | features |
+| 7 | `kinhin-daemon` | `Fleet/RPC/` server and client, `Fleet/Daemon/` | features, outside |
 | 8 | `kinhin-cli` | `Sources/kinhin`; the only binary | daemon |
 | dev | `kinhin-testkit` | `Tests/KinhinTestSupport` fakes, fixture loaders, fault injection | domain, core |
 

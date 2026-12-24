@@ -18,6 +18,10 @@ fn main() -> ExitCode {
         supervise_host_runner(&mut stdin(), &mut stdout());
         return ExitCode::SUCCESS;
     }
+    #[cfg(unix)]
+    if let Some(code) = detach() {
+        return code;
+    }
     #[cfg(windows)]
     if env::args_os()
         .nth(1)
@@ -26,7 +30,29 @@ fn main() -> ExitCode {
         // An exit code of Windows can be larger than an `ExitCode` holds.
         std::process::exit(kinhin_daemon::supervise_task());
     }
+    #[cfg(target_os = "linux")]
+    if let Some(command) = kinhin_cli::OutsideCommand::of(env::args_os()) {
+        return ExitCode::from(command.run(Process::current()));
+    }
     run()
+}
+
+/// `kinhin sandbox detach PROGRAM ARGUMENTS`: becomes that program, without a connection to `launchd`. Only kinhin itself
+/// starts a run like this, so the help does not name it. `None` for any other command.
+#[cfg(unix)]
+fn detach() -> Option<ExitCode> {
+    /// Nothing was run.
+    const NOT_RUN: u8 = 98;
+
+    let mut arguments = env::args_os().skip(1);
+    let command: Vec<_> = arguments.by_ref().take(2).collect();
+    if command != ["sandbox", "detach"] {
+        return None;
+    }
+    let arguments: Vec<_> = arguments.collect();
+    let this = env::current_exe().and_then(std::fs::canonicalize).unwrap_or_default();
+    eprintln!("kinhin: {}", kinhin_features::sandbox::detach(&this, &arguments));
+    Some(ExitCode::from(NOT_RUN))
 }
 
 /// Makes the one async runtime of the process.

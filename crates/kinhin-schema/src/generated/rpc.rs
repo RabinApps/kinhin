@@ -950,6 +950,9 @@ pub struct DoctorReply {
     /// `sandbox`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<DoctorReplySandbox>,
+    /// `sandboxUser`.
+    #[serde(rename = "sandboxUser", skip_serializing_if = "Option::is_none")]
+    pub sandbox_user: Option<DoctorReplySandboxUser>,
     /// `security`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub security: Option<DoctorReplySecurity>,
@@ -1211,6 +1214,15 @@ pub struct DoctorReplySandbox {
     pub ok: bool,
     /// `required`.
     pub required: bool,
+}
+
+/// `DoctorReplySandboxUser`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplySandboxUser {
+    /// `required`.
+    pub required: bool,
+    /// `status`.
+    pub status: IsolationUsers,
 }
 
 /// `DoctorReplySecurity`.
@@ -2143,13 +2155,23 @@ pub enum IsolationRefusalCode {
     SharedVirtualMachine,
     /// `noOneJobLimit`.
     NoOneJobLimit,
+    /// `outsideRunner`.
+    OutsideRunner,
+    /// `widenedContainer`.
+    WidenedContainer,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
 
 impl IsolationRefusalCode {
     /// Every value this version knows.
-    pub const KNOWN: &[Self] = &[Self::PrivateServer, Self::SharedVirtualMachine, Self::NoOneJobLimit];
+    pub const KNOWN: &[Self] = &[
+        Self::PrivateServer,
+        Self::SharedVirtualMachine,
+        Self::NoOneJobLimit,
+        Self::OutsideRunner,
+        Self::WidenedContainer,
+    ];
 
     /// The value as it is written.
     #[must_use]
@@ -2158,6 +2180,8 @@ impl IsolationRefusalCode {
             Self::PrivateServer => "privateServer",
             Self::SharedVirtualMachine => "sharedVirtualMachine",
             Self::NoOneJobLimit => "noOneJobLimit",
+            Self::OutsideRunner => "outsideRunner",
+            Self::WidenedContainer => "widenedContainer",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2169,6 +2193,8 @@ impl From<String> for IsolationRefusalCode {
             "privateServer" => Self::PrivateServer,
             "sharedVirtualMachine" => Self::SharedVirtualMachine,
             "noOneJobLimit" => Self::NoOneJobLimit,
+            "outsideRunner" => Self::OutsideRunner,
+            "widenedContainer" => Self::WidenedContainer,
             _ => Self::Unknown(raw),
         }
     }

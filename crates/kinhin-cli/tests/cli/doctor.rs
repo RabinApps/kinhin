@@ -1,5 +1,6 @@
 //! `doctor`: `DoctorCommandTests`. What it finds has its tests in `kinhin-daemon`.
 
+use kinhin_domain::BuildKind;
 use kinhin_schema::rpc::{DoctorReply, SetupProblem};
 
 use crate::world::World;
@@ -44,4 +45,23 @@ async fn it_needs_no_daemon_and_exits_with_1_when_something_is_wrong() {
 
     world.set("KINHIN_INSTANCE_PREFIX", "not a prefix!");
     assert_eq!(world.run(&["doctor"]).await.code, 1);
+}
+
+/// `KINHIN_TRIAL_BITBUCKET_DOCKER` lets a debug build on Linux serve strict Bitbucket jobs in Docker, and nothing else.
+#[tokio::test]
+async fn only_a_trial_serves_strict_bitbucket() {
+    let mut world = world();
+    let config = CONFIG.replace(
+        "{name: gitea, forge: gitea, scope: acme/api, instance: 'http://127.0.0.1:1'}",
+        "{name: team, forge: bitbucket, scope: team/project}",
+    );
+    world.write("config.yaml", &config);
+    world.set("KINHIN_TRIAL_BITBUCKET_DOCKER", "1");
+    for build in [BuildKind::Debug, BuildKind::Release] {
+        world.build = build;
+        let outcome = world.run(&["doctor", "--json"]).await;
+        let found: DoctorReply = serde_json::from_value(outcome.json()).unwrap();
+        let is_served = found.security.unwrap().refused_accounts.is_empty();
+        assert_eq!(is_served, cfg!(target_os = "linux") && build == BuildKind::Debug);
+    }
 }

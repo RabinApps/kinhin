@@ -16,7 +16,7 @@ use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::{executable, host};
 use kinhin_domain::Secret;
-use kinhin_features::sandbox::Sandbox;
+use kinhin_features::sandbox::{HelperProcess, LaunchdKeeper, MacParts, OWN_USER_FILE, Sandbox};
 use kinhin_features::tasks::{Attempt, Execution, Executor, SandboxExecutor, StartError};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
@@ -59,9 +59,20 @@ impl World {
         let clock = Arc::new(SystemClock::new());
         let log = Log::new(options, Arc::clone(&redactor), clock, Box::new(std::io::sink())).0;
         let path = std::env::var_os("PATH");
+        let (commands, os) = (Arc::new(SystemRunner::new(Reach::Group)), Arc::new(SystemOs));
+        // Linux does not look at them.
+        let kinhin = PathBuf::from(std::env::var_os("KINHIN_SANDBOX_PROGRAM").unwrap_or_default());
+        let mac = MacParts {
+            helper: Arc::new(HelperProcess::beside(&kinhin, commands.clone())),
+            kinhin,
+            launchd: LaunchdKeeper::new(commands.clone(), os.clone(), log.clone(), &base.join("home")),
+            own_user_file: OWN_USER_FILE.into(),
+            exposed: Vec::new(),
+        };
         let sandbox = Sandbox {
-            commands: Arc::new(SystemRunner::new(Reach::Group)),
-            os: Arc::new(SystemOs),
+            commands,
+            os,
+            mac,
             system: host::OS,
             arch: host::ARCH,
             locate: Arc::new(move |name| find(name, path.as_ref())),
@@ -71,6 +82,7 @@ impl World {
             sockets: PathBuf::from("/tmp"),
             processes: PathBuf::from("/proc"),
             environment: BTreeMap::from([("LANG".to_owned(), "C.UTF-8".to_owned())]),
+            probe: Arc::new(kinhin_config::Machine),
             redactor,
             log,
         };

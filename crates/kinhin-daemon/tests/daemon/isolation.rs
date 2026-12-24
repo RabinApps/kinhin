@@ -103,13 +103,26 @@ async fn an_account_that_strict_refuses_is_named() {
     daemon.end().await.unwrap();
 }
 
+/// Only looks, also on a Mac that has them.
+#[cfg(unix)]
+#[tokio::test]
+async fn only_a_mac_has_users_for_tasks() {
+    let (workshop, _writer) = World::empty().workshop();
+    assert_eq!(workshop.users_status(HostOs::Linux, true).await, None);
+    assert_eq!(workshop.users_problem(HostOs::Linux).await, None);
+    let users = workshop.users_status(HostOs::MacOs, false).await.unwrap();
+    assert_eq!(users.per_task_users, None);
+    assert!(users.ok || workshop.users_problem(HostOs::MacOs).await.is_some());
+}
+
 /// It is about the machine, so it needs no config.
 #[tokio::test]
 async fn the_sandbox_is_described_without_a_config() {
     let world = World::empty();
     let daemon = world.start().await;
     let status: IsolationStatusReply = ask(&daemon.client, RpcMethod::IsolationStatus).await;
-    assert_eq!((status.refused_accounts, status.users), (Vec::new(), None));
+    assert_eq!(status.refused_accounts, [""; 0]);
+    assert_eq!(status.users.is_some(), host::OS == HostOs::MacOs);
     assert_eq!(status.account_refusals, None, "nobody knows which accounts there are");
     assert!(status.engine.unwrap().iter().any(|check| !check.ok));
     assert_eq!(status.profiles.is_some(), host::OS != HostOs::Windows);

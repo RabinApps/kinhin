@@ -10,7 +10,7 @@ use kinhin_core::os::FileKind;
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, create_private_directory, write_private_file};
 use kinhin_core::redact::MASK;
 use kinhin_domain::HostOs;
-use kinhin_fleet::{Settings, Unsupported, docker_labels};
+use kinhin_fleet::{Unsupported, docker_labels};
 use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
 use super::{SetupError, Workshop};
@@ -222,7 +222,7 @@ impl Workshop {
         let text = text.map_or_else(|| self.config_bytes().and_then(|bytes| self.config_text(bytes)), Ok);
         match text.and_then(|text| self.checked(&text).map_err(SetupError::from)) {
             Ok(Loaded { config, mut notes, .. }) => {
-                let engine = Settings::new(&config, &self.outside.resources());
+                let engine = self.fleet_settings(&config, &self.outside.resources());
                 let unsupported = engine.err();
                 notes.extend(unsupported.as_ref().map(ToString::to_string));
                 let notes: Vec<_> = notes

@@ -516,6 +516,7 @@ mod scripts {
 
     use super::super::files::{fetch_script, list_script, select, write};
     use super::super::script;
+    use super::super::script::WORK;
     use super::*;
 
     struct Home(TempDir);
@@ -565,9 +566,9 @@ mod scripts {
         for (path, text) in [("a/it's", "one"), ("a/.git/x", "no"), ("b", "two\n")] {
             fs::write(work.join(path), text).unwrap();
         }
-        let list = home.run(list_script("MARK")).await.stdout;
+        let list = home.run(list_script(WORK, "MARK")).await.stdout;
         let selection = select(&list, "MARK", &["*".to_owned()], HostOs::Linux);
-        let sent = home.run(fetch_script(&selection.files, "MARK")).await.stdout;
+        let sent = home.run(fetch_script(WORK, &selection.files, "MARK")).await.stdout;
         let kept = TempDir::new().unwrap();
         let written = write(&FaultyOs::new(), &sent, "MARK", &selection.files, kept.path(), 100);
         assert_eq!(written, Ok(vec!["a/it's".to_owned(), "b".to_owned()]));
@@ -575,7 +576,10 @@ mod scripts {
 
         fs::rename(&work, home.0.path().join("elsewhere")).unwrap();
         std::os::unix::fs::symlink(home.0.path().join("elsewhere"), &work).unwrap();
-        assert_eq!(home.run(list_script("MARK")).await.stdout, "MARK");
-        assert_eq!(home.run(fetch_script(&selection.files, "MARK")).await.exit_code, 1);
+        assert_eq!(home.run(list_script(WORK, "MARK")).await.stdout, "MARK");
+        assert_eq!(
+            home.run(fetch_script(WORK, &selection.files, "MARK")).await.exit_code,
+            1
+        );
     }
 }

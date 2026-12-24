@@ -225,3 +225,13 @@ fn the_mounts_of_this_machine() {
     assert_eq!(left(root), None);
     assert!(left("/proc").is_some());
 }
+
+#[test]
+fn a_program_that_is_not_there_keeps_its_name() {
+    let tools = VolumeTools::of_machine(&|name| (name == "fuse2fs").then(|| "/usr/bin/fuse2fs".into()));
+    let paths = [tools.make, tools.mount, tools.unmount];
+    assert_eq!(
+        paths,
+        ["mkfs.ext4", "/usr/bin/fuse2fs", "fusermount3"].map(std::path::PathBuf::from)
+    );
+}

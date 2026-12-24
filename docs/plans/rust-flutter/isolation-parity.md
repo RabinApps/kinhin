@@ -18,7 +18,7 @@ How to read the tables:
 | Strict on a Docker VM | `DockerRuntime`: refused on M | Refused on M, W: `fleet/refusals.rs` | M W | no |
 | Shared: no hardening, jobs are root | `DockerRuntime` | Same, `runtimes/docker.rs` | L M W | no |
 | CPU, memory and process limits | `LinuxContainerCLI` | Same, `runtimes/docker.rs` | L M W | no |
-| `docker.disk_gb`: the disk of a strict Bitbucket runner, never the plan | `OutsideRunnerDiskLimit` | Accepted, and waits for that runner | L | no |
+| `docker.disk_gb`: the disk of a strict Bitbucket runner, never the plan | `OutsideRunnerDiskLimit` | Same, `outside/disk.rs` | L | no |
 | No host mount, no Docker socket | `DockerRuntime` | Same | L M W | no |
 | gVisor (`docker.runtime_sandbox`) | `ContainerSandbox` | Same, `runtimes/sandbox.rs` | L | no |
 | Warnings for old Docker and runc | `DockerVersions` | Same, `runtimes/docker/versions.rs` | L M W | no |
@@ -30,7 +30,7 @@ How to read the tables:
 
 By forge, under strict in Docker: GitHub, Gitea, Forgejo, GitLab, Azure DevOps and Buildkite have the rules of Swift
 (one job, and a credential the job cannot read). The scripts are tested against `crates/kinhin-bootstrap/tests/golden/`.
-Bitbucket is refused by name.
+Bitbucket is [refused by name](#5-runner_sandbox-and-the-runner-outside), account by account.
 
 ## 2. Host routes
 
@@ -45,7 +45,7 @@ Bitbucket is refused by name.
 | GitHub, GitLab, Gitea, Forgejo | Yes, on M only | Yes, `bootstrap/{github,gitlab,gitea}/host.rs` | all | try |
 | GitLab under strict | Yes, on M only: its job can read a token that is good for more jobs | By name, `fleet/settings/unsupported.rs` | all | no |
 | Bitbucket | Yes, on M only, its secret as an argument | Yes, `bootstrap/bitbucket/host.rs`, the secret on standard input. Refused on W: no checksum | L M | try |
-| Bitbucket under strict | Yes, on M only: its job can read the secret | By name, `fleet/settings/unsupported.rs` | all | no |
+| Bitbucket under strict | Yes, on M only: its job can read the secret | By name, `fleet/refusals.rs`. The other accounts run | all | no |
 | Buildkite, Azure DevOps | Refused: the account has many repositories | The same | all | no |
 | A sandbox around the agent | None | None | all | - |
 
@@ -58,20 +58,22 @@ warnings and [the guide](../../runtimes.md#host-mode-on-a-linux-host) say so.
 | `isolation` and `runtime` | Swift (`Tasks/`) | Rust (`features/tasks/placement.rs`) | On | Mac |
 |---|---|---|---|---|
 | `none` on the host | `HostTaskExecutor` | Same on L, M. On W with PowerShell in a job object, see `features/tasks/host/powershell.rs` | L M W | no |
-| `shared`, no runtime or `sandboxed` | `SandboxTaskExecutor` | L: `features/tasks/sandbox.rs`. M by name | L M | try on M |
-| `strict` and `sandboxed` | `EphemeralUserTaskExecutor`, M only | L refused as in Swift, M by name | M | build, try |
+| `shared`, no runtime or `sandboxed` | `SandboxTaskExecutor` | Same, `features/tasks/sandbox.rs`. On M refused by name until the [helper](09-macos-helper.md) is there | L M | try on M |
+| `strict` and `sandboxed` | `EphemeralUserTaskExecutor`, M only | L refused as in Swift. M: `features/tasks/sandbox_user.rs`, refused by name until the helper is there | M | try |
 | `shared` and `docker` | `VMTaskExecutor`, hardened | Same | L M W | no |
 | `tart`, `container` | `VMTaskExecutor` | By name on M, unavailable on L | M | try |
 | `strict` and `docker` | L only | Same. On W by name | L | no |
-| `profile`, `inspect_tls`, `allow_read`, hosts | `ConfigLoader+Tasks` | Checked and applied the same, L only | L M | no |
+| `profile`, `inspect_tls`, `allow_read`, hosts | `ConfigLoader+Tasks` | Checked and applied the same | L M | no |
 | Secrets in private files, clean-up | `TaskSecretFiles` | Same | L M W | no |
 
 Both accept `profile` together with `docker` or a VM and ignore it without a word. Better: refuse it in both.
 
 ## 4. The task sandbox and sandbox users
 
-The rules are in `features/sandbox/`, for both systems. Only Linux runs tasks with them so far. The attacks of
-`crates/kinhin-features/tests/sandbox_live` ran on 2026-12-24 as `nobody` on Ubuntu 24.04, in a cloud container, with
+The rules are in `features/sandbox/`, for both systems. **No Mac has run a task with them yet.** The code for a Mac is
+there and tested with stand-ins, and every such run is refused by name until `kinhin-macos-helper` is beside kinhin: only
+that can end what a run leaves behind and take `launchd` from it. How a Mac proves the rest is in
+[09](09-macos-helper.md#the-sandbox-tests-on-a-mac). On Linux the attacks of `crates/kinhin-features/tests/sandbox_live` ran on 2026-12-24 as `nobody` on Ubuntu 24.04, in a cloud container, with
 bubblewrap 0.9.0 and `srt` 0.0.83. All 18 tests passed: no decoy was read, nothing outside the run was written, reached
 or left running. A listed and an unlisted host on the internet were not tried, because that machine only reaches it
 through a proxy. A physical Linux machine was not attacked.
@@ -82,15 +84,26 @@ through a proxy. A physical Linux machine was not attacked.
 | Settings for `srt`, hosts, TLS | `SrtSettings` | Same, `settings.rs` | L M | no |
 | `srt` 0.0.83, Node, `rg`, `bwrap`, `socat` found | `SandboxRequirements` | Same, with versions, `requirements.rs` | L M | no |
 | Clean start, own IPC, refuses root | `SrtLauncher` | Same, `launch.rs` | L | no |
-| A look from the inside before each run | None | Stronger: `self_check.rs` | L | no |
-| What is left behind is ended | `SandboxReaper` | L: also `srt` and `socat`, `reaper.rs`. M missing | L M | try on M |
-| Seatbelt, no shared memory | `SrtLauncher` | Missing | M | build, try |
-| launchd jobs of a task end | `SandboxLaunchdKeeper` | Missing | M | build, try |
-| Consent to the sandbox of the own user | `OwnUserSandboxPolicy` | Missing | M | build, try |
-| Environment hidden from other programs | `ProcessHardening`, `CKinhinSandbox` | **Missing**, see W2 | M | build, try |
-| A new user for each strict task | `SandboxUser/` | Missing | M | build, try |
+| A look from the inside before each run | None | Stronger: `self_check.rs` | L M | try on M |
+| What is left behind is ended | `SandboxReaper` | L: also `srt` and `socat`, `reaper.rs`. M: the helper does it, and a run that it cannot clean up fails | L M | try on M |
+| Seatbelt, no shared memory | `SrtLauncher` | Same, `seatbelt.rs` | M | try |
+| launchd jobs of a task end | `SandboxLaunchdKeeper` | Same, `launchd.rs`. A run without `launchd` goes through the helper, or not at all | M | try |
+| Consent to the sandbox of the own user | `OwnUserSandboxPolicy` | Same, `own_user.rs` | M | try |
+| Environment hidden from other programs | `ProcessHardening`, `CKinhinSandbox` | Not hidden: a task as the own user is refused instead, see W2 | M | try |
+| A new user for each strict task | `SandboxUser/` | Same, `users/`, see [below](#sandbox-users-in-rust) | M | try |
 
 Windows has no sandbox in Swift, and none is planned.
+
+### Sandbox users in Rust
+
+`sudo kinhin sandbox install` makes the same users, files and rule for `sudo` as Swift, in the same places, and each reads
+what the other wrote. What differs:
+
+- Every strict run gets a user of its own. The older kind of run, which shares a few users (`KINHIN_SANDBOX_POOLED_USERS=1`), is not ported.
+- Each slot has its own user number, so that two starts at the same time cannot get the same one. A slot is free again only when the user, its processes and its home were seen to be gone.
+- A user whose kinhin has died is removed by the next one. Uninstalling removes the users of runs too, and refuses while one runs.
+- Installing needs the helper beside kinhin. It does not copy Node, `rg` and `srt` into `/usr/local`, as Swift does: `kinhin sandbox status` names the command.
+- Without a terminal, `reset --scope sandbox` uses `sudo -n`, and does not ask for a password in a window.
 
 ## 5. `runner_sandbox` and the runner outside
 
@@ -98,26 +111,32 @@ Windows has no sandbox in Swift, and none is planned.
 |---|---|---|---|---|
 | `runner_sandbox` scripts | `Images/RunnerBootstrap/` | Same, `bootstrap/` | L M | try |
 | In Docker it has no `SYS_ADMIN`, so it fails | `DockerRuntime` | Same | L M W | no |
-| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Made for L in `outside/`, but nothing uses it: still refused by name | L M | try on M |
-| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Landlock was tried, the others only with stand-ins | L | no |
+| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Made for L in `outside/`, wired in `daemon/workshop/outside.rs`. Runs only in a trial | L M | try on M |
+| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Tried with `scripts/rust/outside-test.sh`, but not systemd | L | no |
 | Steps in a guest of their own | `Runtimes/StepEnvironment/` | Docker: `outside/docker.rs`, `runtimes/docker/step.rs`. Tart and Apple missing | L M | try on M |
-| Only pairs that were tried live | `StepPairings` | Same, `domain/step.rs`. The fleet does not ask it yet | all | no |
+| Only pairs that were tried live | `StepPairings` | Same, `domain/step.rs`, asked by `fleet/refusals.rs` | all | no |
 
 A Swift release refuses strict Bitbucket in Docker too: `StepPairings` has no live run of it. So Rust loses nothing in
 use on Linux. On a Mac it does: Tart and Apple container are on the list.
 
 ## 6. Tart and Apple container
 
-Rust refuses both by name, in `fleet/settings/unsupported.rs`.
+Rust runs jobs in Apple containers on a Mac, with one or several pools. **No Mac has run this yet**: fakes test the
+commands and the order of the checks, and `scripts/rust/container-test.sh` is there to try the rest. On Linux and Windows
+`container:` stays refused.
+
+Tart is refused by name everywhere, in `fleet/settings/unsupported.rs`. So are, for Apple containers: `docker:` with a
+cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust does not
+make or follow their images: `kinhin image prepare --container` of Swift does.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
 |---|---|---|---|---|
 | Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Missing | M | try |
 | Tart strict: pinned SSH host key | `TartRuntime` | Missing | M | try |
 | Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing | M | try |
-| Apple: firewall in the init image | `GuestFirewall/` | Missing | M | try |
-| Apple: kernel arguments, own network | `StrictKernelSurface` | Only `runtimes/networks.rs`, unused | M | try |
-| Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Missing | M | try |
+| Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
+| Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |
+| Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Same, `runtimes/apple/refusal.rs`, asked by the fleet and again by the runtime | M | try |
 
 ## 7. App, command line and doctor
 
@@ -125,14 +144,16 @@ Rust refuses both by name, in `fleet/settings/unsupported.rs`.
 |---|---|---|---|---|
 | Isolation page | `kinhin-app/UI/SwiftUI/Isolation` | `app/`: made, with `isolation_status` | all | try |
 | `isolation_status` in RPC | In the app itself | Made, `daemon/service/isolation.rs` | all | no |
-| Own-user consent in RPC | In the app itself | By name | M | consent |
-| `kinhin sandbox status` | M only, about the users | On all, about the task sandbox | all | no |
-| The other 5 `kinhin sandbox` commands | `Sources/kinhin` | By name | M | build, try |
-| `kinhin reset --scope sandbox` | `Sources/kinhin` | By name, `daemon/reset.rs` | M | try |
+| Own-user consent in RPC | In the app itself | Made, `allow_own_user_sandbox` | M | try |
+| `kinhin sandbox status` | M only, about the users | On all, about the task sandbox, and on M the users | all | no |
+| The other 5 `kinhin sandbox` commands | `Sources/kinhin` | Same, `cli/commands/sandbox/` | M | try |
+| `kinhin reset --scope sandbox` | `Sources/kinhin` | Same, `daemon/reset/sandbox.rs` | M | try |
 | Doctor: sandbox, security, host mode | `kinhin doctor` | Same, `daemon/doctor/isolation.rs` | all | no |
 | Doctor: tasks that cannot run | None | Stronger: `blockedTasks` | all | no |
 | A wizard learns that `strict` refuses | `StrictRefusal` | Same, `strictRefusal` of `forge_probe` | all | no |
-| Doctor: sandbox user, Tart, Apple container | `kinhin doctor` | Only named in `notChecked` | M | try |
+| Doctor: Apple container | `kinhin doctor` | The rows of the check list, `daemon/doctor/container.rs`. Its section stays in `notChecked` | M | try |
+| Doctor: sandbox user | `kinhin doctor` | Same, `sandboxUser` | M | try |
+| Doctor: command line tools (`clt`), Tart | `kinhin doctor` | Only named in `notChecked` | M | try |
 
 ## Weaker than Swift
 
@@ -144,7 +165,9 @@ Fix these first. No setting was found that Rust ignores silently and Swift does 
   start when the server ignores that. Swift never passes `--ephemeral` on the host (`HostRuntime+Gitea.swift:13`), so there the hole is still open.
   Left: an idle host runner that an older build registered without `--ephemeral`, on a server that could limit it, stays until its next job is over.
 - **W2. On a Mac other programs of the user can read the daemon's environment.** Swift prevents it
-  (`Sources/kinhin/KinhinCLI.swift:43`), Rust has nothing. It matters when a token is in the environment.
+  (`Sources/kinhin/KinhinCLI.swift:43`) with calls that need unsafe code. In Rust a task that runs as the own user is refused while kinhin was started with a
+  variable that is not known to be harmless, and the reason names it (`features/sandbox/own_user.rs`). So no task can read a token there. Other programs of the user
+  still can. [09](09-macos-helper.md#the-environment-of-kinhin-itself) says how to hide it.
 - **W3. Doctor could say `ready` though a sandboxed task cannot run.** Done: `ready` is false while a task or an
   account cannot run, and `blockedTasks` and `security` say why.
 - **W4. A container without a record counted as `shared`. Done:** it counts as `none` when an account asks for `none`.
@@ -161,8 +184,8 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 | 3 | Doctor sections and `isolation_status`: made (W3). The app client is missing | S | 2 | `app/` | Yes |
 | 4 | Host mode for GitLab and Bitbucket. **Done**, with stand-ins only. Buildkite and Azure DevOps cannot have it | M | 1 | `bootstrap`, `runtimes`, `fleet` | Needs accounts |
 | 5 | `docker.disk_gb` and the isolation of `projects`. **Done**. Their images and cache come with Tart, package 8 | M | 1 | `runtimes`, `images`, `fleet` | Yes |
-| 6 | Outside runner on Linux: the crate is made, [its wiring](#what-is-left-of-package-6) is missing | L | 2 | `outside`, trait in `runtimes`, `fleet`, `cli` | All but Bitbucket |
-| 7 | Mac: task sandbox, users, `kinhin sandbox`, W2 | L | 2 | macOS helper, `features`, `cli` | Pure parts |
+| 6 | Outside runner on Linux: made and wired, for a trial only. [What is left](#what-is-left-of-package-6) | L | 2 | `outside`, trait in `runtimes`, `fleet`, `cli` | All but Bitbucket |
+| 7 | Mac: task sandbox, users, `kinhin sandbox`: made in Rust. Left: the helper, W2, and a Mac to try it | L | 2 | macOS helper, `features`, `cli` | With stand-ins |
 | 8 | Apple container, then Tart | L | 5 | `runtimes`, `images`, `fleet` | Pure parts |
 | 9 | Outside runner on a Mac | L | 6, 8 | `outside`, macOS helper | No |
 | 10 | Windows: tasks with `isolation: none`. **Done**, not tried on a real Windows | S | - | `features` | Windows CI |
@@ -174,16 +197,24 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 
 ### What is left of package 6
 
-1. The hidden commands `__outside-runner`, `__outside-runner-relay` and `__outside-runner-exec` in `kinhin-cli`. Their
-   work is in `outside/linux/{helper,sockets,confine}.rs`. The first one also needs its own session, its end on SIGTERM,
-   and a log.
-2. The trait in `runtimes`, and the runner of an instance behind it: start, health, log, teardown, and adoption when the
-   daemon starts again. `outside/linux/control.rs` does each of these for one instance.
-3. The refusal in `fleet/refusals.rs`, with the words of `Config/OutsideRunners.swift` and by `StepPairings`. Today
-   `fleet/settings/unsupported.rs` refuses the config as a whole.
-4. Doctor: the programs and settings of `missingDockerPrerequisite` (`Runtimes/OutsideRunning.swift`).
-5. A try with real bubblewrap, `fuse2fs`, systemd and Docker, then attacks from a hostile step, then a real Bitbucket
-   run. Only that run may put the pair on the list.
+A Bitbucket account under strict is refused by name, with the code `outsideRunner`, and the other accounts run. A debug build
+with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` serves it on Linux, for the live run.
+
+`scripts/rust/outside-test.sh` ran on 2026-12-24 as root on Ubuntu 24.04, with the real bubblewrap 0.9.0, Landlock,
+`fuse2fs` 1.47 and Docker, and stand-ins for Bitbucket's server and runner. Its 4 tests passed: the output and the exit
+code of a step arrive, `docker.disk_gb` is the size of its disk, a full disk fails the step, a daemon that starts again
+finds the runner, and after a killed helper the next removal takes everything away.
+
+Left, in this order:
+
+1. **A second step of the same runner always fails on Linux, in Swift too.** The sandbox mounts each folder of the runner onto
+   itself, so the runner cannot make it anew. `require_fresh_folders` in `outside/front_end/steps.rs` then takes it for the folder
+   with the files of the step before. A runner usually serves one step, but it can take another before it is replaced.
+2. A start through the systemd of a user. The machine of the trial has none, so the helper was started without it.
+3. The trial as an ordinary user, who mounts the disk with `fusermount3`.
+4. Attacks from a hostile step and from a runner that was taken over. `OutsideRunnerHostileLiveTests.swift` and
+   `OutsideRunnerBubblewrapLiveTests.swift` have them for Swift. They are not written for Rust yet.
+5. A real Bitbucket run. Only that run may put the pair on the list.
 
 ## What this Linux machine can try
 

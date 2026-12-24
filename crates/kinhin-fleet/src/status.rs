@@ -47,9 +47,9 @@ pub struct FleetStatus {
     pub capacity_cap: i64,
     /// How many jobs those could run.
     pub job_capacity: i64,
-    /// The most instances Docker has room for.
-    pub docker_cap: i64,
-    /// Where the instances run.
+    /// The most instances each runtime has room for. One that is missing has only the limits of the fleet.
+    pub capacity_by_runtime: BTreeMap<RuntimeId, i64>,
+    /// Where the instances run that no route is about.
     pub runtime: RuntimeId,
     /// The accounts whose forge answers.
     pub forges: Vec<AttachedForge>,

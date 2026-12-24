@@ -44,7 +44,8 @@ impl Fleet {
             let named = record.running_jobs.as_ref().map(Vec::len);
             named.unwrap_or_else(|| usize::from(record.job.is_some()))
         });
-        let docker = pool(RuntimeId::Docker);
+        let capacity = status.capacity_by_runtime.iter();
+        let capacity = capacity.map(|(runtime, cap)| line(pool(*runtime), number(*cap)));
         for (gauge, series) in [
             (
                 Gauge::Workers,
@@ -56,7 +57,7 @@ impl Fleet {
             (Gauge::WarmSize, Vec::new()),
             (Gauge::FleetDesired, one(number(status.desired))),
             (Gauge::FleetActive, one(number(active))),
-            (Gauge::PoolCapacity, vec![line(docker, number(status.docker_cap))]),
+            (Gauge::PoolCapacity, capacity.collect()),
             (Gauge::FleetPaused, one(f64::from(u8::from(status.paused)))),
             (Gauge::FleetRunning, one(f64::from(u8::from(status.running)))),
             (Gauge::JobsActive, one(number(jobs.sum::<usize>()))),

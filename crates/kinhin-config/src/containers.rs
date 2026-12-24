@@ -74,6 +74,35 @@ pub struct InnerDocker {
 }
 
 impl Container {
+    /// `container:` with only an image and a platform, which has the usual rest.
+    #[must_use]
+    pub const fn new(image: String, platform: LinuxPlatform) -> Self {
+        let section = Pool {
+            name: None,
+            image,
+            base_image: None,
+            cpus: 4,
+            memory_gb: 8,
+            disk_gb: None,
+            labels: None,
+            fleet_labels: true,
+            min_idle: 0,
+            max: None,
+            docker: None,
+            flags: Vec::new(),
+            platform,
+            enabled: true,
+            is_default: false,
+            provision_script: None,
+            toolchains: None,
+        };
+        Self {
+            section,
+            named_pools: Vec::new(),
+            registry_cache_ttl_hours: 336,
+        }
+    }
+
     /// Every pool: the named ones, or the section itself.
     #[must_use]
     pub fn pools(&self) -> &[Pool] {
@@ -135,25 +164,8 @@ fn pool_key(name: &str) -> String {
 
 /// Reads `container:`. `native` is the architecture of the host.
 pub(crate) fn read(written: &written::Container, native: LinuxPlatform) -> Result<Container> {
-    let mut section = Pool {
-        name: None,
-        image: String::new(),
-        base_image: None,
-        cpus: 4,
-        memory_gb: 8,
-        disk_gb: None,
-        labels: None,
-        fleet_labels: true,
-        min_idle: 0,
-        max: None,
-        docker: None,
-        flags: Vec::new(),
-        platform: native,
-        enabled: true,
-        is_default: false,
-        provision_script: None,
-        toolchains: None,
-    };
+    let mut container = Container::new(String::new(), native);
+    let section = &mut container.section;
     // With pools, each can name its image itself.
     if written.image.is_some() || written.pools.is_none() {
         let image = written.image.as_deref().unwrap_or_default();
@@ -186,11 +198,7 @@ pub(crate) fn read(written: &written::Container, native: LinuxPlatform) -> Resul
     section.provision_script = script(written.provision_script.as_deref(), "container.provision_script")?;
     section.docker = inner_docker(written.docker, "container")?;
     section.disk_gb = at_least(written.disk_gb, 1, "container.disk_gb", "")?;
-    let mut container = Container {
-        section,
-        named_pools: Vec::new(),
-        registry_cache_ttl_hours: ttl.unwrap_or(336),
-    };
+    container.registry_cache_ttl_hours = ttl.unwrap_or(container.registry_cache_ttl_hours);
     if let Some(pools) = &written.pools {
         container.named_pools = read_pools(pools, &container.section)?;
     }

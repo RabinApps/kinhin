@@ -6,13 +6,14 @@ use std::process::Command;
 use std::thread;
 
 use kinhin_outside::confinement::Confinement;
-use kinhin_outside::linux::confine::{become_confined, enforce};
+use kinhin_outside::linux::confine::{become_confined, enforce, is_available};
 
 /// Names the folder that the program below may read.
 const FOLDER: &str = "KINHIN_TEST_CONFINED";
 
 #[test]
 fn a_confined_thread_does_only_what_the_rules_say() {
+    assert!(is_available());
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().to_str().unwrap().to_owned();
     let place = move |name: &str| format!("{path}/{name}");

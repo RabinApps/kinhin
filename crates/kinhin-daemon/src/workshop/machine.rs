@@ -1,19 +1,20 @@
 //! Docker, the forges and the hardware as they are.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Docker};
+use kinhin_config::{Account, Container, Docker};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime, Secret};
+use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
@@ -23,7 +24,7 @@ use kinhin_runtimes::{
     HostSettings, system_interfaces,
 };
 
-use super::{DockerFindings, Outside, repositories};
+use super::{ContainerFindings, DockerFindings, Outside, repositories};
 use crate::Programs;
 use crate::installed::stable_path;
 
@@ -40,6 +41,10 @@ pub struct ThisMachine {
     pub path: Option<OsString>,
     /// The `docker` command, when it is not to be looked for.
     pub docker: Option<PathBuf>,
+    /// The variables of this process. A runner that stays outside its containers gets a few of them.
+    pub environment: BTreeMap<String, String>,
+    /// Where `strict` keeps a runner outside its guest.
+    pub pairings: StepPairings,
     /// Runs that command.
     pub runner: Arc<dyn CommandRunner>,
     /// kinhin's own command, which looks after each runner on the machine itself.
@@ -68,15 +73,18 @@ impl ThisMachine {
     }
 
     fn containers(&self, settings: DockerSettings, naming: InstanceNaming) -> DockerRuntime {
-        let host = Host {
+        DockerRuntime::new(settings, naming, self.host(), self.services())
+    }
+
+    pub(super) fn host(&self) -> Host {
+        Host {
             os: host::OS,
             home: self.home.clone(),
             path: self.path.clone(),
             temporary_directory: self.temporary_directory.clone(),
             files: Arc::clone(&self.os),
             interfaces: system_interfaces,
-        };
-        DockerRuntime::new(settings, naming, host, self.services())
+        }
     }
 
     fn installer(&self, agents: &[HostAgent]) -> HostAgentInstaller {
@@ -93,7 +101,7 @@ impl ThisMachine {
         }
     }
 
-    fn services(&self) -> kinhin_runtimes::Services {
+    pub(super) fn services(&self) -> kinhin_runtimes::Services {
         kinhin_runtimes::Services {
             runner: Arc::clone(&self.runner),
             redactor: Arc::clone(&self.redactor),
@@ -112,8 +120,20 @@ impl Outside for ThisMachine {
         host::free_disk_gb(&*self.os, &self.support)
     }
 
-    fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime> {
-        Arc::new(self.docker_runtime(docker))
+    fn runtime(&self, docker: &Docker, reserve_disk_gb: u32) -> Arc<dyn Runtime> {
+        Arc::new(self.with_outside(self.docker_runtime(docker), docker, reserve_disk_gb))
+    }
+
+    fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
+        self.containers_on(host::OS, container)
+    }
+
+    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
+        self.container_findings(&host::facts(), container).await
+    }
+
+    async fn outside_lacks(&self) -> Option<String> {
+        self.outside_prerequisite().await
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {
@@ -202,7 +222,6 @@ impl Outside for ThisMachine {
 
 /// `docker:` for the runtime. The loader has checked the sizes; one that no machine has stays one.
 fn settings(docker: &Docker, binary: Option<PathBuf>) -> DockerSettings {
-    let size = |size: i64| u32::try_from(size).unwrap_or(u32::MAX);
     DockerSettings {
         cpus: size(docker.cpus),
         memory_gb: size(docker.memory_gb),
@@ -210,6 +229,10 @@ fn settings(docker: &Docker, binary: Option<PathBuf>) -> DockerSettings {
         binary,
         ..DockerSettings::new(&docker.image, docker.platform)
     }
+}
+
+pub(super) fn size(size: i64) -> u32 {
+    u32::try_from(size).unwrap_or(u32::MAX)
 }
 
 pub(super) const fn sandbox(kernel: kinhin_config::ContainerSandbox) -> ContainerSandbox {

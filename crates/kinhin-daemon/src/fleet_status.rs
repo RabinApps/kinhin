@@ -23,7 +23,12 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
     rpc::FleetStatus {
         alerts: (!status.alerts.is_empty()).then(|| status.alerts.iter().map(alert).collect()),
         auto_resume: Some(status.auto_resume),
-        capacity_by_runtime: is_partitioned.then(|| [(runtime.to_owned(), status.docker_cap.to_string())].into()),
+        capacity_by_runtime: is_partitioned.then(|| {
+            let shares = status.capacity_by_runtime.iter();
+            shares
+                .map(|(runtime, cap)| (runtime.as_str().to_owned(), cap.to_string()))
+                .collect()
+        }),
         capacity_cap: status.capacity_cap,
         current_poll_interval: status.current_poll_interval.map(i64::from),
         desired: status.desired,
@@ -263,7 +268,7 @@ mod tests {
             desired: 15,
             capacity_cap: 16,
             job_capacity: 17,
-            docker_cap: 18,
+            capacity_by_runtime: [(RuntimeId::AppleContainer, 19), (RuntimeId::Docker, 18)].into(),
             runtime: RuntimeId::Docker,
             forges: vec![AttachedForge {
                 account: "gitea".to_owned(),
@@ -300,7 +305,7 @@ mod tests {
                 "position": 2, "pool": "docker", "pinned": true,
             }],
             "runningByRepo": {"acme/api": 14}, "desired": 15, "capacityCap": 16, "jobCapacity": 17,
-            "capacityByRuntime": {"docker": "18"}, "runtime": "docker",
+            "capacityByRuntime": {"appleContainer": "19", "docker": "18"}, "runtime": "docker",
             "forges": [{"account": "gitea", "forge": "gitea", "attributesByRepo": true}],
             "records": [full_record()],
             "alerts": [

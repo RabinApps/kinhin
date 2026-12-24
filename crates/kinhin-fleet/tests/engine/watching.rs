@@ -224,7 +224,13 @@ async fn a_late_answer_does_not_show_an_ended_job_again(mode: Mode) {
     call.release();
     world.engine.poll_now();
     next.reached().await;
-    assert_eq!(world.engine.status().records[0].job, None);
+    let job = world
+        .engine
+        .status()
+        .records
+        .iter()
+        .find_map(|record| record.job.clone());
+    assert_eq!(job, None);
     next.release();
     world.engine.stop().await;
 }

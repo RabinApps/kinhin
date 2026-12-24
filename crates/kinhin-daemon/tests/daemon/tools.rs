@@ -1,10 +1,10 @@
 //! What runs jobs on the machine, for the setup wizard and the page about the runtimes.
 
 use kinhin_config::LINUX_IMAGE;
-use kinhin_daemon::{ImageFound, Programs};
+use kinhin_daemon::{ContainerFindings, ImageFound, Programs};
 use kinhin_domain::RuntimeHealth;
 use kinhin_schema::rpc::{
-    RpcMethod, RunnerImageState, RuntimeToolHealth, RuntimesStatusReply, SetupStatusReply, SetupToolState,
+    RpcMethod, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimesStatusReply, SetupStatusReply, SetupToolState,
 };
 
 use crate::world::{CONFIG, World, ask};
@@ -32,6 +32,32 @@ async fn the_tools_are_shown_before_there_is_a_config() {
     assert_eq!(docker.health, RuntimeToolHealth::Ready);
     // Nobody knows the labels without a config.
     assert!(docker.path.is_some() && docker.labels.is_empty());
+    daemon.end().await.unwrap();
+}
+
+/// What a Mac says.
+#[tokio::test]
+async fn apple_containers_are_shown_where_they_are() {
+    let world = World::new();
+    *world.outside.container.lock().unwrap() = Some(ContainerFindings {
+        program: Some("/usr/local/bin/container".into()),
+        health: RuntimeHealth::Ready,
+        blocked: None,
+        has_kernel: true,
+        missing_images: Some(Ok(Vec::new())),
+    });
+    let daemon = world.start().await;
+    let runtimes: RuntimesStatusReply = ask(&daemon.client, RpcMethod::RuntimesStatus).await;
+    let apple = &runtimes.tools[1];
+    assert_eq!(
+        (apple.runtime.clone(), apple.image.name.as_str()),
+        (RuntimeId::AppleContainer, LINUX_IMAGE)
+    );
+    assert!(
+        apple.labels.contains(&"kinhin-container".to_owned()),
+        "{:?}",
+        apple.labels
+    );
     daemon.end().await.unwrap();
 }
 

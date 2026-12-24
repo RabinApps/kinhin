@@ -10,7 +10,7 @@ use kinhin_core::os::SystemOs;
 use kinhin_domain::Secret;
 use kinhin_outside::bubblewrap::{Entry, HostFiles as _};
 use kinhin_outside::linux::fifo;
-use kinhin_outside::linux::links::{link_directory, remove, renew};
+use kinhin_outside::linux::links::{link_directory, or_nowhere, own_link_directory, remove, renew};
 use kinhin_outside::linux::machine::{SystemFiles, prepare};
 use kinhin_outside::request::SHARE_NAMES;
 use kinhin_testkit::os::{Call, FaultyOs};
@@ -93,6 +93,19 @@ fn the_link_is_where_nobody_else_can_put_one() {
         refused.ends_with("which is not a folder of this user's alone (0700)"),
         "{refused}"
     );
+    let (log, _) = crate::log();
+    assert_eq!(or_nowhere(Ok("/run/user/1".to_owned()), &log), "/run/user/1");
+    assert_eq!(or_nowhere(find(None), &log), "");
+    assert!(crate::logged(&log)[0].starts_with("no runner can stay outside its containers: "));
+}
+
+#[test]
+fn a_user_has_a_place_for_links_on_this_machine() {
+    let folder = tempfile::tempdir().unwrap();
+    let own = folder.path().join("own");
+    private(&own);
+    let own = own.to_str().unwrap();
+    assert_eq!(own_link_directory(Some(own)).unwrap(), own);
 }
 
 #[test]

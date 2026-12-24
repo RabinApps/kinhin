@@ -38,6 +38,12 @@ fn the_exit_code_and_the_streams_are_those_of_the_command() {
     );
     let (code, ..) = kinhin(folder.path(), &["status"]);
     assert_eq!(code, Some(1));
+    // Without the helper of a Mac nothing is run in its place.
+    #[cfg(unix)]
+    for arguments in [&["sandbox", "detach", "/usr/bin/true"][..], &["sandbox", "detach"]] {
+        let (code, _, stderr) = kinhin(folder.path(), arguments);
+        assert_eq!((code, stderr.starts_with("kinhin: ")), (Some(98), true), "{stderr}");
+    }
     // There is no service in this folder, so nothing is restarted.
     let (code, stdout, stderr) = kinhin(folder.path(), &["daemon", "restart"]);
     let (expected, why) = if cfg!(windows) {
@@ -133,4 +139,35 @@ fn an_interrupted_prompt_leaves_the_terminal_as_it_was() {
     kill_process(Pid::from_child(&asking), Signal::INT).unwrap();
     assert_eq!(asking.wait().unwrap().code(), Some(130));
     assert!(shows());
+}
+
+/// The three commands that kinhin runs itself for a runner outside its containers. `kinhin-outside` tests what they do.
+#[cfg(target_os = "linux")]
+#[test]
+fn it_is_also_what_looks_after_a_runner_outside_its_containers() {
+    let folder = tempfile::tempdir().unwrap();
+    let confined = |words: &[&str]| kinhin(folder.path(), &[&["__outside-runner-exec"], words].concat());
+    let nowhere = folder.path().join("nowhere");
+    let nowhere = nowhere.to_str().unwrap();
+    let (code, stdout, stderr) = confined(&["--what"]);
+    assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    assert!(stderr.starts_with("kinhin: "), "{stderr}");
+
+    let (code, stdout, stderr) = kinhin(folder.path(), &["__outside-runner-relay", nowhere, "tart", "list"]);
+    assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    assert!(stderr.contains("cannot reach kinhin's helper"), "{stderr}");
+
+    let (code, stdout, stderr) = kinhin(folder.path(), &["__outside-runner"]);
+    assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    assert!(stderr.contains("a start by hand"), "{stderr}");
+}
+
+/// Elsewhere there are no such runners.
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn it_looks_after_no_runner_outside_its_containers() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["__outside-runner", "__outside-runner-relay", "__outside-runner-exec"] {
+        assert_eq!(kinhin(folder.path(), &[name]).0, Some(2), "{name}");
+    }
 }

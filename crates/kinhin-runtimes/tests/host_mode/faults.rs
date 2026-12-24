@@ -26,9 +26,9 @@ pub async fn a_process_that_does_not_do_its_work_is_an_error() {
         let error = bench.register(bench.runners(&["job"])).await.unwrap_err().to_string();
         assert_eq!(error, format!("host: starting a runner failed: {reason}"), "{program}");
     }
-    // There, and no program.
+    // There, and no program. A Mac would have its shell run an empty file.
     bench.settings.supervisor = disk.path().join("damaged.exe");
-    fs::write(&bench.settings.supervisor, "").unwrap();
+    fs::write(&bench.settings.supervisor, "#!/no/such/program\n").unwrap();
     bench.files.set_mode(&bench.settings.supervisor, 0o700).unwrap();
     let error = bench.register(bench.runners(&["job"])).await.unwrap_err().to_string();
     assert!(error.starts_with("host: starting a runner failed"), "{error}");
