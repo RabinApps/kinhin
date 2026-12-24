@@ -3,7 +3,7 @@
 # This is the contract an adapter's `record-app.sh` meets: write <raw dir>/app.mov and app.json ({"demoStartsAt": seconds}).
 # Needs Screen Recording + Accessibility permission for your terminal.
 #
-# Usage: video/adapters/kinhin/record-app.sh [seconds]    (default 80: the demo starts ~15 s in and plays 48 s)
+# Usage: video/adapters/kinhin/record-app.sh [seconds]    (default 80: the demo starts within ~15 s and plays 48 s)
 # Env:   KINHIN_DEMO  demo script: a built-in name (default "launch") or a repo-relative/absolute .json path
 #        VIDEO_RAW_DIR  where the clip goes (default video/raw/kinhin); it writes app.mov and app.json there
 #        VIDEO_OUT      output file instead of <VIDEO_RAW_DIR>/app.mov
@@ -19,13 +19,14 @@ rm -f "$OUT"
 SUPPORT_DIR="$(mktemp -d)"
 
 echo "==> building the demo app"
-swift build --product kinhin-app >/dev/null
-swift build --product kinhin >/dev/null
-CLI="$(swift build --product kinhin --show-bin-path)/kinhin"
+# The same build system as dev-run.sh, so its own build has nothing left to do once the demo's start time is set.
+swift build --build-system swiftbuild --product kinhin >/dev/null
+swift build --build-system swiftbuild --product kinhin-app >/dev/null
+CLI="$(swift build --build-system swiftbuild --product kinhin --show-bin-path)/kinhin"
 # The app is held to the light appearance (this process only), so a Mac in dark mode records the same video.
 # The demo script starts at a fixed moment (the app idles until then), so frame-app.sh knows where in the
 # recording the story begins: app.json holds that moment, measured from the first frame of the clip.
-ORIGIN="$(python3 -c 'import time; print(f"{time.time() + 15:.3f}")')"
+ORIGIN="$(python3 -c 'import time; print(f"{time.time() + 25:.3f}")')"
 echo "==> launching the demo app (KINHIN_DEMO=$DEMO)"
 KINHIN_SUPPORT_DIR="$SUPPORT_DIR" KINHIN_DEMO="$DEMO" KINHIN_DEMO_ORIGIN="$ORIGIN" scripts/dev-run.sh --env-tokens -NSRequiresAquaSystemAppearance YES &
 APP_PID=$!
