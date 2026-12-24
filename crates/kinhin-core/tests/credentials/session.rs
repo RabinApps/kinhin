@@ -81,6 +81,20 @@ fn the_log_says_once_that_the_environment_is_used_and_that_a_saved_token_will_no
 }
 
 #[test]
+fn on_windows_the_log_and_the_place_are_not_about_the_keychain() {
+    let host = Host::new(Platform::Windows);
+    let store = host.store(&[MODE]);
+    assert_eq!(store.saved_place(), "the Windows Credential Manager");
+    assert_eq!(
+        host.logged(),
+        [
+            "info keychain: token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Windows Credential \
+             Manager is not used"
+        ]
+    );
+}
+
+#[test]
 fn printing_an_environment_shows_no_value() {
     let environment = Environment::from_iter([("KINHIN_TOKEN_WORK", "ghp_abc123")]);
     assert_eq!(format!("{environment:?}"), r#"{"KINHIN_TOKEN_WORK"}"#);

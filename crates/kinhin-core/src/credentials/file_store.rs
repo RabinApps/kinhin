@@ -3,7 +3,7 @@
 use kinhin_domain::Secret;
 
 use super::token_file::TokenFile;
-use super::{Account, CredentialError, CredentialStore, Repaired, Settings, legacy_label};
+use super::{Account, CredentialError, CredentialStore, Repaired, Settings, legacy_label, place_in_ported_text};
 
 pub(super) struct FileStore {
     settings: Settings,
@@ -22,9 +22,10 @@ impl FileStore {
         TokenFile::legacy(&self.settings)
     }
 
-    fn read(file: &TokenFile<'_>, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
+    fn read(&self, file: &TokenFile<'_>, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
         let tokens = file.tokens().map_err(|source| CredentialError::Unreadable {
             account: account.key().to_owned(),
+            place: place_in_ported_text(self.settings.platform),
             source,
         });
         tokens.map(|mut tokens| tokens.remove(account.key()))
@@ -33,7 +34,7 @@ impl FileStore {
     /// The token as an old build stored it. It is moved to the current file; when that fails it stays, and the next call
     /// tries again.
     fn migrate(&self, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
-        let token = Self::read(&self.legacy(), account)?;
+        let token = self.read(&self.legacy(), account)?;
         if let Some(token) = &token {
             self.settings.redactor.register_secret(token.expose());
             let moved = self.set(account, token).map_err(|error| {
@@ -64,7 +65,7 @@ impl CredentialStore for FileStore {
     fn get(&self, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
         let token = match self.settings.environment.token(account) {
             Some(token) => Some(token),
-            None => Self::read(&self.current(), account)?,
+            None => self.read(&self.current(), account)?,
         };
         if let Some(token) = &token {
             self.settings.redactor.register_secret(token.expose());

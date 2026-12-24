@@ -311,7 +311,7 @@ mod tests {
         Tokens {
             read: Box::new(move |asked| {
                 if *asked == locked {
-                    let platform = Platform::Windows;
+                    let platform = Platform::MacOs;
                     return Err(StoreError::Unavailable { platform }.into());
                 }
                 Ok((*asked == stored).then(|| Secret::new("a-token".to_owned())))

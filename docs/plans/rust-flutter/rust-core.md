@@ -153,6 +153,7 @@ they merge. The Rust parts:
 | Named pipe only its owner can open | `interprocess`: `tokio`'s own call for this is unsafe |
 | Start time of a macOS process | `libproc`; not checked yet, it only builds on a Mac |
 | The per-user temporary folder on macOS (`confstr`) | `getconf DARWIN_USER_TEMP_DIR` |
+| Windows Credential Manager | `windows-native-keyring-store`, behind the interface of `keyring-core` |
 | Keychain, `sandbox_check`, `csops` | The Swift helper |
 
 - `std::env::set_var` is unsafe in edition 2024. Pass the environment as a value and set it only on child processes.
@@ -226,7 +227,7 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 | Types from schema | `typify` 0.11 for Rust; Dart generator chosen in 02 step 2 |
 | Queue ETA history | `rusqlite` 0.44 with bundled SQLite |
 | Local time in the log | `jiff` 1.1 |
-| OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1 and `interprocess` 2.4 on Windows |
+| OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1, `interprocess` 2.4 and `windows-native-keyring-store` 1.1 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |
 | Telemetry | `opentelemetry` 0.33 with OTLP. `opentelemetry-prometheus` was declared discontinued at 0.29 and has newer releases since; [07](07-features.md) checks it before use and otherwise writes the text format itself |

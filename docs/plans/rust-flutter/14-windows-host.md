@@ -14,7 +14,7 @@ Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the
 |---|---|
 | Docker provider (from [05](05-runtimes-images.md)) | Reused, running Linux containers through Docker Desktop |
 | Host provider (from [05](05-runtimes-images.md)) | Extended: Windows runner agents, process tree and paths |
-| Credential backend: Credential Manager | From [03](03-core-config-state.md) |
+| Credential backend: Credential Manager | From [03](03-core-config-state.md), done. It is closed to a network logon, so a daemon started by a task or service must log on with the user's password, or run while the user is signed in |
 | Windows service and named-pipe RPC | New in `kinhin-daemon` |
 
 ## Interfaces and contracts

@@ -9,19 +9,18 @@ use std::path::PathBuf;
 
 use kinhin_domain::Secret;
 
-use super::Settings;
 use super::envelope::{self, Envelope, KeyMaterial, NONCE_LENGTH};
 use super::error::StoreError;
 use super::key::find_key;
 use super::key_seal::KeySeal;
+use super::{SERVICE, Settings};
 use crate::file_lock::{FileLock, IfHeld};
 use crate::private_file::{PRIVATE_FILE_MODE, create_private_directory, write_private_file};
 use crate::state_file::{MAX_BYTES, read_bounded};
 
 /// Lets the first encrypted write seal a new key.
 const SEAL_VARIABLE: &str = "KINHIN_TOKEN_SEAL";
-/// The service of kinhin's tokens, and the one from before it had its name.
-const SERVICE: &str = "com.kinhin.runner";
+/// What the tokens were stored under before kinhin had its name.
 const LEGACY_SERVICE: &str = "com.orchard.runner";
 
 /// Tokens by the key of their account.

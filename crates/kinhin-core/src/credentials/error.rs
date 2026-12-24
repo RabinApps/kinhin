@@ -12,11 +12,12 @@ use crate::paths::Platform;
 #[derive(Debug, thiserror::Error)]
 pub enum CredentialError {
     /// There may be a token, but it could not be read. This is not "no token stored".
-    // Swift names the Keychain on every system.
-    #[error("couldn't read the {account} token from the Keychain: {source}")]
+    #[error("couldn't read the {account} token from {place}: {source}")]
     Unreadable {
         /// The key of the account.
         account: String,
+        /// What messages call the store. It is the Keychain on Linux too, as in Swift.
+        place: &'static str,
         /// Why.
         source: StoreError,
     },
@@ -124,6 +125,24 @@ pub enum StoreError {
     /// The encryption itself failed.
     #[error("the tokens could not be encrypted")]
     NotEncrypted,
+    /// The store of Windows is locked: it opens only for a session with the user's logon.
+    #[error(
+        "the Windows Credential Manager is closed to this session; sign in to Windows, or let the task or service log \
+         on with the password of its user"
+    )]
+    NoLogon,
+    /// Windows has no room for a token or a name of this length.
+    #[error("the token or its name is too long for the Windows Credential Manager, which takes at most {limit} bytes")]
+    TooLong {
+        /// The most it takes.
+        limit: u32,
+    },
+    /// The entry holds something that kinhin did not store, or it is damaged.
+    #[error("its entry in the Windows Credential Manager is damaged: it is not a text")]
+    NotText,
+    /// Windows refused anything else.
+    #[error("the Windows Credential Manager failed: {0}")]
+    CredentialManager(String),
 }
 
 const fn system_name(platform: Platform) -> &'static str {
@@ -153,6 +172,18 @@ impl From<Error> for StoreError {
     }
 }
 
+/// Keeps only texts: some of these errors hold the bytes of the entry.
+impl From<keyring_core::Error> for StoreError {
+    fn from(error: keyring_core::Error) -> Self {
+        match error {
+            keyring_core::Error::NoStorageAccess(_) => Self::NoLogon,
+            keyring_core::Error::TooLong(_, limit) => Self::TooLong { limit },
+            keyring_core::Error::PlatformFailure(source) => Self::CredentialManager(source.to_string()),
+            other => Self::CredentialManager(other.to_string()),
+        }
+    }
+}
+
 impl From<io::Error> for StoreError {
     fn from(error: io::Error) -> Self {
         Error::Os(error).into()
@@ -168,6 +199,7 @@ mod tests {
     fn an_unreadable_token_names_its_account_and_the_reason() {
         let error = CredentialError::Unreadable {
             account: "github-pat".to_owned(),
+            place: "the Keychain",
             source: StoreError::Tool("User canceled (-128)".to_owned()),
         };
         assert_eq!(

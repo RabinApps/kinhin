@@ -142,7 +142,8 @@ async fn what_is_missing_has_an_exit_code_of_its_own() {
     assert_eq!((no_token.code, no_token.stderr.as_str()), (5, text));
 }
 
-/// The token file is damaged on Linux. The other systems have no store yet.
+/// The token file is damaged on Linux, and macOS has no store yet. Windows would open the real one of this user.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_store_that_cannot_be_read_is_an_auth_failure() {
     let mut world = World::new();

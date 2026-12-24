@@ -6,6 +6,7 @@ fn kinhin(folder: &std::path::Path, arguments: &[&str]) -> (Option<i32>, String,
     let output = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"))
         .args(arguments)
         .env("KINHIN_SUPPORT_DIR", folder)
+        .env("KINHIN_TOKEN_STORE", "env")
         .output()
         .unwrap();
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
