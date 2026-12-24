@@ -389,7 +389,7 @@ void main() {
     shellOf(tester).showDiagnostics(DiagnosticsPane.isolation);
     await tester.pumpAndSettle();
     expect(find.text('not checked by this daemon'), findsNWidgets(2));
-    expect(find.textContaining('not run on this system yet'), findsOneWidget);
+    expect(find.textContaining('not tried on a physical machine yet'), findsOneWidget);
   });
 
   testWidgets('the isolation pane names the routes and tasks without isolation', (tester) async {

@@ -7,6 +7,7 @@ import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/config_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
+import 'package:kinhin_app/client/isolation_client.dart';
 import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
@@ -46,6 +47,9 @@ final class _SlowClient implements KinhinClient {
 
   @override
   HostClient get host => const NotInDaemon();
+
+  @override
+  IsolationClient get isolation => const NotInDaemon();
 
   @override
   AccountsClient get accounts => const NotInDaemon();
@@ -312,6 +316,9 @@ final class _SilentClient implements KinhinClient {
   HostClient get host => const NotInDaemon();
 
   @override
+  IsolationClient get isolation => const NotInDaemon();
+
+  @override
   AccountsClient get accounts => const NotInDaemon();
 
   @override
@@ -337,6 +344,9 @@ final class _SilentClient implements KinhinClient {
 final class _FixedClient implements KinhinClient {
   @override
   HostClient get host => const NotInDaemon();
+
+  @override
+  IsolationClient get isolation => const NotInDaemon();
 
   @override
   AccountsClient get accounts => const NotInDaemon();
