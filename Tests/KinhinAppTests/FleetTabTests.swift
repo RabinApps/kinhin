@@ -9,6 +9,17 @@ import XCTest
 /// The Fleet tab: status rendering and the controls that reach the delegate.
 @MainActor
 final class FleetTabTests: MainWindowTestCase {
+    /// Stop and Pause ask first; every test says yes unless it sets its own answer.
+    override func setUp() async throws {
+        try await super.setUp()
+        AlertKit.runModal = { _ in .alertFirstButtonReturn }
+    }
+
+    override func tearDown() async throws {
+        AlertKit.runModal = { $0.runModal() }
+        try await super.tearDown()
+    }
+
     // MARK: - Fleet tab rendering
 
     func testRenderShowsNeedsSetupBeforeFirstStatus() {
@@ -199,6 +210,16 @@ final class FleetTabTests: MainWindowTestCase {
         models.fleetModel.stopClicked()
         await waitUntil("stop") { calls("stop") == 1 }
         await waitUntil("pending clears") { fleet.pendingFleetAction == nil }
+    }
+
+    func testDecliningStopAndPauseLeavesTheFleetAlone() async {
+        AlertKit.runModal = { _ in .alertSecondButtonReturn }
+        models.fleetModel.stopClicked()
+        models.fleetModel.togglePause()
+        XCTAssertFalse(models.fleetModel.isBusy)
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(calls("stop"), 0)
+        XCTAssertEqual(calls("setPaused(true)"), 0)
     }
 
     func testStartWithNothingConfiguredOpensSetupInsteadOfStalling() {
