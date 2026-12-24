@@ -54,8 +54,11 @@ pub async fn a_job_runs_until_its_instance_is_removed() {
 pub async fn a_runner_that_ended_takes_its_jobs_with_it() {
     let (disk, line) = (tempfile::tempdir().unwrap(), Line::open());
     let bench = Bench::on(disk.path(), line.address());
-    bench.start(&["ends"]).await;
-    let mut job = line.expect(&["job"]).remove(0);
+    bench.start(&["job"]).await;
+    let mut programs = line.expect(&["agent", "job"]);
+    let mut job = programs.pop().unwrap();
+    // The agent ends with its connection. Not before the job has one too: it could be ended before it is there.
+    drop(programs);
     assert!(ends(&mut job, PATIENCE));
     // The one that looked after them ends a moment later.
     while bench.runtime().state(&id()).await.unwrap() == InstanceState::Running {

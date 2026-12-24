@@ -16,6 +16,7 @@ if-addrs.workspace = true
 kinhin-bootstrap.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -34,6 +35,7 @@ winsafe.workspace = true
 [dev-dependencies]
 kinhin-testkit.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "signal", "test-util"] }
+wiremock.workspace = true
 
 [[test]]
 name = "host_mode"

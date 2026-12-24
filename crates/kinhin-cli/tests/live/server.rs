@@ -91,6 +91,11 @@ impl Repository {
         self.lists_runners()
     }
 
+    /// Whether a workflow can cancel another one of its group. Forgejo's can from 13.
+    pub fn has_concurrency_groups(&self) -> bool {
+        !matches!(self.kind, Kind::Forgejo { major: ..13 })
+    }
+
     fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
         let authorization = format!("Authorization: token {}", self.token);
         let url = format!("{}/api/v1/{path}", self.url);
@@ -111,13 +116,18 @@ impl Repository {
 
     /// Writes the workflow `name`. Each job has a name and the lines it runs.
     pub fn commit(&self, name: &str, jobs: &[(&str, &str)]) {
+        self.commit_for("kinhin-docker", "", name, jobs);
+    }
+
+    /// The same for runners with `label`, with `settings` for the whole workflow, in lines.
+    pub fn commit_for(&self, label: &str, settings: &str, name: &str, jobs: &[(&str, &str)]) {
         let job = |(name, script): &(&str, &str)| {
             let lines = script.lines().map(|line| format!("          {line}\n"));
             let lines = lines.collect::<String>();
-            format!("  {name}:\n    runs-on: kinhin-docker\n    steps:\n      - run: |\n{lines}")
+            format!("  {name}:\n    runs-on: {label}\n    steps:\n      - run: |\n{lines}")
         };
         let jobs = jobs.iter().map(job).collect::<String>();
-        let text = format!("on: workflow_dispatch\njobs:\n{jobs}");
+        let text = format!("on: workflow_dispatch\n{settings}jobs:\n{jobs}");
         let path = format!("repos/{}/contents/.gitea/workflows/{name}.yml", self.scope);
         let body = json!({"content": base64(&text), "message": name});
         self.send("POST", &path, Some(&body)).unwrap();

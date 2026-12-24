@@ -67,9 +67,11 @@ fn read_record(os: &dyn Os, runner: &Path) -> io::Result<Option<Record>> {
 
 /// The text of a small file. `None` when there is none. Fails when nobody can tell.
 fn read(os: &dyn Os, file: &Path) -> io::Result<Option<String>> {
+    // Windows calls that a refused access.
+    let is_folder = || os.metadata(file).is_ok_and(|info| info.kind == FileKind::Directory);
     match read_bounded(os, file, MAX_BYTES) {
         Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
-        Err(kinhin_core::Error::Os(error)) if !is_missing(&error) => Err(error),
+        Err(kinhin_core::Error::Os(error)) if !is_missing(&error) && !is_folder() => Err(error),
         // Missing, or a job put something else in its place.
         Err(_) => Ok(None),
     }

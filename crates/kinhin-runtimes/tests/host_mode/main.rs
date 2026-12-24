@@ -6,6 +6,7 @@
 mod bench;
 mod faults;
 mod health;
+mod installer;
 mod lifecycle;
 mod output;
 mod programs;
@@ -34,6 +35,13 @@ const TESTS: &[Test] = tests![
     faults::a_folder_that_cannot_be_removed_is_an_error,
     health::it_needs_the_runner_agent,
     health::isolation_is_refused_or_warned_about,
+    installer::the_newest_agent_is_installed_and_kept,
+    installer::the_pinned_version_stands_in_for_a_feed_that_does_not_answer,
+    installer::a_program_that_is_not_the_published_one_is_refused,
+    installer::a_download_that_fails_leaves_everything_as_it_was,
+    installer::a_download_that_is_cut_off_is_an_error,
+    installer::the_disk_can_refuse_the_program,
+    installer::windows_on_arm_has_no_agent,
     lifecycle::a_job_runs_until_its_instance_is_removed,
     lifecycle::a_runner_that_ended_takes_its_jobs_with_it,
     lifecycle::a_runner_that_does_not_end_when_asked_is_killed,

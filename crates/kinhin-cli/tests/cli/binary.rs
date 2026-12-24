@@ -1,17 +1,24 @@
 //! The binary itself, on every system. `e2e.rs` has the rest, on Unix.
 
-use std::process::Command;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
-fn kinhin(folder: &std::path::Path, arguments: &[&str]) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"))
+fn command(folder: &Path, arguments: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
+    command
         .args(arguments)
         .env("KINHIN_SUPPORT_DIR", folder)
         .env("KINHIN_TOKEN_STORE", "env")
         // Nothing here may find the services of whoever runs the tests.
         .env("KINHIN_LAUNCH_AGENTS_DIR", folder)
-        .env("XDG_CONFIG_HOME", folder)
-        .output()
-        .unwrap();
+        .env("XDG_CONFIG_HOME", folder);
+    command
+}
+
+fn kinhin(folder: &Path, arguments: &[&str]) -> (Option<i32>, String, String) {
+    let output = command(folder, arguments).output().unwrap();
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
     (output.status.code(), text(output.stdout), text(output.stderr))
 }
@@ -30,7 +37,7 @@ fn the_exit_code_and_the_streams_are_those_of_the_command() {
         (Some(2), "", true)
     );
     let (code, ..) = kinhin(folder.path(), &["status"]);
-    assert_eq!(code, Some(if cfg!(windows) { 4 } else { 1 }));
+    assert_eq!(code, Some(1));
     // There is no service in this folder, so nothing is restarted.
     let (code, stdout, stderr) = kinhin(folder.path(), &["daemon", "restart"]);
     let (expected, why) = if cfg!(windows) {
@@ -52,15 +59,26 @@ fn it_is_also_what_looks_after_a_runner() {
     assert!(stdout.starts_with("kinhin-host-runner: EOF"), "{stdout}");
 }
 
-/// There is no transport on Windows yet, so nobody could control a daemon there.
-#[cfg(windows)]
+/// Over the socket, or the named pipe on Windows. `e2e.rs` has more, on Unix.
 #[test]
-fn a_daemon_on_windows_says_that_it_cannot_serve() {
+fn a_daemon_and_its_clients_talk() {
     let folder = tempfile::tempdir().unwrap();
-    let (code, _, stderr) = kinhin(folder.path(), &["daemon"]);
-    assert_eq!(code, Some(4));
-    assert!(
-        stderr.contains("the daemon's RPC is not available on Windows yet"),
-        "{stderr}"
-    );
+    let mut daemon = command(folder.path(), &["daemon"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while kinhin(folder.path(), &["status"]).1 == "daemon: not running\n" && start.elapsed() < Duration::from_secs(30) {
+        sleep(Duration::from_millis(100));
+    }
+    let status = kinhin(folder.path(), &["status"]);
+    let second = kinhin(folder.path(), &["daemon"]);
+    daemon.kill().unwrap();
+    daemon.wait().unwrap();
+    assert!(status.1.starts_with("engine: "), "{status:?}");
+    assert_eq!(second.0, Some(4));
+    assert!(second.2.contains("a daemon is already running"), "{second:?}");
+    let after = kinhin(folder.path(), &["status"]);
+    assert_eq!((after.0, after.1.as_str()), (Some(1), "daemon: not running\n"));
 }

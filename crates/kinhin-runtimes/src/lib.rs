@@ -20,7 +20,8 @@ pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
 pub use host::{Host, HostInterface, system_interfaces};
 pub use host_mode::{
-    HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostRuntime, HostSettings, supervise_host_runner,
+    HOST_OUTPUT, HOST_OUTPUT_AGAIN, HOST_SUPERVISOR_ARGUMENT, HostAgentInstaller, HostAgentSource, HostRuntime,
+    HostSettings, InstallError, supervise_host_runner,
 };
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,

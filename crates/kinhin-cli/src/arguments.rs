@@ -10,8 +10,8 @@ use crate::output::Output;
 
 /// Run and control kinhin's fleet of CI runners.
 ///
-/// This is an early version of kinhin in Rust. It only runs Docker containers for Gitea and Forgejo so far, and has only
-/// the commands below. Use `kinhin` for everything else.
+/// This is an early version of kinhin in Rust. It only runs jobs of Gitea and Forgejo so far, in Docker containers or on
+/// this machine itself, and has only the commands below. Use `kinhin` for everything else.
 #[derive(Debug, Parser)]
 #[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
 pub(crate) struct Arguments {
@@ -47,6 +47,31 @@ pub(crate) enum Command {
         #[arg(short = 'n', value_name = "N", default_value = "50", allow_hyphen_values = true)]
         count: String,
     },
+    /// Install what is missing
+    Setup {
+        #[command(subcommand)]
+        command: SetupCommand,
+    },
+}
+
+/// What to set up. So far only the repairs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum SetupCommand {
+    /// Install a missing prerequisite
+    Repair {
+        #[command(subcommand)]
+        target: RepairTarget,
+    },
+}
+
+/// What can be installed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum RepairTarget {
+    /// Install the runner agent for host runs
+    ///
+    /// Host runs are unisolated, on this machine. The agent is Gitea's runner, which also serves Forgejo. It comes from
+    /// gitea.com and has to have the SHA-256 that its release publishes. One that is installed already is kept.
+    HostAgent,
 }
 
 /// What to do with the daemon as a service, which runs at login. `DaemonCommand` of the catalog.
@@ -81,7 +106,7 @@ impl Command {
     pub(crate) const fn is_json(&self) -> bool {
         match self {
             Self::Status(format) | Self::Stop(format) | Self::Pause(format) | Self::Resume(format) => format.json,
-            Self::Daemon { .. } | Self::Start | Self::Logs { .. } => false,
+            Self::Daemon { .. } | Self::Start | Self::Logs { .. } | Self::Setup { .. } => false,
         }
     }
 }

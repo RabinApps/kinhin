@@ -4,6 +4,7 @@
 mod binary;
 mod control;
 mod service;
+mod setup;
 mod start;
 mod status;
 mod texts;
