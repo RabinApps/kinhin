@@ -179,7 +179,7 @@ from your Mac's `.build`):
 ```bash
 docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src \
   swift:6.3-noble \
-  bash -c 'apt-get update -qq && apt-get install -y -qq curl && scripts/linux-test.sh'
+  bash -c 'apt-get update -qq && apt-get install -y -qq curl libsqlite3-dev && scripts/linux-test.sh'
 ```
 
 - A test names the host it describes (`host: .macOS()` or `.linux`, from `KinhinTestSupport`), so the same suite runs
