@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'client/fake/demo_script.dart';
 import 'client/fake/fake_kinhin_client.dart';
+import 'client/fake/scripted_client.dart';
 import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/desktop.dart';
@@ -9,6 +11,7 @@ import 'desktop/system_desktop.dart';
 import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
+import 'rpc/rpc_failure.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/accounts_controller.dart';
@@ -51,18 +54,47 @@ import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
 
-/// The client for this run: the daemon, or with `KINHIN_DEMO=running` (any name in [DemoFleet]) a fleet in memory.
-/// Only a debug build ([allowDemo]) has demos.
+/// The client for this run: the daemon, or with `KINHIN_DEMO` a fleet in memory. That is any name in [DemoFleet],
+/// `launch`, or the path of a script that ends in `.json`; `KINHIN_DEMO_ORIGIN` (seconds since 1970) says when a script
+/// starts. Only a debug build ([allowDemo]) has demos.
+///
+/// A demo that cannot be shown leads to no daemon at all: somebody who wants a demo must not act on the real fleet.
 KinhinClient chooseClient({
   required HostOs os,
   required Map<String, String> environment,
   required String workingDirectory,
   required bool allowDemo,
+  AppLog? log,
 }) {
-  final demo = DemoFleet.values.asNameMap()[environment['KINHIN_DEMO']];
-  if (allowDemo && demo != null) return FakeKinhinClient(demo);
+  final demo = environment['KINHIN_DEMO'] ?? '';
+  if (demo.isNotEmpty && allowDemo) {
+    try {
+      final client = _demoClient(demo, environment);
+      log?.info('app', 'demo mode (KINHIN_DEMO=$demo)');
+      return client;
+    } on FormatException catch (error) {
+      final reason = 'KINHIN_DEMO=$demo: ${error.message}';
+      log?.error('app', reason);
+      return FakeKinhinClient(DemoFleet.unreachable)..failure = DaemonRefused(reason);
+    }
+  }
+  if (demo.isNotEmpty) log?.warn('app', 'only a debug build has demos: KINHIN_DEMO is ignored');
   return RpcKinhinClient(
     SocketChannel(daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory)),
+  );
+}
+
+KinhinClient _demoClient(String demo, Map<String, String> environment) {
+  if (DemoFleet.values.asNameMap()[demo] case final fleet?) return FakeKinhinClient(fleet);
+  final isFile = demo.endsWith('.json');
+  if (!isFile && demo != 'launch') {
+    final known = ['launch', ...DemoFleet.values.map((fleet) => fleet.name)].join(', ');
+    throw FormatException('unknown demo "$demo" (built in: $known; or pass a .json path)');
+  }
+  final origin = double.tryParse(environment['KINHIN_DEMO_ORIGIN'] ?? '');
+  return ScriptedClient(
+    isFile ? DemoScript.load(demo, home: environment['HOME'] ?? '') : DemoScript.launch,
+    origin: origin == null ? null : DateTime.fromMillisecondsSinceEpoch((origin * 1000).round()),
   );
 }
 

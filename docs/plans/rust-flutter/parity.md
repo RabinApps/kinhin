@@ -54,7 +54,7 @@ None of these needs the daemon to change.
 
 **Outside the window**
 
-- `KINHIN_DEMO` does not play the scripted demo that records the launch video.
+- The launch video is still recorded from the Swift app: `video/adapters/kinhin/record-app.sh` must start this app, which plays the same scripts, when it becomes the product.
 
 **In the window**
 

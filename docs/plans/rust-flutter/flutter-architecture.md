@@ -236,6 +236,8 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
   what works without them.
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
 - **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
+- **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
+  auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics wait for the daemon's methods. `doctor` must answer with `ready` and `checks`, as `kinhin doctor --json` does.

@@ -44,7 +44,13 @@ Future<void> main({
   if (failures.last != null) await locale;
   runApp(
     KinhinApp(
-      client: chooseClient(os: os, environment: environment, workingDirectory: workingDirectory, allowDemo: kDebugMode),
+      client: chooseClient(
+        os: os,
+        environment: environment,
+        workingDirectory: workingDirectory,
+        allowDemo: kDebugMode,
+        log: log,
+      ),
       services: services,
       preferences: preferences,
       log: log,
