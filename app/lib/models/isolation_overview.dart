@@ -108,8 +108,9 @@ final class IsolationOverview {
   /// The accounts of the file that get no runner: the [refusedServers], and those that the daemon named in [said]. Its
   /// word is a moment older than the file: an account that is no longer strict got its runners back.
   List<AccountIsolation> refusedAccounts(Set<String> said) => [
-    for (final account in accounts)
-      if (refusedServers.containsKey(account.name) || (said.contains(account.name) && needsStrict(account.name)))
+    for (final (index, account) in accounts.indexed)
+      if (refusedServers.containsKey(account.name) ||
+          (said.contains(account.name) && _runnerMode(_accounts[index]) == IsolationMode.strict))
         account,
   ];
 
