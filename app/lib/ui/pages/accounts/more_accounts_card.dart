@@ -9,6 +9,7 @@ import '../../components/basics.dart';
 import '../../components/fields.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../isolation/account_level.dart';
 import 'account_fields.dart';
 import 'accounts_words.dart';
 import 'forge_picker.dart';
@@ -110,6 +111,7 @@ class _AccountRow extends StatelessWidget {
                   ConnectButton(account, enabled: enabled),
                 ],
               ),
+              RefusedAccounts(form, only: account.name, enabled: enabled && !account.isChecking),
             ],
           );
         },

@@ -15,6 +15,9 @@ final class FakeHostClient implements HostClient {
   /// The machine's system. It decides the runtimes.
   HostSystem system = HostSystem.macos;
 
+  /// Whether the daemon can run jobs on the machine itself.
+  bool hasHostMode = true;
+
   /// Whether the wizard was finished.
   bool setupComplete = true;
 
@@ -34,7 +37,11 @@ final class FakeHostClient implements HostClient {
       chip: mac ? 'Apple M2 Max' : 'AMD Ryzen 9',
       cpus: 12,
       memoryGb: 32,
-      runtimes: [if (mac) RuntimeId.tart, if (mac) RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host],
+      runtimes: [
+        if (mac) ...[RuntimeId.tart, RuntimeId.appleContainer],
+        RuntimeId.docker,
+        if (hasHostMode) RuntimeId.host,
+      ],
       setupComplete: setupComplete,
       setupProblem: setupProblem,
       daemonVersion: daemonVersion,

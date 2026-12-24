@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
+import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/task_draft.dart';
 import 'package:kinhin_app/schema/tasks.dart';
@@ -8,29 +10,45 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
 
+TaskRunRecordReason _reason(
+  TaskRunRecordReasonKind kind, {
+  int? code,
+  int? limitSeconds,
+  int? count,
+  Iso8601Date? since,
+  String message = '',
+}) => TaskRunRecordReason(
+  kind: kind,
+  code: code,
+  limitSeconds: limitSeconds,
+  count: count,
+  since: since,
+  message: message,
+);
+
 void main() {
   late Translations t;
   setUp(() => t = AppLocale.en.buildSync());
   final start = DateTime(2026, 12, 9, 2);
-  TaskRun run(TaskRunState state, {int? exitCode, TaskRunReason? reason}) => TaskRun(
+  TaskRunRecord run(TaskRunRecordStatus state, {int? exitCode, TaskRunRecordReason? reason}) => fakeRun(
     id: '1',
     task: 'a',
-    trigger: TaskTrigger.manual,
+    trigger: TaskRunRecordTrigger.manual,
     startedAt: start,
-    state: state,
+    status: state,
     exitCode: exitCode,
     reason: reason,
   );
 
   test('every place, mode, state and trigger has its word', () {
-    expect(TaskPlace.values.map(t.placeWord), [
+    expect(TaskListReplyTaskPlace.known.map(t.placeWord), [
       'VM', 'Docker', 'Sandbox user', 'Sandbox (you)', 'Unisolated', "Can't run", //
     ]);
     expect(TaskMode.values.map(t.modeWord), ['VM', 'Docker', 'Sandboxed', 'None']);
-    expect([null, ...TaskRunState.values].map(t.runStateWord), [
+    expect([null, ...TaskRunRecordStatus.known].map(t.runStateWord), [
       'never run', 'running', 'succeeded', 'failed', 'timed out', 'cancelled', 'skipped', 'missed', //
     ]);
-    expect(TaskTrigger.values.map(t.triggerWord), ['schedule', 'manual', 'missed → run once', 'check']);
+    expect(TaskRunRecordTrigger.known.map(t.triggerWord), ['schedule', 'manual', 'missed → run once', 'check']);
     expect(
       [ConfigTaskConcurrency.forbid, ConfigTaskConcurrency.queue, ConfigTaskConcurrency.allow].map(t.overlapText),
       ['Skip the new run', 'Queue the new run', 'Run both'],
@@ -38,38 +56,61 @@ void main() {
     expect([ConfigTaskMissed.skip, ConfigTaskMissed.runOnce].map(t.missedText), ['Skip it', 'Run once on wake']);
     expect(t.overlapText(const ConfigTaskConcurrency('newer')), 'newer');
     expect(t.missedText(const ConfigTaskMissed('newer')), 'newer');
+    expect(t.placeWord(const TaskListReplyTaskPlace('newer')), 'newer');
+    expect(t.runStateWord(const TaskRunRecordStatus('newer')), 'newer');
+    expect(t.triggerWord(const TaskRunRecordTrigger('newer')), 'newer');
   });
 
   test('says why a run did not succeed', () {
     final reasons = [
-      const RunExited(2),
-      const RunTimedOut(Duration(minutes: 30)),
-      for (final reason in [RunInterrupted.new, RunOverlapped.new, RunQueueFull.new]) reason(),
-      RunsMissed(1, since: start),
-      RunsMissed(3, since: start),
-      ...['no image'].map(RunFailed.new),
+      _reason(TaskRunRecordReasonKind.exited, code: 2),
+      _reason(TaskRunRecordReasonKind.timedOut, limitSeconds: 1800),
+      for (final kind in const [
+        TaskRunRecordReasonKind.cancelled,
+        TaskRunRecordReasonKind.interrupted,
+        TaskRunRecordReasonKind.overlapped,
+        TaskRunRecordReasonKind.queueFull,
+      ])
+        _reason(kind),
+      _reason(TaskRunRecordReasonKind.missed, count: 1, since: reportDate(start)),
+      _reason(TaskRunRecordReasonKind.missed, count: 3, since: reportDate(start)),
+      _reason(TaskRunRecordReasonKind.failed, message: 'no image'),
+      // One of a newer daemon, and one that lacks its number: the daemon's own words.
+      _reason(const TaskRunRecordReasonKind('newer'), message: 'the moon was full'),
+      _reason(TaskRunRecordReasonKind.exited, message: 'it ended'),
     ];
     expect(reasons.map(t.runReason), [
       'exited with code 2',
       'exceeded the 30 min timeout and was stopped',
+      'cancelled',
       'interrupted: the process running it ended',
       'skipped: an earlier run is still going (concurrency: forbid)',
       'skipped: the queue of waiting runs is full',
       'missed 1 scheduled run since 2026-12-09 02:00 while kinhin was not running',
       'missed 3 scheduled runs since 2026-12-09 02:00 while kinhin was not running',
       'no image',
+      'the moon was full',
+      'it ended',
     ]);
-    expect(t.runMessage(run(TaskRunState.cancelled)), 'cancelled');
+    expect(t.runMessage(run(TaskRunRecordStatus.cancelled)), 'cancelled');
     expect(
-      [run(TaskRunState.timedOut), run(TaskRunState.failed, exitCode: 7), run(TaskRunState.running)].map(t.exitText),
+      [
+        run(TaskRunRecordStatus.timedOut),
+        run(TaskRunRecordStatus.failed, exitCode: 7),
+        run(TaskRunRecordStatus.running),
+      ].map(t.exitText),
       ['timeout', '7', '—'],
     );
   });
 
   test('says when a task runs', () {
     expect(t.scheduleText(null), 'Run by hand');
-    expect(t.scheduleText(const IntervalSchedule('6h')), 'Every 6h');
-    expect(t.scheduleText(const CronSchedule('0 2 * * *', timeZone: 'UTC')), 'Every day at 02:00 · UTC');
+    expect(t.scheduleText(const ConfiguredTaskSchedule(everySeconds: 21600)), 'Every 6h');
+    expect(t.scheduleText(const ConfiguredTaskSchedule(cron: '0 2 * * *')), 'Every day at 02:00 · UTC');
+    expect(
+      t.scheduleText(const ConfiguredTaskSchedule(cron: '0 2 * * *', timeZone: 'UTC')),
+      'Every day at 02:00 · UTC',
+    );
     expect(const ['0 * * * *', '0 9 * * 1-5', '5 2 1 * *', '0 9 * * 0', '0 9 * * 6', '*/5 * * * *'].map(t.cronText), [
       'Every hour', 'Weekdays at 09:00', 'First of the month at 02:05', 'Sundays at 09:00', 'Saturdays at 09:00', //
       'Every 5 min',
@@ -99,22 +140,23 @@ void main() {
   });
 
   test('sums up a check', () {
-    String sum(TaskRunState state, List<CheckedTool> tools, {int? exitCode}) =>
+    String sum(TaskRunRecordStatus state, List<CheckedTool> tools, {int? exitCode}) =>
         t.checkSummary(TaskCheckReport(checkedAt: start, tools: tools, runState: state, exitCode: exitCode));
     const node = CheckedTool('node', ToolState.found, version: 'v20');
     const pnpm = CheckedTool('pnpm', ToolState.missing);
     const jq = CheckedTool('jq', ToolState.unknown);
-    expect(sum(TaskRunState.succeeded, const []), 'no tools named · the run succeeded');
-    expect(sum(TaskRunState.timedOut, const [node]), '1 tool found · the run timed out');
-    expect(sum(TaskRunState.cancelled, const [node, node]), 'all 2 tools found · the run was cancelled');
+    expect(sum(TaskRunRecordStatus.succeeded, const []), 'no tools named · the run succeeded');
+    expect(sum(TaskRunRecordStatus.timedOut, const [node]), '1 tool found · the run timed out');
+    expect(sum(TaskRunRecordStatus.cancelled, const [node, node]), 'all 2 tools found · the run was cancelled');
     expect(
-      sum(TaskRunState.failed, const [node, pnpm, jq]),
+      sum(TaskRunRecordStatus.failed, const [node, pnpm, jq]),
       'missing pnpm, 1 tool not probed · the run failed (exit ?)',
     );
-    expect(sum(TaskRunState.failed, const [pnpm], exitCode: 127), 'missing pnpm · the run failed (exit 127)');
-    expect(sum(TaskRunState.skipped, const [node]), endsWith('the run was skipped'));
-    expect(sum(TaskRunState.running, const [node]), endsWith('the run is still going'));
-    expect(sum(TaskRunState.missed, const [node]), endsWith('the run was missed'));
+    expect(sum(TaskRunRecordStatus.failed, const [pnpm], exitCode: 127), 'missing pnpm · the run failed (exit 127)');
+    expect(sum(TaskRunRecordStatus.skipped, const [node]), endsWith('the run was skipped'));
+    expect(sum(TaskRunRecordStatus.running, const [node]), endsWith('the run is still going'));
+    expect(sum(TaskRunRecordStatus.missed, const [node]), endsWith('the run was missed'));
+    expect(sum(const TaskRunRecordStatus('newer'), const [node]), endsWith('newer'));
     expect([node, const CheckedTool('jq', ToolState.found), pnpm, jq].map(t.toolText), [
       'found · v20', 'found', 'missing', 'unknown', //
     ]);
@@ -128,8 +170,8 @@ void main() {
           children: [
             for (final now in [start, DateTime(2026, 12, 10), DateTime(2026, 12, 12)])
               Text(context.dayAndTime(start, now: now)),
-            for (final place in TaskPlace.values) PlaceBadge(place),
-            for (final state in [null, ...TaskRunState.values]) RunStateBadge(state),
+            for (final place in TaskListReplyTaskPlace.known) PlaceBadge(place),
+            for (final state in [null, ...TaskRunRecordStatus.known]) RunStateBadge(state),
           ],
         ),
       ),

@@ -146,8 +146,8 @@ void main() {
       expect((form.isAnalyzing, form.source), (true, '/web'));
       async.flushMicrotasks();
       expect((form.isAnalyzing, form.draft.name, form.analysis!.tools.length), (false, 'web-app', 3));
-      client.analysis = const TaskAnalysis(
-        task: TaskDefinition(name: 'api', run: 'go test'),
+      client.analysis = TaskAnalysis(
+        task: taskWith(name: 'api', run: 'go test'),
       );
       unawaited(form.analyze('/api'));
       async.flushMicrotasks();

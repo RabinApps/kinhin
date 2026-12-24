@@ -1,10 +1,10 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/task_template.dart';
 import '../../../schema/host_info.dart';
-import '../../../schema/tasks.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/tasks_controller.dart';
 import '../../components/app_card.dart';
@@ -74,7 +74,7 @@ class _TemplateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final schedule = switch (template.task(template.initialValues, timeZone: '').schedule) {
-      CronSchedule(:final expression) => t.cronText(expression),
+      ConfiguredTaskSchedule(:final cron?) => t.cronText(cron),
       _ => t.tasks.schedule.byHand,
     };
     return AppCard(

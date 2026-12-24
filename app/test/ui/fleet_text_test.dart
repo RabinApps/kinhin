@@ -132,7 +132,7 @@ void main() {
 
   test('counts instances with and without a cap', () {
     expect(t.laneSummary(_overview().lanes.single), 'idle');
-    final record = const VmRecord(id: 'a', phase: VmPhase.warm, createdAt: _date, updatedAt: _date);
+    const record = VmRecord(id: 'a', phase: VmPhase.warm, createdAt: _date, updatedAt: _date);
     expect(t.laneSummary(_overview(records: [record]).lanes.single), '1 instance');
   });
 
@@ -146,7 +146,7 @@ void main() {
   });
 
   test('a job without a name, a repository or a runtime still reads well', () {
-    final busy = const VmRecord(id: 'a', phase: VmPhase.busy, createdAt: _date, updatedAt: _date);
+    const busy = VmRecord(id: 'a', phase: VmPhase.busy, createdAt: _date, updatedAt: _date);
     expect(t.currentJobTitle(_overview(records: [busy]).currentJobs.single), 'Running a job');
     final overview = _overview(
       queued: const [FleetJobsReportEntry(forge: 'github', name: 'build')],

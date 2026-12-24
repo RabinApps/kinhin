@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart' show AppLifecycleState, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
+import 'package:kinhin_app/desktop/fake_tray.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -34,7 +37,7 @@ void main() {
       tester,
       client,
       locale: locale,
-      services: SystemServices(window: window, notifier: notifier, keepAwake: keepAwake),
+      services: SystemServices(window: window, notifier: notifier, keepAwake: keepAwake, tray: FakeTray()),
     );
     return client;
   }
@@ -151,6 +154,59 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       notifier.notices.single.onOpened();
       expect(window.opened, 0);
+    });
+  });
+
+  group('a task', () {
+    /// A bit longer than the wait between two looks of the tray at the tasks.
+    const nextTasks = Duration(seconds: 31);
+
+    Future<void> end(WidgetTester tester, FakeKinhinClient client, TaskRunRecordStatus status) async {
+      client.tasks
+        ..clear()
+        ..add(
+          taskWith(name: 'lint', run: 'lint'),
+          runs: [
+            fakeRun(
+              id: status.raw,
+              task: 'lint',
+              status: status,
+              startedAt: DateTime(2026),
+              reason: status == TaskRunRecordStatus.failed ? exitedWith(3) : null,
+            ),
+          ],
+        );
+      await tester.pump(nextTasks);
+    }
+
+    testWidgets('that fails is told once, also while the window is hidden, and opens', (tester) async {
+      final client = await open(tester);
+      await tester.pump(nextTasks);
+      expect(notices(), isEmpty, reason: 'runs from before the app started are history');
+      hide(tester);
+      await end(tester, client, TaskRunRecordStatus.failed);
+      await tester.pump(nextTasks);
+      expect(notices(), [('The task lint failed', 'exited with code 3')]);
+      notifier.notices.single.onOpened();
+      expect((window.opened, shellOf(tester).section, shellOf(tester).openTask), (1, Section.tasks, 'lint'));
+    });
+
+    testWidgets('that missed a run says so', (tester) async {
+      final client = await open(tester);
+      await end(tester, client, TaskRunRecordStatus.missed);
+      expect(notices(), [('The task lint missed a run', 'missed')]);
+    });
+
+    testWidgets('that works is no news, and one that failed while the daemon was away is told later', (tester) async {
+      final client = await open(tester);
+      await end(tester, client, TaskRunRecordStatus.succeeded);
+      expect(notices(), isEmpty);
+      client.failure = const DaemonNotRunning();
+      await end(tester, client, TaskRunRecordStatus.failed);
+      expect(notices().map((it) => it.$1), ['kinhin fleet not responding']);
+      client.failure = null;
+      await tester.pump(nextTasks);
+      expect(notices().last.$1, 'The task lint failed');
     });
   });
 

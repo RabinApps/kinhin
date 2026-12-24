@@ -3,11 +3,10 @@ import 'package:kinhin_app/client/fake/fake_connection.dart';
 import 'package:kinhin_app/client/fake/fake_host_client.dart';
 import 'package:kinhin_app/models/task_template.dart';
 import 'package:kinhin_app/schema/host_info.dart';
-import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 void main() {
-  TaskDefinition task(TaskTemplate template, [Map<TemplateField, String> values = const {}]) =>
+  ConfiguredTask task(TaskTemplate template, [Map<TemplateField, String> values = const {}]) =>
       template.task({...template.initialValues, ...values}, timeZone: 'Europe/Berlin');
 
   test('a machine offers the templates that work on it', () async {
@@ -81,7 +80,7 @@ void main() {
   test('the values reach the task', () {
     final audit = task(TaskTemplate.dependencyAudit, {TemplateField.level: 'critical'});
     expect(audit.run, contains('--audit-level=critical --json > ../audit.json'));
-    expect((audit.schedule! as CronSchedule).timeZone, 'Europe/Berlin');
+    expect(audit.schedule!.timeZone, 'Europe/Berlin');
     expect(task(TaskTemplate.staleBranches, {TemplateField.staleDays: '30'}).env, {'STALE_DAYS': '30'});
     expect(task(TaskTemplate.endpointUptime, {TemplateField.status: '204'}).env, {'EXPECTED_STATUS': '204'});
     expect(task(TaskTemplate.certificateExpiry, {TemplateField.warnDays: '2'}).run, endsWith('-checkend 172800'));

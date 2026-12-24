@@ -15,6 +15,7 @@ import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
 import '../accounts/accounts_words.dart';
+import '../isolation/account_level.dart';
 import 'machine_step.dart';
 import 'setup_words.dart';
 import 'toolchains_guide.dart';
@@ -22,7 +23,7 @@ import 'toolchains_guide.dart';
 /// What the fleet will serve and where it will run.
 class ReviewCard extends StatelessWidget {
   /// Creates the card.
-  const ReviewCard(this.accounts, this.plan, {super.key, required this.widthClass});
+  const ReviewCard(this.accounts, this.plan, {super.key, required this.widthClass, required this.enabled});
 
   /// The accounts.
   final AccountsForm accounts;
@@ -32,6 +33,9 @@ class ReviewCard extends StatelessWidget {
 
   /// The window's class. In Narrow the summary is rows, since long lines do not fit.
   final WidthClass widthClass;
+
+  /// Whether the user can change anything.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -56,36 +60,39 @@ class ReviewCard extends StatelessWidget {
     return AppCard(
       widthClass: widthClass,
       title: t.title,
-      children: widthClass.isNarrow
-          ? [
-              AppRow(
-                title: t.labels.serving,
-                lines: [
-                  if (serving.isEmpty) t.nothingChosen,
-                  for (final it in serving) t.accountShort(target: it.target, forge: it.forge, name: it.name),
-                ],
-              ),
-              AppRow(title: t.labels.runsOn, lines: [runsOn]),
-              if (plan.buildingImage)
+      children: [
+        ...widthClass.isNarrow
+            ? [
                 AppRow(
-                  title: t.labels.image,
-                  lines: [t.imageShort(gb: imageGigabytes)],
+                  title: t.labels.serving,
+                  lines: [
+                    if (serving.isEmpty) t.nothingChosen,
+                    for (final it in serving) t.accountShort(target: it.target, forge: it.forge, name: it.name),
+                  ],
                 ),
-              if (capacity.isNotEmpty) AppRow(title: t.labels.capacity, lines: [capacity]),
-              if (needed.isNotEmpty) AppRow(title: t.labels.needed, lines: needed),
-            ]
-          : [
-              CodeBox(
-                [
-                  if (serving.isEmpty) t.servingNothing else t.serving,
-                  for (final it in serving) t.account(target: it.target, forge: it.forge, name: it.name),
-                  t.runsOn(runtimes: runsOn),
-                  if (plan.buildingImage) t.image(gb: imageGigabytes),
-                  if (capacity.isNotEmpty) t.capacity(shares: capacity),
-                  if (needed.isNotEmpty) ...['', t.needed, for (final what in needed) t.item(what: what)],
-                ].join('\n'),
-              ),
-            ],
+                AppRow(title: t.labels.runsOn, lines: [runsOn]),
+                if (plan.buildingImage)
+                  AppRow(
+                    title: t.labels.image,
+                    lines: [t.imageShort(gb: imageGigabytes)],
+                  ),
+                if (capacity.isNotEmpty) AppRow(title: t.labels.capacity, lines: [capacity]),
+                if (needed.isNotEmpty) AppRow(title: t.labels.needed, lines: needed),
+              ]
+            : [
+                CodeBox(
+                  [
+                    if (serving.isEmpty) t.servingNothing else t.serving,
+                    for (final it in serving) t.account(target: it.target, forge: it.forge, name: it.name),
+                    t.runsOn(runtimes: runsOn),
+                    if (plan.buildingImage) t.image(gb: imageGigabytes),
+                    if (capacity.isNotEmpty) t.capacity(shares: capacity),
+                    if (needed.isNotEmpty) ...['', t.needed, for (final what in needed) t.item(what: what)],
+                  ].join('\n'),
+                ),
+              ],
+        RefusedAccounts(accounts, enabled: enabled),
+      ],
     );
   }
 }

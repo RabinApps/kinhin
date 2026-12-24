@@ -28,6 +28,9 @@ final class RecordedDaemon implements RpcChannel {
   /// A daemon with only [answers], by method.
   RecordedDaemon.of(this.answers);
 
+  /// The daemon of `ready`, which had no tasks and no telemetry yet, with the answers of one that has.
+  factory RecordedDaemon.withTasks() => RecordedDaemon('ready')..answers.addAll(RecordedDaemon('tasks').answers);
+
   /// What it says to each method: a `payload` or an `error`.
   final Map<String, Object?> answers;
 

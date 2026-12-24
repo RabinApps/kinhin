@@ -350,6 +350,50 @@ void main() {
     expect(t.listStatus(const TokenLeft(DaemonRefused('busy'))), startsWith("Couldn't remove — "));
   });
 
+  group('a server that strict cannot serve', () {
+    FakeKinhinClient refused() {
+      final client = FakeKinhinClient(DemoFleet.running);
+      client.accounts.stored['gitea'] = ForgeId.gitea;
+      client.config.settings = {
+        'accounts': [
+          {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/web', 'instance': 'http://10.0.0.8:3000'},
+          {'name': 'lab', 'forge': 'gitlab', 'scope': 'acme', 'instance': 'http://lab.lan'},
+          {'name': 'github', 'forge': 'github', 'scope': 'acme'},
+        ],
+      };
+      return client;
+    }
+
+    final note = find.textContaining('Strict starts no runner for this account, so its jobs wait.');
+    const trust = 'shared or none means you trust everything that account runs.';
+
+    testWidgets('is said in its card, where the user can trust it', (tester) async {
+      final client = refused();
+      await _open(tester, client, size: const Size(1000, 3000));
+      expect(note, findsNWidgets(2));
+      expect(_in('GitHub', note), findsNothing);
+      expect(_in('Gitea', find.textContaining('10.0.0.8 is on this machine or a private network')), findsOneWidget);
+      expect(_in('Gitea', find.text(trust)), findsOneWidget);
+      await press(tester, _in('Gitea', find.text('Fleet (strict)')));
+      await press(tester, find.widgetWithText(MenuItemButton, 'shared'));
+      final accounts = (await client.config.read()).config!.accounts!;
+      expect([for (final account in accounts) account.isolation], ['shared', null, null]);
+      expect(_in('Gitea', note), findsNothing);
+      expect(note, findsOneWidget, reason: 'the other account keeps its level');
+    });
+
+    testWidgets('says why the level was not saved', (tester) async {
+      final client = refused();
+      await _open(tester, client, size: const Size(1000, 3000));
+      await press(tester, _in('Gitea', find.text('Fleet (strict)')));
+      await pressRefused(tester, client, find.widgetWithText(MenuItemButton, 'none'));
+      expect(find.text("Couldn't save the setting"), findsOneWidget);
+      expect((await client.config.read()).config!.accounts!.first.isolation, isNull);
+    });
+
+    testLayout('Accounts that strict cannot serve', refused, open: (tester) => goTo(tester, Section.accounts));
+  });
+
   testLayout('Accounts', () => FakeKinhinClient(DemoFleet.running), open: (tester) => goTo(tester, Section.accounts));
   testLayout(
     'Accounts with a broken file',

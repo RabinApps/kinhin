@@ -1,0 +1,757 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "telemetry_status",
+        "config_edit",
+        "config_get",
+        "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
+        "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
+        "forge_probe",
+        "host_info",
+        "runtimes_status",
+        "setup_status",
+        "task_cancel",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_run",
+        "task_set_enabled"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "telemetry_status": {
+    "payload": {
+      "enabled": true,
+      "endpoints": {
+        "logs": "http://127.0.0.1:9/v1/logs",
+        "metrics": "http://127.0.0.1:9/v1/metrics",
+        "traces": "http://127.0.0.1:9/v1/traces"
+      },
+      "exportFailures": 20,
+      "jobAttributes": [],
+      "lastFailure": "metrics not sent to http://127.0.0.1:9/v1/metrics: error sending request: client error (Connect): tcp connect error: Connection refused (os error 111)",
+      "lastFailureAt": 819824501.4561968,
+      "otlpProtocol": "http/protobuf",
+      "persist": false,
+      "prometheus": "127.0.0.1:19465",
+      "samplingRatio": 1.0,
+      "signals": [
+        "logs",
+        "metrics",
+        "traces"
+      ],
+      "startedAt": 819824491.4531913
+    }
+  },
+  "first_list": {
+    "payload": {
+      "failed": 0,
+      "localTimeZone": "Etc/UTC",
+      "missed": 0,
+      "succeeded": 0,
+      "tasks": [
+        {
+          "enabled": true,
+          "nextRun": "2026-12-24T23:01:31Z",
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "works",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo all good",
+            "schedule": {
+              "everySeconds": 21600
+            },
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "fails",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo oh no; exit 3",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "counts",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "place": "docker",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "image": "debian:12-slim",
+            "inspectTLS": false,
+            "isolation": "shared",
+            "masked": false,
+            "missed": "skip",
+            "name": "boxed",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "cat /etc/debian_version; ls /.dockerenv",
+            "runtime": "docker",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "place": "unavailable",
+          "placeProblem": "the task cannot run here",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "strict",
+            "masked": false,
+            "missed": "skip",
+            "name": "walled",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo never",
+            "runtime": "tart",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        }
+      ],
+      "timeZones": [
+        "Europe/Berlin",
+        "UTC"
+      ]
+    }
+  },
+  "running_list": {
+    "payload": {
+      "failed": 2,
+      "localTimeZone": "Etc/UTC",
+      "missed": 0,
+      "succeeded": 2,
+      "tasks": [
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "exitCode": 0,
+            "id": "006b0d01",
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "succeeded",
+            "task": "works",
+            "trigger": "manual"
+          },
+          "nextRun": "2026-12-24T23:01:31Z",
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "works",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo all good",
+            "schedule": {
+              "everySeconds": 21600
+            },
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "exitCode": 3,
+            "id": "0ddb4b32",
+            "reason": {
+              "code": 3,
+              "kind": "exited",
+              "message": "exited with code 3"
+            },
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "failed",
+            "task": "fails",
+            "trigger": "manual"
+          },
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "fails",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo oh no; exit 3",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 0,
+            "id": "74e5c41c",
+            "startedAt": "2026-12-24T17:01:39Z",
+            "status": "running",
+            "task": "counts",
+            "trigger": "manual"
+          },
+          "place": "unisolated",
+          "running": 1,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "counts",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:39Z",
+            "exitCode": 0,
+            "id": "3277297f",
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "succeeded",
+            "task": "boxed",
+            "trigger": "manual"
+          },
+          "place": "docker",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "image": "debian:12-slim",
+            "inspectTLS": false,
+            "isolation": "shared",
+            "masked": false,
+            "missed": "skip",
+            "name": "boxed",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "cat /etc/debian_version; ls /.dockerenv",
+            "runtime": "docker",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "id": "56008958",
+            "reason": {
+              "kind": "failed",
+              "message": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed"
+            },
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "failed",
+            "task": "walled",
+            "trigger": "manual"
+          },
+          "place": "unavailable",
+          "placeProblem": "the task cannot run here",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "strict",
+            "masked": false,
+            "missed": "skip",
+            "name": "walled",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo never",
+            "runtime": "tart",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        }
+      ],
+      "timeZones": [
+        "Europe/Berlin",
+        "UTC"
+      ]
+    }
+  },
+  "running_detail": {
+    "payload": {
+      "runs": [
+        {
+          "artifacts": [],
+          "attempts": 0,
+          "id": "74e5c41c",
+          "startedAt": "2026-12-24T17:01:39Z",
+          "status": "running",
+          "task": "counts",
+          "trigger": "manual"
+        }
+      ],
+      "storedSecrets": [],
+      "summary": {
+        "enabled": true,
+        "lastRun": {
+          "artifacts": [],
+          "attempts": 0,
+          "id": "74e5c41c",
+          "startedAt": "2026-12-24T17:01:39Z",
+          "status": "running",
+          "task": "counts",
+          "trigger": "manual"
+        },
+        "place": "unisolated",
+        "running": 1,
+        "task": {
+          "allowRead": [],
+          "artifacts": [],
+          "concurrency": "forbid",
+          "env": {},
+          "inspectTLS": false,
+          "isolation": "none",
+          "masked": false,
+          "missed": "skip",
+          "name": "counts",
+          "network": [],
+          "notify": true,
+          "profile": "generic",
+          "retries": 0,
+          "run": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+          "secrets": {},
+          "timeoutSeconds": 3600
+        }
+      }
+    }
+  },
+  "running_log": {
+    "payload": {
+      "lines": [
+        "line 1",
+        "line 2"
+      ],
+      "truncated": false
+    }
+  },
+  "overlapping": {
+    "error": "task 'counts' is already running (concurrency: forbid)"
+  },
+  "task_run": {},
+  "task_cancel": {},
+  "cancel_again": {
+    "error": "no run '74e5c41c' is going in the daemon"
+  },
+  "unknown_task": {
+    "error": "no task named 'none' (tasks: in the config)"
+  },
+  "task_set_enabled": {},
+  "task_list": {
+    "payload": {
+      "failed": 2,
+      "localTimeZone": "Etc/UTC",
+      "missed": 0,
+      "succeeded": 2,
+      "tasks": [
+        {
+          "enabled": false,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "exitCode": 0,
+            "id": "006b0d01",
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "succeeded",
+            "task": "works",
+            "trigger": "manual"
+          },
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "works",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo all good",
+            "schedule": {
+              "everySeconds": 21600
+            },
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "exitCode": 3,
+            "id": "0ddb4b32",
+            "reason": {
+              "code": 3,
+              "kind": "exited",
+              "message": "exited with code 3"
+            },
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "failed",
+            "task": "fails",
+            "trigger": "manual"
+          },
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "fails",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo oh no; exit 3",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:41Z",
+            "id": "74e5c41c",
+            "reason": {
+              "kind": "cancelled",
+              "message": "cancelled"
+            },
+            "startedAt": "2026-12-24T17:01:39Z",
+            "status": "cancelled",
+            "task": "counts",
+            "trigger": "manual"
+          },
+          "place": "unisolated",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "none",
+            "masked": false,
+            "missed": "skip",
+            "name": "counts",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "for i in $(seq 1 60); do echo line $i; sleep 1; done",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:39Z",
+            "exitCode": 0,
+            "id": "3277297f",
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "succeeded",
+            "task": "boxed",
+            "trigger": "manual"
+          },
+          "place": "docker",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "image": "debian:12-slim",
+            "inspectTLS": false,
+            "isolation": "shared",
+            "masked": false,
+            "missed": "skip",
+            "name": "boxed",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "cat /etc/debian_version; ls /.dockerenv",
+            "runtime": "docker",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        },
+        {
+          "enabled": true,
+          "lastRun": {
+            "artifacts": [],
+            "attempts": 1,
+            "endedAt": "2026-12-24T17:01:34Z",
+            "id": "56008958",
+            "reason": {
+              "kind": "failed",
+              "message": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed"
+            },
+            "startedAt": "2026-12-24T17:01:34Z",
+            "status": "failed",
+            "task": "walled",
+            "trigger": "manual"
+          },
+          "place": "unavailable",
+          "placeProblem": "the task cannot run here",
+          "running": 0,
+          "task": {
+            "allowRead": [],
+            "artifacts": [],
+            "concurrency": "forbid",
+            "env": {},
+            "inspectTLS": false,
+            "isolation": "strict",
+            "masked": false,
+            "missed": "skip",
+            "name": "walled",
+            "network": [],
+            "notify": true,
+            "profile": "generic",
+            "retries": 0,
+            "run": "echo never",
+            "runtime": "tart",
+            "secrets": {},
+            "timeoutSeconds": 3600
+          }
+        }
+      ],
+      "timeZones": [
+        "Europe/Berlin",
+        "UTC"
+      ]
+    }
+  },
+  "task_detail": {
+    "payload": {
+      "runs": [
+        {
+          "artifacts": [],
+          "attempts": 1,
+          "endedAt": "2026-12-24T17:01:34Z",
+          "exitCode": 3,
+          "id": "0ddb4b32",
+          "reason": {
+            "code": 3,
+            "kind": "exited",
+            "message": "exited with code 3"
+          },
+          "startedAt": "2026-12-24T17:01:34Z",
+          "status": "failed",
+          "task": "fails",
+          "trigger": "manual"
+        }
+      ],
+      "storedSecrets": [],
+      "summary": {
+        "enabled": true,
+        "lastRun": {
+          "artifacts": [],
+          "attempts": 1,
+          "endedAt": "2026-12-24T17:01:34Z",
+          "exitCode": 3,
+          "id": "0ddb4b32",
+          "reason": {
+            "code": 3,
+            "kind": "exited",
+            "message": "exited with code 3"
+          },
+          "startedAt": "2026-12-24T17:01:34Z",
+          "status": "failed",
+          "task": "fails",
+          "trigger": "manual"
+        },
+        "place": "unisolated",
+        "running": 0,
+        "task": {
+          "allowRead": [],
+          "artifacts": [],
+          "concurrency": "forbid",
+          "env": {},
+          "inspectTLS": false,
+          "isolation": "none",
+          "masked": false,
+          "missed": "skip",
+          "name": "fails",
+          "network": [],
+          "notify": true,
+          "profile": "generic",
+          "retries": 0,
+          "run": "echo oh no; exit 3",
+          "secrets": {},
+          "timeoutSeconds": 3600
+        }
+      }
+    }
+  },
+  "task_log": {
+    "payload": {
+      "lines": [
+        "oh no"
+      ],
+      "truncated": false
+    }
+  }
+}

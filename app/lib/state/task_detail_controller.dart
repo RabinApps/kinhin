@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../client/tasks_client.dart';
 import '../schema/tasks.dart';
 import 'live_controller.dart';
@@ -6,16 +8,16 @@ import 'task_checker.dart';
 /// A task, its runs, and the one run whose output is on screen.
 final class OpenTask {
   /// Creates the picture.
-  const OpenTask(this.detail, {this.run, this.log = const TaskLog([])});
+  const OpenTask(this.detail, {this.run, this.log = const TaskLogReply(lines: [], truncated: false)});
 
   /// The task and its runs.
-  final TaskDetail detail;
+  final TaskDetailReply detail;
 
   /// The run on screen; null for a task that never ran.
-  final TaskRun? run;
+  final TaskRunRecord? run;
 
   /// The output of [run].
-  final TaskLog log;
+  final TaskLogReply log;
 }
 
 /// The open task. It lives as long as the page shows that task.
@@ -61,7 +63,7 @@ final class TaskDetailController extends LiveController<OpenTask> {
     if (run == null) return OpenTask(detail);
     final before = value;
     // The output of a run that has ended does not change.
-    final known = before?.run?.id == run.id && before!.run!.state != TaskRunState.running;
+    final known = before?.run?.id == run.id && !before!.run!.isRunning;
     return OpenTask(detail, run: run, log: known ? before.log : await _client.log(run.id));
   }
 

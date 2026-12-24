@@ -79,6 +79,7 @@ extension RuntimesText on Translations {
     RouteProblem.exists => runtimesPage.addRoute.problem.exists(pattern: pattern.trim()),
     RouteProblem.consent =>
       onMac ? runtimesPage.addRoute.problem.consentMac : runtimesPage.addRoute.problem.consentOther,
+    RouteProblem.noRuntime => toolchains.base.none,
   };
 
   /// What a container pool is and does, one line each. [takesUnmatched] says that it is the default pool now, and

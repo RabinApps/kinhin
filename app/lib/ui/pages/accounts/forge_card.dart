@@ -9,6 +9,7 @@ import '../../components/app_card.dart';
 import '../../components/basics.dart';
 import '../../components/fields.dart';
 import '../../theme/width_class.dart';
+import '../isolation/account_level.dart';
 import 'account_fields.dart';
 import 'accounts_words.dart';
 import 'combo_field.dart';
@@ -122,6 +123,7 @@ class ForgeCard extends StatelessWidget {
                 ),
               ),
             Note(context.onMac ? hint.$1 : hint.$2),
+            RefusedAccounts(form, only: account.name, enabled: enabled && !account.isChecking),
             TokenNeedsPanel(
               t.tokenNeeds(forge, scope: account.scope, server: account.server),
               tokenRefused: account.status is TokenRefused,

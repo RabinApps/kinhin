@@ -3,6 +3,7 @@
   "subtitleMachine": "How jobs and tasks are kept apart from this machine and from each other.",
   "openConfig": "Open config.yaml",
   "saveFailed": "Couldn't save the setting",
+  "unchecked": "The daemon can't say whether sandboxed tasks can run here, so nothing in this list counts as ready.",
   "banner": {
     "ownUserAllowed": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
     "ownUserAllowedMachine": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs.",
@@ -72,7 +73,8 @@
     "gvisorUnknown": "Checking for a runsc runtime…",
     "gvisorMissing": "Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.",
     "gvisorMissingMachine": "Unavailable: no runsc runtime was found on this machine. Install gVisor to turn this on.",
-    "gvisorFound": "runsc was found, but config.yaml has no gVisor setting to turn on yet.",
+    "gvisorOff": "runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.",
+    "gvisorNotChecked": "Not checked: the daemon does not say whether there is a runsc runtime. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.",
     "unsetMeans": "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it.",
     "olderServers": "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
   },
@@ -82,6 +84,7 @@
     "level": "Isolation level of {name}",
     "followsFleet": "Fleet ({mode})",
     "refused": "Strict starts no runner for this account, so its jobs wait.",
+    "unreachable": "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.",
     "trust": "`shared` or `none` means you trust everything that account runs."
   },
   "runners": {
@@ -147,6 +150,7 @@
     "installHint": "The app does not install them. Run these commands yourself.",
     "ready": "The sandbox users are installed.",
     "checking": "Checking the sandbox users…",
+    "unknown": "Not checked: the daemon does not say whether the sandbox users are installed. Strict sandboxed tasks are refused until they are.",
     "missingBanner": "The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.",
     "brokenBanner": "The sandbox users aren't ready. Strict sandboxed tasks may be refused.",
     "installCommand": "Install the sandbox users and their tools in Terminal (one command):",

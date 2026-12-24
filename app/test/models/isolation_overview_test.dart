@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/models/isolation_overview.dart';
 import 'package:kinhin_app/schema/sandbox_status.dart';
@@ -219,5 +221,93 @@ void main() {
       const users = SandboxUsers(installed: false, ok: false, problems: ['not trusted']);
       expect(users.state, SandboxUsersState.needsAttention);
     });
+  });
+
+  group('an account that strict cannot serve', () {
+    Map<String, String> refused(Map<String, Object?> account, [Map<String, Object?> more = const {}]) => _overview({
+      'accounts': [_account(forge: 'gitea', scope: 'acme/web', more: account)],
+      ...more,
+    }).refusedServers;
+    Map<String, Object?> hostRoute(String pattern) => {
+      'runtimes': {
+        'routes': [
+          {'pattern': pattern, 'runtime': 'host', 'isolation': 'none', 'consent': true},
+        ],
+      },
+    };
+    const private = {'instance': 'http://192.168.1.2:3000'};
+
+    test('has its server on a private network', () {
+      expect(refused(private), {'acct': '192.168.1.2'});
+      expect(refused(const {'instance': 'https://git.example.com'}), isEmpty);
+      expect(refused(const {}), isEmpty);
+    });
+
+    test('is served once its own level or the fleet is looser', () {
+      expect(refused(const {...private, 'isolation': 'shared'}), isEmpty);
+      expect(refused(private, const {'isolation': 'none'}), isEmpty);
+      expect(refused(const {...private, 'isolation': 'strict'}, const {'isolation': 'none'}), hasLength(1));
+    });
+
+    test('is served by a route of its own to the host', () {
+      expect(refused(private, hostRoute('Acme/Web@ci.yml')), isEmpty);
+      expect(refused(const {...private, 'scope': 'acme'}, hostRoute('acme/ios')), isEmpty);
+      expect(refused(const {...private, 'scope': 'acme'}, hostRoute('acme2/ios')), hasLength(1));
+    });
+
+    test('is also the one that the daemon names', () {
+      final overview = _overview({
+        'accounts': [_account()],
+      });
+      expect(overview.refusedAccounts(const {}), isEmpty);
+      expect(overview.refusedAccounts(const {'acct', 'gone'}).single.name, 'acct');
+    });
+  });
+
+  group('the alert of the fleet', () {
+    FleetStatus status(String message, {String source = 'isolation'}) => FleetStatus(
+      running: true,
+      paused: false,
+      capacityCap: 1,
+      jobCapacity: 1,
+      alerts: [FleetStatusAlert(source: source, message: message)],
+      lastError: message,
+      queueDepth: 0,
+      desired: 0,
+      records: const [],
+      updatedAt: ReferenceDate.fromDateTime(DateTime(2026)),
+    );
+    const rest = '; jobs that need strict wait there (kinhin doctor says why; isolation: shared lets them run)';
+
+    test('names the accounts that get no runner at all', () {
+      const text = 'isolation: strict refuses accounts.gitea, docker, accounts.old on tart, accounts.b$rest';
+      expect(accountsRefusedByFleet(status(text)), {'gitea', 'b'});
+      expect(accountsRefusedByFleet(status('something new')), isEmpty);
+      expect(accountsRefusedByFleet(status(text, source: 'vm:1')), isEmpty);
+      expect(accountsRefusedByFleet(null), isEmpty);
+    });
+
+    test('has the words of both daemons', () {
+      for (final file in const [
+        '../Sources/KinhinKit/Fleet/FleetReconcile+StrictRefusal.swift',
+        '../crates/kinhin-fleet/src/engine.rs',
+      ]) {
+        final source = File(file).readAsStringSync();
+        expect(
+          source,
+          contains(RegExp(r'"isolation: strict refuses (\{\}|\\\(.*\)); jobs that need strict wait there')),
+        );
+      }
+    });
+  });
+
+  test('gVisor is on when the file has it', () {
+    expect(_overview(const {}).gvisor, isFalse);
+    expect(
+      _overview(const {
+        'docker': {'runtime_sandbox': 'gvisor'},
+      }).gvisor,
+      isTrue,
+    );
   });
 }

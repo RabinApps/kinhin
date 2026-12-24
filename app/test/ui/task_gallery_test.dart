@@ -118,7 +118,7 @@ void main() {
     final saved = client.tasks.saved.singleWhere((task) => task.name == 'audit');
     expect(saved.run, contains('--audit-level=critical'));
     expect(saved.artifacts, ['audit.json']);
-    expect((saved.schedule! as CronSchedule).expression, '0 3 * * *');
+    expect(saved.schedule!.cron, '0 3 * * *');
     expect(saved.timeout, const Duration(minutes: 15));
   });
 

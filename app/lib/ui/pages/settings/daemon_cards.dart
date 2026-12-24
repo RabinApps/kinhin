@@ -142,3 +142,25 @@ class SandboxCard extends StatelessWidget {
     );
   }
 }
+
+/// That nobody could look at the sandbox users of this Mac.
+class UnknownSandboxCard extends StatelessWidget {
+  /// Creates the card.
+  const UnknownSandboxCard({super.key, required this.widthClass});
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.settings.sandbox;
+    return AppCard(
+      widthClass: widthClass,
+      title: t.title,
+      children: [
+        AppRow(title: t.users, value: t.notChecked),
+        Note(t.unknown, color: context.colors.warn),
+      ],
+    );
+  }
+}

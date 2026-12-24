@@ -165,6 +165,8 @@
     "ready": "Installed",
     "notInstalled": "Not installed",
     "needsAttention": "Needs attention",
+    "notChecked": "Not checked",
+    "unknown": "This version cannot look at the sandbox users, so they may still be on this Mac.",
     "missing": "The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.",
     "broken": "The sandbox users aren't ready. Strict sandboxed tasks may be refused.",
     "installWith": "Install the sandbox users and their tools in Terminal (one command):",
@@ -192,6 +194,11 @@
     "wordMessage": "kinhin will permanently delete everything listed above. There is no undo and nothing is kept.",
     "wordHint": "type {word}",
     "erase": "Erase",
+    "sandboxToo": {
+      "title": "Remove sandbox users too?",
+      "message": "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.",
+      "confirm": "Remove them"
+    },
     "scopes": {
       "config": "Config & credentials",
       "daemon": "Daemon",

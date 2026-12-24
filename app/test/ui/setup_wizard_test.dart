@@ -600,6 +600,46 @@ void main() {
     expect(shellOf(tester).section, Section.fleet);
   });
 
+  group('an account that strict cannot serve', () {
+    FakeKinhinClient refused() {
+      final client = _client(tart: SetupToolState.installed, docker: SetupToolState.installed)
+        ..accounts.stored['gitea'] = ForgeId.gitea;
+      client.config.settings = {
+        'accounts': [
+          {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/web', 'instance': 'http://127.0.0.1:3000'},
+        ],
+        'docker': {'enabled': true},
+      };
+      return client;
+    }
+
+    testWidgets('is said before the fleet starts, and the fleet still does not start by itself', (tester) async {
+      final client = refused();
+      await _open(tester, client);
+      final note = find.textContaining('127.0.0.1 is on this machine or a private network');
+      expect(note, findsOneWidget, reason: 'where the server is typed');
+      await _skip(tester, 2);
+      expect(note, findsOneWidget);
+      expect(find.text('Ready to start.'), findsNothing);
+      expect(canPress(tester, 'Start fleet'), isTrue);
+      await press(tester, find.text('Fleet (strict)'));
+      await press(tester, find.widgetWithText(MenuItemButton, 'shared'));
+      expect(note, findsNothing);
+      expect(find.text('Ready to start.'), findsOneWidget);
+      final config = (await client.config.read()).config!;
+      expect((config.accounts!.single.isolation, config.autostart?.value), ('shared', false));
+    });
+
+    testLayout(
+      'Setup, step 3 with an account that strict refuses',
+      refused,
+      open: (tester) async {
+        await tester.pumpAndSettle();
+        await _skip(tester, 2);
+      },
+    );
+  });
+
   testLayout(
     'Setup, step 1',
     _client,

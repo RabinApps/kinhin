@@ -9,7 +9,7 @@ import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/task_checker.dart';
 
 void main() {
-  const task = TaskDefinition(name: 'new', run: 'pnpm test');
+  final task = taskWith(name: 'new', run: 'pnpm test');
   late FakeTasksClient client;
   late TaskChecker checker;
   setUp(() {

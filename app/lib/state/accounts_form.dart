@@ -132,6 +132,9 @@ final class AccountsForm extends ChangeNotifier {
   Future<bool> _edit(List<ConfigEdit> Function(Config config) edits) =>
       isSetup ? editInSetup(_config, edits) : editWhenIdle(_config, edits);
 
+  /// Makes [edits] to `config.yaml` as the page that owns the form does. Throws an [RpcFailure] when they are not saved.
+  Future<void> edit(List<ConfigEdit> edits) => _edit((_) => edits);
+
   void _follow() {
     final config = _settings;
     final credentials = _accounts.value;

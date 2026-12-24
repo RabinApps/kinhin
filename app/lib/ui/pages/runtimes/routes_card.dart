@@ -45,6 +45,7 @@ class RoutesCard extends StatelessWidget {
     final split = context.watch<SplitController>();
     final budget = split.budget;
     final caps = split.caps;
+    final defaults = defaultableRuntimes(budget?.pools ?? const []);
 
     Widget labels(String label, String key, List<String> value) => CommitField(
       label: label,
@@ -78,12 +79,12 @@ class RoutesCard extends StatelessWidget {
         const SizedBox(height: 8),
         AppButton(words.add, onPressed: enabled ? () => showSheet<void>(context, (_) => const AddRouteSheet()) : null),
         const SizedBox(height: 14),
-        if (budget != null && budget.pools.length > 1)
+        if (budget != null && defaults.length > 1)
           AppSelect<RuntimeId>(
             label: words.defaultRuntime,
             help: words.defaultHelp,
             value: budget.defaultRuntime,
-            options: {for (final runtime in budget.pools) runtime: t.runtimeName(runtime)},
+            options: {for (final runtime in defaults) runtime: t.runtimeName(runtime)},
             onChanged: enabled
                 ? (runtime) => saveSettings(context, (now) => [defaultRuntimeEdit(runtime, now, budget)])
                 : null,

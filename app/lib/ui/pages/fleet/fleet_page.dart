@@ -117,7 +117,15 @@ class FleetPage extends StatelessWidget {
           text,
           widthClass: widthClass,
           color: colors.error,
-          action: hasNoFleet(status) ? _repair(context) : null,
+          action: hasNoFleet(status)
+              ? _repair(context)
+              : isIsolationError(status)
+              ? AppButton(
+                  t.sections.isolation,
+                  small: true,
+                  onPressed: () => context.read<ShellModel>().select(Section.isolation),
+                )
+              : null,
         ),
       ...daemonBanners(context, widthClass: widthClass),
       if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),

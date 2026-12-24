@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../../desktop/tray.dart';
 import '../../i18n/translations.g.dart';
 import '../../models/app_version.dart';
@@ -68,7 +70,7 @@ TrayMenu trayMenu(
   required DaemonMismatch? mismatch,
   required DaemonProblem? daemonProblem,
   required bool isDaemonBusy,
-  required TaskList? tasks,
+  required TaskListReply? tasks,
   required bool needsSetup,
   required AppVersion version,
   required UpdateController updates,
@@ -169,7 +171,7 @@ String _instanceText(Translations t, InstanceView instance) {
 /// What runs, what is next, what failed last, and a way to run each task.
 Iterable<TrayEntry> _taskRows(
   Translations t,
-  TaskList list, {
+  TaskListReply list, {
   required bool scheduled,
   required TrayActions actions,
   required DateTime now,
@@ -183,7 +185,7 @@ Iterable<TrayEntry> _taskRows(
     }
     final next = [
       for (final task in list.tasks)
-        if (task.nextRun case final at? when task.enabled) (task.task.name, at),
+        if (task.nextRun case final at? when task.enabled) (task.task.name, at.local),
     ]..sort((a, b) => a.$2.compareTo(b.$2));
     if (next.firstOrNull case (final name, final at)?) {
       yield TrayAction(
@@ -196,16 +198,16 @@ Iterable<TrayEntry> _taskRows(
     final failed = [
       for (final task in list.tasks)
         if (task.lastRun case final run? when run.hasFailed) run,
-    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    ]..sort((a, b) => b.startedAt.toDateTime().compareTo(a.startedAt.toDateTime()));
     if (failed.firstOrNull case final run?) {
-      final at = run.startedAt.toLocal();
+      final at = run.startedAt.local;
       yield TrayAction(t.tray.taskFailed(name: run.task, time: t.clock(at.hour, at.minute)));
     }
     yield TraySubmenu(t.tray.runTask, [
       for (final task in list.tasks)
         TrayAction(
           task.task.name,
-          onChosen: task.place == TaskPlace.unavailable ? null : () => actions.runTask(task.task.name),
+          onChosen: task.place == TaskListReplyTaskPlace.unavailable ? null : () => actions.runTask(task.task.name),
         ),
     ]);
   } else {

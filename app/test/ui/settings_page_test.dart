@@ -528,6 +528,14 @@ void main() {
       expect(find.text('Repair them in Terminal (one command):'), findsOneWidget);
     });
 
+    testWidgets('that nobody can look at are not called fine', (tester) async {
+      client.settings.sandboxUsers = null;
+      await open(tester);
+      expect(find.text('Not checked'), findsOneWidget);
+      expect(find.textContaining('so they may still be on this Mac'), findsOneWidget);
+      expect(_button('Uninstall sandbox'), findsNothing);
+    });
+
     testWidgets('are not there on Linux, and nothing speaks of a Mac', (tester) async {
       client.host.system = HostSystem.linux;
       await open(tester);
@@ -547,6 +555,10 @@ void main() {
       expect(_enabled(tester, _onTop('Continue')), isFalse, reason: 'nothing is chosen yet');
       await _tap(tester, find.widgetWithText(ChoiceBox, scope));
       await _tap(tester, _onTop('Continue'));
+      if (scope == 'Everything') {
+        expect(find.text('Remove sandbox users too?'), findsOneWidget);
+        await _tap(tester, _onTop('Remove them'));
+      }
       expect(find.text('Reset kinhin — $scope?'), findsOneWidget);
       await _tap(tester, _onTop('Continue'));
     }
@@ -566,6 +578,28 @@ void main() {
       await _tap(tester, _onTop('Cancel'));
       expect(client.jobs.requests, isEmpty);
       expect(_enabled(tester, _button('Reset kinhin…')), isTrue);
+    });
+
+    testWidgets('of everything asks about the sandbox users, whatever else is known of them', (tester) async {
+      client.settings.knowsSandboxUsers = false;
+      await open(tester);
+      await _tap(tester, _button('Reset kinhin…'));
+      await _tap(tester, find.widgetWithText(ChoiceBox, 'Everything'));
+      await _tap(tester, _onTop('Continue'));
+      expect(find.textContaining('also removes the kinhin sandbox users (_kinhinsb*)'), findsOneWidget);
+      await _tap(tester, _onTop('Cancel'));
+      expect(find.byType(AppDialog), findsNothing);
+      expect(client.jobs.requests, isEmpty);
+    });
+
+    testWidgets('of everything does not ask about them on Linux', (tester) async {
+      client.host.system = HostSystem.linux;
+      await open(tester);
+      await _tap(tester, _button('Reset kinhin…'));
+      await _tap(tester, find.widgetWithText(ChoiceBox, 'Everything'));
+      await _tap(tester, _onTop('Continue'));
+      expect(find.text('Remove sandbox users too?'), findsNothing);
+      expect(find.text('Reset kinhin — Everything?'), findsOneWidget);
     });
 
     testWidgets('only the exact word erases', (tester) async {

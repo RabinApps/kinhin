@@ -331,6 +331,11 @@ String? configAlert(FleetStatus? status) =>
 /// The last error of the fleet. A problem with the file is none: the daemon repeats it there, and [configAlert] has it.
 String? fleetError(FleetStatus? status) => status?.lastError == configAlert(status) ? null : status?.lastError;
 
+/// Whether the [fleetError] is about what `isolation:` keeps from starting, so that the Isolation page helps.
+bool isIsolationError(FleetStatus? status) => (status?.alerts ?? const []).any(
+  (alert) => const {'isolation', 'host-sandbox'}.contains(alert.source) && alert.message == status?.lastError,
+);
+
 /// Whether the daemon runs without a fleet, because it could not load the settings or the tokens. Then the last error
 /// says why.
 bool hasNoFleet(FleetStatus? status) =>

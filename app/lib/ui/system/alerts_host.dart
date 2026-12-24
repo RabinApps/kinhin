@@ -13,11 +13,14 @@ import '../../state/fleet_controller.dart';
 import '../../state/host_controller.dart';
 import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
+import '../../state/task_alerts.dart';
+import '../../state/tasks_controller.dart';
+import '../pages/tasks/task_text.dart';
 import '../words/common_words.dart';
 
-/// Tells the user what happened to the fleet while nobody was looking, for as long as the app runs.
+/// Tells the user what happened to the fleet and the tasks while nobody was looking, for as long as the app runs.
 ///
-/// A hidden window draws no frames, so this listens to the fleet itself, and takes the words of the language at that
+/// A hidden window draws no frames, so this listens to them itself, and takes the words of the language at that
 /// moment instead of those of the last frame.
 class AlertsHost extends StatefulWidget {
   /// Creates the host.
@@ -38,7 +41,9 @@ class AlertsHost extends StatefulWidget {
 
 class _AlertsHostState extends State<AlertsHost> {
   final FleetAlerts _alerts = FleetAlerts();
+  final TaskAlerts _taskAlerts = TaskAlerts();
   late final FleetController _fleet = context.read<FleetController>();
+  late final TasksController _tasks = context.read<TasksController>();
   late final DaemonController _daemon = context.read<DaemonController>();
   late final HostController _host = context.read<HostController>();
   late final SetupController _setup = context.read<SetupController>();
@@ -48,6 +53,7 @@ class _AlertsHostState extends State<AlertsHost> {
   void initState() {
     super.initState();
     _fleet.addListener(_observe);
+    _tasks.addListener(_observeTasks);
   }
 
   void _observe() {
@@ -58,6 +64,24 @@ class _AlertsHostState extends State<AlertsHost> {
     if (failure != null && _daemon.isBusy) return;
     for (final alert in _alerts.observe(status: value, failure: failure)) {
       unawaited(widget.notifier.show(_notice(alert)));
+    }
+  }
+
+  /// `TrayHost` asks for the tasks twice a minute, also while no page shows them.
+  void _observeTasks() {
+    final list = _tasks.value;
+    if (list == null || _tasks.failure != null) return;
+    for (final run in _taskAlerts.observe(list)) {
+      final isMissed = run.status == TaskRunRecordStatus.missed;
+      unawaited(
+        widget.notifier.show(
+          Notice(
+            title: isMissed ? t.system.taskMissed(name: run.task) : t.system.taskFailed(name: run.task),
+            body: t.runMessage(run),
+            onOpened: () => _open((shell) => shell.showTask(run.task)),
+          ),
+        ),
+      );
     }
   }
 
@@ -92,6 +116,7 @@ class _AlertsHostState extends State<AlertsHost> {
   @override
   void dispose() {
     _fleet.removeListener(_observe);
+    _tasks.removeListener(_observeTasks);
     super.dispose();
   }
 

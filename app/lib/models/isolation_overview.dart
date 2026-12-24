@@ -1,6 +1,7 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../schema/sandbox_status.dart';
+import 'private_server.dart';
 
 /// How far a job is kept apart from the machine and from other jobs: `isolation:` in `config.yaml`. From the loosest to
 /// the tightest.
@@ -88,6 +89,30 @@ final class IsolationOverview {
         mode: IsolationMode.of(account.isolation),
       ),
   ];
+
+  /// The accounts that get no runner, as far as the file alone tells: they are strict, and their server is one that a
+  /// strict runner cannot reach. Each has the host of that server. An account with a route to the host is served there.
+  late final Map<String, String> refusedServers = {
+    for (final account in _accounts)
+      if (_runnerMode(account) == IsolationMode.strict && !_hasHostRoute('${account.scope?.value ?? ''}'))
+        '${account.name?.value ?? ''}': ?privateHost(account.instance?.value),
+  };
+
+  /// The accounts of the file that get no runner: the [refusedServers], and those that the daemon named in [said].
+  List<AccountIsolation> refusedAccounts(Set<String> said) => [
+    for (final account in accounts)
+      if (refusedServers.containsKey(account.name) || said.contains(account.name)) account,
+  ];
+
+  bool _hasHostRoute(String scope) {
+    final name = scope.toLowerCase();
+    return _hostRoutes
+        .map((route) => (route.pattern ?? '').toLowerCase())
+        .any((pattern) => pattern == name || pattern.startsWith('$name/') || pattern.startsWith('$name@'));
+  }
+
+  /// Whether strict containers are set to run under gVisor.
+  bool get gvisor => config.docker?.runtimeSandbox != null;
 
   /// Whether the runners of a shared Linux guest are sandboxed.
   bool get runnerSandbox => _isOn(config.runnerSandbox);
@@ -201,6 +226,17 @@ final class IsolationOverview {
   static bool _isOn(Toggle? toggle) =>
       const {'true', 'yes', 'on', 'y'}.contains('${toggle?.value ?? false}'.toLowerCase());
 }
+
+/// The accounts that the fleet says get no runner, because `strict` cannot serve them. One that is refused in a part of
+/// the fleet only is not among them.
+Set<String> accountsRefusedByFleet(FleetStatus? status) => {
+  for (final alert in status?.alerts ?? const <FleetStatusAlert>[])
+    if (alert.source == 'isolation')
+      for (final entry
+          in RegExp('^isolation: strict refuses (.*?); jobs').firstMatch(alert.message)?[1]?.split(', ') ??
+              const <String>[])
+        if (entry.startsWith('accounts.') && !entry.contains(' on ')) entry.substring('accounts.'.length),
+};
 
 /// Whether strict sandboxed tasks can run.
 enum SandboxUsersState {

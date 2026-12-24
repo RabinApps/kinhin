@@ -387,6 +387,89 @@ void main() {
     expect(columns(), 3);
   });
 
+  group('a daemon that says nothing about the sandbox', () {
+    FakeKinhinClient old([HostSystem system = HostSystem.macos]) {
+      final client = FakeKinhinClient(DemoFleet.running)..host.system = system;
+      client.isolation.isUnknown = true;
+      return client;
+    }
+
+    testWidgets('still has the settings, and they can be changed', (tester) async {
+      final client = await _open(tester, prepare: (client) => client.isolation.isUnknown = true);
+      expect(find.textContaining('This page needs a newer daemon.'), findsOneWidget);
+      for (final card in const [JobsCard, AccountsCard, RunnersCard, HostCard]) {
+        expect(find.byType(card), findsOneWidget);
+        final grey = find.ancestor(of: find.byType(card), matching: find.byType(Opacity));
+        expect(tester.widget<Opacity>(grey.first).opacity, 1);
+      }
+      await _tap(tester, find.byTooltip('Runners per VM: more'));
+      expect((await client.config.read()).config!.runnersPerVm, 2);
+    });
+
+    testWidgets('does not look ready', (tester) async {
+      await _open(tester, prepare: (client) => client.isolation.isUnknown = true);
+      for (final part in const ['Sandbox engine', 'Sandbox as your own user', 'Sandbox users']) {
+        expect(_inRow(part, 'Not checked'), findsOneWidget);
+      }
+      expect(find.textContaining('nothing in this list counts as ready'), findsOneWidget);
+      expect(find.textContaining('Not checked: the daemon does not say whether there is a runsc'), findsOneWidget);
+      for (final card in const [ProfileCard, EngineCard, OwnUserCard, SandboxUsersCard]) {
+        expect(find.byType(card), findsNothing);
+      }
+      expect(find.textContaining('Tested live'), findsNothing);
+    });
+
+    for (final (system, parts) in const [(HostSystem.linux, 1), (HostSystem.windows, 0)]) {
+      testWidgets('speaks on ${system.raw} only of what that has', (tester) async {
+        await _open(
+          tester,
+          prepare: (client) => client
+            ..host.system = system
+            ..isolation.isUnknown = true,
+        );
+        expect(find.byType(UncheckedCard), parts == 0 ? findsNothing : findsOneWidget);
+        expect(_inCard(UncheckedCard, find.byType(AppRow)), findsNWidgets(parts));
+        expect(find.byType(JobsCard), findsOneWidget);
+      });
+    }
+
+    testLayout('Isolation that was not checked', old, open: (tester) => goTo(tester, Section.isolation));
+  });
+
+  testWidgets('says why an account gets no runner, by the file and by the fleet', (tester) async {
+    await _open(
+      tester,
+      settings: const {
+        'accounts': [
+          {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/api', 'instance': 'http://10.0.0.8:3000'},
+          {'name': 'github', 'forge': 'github', 'scope': 'acme'},
+          {'name': 'gitlab', 'forge': 'gitlab', 'scope': 'acme'},
+        ],
+      },
+      prepare: (client) => client.strictRefuses = 'accounts.github, accounts.gitlab on tart',
+    );
+    const refused = 'Strict starts no runner for this account, so its jobs wait.';
+    expect(find.textContaining(refused), findsNWidgets(2));
+    expect(find.textContaining('$refused 10.0.0.8 is on this machine or a private network'), findsOneWidget);
+  });
+
+  testWidgets('shows that gVisor is on in the file', (tester) async {
+    await _open(
+      tester,
+      settings: const {
+        'docker': {'runtime_sandbox': 'gvisor'},
+      },
+      prepare: (client) => client.isolation.gvisorInstalled = true,
+    );
+    final on = tester.widget<AppSwitch>(_inCard(JobsCard, find.byType(AppSwitch)));
+    expect((on.value, on.onChanged), (true, null));
+    final how = find.text('runsc was found. docker.runtime_sandbox: gvisor in config.yaml turns this on.');
+    expect(how, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, prepare: (client) => client.isolation.gvisorInstalled = true);
+    expect(how, findsOneWidget);
+  });
+
   // With everything that can go wrong, which is the longest page.
   FakeKinhinClient client() {
     final client = FakeKinhinClient(DemoFleet.running);

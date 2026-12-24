@@ -147,7 +147,7 @@ panel of a changed row.
 The status lines are those of `FleetStatusFormatter.summary` in the Swift app; `ui/tray/tray_text.dart` has them.
 
 **Notifications.** `state/fleet_alerts.dart` finds what is new in each answer of the fleet, `ui/system/alerts_host.dart` finds the words and where a click goes, and
-`desktop/native_notifier.dart` shows them. They follow the Swift app's `FleetAlerts`. Nothing is told until setup is finished.
+`desktop/native_notifier.dart` shows them. They follow the Swift app's `FleetAlerts`. Nothing of the fleet is told until setup is finished. `TaskAlerts` adds the runs of tasks that went wrong.
 
 - **macOS** asks for permission at the first notification, not at launch. The plugin makes itself the notification center's delegate, which also shows notifications while the app is in
   front, so `AppDelegate` must not set another one.
@@ -273,11 +273,12 @@ session, on macOS or on Windows, or with the Swift CLI.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
    job runs, and replace the forge's address.
    With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
-   with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`). Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live`:
+   with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`).
+   With `--tasks`, on a daemon with the tasks of `test/support/task_examples.dart` and with `telemetry:` on, it runs them (`tasks.json`); that one needs Docker with `debian:12-slim`. Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live` and `tasks`:
    the recordings are of a machine whose Docker is stopped. `live` is older than `setup_status`.
 
 `KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
-with a folder of its own, and looks at the file afterwards. It also checks each reason for having no fleet, the estimates, and, on Linux, `doctor` and `reset`
+with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the estimates, the telemetry, and, on Linux, `doctor` and `reset`
 of the CLI without a daemon. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
 
 `KINHIN_RS=<path of kinhin-rs> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
@@ -312,6 +313,16 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
     itself it uses its own sentence, else the daemon's. Settings that this engine lacks (`unsupported` in `config_validate`) are named in that reason, so no page asks for the list.
   - A daemon without the settings in `config_get` keeps the pages read-only, and "Edit YAML…" opens the file in the user's own editor. For a file that does not load, the
     capabilities in `ping` decide.
+- **Isolation:** the page needs two answers. The settings (levels, accounts, runners per VM, host routes) come from `config.yaml` and work with the Rust daemon. The sandbox comes from `isolation_status`, which
+  it does not have, so that part says "Not checked". The [list of what is missing](parity.md#4-isolation-and-sandboxes) has the fields.
+  - `IsolationOverview` finds the accounts that strict cannot serve from the file; `accountsRefusedByFleet` reads them from the alert `isolation`. `private_server_test.dart` runs the daemon's own table of addresses.
+  - `safety_words_test.dart` compares warnings and consents with the Swift app's texts. A new one belongs in its list.
+- **Tasks:** the list, an open task with its log, run, cancel and the switch use the real daemon, and so do the tray and the notifications. `schema/tasks.dart` only adds to the generated types.
+  - `TasksController.canSave` and `canCheck` come from the capabilities in `ping`. Without them the page leads to the YAML editor. No method is tried to find out.
+  - A config that does not load makes `task_list` fail. The page then shows the reason and no list, never an empty one.
+  - Where a task runs is the daemon's `place`. For `unavailable` there is no button to run it, and `placeProblem` says why.
+  - `TaskAlerts` tells once of a run that failed, took too long or was missed, when the task is on and has `notify`. Runs from before the app started are not told.
+  - The daemon counts the attempts of a run when it ends, so a run that goes on shows no retries.
 - **Setup:** the wizard runs against the real daemon.
   - `host_info` says why there is no fleet. Only `config_missing` and `no_accounts` open the wizard. For the other reasons Fleet shows the reason with a button: Accounts for a missing token,
     "Edit YAML…" for a file that does not load or asks for what the engine lacks. A reason that the app does not know, or none, is only shown.
@@ -329,7 +340,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, and what it refuses), also with
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `telemetry_status`, `task_*` on the machine itself and in Docker, every level of isolation, a host route with consent, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.

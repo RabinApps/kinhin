@@ -7,7 +7,6 @@ import '../../../models/isolation_overview.dart';
 import '../../../models/task_draft.dart';
 import '../../../models/task_template.dart';
 import '../../../schema/host_info.dart';
-import '../../../schema/tasks.dart';
 import '../../../state/isolation_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/task_form_controller.dart';
@@ -21,6 +20,7 @@ import '../../components/live.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import '../accounts/accounts_words.dart';
 import '../isolation/sandbox_users_cards.dart';
 import 'check_report.dart';
 import 'task_rows.dart';
@@ -33,7 +33,7 @@ import 'template_fields.dart';
 Future<void> showTaskSheet(
   BuildContext context, {
   required HostInfo host,
-  TaskDefinition? task,
+  ConfiguredTask? task,
   TaskTemplate? template,
 }) => showSheet<void>(context, (context) => _TaskSheet(host: host, task: task, template: template));
 
@@ -41,7 +41,7 @@ class _TaskSheet extends StatefulWidget {
   const _TaskSheet({required this.host, this.task, this.template});
 
   final HostInfo host;
-  final TaskDefinition? task;
+  final ConfiguredTask? task;
   final TaskTemplate? template;
 
   @override
@@ -126,7 +126,7 @@ class _TaskSheetState extends State<_TaskSheet> {
 
   /// The problems that no field shows.
   static String? _problemText(Translations t, DraftProblem problem) => switch (problem) {
-    DraftProblem.noName || DraftProblem.noCommand => null,
+    DraftProblem.noName || DraftProblem.noCommand || DraftProblem.noInterval => null,
     DraftProblem.envWithoutName => t.tasks.form.problems.envWithoutName,
     DraftProblem.secretWithoutName => t.tasks.form.problems.secretWithoutName,
     DraftProblem.noConsent => t.tasks.form.problems.noConsent,
@@ -193,6 +193,7 @@ class _TaskSheetState extends State<_TaskSheet> {
               label: t.interval,
               value: draft.every,
               onChanged: (text) => _form.change((draft) => draft.every = text),
+              error: _form.problems.contains(DraftProblem.noInterval) ? t.problems.noInterval : null,
             ),
           if (draft.usesTimeZone)
             AppSelect(
@@ -368,11 +369,13 @@ class _SandboxUsers extends StatelessWidget {
       builder: (context) {
         final t = context.t.isolation.users;
         final isolation = context.watch<IsolationController>();
-        final users = isolation.value?.users;
+        // What it said before it stopped answering may no longer be so.
+        final users = isolation.failure == null ? isolation.value?.users : null;
         return switch (users?.state) {
           null when isolation.value == null && isolation.failure == null => FormHelp(t.checking),
-          // The daemon does not say.
-          null => const SizedBox.shrink(),
+          // Only a Mac has them, and the answer says so.
+          null when isolation.failure == null && !context.onMac => const SizedBox.shrink(),
+          null => Note(t.unknown.withoutTicks, color: context.colors.warn),
           SandboxUsersState.ready => Text(
             t.ready,
             style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.ok),

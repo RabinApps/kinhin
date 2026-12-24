@@ -18,6 +18,13 @@ List<RuntimeId> splitPools(RuntimeSettings settings, List<RuntimeId> onMachine) 
 RuntimeId defaultRuntimeOf(RuntimeSettings settings, List<RuntimeId> onMachine) =>
     settings.defaultRuntime ?? onMachine.first;
 
+/// Those of [pools] that can take the jobs without a route. The daemon never lets that be the host, which needs consent
+/// for each route.
+List<RuntimeId> defaultableRuntimes(List<RuntimeId> pools) => [
+  for (final runtime in pools)
+    if (runtime != RuntimeId.host) runtime,
+];
+
 /// The runtimes a new route can name. The host needs no set-up, only consent.
 List<RuntimeId> routableRuntimes(RuntimeSettings settings, List<RuntimeId> onMachine) => [
   for (final runtime in onMachine)
@@ -78,17 +85,21 @@ enum RouteProblem {
 
   /// It goes to the host, and the user did not agree.
   consent,
+
+  /// The daemon named no runtime that it could go to.
+  noRuntime,
 }
 
-/// What is wrong with a new route for [pattern] to [runtime]; null when it can be added.
+/// What is wrong with a new route for [pattern] to [runtime], which is null when there is none; null when it can be added.
 RouteProblem? routeProblem(
   String pattern, {
-  required RuntimeId runtime,
+  required RuntimeId? runtime,
   required bool consent,
   required List<JobRoute> existing,
 }) {
   if (pattern.trim().isEmpty) return RouteProblem.empty;
   if (existing.any((route) => route.pattern == pattern.trim())) return RouteProblem.exists;
+  if (runtime == null) return RouteProblem.noRuntime;
   return runtime == RuntimeId.host && !consent ? RouteProblem.consent : null;
 }
 

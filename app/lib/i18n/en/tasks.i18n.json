@@ -6,6 +6,7 @@
   "openDaemonSettings": "Open Daemon Settings",
   "readOnly": "Tasks are read-only until the daemon is back.",
   "openConfig": "Open config.yaml",
+  "needsNewer": "Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.",
   "empty": {
     "title": "No tasks yet",
     "text": "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
@@ -223,6 +224,7 @@
     "running": "Checking on the runner…",
     "checked": "Checked {time}",
     "never": "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.",
+    "needsNewer": "Checking a task needs a newer daemon.",
     "failed": "The check did not work: {reason}",
     "found": "found",
     "foundVersion": "found · {version}",
@@ -291,7 +293,8 @@
     "alsoEnv": "Also an env var",
     "stored": "stored",
     "missing": "missing",
-    "secretState": "{env} · {state}"
+    "secretState": "{env} · {state}",
+    "masked": "Something here looked like a credential, so the daemon hides it."
   },
   "isolationDetail": {
     "vm": "A fresh Tart VM per run, deleted afterwards",
@@ -385,6 +388,7 @@
     "problems": {
       "noName": "Enter a name.",
       "noCommand": "Enter a command or script.",
+      "noInterval": "Enter a number and a unit, such as 30m or 6h.",
       "envWithoutName": "Each environment variable needs a name.",
       "secretWithoutName": "Each secret needs a name.",
       "noConsent": "Confirm that this task is not isolated."

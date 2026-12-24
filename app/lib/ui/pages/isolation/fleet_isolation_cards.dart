@@ -14,6 +14,7 @@ import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
+import 'account_level.dart';
 import 'isolation_text.dart';
 
 /// Writes one setting, and says why when that does not work. Null while no setting can be written.
@@ -33,6 +34,7 @@ class JobsCard extends StatelessWidget {
     required this.widthClass,
     required this.onMac,
     required this.gvisorInstalled,
+    this.isUnchecked = false,
   });
 
   /// The settings.
@@ -46,6 +48,9 @@ class JobsCard extends StatelessWidget {
 
   /// Whether gVisor is there; null when that was not checked.
   final bool? gvisorInstalled;
+
+  /// Whether nobody can say more, so that a null [gvisorInstalled] stays one.
+  final bool isUnchecked;
 
   @override
   Widget build(BuildContext context) {
@@ -83,13 +88,17 @@ class JobsCard extends StatelessWidget {
         AppRow(
           title: t.gvisor,
           lines: [t.gvisorDetail],
-          // There is no setting for it yet.
-          trailing: AppSwitch(label: t.gvisor, value: false, onChanged: null),
+          // The app cannot change it: only the file says so.
+          trailing: AppSwitch(label: t.gvisor, value: overview.gvisor, onChanged: null),
         ),
-        Note(
-          context.t.gvisorReason(installed: gvisorInstalled, onMac: onMac),
-          color: colors.warn,
-        ),
+        if (isUnchecked && gvisorInstalled == null)
+          Note(t.gvisorNotChecked.withoutTicks, color: colors.warn)
+        // Found and turned on: there is nothing to say.
+        else if (!overview.gvisor || gvisorInstalled != true)
+          Note(
+            context.t.gvisorReason(installed: gvisorInstalled, onMac: onMac),
+            color: colors.warn,
+          ),
         Note(t.unsetMeans.withoutTicks),
         Note(t.olderServers),
       ],
@@ -109,13 +118,12 @@ class AccountsCard extends StatelessWidget {
   final WidthClass widthClass;
 
   /// The accounts that get no runner.
-  final List<String> refused;
+  final List<AccountIsolation> refused;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.isolation.accounts;
     final edit = _editor(context);
-    final fleet = t.followsFleet(mode: (overview.fleetMode ?? IsolationMode.strict).name);
     return AppCard(
       widthClass: widthClass,
       title: t.title,
@@ -126,21 +134,13 @@ class AccountsCard extends StatelessWidget {
             key: ValueKey(account.name),
             title: account.name,
             lines: [context.t.isolationForge(account.forge)],
-            trailing: SizedBox(
-              width: 150,
-              child: AppSelect<IsolationMode?>(
-                label: '',
-                semanticLabel: t.level(name: account.name),
-                hint: fleet,
-                value: account.mode,
-                options: {null: fleet, for (final mode in IsolationMode.values.reversed) mode: mode.name},
-                onChanged: edit == null
-                    ? null
-                    : (mode) => edit(UpdateEntry(ConfigList.accounts, account.name, {'isolation': mode?.name})),
-              ),
+            trailing: LevelPicker(
+              account,
+              fleetMode: overview.fleetMode,
+              onChanged: edit == null ? null : (mode) => edit(levelEdit(account.name, mode)),
             ),
           ),
-          if (refused.contains(account.name)) Note(t.refused, color: context.colors.warn),
+          if (refused.contains(account)) RefusalNote(overview, account),
         ],
         Note(t.trust.withoutTicks),
       ],

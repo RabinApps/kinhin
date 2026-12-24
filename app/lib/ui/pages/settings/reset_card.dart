@@ -80,6 +80,12 @@ Future<void> _reset(BuildContext context, SettingsController settings, {required
   ResetPlan? plan;
   await runAction(context, () async => plan = await settings.resetPlan(scope), failureTitle: t.failed);
   if (plan == null || !context.mounted) return;
+  // By the plan and not by [sandbox], so that they never go without a question of their own.
+  if (scope == ResetScope.all && plan!.removes.any((line) => line.contains('_kinhinsb'))) {
+    final words = t.sandboxToo;
+    final sure = await confirmDanger(context, title: words.title, message: words.message, confirm: words.confirm);
+    if (!sure || !context.mounted) return;
+  }
   final agreed = await showAppDialog<bool>(context, (context) => _PlanDialog(scope, plan!));
   if (agreed != true || !context.mounted) return;
   final typed = await showAppDialog<bool>(context, (context) => const _WordDialog());

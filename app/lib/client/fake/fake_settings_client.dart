@@ -83,8 +83,8 @@ final class FakeSettingsClient implements SettingsClient {
   /// The command `kinhin`; null on a system where the app cannot link it.
   CommandLineTool? commandLine = const CommandLineTool(CommandLineState.installed, path: '/opt/homebrew/bin/kinhin');
 
-  /// The sandbox users of a Mac.
-  SandboxUsers sandboxUsers = const SandboxUsers(SandboxUsersState.ready, installed: true);
+  /// The sandbox users of a Mac; null when nobody can look at them.
+  SandboxUsers? sandboxUsers = const SandboxUsers(SandboxUsersState.ready, installed: true);
 
   bool get _onMac => _host.system == HostSystem.macos;
 

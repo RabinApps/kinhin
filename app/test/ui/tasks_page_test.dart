@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
@@ -79,12 +80,7 @@ void main() {
 
     testWidgets('runs a task and counts it where it runs', (tester) async {
       client.tasks.add(
-        const TaskDefinition(
-          name: 'lint',
-          run: 'lint',
-          runtime: ConfigTaskRuntime.docker,
-          isolation: ConfigTaskIsolation.shared,
-        ),
+        taskWith(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker, isolation: ConfigTaskIsolation.shared),
       );
       client.tasks.output = [for (var line = 0; line < 99; line++) '$line'];
       await open(tester, size: const Size(1000, 1000));
@@ -113,7 +109,7 @@ void main() {
 
     testWidgets('names a task that this machine cannot run', (tester) async {
       client.tasks.clear();
-      client.tasks.add(const TaskDefinition(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker));
+      client.tasks.add(taskWith(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker));
       await open(tester);
       expect(find.textContaining("lint can't run: on a Mac"), findsOneWidget);
       expect(_enabled(tester, _button('Run now')), isFalse);
@@ -122,7 +118,7 @@ void main() {
 
     testWidgets('gives another machine its own words', (tester) async {
       client.host.system = HostSystem.windows;
-      client.tasks.add(const TaskDefinition(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker));
+      client.tasks.add(taskWith(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker));
       await open(tester, size: const Size(1000, 1000));
       expect(find.textContaining("lint can't run on this machine"), findsOneWidget);
     });
@@ -137,13 +133,13 @@ void main() {
     });
 
     testWidgets('tells of a missed run that nothing made up for', (tester) async {
-      client.tasks.missedRun = TaskRun(
+      client.tasks.missedRun = fakeRun(
         id: 'm',
         task: 'db-vacuum',
-        trigger: TaskTrigger.schedule,
+        trigger: TaskRunRecordTrigger.schedule,
         startedAt: DateTime.now(),
-        state: TaskRunState.missed,
-        reason: RunsMissed(2, since: DateTime(2026, 12, 9, 3)),
+        status: TaskRunRecordStatus.missed,
+        reason: const TaskRunRecordReason(kind: TaskRunRecordReasonKind.missed, message: 'missed 2 runs'),
       );
       await open(tester);
       expect(find.text('db-vacuum missed a scheduled run while kinhin was not running.'), findsOneWidget);
@@ -232,7 +228,7 @@ void main() {
     });
 
     testWidgets('names how each kind of run is kept apart', (tester) async {
-      TaskDefinition task(String name, ConfigTaskRuntime runtime, [ConfigTaskProfile? profile]) => TaskDefinition(
+      ConfiguredTask task(String name, ConfigTaskRuntime runtime, [ConfigTaskProfile? profile]) => taskWith(
         name: name,
         run: 'true',
         runtime: runtime,
@@ -243,12 +239,7 @@ void main() {
         ..add(task('box', ConfigTaskRuntime.container))
         ..add(task('whale', ConfigTaskRuntime.docker))
         ..add(
-          const TaskDefinition(
-            name: 'web',
-            run: 'true',
-            runtime: ConfigTaskRuntime.sandboxed,
-            profile: ConfigTaskProfile.node,
-          ),
+          taskWith(name: 'web', run: 'true', runtime: ConfigTaskRuntime.sandboxed, profile: ConfigTaskProfile.node),
         );
       await open(tester, size: const Size(1000, 1700));
       for (final (name, words) in const [
@@ -277,11 +268,31 @@ void main() {
       expect(find.text('finished'), findsOneWidget);
     });
 
+    testWidgets('counts the retries of a run once the daemon has', (tester) async {
+      client.tasks.output = [for (var line = 0; line < 99; line++) '$line'];
+      client.tasks
+        ..add(
+          taskWith(name: 'flaky', run: 'x', retries: 3),
+          runs: [
+            fakeRun(
+              id: 'f',
+              task: 'flaky',
+              status: TaskRunRecordStatus.running,
+              attempts: 2,
+              startedAt: DateTime.now(),
+            ),
+          ],
+        )
+        ..setLog('flaky', 'f', []);
+      await open(tester, task: 'flaky');
+      expect(find.textContaining('1 of 3 retries used'), findsOneWidget);
+    });
+
     testWidgets('stops a run, or says why it did not', (tester) async {
       client.tasks.output = [for (var line = 0; line < 99; line++) '$line'];
       await open(tester, task: 'sync-assets');
       await _tap(tester, _button('Run now'));
-      expect(find.textContaining('0 of 3 retries used'), findsOneWidget);
+      expect(find.textContaining('retries used'), findsNothing, reason: 'the daemon has not counted them');
       client.connection.failOnce = const DaemonRefused('too late');
       await _tap(tester, _button('Cancel run'));
       expect(find.text("Couldn't cancel the run"), findsOneWidget);
@@ -301,15 +312,15 @@ void main() {
 
     testWidgets('has no retry when the machine cannot run it', (tester) async {
       client.tasks.add(
-        const TaskDefinition(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker),
+        taskWith(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker),
         runs: [
-          TaskRun(
+          fakeRun(
             id: 'lint-1',
             task: 'lint',
-            trigger: TaskTrigger.schedule,
+            trigger: TaskRunRecordTrigger.schedule,
             startedAt: DateTime.now(),
-            state: TaskRunState.failed,
-            reason: const RunFailed('strict refuses Docker'),
+            status: TaskRunRecordStatus.failed,
+            reason: const TaskRunRecordReason(kind: TaskRunRecordReasonKind.failed, message: 'strict refuses Docker'),
           ),
         ],
       );

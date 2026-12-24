@@ -507,6 +507,10 @@ class Translations$isolation$en {
   /// en: 'Couldn't save the setting'
   String get saveFailed => 'Couldn\'t save the setting';
 
+  /// en: 'The daemon can't say whether sandboxed tasks can run here, so nothing in this list counts as ready.'
+  String get unchecked =>
+      'The daemon can\'t say whether sandboxed tasks can run here, so nothing in this list counts as ready.';
+
   late final Translations$isolation$banner$en banner = Translations$isolation$banner$en.internal(_root);
   late final Translations$isolation$reach$en reach = Translations$isolation$reach$en.internal(_root);
   late final Translations$isolation$levels$en levels = Translations$isolation$levels$en.internal(_root);
@@ -783,6 +787,12 @@ class Translations$system$en {
   /// en: 'kinhin fixed a problem'
   String get fixedProblem => 'kinhin fixed a problem';
 
+  /// en: 'The task {name} failed'
+  String taskFailed({required Object name}) => 'The task ${name} failed';
+
+  /// en: 'The task {name} missed a run'
+  String taskMissed({required Object name}) => 'The task ${name} missed a run';
+
   /// en: 'kinhin is serving CI jobs'
   String get servingJobs => 'kinhin is serving CI jobs';
 
@@ -818,6 +828,10 @@ class Translations$tasks$en {
 
   /// en: 'Open config.yaml'
   String get openConfig => 'Open config.yaml';
+
+  /// en: 'Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.'
+  String get needsNewer =>
+      'Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.';
 
   late final Translations$tasks$empty$en empty = Translations$tasks$empty$en.internal(_root);
 
@@ -2941,8 +2955,12 @@ class Translations$isolation$jobs$en {
   String get gvisorMissingMachine =>
       'Unavailable: no runsc runtime was found on this machine. Install gVisor to turn this on.';
 
-  /// en: 'runsc was found, but config.yaml has no gVisor setting to turn on yet.'
-  String get gvisorFound => 'runsc was found, but config.yaml has no gVisor setting to turn on yet.';
+  /// en: 'runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.'
+  String get gvisorOff => 'runsc was found. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.';
+
+  /// en: 'Not checked: the daemon does not say whether there is a runsc runtime. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.'
+  String get gvisorNotChecked =>
+      'Not checked: the daemon does not say whether there is a runsc runtime. `docker.runtime_sandbox: gvisor` in config.yaml turns this on.';
 
   /// en: 'Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it.'
   String get unsetMeans =>
@@ -2974,6 +2992,10 @@ class Translations$isolation$accounts$en {
 
   /// en: 'Strict starts no runner for this account, so its jobs wait.'
   String get refused => 'Strict starts no runner for this account, so its jobs wait.';
+
+  /// en: '{host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.'
+  String unreachable({required Object host}) =>
+      '${host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.';
 
   /// en: '`shared` or `none` means you trust everything that account runs.'
   String get trust => '`shared` or `none` means you trust everything that account runs.';
@@ -3194,6 +3216,10 @@ class Translations$isolation$users$en {
 
   /// en: 'Checking the sandbox users…'
   String get checking => 'Checking the sandbox users…';
+
+  /// en: 'Not checked: the daemon does not say whether the sandbox users are installed. Strict sandboxed tasks are refused until they are.'
+  String get unknown =>
+      'Not checked: the daemon does not say whether the sandbox users are installed. Strict sandboxed tasks are refused until they are.';
 
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missingBanner => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
@@ -4777,6 +4803,12 @@ class Translations$settings$sandbox$en {
   /// en: 'Needs attention'
   String get needsAttention => 'Needs attention';
 
+  /// en: 'Not checked'
+  String get notChecked => 'Not checked';
+
+  /// en: 'This version cannot look at the sandbox users, so they may still be on this Mac.'
+  String get unknown => 'This version cannot look at the sandbox users, so they may still be on this Mac.';
+
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missing => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
 
@@ -4865,6 +4897,9 @@ class Translations$settings$reset$en {
   /// en: 'Erase'
   String get erase => 'Erase';
 
+  late final Translations$settings$reset$sandboxToo$en sandboxToo = Translations$settings$reset$sandboxToo$en.internal(
+    _root,
+  );
   late final Translations$settings$reset$scopes$en scopes = Translations$settings$reset$scopes$en.internal(_root);
   late final Translations$settings$reset$summaries$en summaries = Translations$settings$reset$summaries$en.internal(
     _root,
@@ -5808,6 +5843,9 @@ class Translations$tasks$check$en {
   String get never =>
       'Not checked yet. A check starts the task\'s VM, container or sandbox once and runs the command as written.';
 
+  /// en: 'Checking a task needs a newer daemon.'
+  String get needsNewer => 'Checking a task needs a newer daemon.';
+
   /// en: 'The check did not work: {reason}'
   String failed({required Object reason}) => 'The check did not work: ${reason}';
 
@@ -5966,6 +6004,9 @@ class Translations$tasks$settings$en {
 
   /// en: '{env} · {state}'
   String secretState({required Object env, required Object state}) => '${env} · ${state}';
+
+  /// en: 'Something here looked like a credential, so the daemon hides it.'
+  String get masked => 'Something here looked like a credential, so the daemon hides it.';
 }
 
 // Path: tasks.isolationDetail
@@ -7463,6 +7504,25 @@ class Translations$settings$launch$loginFailed$en {
   String notRemoved({required Object reason}) => 'kinhin could not be removed from your login items: ${reason}';
 }
 
+// Path: settings.reset.sandboxToo
+class Translations$settings$reset$sandboxToo$en {
+  Translations$settings$reset$sandboxToo$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Remove sandbox users too?'
+  String get title => 'Remove sandbox users too?';
+
+  /// en: 'The "Everything" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.'
+  String get message =>
+      'The "Everything" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.';
+
+  /// en: 'Remove them'
+  String get confirm => 'Remove them';
+}
+
 // Path: settings.reset.scopes
 class Translations$settings$reset$scopes$en {
   Translations$settings$reset$scopes$en.internal(this._root);
@@ -8051,6 +8111,9 @@ class Translations$tasks$form$problems$en {
 
   /// en: 'Enter a command or script.'
   String get noCommand => 'Enter a command or script.';
+
+  /// en: 'Enter a number and a unit, such as 30m or 6h.'
+  String get noInterval => 'Enter a number and a unit, such as 30m or 6h.';
 
   /// en: 'Each environment variable needs a name.'
   String get envWithoutName => 'Each environment variable needs a name.';

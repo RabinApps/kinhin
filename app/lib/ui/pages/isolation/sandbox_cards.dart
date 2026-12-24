@@ -158,3 +158,35 @@ class EngineCard extends StatelessWidget {
     );
   }
 }
+
+/// That the daemon cannot say whether the sandbox is ready, so that nobody takes the silence for a yes.
+class UncheckedCard extends StatelessWidget {
+  /// Creates the card.
+  const UncheckedCard({super.key, required this.widthClass, required this.onMac});
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  /// Whether the daemon runs on a Mac.
+  final bool onMac;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.isolation;
+    return AppCard(
+      widthClass: widthClass,
+      title: context.t.settings.sandbox.title,
+      children: [
+        for (final part in [
+          t.engine.title,
+          if (onMac) ...[t.ownUser.title, t.users.title],
+        ])
+          AppRow(
+            title: part,
+            trailing: AppBadge(t.users.notChecked, color: context.colors.warn),
+          ),
+        Note(t.unchecked, color: context.colors.warn),
+      ],
+    );
+  }
+}
