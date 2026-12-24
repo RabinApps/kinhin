@@ -153,7 +153,7 @@ None of these needs the daemon to change.
 
 **Outside the window**
 
-- The launch video is still recorded from the Swift app: `video/adapters/kinhin/record-app.sh` must start this app, which plays the same scripts, when it becomes the product.
+- The launch video still shows the Swift app. A recording of this app is ready beside it; [making-a-video.md](../../making-a-video.md#the-flutter-apps-clip) says how to switch when this app becomes the product.
 
 **In the window**
 
