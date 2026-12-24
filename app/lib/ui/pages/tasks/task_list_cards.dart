@@ -9,6 +9,7 @@ import '../../../schema/tasks.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/shell_model.dart';
 import '../../../state/tasks_controller.dart';
+import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
@@ -372,31 +373,34 @@ class _TableRow extends StatelessWidget {
       excludeFromSemantics: true,
       child: Text(words, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(color: context.colors.surfaceMuted, borderRadius: BorderRadius.circular(8)),
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: () => context.read<ShellModel>().showTask(name),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _Columns(
-              scale: scale,
-              name: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  line(name, text.labelLarge!.copyWith(color: task.enabled ? null : context.colors.textMuted)),
-                  line(_scheduleLine(context, task), text.bodySmall),
-                ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: context.colors.surfaceMuted,
+        borderRadius: BorderRadius.circular(8),
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => context.read<ShellModel>().showTask(name),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _Columns(
+                scale: scale,
+                name: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    line(name, text.labelLarge!.copyWith(color: task.enabled ? null : context.colors.textMuted)),
+                    line(_scheduleLine(context, task), text.bodySmall),
+                  ],
+                ),
+                place: PlaceBadge(task.place),
+                next: Text(_nextRun(context, task, now), style: text.bodySmall),
+                last: RunStateBadge(task.lastRun?.status),
+                enabled: TaskSwitch(task),
+                action: RunNowButton(task, small: true),
               ),
-              place: PlaceBadge(task.place),
-              next: Text(_nextRun(context, task, now), style: text.bodySmall),
-              last: RunStateBadge(task.lastRun?.status),
-              enabled: TaskSwitch(task),
-              action: RunNowButton(task, small: true),
             ),
           ),
         ),

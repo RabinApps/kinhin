@@ -202,6 +202,8 @@ class _AppTextFieldState extends State<AppTextField> {
           enabled: widget.onChanged != null,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
+          // Enter leaves the keyboard here: without this the field gives it away, and Tab starts at the top of the window.
+          onEditingComplete: _controller.clearComposing,
           obscureText: widget.secret && _hidden,
           autocorrect: false,
           enableSuggestions: !widget.secret && !widget.mono,
@@ -313,23 +315,26 @@ class AppSelect<T> extends StatelessWidget {
             child: InkWell(
               onTap: enabled ? () => menu.isOpen ? menu.close() : menu.open() : null,
               borderRadius: BorderRadius.circular(8),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: _height),
+              child: Ink(
                 padding: const EdgeInsetsDirectional.only(start: 14, end: 9, top: 6, bottom: 6),
                 decoration: _box(context, error: error != null),
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        shown,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.copyWith(color: chosen == null || !enabled ? colors.textMuted : null),
+                child: ConstrainedBox(
+                  // Without the padding and the lines around it.
+                  constraints: const BoxConstraints(minHeight: _height - 14),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          shown,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.copyWith(color: chosen == null || !enabled ? colors.textMuted : null),
+                        ),
                       ),
-                    ),
-                    const LineIconView(LineIcon.down),
-                  ],
+                      const LineIconView(LineIcon.down),
+                    ],
+                  ),
                 ),
               ),
             ),

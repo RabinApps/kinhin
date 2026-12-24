@@ -714,6 +714,45 @@ void main() {
     expect(box.color, KinhinColors.light.surface, reason: 'the light is drawn on the box, not behind it');
   });
 
+  testWidgets('the light of a control is drawn on its card, not behind it', (tester) async {
+    await showWidget(
+      tester,
+      AppCard(
+        title: 'Card',
+        widthClass: WidthClass.regular,
+        children: [
+          AppCheckbox('Tick', value: false, onChanged: (_) {}),
+          AppSelect(label: 'Select', value: 1, options: const {1: 'One'}, onChanged: (_) {}),
+        ],
+      ),
+    );
+    for (final name in const ['Tick', 'One']) {
+      final under = tester.element(find.text(name)).findAncestorWidgetOfExactType<Material>()!;
+      expect(under.color, KinhinColors.light.surface, reason: name);
+    }
+    expect(find.ancestor(of: find.text('One'), matching: find.byType(Ink)), findsOneWidget);
+  });
+
+  testWidgets('Enter leaves the keyboard in the field', (tester) async {
+    final entered = <String>[];
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppTextField(label: 'First', value: 'a', onChanged: (_) {}, onSubmitted: entered.add),
+          AppTextField(label: 'Second', value: 'b', onChanged: (_) {}),
+        ],
+      ),
+    );
+    await tester.tap(find.byType(TextField).first);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(entered, ['a']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('the mark of the keyboard shows only while the keyboard is used', (tester) async {
     await showWidget(tester, FocusMarks(child: AppButton('Save', onPressed: () {})));
     FocusHighlightMode mode() => FocusManager.instance.highlightMode;

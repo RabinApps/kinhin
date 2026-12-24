@@ -41,14 +41,8 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(widthClass.cardPadding),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        border: Border.all(color: context.colors.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return PlainCard(
+      widthClass: widthClass,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -76,4 +70,28 @@ class AppCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The box of a card without a title.
+class PlainCard extends StatelessWidget {
+  /// Creates the box around [child].
+  const PlainCard({super.key, required this.widthClass, required this.child});
+
+  /// The window's class, for the padding.
+  final WidthClass widthClass;
+
+  /// What is in it.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      // The light of a control under the pointer or the keyboard is drawn on this, and would be hidden behind a box.
+      Material(
+        color: context.colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: context.colors.line),
+        ),
+        child: Container(width: double.infinity, padding: EdgeInsets.all(widthClass.cardPadding + 1), child: child),
+      );
 }
