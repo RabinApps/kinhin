@@ -10,7 +10,28 @@
   },
   "launch": {
     "title": "Launch",
-    "startFleet": "Start the fleet at login"
+    "show": "Show at launch",
+    "shows": "What kinhin shows at launch",
+    "modes": {
+      "windowAndMenuBar": "Window + menu bar",
+      "windowOnly": "Window only",
+      "menuBarOnly": "Menu bar only"
+    },
+    "effects": {
+      "windowAndMenuBar": "Opens a fleet window and keeps the ○ in the menu bar.",
+      "windowOnly": "A normal app — no menu bar item; closing the window quits kinhin.",
+      "menuBarOnly": "The classic tray app — open the window any time from the menu."
+    },
+    "noMenuBar": "This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.",
+    "atLogin": "Launch kinhin at login",
+    "notInstalled": "Applies to the installed kinhin.app.",
+    "startFleet": "Start the fleet at login",
+    "loginFailed": {
+      "title": "Launch at login",
+      "needsApproval": "kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.",
+      "notAdded": "kinhin could not be added to your login items: {reason}",
+      "notRemoved": "kinhin could not be removed from your login items: {reason}"
+    }
   },
   "commandLine": {
     "title": "Command line tool",

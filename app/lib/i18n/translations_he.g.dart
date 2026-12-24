@@ -2204,7 +2204,25 @@ class _Translations$settings$launch$he extends Translations$settings$launch$en {
   @override
   String get title => 'הפעלה';
   @override
+  String get show => 'הצגה בהפעלה';
+  @override
+  String get shows => 'מה kinhin מציג בהפעלה';
+  @override
+  late final _Translations$settings$launch$modes$he modes = _Translations$settings$launch$modes$he._(_root);
+  @override
+  late final _Translations$settings$launch$effects$he effects = _Translations$settings$launch$effects$he._(_root);
+  @override
+  String get noMenuBar => 'שולחן העבודה הזה אינו מציג פריטים בשורת התפריטים. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.';
+  @override
+  String get atLogin => 'הפעל את kinhin בהתחברות';
+  @override
+  String get notInstalled => 'חל על kinhin.app המותקן.';
+  @override
   String get startFleet => 'הפעל את הצי בהתחברות';
+  @override
+  late final _Translations$settings$launch$loginFailed$he loginFailed = _Translations$settings$launch$loginFailed$he._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3596,6 +3614,54 @@ class _Translations$runtimesPage$addRoute$problem$he extends Translations$runtim
   @override
   String get consentMac =>
       'ניתובי Host מריצים את הקוד של המאגר הזה ישירות ב-Mac שלכם עם ההרשאות שלכם. סמנו את התיבה לאישור, או בחרו סביבה אחרת.';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$he extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'חלון + שורת תפריטים';
+  @override
+  String get windowOnly => 'חלון בלבד';
+  @override
+  String get menuBarOnly => 'שורת תפריטים בלבד';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$he extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'פותח חלון צי ושומר את ה-○ בשורת התפריטים.';
+  @override
+  String get windowOnly => 'אפליקציה רגילה — ללא פריט בשורת התפריטים; סגירת החלון סוגרת את kinhin.';
+  @override
+  String get menuBarOnly => 'אפליקציית המגש הקלאסית — פתחו את החלון בכל עת מהתפריט.';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$he extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'הפעלה בהתחברות';
+  @override
+  String get needsApproval =>
+      'kinhin צריך את אישורכם כדי להיפתח בהתחברות. אשרו זאת ב-System Settings → General → Login Items.';
+  @override
+  String notAdded({required Object reason}) => 'לא ניתן היה להוסיף את kinhin לפריטי ההתחברות שלכם: ${reason}';
+  @override
+  String notRemoved({required Object reason}) => 'לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: ${reason}';
 }
 
 // Path: settings.reset.scopes

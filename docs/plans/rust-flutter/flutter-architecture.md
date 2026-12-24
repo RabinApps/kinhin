@@ -87,13 +87,13 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `slang`, `slang_flutter` | Typed translations; chosen by Alex |
 | `material_ui` | Buttons, dialogs, drawer, tooltips. Flutter 3.50's template uses it, because `flutter/material.dart` is deprecated |
 | `url_launcher`, `file_selector` | Opening links and folders, and the system's file dialogs. Both are from the Flutter team |
-| `nativeapi` | The item in the menu bar or tray, its menu, and hiding the window instead of closing it, on all three systems. `tray_manager` and `window_manager` are thin layers over it |
+| `nativeapi` | The item in the menu bar or tray, its menu, and hiding the window instead of closing it, on all three systems; launch at login on Windows. `tray_manager` and `window_manager` are thin layers over it |
 | `dbus` | Asks a Linux desktop whether it shows tray items at all; where it does not, closing the window quits |
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
 Added when their step starts, not before: a window plugin (remembered size, own title bar),
-notifications, launch at login and updates.
+notifications and updates.
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
@@ -109,6 +109,15 @@ still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the 
 controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is the one hand-written file outside the coverage gate.
 Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
 (2026-12-24, with a test panel), not yet on macOS and Windows.
+
+**Launch at login.** The system's list is the only truth, so the app stores nothing: `LoginSwitch` reads the list when the Launch card opens, when the window comes back to the front and after each change.
+A debug build cannot be on the list. After a moved app, the entry follows it.
+
+| System | How | Check by hand |
+|---|---|---|
+| Linux | `desktop/xdg_login_item.dart` writes `~/.config/autostart/com.RabinApps.kinhin_app.desktop`. Not nativeapi: that misses an entry which the desktop's settings turned off, and gives no reason for a failure | Done 2026-12-24 with a release build: on, off, a refusal, a moved app, a path with spaces |
+| macOS 13 and later | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval. On macOS 12 the switch is disabled | Not yet |
+| Windows | nativeapi writes the Run key of the registry | Not yet |
 
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
 
@@ -142,7 +151,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
-- **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
+- **Settings:** updates need a plugin. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications:** the Swift app's `FleetAlerts` (a rejected token, a full disk, a daemon that stopped answering, a finished repair) are not shown.
 - **macOS only:** no Shortcuts and Siri actions (`Intents/`), and no Settings… and Setup… in the app's menu.

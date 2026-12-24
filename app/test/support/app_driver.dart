@@ -92,7 +92,12 @@ const layoutSizes = [
 /// out of the window or are too small to hit.
 ///
 /// [open] goes from the open app to what is tested.
-void testLayout(String what, KinhinClient Function() client, {Future<void> Function(WidgetTester tester)? open}) {
+void testLayout(
+  String what,
+  KinhinClient Function() client, {
+  Future<void> Function(WidgetTester tester)? open,
+  SystemServices Function() services = SystemServices.new,
+}) {
   for (final (locale, brightness, textScale) in const [
     (AppLocale.en, Brightness.light, 1.0),
     (AppLocale.de, Brightness.dark, 1.0),
@@ -107,6 +112,7 @@ void testLayout(String what, KinhinClient Function() client, {Future<void> Funct
         locale: locale,
         brightness: brightness,
         textScale: textScale,
+        services: services(),
       );
       await open?.call(tester);
       for (final size in layoutSizes) {

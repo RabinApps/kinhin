@@ -34,6 +34,9 @@ final class SettingsController extends LiveController<Installation> {
   final AppPreferences _preferences;
   final List<LiveController<Object>> _others;
 
+  /// Called after a reset that erased the settings, to undo what the app itself set up in the system.
+  void Function()? onSettingsErased;
+
   @override
   Future<Installation> fetch() => _client.installation();
 
@@ -79,7 +82,10 @@ final class SettingsController extends LiveController<Installation> {
       final job = _jobs[scope];
       if (job != null && job.isRunning) return;
       _jobs.removeListener(look);
-      if (scope.includesConfig && job?.state == JobState.succeeded) _preferences.reset();
+      if (scope.includesConfig && job?.state == JobState.succeeded) {
+        _preferences.reset();
+        onSettingsErased?.call();
+      }
       // Also after a failure, which may have removed a part.
       unawaited(refresh());
       unawaited(_refreshOthers());

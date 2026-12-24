@@ -16,6 +16,7 @@ class MainFlutterWindow: NSWindow {
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    LoginItemChannel.register(with: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }

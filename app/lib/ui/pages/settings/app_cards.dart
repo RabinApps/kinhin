@@ -2,15 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../models/config_values.dart';
-import '../../../schema/config_file.dart';
 import '../../../schema/settings.dart';
-import '../../../state/config_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
-import '../../components/choices.dart';
 import '../../components/open_target.dart';
 import '../../components/run_action.dart';
 import '../../sheets/support_sheet.dart';
@@ -40,43 +36,6 @@ class CardButtons extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// What happens at login.
-class LaunchCard extends StatelessWidget {
-  /// Creates the card.
-  const LaunchCard({super.key, required this.widthClass});
-
-  /// The window's class.
-  final WidthClass widthClass;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t.settings;
-    final config = context.watch<ConfigController>();
-    return AppCard(
-      widthClass: widthClass,
-      title: t.launch.title,
-      children: [
-        AppRow(
-          title: t.launch.startFleet,
-          trailing: AppSwitch(
-            label: t.launch.startFleet,
-            value: isOn(config.value?.config?.autostart, otherwise: true),
-            onChanged: config.canAct && config.value?.config != null
-                ? (on) => runAction(
-                    context,
-                    () => config.edit([
-                      SetValue(const ['autostart'], on),
-                    ]),
-                    failureTitle: t.notApplied,
-                  )
-                : null,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Whether the command `kinhin` works in a terminal.

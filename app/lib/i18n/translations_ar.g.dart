@@ -2220,7 +2220,25 @@ class _Translations$settings$launch$ar extends Translations$settings$launch$en {
   @override
   String get title => 'تشغيل';
   @override
+  String get show => 'العرض عند التشغيل';
+  @override
+  String get shows => 'ما يعرضه kinhin عند التشغيل';
+  @override
+  late final _Translations$settings$launch$modes$ar modes = _Translations$settings$launch$modes$ar._(_root);
+  @override
+  late final _Translations$settings$launch$effects$ar effects = _Translations$settings$launch$effects$ar._(_root);
+  @override
+  String get noMenuBar => 'سطح المكتب هذا لا يعرض عناصر في شريط القوائم. في GNOME يضيفها ملحق AppIndicator.';
+  @override
+  String get atLogin => 'تشغيل kinhin عند تسجيل الدخول';
+  @override
+  String get notInstalled => 'ينطبق على تطبيق kinhin.app المثبّت.';
+  @override
   String get startFleet => 'بدء الأسطول عند تسجيل الدخول';
+  @override
+  late final _Translations$settings$launch$loginFailed$ar loginFailed = _Translations$settings$launch$loginFailed$ar._(
+    _root,
+  );
 }
 
 // Path: settings.commandLine
@@ -3623,6 +3641,54 @@ class _Translations$runtimesPage$addRoute$problem$ar extends Translations$runtim
   @override
   String get consentMac =>
       'تشغّل مسارات Host شيفرة هذا المستودع مباشرة على Mac بصلاحياتك. حدّد المربع للتأكيد، أو اختر بيئة تشغيل أخرى.';
+}
+
+// Path: settings.launch.modes
+class _Translations$settings$launch$modes$ar extends Translations$settings$launch$modes$en {
+  _Translations$settings$launch$modes$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'النافذة + شريط القوائم';
+  @override
+  String get windowOnly => 'النافذة فقط';
+  @override
+  String get menuBarOnly => 'شريط القوائم فقط';
+}
+
+// Path: settings.launch.effects
+class _Translations$settings$launch$effects$ar extends Translations$settings$launch$effects$en {
+  _Translations$settings$launch$effects$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get windowAndMenuBar => 'يفتح نافذة الأسطول ويُبقي ○ في شريط القوائم.';
+  @override
+  String get windowOnly => 'تطبيق عادي — بلا عنصر في شريط القوائم؛ إغلاق النافذة ينهي kinhin.';
+  @override
+  String get menuBarOnly => 'تطبيق الشريط الكلاسيكي — افتح النافذة في أي وقت من القائمة.';
+}
+
+// Path: settings.launch.loginFailed
+class _Translations$settings$launch$loginFailed$ar extends Translations$settings$launch$loginFailed$en {
+  _Translations$settings$launch$loginFailed$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'التشغيل عند تسجيل الدخول';
+  @override
+  String get needsApproval =>
+      'يحتاج kinhin إلى موافقتك ليفتح عند تسجيل الدخول. وافق عليه في System Settings → General → Login Items.';
+  @override
+  String notAdded({required Object reason}) => 'تعذّرت إضافة kinhin إلى عناصر تسجيل الدخول: ${reason}';
+  @override
+  String notRemoved({required Object reason}) => 'تعذّرت إزالة kinhin من عناصر تسجيل الدخول: ${reason}';
 }
 
 // Path: settings.reset.scopes

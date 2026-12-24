@@ -6,7 +6,28 @@
   },
   "launch": {
     "title": "تشغيل",
-    "startFleet": "بدء الأسطول عند تسجيل الدخول"
+    "show": "العرض عند التشغيل",
+    "shows": "ما يعرضه kinhin عند التشغيل",
+    "modes": {
+      "windowAndMenuBar": "النافذة + شريط القوائم",
+      "windowOnly": "النافذة فقط",
+      "menuBarOnly": "شريط القوائم فقط"
+    },
+    "effects": {
+      "windowAndMenuBar": "يفتح نافذة الأسطول ويُبقي ○ في شريط القوائم.",
+      "windowOnly": "تطبيق عادي — بلا عنصر في شريط القوائم؛ إغلاق النافذة ينهي kinhin.",
+      "menuBarOnly": "تطبيق الشريط الكلاسيكي — افتح النافذة في أي وقت من القائمة."
+    },
+    "noMenuBar": "سطح المكتب هذا لا يعرض عناصر في شريط القوائم. في GNOME يضيفها ملحق AppIndicator.",
+    "atLogin": "تشغيل kinhin عند تسجيل الدخول",
+    "notInstalled": "ينطبق على تطبيق kinhin.app المثبّت.",
+    "startFleet": "بدء الأسطول عند تسجيل الدخول",
+    "loginFailed": {
+      "title": "التشغيل عند تسجيل الدخول",
+      "needsApproval": "يحتاج kinhin إلى موافقتك ليفتح عند تسجيل الدخول. وافق عليه في System Settings → General → Login Items.",
+      "notAdded": "تعذّرت إضافة kinhin إلى عناصر تسجيل الدخول: {reason}",
+      "notRemoved": "تعذّرت إزالة kinhin من عناصر تسجيل الدخول: {reason}"
+    }
   },
   "commandLine": {
     "title": "أداة سطر الأوامر",
