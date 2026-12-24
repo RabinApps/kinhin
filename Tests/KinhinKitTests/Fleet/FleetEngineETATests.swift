@@ -173,6 +173,49 @@ final class FleetEngineETATests: XCTestCase {
             clear.estimatedClearSeconds ?? -1, 3 * 60 / Double(clear.effectiveJobCapacity), accuracy: 0.001)
     }
 
+    /// Telemetry is off in these engines. The guest names the outcome and the instance's trace is already dropped, as
+    /// when its lifecycle ends during the delete.
+    func testAGuestOutcomeWithADroppedTraceIsRecordedWithoutTelemetry() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(eta: makeConfig(), github: github)
+        github.queueDepth = 1
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) { await engine.status().records.first?.phase == .ready }
+        let vm = await engine.status().records[0].id
+        XCTAssertFalse(engine.telemetry.isEnabled)
+        let trace = try XCTUnwrap(engine.jobTrace(for: vm))
+        engine.endJobTrace(id: vm, result: "completed", error: nil)
+        let t0 = Date()
+
+        await engine.noteJobFinished(
+            id: vm, trace: trace, outcome: JobOutcome(result: .success, startedAt: t0, completedAt: t0 + 45))
+
+        XCTAssertEqual(github.jobOutcomeCalls, 0)
+        XCTAssertEqual(engine.etaStore.samples().map(\.durationSeconds), [45])
+    }
+
+    /// A job that finished before any poll saw it keeps the identity it was assigned with, with telemetry off too.
+    func testAnAssignedJobNeverSeenRunningIsRecordedWithItsID() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(eta: makeConfig(), github: github)
+        github.queueDepth = 1
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) { await engine.status().records.first?.phase == .ready }
+        let vm = await engine.status().records[0].id
+        let api = BuildkiteStacksStub()
+        defer { StubProtocol.handler = nil }
+        let jobID = BuildkiteStacksStub.id(44)
+        api.jobs = [.init(id: jobID)]
+        await engine.noteJobAssigned(id: vm, jobID: jobID, forge: api.forge(session: api.session()))?.value
+        let t0 = Date()
+
+        await engine.noteJobFinished(
+            id: vm, outcome: JobOutcome(result: .success, startedAt: t0, completedAt: t0 + 12))
+
+        XCTAssertEqual(engine.finishedTimings.withLock { $0.map(\.job.id) }, [jobID])
+        XCTAssertEqual(engine.etaStore.samples().map(\.durationSeconds), [12])
+    }
+
     func testEtaRebuildRestoresCapturedFinishedTimings() async throws {
         let github = FakeGitHub()
         let engine = makeEngine(eta: makeConfig(minSamples: 1), github: github)

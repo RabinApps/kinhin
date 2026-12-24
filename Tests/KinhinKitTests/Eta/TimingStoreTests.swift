@@ -84,6 +84,11 @@ final class TimingStoreTests: XCTestCase {
         XCTAssertEqual(store.sampleCount(), 0)
     }
 
+    func testDisabledStoreCreatesNoFile() {
+        _ = makeStore(enabled: false)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+    }
+
     func testDisabledStoreIgnoresWriteClearAndRebuild() {
         let store = makeStore(enabled: false)
         store.write(record(duration: 100))
