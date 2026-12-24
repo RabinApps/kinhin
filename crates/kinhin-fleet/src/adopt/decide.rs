@@ -25,6 +25,8 @@ pub(super) struct Listing {
 /// What is known about one recovered instance.
 pub(super) struct Finding<'a> {
     pub(super) record: &'a VmRecord,
+    /// The account it is for.
+    pub(super) account: &'a str,
     /// Its runners.
     pub(super) names: Vec<String>,
     pub(super) settings: &'a Settings,
@@ -60,7 +62,7 @@ pub(super) fn needs_listing(record: &VmRecord) -> bool {
 }
 
 pub(super) fn decide(finding: &Finding<'_>) -> Decision {
-    let account = finding.record.platform.as_deref().unwrap_or("(none)");
+    let account = finding.account;
     if finding.settings.account(account).is_none() {
         return Decision::Delete(format!("account {account} is no longer configured"));
     }
@@ -95,7 +97,7 @@ impl Finding<'_> {
         let limit = if needs_listing(self.record) {
             self.timings.hold
         } else {
-            self.timings.hold.max(self.timings.lifetime)
+            self.timings.longest_job()
         };
         if self.held < limit {
             return Decision::Hold;

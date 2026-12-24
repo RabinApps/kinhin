@@ -92,6 +92,13 @@ pub struct Timings {
     pub max_retry: Duration,
 }
 
+impl Timings {
+    /// How long an instance that may run a job is kept while no forge can say so.
+    pub(crate) fn longest_job(&self) -> Duration {
+        self.hold.max(self.lifetime)
+    }
+}
+
 impl Default for Timings {
     fn default() -> Self {
         let seconds = Duration::from_secs;

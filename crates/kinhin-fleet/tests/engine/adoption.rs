@@ -19,6 +19,7 @@ scenarios!(
     a_listing_that_fails_keeps_the_records,
     an_instance_that_is_gone_loses_its_record,
     an_instance_without_a_record_is_removed,
+    a_job_outlives_the_loss_of_its_record,
     an_instance_of_a_removed_account_is_removed,
     an_instance_that_is_built_with_too_little_is_removed_once_idle,
 );
@@ -207,6 +208,38 @@ async fn an_instance_without_a_record_is_removed(mode: Mode) {
     // A person gave the other one its name.
     assert_eq!(world.containers().await, ["kinhin-mine"]);
     world.engine.stop().await;
+}
+
+/// Swift gives it to its first account, and removes it when that is another one's.
+async fn a_job_outlives_the_loss_of_its_record(mode: Mode) {
+    let setup = Setup::new(mode)
+        .accounts(&[("main", "acme/api"), ("other", "acme/web")])
+        .config(SHARED);
+    let world = found(setup, VmPhase::Busy);
+    std::fs::write(world.file(), "[{").unwrap();
+    let world = world.restarted();
+    let forge = world.account("other");
+    forge.queue(1);
+    forge.take_job(OLD);
+    // Until its forge answers nobody knows.
+    let control = forge.control();
+    control.fail_always(ForgeOperation::Runners, || failure().into());
+    world.engine.start().await.unwrap();
+    let kept_at = world.alert("store:fleet").unwrap();
+    assert!(kept_at.contains("fleet.json was unreadable"), "{kept_at}");
+    world.until_alert("adoption").await;
+    world.passes(2).await;
+    assert_eq!(world.names(), [OLD]);
+
+    control.fail_after(ForgeOperation::Runners, usize::MAX, || failure().into());
+    assert_eq!(world.until_one(VmPhase::Busy).await, OLD);
+    assert_eq!(world.engine.status().records[0].platform.as_deref(), Some("other"));
+    world.passes(2).await;
+    assert_eq!(world.containers().await, [OLD]);
+    // Nobody knows how it was built, so it gets no second job.
+    forge.finish_job(OLD, false);
+    world.until_phase(VmPhase::Ready, 0).await;
+    world.stop_clean().await;
 }
 
 async fn an_instance_of_a_removed_account_is_removed(mode: Mode) {
