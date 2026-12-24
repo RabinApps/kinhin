@@ -1,0 +1,35 @@
+{
+  "label": {
+    "notRunning": "kinhin, läuft nicht",
+    "starting": "kinhin, startet",
+    "stopping": "kinhin, wird beendet",
+    "running": {
+      "one": "kinhin, {n} Runner",
+      "other": "kinhin, {n} Runner"
+    },
+    "paused": {
+      "one": "kinhin, {n} Runner, pausiert",
+      "other": "kinhin, {n} Runner, pausiert"
+    }
+  },
+  "instances": "VMs",
+  "noInstances": "  (keine VMs)",
+  "taskRunning": "  Läuft: {name} · {place}",
+  "taskNext": "  Nächste: {name} · {when}",
+  "taskFailed": "  Zuletzt fehlgeschlagen: {name} · {time}",
+  "notScheduled": "  Nicht geplant – der Daemon läuft nicht",
+  "runTask": "Aufgabe ausführen",
+  "runFailed": "Lauf konnte nicht angefordert werden",
+  "openTasks": "Aufgaben öffnen…",
+  "open": "kinhin öffnen",
+  "setup": "Setup…",
+  "settings": "Einstellungen…",
+  "start": "Flotte starten",
+  "stop": "Flotte stoppen",
+  "pause": "Flotte pausieren",
+  "resume": "Flotte fortsetzen",
+  "version": "kinhin {version}",
+  "logs": "Logs öffnen",
+  "support": "kinhin unterstützen…",
+  "quit": "Beenden"
+}

@@ -10,12 +10,14 @@ environment:
 
 # Every package needs a reason: docs/plans/rust-flutter/flutter-architecture.md, "Packages".
 dependencies:
+  dbus: ^0.8.1
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
   kinhin_schema:
     path: ../crates/kinhin-schema/dart
   material_ui: ^1.1.0
+  nativeapi: ^0.6.3
   path: ^1.9.1
   provider: ^6.1.6
   slang: ^4.19.4
@@ -34,6 +36,9 @@ dev_dependencies:
 flutter:
   uses-material-design: false
   assets:
+    - assets/icons/app.png
+    - assets/icons/tray.png
+    - assets/icons/tray-template.png
     - assets/fonts/OFL.txt
     - assets/fonts/RobotoMono-OFL.txt
   fonts:

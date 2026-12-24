@@ -132,8 +132,12 @@ class _NarrowHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final section = context.select((ShellModel shell) => shell.section);
-    // An open task is a level deeper: the way back takes the place of the navigation.
-    final task = context.select((ShellModel shell) => shell.section == Section.tasks ? shell.openTask : null);
+    // An open task or the gallery is a level deeper: the way back takes the place of the navigation.
+    final gallery = context.t.tasks.gallery.title;
+    final deeper = context.select(
+      (ShellModel shell) =>
+          shell.section == Section.tasks ? shell.openTask ?? (shell.galleryOpen ? gallery : null) : null,
+    );
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
@@ -145,16 +149,16 @@ class _NarrowHeader extends StatelessWidget {
         spacing: 6,
         children: [
           IconButton(
-            onPressed: task == null ? Scaffold.of(context).openDrawer : context.read<ShellModel>().closeTask,
-            tooltip: task == null ? context.t.shell.openNavigation : context.t.common.back,
+            onPressed: deeper == null ? Scaffold.of(context).openDrawer : context.read<ShellModel>().backToTasks,
+            tooltip: deeper == null ? context.t.shell.openNavigation : context.t.common.back,
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            icon: LineIconView(task == null ? LineIcon.menu : LineIcon.back, color: colors.text),
+            icon: LineIconView(deeper == null ? LineIcon.menu : LineIcon.back, color: colors.text),
           ),
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(task ?? sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
+              child: Text(deeper ?? sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
           if (section == Section.fleet) const FleetStateBadge(),

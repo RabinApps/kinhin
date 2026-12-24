@@ -4,14 +4,18 @@ import 'package:flutter/foundation.dart';
 
 import '../client/tasks_client.dart';
 import '../models/task_draft.dart';
+import '../models/task_template.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/tasks.dart';
 import 'task_checker.dart';
 
 /// The form of a task: what is typed, what the daemon thinks of it, and the ways out of it.
 final class TaskFormController extends ChangeNotifier {
-  /// Creates the form of [draft]. It asks the daemon about it at once.
-  TaskFormController(this._client, this.draft) : checker = TaskChecker(_client) {
+  /// Creates the form of [draft]. It asks the daemon about it at once. A [template] fills it in.
+  TaskFormController(this._client, this.draft, {this.template})
+    : checker = TaskChecker(_client),
+      _templateValues = template?.initialValues ?? {} {
+    if (template case final template?) draft.fill(template.task(_templateValues, timeZone: draft.timeZone));
     checker.addListener(notifyListeners);
     unawaited(_look());
   }
@@ -23,6 +27,12 @@ final class TaskFormController extends ChangeNotifier {
 
   /// What is typed. Change it with [change].
   final TaskDraft draft;
+
+  /// The template of the gallery that the form was started from.
+  final TaskTemplate? template;
+
+  /// What the fields of the [template] hold.
+  final Map<TemplateField, String> _templateValues;
 
   /// The check that was started in the form.
   final TaskChecker checker;
@@ -73,6 +83,18 @@ final class TaskFormController extends ChangeNotifier {
   /// Why the daemon would not save the draft. It says nothing of a task that has no name or command yet.
   String? get refusal =>
       draft.problems.any((it) => it == DraftProblem.noName || it == DraftProblem.noCommand) ? null : _preview?.problem;
+
+  /// What the [field] of the [template] holds.
+  String templateValue(TemplateField field) => _templateValues[field]!;
+
+  /// Whether the [field] of the [template] holds something that makes no task.
+  bool isWrong(TemplateField field) => !field.accepts(templateValue(field));
+
+  /// Puts [value] into the [field] of the [template], which fills the form in anew. The name stays.
+  void changeTemplate(TemplateField field, String value) {
+    _templateValues[field] = value;
+    change((draft) => draft.fill(template!.task(_templateValues, timeZone: draft.timeZone)));
+  }
 
   /// Whether nothing is under way, so that the draft can be saved or checked.
   bool get isFree => !_saving && !_analyzing && !checker.isRunning;
@@ -157,7 +179,7 @@ final class TaskFormController extends ChangeNotifier {
     _tried = true;
     _saveFailure = null;
     notifyListeners();
-    return draft.problems.isEmpty;
+    return draft.problems.isEmpty && !_templateValues.keys.any(isWrong);
   }
 
   /// The daemon has the values now, so the app has no more use for them.

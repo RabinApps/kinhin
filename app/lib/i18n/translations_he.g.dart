@@ -76,6 +76,8 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$toolchains$he toolchains = _Translations$toolchains$he._(_root);
   @override
   late final _Translations$tools$he tools = _Translations$tools$he._(_root);
+  @override
+  late final _Translations$tray$he tray = _Translations$tray$he._(_root);
 }
 
 // Path: sections
@@ -522,6 +524,8 @@ class _Translations$tasks$he extends Translations$tasks$en {
   @override
   String get seeRun => 'הצגת ריצה';
   @override
+  late final _Translations$tasks$gallery$he gallery = _Translations$tasks$gallery$he._(_root);
+  @override
   late final _Translations$tasks$tiles$he tiles = _Translations$tasks$tiles$he._(_root);
   @override
   late final _Translations$tasks$list$he list = _Translations$tasks$list$he._(_root);
@@ -597,6 +601,57 @@ class _Translations$tools$he extends Translations$tools$en {
   late final _Translations$tools$workflow$he workflow = _Translations$tools$workflow$he._(_root);
   @override
   late final _Translations$tools$video$he video = _Translations$tools$video$he._(_root);
+}
+
+// Path: tray
+class _Translations$tray$he extends Translations$tray$en {
+  _Translations$tray$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tray$label$he label = _Translations$tray$label$he._(_root);
+  @override
+  String get instances => 'VM';
+  @override
+  String get noInstances => '  (אין VM)';
+  @override
+  String taskRunning({required Object name, required Object place}) => '  פועל: ${name} · ${place}';
+  @override
+  String taskNext({required Object name, required Object when}) => '  הבא: ${name} · ${when}';
+  @override
+  String taskFailed({required Object name, required Object time}) => '  כשל אחרון: ${name} · ${time}';
+  @override
+  String get notScheduled => '  לא מתוזמן — הדמון אינו פועל';
+  @override
+  String get runTask => 'הרצת משימה';
+  @override
+  String get runFailed => 'לא ניתן היה לבקש את הריצה';
+  @override
+  String get openTasks => 'פתיחת משימות…';
+  @override
+  String get open => 'פתיחת kinhin';
+  @override
+  String get setup => 'Setup…';
+  @override
+  String get settings => 'הגדרות…';
+  @override
+  String get start => 'הפעלת הצי';
+  @override
+  String get stop => 'עצירת הצי';
+  @override
+  String get pause => 'השהיית הצי';
+  @override
+  String get resume => 'חידוש הצי';
+  @override
+  String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String get logs => 'פתיחת יומנים';
+  @override
+  String get support => 'תמיכה ב-kinhin…';
+  @override
+  String get quit => 'יציאה';
 }
 
 // Path: accounts.picker
@@ -2687,6 +2742,17 @@ class _Translations$tasks$empty$he extends Translations$tasks$empty$en {
       'תזמנו סקריפט או פקודה. כל הרצה מקבלת VM חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$he extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$he fields = _Translations$tasks$gallery$fields$he._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$he extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -3370,6 +3436,37 @@ class _Translations$tools$video$he extends Translations$tools$video$en {
   String get license => 'הרישיונות הם כפי שהמקור הצהיר. האחריות לשימוש ברצועה היא עליכם.';
 }
 
+// Path: tray.label
+class _Translations$tray$label$he extends Translations$tray$label$en {
+  _Translations$tray$label$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'kinhin, לא פועל';
+  @override
+  String get starting => 'kinhin, מתחיל';
+  @override
+  String get stopping => 'kinhin, נעצר';
+  @override
+  String running({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many: 'kinhin, ${n} runners',
+    one: 'kinhin, ${n} runner',
+    other: 'kinhin, ${n} runners',
+    two: 'kinhin, ${n} runners',
+  );
+  @override
+  String paused({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many: 'kinhin, ${n} runners, מושהה',
+    one: 'kinhin, ${n} runner, מושהה',
+    other: 'kinhin, ${n} runners, מושהה',
+    two: 'kinhin, ${n} runners, מושהה',
+  );
+}
+
 // Path: accounts.status.stored
 class _Translations$accounts$status$stored$he extends Translations$accounts$status$stored$en {
   _Translations$accounts$status$stored$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -3613,6 +3710,17 @@ class _Translations$setup$tune$honorNote$he extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$he extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'Host';
 }
 
 // Path: tasks.check.summary

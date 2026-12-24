@@ -19,7 +19,7 @@
 | Section | Holds | SwiftUI source (`Sources/kinhin-app/UI/SwiftUI/`) | Frames |
 |---|---|---|---|
 | Fleet | Status, start, stop, pause, banners, instances per runtime, current jobs, queued work | `Fleet/` | `Fleet`, `Fleet / …` |
-| Tasks | List, task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
+| Tasks | List, gallery of ready-made tasks (drawn in `design/exports/task-gallery.png`), task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
 | Runtimes | Capacity, split, a card per runtime, routes, Apply bar | `Runtimes/`, `Capacity/`, `MacTools/` | `Runtimes` |
 | Accounts | Forge picker, a card per forge, more accounts | `Accounts/`, `Connect/` | `Accounts` |
 | Toolchains | Guide, repos, base images, catalog (read-only except rebuilds) | `Toolchains/` | `Toolchains` |
@@ -260,4 +260,4 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 | Question | Default until answered |
 |---|---|
 | Remember the window's size and position? The SwiftUI app does not | Yes |
-| Tray: Flutter plugin or native shim | Decided by step 1 of [10](10-flutter-app.md). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |
+| Launch mode "Menu bar only" on Linux | The tray uses a plugin ([architecture](flutter-architecture.md#6-native-code)). On GNOME a tray icon needs the AppIndicator extension, so "Menu bar only" must not be offered where no tray exists |

@@ -8,6 +8,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/schema/container_listing.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:path/path.dart' as p;
 
 final class _RecordingChannel implements RpcChannel {
   Object? answer;
@@ -103,7 +104,7 @@ void main() {
 
   test('the log files are beside the socket', () async {
     final socket = RpcDiagnosticsClient(SocketChannel('/home/me/kinhin/kinhin.sock'));
-    expect(await socket.logsFolder(), '/home/me/kinhin/logs');
+    expect(p.split(await socket.logsFolder()), [...p.split('/home/me/kinhin'), 'logs']);
     expect(client.logsFolder(), throwsA(isA<DaemonTooOld>()));
   });
 

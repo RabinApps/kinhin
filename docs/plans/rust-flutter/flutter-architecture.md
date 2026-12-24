@@ -87,10 +87,12 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `slang`, `slang_flutter` | Typed translations; chosen by Alex |
 | `material_ui` | Buttons, dialogs, drawer, tooltips. Flutter 3.50's template uses it, because `flutter/material.dart` is deprecated |
 | `url_launcher`, `file_selector` | Opening links and folders, and the system's file dialogs. Both are from the Flutter team |
+| `nativeapi` | The item in the menu bar or tray, its menu, and hiding the window instead of closing it, on all three systems. `tray_manager` and `window_manager` are thin layers over it |
+| `dbus` | Asks a Linux desktop whether it shows tray items at all; where it does not, closing the window quits |
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
-Added when their step starts, not before: a window plugin (remembered size, own title bar), a tray plugin (step 1 of [10](10-flutter-app.md)),
+Added when their step starts, not before: a window plugin (remembered size, own title bar),
 notifications, launch at login and updates.
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
@@ -103,6 +105,13 @@ Inter and Roboto Mono are bundled in `assets/fonts/` with their licenses, so tex
 Each runner sets the minimum window of 350 × 500 and the default of 1000 × 680 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
 still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
 
+**Tray.** `ui/tray/` decides what the menu says and does, and `Tray` in `desktop/` is all it knows of the system. A hidden window draws no frames, so `TrayHost` listens to the
+controllers itself. `desktop/native_tray.dart` only passes this on to the system. No test can load a real menu bar, so it is the one hand-written file outside the coverage gate.
+Check it by hand after a change: the item appears, each row works, closing the window hides it, "Open kinhin" brings it back, and "Quit" ends the app. It was checked this way on Linux
+(2026-12-24, with a test panel), not yet on macOS and Windows.
+
+**Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
+
 ## 7. Tests
 
 `scripts/app-check.sh` runs all of it, and `.github/workflows/app.yml` runs that on Linux, macOS and Windows and builds the app on each.
@@ -113,7 +122,7 @@ still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the 
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
-| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files are left out (`app/coverage-exclusions.json`) |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the native tray are left out (`app/coverage-exclusions.json`) |
 
 ## 8. Adding a page
 
@@ -134,8 +143,10 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
   what works without them.
 - **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
 - **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
-- **Tray menu, app icon and title bar:** no tray menu yet, the icon is still the template's, and the title bar is the system's. The window's size is not remembered.
-- **Task gallery:** the Swift app's ready-made tasks are not offered.
+- **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
+- **Title bar:** the system's. The window's size is not remembered.
+- **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
+  the same change here until the Swift app is gone.
 - **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
   ("s 6.2").
 - **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.

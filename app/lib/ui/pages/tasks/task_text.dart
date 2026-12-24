@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../models/schedule_shape.dart';
 import '../../../models/task_draft.dart';
+import '../../../models/task_template.dart';
+import '../../../schema/host_info.dart';
 import '../../../schema/tasks.dart';
 import '../../components/basics.dart';
 import '../../theme/colors.dart';
@@ -26,6 +28,65 @@ extension TaskText on Translations {
     TaskMode.docker => tasks.places.docker,
     TaskMode.sandboxed => tasks.places.sandboxed,
     TaskMode.none => tasks.form.modeNone,
+  };
+
+  /// The name of a template.
+  String templateName(TaskTemplate template) => switch (template) {
+    TaskTemplate.dependencyAudit => tasks.gallery.dependencyAudit.name,
+    TaskTemplate.staleBranches => tasks.gallery.staleBranches.name,
+    TaskTemplate.outdatedDependencies => tasks.gallery.outdatedDependencies.name,
+    TaskTemplate.endpointUptime => tasks.gallery.endpointUptime.name,
+    TaskTemplate.certificateExpiry => tasks.gallery.certificateExpiry.name,
+    TaskTemplate.apiReport => tasks.gallery.apiReport.name,
+    TaskTemplate.repositoryMirror => tasks.gallery.repositoryMirror.name,
+    TaskTemplate.aiReview => tasks.gallery.aiReview.name,
+  };
+
+  /// What a template does on a machine with [system].
+  String templatePurpose(TaskTemplate template, HostSystem system) => switch (template) {
+    TaskTemplate.dependencyAudit => tasks.gallery.dependencyAudit.purpose,
+    TaskTemplate.staleBranches => tasks.gallery.staleBranches.purpose,
+    TaskTemplate.outdatedDependencies => tasks.gallery.outdatedDependencies.purpose,
+    TaskTemplate.endpointUptime => tasks.gallery.endpointUptime.purpose,
+    TaskTemplate.certificateExpiry => tasks.gallery.certificateExpiry.purpose,
+    TaskTemplate.apiReport when system != HostSystem.macos => tasks.gallery.apiReport.purposeOther,
+    TaskTemplate.apiReport => tasks.gallery.apiReport.purpose,
+    TaskTemplate.repositoryMirror => tasks.gallery.repositoryMirror.purpose,
+    TaskTemplate.aiReview => tasks.gallery.aiReview.purpose,
+  };
+
+  /// The label of a template's field on a machine with [system].
+  String templateField(TemplateField field, HostSystem system) => switch (field) {
+    TemplateField.repository => tasks.gallery.fields.repository,
+    TemplateField.level => tasks.gallery.fields.level,
+    TemplateField.staleDays => tasks.gallery.fields.staleDays,
+    TemplateField.url => tasks.gallery.fields.url,
+    TemplateField.status => tasks.gallery.fields.status,
+    TemplateField.host => tasks.gallery.fields.host,
+    TemplateField.warnDays => tasks.gallery.fields.warnDays,
+    TemplateField.reportUrl => tasks.gallery.fields.reportUrl,
+    TemplateField.tokenItem when system != HostSystem.macos => tasks.gallery.fields.tokenItemOther,
+    TemplateField.tokenItem => tasks.gallery.fields.tokenItem,
+    TemplateField.program => tasks.gallery.fields.program,
+    TemplateField.programRef => tasks.gallery.fields.programRef,
+    TemplateField.ollama => tasks.gallery.fields.ollama,
+    TemplateField.decisionModel => tasks.gallery.fields.decisionModel,
+    TemplateField.reviewModel => tasks.gallery.fields.reviewModel,
+  };
+
+  /// What a template's field has to hold. The level is chosen, so it is always right.
+  String? templateProblem(TemplateField field) => switch (field) {
+    TemplateField.repository || TemplateField.program => tasks.gallery.problems.repository,
+    TemplateField.level => null,
+    TemplateField.url || TemplateField.reportUrl => tasks.gallery.problems.url,
+    TemplateField.staleDays => tasks.gallery.problems.days(max: 3650),
+    TemplateField.warnDays => tasks.gallery.problems.days(max: 365),
+    TemplateField.status => tasks.gallery.problems.status,
+    TemplateField.host => tasks.gallery.problems.host,
+    TemplateField.tokenItem => tasks.gallery.problems.item,
+    TemplateField.programRef => tasks.gallery.problems.ref,
+    TemplateField.ollama => tasks.gallery.problems.ollama,
+    TemplateField.decisionModel || TemplateField.reviewModel => tasks.gallery.problems.model,
   };
 
   /// How a run ended; null for no run yet.
@@ -85,6 +146,7 @@ extension TaskText on Translations {
     String at(AtTime shape) => clock(shape.hour, shape.minute);
     return switch (shape) {
       null => expression,
+      EveryMinutes(:final minutes) => t.every(time: tasks.time.minutes(m: minutes)),
       Hourly() => t.hourly,
       Daily() => t.daily(time: at(shape)),
       Weekdays() => t.weekdays(time: at(shape)),

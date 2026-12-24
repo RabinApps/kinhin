@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/task_draft.dart';
+import '../../../models/task_template.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/tasks.dart';
 import '../../../state/shell_model.dart';
@@ -21,17 +22,23 @@ import 'check_report.dart';
 import 'task_rows.dart';
 import 'task_source.dart';
 import 'task_text.dart';
+import 'template_fields.dart';
 
-/// Opens the form of a new task, or of a change to [task], on the machine with [host]. A changed task stays
-/// open, also under a new name.
-Future<void> showTaskSheet(BuildContext context, {required HostInfo host, TaskDefinition? task}) =>
-    showSheet<void>(context, (context) => _TaskSheet(host: host, task: task));
+/// Opens the form of a new task, which a [template] fills in, or of a change to [task], on the machine with [host]. A
+/// changed task stays open, also under a new name.
+Future<void> showTaskSheet(
+  BuildContext context, {
+  required HostInfo host,
+  TaskDefinition? task,
+  TaskTemplate? template,
+}) => showSheet<void>(context, (context) => _TaskSheet(host: host, task: task, template: template));
 
 class _TaskSheet extends StatefulWidget {
-  const _TaskSheet({required this.host, this.task});
+  const _TaskSheet({required this.host, this.task, this.template});
 
   final HostInfo host;
   final TaskDefinition? task;
+  final TaskTemplate? template;
 
   @override
   State<_TaskSheet> createState() => _TaskSheetState();
@@ -39,7 +46,7 @@ class _TaskSheet extends StatefulWidget {
 
 class _TaskSheetState extends State<_TaskSheet> {
   late final TasksController _tasks = context.read<TasksController>();
-  late final TaskFormController _form = _tasks.form(host: widget.host, task: widget.task);
+  late final TaskFormController _form = _tasks.form(host: widget.host, task: widget.task, template: widget.template);
 
   @override
   void dispose() {
@@ -56,6 +63,8 @@ class _TaskSheetState extends State<_TaskSheet> {
     if (!mounted) return;
     Navigator.pop(context);
     if (widget.task != null) shell.showTask(name);
+    // A task from the gallery is in the list now.
+    if (widget.template != null) shell.backToTasks();
   }
 
   @override
@@ -77,6 +86,7 @@ class _TaskSheetState extends State<_TaskSheet> {
           ),
         ],
         children: [
+          if (_form.template case final template?) TemplateFields(_form, template),
           TaskSource(_form),
           FormHeading(t.tasks.form.task),
           _name(context),

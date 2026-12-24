@@ -76,6 +76,8 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$toolchains$ar toolchains = _Translations$toolchains$ar._(_root);
   @override
   late final _Translations$tools$ar tools = _Translations$tools$ar._(_root);
+  @override
+  late final _Translations$tray$ar tray = _Translations$tray$ar._(_root);
 }
 
 // Path: sections
@@ -522,6 +524,8 @@ class _Translations$tasks$ar extends Translations$tasks$en {
   @override
   String get seeRun => 'عرض التشغيل';
   @override
+  late final _Translations$tasks$gallery$ar gallery = _Translations$tasks$gallery$ar._(_root);
+  @override
   late final _Translations$tasks$tiles$ar tiles = _Translations$tasks$tiles$ar._(_root);
   @override
   late final _Translations$tasks$list$ar list = _Translations$tasks$list$ar._(_root);
@@ -597,6 +601,57 @@ class _Translations$tools$ar extends Translations$tools$en {
   late final _Translations$tools$workflow$ar workflow = _Translations$tools$workflow$ar._(_root);
   @override
   late final _Translations$tools$video$ar video = _Translations$tools$video$ar._(_root);
+}
+
+// Path: tray
+class _Translations$tray$ar extends Translations$tray$en {
+  _Translations$tray$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tray$label$ar label = _Translations$tray$label$ar._(_root);
+  @override
+  String get instances => 'VMs';
+  @override
+  String get noInstances => '  (لا توجد VMs)';
+  @override
+  String taskRunning({required Object name, required Object place}) => '  قيد التشغيل: ${name} · ${place}';
+  @override
+  String taskNext({required Object name, required Object when}) => '  التالي: ${name} · ${when}';
+  @override
+  String taskFailed({required Object name, required Object time}) => '  آخر فشل: ${name} · ${time}';
+  @override
+  String get notScheduled => '  لم تتم الجدولة — الخدمة لا تعمل';
+  @override
+  String get runTask => 'تشغيل مهمة';
+  @override
+  String get runFailed => 'تعذّر طلب التشغيل';
+  @override
+  String get openTasks => 'فتح المهام…';
+  @override
+  String get open => 'فتح kinhin';
+  @override
+  String get setup => 'الإعداد…';
+  @override
+  String get settings => 'الإعدادات…';
+  @override
+  String get start => 'بدء الأسطول';
+  @override
+  String get stop => 'إيقاف الأسطول';
+  @override
+  String get pause => 'إيقاف الأسطول مؤقتًا';
+  @override
+  String get resume => 'استئناف الأسطول';
+  @override
+  String version({required Object version}) => 'kinhin ${version}';
+  @override
+  String get logs => 'فتح السجلات';
+  @override
+  String get support => 'ادعم kinhin…';
+  @override
+  String get quit => 'إنهاء';
 }
 
 // Path: accounts.picker
@@ -2706,6 +2761,17 @@ class _Translations$tasks$empty$ar extends Translations$tasks$empty$en {
       'جدوِل سكربتًا أو أمرًا. يحصل كل تشغيل على جهاز افتراضي جديد أو بيئة معزولة بمجلد خاص، يُحذف بعده، باستثناء المخرجات التي تحتفظ بها.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$ar extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$ar fields = _Translations$tasks$gallery$fields$ar._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$ar extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -3394,6 +3460,41 @@ class _Translations$tools$video$ar extends Translations$tools$video$en {
   String get license => 'التراخيص كما صرّح بها المصدر. أنت مسؤول عن كيفية استخدامك للمقطوعة.';
 }
 
+// Path: tray.label
+class _Translations$tray$label$ar extends Translations$tray$label$en {
+  _Translations$tray$label$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get notRunning => 'kinhin، لا يعمل';
+  @override
+  String get starting => 'kinhin، قيد البدء';
+  @override
+  String get stopping => 'kinhin، قيد الإيقاف';
+  @override
+  String running({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    few: 'kinhin، ${n} مشغّلات',
+    many: 'kinhin، ${n} مشغّلًا',
+    one: 'kinhin، مشغّل واحد',
+    other: 'kinhin، ${n} مشغّل',
+    two: 'kinhin، مشغّلان',
+    zero: 'kinhin، ${n} مشغّل',
+  );
+  @override
+  String paused({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    few: 'kinhin، ${n} مشغّلات، متوقف مؤقتًا',
+    many: 'kinhin، ${n} مشغّلًا، متوقف مؤقتًا',
+    one: 'kinhin، مشغّل واحد، متوقف مؤقتًا',
+    other: 'kinhin، ${n} مشغّل، متوقف مؤقتًا',
+    two: 'kinhin، مشغّلان، متوقف مؤقتًا',
+    zero: 'kinhin، ${n} مشغّل، متوقف مؤقتًا',
+  );
+}
+
 // Path: accounts.status.stored
 class _Translations$accounts$status$stored$ar extends Translations$accounts$status$stored$en {
   _Translations$accounts$status$stored$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -3635,6 +3736,17 @@ class _Translations$setup$tune$honorNote$ar extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$ar extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'المضيف';
 }
 
 // Path: tasks.check.summary

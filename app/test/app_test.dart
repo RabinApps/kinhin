@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_tray.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/support_directory.dart';
+import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -22,11 +24,12 @@ void main() {
 
   testWidgets('the program opens the window', (tester) async {
     await tester.runAsync(() async {
-      program.main();
+      program.main(makeTray: FakeTray.new);
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();
-    expect(find.text('Fleet'), findsWidgets);
+    // Which page it opens on is this machine's saved choice.
+    expect(find.byType(AppShell), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

@@ -11,7 +11,7 @@
 | 2026-12-18 | A thin Swift macOS helper stays for Keychain, sandbox probes, service registration | Rust everywhere; two permanent engines | [09](09-macos-helper.md) |
 | 2026-12-18 | Windows guests on Apple Silicon is out of scope, built later in Rust, nothing in Swift | Ship it in Swift first | [README](README.md#1-status-and-scope) |
 | 2026-12-18 | Plan is a master README plus numbered sub-plans on one template | One long plan | [README](README.md#10-document-rules) |
-| open | Tray or menu bar in Flutter versus a small native shim | n/a | [10](10-flutter-app.md) |
+| 2026-12-24 | Tray and menu bar through the `nativeapi` package, no shim of our own | A native shim per system; `system_tray` (last release 2023) | [10](10-flutter-app.md) |
 | open | App Intents kept as a Swift target or dropped | n/a | [09](09-macos-helper.md) |
 | 2026-12-23 | Windows hosts run jobs in Docker and in host mode; Windows VMs come later, so G7 no longer accepts "at least one provider" | Hyper-V or WSL2 provider in G7 | [14](14-windows-host.md), [README](README.md#7-gates) |
 | 2026-12-23 | 100% coverage of new Rust and Dart code from the first PR, and e2e for happy and unhappy paths on every host and runtime | A lower threshold; a gate added at cutover; covering the Swift code that is being replaced | [test strategy](test-strategy.md), [02](02-workspace-harness.md) |

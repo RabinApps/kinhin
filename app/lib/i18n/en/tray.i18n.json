@@ -1,0 +1,37 @@
+{
+  "label": {
+    "notRunning": "kinhin, not running",
+    "starting": "kinhin, starting",
+    "stopping": "kinhin, stopping",
+    "running": {
+      "one": "kinhin, {n} runner",
+      "other": "kinhin, {n} runners"
+    },
+    "paused": {
+      "one": "kinhin, {n} runner, paused",
+      "other": "kinhin, {n} runners, paused"
+    }
+  },
+  "needsSetup": "Needs setup",
+  "instances": "VMs",
+  "noInstances": "  (no VMs)",
+  "deleteHint": "(click a VM to delete it — confirms first)",
+  "taskRunning": "  Running: {name} · {place}",
+  "taskNext": "  Next: {name} · {when}",
+  "taskFailed": "  Last failed: {name} · {time}",
+  "notScheduled": "  Not scheduled — the daemon isn't running",
+  "runTask": "Run Task",
+  "runFailed": "Couldn't ask for the run",
+  "openTasks": "Open Tasks…",
+  "open": "Open kinhin",
+  "setup": "Setup…",
+  "settings": "Settings…",
+  "start": "Start Fleet",
+  "stop": "Stop Fleet",
+  "pause": "Pause Fleet",
+  "resume": "Resume Fleet",
+  "version": "kinhin {version}",
+  "logs": "Open Logs",
+  "support": "Support kinhin…",
+  "quit": "Quit"
+}

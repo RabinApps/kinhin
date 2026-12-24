@@ -64,7 +64,7 @@ class TaskDetailView extends StatelessWidget {
         badges: [if (open != null) PlaceBadge(open.detail.summary.place)],
         actions: [if (open != null && !running) _switch(open), ...buttons],
         banners: [
-          Align(alignment: AlignmentDirectional.centerStart, child: _BackLink()),
+          Align(alignment: AlignmentDirectional.centerStart, child: BackToTasks(context.t.tasks.back)),
           ...banners,
         ],
         columns: [cards],
@@ -277,10 +277,17 @@ class TaskDetailView extends StatelessWidget {
   }
 }
 
-class _BackLink extends StatelessWidget {
+/// The way back to the list of tasks.
+class BackToTasks extends StatelessWidget {
+  /// Creates the link with [label].
+  const BackToTasks(this.label, {super.key});
+
+  /// Its words.
+  final String label;
+
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: context.read<ShellModel>().closeTask,
+    onPressed: context.read<ShellModel>().backToTasks,
     style: TextButton.styleFrom(
       foregroundColor: context.colors.accentText,
       textStyle: Theme.of(context).textTheme.labelLarge,
@@ -288,7 +295,7 @@ class _BackLink extends StatelessWidget {
       minimumSize: const Size(24, 24),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
-    child: Text(context.t.tasks.back),
+    child: Text(label),
   );
 }
 

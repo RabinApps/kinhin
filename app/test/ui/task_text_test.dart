@@ -72,7 +72,7 @@ void main() {
     expect(t.scheduleText(const CronSchedule('0 2 * * *', timeZone: 'UTC')), 'Every day at 02:00 · UTC');
     expect(const ['0 * * * *', '0 9 * * 1-5', '5 2 1 * *', '0 9 * * 0', '0 9 * * 6', '*/5 * * * *'].map(t.cronText), [
       'Every hour', 'Weekdays at 09:00', 'First of the month at 02:05', 'Sundays at 09:00', 'Saturdays at 09:00', //
-      '*/5 * * * *',
+      'Every 5 min',
     ]);
   });
 

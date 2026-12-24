@@ -1,0 +1,43 @@
+{
+  "label": {
+    "notRunning": "kinhin، لا يعمل",
+    "starting": "kinhin، قيد البدء",
+    "stopping": "kinhin، قيد الإيقاف",
+    "running": {
+      "few": "kinhin، {n} مشغّلات",
+      "many": "kinhin، {n} مشغّلًا",
+      "one": "kinhin، مشغّل واحد",
+      "other": "kinhin، {n} مشغّل",
+      "two": "kinhin، مشغّلان",
+      "zero": "kinhin، {n} مشغّل"
+    },
+    "paused": {
+      "few": "kinhin، {n} مشغّلات، متوقف مؤقتًا",
+      "many": "kinhin، {n} مشغّلًا، متوقف مؤقتًا",
+      "one": "kinhin، مشغّل واحد، متوقف مؤقتًا",
+      "other": "kinhin، {n} مشغّل، متوقف مؤقتًا",
+      "two": "kinhin، مشغّلان، متوقف مؤقتًا",
+      "zero": "kinhin، {n} مشغّل، متوقف مؤقتًا"
+    }
+  },
+  "instances": "VMs",
+  "noInstances": "  (لا توجد VMs)",
+  "taskRunning": "  قيد التشغيل: {name} · {place}",
+  "taskNext": "  التالي: {name} · {when}",
+  "taskFailed": "  آخر فشل: {name} · {time}",
+  "notScheduled": "  لم تتم الجدولة — الخدمة لا تعمل",
+  "runTask": "تشغيل مهمة",
+  "runFailed": "تعذّر طلب التشغيل",
+  "openTasks": "فتح المهام…",
+  "open": "فتح kinhin",
+  "setup": "الإعداد…",
+  "settings": "الإعدادات…",
+  "start": "بدء الأسطول",
+  "stop": "إيقاف الأسطول",
+  "pause": "إيقاف الأسطول مؤقتًا",
+  "resume": "استئناف الأسطول",
+  "version": "kinhin {version}",
+  "logs": "فتح السجلات",
+  "support": "ادعم kinhin…",
+  "quit": "إنهاء"
+}

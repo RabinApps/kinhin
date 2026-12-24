@@ -1,0 +1,39 @@
+{
+  "label": {
+    "notRunning": "kinhin, לא פועל",
+    "starting": "kinhin, מתחיל",
+    "stopping": "kinhin, נעצר",
+    "running": {
+      "many": "kinhin, {n} runners",
+      "one": "kinhin, {n} runner",
+      "other": "kinhin, {n} runners",
+      "two": "kinhin, {n} runners"
+    },
+    "paused": {
+      "many": "kinhin, {n} runners, מושהה",
+      "one": "kinhin, {n} runner, מושהה",
+      "other": "kinhin, {n} runners, מושהה",
+      "two": "kinhin, {n} runners, מושהה"
+    }
+  },
+  "instances": "VM",
+  "noInstances": "  (אין VM)",
+  "taskRunning": "  פועל: {name} · {place}",
+  "taskNext": "  הבא: {name} · {when}",
+  "taskFailed": "  כשל אחרון: {name} · {time}",
+  "notScheduled": "  לא מתוזמן — הדמון אינו פועל",
+  "runTask": "הרצת משימה",
+  "runFailed": "לא ניתן היה לבקש את הריצה",
+  "openTasks": "פתיחת משימות…",
+  "open": "פתיחת kinhin",
+  "setup": "Setup…",
+  "settings": "הגדרות…",
+  "start": "הפעלת הצי",
+  "stop": "עצירת הצי",
+  "pause": "השהיית הצי",
+  "resume": "חידוש הצי",
+  "version": "kinhin {version}",
+  "logs": "פתיחת יומנים",
+  "support": "תמיכה ב-kinhin…",
+  "quit": "יציאה"
+}

@@ -1,5 +1,6 @@
 import '../client/tasks_client.dart';
 import '../models/task_draft.dart';
+import '../models/task_template.dart';
 import '../schema/host_info.dart';
 import '../schema/tasks.dart';
 import 'live_controller.dart';
@@ -29,12 +30,24 @@ final class TasksController extends LiveController<TaskList> {
   /// A controller of the task [name] and its runs, for the page that opens it. The page disposes of it.
   TaskDetailController open(String name) => TaskDetailController(_client, name);
 
-  /// The form of a new task, or of a change to [task]. The sheet disposes of it.
-  TaskFormController form({required HostInfo host, TaskDefinition? task}) {
+  /// The form of a new task, filled in by [template] if there is one, or of a change to [task]. The sheet disposes of
+  /// it.
+  TaskFormController form({required HostInfo host, TaskDefinition? task, TaskTemplate? template}) {
     final zone = value?.localTimeZone ?? 'UTC';
-    return TaskFormController(
-      _client,
-      task == null ? TaskDraft(host: host, timeZone: zone) : TaskDraft.edit(task, host: host, timeZone: zone),
-    );
+    final draft = task == null
+        ? TaskDraft(host: host, timeZone: zone)
+        : TaskDraft.edit(task, host: host, timeZone: zone);
+    if (template != null) draft.name = _freeName(template.taskName);
+    return TaskFormController(_client, draft, template: template);
+  }
+
+  /// [name], with a number after it when a task has it already.
+  String _freeName(String name) {
+    final taken = {for (final it in value?.tasks ?? const <TaskSummary>[]) it.task.name};
+    var free = name;
+    for (var number = 2; taken.contains(free); number++) {
+      free = '$name-$number';
+    }
+    return free;
   }
 }
