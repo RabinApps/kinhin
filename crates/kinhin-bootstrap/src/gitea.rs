@@ -10,11 +10,11 @@ pub use release::{GITEA_RUNNER_RELEASES, gitea_runner_asset, gitea_runner_platfo
 
 use kinhin_domain::{IsolationMode, RegistrationRequest};
 
+use crate::STOP_AGENT;
 use crate::quote::shell_quote;
-use crate::runner_user::{PRELUDE, RunnerUser, SANDBOX};
+use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX};
 use crate::template::render;
 
-const STOP_AGENT: &str = include_str!("scripts/stop-agent.sh").trim_ascii_end();
 const SHARED: &str = include_str!("scripts/gitea/shared.sh");
 const STRICT: &str = include_str!("scripts/gitea/strict.sh");
 const ISOLATED: &str = include_str!("scripts/gitea/isolated.sh");
@@ -88,6 +88,11 @@ fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
         let user = RunnerUser::new(index);
         let index = index.to_string();
         let directory = format!("/opt/gitea-runner/run-{index}");
+        let directories = Directories {
+            agent: &directory,
+            template: None,
+            work: None,
+        };
         // The fleet looks for a single runner under the instance's own name.
         let name = if count == 1 {
             request.instance.to_string()
@@ -102,7 +107,7 @@ fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
                 ("user", user.name()),
                 (
                     "set_up_user",
-                    &user.set_up_script(&directory, request.route.runner_user_sudo),
+                    &user.set_up_script(&directories, request.route.runner_user_sudo),
                 ),
                 (
                     "write_token",

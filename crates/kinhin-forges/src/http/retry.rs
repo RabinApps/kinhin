@@ -14,8 +14,6 @@ use super::pacer::Pacer;
 use super::rate_limit::requested_wait;
 use crate::Error;
 
-/// Attempts after the first.
-const RETRIES: u32 = 2;
 /// The first backoff. Each later one is twice as long.
 const BASE_DELAY: Duration = Duration::from_secs(1);
 /// The longest wait, also when the server asks for one.
@@ -40,22 +38,27 @@ pub(super) struct Failure {
     pub(super) retry: Retry,
 }
 
-/// Runs `attempt` until it succeeds, fails for good, or no attempt is left. The last error is the one reported.
-pub(super) async fn run<T, F>(pacer: &dyn Pacer, attempt: impl Fn() -> F + Send + Sync) -> Result<T, Error>
+/// Runs `attempt` until it succeeds, fails for good, or failed `retries` times after the first. The last error is the
+/// one reported.
+pub(super) async fn run<T, F>(
+    pacer: &dyn Pacer,
+    retries: u32,
+    attempt: impl Fn() -> F + Send + Sync,
+) -> Result<T, Error>
 where
     F: Future<Output = Result<T, Failure>> + Send,
 {
-    let mut retries = 0;
+    let mut earlier = 0;
     loop {
         let Failure { error, retry } = match attempt().await {
             Ok(value) => return Ok(value),
             Err(failure) => failure,
         };
-        if retries == RETRIES || retry == Retry::Never {
+        if earlier == retries || retry == Retry::Never {
             return Err(error);
         }
-        pacer.pause(delay(retry, retries, pacer.jitter())).await;
-        retries += 1;
+        pacer.pause(delay(retry, earlier, pacer.jitter())).await;
+        earlier += 1;
     }
 }
 

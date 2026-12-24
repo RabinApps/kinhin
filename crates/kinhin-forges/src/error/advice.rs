@@ -1,12 +1,12 @@
 //! What the user can do about an error, for each forge.
 
-use kinhin_domain::ForgeId;
+use kinhin_domain::{ForgeId, Timestamp};
 
 /// The whole message for a refused token.
 pub(super) fn unauthorized(forge: ForgeId) -> String {
     let problem = match forge {
         ForgeId::GitHub => {
-            "the token (401): expired, revoked, or missing the required scopes. Check it with `kinhin auth status`"
+            "the token (401). Check it with `kinhin auth status` — it may be expired or lack the required scopes"
         }
         ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo => {
             "the access token (401): expired, revoked, or wrong instance"
@@ -36,16 +36,26 @@ pub(super) const fn forbidden(forge: ForgeId) -> &'static str {
     }
 }
 
-/// What follows the path that was not found.
-pub(super) const fn not_found(forge: ForgeId) -> &'static str {
+/// What follows `path`, which was not found.
+pub(super) fn not_found(forge: ForgeId, path: &str) -> &'static str {
     match forge {
-        ForgeId::GitHub => "",
+        // The client makes this path up when no repository of an organization shows its runs.
+        ForgeId::GitHub if path.ends_with("/*/actions/runs") => {
+            ": the token cannot read workflow runs in any repository of the scope. Fine-grained tokens need Repository \
+             permissions → Actions: Read-only; a classic token with the repo scope always works."
+        }
+        ForgeId::GitHub => ". Does the repo exist and does the token have access to it?",
         ForgeId::GitLab => ": check the scope path and that the token can see it",
         ForgeId::Gitea | ForgeId::Forgejo => " — check the scope and that Actions are enabled on the instance",
         ForgeId::Buildkite => ": check the organization slug and that the token can see it",
         ForgeId::AzureDevOps => ": check the organization URL",
         ForgeId::Bitbucket => ": check the workspace and repository slugs",
     }
+}
+
+/// A date as Swift prints it, `2026-12-24 12:30:45 +0000`.
+pub(crate) fn moment(date: Timestamp) -> String {
+    date.to_iso8601().replace('T', " ").replace('Z', " +0000")
 }
 
 /// `bytes` in the largest unit that has at least one.
@@ -68,10 +78,10 @@ mod tests {
         for (forge, refused, hint, missing) in [
             (
                 ForgeId::GitHub,
-                "GitHub rejected the token (401): expired, revoked, or missing the required scopes. Check it with \
-                 `kinhin auth status`. Fix: kinhin auth set",
+                "GitHub rejected the token (401). Check it with `kinhin auth status` — it may be expired or lack the \
+                 required scopes. Fix: kinhin auth set",
                 "",
-                "",
+                ". Does the repo exist and does the token have access to it?",
             ),
             (
                 ForgeId::GitLab,
@@ -118,8 +128,11 @@ mod tests {
         ] {
             assert_eq!(unauthorized(forge), format!("{refused}{token}"));
             assert_eq!(forbidden(forge), hint, "{forge:?}");
-            assert_eq!(not_found(forge), missing, "{forge:?}");
+            assert_eq!(not_found(forge, "/x"), missing, "{forge:?}");
         }
+        // GitHubClientTests.testOrgRunsFallbackFailsWhenNoRepositoryIsReadable, the message
+        let runs = not_found(ForgeId::GitHub, "/repos/acme/*/actions/runs");
+        assert!(runs.contains("Actions: Read-only"), "{runs}");
     }
 
     #[test]

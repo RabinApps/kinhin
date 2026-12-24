@@ -1,8 +1,8 @@
 //! Whole scripts against the golden files.
 
 use kinhin_bootstrap::container::{self, CacheVariable};
-use kinhin_bootstrap::{BootstrapError, RunnerVersion, gitea_runner_install_script};
-use kinhin_domain::{ForgeId, IsolationMode, LinuxPlatform, RegistrationGuest};
+use kinhin_bootstrap::{BootstrapError, RunnerVersion, gitea_runner_install_script, github_runner_install_script};
+use kinhin_domain::{ForgeId, ForgeRegistration, IsolationMode, LinuxPlatform, RegistrationGuest};
 
 use crate::request::{Case, strings};
 
@@ -26,9 +26,17 @@ golden![
     "gitea-shared-two-with-toolchains",
     "gitea-strict",
     "gitea-strict-hostile-values",
+    "github-lasting-one",
+    "github-sandbox-one",
+    "github-shared-one",
+    "github-shared-one-hostile-values",
+    "github-shared-two",
+    "github-shared-two-hostile-values",
     "image-docker",
     "image-gitea-runner-arm64",
     "image-gitea-runner-newer-amd64",
+    "image-github-runner-amd64",
+    "image-github-runner-arm64",
     "image-prerequisites",
 ];
 
@@ -119,6 +127,69 @@ fn a_container_gets_the_script_swift_builds() {
     }
 }
 
+// LinuxBakeScriptTests, RunnerBootstrapQuotingTests and RunnerUserIsolationTests, the scripts for GitHub
+#[test]
+fn a_container_for_github_gets_the_script_swift_builds() {
+    let github = Case::github();
+    let hostile = Case {
+        forge: ForgeId::GitHub,
+        ..Case::hostile()
+    };
+    for (name, case) in [
+        ("github-shared-one", github.clone()),
+        // It has no strict variant: nothing hides a credential that is good for one job.
+        (
+            "github-shared-one",
+            Case {
+                isolation: IsolationMode::Strict,
+                runners: 0,
+                sudo: true,
+                ..github.clone()
+            },
+        ),
+        (
+            "github-lasting-one",
+            Case {
+                ephemeral: false,
+                ..github.clone()
+            },
+        ),
+        ("github-shared-one-hostile-values", hostile.clone()),
+        (
+            "github-shared-two",
+            Case {
+                runners: 2,
+                sudo: true,
+                ..github.clone()
+            },
+        ),
+        ("github-shared-two-hostile-values", Case { runners: 2, ..hostile }),
+        (
+            "github-sandbox-one",
+            Case {
+                sandbox: true,
+                ..github
+            },
+        ),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+#[test]
+fn a_scale_set_is_refused() {
+    let case = Case {
+        registration: ForgeRegistration::JitConfig,
+        ..Case::github()
+    };
+    let guest = RegistrationGuest::LinuxContainer;
+    let forge = ForgeId::GitHub;
+    assert_eq!(
+        case.build(guest).err(),
+        Some(BootstrapError::NotPorted { forge, guest })
+    );
+}
+
 // GiteaOneJobRegistrationTests.testOnlyStrictRegistersEphemeral: `none` registers as `shared` does.
 #[test]
 fn settings_without_an_effect_leave_the_script_alone() {
@@ -184,7 +255,7 @@ fn a_registration_that_is_not_ported_is_refused() {
                 forge,
                 ..Case::default()
             };
-            let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo) && guest == guests[1];
+            let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo | ForgeId::GitHub) && guest == guests[1];
             let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
             assert_eq!(case.build(guest).err(), expected, "{forge:?} {guest:?}");
         }
@@ -195,6 +266,7 @@ fn a_registration_that_is_not_ported_is_refused() {
 #[test]
 fn an_image_gets_the_scripts_swift_builds() {
     let newer = RunnerVersion::new("9.9.9-rc.1").unwrap();
+    let github = RunnerVersion::new("2.337.0").unwrap();
     for (name, script) in [
         ("image-prerequisites", container::image_prerequisites_script()),
         ("image-docker", container::image_docker_script()),
@@ -205,6 +277,14 @@ fn an_image_gets_the_scripts_swift_builds() {
         (
             "image-gitea-runner-newer-amd64",
             gitea_runner_install_script(&newer, LinuxPlatform::Amd64),
+        ),
+        (
+            "image-github-runner-arm64",
+            github_runner_install_script(&github, LinuxPlatform::Arm64),
+        ),
+        (
+            "image-github-runner-amd64",
+            github_runner_install_script(&github, LinuxPlatform::Amd64),
         ),
     ] {
         assert_golden(name, &script);

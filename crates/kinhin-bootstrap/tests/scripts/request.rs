@@ -26,6 +26,9 @@ pub struct Case {
     pub isolation: IsolationMode,
     pub sudo: bool,
     pub sandbox: bool,
+    /// Whether a runner takes one job.
+    pub ephemeral: bool,
+    pub registration: ForgeRegistration,
 }
 
 impl Default for Case {
@@ -40,6 +43,8 @@ impl Default for Case {
             isolation: IsolationMode::Shared,
             sudo: false,
             sandbox: false,
+            ephemeral: true,
+            registration: ForgeRegistration::SharedLongLived,
         }
     }
 }
@@ -50,6 +55,16 @@ impl Case {
             forge: ForgeId::Forgejo,
             url: "https://forgejo.example.com:3000/".to_owned(),
             labels: strings(&["kinhin"]),
+            ..Self::default()
+        }
+    }
+
+    pub fn github() -> Self {
+        Self {
+            forge: ForgeId::GitHub,
+            url: "https://github.com/acme/web".to_owned(),
+            labels: strings(&["self-hosted", "kinhin-docker"]),
+            registration: ForgeRegistration::SharedShortLived,
             ..Self::default()
         }
     }
@@ -82,12 +97,13 @@ impl Case {
             },
             url: self.url.clone(),
             labels: self.labels.clone(),
+            registration: self.registration,
         };
         let route = RepoRoute {
             isolation: IsolationPolicy::new(self.isolation, true, JobOrigin::Trusted),
             runner_user_sudo: self.sudo,
             runner_sandbox: self.sandbox,
-            ..RepoRoute::new("acme/api", "img", true, Duration::from_secs(30))
+            ..RepoRoute::new("acme/api", "img", self.ephemeral, Duration::from_secs(30))
         };
         let request = RegistrationRequest {
             forge: &forge,
@@ -115,6 +131,7 @@ struct StubForge {
     credentials: ForgeCredentials,
     url: String,
     labels: Vec<String>,
+    registration: ForgeRegistration,
 }
 
 #[async_trait]
@@ -136,7 +153,7 @@ impl Forge for StubForge {
     }
 
     fn registration(&self) -> ForgeRegistration {
-        ForgeRegistration::SharedLongLived
+        self.registration
     }
 
     fn exit_semantics(&self) -> ForgeExitSemantics {

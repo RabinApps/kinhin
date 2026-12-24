@@ -2,11 +2,13 @@
 
 pub(crate) mod address;
 mod body;
+pub(crate) mod encoding;
 mod pacer;
 pub(crate) mod pagination;
 mod rate_limit;
 mod redirect;
 mod retry;
+mod style;
 mod transport;
 
 use std::sync::Arc;
@@ -17,11 +19,13 @@ use kinhin_core::log::Log;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::Timestamp;
 use reqwest::Client;
+use reqwest::redirect::Policy;
 
 use crate::Error;
 
 pub use pacer::{Pacer, SystemPacer};
-pub(crate) use transport::{Authorization, MAX_RESPONSE_BYTES, Transport};
+pub(crate) use style::Style;
+pub(crate) use transport::{Answer, MAX_RESPONSE_BYTES, Transport};
 
 /// How long a server may stay silent.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -56,6 +60,8 @@ impl Services {
 #[derive(Clone)]
 pub struct ForgeHttp {
     client: Client,
+    /// The same, for a caller that looks at redirects itself.
+    unredirected: Client,
     services: Services,
 }
 
@@ -65,15 +71,23 @@ impl ForgeHttp {
     /// # Errors
     /// [`Error::Setup`] when the system's certificates or proxy settings cannot be read.
     pub fn new(services: Services) -> Result<Self, Error> {
-        Client::builder()
-            .user_agent("Kinhin/1.0")
-            .read_timeout(IDLE_TIMEOUT)
-            .timeout(TOTAL_TIMEOUT)
-            .referer(false)
-            .redirect(redirect::policy(services.log.clone()))
-            .build()
+        let client = |redirects| {
+            Client::builder()
+                .user_agent("Kinhin/1.0")
+                .read_timeout(IDLE_TIMEOUT)
+                .timeout(TOTAL_TIMEOUT)
+                .referer(false)
+                .redirect(redirects)
+                .build()
+        };
+        client(redirect::policy(services.log.clone()))
+            .and_then(|followed| client(Policy::none()).map(|unredirected| (followed, unredirected)))
             .map_err(Error::Setup)
-            .map(|client| Self { client, services })
+            .map(|(client, unredirected)| Self {
+                client,
+                unredirected,
+                services,
+            })
     }
 
     pub(crate) const fn services(&self) -> &Services {

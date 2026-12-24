@@ -20,7 +20,20 @@ const CREATE: &str = include_str!("scripts/runner-user/create.sh");
 const SUDOERS: &str = include_str!("scripts/runner-user/sudoers.sh");
 const TOOLCHAINS: &str = include_str!("scripts/runner-user/toolchains.sh");
 const DIRECTORY: &str = include_str!("scripts/runner-user/directory.sh");
+const TEMPLATE: &str = include_str!("scripts/runner-user/template.sh");
+const HAND_OVER: &str = include_str!("scripts/runner-user/hand-over.sh");
 const SECRET_FILE: &str = include_str!("scripts/runner-user/secret-file.sh");
+
+/// The directories of one runner. All are plain paths of kinhin's own.
+pub(crate) struct Directories<'a> {
+    /// Where the agent runs.
+    pub(crate) agent: &'a str,
+    /// The baked agent, which is copied there unless it already has a `config.sh`. What was there is removed first, and
+    /// a registration that came with the copy.
+    pub(crate) template: Option<&'a str>,
+    /// Where jobs run, when that is not in the agent's directory.
+    pub(crate) work: Option<&'a str>,
+}
 
 /// The user of one runner. Its name only has to be unique within the guest.
 pub(crate) struct RunnerUser {
@@ -41,9 +54,10 @@ impl RunnerUser {
         &self.name
     }
 
-    /// Creates the user, gives it a copy of the baked toolchains and its own cache directories, then makes `directory`
-    /// and hands it over. `sudo` is `runner_user_sudo`; without it, the entry of an earlier run is removed.
-    pub(crate) fn set_up_script(&self, directory: &str, sudo: bool) -> String {
+    /// Creates the user, gives it a copy of the baked toolchains and its own cache directories, then makes
+    /// `directories` and hands them over. `sudo` is `runner_user_sudo`; without it, the entry of an earlier run is
+    /// removed.
+    pub(crate) fn set_up_script(&self, directories: &Directories<'_>, sudo: bool) -> String {
         let user = ("user", self.name());
         let index = self.index.to_string();
         let index = ("index", index.as_str());
@@ -53,7 +67,7 @@ impl RunnerUser {
             format!("$kinhin_sudo rm -f /etc/sudoers.d/{}", self.name)
         };
         let id = (600 + self.index).to_string();
-        render(
+        let mut steps = vec![render(
             DIRECTORY,
             &[
                 user,
@@ -62,9 +76,18 @@ impl RunnerUser {
                     &render(CREATE, &[user, index, ("id", &id), ("sudoers", &sudoers)]),
                 ),
                 ("copy_toolchains", &render(TOOLCHAINS, &[user])),
-                ("directory", &shell_quote(directory)),
             ],
-        )
+        )];
+        let copy = |template| render(TEMPLATE, &[("directory", directories.agent), ("template", template)]);
+        steps.extend(directories.template.map(copy));
+        let hand_over = |path| render(HAND_OVER, &[user, ("directory", &shell_quote(path))]);
+        steps.extend(
+            [Some(directories.agent), directories.work]
+                .into_iter()
+                .flatten()
+                .map(hand_over),
+        );
+        steps.join("\n")
     }
 
     /// Hands the user a secret (`quoted_secret`, a shell word) in the file `path`, which only it can read. `sudo` and

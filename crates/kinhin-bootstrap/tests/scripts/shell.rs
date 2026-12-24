@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use kinhin_bootstrap::shell_word;
-use kinhin_domain::IsolationMode;
+use kinhin_domain::{ForgeId, IsolationMode};
 use proptest::prelude::*;
 use tempfile::TempDir;
 
@@ -76,8 +76,8 @@ struct Guest {
     root: TempDir,
 }
 
-const HARMLESS: [&str; 18] = [
-    "bash", "cat", "chmod", "cut", "dirname", "env", "grep", "head", "ln", "mkdir", "mkfifo", "mv", "rm", "sh",
+const HARMLESS: [&str; 19] = [
+    "bash", "cat", "chmod", "cp", "cut", "dirname", "env", "grep", "head", "ln", "mkdir", "mkfifo", "mv", "rm", "sh",
     "sleep", "tail", "tr", "true",
 ];
 
@@ -97,6 +97,16 @@ while [ "$1" != --token-file ]; do shift; done
 cat "$2" > token
 echo "registration of ${PWD##*/}" > .runner
 "#;
+
+/// GitHub's: `config.sh` keeps its arguments and the token in its environment, and fails for the runner `$KH_FAILS`.
+const CONFIG: &str = r#"#!/bin/bash
+[ "$1" != remove ] || exit 0
+printf '%s\0' "$@" > config.args
+printf '%s' "$ACTIONS_RUNNER_INPUT_TOKEN" > token
+[ "$6" != "${KH_FAILS:-}" ] || exit 3
+: > .runner
+"#;
+const RUN: &str = "#!/bin/bash\necho \"${ACTIONS_RUNNER_INPUT_TOKEN:-no token}\" > started\n";
 
 /// Each stand-in for a command that needs root or changes users.
 const STAND_INS: [(&str, &str); 9] = [
@@ -124,7 +134,7 @@ impl Guest {
         let guest = Self {
             root: tempfile::tempdir().unwrap(),
         };
-        for directory in ["bin", "homes", "home", "gitea-runner", "sudoers.d"] {
+        for directory in ["bin", "homes", "home", "gitea-runner", "actions-runner", "sudoers.d"] {
             fs::create_dir(guest.path(directory)).unwrap();
         }
         for name in HARMLESS {
@@ -140,6 +150,8 @@ impl Guest {
         fs::create_dir_all(guest.path("proc/1")).unwrap();
         fs::write(guest.path("proc/1/cmdline"), "").unwrap();
         guest.write_program("gitea-runner/gitea-runner", RUNNER);
+        guest.write_program("actions-runner/config.sh", CONFIG);
+        guest.write_program("actions-runner/run.sh", RUN);
         guest
     }
 
@@ -155,9 +167,8 @@ impl Guest {
 
     /// Runs a registration script and waits for its daemons.
     fn run(&self, script: &str, variables: &[(&str, &str)]) -> Output {
-        let opt = self.path("gitea-runner");
         let script = script
-            .replace("/opt/gitea-runner", opt.to_str().unwrap())
+            .replace("/opt/", &format!("{}/", self.root.path().display()))
             // The script ends every runner it finds. On this machine that would be real ones, also those in containers.
             .replace("in /proc/[0-9]*", r#"in "$KH_ROOT"/proc/[0-9]*"#)
             .replace("/etc/sudoers.d", self.path("sudoers.d").to_str().unwrap())
@@ -381,4 +392,56 @@ fn a_sandboxed_runner_starts_in_its_own_namespaces_without_privileges() {
     let drop = "--clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all -- ";
     assert_eq!(count(&format!("setpriv --reuid=nobody --regid=0 {drop}true")), 1);
     assert_eq!(count(&format!("setpriv --reuid=kinhin-r1 --regid=0 {drop}env ")), 1);
+}
+
+/// The arguments `config.sh` gets for a runner of `case`.
+fn github_arguments(case: &Case, name: &str, work: &Path) -> Vec<String> {
+    let (labels, work) = (case.labels.join(","), work.display().to_string());
+    let options = ["--url", &case.url, "--labels", &labels, "--name", name];
+    let more = ["--unattended", "--replace", "--ephemeral", "--work", &work];
+    options.iter().chain(&more).map(|word| (*word).to_owned()).collect()
+}
+
+fn hostile_github() -> Case {
+    Case {
+        forge: ForgeId::GitHub,
+        ..Case::hostile()
+    }
+}
+
+// RunnerBootstrapHostileInputTests, GitHub; GitHubRegisterTokenTests.testContainerScriptKeepsTheTokenOutOfArgv
+#[test]
+fn a_github_runner_registers_with_exactly_its_values() {
+    let (guest, case) = (Guest::new(), hostile_github());
+    let output = guest.run(&case.script(), &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let expected = github_arguments(&case, "kinhin-1", &guest.path("work-1"));
+    assert_eq!(guest.arguments("actions-runner/config.args"), expected);
+    assert_eq!(guest.read("actions-runner/token"), case.token);
+    assert_eq!(guest.read("actions-runner/started"), "no token\n");
+}
+
+// As the script of Swift: one runner that cannot register does not cost the others
+#[test]
+fn a_github_runner_that_cannot_register_is_left_out() {
+    let (guest, case) = (Guest::new(), hostile_github());
+    let two = Case {
+        runners: 2,
+        ..case.clone()
+    };
+    let output = guest.run(&two.script(), &[("KH_FAILS", "kinhin-1-r1")]);
+    let message = stderr(&output);
+    assert!(output.status.success(), "{message}");
+    let skipped = "kinhin: skipping runner kinhin-1-r1: config.sh failed with exit 3\n";
+    assert!(message.ends_with(skipped), "{message}");
+    let expected = github_arguments(&case, "kinhin-1-r2", &guest.path("work-2"));
+    assert_eq!(guest.arguments("actions-runner-2/config.args"), expected);
+    assert_eq!(guest.read("actions-runner-2/token"), case.token);
+    assert_eq!(guest.read("actions-runner-2/started"), "no token\n");
+    assert!(!guest.path("actions-runner-1/started").exists());
+    assert!(!guest.path("actions-runner-2/.kinhin-token").exists());
+
+    let one = Case { sandbox: true, ..case };
+    let output = Guest::new().run(&one.script(), &[("KH_FAILS", "kinhin-1")]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
 }

@@ -56,6 +56,6 @@ async fn what_cannot_be_registered_is_refused() {
     let error = script(&gitea, &cached).await.unwrap_err();
     assert!(matches!(provider(&error), Error::CacheUnsupported(_)));
     // Until kinhin-bootstrap has every forge.
-    let error = script(&FakeForge::github(), &plain).await.unwrap_err();
-    assert!(error.to_string().contains("GitHub"), "{error}");
+    let error = script(&FakeForge::gitlab(), &plain).await.unwrap_err();
+    assert!(error.to_string().contains("GitLab"), "{error}");
 }

@@ -4,9 +4,11 @@ mod advice;
 
 use std::error::Error as StdError;
 
-use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor};
+use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor, Timestamp};
 
 use crate::json::JsonError;
+
+pub(crate) use advice::moment;
 
 /// Why a forge gave no usable answer. The messages are Swift's, except for a failed connection and JSON that cannot be
 /// read, where Swift shows the system's text.
@@ -27,12 +29,20 @@ pub enum Error {
         why: RedactedText,
     },
     /// There is no such thing, or the token cannot see it.
-    #[error("{} returned 404 for {what}{}", .forge.display_name(), advice::not_found(*.forge))]
+    #[error("{} returned 404 for {what}{}", .forge.display_name(), advice::not_found(*.forge, .what))]
     NotFound {
         /// The forge.
         forge: ForgeId,
         /// The path that was asked for.
         what: String,
+    },
+    /// The API budget is spent, or too many requests came at once, and it takes longer than kinhin waits.
+    #[error("{} rate limit exhausted; resets at {}", .forge.display_name(), advice::moment(*.reset_at))]
+    RateLimited {
+        /// The forge.
+        forge: ForgeId,
+        /// When it answers again.
+        reset_at: Timestamp,
     },
     /// Any other answer that is no success.
     #[error("{} HTTP {status}: {body}", .forge.display_name())]
@@ -84,6 +94,28 @@ pub enum Error {
         /// The name.
         repository: String,
     },
+    /// A GitHub scope that would reshape the request; the request was not sent.
+    #[error("GitHub HTTP 0: invalid scope spec {0} — use 'owner/name' or an org name")]
+    InvalidGitHubScope(String),
+    /// A workflow run was cancelled to queue it again, and never stopped.
+    #[error(
+        "GitHub is still cancelling workflow run {0}, so it was not re-run. Wait for it to stop, then requeue again."
+    )]
+    StillCancelling(i64),
+    /// The token does not do all that kinhin needs. The message says what to change.
+    #[error("{message}")]
+    Unverified {
+        /// The advice.
+        message: RedactedText,
+        /// What the forge answered.
+        source: Box<Self>,
+    },
+    /// The GitHub account's `instance` is no address requests can go to.
+    #[error(
+        "invalid GitHub enterprise instance URL: {0}. Use the base URL (e.g. https://github.example.com or \
+         https://SUB.ghe.com), not an /api path"
+    )]
+    InvalidGitHubInstance(RedactedText),
     /// The account's `instance` is no address requests can go to.
     #[error("invalid Gitea instance URL: {0} — use https://gitea.example.com (no /api suffix)")]
     InvalidGiteaInstance(RedactedText),
@@ -126,10 +158,19 @@ impl CategorizedError for Error {
             | Self::Forbidden { .. }
             | Self::NotFound { .. }
             | Self::InvalidGiteaInstance(_) => ErrorCategory::Auth,
-            Self::Http { .. } | Self::Decoding { .. } | Self::TooLarge { .. } | Self::InvalidRepository { .. } => {
-                ErrorCategory::Runtime
+            Self::Unverified { source, .. } => source.category(),
+            Self::RateLimited { .. }
+            | Self::Http { .. }
+            | Self::Decoding { .. }
+            | Self::TooLarge { .. }
+            | Self::InvalidRepository { .. }
+            | Self::InvalidGitHubScope(_)
+            | Self::StillCancelling(_)
+            // Swift's GitHub client turns a failed connection into an error of its own.
+            | Self::Network { forge: ForgeId::GitHub, .. } => ErrorCategory::Runtime,
+            Self::ProjectFileTooLarge { .. } | Self::ForgejoAsGitea(_) | Self::InvalidGitHubInstance(_) => {
+                ErrorCategory::Config
             }
-            Self::ProjectFileTooLarge { .. } | Self::ForgejoAsGitea(_) => ErrorCategory::Config,
             // Swift passes the system's own errors on, which it does not sort any further.
             Self::Network { .. } | Self::Setup(_) => ErrorCategory::Other,
         }
@@ -155,6 +196,49 @@ mod tests {
     /// An error of `reqwest`, which has no constructor for one.
     fn unsendable() -> reqwest::Error {
         reqwest::Client::new().get("no address").build().unwrap_err()
+    }
+
+    // ErrorCategoryTests, for GitHub
+    #[test]
+    fn the_messages_only_github_has_match_swift() {
+        for (error, message, category) in [
+            (
+                Error::RateLimited {
+                    forge: ForgeId::GitHub,
+                    reset_at: Timestamp::from_unix_seconds(1_798_115_445.5).unwrap(),
+                },
+                "GitHub rate limit exhausted; resets at 2026-12-24 12:30:45 +0000",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::InvalidGitHubScope("a/b/c".to_owned()),
+                "GitHub HTTP 0: invalid scope spec a/b/c — use 'owner/name' or an org name",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::StillCancelling(7),
+                "GitHub is still cancelling workflow run 7, so it was not re-run. Wait for it to stop, then requeue \
+                 again.",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::Unverified {
+                    message: masked("PAT lacks t0ken"),
+                    source: Box::new(Error::Unauthorized { forge: ForgeId::GitHub }),
+                },
+                "PAT lacks [REDACTED]",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::InvalidGitHubInstance(masked("https://t0ken@h")),
+                "invalid GitHub enterprise instance URL: https://[REDACTED]@h. Use the base URL (e.g. \
+                 https://github.example.com or https://SUB.ghe.com), not an /api path",
+                ErrorCategory::Config,
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.category(), category, "{message}");
+        }
     }
 
     // ForgeTransportTests.testForgeAPIErrorMessagesCarryTheForgeNameAndItsHint
@@ -242,5 +326,7 @@ mod tests {
         );
         assert_eq!(error.category(), ErrorCategory::Other);
         assert!(error.source().is_some_and(<dyn StdError>::is::<reqwest::Error>));
+        let github = Error::network(ForgeId::GitHub, unsendable(), &MaskToken);
+        assert_eq!(github.category(), ErrorCategory::Runtime);
     }
 }

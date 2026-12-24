@@ -6,12 +6,13 @@ mod runners;
 mod tasks;
 
 use kinhin_domain::{ForgeId, Secret};
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::utf8_percent_encode;
 use reqwest::{Method, Url};
 use serde::Deserialize;
 
 use super::GiteaCredentials;
-use crate::http::{Authorization, MAX_RESPONSE_BYTES, Services, Transport};
+use crate::http::encoding::{PATH, QUERY_VALUE};
+use crate::http::{MAX_RESPONSE_BYTES, Services, Style, Transport};
 use crate::json::decode;
 use crate::{Error, ForgeHttp};
 
@@ -19,24 +20,6 @@ use crate::{Error, ForgeHttp};
 const FORGE: ForgeId = ForgeId::Gitea;
 /// How many entries a page is asked for.
 const PAGE_SIZE: usize = 50;
-
-/// What a query value may hold as it is. The rest is encoded, so that a value cannot add a parameter or end the query.
-const QUERY_VALUE: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
-/// What `URLComponents` leaves as it is in a path.
-const PATH: &AsciiSet = &QUERY_VALUE
-    .remove(b'!')
-    .remove(b'$')
-    .remove(b'&')
-    .remove(b'\'')
-    .remove(b'(')
-    .remove(b')')
-    .remove(b'*')
-    .remove(b'+')
-    .remove(b',')
-    .remove(b'/')
-    .remove(b':')
-    .remove(b'=')
-    .remove(b'@');
 
 /// A client for one account on Gitea or Forgejo.
 pub struct GiteaClient {
@@ -53,13 +36,13 @@ impl GiteaClient {
     pub fn new(http: ForgeHttp, credentials: GiteaCredentials) -> Result<Self, Error> {
         let token = &credentials.unified.token;
         http.services().redactor.register_secret(token.expose());
-        let Some(authorization) = Authorization::gitea_token(token) else {
+        let Some(style) = Style::gitea(FORGE, token) else {
             return Err(Error::Unauthorized { forge: FORGE });
         };
         Ok(Self {
             actions: credentials.actions_path(),
             credentials,
-            transport: Transport::new(http, FORGE, authorization),
+            transport: Transport::new(http, style),
         })
     }
 

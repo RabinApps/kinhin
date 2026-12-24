@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+futures-util.workspace = true
 getrandom.workspace = true
 httpdate.workspace = true
 kinhin-core.workspace = true

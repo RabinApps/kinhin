@@ -1,8 +1,8 @@
 //! Which script registers a forge's runners in a guest.
 
-use kinhin_domain::{ForgeId, RegistrationGuest, RegistrationRequest, Secret};
+use kinhin_domain::{ForgeId, ForgeRegistration, RegistrationGuest, RegistrationRequest, Secret};
 
-use crate::{BootstrapError, gitea};
+use crate::{BootstrapError, gitea, github};
 
 /// The script that registers and starts the runners of `request` in a `guest`. It holds the registration token: send it
 /// over standard input, never as an argument.
@@ -11,21 +11,24 @@ use crate::{BootstrapError, gitea};
 /// [`container`](crate::container) and [`container::cache_prefix`](crate::container::cache_prefix). It also refuses a
 /// route whose runner stays outside the guest, which no script registers.
 ///
-/// # Errors
-/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here: the host itself never has one, see
-/// [`host_registration`](crate::host_registration).
+/// # Errors [`BootstrapError::NotPorted`] for a forge or a guest that has no script here, and for a scale set of
+/// GitHub: the host itself never has one, see [`host_registration`](crate::host_registration).
 pub fn registration_script(
     request: &RegistrationRequest<'_>,
     guest: RegistrationGuest,
 ) -> Result<Secret<String>, BootstrapError> {
     let forge = request.forge.credentials().forge;
-    match (forge, guest) {
+    let script = match (forge, guest) {
         (ForgeId::Gitea | ForgeId::Forgejo, RegistrationGuest::LinuxContainer) => {
-            Ok(Secret::new(gitea::container_registration_script(request)))
+            gitea::container_registration_script(request)
         }
-        (ForgeId::Gitea | ForgeId::Forgejo, RegistrationGuest::TartVm | RegistrationGuest::Host)
-        | (ForgeId::GitHub | ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket, _) => {
-            Err(BootstrapError::NotPorted { forge, guest })
+        // A scale set registers its runners itself, and hands out what they start with.
+        (ForgeId::GitHub, RegistrationGuest::LinuxContainer)
+            if request.forge.registration() != ForgeRegistration::JitConfig =>
+        {
+            github::container_registration_script(request)
         }
-    }
+        _ => return Err(BootstrapError::NotPorted { forge, guest }),
+    };
+    Ok(Secret::new(script))
 }
