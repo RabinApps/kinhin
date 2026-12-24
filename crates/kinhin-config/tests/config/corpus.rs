@@ -8,7 +8,7 @@ use kinhin_domain::HostOs;
 use crate::support::{read, read_on};
 
 /// The files in one folder of the corpus, with their names.
-fn files(folder: &str) -> Vec<(String, String)> {
+pub fn files(folder: &str) -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/config-schema");
     let paths = fs::read_dir(root.join(folder))
         .unwrap()

@@ -3,7 +3,7 @@
 use super::node::Scalar;
 
 /// `true`, `yes` or `on` and their opposites, in any case, unless quoted.
-pub(super) fn boolean(scalar: &Scalar) -> Option<bool> {
+pub(crate) fn boolean(scalar: &Scalar) -> Option<bool> {
     if scalar.is_text() {
         return None;
     }
@@ -44,7 +44,7 @@ pub(super) fn integer(scalar: &Scalar) -> Option<i64> {
 }
 
 /// A number with or without a fraction, `.inf`, `.nan`, or a base 60 one (`1:30.5`), unless quoted. `_` is ignored.
-pub(super) fn double(scalar: &Scalar) -> Option<f64> {
+pub(crate) fn double(scalar: &Scalar) -> Option<f64> {
     if !scalar.is_plain() {
         return None;
     }

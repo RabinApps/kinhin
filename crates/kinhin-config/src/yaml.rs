@@ -10,8 +10,9 @@ mod path;
 mod scalar;
 
 pub(crate) use decode::{Decode, DecodeError, Fields};
-pub(crate) use node::Node;
-pub(crate) use parse::parse;
+pub(crate) use node::{Entry, Form, Node, Scalar};
+pub(crate) use parse::{options, parse};
 pub(crate) use path::Path;
+pub(crate) use scalar::{boolean, double};
 
 pub use parse::SyntaxError;

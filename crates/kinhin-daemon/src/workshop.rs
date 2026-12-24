@@ -18,7 +18,9 @@ use kinhin_core::os::Os;
 use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
-use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, HostSandboxMode, InstanceNaming, Runtime, Secret};
+use kinhin_domain::{
+    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, Runtime, Secret,
+};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
@@ -283,7 +285,7 @@ pub(crate) struct Tokens {
 
 impl Tokens {
     fn of(&self, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
-        (self.read)(&credentials::Account::forge(account.forge, &account.name))
+        self.token(account.forge, &account.name)
     }
 
     /// Checks that some account has a token. A token that cannot be read only counts when no other one can.
@@ -301,19 +303,14 @@ impl Tokens {
 }
 
 impl TokenSource for Tokens {
-    fn token(&self, account: &AccountName) -> Result<Option<Secret<String>>, kinhin_core::Error> {
-        let configured = self.accounts.iter().find(|known| known.name == *account);
-        let token = configured.map(|account| self.of(account)).transpose();
-        token
-            .map(Option::flatten)
-            .map_err(|error| std::io::Error::other(error).into())
+    fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError> {
+        (self.read)(&credentials::Account::forge(forge, name))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use kinhin_core::credentials::StoreError;
-    use kinhin_domain::ForgeId;
 
     use super::*;
 
@@ -371,10 +368,12 @@ mod tests {
     #[test]
     fn a_token_that_cannot_be_read_is_not_a_missing_one() {
         let tokens = tokens(&["stored", "empty", "locked"]);
-        let token = |name| tokens.token(&account(name).name);
+        let token = |name| tokens.token(ForgeId::Gitea, &account(name).name);
         assert_eq!(token("stored").unwrap().unwrap().expose(), "a-token");
         assert!(token("empty").unwrap().is_none());
-        assert!(token("unknown").unwrap().is_none());
+        // An account of another forge has a token of its own.
+        let other = tokens.token(ForgeId::Forgejo, &account("stored").name);
+        assert!(other.unwrap().is_none());
         assert!(token("locked").unwrap_err().to_string().contains("cannot keep tokens"));
     }
 }

@@ -8,6 +8,7 @@ mod corpus;
 mod cron;
 mod docker;
 mod document;
+mod edit;
 mod fleet;
 mod healing;
 mod images;

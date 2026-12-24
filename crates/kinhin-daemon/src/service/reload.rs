@@ -4,12 +4,36 @@ use std::sync::Arc;
 
 use kinhin_config::{Config, Fleet as FleetSection};
 use kinhin_fleet::Engine;
+use kinhin_schema::rpc::{ConfigEditReply, ConfigEditReplyOutcome};
+use tokio::task::spawn_blocking;
 
 use super::{Fleet, Launch, Service};
 use crate::workshop::Built;
-use crate::{DRAIN_LEASE, Refusal};
+use crate::{Answer, ConfigChange, DRAIN_LEASE, Refusal};
 
 impl Service {
+    /// Changes the config file, and reads it again as Swift's app does after an edit. A file that is saved but that the
+    /// engine refuses stays: the answer says why it is not in use.
+    pub(super) async fn edit_config(&self, revision: String, change: ConfigChange) -> Result<Answer, Refusal> {
+        let workshop = self.workshop.clone();
+        let work = spawn_blocking(move || {
+            let outcome = workshop.change_config(&revision, &change);
+            let outcome = outcome.map_err(|error| Refusal::new(workshop.without_secrets(&error.to_string(), None)))?;
+            Ok::<_, Refusal>((outcome, workshop.config_reply()))
+        });
+        let (outcome, config) = work.await.unwrap_or_else(|error| Err(error.into()))?;
+        let is_saved = outcome == ConfigEditReplyOutcome::Saved;
+        let reloaded = if is_saved { self.reload().await } else { Ok(()) };
+        let problem = reloaded
+            .err()
+            .map(|why| self.workshop.without_secrets(why.reason(), None));
+        Answer::with(&ConfigEditReply {
+            config,
+            outcome,
+            reload_problem: problem,
+        })
+    }
+
     /// Puts an engine for the config file as it is now in the place of the current one. When the file is wrong, or the new
     /// engine reaches no forge, the current one goes on as it was.
     pub(super) async fn reload(&self) -> Result<(), Refusal> {

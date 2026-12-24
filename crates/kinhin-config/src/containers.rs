@@ -302,7 +302,7 @@ fn read_pool(name: &str, written: &written::Pool, section: &Pool) -> Result<Pool
 }
 
 /// The name is part of a runner label, `kinhin-container-<name>`.
-fn is_pool_name(name: &str) -> bool {
+pub(crate) fn is_pool_name(name: &str) -> bool {
     let is_end = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
     name.len() <= 32 && is_word(name, is_end, |c| is_end(c) || c == '-') && name.ends_with(is_end)
 }

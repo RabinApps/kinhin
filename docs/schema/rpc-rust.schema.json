@@ -1,5 +1,128 @@
 {
   "$defs": {
+    "ConfigEditRequest": {
+      "type": "object",
+      "properties": {
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigEditRequestEdit"
+          }
+        },
+        "revision": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision"
+      ]
+    },
+    "ConfigEditRequestEdit": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ConfigEditRequestEditAction"
+        },
+        "list": {
+          "$ref": "#/$defs/ConfigEditRequestEditList"
+        },
+        "name": {
+          "type": "string"
+        },
+        "newName": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigEditRequestEditValue"
+          }
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "ConfigEditRequestEditAction": {
+      "enum": [
+        "set",
+        "add",
+        "update",
+        "remove"
+      ],
+      "type": "string"
+    },
+    "ConfigEditRequestEditList": {
+      "enum": [
+        "accounts",
+        "images",
+        "containerPools",
+        "routes",
+        "webhooks"
+      ],
+      "type": "string"
+    },
+    "ConfigEditRequestEditValue": {
+      "type": "object",
+      "properties": {
+        "flag": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "number": {
+          "type": "integer"
+        },
+        "shares": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "ConfigEditReply": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/ConfigReply"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ConfigEditReplyOutcome"
+        },
+        "reloadProblem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "outcome"
+      ]
+    },
+    "ConfigEditReplyOutcome": {
+      "enum": [
+        "saved",
+        "unchanged",
+        "conflict"
+      ],
+      "type": "string"
+    },
     "ConfigReply": {
       "type": "object",
       "properties": {
@@ -494,6 +617,11 @@
   "description": "Written by hand. The methods that only the Rust daemon has, in the form of rpc.schema.json, which is generated from the Swift types and cannot hold them. Objects are open: a reader ignores keys it does not know.",
   "title": "kinhin daemon RPC, Rust daemon only",
   "x-methods": {
+    "config_edit": {
+      "gated": true,
+      "request": "ConfigEditRequest",
+      "response": "ConfigEditReply"
+    },
     "config_get": {
       "gated": false,
       "response": "ConfigReply"
