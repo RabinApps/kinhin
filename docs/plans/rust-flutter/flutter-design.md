@@ -44,8 +44,9 @@ Every page is also drawn at 350 (`Narrow 350 / …`), 650 (`Compact 650 / …`, 
 ### Fleet: runtime icons and Queue ETA
 
 **Runtime icons.** Each runtime card, and each current or queued job, starts with a tinted tile: a laptop for macOS, a penguin for Linux, stacked containers for
-Docker. They are our own drawings, not vendor logos, and always stand beside the runtime's name, so screen readers skip them. The tile follows the guest OS:
-a Linux VM on Tart gets the penguin.
+Docker, a desktop screen for Host. Runtimes has the same tiles on its cards, routes and capacity split, and the split bar uses their colors. They are our own
+drawings, not vendor logos, and always stand beside the runtime's name, so screen readers skip them. The tile follows the guest OS: a Linux VM on Tart gets the
+penguin.
 
 **Queue ETA.** Taken from [PR 283](https://github.com/RabinApps/kinhin/pull/283) (engine, CLI, RPC) and [PR 284](https://github.com/RabinApps/kinhin/pull/284) (the SwiftUI card). Both are
 open drafts against `develop`; if their wording changes before they merge, these frames follow it.

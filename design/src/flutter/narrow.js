@@ -29,13 +29,13 @@ function nCard(b, y, title, sub, fn, o = {}) {
   const k = card(b, "Card/" + title, NP, y, CW, 5000); let by = NP, rw = 0, tx = NP; if (o.rt || o.eta) { if (o.eta) { etaTile(k, NP, NP); infoBtn(k, CW - NP - 24, NP - 4); } else runtimeTile(k, o.rt, NP, NP); tx += 46; rw = o.eta ? 76 : 46; }
   if (o.toggle !== undefined) { nToggle(k, CW - NP - 42, by - 2, o.toggle); rw += 50; }
   if (title) by = para(k, title, tx, by, IW - rw, { size: 15, weight: 600, color: K.tx }) + 4;
-  if (o.badge) { badge(k, o.badge[0], NP, by + 2, o.badge[1]); by += 30; }
+  if (o.badge) { badge(k, o.badge[0], tx, by + 2, o.badge[1]); by += 30; }
   if (sub) by = para(k, tr(sub), tx, by, IW - tx + NP - (o.eta ? 30 : 0)) + 8;
   by = fn ? fn(k, by + 2) : by; k.resize(CW, by + NP); return y + by + NP + NP;
 }
 // Row: title with an optional dot and badge, wrapped detail lines below, then buttons on their own line.
 function nRow(k, y, title, o = {}) {
-  const r = frame(k, "Row", NP, y, IW, 2000, { r: 8, fill: P(o.sel ? K.acc : K.surf2, o.sel ? 0.1 : 1) }); let x = 10, right = 0; if (o.rt) { runtimeTile(r, o.rt, 10, 11, 28); x = 48; }
+  const r = frame(k, "Row", NP, y, IW, 2000, { r: 8, fill: P(o.sel ? K.acc : K.surf2, o.sel ? 0.1 : 1) }); let x = 10, right = 0; if (o.rt) { runtimeTile(r, o.rt, 10, o.sub ? 11 : 6, 28); x = 48; }
   if (o.dot) { statusDot(r, 10, 15, o.dot); x = 26; }
   if (o.badge) { const b = badge(r, o.badge[0], 0, 8, o.badge[1]); const beside = o.btns && IW >= 440; b.x = beside ? x + tw(title, 13) + 6 : IW - 10 - b.width; right = beside ? 0 : b.width + 8; }
   if (o.toggle !== undefined) { nToggle(r, IW - 52, 8, o.toggle); right = 50; }
@@ -100,13 +100,13 @@ function nRuntimes(o = {}) {
   return narrow("Runtimes", { foot, ...o }, (b, y) => {
     y = para(b, "Where jobs run, how many, and how they're routed.", NP, y, CW, { size: 13 }) + 12;
     y = nCard(b, y, "Fleet capacity", "Applies to every runtime. Changes stage until you press Apply.", (k, by) => { by = nSteps(k, by, [["Most VMs at once", 6], ["Fewest kept ready", 1], ["Jobs per VM", 1], ["Look every (s)", 15]]); by = nCheck(k, NP, by, IW, "Resume on its own once the queue is empty", true); by = nCheck(k, NP, by, IW, "Fresh VM for every job (recommended)", true) + 6; by = nLabel(k, by, "Each VM"); by = nSteps(k, by, [["CPU cores", 4], ["Memory (GB)", 8]]); by = nLabel(k, by, "Keep free for your Mac"); return nSteps(k, by, [["CPU", 2], ["Memory (GB)", 4], ["Disk (GB)", 20]]) - 8; });
-    y = nCard(b, y, "Split between runtimes", "Shares always total 100%. Drag or type a number; lock a pool to keep its share.", (k, by) => { [["macOS (Tart)", 0.5, "50% · cap 2"], ["Linux (Apple container)", 0.3, "30% · cap 4"], ["Docker", 0.2, "20% · cap 2"]].forEach((r) => { text(k, r[0], NP, by, { size: 13, weight: 500 }); text(k, r[2], NP, by, { size: 12, color: K.mut, w: IW, align: "RIGHT" }); bar(k, NP, by + 35, IW - 72, r[1], "acc", 6); button(k, "Lock", NP + IW - 60, by + 22, { w: 60 }); by += 66; }); return nNote(k, by, "Capped at 50% — macOS (Tart) is locked.", "warn") - 8; });
-    const rt = (t, l, kind, bd, rows) => { y = nCard(b, y, t, l, (k, by) => { rows.forEach((r) => by = nRow(k, by, r[0], { sub: r[1], btns: r[2] ? [r[2]] : null })); return by - 8; }, { toggle: true, badge: [bd, kind] }); };
+    y = nCard(b, y, "Split between runtimes", "Shares always total 100%. Drag or type a number; lock a pool to keep its share.", (k, by) => { by += 8; [["macOS (Tart)", 0.5, "50% · cap 2"], ["Linux (Apple container)", 0.3, "30% · cap 4"], ["Docker", 0.2, "20% · cap 2"]].forEach((r) => { runtimeTile(k, runtimeOf(r[0]), NP, by - 6, 28); text(k, r[0], NP + 36, by, { size: 13, weight: 500 }); text(k, r[2], NP, by, { size: 12, color: K.mut, w: IW, align: "RIGHT" }); bar(k, NP, by + 35, IW - 72, r[1], "acc", 6); button(k, "Lock", NP + IW - 60, by + 22, { w: 60 }); by += 66; }); return nNote(k, by, "Capped at 50% — macOS (Tart) is locked.", "warn") - 8; });
+    const rt = (t, l, kind, bd, rows) => { y = nCard(b, y, t, l, (k, by) => { rows.forEach((r) => by = nRow(k, by, r[0], { sub: r[1], btns: r[2] ? [r[2]] : null })); return by - 8; }, { toggle: true, badge: [bd, kind], rt: runtimeOf(t) }); };
     rt("macOS (Tart)", "labels: self-hosted, macos, arm64", "ok", "ready", [["tart", ["installed ✓", "Homebrew · /opt/homebrew/bin/tart"]], ["Base image", "macos-tahoe-base:latest", "Rebuild image…"], ["Keep idle 1 · Warm VMs 1", "macOS allows 2 VMs per Mac across all images"], ["xcode", ["ready ✓", "Run jobs with labels: xcode"]]]);
     rt("Linux (Apple container)", "labels: self-hosted, linux, arm64 · kinhin-container", "ok", "ready", [["Container service", "installed ✓ · service running"], ["Base image", "kinhin-linux:latest", "Build image…"], ["Pools", "big (built) · small (not built)", "Add Container Pool…"]]);
     rt("Docker", "labels: self-hosted, linux, arm64 · kinhin-docker", "warn", "needs attention", [["Docker Desktop isn't running.", null, "Open Docker"], ["Most at once 3 · Keep idle 5", "Exceeds most at once (3)"]]);
-    y = nCard(b, y, "Host (this Mac)", "Runs jobs directly on your Mac, no isolation. Used only by routes you add.", (k, by) => nNote(k, by, "No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.") - 8, { badge: ["unisolated", "err"] });
-    return nCard(b, y, "Routes", "Send a repository, or one workflow, to a runtime.", (k, by) => { [["acme/api", "Apple container", "neutral"], ["acme/web@Release Build", "macOS (Tart)", "neutral"], ["acme/legacy", "Host", "err"]].forEach((r) => by = nRow(k, by, r[0], { badge: [r[1], r[2]] })); return flow(k, NP, by, IW, [["Add Route…"]]); });
+    y = nCard(b, y, "Host (this Mac)", "Runs jobs directly on your Mac, no isolation. Used only by routes you add.", (k, by) => nNote(k, by, "No enable switch — add a route to a repo you trust. Each Host route needs explicit consent.") - 8, { badge: ["unisolated", "err"], rt: "host" });
+    return nCard(b, y, "Routes", "Send a repository, or one workflow, to a runtime.", (k, by) => { [["acme/api", "Apple container", "neutral"], ["acme/web@Release Build", "macOS (Tart)", "neutral"], ["acme/legacy", "Host", "err"]].forEach((r) => by = nRow(k, by, r[0], { rt: runtimeOf(r[1]), badge: [r[1], r[2]] })); return flow(k, NP, by, IW, [["Add Route…"]]); });
   });
 }
 function nAccounts() {

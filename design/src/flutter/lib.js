@@ -108,9 +108,9 @@ function osBadge(p, os, x, y) { // text label with a colour-coded dot: no vendor
 }
 // The runtime of a Fleet card or row, from its label ("macOS (Tart)", "Linux (Apple container)", "Docker"): a tinted tile with its icon.
 // Always beside the runtime's name, so neither the drawing nor the colour carries the meaning alone.
-const runtimeOf = (s) => (/macOS/.test(s) ? "macos" : /Linux/.test(s) ? "linux" : /Docker/.test(s) ? "docker" : null);
-const runtimeColor = (rt) => ({ macos: K.accT, linux: K.warn, docker: K.teal })[rt];
-// Our own solid drawings, not vendor logos: a laptop (macOS), a penguin (Linux), stacked shipping containers (Docker). Drawn on a 24px grid.
+const runtimeOf = (s) => (/macOS/.test(s) ? "macos" : /Linux|Apple container/.test(s) ? "linux" : /Docker/.test(s) ? "docker" : /Host/.test(s) ? "host" : null);
+const runtimeColor = (rt) => ({ macos: K.accT, linux: K.warn, docker: K.teal, host: K.mut })[rt];
+// Our own solid drawings, not vendor logos: a laptop (macOS), a penguin (Linux), stacked shipping containers (Docker), a desktop screen (this machine). Drawn on a 24px grid.
 function runtimeGlyph(p, rt, x, y, size) {
   const z = size / 24, c = P(runtimeColor(rt)), cut = P(K.surf), g = frame(p, "icon/" + rt, x, y, size, size, { clip: false });
   const R = (a, b, w, h, r, f = c) => rect(g, a * z, b * z, w * z, h * z, { fill: f, r: r * z, name: "s" });
@@ -119,6 +119,7 @@ function runtimeGlyph(p, rt, x, y, size) {
   if (rt === "macos") { R(4, 4, 16, 12.5, 2.5); R(6, 6, 12, 8.5, 1, cut); R(10, 6, 4, 1.6, 0.8); R(1.5, 17.5, 21, 2.6, 1.3); }
   else if (rt === "linux") { S("M12 1.5 C8.6 1.5 7.4 4 7.4 6.8 C7.4 10 3.6 12.4 3.6 17 C3.6 20 6.6 21.5 12 21.5 C17.4 21.5 20.4 20 20.4 17 C20.4 12.4 16.6 10 16.6 6.8 C16.6 4 15.4 1.5 12 1.5 Z"); O(7.4, 10.6, 9.2, 10.2, cut); O(9, 4.6, 2.4, 2.8, cut); O(12.6, 4.6, 2.4, 2.8, cut); S("M10.2 8 L13.8 8 L12 10.2 Z", cut); R(4.6, 20.4, 6, 2.6, 1.3); R(13.4, 20.4, 6, 2.6, 1.3); }
   else if (rt === "docker") { for (const [a, b] of [[7, 3], [1.5, 12.5], [12.5, 12.5]]) { R(a, b, 10, 8.5, 1.4); for (const i of [2.3, 6.1]) R(a + i, b + 2, 1.6, 4.5, 0.6, cut); } }
+  else if (rt === "host") { R(2, 3.5, 20, 13.5, 2.4); R(4.2, 5.7, 15.6, 9.1, 1, cut); R(10, 17, 4, 2.4, 0); R(7, 19.2, 10, 2.2, 1.1); }
   return g;
 }
 function runtimeTile(p, rt, x, y, size = 36) {
