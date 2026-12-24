@@ -24,6 +24,10 @@
         "reload_config",
         "logs",
         "ping",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "config_edit",
         "config_get",
         "config_validate",
         "doctor",
@@ -74,7 +78,7 @@
       "masked": true,
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "problem": "config: docker.max_slots must be Int",
-      "revision": "a2e91f0f6692ed61",
+      "revision": "ac3ffa96a913f326",
       "text": "alerts: {enabled: true, webhooks: [{name: chat, format: slack, url: 'https://hooks.example.com/[REDACTED]'}]}\n# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: many}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\n"
     }
   },
@@ -165,7 +169,7 @@
     "error": "kinhin's Rust daemon does not have telemetry yet: use the Swift daemon (`kinhin daemon`) for that"
   },
   "healing_status": {
-    "error": "kinhin's Rust daemon does not have the healing agent yet: use the Swift daemon (`kinhin daemon`) for that"
+    "error": "the daemon has no fleet yet: config: docker.max_slots must be Int"
   },
   "bench_status": {
     "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"

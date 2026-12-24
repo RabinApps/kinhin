@@ -1,8 +1,12 @@
 // Records what a daemon answers, as a fixture for test/client/rust_daemon_test.dart.
 //
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json>      from app/
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --edits
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --healing
 //
-// It asks only for what changes nothing. The name, the chip and the folders of the machine are replaced, and so is the
+// It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
+// so give it one in a folder of its own. With `--healing` it approves the first fix that waits, so the fleet has to have
+// one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. The name, the chip and the folders of the machine are replaced, and so is the
 // time. See "Test against a real daemon" in docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
 import 'dart:io';
@@ -22,8 +26,12 @@ const _methods = [
 ];
 
 Future<void> main(List<String> arguments) async {
-  final [socket, fixture] = arguments;
-  final answers = {for (final method in _methods) method.raw: await _ask(socket, method)};
+  final [socket, fixture, ...flags] = arguments;
+  final answers = flags.contains('--edits')
+      ? await _edits(socket)
+      : flags.contains('--healing')
+      ? await _healing(socket)
+      : {for (final method in _methods) method.raw: await _ask(socket, method)};
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
     host['chip'] = 'Example CPU';
@@ -33,10 +41,57 @@ Future<void> main(List<String> arguments) async {
   await File(fixture).writeAsString('${text.replaceAll(File(socket).parent.path, '/home/me/.local/share/kinhin')}\n');
 }
 
+/// The answers to `config_edit`, by what came of the change.
+Future<Map<String, Object?>> _edits(String socket) async {
+  Future<Map<String, Object?>> edit(Map<String, Object?> change, {String? revision}) async {
+    final now = ConfigReply.fromJson((await _ask(socket, RpcMethod.configGet))['payload']);
+    return _ask(socket, RpcMethod.configEdit, payload: {'revision': revision ?? now.revision, ...change});
+  }
+
+  Map<String, Object?> set(String key, Map<String, Object?> value) => {
+    'edits': [
+      {
+        'action': 'set',
+        'values': [
+          {'key': key, ...value},
+        ],
+      },
+    ],
+  };
+  final four = set('max_runners', {'number': 4});
+  return {
+    'saved': await edit(four),
+    'unchanged': await edit(four),
+    'conflict': await edit(four, revision: 'an older one'),
+    'not_reloaded': await edit(set('warm_pool', {'number': 1})),
+    'refused': await edit(set('image', {'text': '[REDACTED]'})),
+    'text_refused': await edit({'text': 'accounts: ['}),
+  };
+}
+
+/// The answers about the first event, before and after its fix is approved.
+Future<Map<String, Object?>> _healing(String socket) async {
+  final waiting = await _ask(socket, RpcMethod.healingStatus);
+  final id = HealingSnapshot.fromJson(waiting['payload']).events.first.id;
+  final approved = await _ask(socket, RpcMethod.healingApprove, payload: {'id': id});
+  final running = await _ask(socket, RpcMethod.healingStatus);
+  await Future<void>.delayed(const Duration(seconds: 5));
+  return {
+    'waiting': waiting,
+    'approved': approved,
+    'running': running,
+    'done': await _ask(socket, RpcMethod.healingStatus),
+    'closed': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': id}),
+    'unknown': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': 'none'}),
+  };
+}
+
 /// The answer to [method] in the daemon's own words: `payload`, or `error`.
-Future<Map<String, Object?>> _ask(String path, RpcMethod method) async {
+Future<Map<String, Object?>> _ask(String path, RpcMethod method, {Object? payload}) async {
   final socket = await Socket.connect(InternetAddress(path, type: InternetAddressType.unix), 0);
-  socket.writeln(jsonEncode(RpcRequest(id: 1, method: method)));
+  socket.writeln(
+    jsonEncode(RpcRequest(id: 1, method: method, payload: payload == null ? null : Base64Json.encode(payload))),
+  );
   final line = await utf8.decoder.bind(socket).transform(const LineSplitter()).first;
   socket.destroy();
   final response = RpcResponse.fromJson(jsonDecode(line));

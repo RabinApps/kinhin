@@ -22,10 +22,7 @@ extension ForgeFacts on ForgeId {
 
 /// An account in `config.yaml`.
 final class SavedAccount {
-  const SavedAccount._(this.index, this.name, this.forge, this.scope, this.server, this._isStrict);
-
-  /// Its place in the list.
-  final int index;
+  const SavedAccount._(this.name, this.forge, this.scope, this.server, this._isStrict);
 
   /// Its name.
   final String name;
@@ -51,9 +48,8 @@ final class SavedAccount {
 
 /// The accounts of [config], in its order. `forge:` is GitHub when it is not given, and `name:` is the forge.
 List<SavedAccount> savedAccounts(Config config) => [
-  for (final (index, account) in (config.accounts ?? const <ConfigAccount>[]).indexed)
+  for (final account in config.accounts ?? const <ConfigAccount>[])
     SavedAccount._(
-      index,
       '${account.name?.value ?? account.forge?.raw ?? ForgeId.github.raw}',
       ForgeId(account.forge?.raw ?? ForgeId.github.raw),
       '${account.scope?.value ?? ''}',
@@ -81,31 +77,23 @@ List<ConfigEdit> saveAccountEdits(
   final old = savedAccount(config, name);
   if (old == null) {
     return [
-      SetValue(
-        ['accounts', config.accounts?.length ?? 0],
-        {'name': name, 'forge': forge.raw, 'scope': scope, if (server.isNotEmpty) 'instance': server},
-      ),
+      AddEntry(ConfigList.accounts, name, {
+        'forge': forge.raw,
+        'scope': scope,
+        if (server.isNotEmpty) 'instance': server,
+      }),
     ];
   }
-  List<Object> path(String key) => ['accounts', old.index, key];
   final moved = server != old.server;
-  return [
-    if (scope != old.scope) SetValue(path('scope'), scope),
-    if (moved && server.isNotEmpty) SetValue(path('instance'), server),
-    if (moved && server.isEmpty) RemoveValue(path('instance')),
-    if (moved) RemoveValue(path('allow_insecure_http')),
-    if ((moved || scope != old.scope) && !old._isStrict) RemoveValue(path('isolation')),
-  ];
+  final values = {
+    if (scope != old.scope) 'scope': scope,
+    if (moved) ...{'instance': server.isEmpty ? null : server, 'allow_insecure_http': null},
+    if ((moved || scope != old.scope) && !old._isStrict) 'isolation': null,
+  };
+  return [if (values.isNotEmpty) UpdateEntry(ConfigList.accounts, name, values)];
 }
 
 /// The edits that take the account [name] out of [config]. None when it is not there.
-List<ConfigEdit> removeAccountEdits(Config config, String name) => switch (savedAccount(config, name)) {
-  null => const [],
-  // An empty list is not left behind.
-  _ when config.accounts!.length == 1 => const [
-    RemoveValue(['accounts']),
-  ],
-  SavedAccount(:final index) => [
-    RemoveValue(['accounts', index]),
-  ],
-};
+List<ConfigEdit> removeAccountEdits(Config config, String name) => [
+  if (savedAccount(config, name) != null) RemoveEntry(ConfigList.accounts, name),
+];

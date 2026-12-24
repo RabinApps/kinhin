@@ -652,7 +652,7 @@ void main() {
       expect(find.text("A pool named 'small' already exists."), findsOneWidget);
       await _type(tester, _field('Name'), 'huge');
       await _tap(tester, _button('Save'));
-      expect((await config()).container!.pools!.keys, ['small', 'huge']);
+      expect((await config()).container!.pools!.keys, ['huge', 'small']);
       await _tap(tester, _button('Edit…').first);
       await _tap(tester, _button('Cancel'));
       await _tap(tester, find.text('Default'));
@@ -743,6 +743,15 @@ void main() {
       expect(find.text('Edit config.yaml'), findsNothing);
       expect((await config()).maxRunners, 3);
       expect(find.text('Fleet capacity'), findsOneWidget);
+    });
+
+    testWidgets('with a hidden value says what stands for it', (tester) async {
+      await open(tester);
+      await _tap(tester, _button('Edit YAML…'));
+      final note = find.textContaining('[REDACTED] stands for a hidden value.');
+      expect(note, findsNothing);
+      await _type(tester, _field('config.yaml editor'), '{"image": "[REDACTED]"}', enter: false);
+      expect(note, findsOneWidget);
     });
 
     testWidgets('that someone else saved is only overwritten on purpose', (tester) async {

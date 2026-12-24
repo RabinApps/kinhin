@@ -6,6 +6,7 @@ import '../schema/background_job.dart';
 import '../schema/settings.dart';
 import 'app_log.dart';
 import 'app_preferences.dart';
+import 'config_controller.dart';
 import 'jobs_controller.dart';
 import 'live_controller.dart';
 
@@ -56,6 +57,7 @@ final class SettingsController extends LiveController<Installation> {
   Future<void> _changeDaemon(InstallationAction action, Future<void> Function() change) async {
     try {
       await act(action, change);
+      _fleetBeganAgain();
     } on CliStopped {
       // The user did that, and sees what is there now.
     } on RpcFailure catch (failure) {
@@ -108,7 +110,10 @@ final class SettingsController extends LiveController<Installation> {
       final job = _jobs[scope];
       if (job != null && job.isRunning) return;
       _jobs.removeListener(look);
-      if (scope.includesConfig && job?.state == JobState.succeeded) _preferences.reset();
+      if (scope.includesConfig && job?.state == JobState.succeeded) {
+        _preferences.reset();
+        _fleetBeganAgain();
+      }
       // Also after a failure, which may have removed a part.
       unawaited(refresh());
       unawaited(_refreshOthers());
@@ -117,6 +122,12 @@ final class SettingsController extends LiveController<Installation> {
     _jobs.addListener(look);
     // It may have ended already.
     look();
+  }
+
+  void _fleetBeganAgain() {
+    for (final other in _others) {
+      if (other is ConfigController) other.fleetBeganAgain();
+    }
   }
 
   Future<void> _refreshOthers() => Future.wait([for (final other in _others) other.refresh()]);

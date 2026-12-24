@@ -12,7 +12,7 @@
 | Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | The release build, which puts the CLI in the bundle ([11](11-packaging-release.md#the-cli-in-the-bundle)) |
 | Updates on Linux and Windows. New: the Swift app has none there | No | No | `kinhin update` in the Rust CLI (X4) and packages ([11](11-packaging-release.md#linux-and-windows)) |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
-| Shortcuts and Siri: turn auto-resume on and off | Yes, on the fake | No | The settings in `config_get`, and `config_edit` (X2) |
+| Shortcuts and Siri: turn auto-resume on and off | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
 | Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | The parts that `doctor` of the Rust daemon does not check yet (E5) |
 
 ## 2. The app without a daemon

@@ -136,10 +136,7 @@ class AccountsCard extends StatelessWidget {
                 options: {null: fleet, for (final mode in IsolationMode.values.reversed) mode: mode.name},
                 onChanged: edit == null
                     ? null
-                    : (mode) {
-                        final path = ['accounts', account.index, 'isolation'];
-                        edit(mode == null ? RemoveValue(path) : SetValue(path, mode.name));
-                      },
+                    : (mode) => edit(UpdateEntry(ConfigList.accounts, account.name, {'isolation': mode?.name})),
               ),
             ),
           ),
@@ -183,7 +180,7 @@ class RunnersCard extends StatelessWidget {
           value: overview.runnersPerVm,
           min: 1,
           max: 8,
-          onChanged: edit == null ? null : (count) => edit(SetValue(const ['runners_per_vm'], count)),
+          onChanged: edit == null ? null : (count) => edit(SetValues({'runners_per_vm': count})),
         ),
         Note(t.help),
         if (context.t.runnerSharingText(overview) case final text?) Note(text, color: colors.warn),

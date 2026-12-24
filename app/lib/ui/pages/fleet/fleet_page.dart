@@ -91,7 +91,7 @@ class FleetPage extends StatelessWidget {
     final t = context.t;
     final colors = context.colors;
     final status = fleet.value;
-    final configProblem = context.select((ConfigController config) => config.value?.problem);
+    final configProblem = context.select((ConfigController config) => config.notInUse);
     Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
     Widget error(String text) => AppBanner(text, widthClass: widthClass, color: colors.error);
     return [

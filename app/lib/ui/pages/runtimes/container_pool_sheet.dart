@@ -43,7 +43,7 @@ class _ContainerPoolSheetState extends State<ContainerPoolSheet> {
       final container = now.container ?? widget.container;
       final name = widget.original?.name;
       final original = container.pools.where((pool) => pool.name == name).firstOrNull;
-      return _draft.editsFor(container, original: original);
+      return _draft.editsFor(original: original);
     });
     if (saved && mounted) Navigator.pop(context);
   }

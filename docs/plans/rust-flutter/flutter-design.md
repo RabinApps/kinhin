@@ -203,22 +203,22 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Setup wizard | none | `setup_status`, `setup_finish` |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
 | Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
-| Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get` (text only), `config_validate` | The settings in `config_get`, `config_edit`, `config_replace` |
+| Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | none | `runtimes_status`, `start_container_service`, `pin_image` |
 | Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
 | Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
-| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
 | Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
 
-- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_validate` and `doctor`. Their types are in
-  [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones.
-- **Done in the Rust daemon only:** the settings (`config`) in the answer of `config_get`, and `config_edit`, for edits and for the whole text. It puts masked values
-  back that come unchanged. The app can use them now.
+- **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor` and `healing_*`. Their types are in
+  [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
+  values back that come unchanged.
+- **Still open in `config_get`:** the settings of a file that can be read but is refused. The setup wizard needs them on Linux, where a file without `docker:` is refused.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
-  its place, so the app has to translate the paths it uses.
+  its place.
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
 - **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.

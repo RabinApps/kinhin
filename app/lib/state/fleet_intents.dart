@@ -151,7 +151,9 @@ final class FleetIntents {
     bool? before;
     await editWhenIdle(_config, (config) {
       before = CapacityValues(config).flag(CapacitySwitch.autoResume);
-      return [if (before != on) SetValue(CapacitySwitch.autoResume.path, on)];
+      return [
+        if (before != on) SetValues({CapacitySwitch.autoResume.key: on}),
+      ];
     });
     if (before == null) {
       // The file does not load, or the daemon cannot say what is in it.

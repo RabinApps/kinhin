@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../schema/config_file.dart';
@@ -7,9 +5,8 @@ import 'config_values.dart';
 
 /// One webhook of `alerts:`.
 final class Webhook {
-  const Webhook._(this._path, this._entry, {required this.name, required this.minSeverity});
+  const Webhook._(this._entry, {required this.name, required this.minSeverity});
 
-  final List<Object> _path;
   final ConfigAlertsWebhook _entry;
 
   /// Its name, which no other webhook has.
@@ -35,11 +32,6 @@ final class Webhook {
     Uri(:final scheme, :final host) when host.isNotEmpty => '$scheme://$host',
     _ => '?',
   };
-
-  /// Whether it is the single `webhook:` of an older file, whose name is always `default`.
-  bool get _isLegacy => _path.last is String;
-
-  Map<String, Object?> get _values => jsonDecode(jsonEncode(_entry)) as Map<String, Object?>;
 }
 
 /// What a sheet for a webhook has in its fields.
@@ -86,24 +78,19 @@ final class AlertSettings {
   /// Reads [config].
   factory AlertSettings(Config config) {
     final alerts = config.alerts;
-    Webhook webhook(List<Object> path, ConfigAlertsWebhook entry, String name) => Webhook._(
-      path,
+    Webhook webhook(ConfigAlertsWebhook entry) => Webhook._(
       entry,
-      name: name,
+      // The single `webhook:` of an older file has no name, and the daemon calls it this.
+      name: entry.name?.value.toString() ?? 'default',
       minSeverity: entry.minSeverity ?? alerts?.minSeverity ?? ConfigAlertsMinSeverity.warning,
     );
     return AlertSettings._(isOn(alerts?.enabled), [
-      if (alerts?.webhook case final entry? when entry.url != null)
-        webhook(const ['alerts', 'webhook'], entry, _legacyName),
-      for (final (index, entry) in (alerts?.webhooks ?? const <ConfigAlertsWebhook>[]).indexed)
-        webhook([..._list, index], entry, entry.name?.value.toString() ?? _legacyName),
+      if (alerts?.webhook case final entry? when entry.url != null) webhook(entry),
+      for (final entry in alerts?.webhooks ?? const <ConfigAlertsWebhook>[]) webhook(entry),
     ]);
   }
 
   const AlertSettings._(this.enabled, this.webhooks);
-
-  static const _legacyName = 'default';
-  static const _list = ['alerts', 'webhooks'];
 
   /// Whether kinhin sends anything.
   final bool enabled;
@@ -112,38 +99,41 @@ final class AlertSettings {
   final List<Webhook> webhooks;
 
   /// Turns all alerts on or off.
-  static List<ConfigEdit> enable({required bool on}) => [
-    SetValue(const ['alerts', 'enabled'], on),
-  ];
+  static ConfigEdit enable({required bool on}) => SetValues({'alerts.enabled': on});
 
   /// Removes the webhook [name].
-  List<ConfigEdit> remove(String name) => [
-    for (final webhook in webhooks)
-      if (webhook.name == name) RemoveValue(webhook._path),
-  ];
+  static ConfigEdit remove(String name) => RemoveEntry(ConfigList.webhooks, name);
 
-  /// Writes [draft], and says under which account its token goes; null when none was typed.
+  /// Writes [draft], and says under which account its token goes; null when none was typed. An address that was not typed
+  /// is not sent: the app only knows it with its secret cut out.
   (List<ConfigEdit>, {String? account}) save(WebhookDraft draft) {
     final existing = webhooks.where((webhook) => webhook.name == draft.original).firstOrNull;
     final name = draft.name.trim();
     final url = draft.url.trim();
     final account = draft.token.trim().isEmpty ? null : existing?.account ?? _freeAccount(name);
-    final values = <String, Object?>{
-      ...?existing?._values,
-      'name': name,
-      'format': draft.format.raw,
-      'min_severity': draft.minSeverity?.raw,
-      'events': draft.allEvents ? null : [for (final event in _inOrder(draft.events)) event.raw],
-      if (url.isNotEmpty || existing == null) 'url': url,
-      'headers_keychain': ?account,
+    final events = draft.allEvents ? null : [for (final event in _inOrder(draft.events)) event.raw];
+    if (existing == null) {
+      final values = {
+        'url': url,
+        'format': draft.format.raw,
+        'min_severity': ?draft.minSeverity?.raw,
+        'events': ?events,
+        'headers_keychain': ?account,
+      };
+      return ([AddEntry(ConfigList.webhooks, name, values)], account: account);
+    }
+    final newName = name == existing.name ? null : name;
+    final values = {
+      if (url.isNotEmpty) 'url': url,
+      if (draft.format != existing.format) 'format': draft.format.raw,
+      if (draft.minSeverity != existing.ownMinSeverity) 'min_severity': draft.minSeverity?.raw,
+      if ('$events' != '${existing.events?.map((event) => event.raw).toList()}') 'events': events,
+      if (account != existing.account) 'headers_keychain': ?account,
     };
-    final entry = <String, Object>{for (final MapEntry(:key, :value) in values.entries) key: ?value};
-    final isInList = existing != null && !existing._isLegacy;
     return (
       [
-        // The old single entry cannot have a name, so it moves to the list.
-        if (existing != null && existing._isLegacy) RemoveValue(existing._path),
-        SetValue(isInList ? existing._path : [..._list, webhooks.where((webhook) => !webhook._isLegacy).length], entry),
+        if (values.isNotEmpty || newName != null)
+          UpdateEntry(ConfigList.webhooks, existing.name, values, newName: newName),
       ],
       account: account,
     );

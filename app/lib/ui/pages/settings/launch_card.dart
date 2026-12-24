@@ -97,7 +97,7 @@ class _LaunchCardState extends State<LaunchCard> {
                 ? (on) => runAction(
                     context,
                     () => config.edit([
-                      SetValue(const ['autostart'], on),
+                      SetValues({'autostart': on}),
                     ]),
                     failureTitle: t.notApplied,
                   )

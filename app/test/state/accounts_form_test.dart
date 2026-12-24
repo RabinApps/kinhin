@@ -243,7 +243,7 @@ void main() {
     await it.config.refresh();
     expect(card.scope, 'typed');
     await it.config.edit(const [
-      SetValue(['accounts', 0, 'scope'], 'elsewhere'),
+      UpdateEntry(ConfigList.accounts, 'github', {'scope': 'elsewhere'}),
     ]);
     expect(card.scope, 'elsewhere');
 

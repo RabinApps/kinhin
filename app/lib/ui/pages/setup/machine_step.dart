@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
-import '../../../models/runtimes/runtime_edits.dart';
 import '../../../models/runtimes/runtime_settings.dart';
 import '../../../models/setup_plan.dart';
 import '../../../schema/accounts.dart';
+import '../../../schema/config_file.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../../state/setup_form.dart';
 import '../../components/app_card.dart';
@@ -36,7 +36,7 @@ const imageGigabytes = 60;
 Future<bool> _saveTartBase(BuildContext context, String? reference) => saveSettings(
   context,
   (_) => [
-    writeOrRemove(const ['base_image'], reference),
+    SetValues({'base_image': reference}),
   ],
 );
 

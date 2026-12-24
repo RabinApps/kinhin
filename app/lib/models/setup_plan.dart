@@ -146,27 +146,12 @@ final class SetupPlan {
     return const [LinuxChoice.docker, LinuxChoice.appleContainer].where((it) => isInstalled(it.runtime)).firstOrNull;
   }
 
-  /// The edits that switch [choice]. A section that is there keeps its other settings.
-  List<ConfigEdit> switchEdits(LinuxChoice choice, {required bool on}) {
-    List<ConfigEdit> section(String key, {required bool exists, required Map<String, Object> fresh}) => [
-      if (exists) SetValue([key, 'enabled'], on) else if (on) SetValue([key], fresh),
-    ];
-    return switch (choice) {
-      LinuxChoice.appleContainer => section(
-        'container',
-        exists: config.container != null,
-        fresh: const {'enabled': true, 'image': 'kinhin-ci-linux', 'cpus': 4, 'memory_gb': 8},
-      ),
-      LinuxChoice.docker => section(
-        'docker',
-        exists: config.docker != null,
-        fresh: const {'enabled': true, 'image': 'kinhin-ci-linux', 'cpus': 2, 'memory_gb': 4, 'max_slots': 8},
-      ),
-      LinuxChoice.tart => [
-        if (on) const SetValue(['base_image'], linuxVmImage) else const RemoveValue(['base_image']),
-      ],
-    };
-  }
+  /// The edit that switches [choice]. A section that is there keeps its other settings, and a new one gets the usual ones.
+  ConfigEdit switchEdit(LinuxChoice choice, {required bool on}) => SetValues(switch (choice) {
+    LinuxChoice.appleContainer => {'container.enabled': on},
+    LinuxChoice.docker => {'docker.enabled': on},
+    LinuxChoice.tart => {'base_image': on ? linuxVmImage : null},
+  });
 
   /// The runtimes that share the machine.
   List<RuntimeId> get pools => [if (isInstalled(RuntimeId.tart)) RuntimeId.tart, ...activeContainers];
@@ -191,13 +176,12 @@ final class SetupPlan {
   ConfigEdit shareEdit(RuntimeId runtime, int percent) {
     final next = {...shares, runtime: percent};
     next[remainderPool] = 100 - next.entries.fold(0, (sum, it) => it.key == remainderPool ? sum : sum + it.value);
-    return SetValue(
-      ['runtimes', 'budget'],
+    return SetValues({
       // The daemon reads a missing runtime as nothing, and refuses a zero.
-      {
+      'runtimes.budget': {
         for (final MapEntry(:key, :value) in next.entries)
           if (value > 0) key.raw: value / 100,
       },
-    );
+    });
   }
 }

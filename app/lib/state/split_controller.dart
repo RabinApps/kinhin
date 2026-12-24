@@ -142,7 +142,7 @@ final class SplitController extends ChangeNotifier {
 
   Future<void> _write(Budget draft) async {
     try {
-      await _config.edit(budgetEdits(draft));
+      await _config.edit([budgetEdit(draft)]);
     } on RpcFailure catch (failure) {
       _failure = failure;
       _draft = null;

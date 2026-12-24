@@ -100,14 +100,10 @@ final class ContainerPoolDraft {
   static bool _isNumber(String text, {required int atLeast}) =>
       text.trim().isEmpty || (_number(text) ?? atLeast - 1) >= atLeast;
 
-  /// The changes that save it in [section]. What the form does not show, such as the platform, stays as it is, also
-  /// under a new name.
-  List<ConfigEdit> editsFor(ContainerSettings section, {ContainerPool? original}) {
+  /// The changes that save it, new or in the place of [original]. What the form does not show, such as the platform,
+  /// stays as it is, also under a new name. A pool that takes the default mark takes it from the others.
+  List<ConfigEdit> editsFor({ContainerPool? original}) {
     final name = this.name.trim();
-    final path = ['container', 'pools', name];
-    final renamed = original != null && original.name != name;
-    // Docker's own settings only mean something while the pool itself switches it on.
-    final keepsDocker = docker == original?.writtenDocker;
     final fields = <String, Object?>{
       'cpus': _number(cpus),
       'memory_gb': _number(memory),
@@ -117,25 +113,24 @@ final class ContainerPoolDraft {
       'image': _text(image),
       'base_image': _text(baseImage),
       'flags': _list(flags, RegExp(r'\r?\n')),
-      if (!keepsDocker) 'docker': docker,
+      // Docker's own settings only mean something while the pool itself switches it on.
+      if (docker != original?.writtenDocker) 'docker': docker,
       'default': isDefault ? true : null,
     };
-    final kept = original == null ? const <String, Object?>{} : poolJson(original);
+    if (original == null) {
+      return [
+        AddEntry(ConfigList.containerPools, name, {for (final MapEntry(:key, :value) in fields.entries) key: ?value}),
+      ];
+    }
+    final written = poolJson(original);
+    final changed = {
+      for (final MapEntry(:key, :value) in fields.entries)
+        if ('$value' != '${written[key]}') key: value,
+    };
+    final newName = name == original.name ? null : name;
     return [
-      if (isDefault)
-        for (final pool in section.pools)
-          if (pool.isMarked && pool.name != original?.name) RemoveValue(['container', 'pools', pool.name, 'default']),
-      if (original == null || renamed) ...[
-        SetValue(path, {
-          for (final MapEntry(:key, :value) in {...kept, ...fields}.entries) key: ?value,
-        }),
-        if (renamed) RemoveValue(['container', 'pools', original.name]),
-      ] else
-        for (final MapEntry(:key, :value) in fields.entries)
-          if (value != null && '$value' != '${kept[key]}')
-            SetValue([...path, key], value)
-          else if (value == null && kept.containsKey(key))
-            RemoveValue([...path, key]),
+      if (changed.isNotEmpty || newName != null)
+        UpdateEntry(ConfigList.containerPools, original.name, changed, newName: newName),
     ];
   }
 
@@ -150,20 +145,7 @@ final class ContainerPoolDraft {
   }
 }
 
-/// The changes that mark [pool] as the default one, or take the mark away. There is one mark at most.
-List<ConfigEdit> defaultPoolEdits(ContainerSettings section, String pool, {required bool on}) => [
-  for (final other in section.pools)
-    if (other.isMarked && other.name != pool) RemoveValue(['container', 'pools', other.name, 'default']),
-  on ? SetValue(['container', 'pools', pool, 'default'], true) : RemoveValue(['container', 'pools', pool, 'default']),
-];
-
-/// The changes that remove [pool]. The last one leaves its image to the section, which is then the only pool and may
-/// not be without one.
-List<ConfigEdit> removePoolEdits(ContainerSettings section, ContainerPool pool) => [
-  if (section.pools.length == 1 && !section.namesImage) ...[
-    SetValue(const ['container', 'image'], pool.image),
-    if (pool.written.baseImage case final base?) SetValue(const ['container', 'base_image'], '${base.value}'),
-    if (pool.written.platform case final platform?) SetValue(const ['container', 'platform'], platform),
-  ],
-  RemoveValue(section.pools.length == 1 ? const ['container', 'pools'] : ['container', 'pools', pool.name]),
-];
+/// The change that marks [pool] as the default one, or takes the mark away. There is one mark at most, so the daemon
+/// takes it from any other pool.
+ConfigEdit defaultPoolEdit(String pool, {required bool on}) =>
+    UpdateEntry(ConfigList.containerPools, pool, {'default': on ? true : null});

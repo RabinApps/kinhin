@@ -31,8 +31,10 @@ final class RecordedDaemon implements RpcChannel {
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async {
     calls.add((method.raw, payload));
     return switch (answers[method.raw]) {
-      {'payload': final Object payload} => payload,
       {'error': final String error} => throw RpcFailure.refused(error),
+      // An action answers without a payload.
+      Map(isEmpty: true) => null,
+      {'payload': final Object payload} => payload,
       _ => throw RpcFailure.refused('undecodable request'),
     };
   }

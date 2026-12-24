@@ -6,6 +6,8 @@ import 'package:kinhin_app/models/config_values.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+import '../support/plain_edits.dart';
+
 void main() {
   late FakeConfigClient file;
   setUp(() => file = FakeConfigClient(FakeConnection()));
@@ -29,7 +31,7 @@ void main() {
         ..name = ' ops '
         ..url = ' https://hooks.example.com/secret ',
     );
-    await apply([...edits, ...AlertSettings.enable(on: true)]);
+    await apply([...edits, AlertSettings.enable(on: true)]);
     final now = await read();
     expect((now.enabled, account), (true, null));
     expect((now.webhooks.single.name, now.webhooks.single.endpoint), ('ops', 'https://hooks.example.com'));
@@ -78,28 +80,66 @@ void main() {
       'headers_keychain': 'old',
       'notify_on_resolve': false,
     });
-    await apply(now.remove('a'));
+    await apply([AlertSettings.remove('a')]);
     expect((await read()).webhooks.single.name, 'c');
   });
 
-  test('the single webhook of an older file moves to the list when it is saved', () async {
+  test('only what was changed is sent, and never the address that the daemon hid', () async {
     file.settings = {
       'version': 1,
       'alerts': {
-        'webhook': {'url': 'not an address'},
         'webhooks': [
-          {'url': 'https://b.example.com'},
+          {
+            'name': 'a',
+            'url': 'https://hooks.example.com/[REDACTED]',
+            'format': 'slack',
+            'events': ['queue', 'disk'],
+            'headers_keychain': 'a',
+          },
         ],
       },
     };
+    final alerts = await read();
+    final webhook = alerts.webhooks.single;
+    expect(webhook.endpoint, 'https://hooks.example.com');
+    expect(alerts.save(WebhookDraft(webhook)).$1, isEmpty);
+    final (edits, :account) = alerts.save(WebhookDraft(webhook)..token = 'secret');
+    expect((edits.length, account), (0, 'a'), reason: 'only the stored token changes');
+    final draft = WebhookDraft(webhook)
+      ..format = ConfigAlertsWebhookFormat.discord
+      ..events.removeWhere((event) => event.raw == 'queue');
+    expect(plainEdits(alerts.save(draft).$1), [
+      [
+        'update',
+        'webhooks',
+        'a',
+        {
+          'format': 'discord',
+          'events': ['disk'],
+        },
+      ],
+    ]);
+    draft.url = 'https://new.example.com';
+    await apply(alerts.save(draft).$1);
+    expect((await read()).webhooks.single.endpoint, 'https://new.example.com');
+  });
+
+  test('the single webhook of an older file moves to the list with a new name', () async {
+    const old = {
+      'webhook': {'url': 'not an address'},
+    };
+    file.settings = {'version': 1, 'alerts': old};
     final before = await read();
-    expect(
-      [for (final webhook in before.webhooks) (webhook.name, webhook.endpoint)],
-      [('default', '?'), ('default', 'https://b.example.com')],
-    );
-    await apply(before.save(WebhookDraft(before.webhooks.first)..name = 'first').$1);
-    expect([for (final webhook in (await read()).webhooks) webhook.name], ['default', 'first']);
+    final webhook = before.webhooks.single;
+    expect((webhook.name, webhook.endpoint), ('default', '?'));
+    await apply(before.save(WebhookDraft(webhook)..minSeverity = ConfigAlertsMinSeverity.critical).$1);
+    expect((await alerts())!['webhooks'], isNull, reason: 'it can stay where it is');
+    await apply(before.save(WebhookDraft(webhook)..name = 'first').$1);
+    expect([for (final webhook in (await read()).webhooks) webhook.name], ['first']);
     expect((await alerts())!.containsKey('webhook'), isFalse);
+    file.settings = {'version': 1, 'alerts': old};
+    await apply([AlertSettings.remove('default')]);
+    expect((await read()).webhooks, isEmpty);
   });
 
   test('a new webhook never takes the token of another one', () async {

@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
 import 'package:kinhin_app/schema/accounts.dart';
-import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../support/plain_edits.dart';
 
 SetupPlan _plan({
   Map<String, Object?> config = const {},
@@ -38,10 +39,6 @@ SetupPlan _plan({
   connected: connected,
   buildingImage: building,
 );
-
-List<List<Object?>> _shown(List<ConfigEdit> edits) => [
-  for (final edit in edits) [edit.path.join('.'), edit is SetValue ? edit.value : null],
-];
 
 void main() {
   test('each step says what it still needs, and the last one all of it', () {
@@ -92,29 +89,31 @@ void main() {
     expect([on(null), on(true), on('yes'), on(false), on('no')], [true, true, true, false, false]);
   });
 
-  test('a switch keeps the settings of a section that is there', () {
-    final fresh = _plan();
-    expect(_shown(fresh.switchEdits(LinuxChoice.docker, on: true)).single.first, 'docker');
-    expect(_shown(fresh.switchEdits(LinuxChoice.appleContainer, on: true)).single.first, 'container');
-    expect(fresh.switchEdits(LinuxChoice.docker, on: false), isEmpty);
-    final there = _plan(
-      config: const {
-        'docker': {'cpus': 8},
-      },
+  test('a switch is one key, and the daemon fills in a new section', () {
+    expect(
+      plainEdits([
+        for (final choice in const [LinuxChoice.docker, LinuxChoice.appleContainer])
+          for (final on in [true, false]) _plan().switchEdit(choice, on: on),
+      ]),
+      [
+        {'docker.enabled': true},
+        {'docker.enabled': false},
+        {'container.enabled': true},
+        {'container.enabled': false},
+      ],
     );
-    expect(_shown(there.switchEdits(LinuxChoice.docker, on: false)), [
-      ['docker.enabled', false],
-    ]);
   });
 
   test('tart runs Linux with a Linux image', () {
-    final edits = _plan().switchEdits(LinuxChoice.tart, on: true);
-    expect(_shown(edits), [
-      ['base_image', SetupPlan.linuxVmImage],
-    ]);
-    expect(_shown(_plan().switchEdits(LinuxChoice.tart, on: false)), [
-      ['base_image', null],
-    ]);
+    expect(
+      plainEdits([
+        for (final on in [true, false]) _plan().switchEdit(LinuxChoice.tart, on: on),
+      ]),
+      [
+        {'base_image': SetupPlan.linuxVmImage},
+        {'base_image': null},
+      ],
+    );
     final linux = _plan(
       config: const {
         'base_image': SetupPlan.linuxVmImage,
@@ -133,13 +132,14 @@ void main() {
     final whole = _plan(tart: ToolState.installed, docker: ToolState.installed, config: docker);
     expect([whole.isSplit, whole.remainderPool], [false, RuntimeId.tart]);
     expect(whole.shares, {RuntimeId.tart: 100, RuntimeId.docker: 0});
-    expect(_shown([whole.shareEdit(RuntimeId.docker, 30)]), [
-      [
-        'runtimes.budget',
-        {'tart': 0.7, 'docker': 0.3},
-      ],
+    expect(plainEdits([whole.shareEdit(RuntimeId.docker, 30), whole.shareEdit(RuntimeId.docker, 100)]), [
+      {
+        'runtimes.budget': {'tart': 0.7, 'docker': 0.3},
+      },
+      {
+        'runtimes.budget': {'docker': 1.0}, // no zero
+      },
     ]);
-    expect(_shown([whole.shareEdit(RuntimeId.docker, 100)]).single.last, {'docker': 1.0}, reason: 'no zero');
 
     final split = _plan(
       tart: ToolState.installed,

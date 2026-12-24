@@ -13,6 +13,7 @@ import '../../../state/host_controller.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/basics.dart';
+import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../components/run_action.dart';
@@ -54,7 +55,10 @@ class _Page extends StatelessWidget {
     final config = context.watch<ConfigController>();
     final host = context.watch<HostController>();
     final runtimes = context.watch<RuntimesController>();
-    final banners = connectionBanners(context, [config, host, runtimes], widthClass: widthClass);
+    final banners = [
+      ...connectionBanners(context, [config, host, runtimes], widthClass: widthClass),
+      ...notAppliedBanner(context, widthClass: widthClass),
+    ];
     if (config.value?.problem case final problem?) {
       return PageLayout(
         widthClass: widthClass,
@@ -79,7 +83,7 @@ class _Page extends StatelessWidget {
       return PageLayout(widthClass: widthClass, title: t.sections.runtimes, subtitle: words.subtitle, banners: banners);
     }
     final view = RuntimesView(
-      settings: RuntimeSettings(loaded),
+      settings: RuntimeSettings(loaded, hasTart: machine.runtimes.contains(RuntimeId.tart)),
       host: machine,
       status: runtimes.value,
       enabled: config.failure == null,
@@ -118,7 +122,7 @@ class _Page extends StatelessWidget {
       context,
       (now) => [
         ...switchEdits(runtime, now, on: true),
-        if (runtime == RuntimeId.tart) const SetValue(['base_image'], ImageCatalog.defaultTartLinux),
+        if (runtime == RuntimeId.tart) const SetValues({'base_image': ImageCatalog.defaultTartLinux}),
       ],
     );
     if (turnedOn && tool.serviceRunning == false && context.mounted) {

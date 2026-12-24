@@ -2,13 +2,12 @@ import 'dart:convert';
 
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../../schema/config_file.dart';
 import 'base_images.dart';
 
 /// What `config.yaml` says about where jobs run, with the daemon's defaults in place of everything it leaves out.
 final class RuntimeSettings {
-  /// Reads [config].
-  RuntimeSettings(this.config)
+  /// Reads [config]. Without [hasTart] the machine cannot run Tart, which is then off unless the file says otherwise.
+  RuntimeSettings(this.config, {bool hasTart = true})
     : maxRunners = config.maxRunners ?? 2,
       runnersPerVm = config.runnersPerVm ?? 1,
       warmPool = config.warmPool ?? 0,
@@ -18,7 +17,7 @@ final class RuntimeSettings {
       labels = _texts(config.labels) ?? const ['self-hosted', 'macos', 'arm64'],
       vm = Shape(config.vm?.cpu ?? 4, config.vm?.memoryGb ?? 8),
       reserve = Shape(config.reserve?.cpu ?? 2, config.reserve?.memoryGb ?? 4),
-      tartEnabled = _on(config.runtimes?.tart?.enabled) ?? true,
+      tartEnabled = _on(config.runtimes?.tart?.enabled) ?? hasTart,
       images = [for (final image in config.images ?? const <ConfigImage>[]) NamedImage._(image)],
       container = config.container == null ? null : ContainerSettings._(config.container!),
       docker = config.docker == null ? null : DockerSettings._(config.docker!),
@@ -352,16 +351,3 @@ Map<String, Object?> configJson(Config config) => jsonDecode(jsonEncode(config))
 
 /// What the file says about [pool], as plain maps and lists.
 Map<String, Object?> poolJson(ContainerPool pool) => jsonDecode(jsonEncode(pool.written)) as Map<String, Object?>;
-
-/// [config] as it would be after [edits], to check them before they are sent.
-Config configWith(Config config, Iterable<SetValue> edits) {
-  final root = configJson(config);
-  for (final edit in edits) {
-    Object? parent = root;
-    for (final step in edit.path.take(edit.path.length - 1)) {
-      parent = parent is List ? parent[step as int] : (parent! as Map).putIfAbsent(step, () => <String, Object?>{});
-    }
-    (parent! as Map<String, Object?>)[edit.path.last as String] = edit.value;
-  }
-  return Config.fromJson(root);
-}

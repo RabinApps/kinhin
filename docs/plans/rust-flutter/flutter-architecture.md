@@ -186,7 +186,7 @@ and `ui/system/intents_host.dart` connects the two.
   waits for.
 - **A second copy** of the app ends before Dart says `ready`, so only the first copy ever acts. If the system starts a second one for an intent, which takes two copies with one bundle id in different
   folders, the shortcut fails and the first copy's window opens.
-- **Old daemons:** none has `config_edit` yet, and the Swift one has no `doctor`. Auto-resume and diagnostics then say that they need a newer one. When the daemon left parts out of its
+- **Old daemons:** the Swift one has no `config_edit` and no `doctor`. Auto-resume and diagnostics then say that they need a newer one. When the daemon left parts out of its
   checks, the answer says so instead of "Everything looks good."
 - **Words.** Titles, descriptions and parameters are in `Intents/Localizable.xcstrings`, a part of the Swift app's catalog. The phrases are in English only, as there. They contain the app's name,
   which must be `kinhin` for them to be the same.
@@ -267,6 +267,10 @@ session, on macOS or on Windows, or with the Swift CLI.
 2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin-rs daemon`. The prefix keeps it away from the
    containers of a real fleet.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
+   With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`).
+
+`KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
+with a folder of its own, and looks at the file afterwards. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
 
 ## 8. Adding a page
 
@@ -286,22 +290,29 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 
 - **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
   what works without them.
-- **Settings are read-only:** the Rust daemon gives `config.yaml` as text, without the settings. So the pages about them say that they need a newer daemon, and "Edit YAML…"
-  opens the file in the user's own editor. When `config_get` has the settings and the daemon has `config_edit` and `config_replace`, `RpcConfigClient` passes them on and marks the file
-  `editable`; nothing else has to change. A text with `masked` is never sent back until the daemon puts the hidden values back itself: `ConfigFile.replaceable` is the one place for that rule.
+- **Settings:** the pages, Capacity, the YAML editor and the Shortcut change `config.yaml` with `config_edit`. The app's `ConfigEdit` has the daemon's four actions, and the fake
+  refuses what the daemon refuses. `client/fake/config_keys.dart` is a copy of the keys in `kinhin-config/src/edit/keys.rs`; a test compares the two.
+  - A setting that is not in the file is not in the answer, and the page shows its default. Tart is off by default on a machine that cannot run it.
+  - The app never sends a mask in an edit. A whole text goes back with its masks, and the daemon puts the values in again. It cannot do that for a file that is not YAML; there the
+    whole text has to be typed, or the file edited itself.
+  - A change that is saved but not in use (`reloadProblem`) shows a banner on Fleet, Accounts, Runtimes, Isolation and Settings and a line in the tray, until a later change is in use or
+    the daemon starts again. The app keeps this in memory only, so it does not know it after its own restart.
+  - A daemon without the settings in `config_get` keeps the pages read-only, and "Edit YAML…" opens the file in the user's own editor. For a file that does not load, the
+    capabilities in `ping` decide.
 - **Setup:** the Rust daemon answers `setupComplete: false` whenever it has no fleet, also for a mistake in the config or a missing token. `RpcHostClient` therefore looks at the
-  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error. The daemon has a code for them now, `setupProblem`, which the app does not read yet. The wizard needs
-  `setup_status`; until a daemon has it, the app shows its pages instead.
+  config, and only one that is missing or has no accounts counts as not set up. It knows these two by the English text of the error, although the daemon has a code for them now, `setupProblem`, which the app does not read yet. The wizard needs
+  `setup_status`; until a daemon has it, the app shows its pages instead. On Linux it also needs the settings of a file that does not load yet: there a file without `docker:` is
+  refused, so `config_get` gives none, and adding the first account is refused too.
 - **Health:** the Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_validate`, `doctor`, and what it refuses), without
-  Docker and without a forge. Not the Swift daemon, and no job has run.
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, and what it refuses), without
+  Docker and without a real forge. Not the Swift daemon, and no job has run. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
 - **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
-- **Shortcuts and Siri:** not tried on a Mac. Auto-resume waits for `config_edit`. Diagnostics works with the Rust daemon.
+- **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics work with the Rust daemon.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs

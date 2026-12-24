@@ -78,9 +78,7 @@ class DockerArchitecture extends StatelessWidget {
           ? (emulated) => saveSettings(
               context,
               (_) => [
-                emulated
-                    ? const SetValue(['docker', 'platform'], 'linux/amd64')
-                    : const RemoveValue(['docker', 'platform']),
+                SetValues({'docker.platform': emulated ? 'linux/amd64' : null}),
               ],
             )
           : null,

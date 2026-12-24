@@ -11,7 +11,9 @@ import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/desktop/tray.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/settings.dart';
+import 'package:kinhin_app/state/config_controller.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_dialog.dart';
@@ -59,6 +61,19 @@ void main() {
     tray.turnMenu(isOpen: true);
     await tester.pumpAndSettle();
     expect(tray.texts, contains(allOf(contains("couldn't be applied: line 3"), contains('previous config'))));
+    tray.turnMenu(isOpen: false);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a saved config that the fleet does not take leaves it on the one before', (tester) async {
+    final client = await open(tester);
+    client.config.reloadProblem = 'no token';
+    await tester.element(find.byType(AppShell)).read<ConfigController>().edit(const [
+      SetValues({'max_runners': 5}),
+    ]);
+    tray.turnMenu(isOpen: true);
+    await tester.pumpAndSettle();
+    expect(tray.texts, contains(allOf(contains("couldn't be applied: no token"), contains('previous config'))));
     tray.turnMenu(isOpen: false);
     await tester.pumpAndSettle();
   });

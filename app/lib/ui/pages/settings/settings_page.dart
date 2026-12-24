@@ -76,6 +76,7 @@ class SettingsPage extends StatelessWidget {
               widthClass: widthClass,
               color: context.colors.error,
             ),
+          ...notAppliedBanner(context, widthClass: widthClass),
           if (widthClass != WidthClass.regular) ...notices,
         ],
         columns: switch (widthClass) {

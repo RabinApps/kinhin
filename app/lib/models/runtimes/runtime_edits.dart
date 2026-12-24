@@ -31,47 +31,36 @@ bool canSwitchOff(RuntimeId runtime, RuntimeSettings settings, List<RuntimeId> o
     !settings.routes.any((route) => route.runtime == runtime) &&
     splitPools(settings, onMachine).length > 1;
 
-/// The changes that switch [runtime] on or off. One that was never set up gets a section with the usual values.
-List<ConfigEdit> switchEdits(RuntimeId runtime, RuntimeSettings settings, {required bool on}) => switch (runtime) {
-  RuntimeId.tart => [
-    SetValue(const ['runtimes', 'tart', 'enabled'], on),
-  ],
-  RuntimeId.appleContainer => switch (settings.container) {
-    null => const [
-      SetValue(['container'], {'image': defaultLinuxImage, 'cpus': 4, 'memory_gb': 8}),
+/// The changes that switch [runtime] on or off. One that was never set up gets a section with the usual values, which the
+/// daemon knows.
+List<ConfigEdit> switchEdits(RuntimeId runtime, RuntimeSettings settings, {required bool on}) {
+  final pools = settings.container?.pools ?? const <ContainerPool>[];
+  return switch (runtime) {
+    RuntimeId.tart => [
+      SetValues({'runtimes.tart.enabled': on}),
     ],
-    final container => [
-      SetValue(const ['container', 'enabled'], on),
+    RuntimeId.appleContainer => [
+      SetValues({'container.enabled': on}),
       // With every pool switched off by itself, the section's switch alone would change nothing.
-      if (on && container.pools.every((pool) => !pool.enabled))
-        for (final pool in container.pools) RemoveValue(['container', 'pools', pool.name, 'enabled']),
+      if (on && pools.every((pool) => !pool.enabled))
+        for (final pool in pools) UpdateEntry(ConfigList.containerPools, pool.name, const {'enabled': null}),
     ],
-  },
-  _ => [
-    if (settings.docker == null)
-      const SetValue(['docker'], {'image': defaultLinuxImage, 'cpus': 2, 'memory_gb': 4, 'max_slots': 8})
-    else
-      SetValue(const ['docker', 'enabled'], on),
-  ],
-};
+    _ => [
+      SetValues({'docker.enabled': on}),
+    ],
+  };
+}
 
 /// The change that writes [budget], with the runtime that takes the rest.
-List<ConfigEdit> budgetEdits(Budget budget) => [
-  SetValue(const ['runtimes', 'default'], budget.defaultRuntime.raw),
-  SetValue(const ['runtimes', 'budget'], budget.written),
-];
+ConfigEdit budgetEdit(Budget budget) =>
+    SetValues({'runtimes.default': budget.defaultRuntime.raw, 'runtimes.budget': budget.written});
 
 /// The change that sends jobs without a route to [runtime]. The shares stay what they are.
-List<ConfigEdit> defaultRuntimeEdits(RuntimeId runtime, RuntimeSettings settings, Budget budget) =>
-    settings.budget.isEmpty
-    ? [
-        SetValue(const ['runtimes', 'default'], runtime.raw),
-      ]
-    : budgetEdits(budget.withDefault(runtime));
+ConfigEdit defaultRuntimeEdit(RuntimeId runtime, RuntimeSettings settings, Budget budget) =>
+    settings.budget.isEmpty ? SetValues({'runtimes.default': runtime.raw}) : budgetEdit(budget.withDefault(runtime));
 
-/// The change that writes what [path] ends in: [value], or nothing when it is null or empty.
-ConfigEdit writeOrRemove(List<Object> path, Object? value) =>
-    value == null || (value is List && value.isEmpty) ? RemoveValue(path) : SetValue(path, value);
+/// [labels] as the value of a key, which no labels remove.
+List<String>? labelsOrNone(List<String> labels) => labels.isEmpty ? null : labels;
 
 /// The labels in what the user typed, between commas. A forge allows spaces in a label.
 List<String> parseLabels(String text) => [
@@ -103,17 +92,12 @@ RouteProblem? routeProblem(
   return runtime == RuntimeId.host && !consent ? RouteProblem.consent : null;
 }
 
-/// The change that adds a route after the [existing] ones.
-ConfigEdit addRouteEdit(String pattern, RuntimeId runtime, {required List<JobRoute> existing}) => SetValue(
-  existing.isEmpty ? const ['runtimes', 'routes'] : ['runtimes', 'routes', existing.length],
-  _entry(existing, {'pattern': pattern.trim(), 'runtime': runtime.raw, if (runtime == RuntimeId.host) 'consent': true}),
-);
-
-/// The first entry comes with its list.
-Object _entry(List<Object?> existing, Map<String, Object> entry) => existing.isEmpty ? [entry] : entry;
+/// The change that adds a route after the existing ones.
+ConfigEdit addRouteEdit(String pattern, RuntimeId runtime) => AddEntry(ConfigList.routes, pattern.trim(), {
+  'runtime': runtime.raw,
+  if (runtime == RuntimeId.host) 'consent': true,
+});
 
 /// The change that adds a Tart image called [name] on [baseImage].
-ConfigEdit addImageEdit(String name, String? baseImage, {required List<NamedImage> existing}) => SetValue(
-  existing.isEmpty ? const ['images'] : ['images', existing.length],
-  _entry(existing, {'name': name.trim(), 'base_image': ?baseImage}),
-);
+ConfigEdit addImageEdit(String name, String? baseImage) =>
+    AddEntry(ConfigList.images, name.trim(), {'base_image': ?baseImage});

@@ -1,0 +1,154 @@
+{
+  "saved": {
+    "payload": {
+      "config": {
+        "config": {
+          "accounts": [
+            {
+              "forge": "gitea",
+              "instance": "https://git.example.com",
+              "name": "gitea",
+              "scope": "acme/api"
+            }
+          ],
+          "autostart": false,
+          "docker": {
+            "cpus": 2,
+            "image": "runner",
+            "max_slots": 2,
+            "memory_gb": 4
+          },
+          "isolation": "shared",
+          "max_runners": 4,
+          "runtimes": {
+            "default": "docker",
+            "tart": {
+              "enabled": false
+            }
+          }
+        },
+        "masked": false,
+        "path": "/home/me/.local/share/kinhin/config.yaml",
+        "revision": "5f49d61c7e71d487",
+        "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nmax_runners: 4\n"
+      },
+      "outcome": "saved"
+    }
+  },
+  "unchanged": {
+    "payload": {
+      "config": {
+        "config": {
+          "accounts": [
+            {
+              "forge": "gitea",
+              "instance": "https://git.example.com",
+              "name": "gitea",
+              "scope": "acme/api"
+            }
+          ],
+          "autostart": false,
+          "docker": {
+            "cpus": 2,
+            "image": "runner",
+            "max_slots": 2,
+            "memory_gb": 4
+          },
+          "isolation": "shared",
+          "max_runners": 4,
+          "runtimes": {
+            "default": "docker",
+            "tart": {
+              "enabled": false
+            }
+          }
+        },
+        "masked": false,
+        "path": "/home/me/.local/share/kinhin/config.yaml",
+        "revision": "5f49d61c7e71d487",
+        "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nmax_runners: 4\n"
+      },
+      "outcome": "unchanged"
+    }
+  },
+  "conflict": {
+    "payload": {
+      "config": {
+        "config": {
+          "accounts": [
+            {
+              "forge": "gitea",
+              "instance": "https://git.example.com",
+              "name": "gitea",
+              "scope": "acme/api"
+            }
+          ],
+          "autostart": false,
+          "docker": {
+            "cpus": 2,
+            "image": "runner",
+            "max_slots": 2,
+            "memory_gb": 4
+          },
+          "isolation": "shared",
+          "max_runners": 4,
+          "runtimes": {
+            "default": "docker",
+            "tart": {
+              "enabled": false
+            }
+          }
+        },
+        "masked": false,
+        "path": "/home/me/.local/share/kinhin/config.yaml",
+        "revision": "5f49d61c7e71d487",
+        "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nmax_runners: 4\n"
+      },
+      "outcome": "conflict"
+    }
+  },
+  "not_reloaded": {
+    "payload": {
+      "config": {
+        "config": {
+          "accounts": [
+            {
+              "forge": "gitea",
+              "instance": "https://git.example.com",
+              "name": "gitea",
+              "scope": "acme/api"
+            }
+          ],
+          "autostart": false,
+          "docker": {
+            "cpus": 2,
+            "image": "runner",
+            "max_slots": 2,
+            "memory_gb": 4
+          },
+          "isolation": "shared",
+          "max_runners": 4,
+          "runtimes": {
+            "default": "docker",
+            "tart": {
+              "enabled": false
+            }
+          },
+          "warm_pool": 1
+        },
+        "masked": false,
+        "path": "/home/me/.local/share/kinhin/config.yaml",
+        "revision": "9da62769cd7dffa3",
+        "text": "# My fleet\naccounts:\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\nautostart: false\nmax_runners: 4\nwarm_pool: 1\n"
+      },
+      "outcome": "saved",
+      "reloadProblem": "reload failed: the Rust engine only runs jobs in Docker or on the machine itself, for GitHub, Gitea and Forgejo accounts, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+    }
+  },
+  "refused": {
+    "error": "[REDACTED] stands for a secret that was cut out, so it cannot be a new value. Type the value itself"
+  },
+  "text_refused": {
+    "error": "config validation failed — nothing was saved:\n\nconfig: not valid YAML — unclosed bracket '[' at char 10 line 1 column 11"
+  }
+}
