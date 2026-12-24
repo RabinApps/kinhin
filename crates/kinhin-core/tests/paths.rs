@@ -284,6 +284,26 @@ fn logs_that_cannot_be_listed_do_not_stop_the_start() {
     assert_eq!(warnings(&prepare_support_directories(&os, &paths)), [""; 0]);
 }
 
+#[test]
+fn only_the_configuration_and_the_logs_are_closed() {
+    let root = tempdir().unwrap();
+    let paths = paths_in(root.path());
+    fs::create_dir_all(paths.logs()).unwrap();
+    let log = paths.logs().join("kinhin.log.1");
+    for file in [&paths.config(), &log, &paths.logs().join("other.txt")] {
+        fs::write(file, "x").unwrap();
+    }
+    let os = FaultyOs::new();
+
+    prepare_support_directories(&os, &paths);
+
+    let calls = os.calls();
+    let closed = calls.iter().filter(|recorded| recorded.call == Call::SetMode);
+    let closed: Vec<&Path> = closed.filter_map(|recorded| recorded.path.as_deref()).collect();
+    let (logs, state, config) = (paths.logs(), paths.state(), paths.config());
+    assert_eq!(closed, [paths.support(), &logs, &state, &config, &log]);
+}
+
 #[cfg(unix)]
 #[test]
 fn what_an_old_build_left_open_is_closed() {
