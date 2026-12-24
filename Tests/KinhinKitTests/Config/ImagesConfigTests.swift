@@ -95,6 +95,19 @@ final class ImagesConfigTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [rebased])
     }
 
+    func testEditorKeepsAnImagesProvisionScriptThroughAnEdit() throws {
+        let url = try file("\(Self.head)\n")
+        let xcode = KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], provisionScript: "~/kinhin/xcode.sh")
+        try ImagesConfigEditor.apply([xcode], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [xcode])
+        XCTAssertEqual(try ImagesConfigEditor.parsed(from: String(contentsOf: url, encoding: .utf8)), [xcode])
+        var relabeled = xcode
+        relabeled.labels = ["xcode", "ios"]
+        try ImagesConfigEditor.apply([relabeled], to: url, host: .macOS())
+        XCTAssertEqual(
+            try ConfigLoader.load(from: url, host: .macOS()).images.first?.provisionScript, "~/kinhin/xcode.sh")
+    }
+
     func testEditorRefusesAnInvalidNameWithoutWriting() throws {
         let url = try file(Self.head + "\n")
         let before = try String(contentsOf: url, encoding: .utf8)

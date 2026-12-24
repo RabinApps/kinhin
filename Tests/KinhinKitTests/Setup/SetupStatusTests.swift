@@ -257,7 +257,7 @@ final class SetupStatusTests: XCTestCase {
 
     private func configWithProvisionScript(_ path: String?) -> KinhinConfig {
         var cfg = config()
-        cfg.provisionScript = path
+        cfg.tart.macOSProvisionScript = path
         return cfg
     }
 
@@ -272,7 +272,7 @@ final class SetupStatusTests: XCTestCase {
         )
         let status = await computer.compute()
         XCTAssertNil(
-            status.checks.first { $0.id == "provision-script" },
+            status.checks.first { $0.id == "tart-macos-provision-script" },
             "no provision_script in config → no row")
         XCTAssertEqual(
             status.checks.map(\.id),
@@ -293,13 +293,31 @@ final class SetupStatusTests: XCTestCase {
             containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true,
             dockerHealth: .ready, dockerImages: ["ci"], hostOS: .macOS)
         let status = await computer.compute()
-        XCTAssertNil(status.checks.first { $0.id == "provision-script" })
+        XCTAssertNil(status.checks.first { $0.id == "tart-macos-provision-script" })
         let docker = status.checks.first { $0.id == "docker-provision-script" }
         XCTAssertEqual(docker?.ok, false)
         XCTAssertEqual(docker?.action, "repair_provision_script")
         XCTAssertTrue(docker?.detail.contains("missing or unreadable") ?? false, docker?.detail ?? "")
         let container = status.checks.first { $0.id == "container-provision-script" }
         XCTAssertEqual(container?.ok, true)
+    }
+
+    /// The Linux VM script and an image's own each get a row naming their key.
+    func testTartLinuxAndPerImageScriptsGetTheirOwnRows() async throws {
+        var cfg = config()
+        cfg.tart.linuxProvisionScript = try writeTempScript("apt-get install -y wget\n")
+        cfg.images = [.init(name: "xcode", labels: ["xcode"], provisionScript: "/nonexistent/xcode-\(UUID()).sh")]
+        let computer = SetupStatusComputer(
+            host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
+            config: .loaded(cfg), accountTokensStored: ["github": true], hostOS: .macOS)
+        let status = await computer.compute()
+        XCTAssertNil(status.checks.first { $0.id == "tart-macos-provision-script" })
+        XCTAssertEqual(status.checks.first { $0.id == "tart-linux-provision-script" }?.ok, true)
+        let image = status.checks.first { $0.id == "image-provision-script-xcode" }
+        XCTAssertEqual(image?.ok, false)
+        XCTAssertEqual(image?.action, "repair_provision_script")
+        XCTAssertTrue(image?.detail.contains("images: xcode") ?? false, image?.detail ?? "")
+        XCTAssertFalse(status.ready)
     }
 
     func testAPoolsBrokenProvisionScriptNamesThePoolsKey() async throws {
@@ -329,7 +347,7 @@ final class SetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
-        let row = status.checks.first { $0.id == "provision-script" }
+        let row = status.checks.first { $0.id == "tart-macos-provision-script" }
         XCTAssertEqual(row?.ok, true)
         XCTAssertNil(row?.action)
         XCTAssertTrue(row?.detail.contains(path) ?? false, "detail names the script: \(row?.detail ?? "")")
@@ -337,7 +355,10 @@ final class SetupStatusTests: XCTestCase {
         // The row sits right after config, before tokens.
         XCTAssertEqual(
             status.checks.map(\.id),
-            ["arch", "clt", "tart", "config", "provision-script", "account-token-github", "image", "toolchain-cache"])
+            [
+                "arch", "clt", "tart", "config", "tart-macos-provision-script", "account-token-github", "image",
+                "toolchain-cache",
+            ])
     }
 
     func testMissingProvisionScriptProducesFixRowAndBlocksReady() async {
@@ -351,7 +372,7 @@ final class SetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
-        let row = status.checks.first { $0.id == "provision-script" }
+        let row = status.checks.first { $0.id == "tart-macos-provision-script" }
         XCTAssertEqual(row?.ok, false)
         XCTAssertEqual(row?.action, "repair_provision_script")
         XCTAssertTrue(row?.detail.contains("missing or unreadable") ?? false)
@@ -371,7 +392,7 @@ final class SetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
-        let row = status.checks.first { $0.id == "provision-script" }
+        let row = status.checks.first { $0.id == "tart-macos-provision-script" }
         XCTAssertEqual(row?.ok, false)
         XCTAssertEqual(row?.action, "repair_provision_script")
         XCTAssertTrue(row?.detail.contains("is empty") ?? false, "detail must say why: \(row?.detail ?? "")")
@@ -390,7 +411,7 @@ final class SetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
-        let row = status.checks.first { $0.id == "provision-script" }
+        let row = status.checks.first { $0.id == "tart-macos-provision-script" }
         XCTAssertEqual(row?.ok, false)
         let detail = row?.detail ?? ""
         XCTAssertFalse(detail.contains("~"), "detail must not show the tilde form: \(detail)")

@@ -24,7 +24,16 @@ tokio-util.workspace = true
 unicode-segmentation.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["fs", "process", "time"] }
+rustix = { workspace = true, features = ["fs", "process", "system", "time"] }
+
+# Foundation is what the Swift engine asks about the Mac, and has the only figure for disk space that macOS can clear.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-version.workspace = true
+winsafe.workspace = true
 
 [dev-dependencies]
 kinhin-testkit.workspace = true

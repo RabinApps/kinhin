@@ -6,6 +6,10 @@ use std::io;
 use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
+#[cfg(target_os = "macos")]
+use objc2::rc::autoreleasepool;
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSArray, NSNumber, NSString, NSURL};
 use rustix::fs::{Access, FlockOperation, OFlags, access, flock, statvfs};
 
 use super::{DiskSpace, FileKind};
@@ -68,9 +72,33 @@ pub(super) fn try_lock_shared(file: &File) -> io::Result<()> {
 }
 
 pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
-    statvfs(path).map_err(io::Error::from).map(|stat| DiskSpace {
-        available: stat.f_bavail.saturating_mul(stat.f_frsize),
-        total: stat.f_blocks.saturating_mul(stat.f_frsize),
+    statvfs(path).map_err(io::Error::from).map(|stat| {
+        let available = stat.f_bavail.saturating_mul(stat.f_frsize);
+        DiskSpace {
+            available,
+            after_cleanup: after_cleanup(path, available),
+            total: stat.f_blocks.saturating_mul(stat.f_frsize),
+        }
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn after_cleanup(_path: &Path, available: u64) -> u64 {
+    available
+}
+
+/// `volumeAvailableCapacityForImportantUsage` in Swift. A `NSURL` remembers its values, so this makes a new one each time.
+#[cfg(target_os = "macos")]
+fn after_cleanup(path: &Path, _available: u64) -> u64 {
+    // The text of the constant with this name, which only unsafe code can read.
+    let key = NSString::from_str("NSURLVolumeAvailableCapacityForImportantUsageKey");
+    // The threads of the async runtime have no pool of their own, so what Foundation makes here would stay for ever.
+    autoreleasepool(|_| {
+        NSURL::from_file_path(path)
+            .and_then(|url| url.resourceValuesForKeys_error(&NSArray::from_slice(&[&*key])).ok())
+            .and_then(|values| values.objectForKey(&key))
+            .and_then(|value| value.downcast::<NSNumber>().ok())
+            .map_or(0, |bytes| bytes.as_u64())
     })
 }
 

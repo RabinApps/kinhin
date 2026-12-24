@@ -1,0 +1,156 @@
+//! One instance from its start to the end of its job. `FleetLifecycle.swift`.
+
+mod register;
+mod verdict;
+mod watch;
+
+use std::sync::Arc;
+
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
+use tokio::time::{Instant, sleep_until};
+use tokio_util::sync::CancellationToken;
+
+use crate::error::LifecycleError;
+use crate::fleet::{Fleet, Life, supervised};
+use crate::isolation::{is_strict, runner_names};
+use crate::lock::lock;
+
+/// Where a lifecycle begins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Entry {
+    /// The instance does not exist yet, and waits for its turn.
+    New,
+    /// It was found after a restart and has no runner on its forge.
+    Found,
+    /// Its runner is registered.
+    Registered,
+}
+
+/// Drives one instance.
+struct Worker {
+    fleet: Arc<Fleet>,
+    id: InstanceId,
+    record: VmRecord,
+    forge: Arc<dyn Forge>,
+    cancel: CancellationToken,
+}
+
+impl Fleet {
+    /// Drives the instance of `record`, which nothing else does, until it can be removed, and has it removed.
+    pub(crate) fn drive(self: &Arc<Self>, id: InstanceId, record: VmRecord, forge: Arc<dyn Forge>, entry: Entry) {
+        let life = Life {
+            cancel: lock(&self.run).child_token(),
+            ended: CancellationToken::new(),
+        };
+        lock(&self.lifecycles).insert(id.clone(), life.clone());
+        let fleet = Arc::clone(self);
+        self.tasks.spawn(async move {
+            let worker = Worker {
+                fleet: Arc::clone(&fleet),
+                id: id.clone(),
+                record,
+                forge,
+                cancel: life.cancel.clone(),
+            };
+            let result = supervised(&fleet.tasks, async move { worker.run(entry).await }).await;
+            let result = result
+                .map_err(|panic| panic.to_string())
+                .and_then(|ended| ended.map_err(|error| error.to_string()));
+            fleet.conclude(&id, result, &life.cancel);
+            lock(&fleet.lifecycles).remove(&id);
+            // From here on a teardown may touch the instance.
+            life.ended.cancel();
+        });
+    }
+
+    /// Has the instance removed for the reason its lifecycle ended with, or marks it as failed. One that was cancelled is
+    /// left to whoever did that.
+    fn conclude(self: &Arc<Self>, id: &InstanceId, result: Result<String, String>, cancel: &CancellationToken) {
+        match result {
+            _ if cancel.is_cancelled() => self.info(id.as_str(), "lifecycle cancelled"),
+            Ok(reason) => {
+                self.schedule_teardown(id, reason);
+            }
+            Err(problem) => {
+                self.error(id.as_str(), &format!("lifecycle failed: {problem}"));
+                let problem = self.redacted(&problem);
+                self.update(id, |record| {
+                    record.phase = VmPhase::Failed;
+                    record.error = Some(problem);
+                });
+            }
+        }
+    }
+
+    /// The runners of the instance of `record`.
+    pub(crate) fn runner_names(&self, record: &VmRecord) -> Vec<String> {
+        runner_names(record, self.parts.settings.runners)
+    }
+}
+
+impl Worker {
+    /// Returns why the instance is to be removed.
+    async fn run(self, entry: Entry) -> Result<String, LifecycleError> {
+        if entry != Entry::Registered {
+            if entry == Entry::New {
+                let turn = self.fleet.pacer.take();
+                self.wait_until(turn).await?;
+            }
+            let ip = self.boot().await?;
+            self.register(ip.as_deref()).await?;
+            self.enter(VmPhase::Ready);
+        }
+        self.watch().await
+    }
+
+    /// Makes the instance, or starts the one that is there, and waits until it answers.
+    async fn boot(&self) -> Result<Option<String>, LifecycleError> {
+        let runtime = &self.fleet.parts.runtime;
+        self.enter(VmPhase::Cloning);
+        let route = self.route();
+        runtime.provision(&self.id, &route, &self.cancel).await?;
+        self.enter(VmPhase::Booting);
+        let timeout = self.fleet.parts.settings.boot_timeout;
+        let ip = runtime.await_ready(&self.id, timeout, &self.cancel).await?;
+        self.fleet.update(&self.id, |record| record.ip.clone_from(&ip));
+        self.info("instance ready");
+        Ok(ip)
+    }
+
+    /// Whether the forge removes this instance's runner after one job.
+    fn is_one_job(&self) -> bool {
+        self.forge.removes_one_job_runners()
+            && is_strict(&self.record)
+            && self.record.runtime_id() != Some(RuntimeId::Host)
+    }
+
+    /// Moves the record on, unless someone removes the instance already.
+    fn enter(&self, phase: VmPhase) {
+        self.fleet.update(&self.id, |record| {
+            if record.phase.is_active() {
+                record.phase = phase;
+            }
+        });
+    }
+
+    fn check(&self) -> Result<(), LifecycleError> {
+        if self.cancel.is_cancelled() {
+            Err(LifecycleError::Cancelled)
+        } else {
+            Ok(())
+        }
+    }
+
+    async fn wait_until(&self, moment: Instant) -> Result<(), LifecycleError> {
+        let waited = self.cancel.run_until_cancelled(sleep_until(moment)).await;
+        waited.ok_or(LifecycleError::Cancelled)
+    }
+
+    fn info(&self, text: &str) {
+        self.fleet.info(self.id.as_str(), text);
+    }
+
+    fn warn(&self, text: &str) {
+        self.fleet.warn(self.id.as_str(), text);
+    }
+}

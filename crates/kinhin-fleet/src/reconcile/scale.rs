@@ -1,0 +1,183 @@
+//! Starting and removing what the plan says. `spawn` and `scaleDown` in `FleetReconcile.swift`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
+use kinhin_plan::scale::{Disk, IdleKey, Input, Plan, ScaleDown, Slot, admit_by_disk};
+
+use super::demand::Demand;
+use crate::fleet::Fleet;
+use crate::lifecycle::Entry;
+use crate::lock::lock;
+use crate::settings::AccountSettings;
+
+impl Fleet {
+    /// Every record with its checked name.
+    pub(crate) fn records(&self) -> Vec<(InstanceId, VmRecord)> {
+        let named = |record: VmRecord| {
+            let id = self.parts.naming.existing_instance_id(&record.id).ok();
+            id.map(|id| (id, record))
+        };
+        self.store.all().into_iter().filter_map(named).collect()
+    }
+
+    /// Decides this pass, and shows it.
+    pub(super) fn plan(&self, demand: &Demand) -> Plan {
+        let plan = Plan::make(&self.plan_input(demand));
+        let now = self.now.get();
+        self.board.change(|status| {
+            status.desired = plan.desired;
+            status.updated_at = now;
+        });
+        plan
+    }
+
+    fn plan_input(&self, demand: &Demand) -> Input {
+        let settings = &self.parts.settings;
+        let docker = RuntimeId::Docker;
+        let is_served = |account: &String| {
+            let account = settings.account(account);
+            account.is_some_and(|account| account.refusal.is_none())
+        };
+        let now = self.now.get();
+        let mut input = Input::new(now, docker);
+        input.records = self.store.all();
+        input.attached = self.forges().into_keys().filter(is_served).collect();
+        input.failed_accounts.clone_from(&demand.failed);
+        input.runners_per_vm = settings.runners;
+        input.bounds = settings.bounds;
+        input.runtimes = BTreeSet::from([docker]);
+        input.runtime_caps = BTreeMap::from([(docker, settings.docker_cap)]);
+        input.shapes = BTreeMap::from([(docker, settings.shape)]);
+        input.min_idle = BTreeMap::from([(IdleKey::runtime(docker), settings.min_idle)]);
+        input.held_runtimes = lock(&self.backoff).held(now);
+        for (account, (count, dates)) in &demand.jobs {
+            input.demand.insert(account.clone(), BTreeMap::from([(docker, *count)]));
+            input
+                .queue_dates
+                .insert(account.clone(), BTreeMap::from([(docker, dates.clone())]));
+        }
+        if !settings.serves_any() {
+            input.bounds.min_runners = 0;
+            input.min_idle.clear();
+        }
+        input
+    }
+
+    /// Starts the planned instances, as far as the disk can hold them. Nothing in here waits.
+    pub(super) fn scale_up(self: &Arc<Self>, plan: &Plan, depth: usize) {
+        self.note_servers();
+        let slots = self.admit(plan.slots.clone());
+        if !slots.is_empty() {
+            let text = format!(
+                "scaling up: {} active, want {} (queue {depth})",
+                plan.active, plan.target
+            );
+            self.info("engine", &text);
+        }
+        let account = |slot: &Slot| {
+            let settings = self.parts.settings.account(&slot.account);
+            settings.zip(self.forge(&slot.account))
+        };
+        for (settings, forge) in slots.iter().filter_map(account) {
+            self.start(settings, forge);
+        }
+        let summary = lock(&self.backoff).summary(self.now.get());
+        self.board.alert("spawn-backoff", summary);
+    }
+
+    /// The slots the free disk can hold. The disk is measured once: each instance then takes its share of that.
+    fn admit(&self, slots: Vec<Slot>) -> Vec<Slot> {
+        let settings = &self.parts.settings;
+        let (size_gb, reserve_gb) = (settings.disk_per_instance_gb, settings.disk_reserve_gb);
+        let free_gb = if slots.is_empty() {
+            0
+        } else {
+            (self.parts.free_disk_gb)().into()
+        };
+        let admission = admit_by_disk(slots, Disk { free_gb, reserve_gb }, |_| size_gb);
+        let notice = admission.blocked.map(|shortage| {
+            format!(
+                "disk pressure: {} GB free, a new docker instance needs {size_gb} GB + {reserve_gb} GB reserve — holding \
+                 spawns",
+                shortage.available_gb
+            )
+        });
+        if let Some(notice) = &notice {
+            self.warn("engine", notice);
+        }
+        self.board.alert("disk", notice.clone());
+        self.board.change(|status| status.disk_pressure_notice = notice);
+        admission.admitted
+    }
+
+    fn start(self: &Arc<Self>, account: &AccountSettings, forge: Arc<dyn Forge>) {
+        let mut entropy = [0; 4];
+        if let Err(error) = self.parts.os.random(&mut entropy) {
+            self.error("engine", &format!("could not name a new instance: {error}"));
+            return;
+        }
+        let now = self.now.get();
+        let id = self.parts.naming.mint(now, u32::from_be_bytes(entropy));
+        let mut record = VmRecord::new(id.as_str(), VmPhase::Cloning, now);
+        record.platform = Some(account.name().to_owned());
+        self.parts.settings.stamp(&mut record, account.isolation);
+        // Before the instance exists, so that it is never without a record.
+        self.store.upsert(record.clone());
+        self.board.touch();
+        self.drive(id, record, forge, Entry::New);
+    }
+
+    /// Removes the idle instances the plan can spare.
+    pub(super) async fn scale_down(self: &Arc<Self>, plan: &Plan, demand: &Demand) {
+        let surplus = match &plan.scale_down {
+            ScaleDown::Delete(ids) => ids,
+            ScaleDown::Held => {
+                let accounts = demand.failed.iter().map(String::as_str).collect::<Vec<_>>();
+                let text = format!(
+                    "holding scale-down: could not read the queue of {}",
+                    accounts.join(", ")
+                );
+                self.warn("engine", &text);
+                return;
+            }
+        };
+        for (id, record) in self.records() {
+            if surplus.contains(&record.id) && self.is_still_idle(&id, &record).await {
+                self.schedule_teardown(&id, "scale down");
+            }
+        }
+    }
+
+    /// Whether `record`'s instance is `ready` and its forge says now that no runner of it works. The phase comes from a
+    /// list that is a few seconds old: a job that a runner took since then may be the one that left the queue.
+    pub(super) async fn is_still_idle(&self, id: &InstanceId, record: &VmRecord) -> bool {
+        let forge = record.platform.as_deref().and_then(|account| self.forge(account));
+        let Some(forge) = forge.filter(|_| record.phase == VmPhase::Ready) else {
+            return false;
+        };
+        match self.observe(&*forge, record, true).await {
+            Ok(runners) if runners.iter().any(|runner| runner.busy) => {
+                self.info(id.as_str(), "keeping: its runner took a job since the pass began");
+                self.update(id, |record| record.phase = VmPhase::Busy);
+                false
+            }
+            Ok(_) => true,
+            Err(error) => {
+                let text = format!("holding scale-down: the runner list failed ({error})");
+                self.warn(id.as_str(), &text);
+                false
+            }
+        }
+    }
+
+    /// Records what each server can do for `kinhin doctor`.
+    fn note_servers(&self) {
+        for (account, forge) in self.forges() {
+            if let Some(is_enforced) = forge.runners_limited_to_one_job() {
+                self.record_one_job(&account, is_enforced);
+            }
+        }
+    }
+}

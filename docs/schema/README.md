@@ -53,6 +53,7 @@ The schema accepts a file that breaks one of these; a loader must check them its
 | `storage-paths` | No `.` or `..`, not `/` or a volume root, no two storage keys equal or nested; no `:` in `toolchain_cache_path`. |
 | `host-files` | `telemetry.ca_file` exists and holds certificates. |
 | `task-values` | Cron expressions, time zones, durations within bounds, task hosts, `allow_read` paths, and which settings combine (`env` secrets need `strict`, `image` needs a runtime, `inspect_tls` needs the sandbox and hosts to inspect). |
+| `image-bake-timeout` | `image_bake_timeout` is between a minute and a day. |
 | `image-digest` | An `@sha256:` suffix on a Tart base image has 64 hex digits. |
 | `run-flags` | `container.flags` sets none of the `container run` options kinhin passes itself. |
 | `quoted-boolean` | A quoted `"yes"`, `"no"`, `"on"` or `"off"` is text, so a Boolean key rejects it. |

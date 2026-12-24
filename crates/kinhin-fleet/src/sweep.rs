@@ -1,0 +1,143 @@
+//! Finding what nobody looks after: instances without a record, runners without an instance, and recovered instances that
+//! are gone. The sweeps of `FleetEngine+Watchdog.swift`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use kinhin_domain::{Forge, ForgeRunner, InstanceId, InstanceState};
+use tokio::time::Instant;
+
+use crate::fleet::Fleet;
+use crate::isolation::instance_of_runner;
+use crate::lock::lock;
+
+/// Since when something is unknown.
+type Since<K> = BTreeMap<K, Instant>;
+
+/// What the last sweep did not know.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Sightings {
+    swept: Option<Instant>,
+    instances: Since<InstanceId>,
+    /// By account and runner id.
+    runners: Since<(String, String)>,
+}
+
+/// Remembers since when each of `unknown` is that, and forgets the others.
+fn since<K: Ord>(seen: &Since<K>, unknown: impl IntoIterator<Item = K>, now: Instant) -> Since<K> {
+    let since = |key: K| {
+        let first = seen.get(&key).copied().unwrap_or(now);
+        (key, first)
+    };
+    unknown.into_iter().map(since).collect()
+}
+
+/// Those that have been unknown for `grace`.
+fn overdue<K: Clone>(seen: &Since<K>, grace: Duration, now: Instant) -> Vec<K> {
+    let is_overdue = |since: Instant| now - since >= grace;
+    let overdue = seen.iter().filter(|(_, since)| is_overdue(**since));
+    overdue.map(|(key, _)| key.clone()).collect()
+}
+
+impl Fleet {
+    /// Sweeps when it is time to. A runtime or a forge that does not answer proves nothing, so nothing is removed then.
+    pub(crate) async fn sweep(self: &Arc<Self>) {
+        let now = Instant::now();
+        let mut sightings = lock(&self.sightings).clone();
+        let is_due = |swept: Instant| now - swept >= self.parts.timings.sweep;
+        if !sightings.swept.is_none_or(is_due) {
+            return;
+        }
+        sightings.swept = Some(now);
+        self.sweep_instances(&mut sightings.instances, now).await;
+        self.sweep_runners(&mut sightings.runners, now).await;
+        self.sweep_held().await;
+        *lock(&self.sightings) = sightings;
+    }
+
+    /// The instances that have a record or are being removed.
+    fn known(&self) -> BTreeSet<InstanceId> {
+        let mut known = lock(&self.teardowns).clone();
+        known.extend(self.records().into_iter().map(|(id, _)| id));
+        known
+    }
+
+    /// A record is written before its instance is made, so an instance that stays without one was lost. Only names that
+    /// kinhin generates count: a person may have named another one.
+    async fn sweep_instances(self: &Arc<Self>, seen: &mut Since<InstanceId>, now: Instant) {
+        let listed = match self.parts.runtime.existing_instance_ids().await {
+            Ok(listed) => listed,
+            Err(error) => {
+                self.warn("engine", &format!("orphan sweep could not list docker: {error}"));
+                return;
+            }
+        };
+        let known = self.known();
+        let is_unknown = |id: &InstanceId| self.parts.naming.is_generated(id.as_str()) && !known.contains(id);
+        *seen = since(seen, listed.into_iter().filter(is_unknown), now);
+        let names = seen.keys().map(InstanceId::as_str).collect::<Vec<_>>().join(", ");
+        let alert = format!("unmanaged instance(s) with no record: {names} (removed if they stay unclaimed)");
+        self.board.alert("orphans", (!seen.is_empty()).then_some(alert));
+        let grace = self.parts.timings.orphan;
+        for id in overdue(seen, grace, now) {
+            self.schedule_teardown(&id, format!("no record for {} s", grace.as_secs()));
+        }
+    }
+
+    /// Runners that an engine registered and did not live to remove. Only offline ones with a generated name go, after
+    /// longer than another engine on the same account needs to bring its own online.
+    async fn sweep_runners(&self, seen: &mut Since<(String, String)>, now: Instant) {
+        for (account, forge) in self.forges() {
+            // A server may have no runner list at all, so a failure is not worth a word.
+            let Ok(runners) = self.directory.fresh(&*forge).await else {
+                continue;
+            };
+            let known = self.known();
+            let is_orphan = |runner: &&ForgeRunner| {
+                let instance = instance_of_runner(&runner.name);
+                let is_known = known.iter().any(|id| id.as_str() == instance);
+                !runner.online && !runner.busy && self.parts.naming.is_generated(instance) && !is_known
+            };
+            let orphans: BTreeMap<_, _> = runners
+                .iter()
+                .filter(is_orphan)
+                .map(|runner| ((account.clone(), runner.id.clone()), runner))
+                .collect();
+            let own = since(seen, orphans.keys().cloned(), now);
+            let overdue = overdue(&own, self.parts.timings.orphan, now);
+            for (_, runner) in orphans.iter().filter(|(key, _)| overdue.contains(key)) {
+                self.remove_orphan(&*forge, runner).await;
+            }
+            seen.retain(|(other, _), _| *other != account);
+            seen.extend(own);
+        }
+    }
+
+    async fn remove_orphan(&self, forge: &dyn Forge, runner: &ForgeRunner) {
+        self.warn("engine", &format!("removing orphaned runner {}", runner.name));
+        if let Err(error) = forge.delete_runner(&runner.id).await {
+            let text = format!("could not remove orphaned runner {}: {error}", runner.name);
+            self.warn("engine", &text);
+        }
+    }
+
+    /// Nothing watches an instance that is held, so this notices when it is gone.
+    async fn sweep_held(self: &Arc<Self>) {
+        let held = lock(&self.held).clone();
+        let ids = overdue(&held, self.parts.timings.unwatched, Instant::now());
+        if ids.is_empty() {
+            return;
+        }
+        match self.parts.runtime.states(&ids).await {
+            Ok(states) => {
+                for (id, _) in states.iter().filter(|(_, state)| **state != InstanceState::Running) {
+                    self.schedule_teardown(id, "the held instance no longer runs");
+                }
+            }
+            Err(error) => {
+                self.warn("engine", &format!("could not check the held instances: {error}"));
+            }
+        }
+    }
+}

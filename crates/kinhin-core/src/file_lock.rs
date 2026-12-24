@@ -20,7 +20,7 @@ pub enum IfHeld {
 #[derive(Debug)]
 pub struct FileLock {
     /// Closing it releases the lock. It closes on `exec`: a child that outlives this process must not keep the lock.
-    _file: File,
+    file: File,
 }
 
 impl FileLock {
@@ -43,11 +43,17 @@ impl FileLock {
                 IfHeld::Fail => os.try_lock_exclusive(&file),
             };
             match locked {
-                Ok(()) => return Ok(Self { _file: file }),
+                Ok(()) => return Ok(Self { file }),
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
         }
+    }
+
+    /// The locked file, to change its content without letting go of it. On Windows no one else can read it meanwhile.
+    #[must_use]
+    pub const fn file(&self) -> &File {
+        &self.file
     }
 }
 

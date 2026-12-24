@@ -295,7 +295,9 @@ final class ToolchainAddTests: XCTestCase {
         let shell = FakeShell()
         let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools, host: .macOS()))
         try await ToolchainAdd.layerImage(
-            target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: .arm64, shell: shell)
+            target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: .arm64,
+            timeout: 5400, shell: shell)
+        XCTAssertEqual(shell.timeouts.last, 5400)
         XCTAssertEqual(shell.calls.first, ["/bin/container", "image", "inspect", "kinhin-ci-big"])
         XCTAssertEqual(shell.calls.last?.prefix(4), ["/bin/container", "build", "--tag", "kinhin-ci-big"])
     }

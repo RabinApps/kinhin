@@ -21,7 +21,8 @@ fn the_default_image_and_the_others_are_read() {
     let base = "ghcr.io/cirruslabs/macos-tahoe-xcode:latest";
     let full = config(&format!(
         "max_runners: 4\nimage: main\nbase_image: '{base}'\nimage_labels: [mac]\nimage_min_idle: 1\nimages: [{{name: \
-         xcode, base_image: '{base}', labels: [xcode], warm_pool: 1, min_idle: 1, update: auto}}, {{name: plain}}]"
+         xcode, base_image: '{base}', labels: [xcode], warm_pool: 1, min_idle: 1, update: auto, \
+         provision_script: /xcode.sh}}, {{name: plain}}]"
     ));
     let default = Image {
         base_image: Some(base.to_owned()),
@@ -36,6 +37,7 @@ fn the_default_image_and_the_others_are_read() {
         warm_pool: 1,
         min_idle: 1,
         update: Some(ImageUpdateMode::Auto),
+        provision_script: Some("/xcode.sh".to_owned()),
         ..named("xcode")
     };
     assert_eq!(full.images, [xcode, named("plain")]);
@@ -49,6 +51,10 @@ fn an_image_needs_a_name_of_its_own() {
     assert_refused(&[
         ("image: ''", "image must not be empty"),
         ("images: [{base_image: x/y}]", "images[0].name is required"),
+        (
+            "images: [{name: a, provision_script: ' '}]",
+            "images[0].provision_script must not be empty (remove the key or point it at a script file)",
+        ),
         (
             "images: [{name: '-rf'}]",
             "images[0].name '-rf' is not valid. Use letters, numbers, '.', '_' or '-', starting with a letter or \

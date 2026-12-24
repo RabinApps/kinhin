@@ -56,8 +56,19 @@ pub struct Guest {
     pub runner_user_sudo: bool,
     /// `runner_sandbox`: each runner of a Linux guest that is not strict gets a sandbox.
     pub runner_sandbox: bool,
-    /// `provision_script`: a script to run in the image when it is prepared.
-    pub provision_script: Option<String>,
+    /// `image_bake_timeout`: seconds each step of preparing an image may take, or `None` for the default of the step.
+    pub image_bake_timeout: Option<i64>,
+    /// `tart:`: what is baked into the Tart images.
+    pub tart: Tart,
+}
+
+/// `tart:`: the scripts that run in the Tart images when they are prepared, unless an image has one of its own.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tart {
+    /// `tart.macos.provision_script`: for every macOS image.
+    pub macos_provision_script: Option<String>,
+    /// `tart.linux.provision_script`: for every Linux image.
+    pub linux_provision_script: Option<String>,
 }
 
 impl Default for Guest {
@@ -69,7 +80,8 @@ impl Default for Guest {
             softnet: false,
             runner_user_sudo: false,
             runner_sandbox: false,
-            provision_script: None,
+            image_bake_timeout: None,
+            tart: Tart::default(),
         }
     }
 }
@@ -77,6 +89,7 @@ impl Default for Guest {
 /// Reads the [`Guest`] keys. `is_strict`: the fleet has `isolation: strict`.
 pub(crate) fn read_guest(written: &written::Config, vm: &Vm, is_strict: bool) -> Result<Guest> {
     let boot_timeout = within(written.vm_boot_timeout, &(30..=3600), "vm_boot_timeout", " seconds")?;
+    let image_bake_timeout = written.image_bake_timeout.as_ref().map(read_bake_timeout).transpose()?;
     Ok(Guest {
         boot_timeout: boot_timeout.unwrap_or(Guest::default().boot_timeout),
         disk_gb: at_least(written.disk_gb, 0, "disk_gb", "")?.or(vm.disk_gb),
@@ -84,7 +97,34 @@ pub(crate) fn read_guest(written: &written::Config, vm: &Vm, is_strict: bool) ->
         softnet: is_strict || written.tart_softnet.unwrap_or(false),
         runner_user_sudo: written.runner_user_sudo.unwrap_or(false),
         runner_sandbox: written.runner_sandbox.unwrap_or(false),
-        provision_script: script(written.provision_script.as_deref(), "provision_script")?,
+        image_bake_timeout,
+        tart: written.tart.as_ref().map(read_tart).transpose()?.unwrap_or_default(),
+    })
+}
+
+/// A minute to a day: no install finishes sooner, and a stuck one must end.
+fn read_bake_timeout(written: &written::Duration) -> Result<i64> {
+    match written.seconds() {
+        Some(seconds) if (60..=86_400).contains(&seconds) => Ok(seconds),
+        _ => invalid!(
+            "image_bake_timeout must be a duration from 1m to 1d, such as 45m or 2h, got \"{}\"",
+            written.0
+        ),
+    }
+}
+
+fn read_tart(written: &written::Tart) -> Result<Tart> {
+    let macos = written
+        .macos
+        .as_ref()
+        .and_then(|guest| guest.provision_script.as_deref());
+    let linux = written
+        .linux
+        .as_ref()
+        .and_then(|guest| guest.provision_script.as_deref());
+    Ok(Tart {
+        macos_provision_script: script(macos, "tart.macos.provision_script")?,
+        linux_provision_script: script(linux, "tart.linux.provision_script")?,
     })
 }
 

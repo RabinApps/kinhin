@@ -29,18 +29,23 @@ images:
     warm_pool: 1
     min_idle: 0
     update: notify
+    provision_script: /Users/me/xcode.sh
     toolchains:
       specs: [node@22]
 image_labels: [macos-default]
 image_min_idle: 0
 vm_boot_timeout: 300
+image_bake_timeout: 45m
 disk_gb: 80
 tart_path: /opt/homebrew/bin/tart
 tart_softnet: false
 runner_user_sudo: false
 runner_sandbox: true
 reserve: {cpu: 2, memory_gb: 4, disk_gb: 10}
-provision_script: /Users/me/provision.sh
+provision_script:
+tart:
+  macos: {provision_script: /Users/me/macos.sh}
+  linux: {provision_script: /Users/me/linux.sh}
 toolchains:
   specs: [node@22, pnpm, "swiftlint"]
   brew: [xcbeautify]

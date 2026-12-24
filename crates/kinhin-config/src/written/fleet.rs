@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Account, Alerts, CachePolicy, Container, Docker, Healing, Project, Runtimes, TartCache, Task, Telemetry, Toolchains,
+    Account, Alerts, CachePolicy, Container, Docker, Duration, Healing, Project, Runtimes, TartCache, Task, Telemetry,
+    Toolchains,
 };
 
 use crate::yaml::{Decode, DecodeError, Fields, Node, Path};
@@ -34,6 +35,7 @@ record! {
         image_labels: Vec<String> = "image_labels",
         image_min_idle: i64 = "image_min_idle",
         vm_boot_timeout: i64 = "vm_boot_timeout",
+        image_bake_timeout: Duration = "image_bake_timeout",
         disk_gb: i64 = "disk_gb",
         tart_path: String = "tart_path",
         tart_softnet: bool = "tart_softnet",
@@ -44,6 +46,7 @@ record! {
         docker: Docker = "docker",
         runtimes: Runtimes = "runtimes",
         provision_script: String = "provision_script",
+        tart: Tart = "tart",
         toolchains: Toolchains = "toolchains",
         toolchain_cache: CachePolicy = "toolchain_cache",
         tart_cache: TartCache = "tart_cache",
@@ -98,6 +101,22 @@ record! {
         min_idle: i64 = "min_idle",
         update: String = "update",
         toolchains: Toolchains = "toolchains",
+        provision_script: String = "provision_script",
+    }
+}
+
+record! {
+    /// `tart:`.
+    struct Tart {
+        macos: TartGuest = "macos",
+        linux: TartGuest = "linux",
+    }
+}
+
+record! {
+    /// `tart.macos:` or `tart.linux:`.
+    struct TartGuest {
+        provision_script: String = "provision_script",
     }
 }
 

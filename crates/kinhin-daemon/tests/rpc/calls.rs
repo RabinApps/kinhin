@@ -1,0 +1,378 @@
+//! How requests become calls, and what this crate answers itself: `RPCDaemonDispatchTests`, `DaemonDispatchTests` and the
+//! hints of `Tests/Contract`.
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_daemon::{Answer, Call, DRAIN_LEASE, Handler, Refusal};
+use kinhin_schema::SecretText;
+use kinhin_schema::rpc::{
+    BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
+    RpcMethod, RuntimeId,
+};
+use serde::ser::{Error as _, Serialize, Serializer};
+use serde_json::{Value, json};
+
+use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, shown};
+
+const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
+
+fn id(text: &str) -> String {
+    text.to_owned()
+}
+
+fn token(text: &str) -> SecretText {
+    SecretText::new(text.to_owned())
+}
+
+fn options(edit: impl FnOnce(&mut Value)) -> Value {
+    let mut options = json!({
+        "allToolchains": false, "confirmed": true, "force": false, "includeHost": false, "intensity": "quick",
+        "keep": false, "runtimes": ["docker"], "suites": ["boot"], "toolchains": [],
+    });
+    edit(&mut options);
+    options
+}
+
+/// What [`options`] writes.
+fn benchmark() -> BenchmarkOptions {
+    BenchmarkOptions {
+        all_toolchains: false,
+        confirmed: true,
+        force: false,
+        include_host: false,
+        intensity: BenchmarkOptionsIntensity::Quick,
+        iterations: None,
+        keep: false,
+        network_url: None,
+        project_path: None,
+        runtimes: Some(vec![RuntimeId::Docker]),
+        suites: vec![BenchmarkOptionsSuite::Boot],
+        toolchains: Vec::new(),
+    }
+}
+
+/// The methods that need no parameters, and the call that the engine gets.
+fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
+    vec![
+        (RpcMethod::Status, Call::Status { include_usage: true }),
+        (RpcMethod::Start, Call::Start),
+        (RpcMethod::Stop, Call::Stop),
+        (RpcMethod::Pause, Call::Pause),
+        (RpcMethod::Resume, Call::Resume),
+        (RpcMethod::Drain, Call::Drain { lease: DRAIN_LEASE }),
+        (RpcMethod::Undrain, Call::Undrain),
+        (RpcMethod::CancelTasks, Call::CancelTasks),
+        (RpcMethod::ReloadConfig, Call::ReloadConfig),
+        (RpcMethod::HealingStatus, Call::HealingStatus),
+        (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
+    ]
+}
+
+/// The methods that take parameters, with some and the call that the engine gets.
+fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
+    let job = |index| QueuedJobRequest { id: id("job"), index };
+    let log = PipelineLogRequest {
+        id: id("vm"),
+        job_id: id("7"),
+        step_index: Some(2),
+    };
+    let named = Some(json!({"id": "vm"}));
+    let github = Some(json!({"forge": "github"}));
+    let swap = Some(json!({"token": "t"}));
+    let account = |name: &str| Call::ReplaceAccountToken {
+        account: id(name),
+        token: token("t"),
+    };
+    vec![
+        (RpcMethod::DeleteVm, named.clone(), Call::DeleteVm { id: id("vm") }),
+        (
+            RpcMethod::PipelineDetail,
+            named.clone(),
+            Call::PipelineDetail { id: id("vm") },
+        ),
+        (
+            RpcMethod::PipelineLog,
+            Some(json!({"id": "vm", "jobID": "7", "stepIndex": 2})),
+            Call::PipelineLog(log),
+        ),
+        (
+            RpcMethod::RequeueQueuedJobs,
+            github.clone(),
+            Call::RequeueQueuedJobs { forge: ForgeId::Github },
+        ),
+        (
+            RpcMethod::SkipQueuedJobs,
+            github,
+            Call::SkipQueuedJobs { forge: ForgeId::Github },
+        ),
+        (
+            RpcMethod::PinQueuedJob,
+            Some(json!({"id": "job", "index": 1})),
+            Call::PinQueuedJob(job(Some(1))),
+        ),
+        (
+            RpcMethod::PinQueuedJob,
+            Some(json!({"id": "job"})),
+            Call::PinQueuedJob(job(None)),
+        ),
+        (
+            RpcMethod::UnpinQueuedJob,
+            Some(json!({"id": "job"})),
+            Call::UnpinQueuedJob { id: id("job") },
+        ),
+        (
+            RpcMethod::ReplaceToken,
+            Some(json!({"pat": "p"})),
+            Call::ReplaceToken { token: token("p") },
+        ),
+        (RpcMethod::ReplaceGiteaToken, swap.clone(), account("gitea")),
+        (RpcMethod::ReplaceForgejoToken, swap, account("forgejo")),
+        (
+            RpcMethod::ReplaceAccountToken,
+            Some(json!({"account": "work", "token": "t"})),
+            account("work"),
+        ),
+        (
+            RpcMethod::BenchStart,
+            Some(options(|_| ())),
+            Call::BenchStart(benchmark()),
+        ),
+        (
+            RpcMethod::BenchStatus,
+            Some(json!({"runID": "r"})),
+            Call::BenchStatus { run_id: Some(id("r")) },
+        ),
+        (RpcMethod::BenchStatus, None, Call::BenchStatus { run_id: None }),
+        (
+            RpcMethod::BenchCancel,
+            Some(json!({"runID": "r"})),
+            Call::BenchCancel { run_id: Some(id("r")) },
+        ),
+        (
+            RpcMethod::HealingApprove,
+            named.clone(),
+            Call::HealingApprove { id: id("vm") },
+        ),
+        (RpcMethod::HealingDismiss, named, Call::HealingDismiss { id: id("vm") }),
+    ]
+}
+
+#[tokio::test]
+async fn every_method_reaches_the_engine_with_its_parameters() {
+    let daemon = Daemon::start();
+    let mut cases = calls_with_parameters();
+    let bare = calls_without_parameters().into_iter();
+    cases.extend(bare.map(|(method, call)| (method, None, call)));
+    for method in RpcMethod::KNOWN {
+        let own = matches!(method, RpcMethod::Ping | RpcMethod::Logs);
+        assert!(own || cases.iter().any(|(tested, ..)| tested == method), "{method:?}");
+    }
+    for (method, payload, call) in cases {
+        let response = daemon.call(method.clone(), payload).await.unwrap();
+        assert_eq!(shown(&response), done(), "{method:?}");
+        assert_eq!(daemon.engine.calls().last(), Some(&call));
+    }
+    assert_eq!(lines(&daemon.log), [""; 0]);
+}
+
+/// The hints of the contract suite; `testDaemonDeleteVMBadPayloadIsRejected`,
+/// `testDaemonReplaceGiteaTokenValidatesPayloadShape`.
+#[tokio::test]
+async fn wrong_or_missing_parameters_get_the_methods_hint() {
+    let daemon = Daemon::start();
+    let needs_forge = r#"expected {"forge": "github"}"#;
+    let needs_token = r#"expected {"token": "..."}"#;
+    for (method, hint) in [
+        (RpcMethod::DeleteVm, NEEDS_ID),
+        (RpcMethod::PipelineDetail, NEEDS_ID),
+        (RpcMethod::PipelineLog, r#"expected {"id": "...", "jobID": "..."}"#),
+        (RpcMethod::RequeueQueuedJobs, needs_forge),
+        (RpcMethod::SkipQueuedJobs, needs_forge),
+        (RpcMethod::PinQueuedJob, NEEDS_ID),
+        (RpcMethod::UnpinQueuedJob, NEEDS_ID),
+        (RpcMethod::ReplaceToken, r#"expected {"pat": "..."}"#),
+        (RpcMethod::ReplaceGiteaToken, needs_token),
+        (RpcMethod::ReplaceForgejoToken, needs_token),
+        (
+            RpcMethod::ReplaceAccountToken,
+            r#"expected {"account": "...", "token": "..."}"#,
+        ),
+        (RpcMethod::BenchStart, "expected benchmark options"),
+        (RpcMethod::HealingApprove, NEEDS_ID),
+        (RpcMethod::HealingDismiss, NEEDS_ID),
+    ] {
+        for payload in [Some(json!({"wrong": 1})), None] {
+            let response = daemon.call(method.clone(), payload).await.unwrap();
+            assert_eq!(shown(&response), refused(hint), "{method:?}");
+        }
+    }
+    assert_eq!(daemon.engine.calls(), []);
+    assert_eq!(
+        lines(&daemon.log).len(),
+        14,
+        "one line per wrong payload, none for a missing one"
+    );
+}
+
+/// The contract suite's "an unknown forge id gets the same hint"; the values of the other enums are alike.
+#[tokio::test]
+async fn a_value_this_version_does_not_know_is_a_wrong_parameter() {
+    let daemon = Daemon::start();
+    let forge = daemon.call(RpcMethod::SkipQueuedJobs, Some(json!({"forge": "nope"})));
+    assert_eq!(shown(&forge.await.unwrap()), refused(r#"expected {"forge": "github"}"#));
+    for (key, value) in [
+        ("intensity", json!("extreme")),
+        ("suites", json!(["boot", "nope"])),
+        ("runtimes", json!(["nope"])),
+    ] {
+        let payload = options(|options| options[key] = value);
+        let response = daemon.call(RpcMethod::BenchStart, Some(payload)).await.unwrap();
+        assert_eq!(shown(&response), refused("expected benchmark options"), "{key}");
+    }
+    let without = options(|options| options["runtimes"] = Value::Null);
+    let response = daemon.call(RpcMethod::BenchStart, Some(without)).await.unwrap();
+    assert_eq!(shown(&response), done());
+}
+
+/// The contract suite's "an optional payload that does not decode reads as absent".
+#[tokio::test]
+async fn an_optional_parameter_that_is_wrong_counts_as_left_out() {
+    let daemon = Daemon::start();
+    for (method, payload, call) in [
+        (
+            RpcMethod::Status,
+            json!({"includeUsage": "no"}),
+            Call::Status { include_usage: true },
+        ),
+        (
+            RpcMethod::Status,
+            json!({"includeUsage": false}),
+            Call::Status { include_usage: false },
+        ),
+        (
+            RpcMethod::BenchStatus,
+            json!({"runID": 1}),
+            Call::BenchStatus { run_id: None },
+        ),
+        (RpcMethod::BenchCancel, json!([]), Call::BenchCancel { run_id: None }),
+    ] {
+        assert!(daemon.call(method, Some(payload)).await.unwrap().ok);
+        assert_eq!(daemon.engine.calls().last(), Some(&call));
+    }
+}
+
+#[tokio::test]
+async fn the_engines_answer_and_refusal_reach_the_client() {
+    let daemon = Daemon::start();
+    daemon.engine.answer(Call::HealingStatus, json!({"events": []}));
+    daemon.engine.refuse(Call::ReloadConfig, "reload failed: a/b");
+    let answer = daemon.call(RpcMethod::HealingStatus, None).await.unwrap();
+    assert_eq!(
+        shown(&answer),
+        json!({"ok": true, "error": null, "payload": {"events": []}})
+    );
+    let refusal = daemon.call(RpcMethod::ReloadConfig, None).await.unwrap();
+    assert_eq!(shown(&refusal), refused("reload failed: a/b"));
+}
+
+struct Unwritable;
+
+impl Serialize for Unwritable {
+    fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        Err(S::Error::custom("no form"))
+    }
+}
+
+#[tokio::test]
+async fn parameters_and_answers_without_a_json_form_are_errors() {
+    assert_eq!(Answer::with(&Unwritable).unwrap_err(), Refusal::new("no form"));
+    assert_eq!(Refusal::new("why").reason(), "why");
+    let daemon = Daemon::start();
+    let unsent = daemon.client.command_with(RpcMethod::DeleteVm, &Unwritable).await;
+    assert_eq!(unsent.unwrap_err().to_string(), "could not write the request: no form");
+    assert_eq!(daemon.engine.calls(), []);
+}
+
+/// `RPCHardeningTests.testPingReplyCarriesProtocolAndVersion`; the shorter list is section 3 of the protocol.
+#[tokio::test]
+async fn ping_reports_the_version_and_the_methods_that_are_served() {
+    let daemon = Daemon::start();
+    let all: Vec<_> = RpcMethod::KNOWN.iter().map(RpcMethod::as_str).collect();
+    let response = daemon.call(RpcMethod::Ping, None).await.unwrap();
+    assert_eq!(
+        shown(&response)["payload"],
+        json!({"pong": true, "protocol": 1, "version": "1.2.3", "capabilities": all})
+    );
+
+    let teleport = RpcMethod::from("teleport".to_owned());
+    let daemon = Setup {
+        engine: Engine::serving(vec![RpcMethod::Stop, RpcMethod::Status, teleport.clone()]),
+        ..Setup::default()
+    }
+    .start();
+    let ping = daemon.client.ping().await.unwrap();
+    assert_eq!(ping.capabilities.unwrap(), ["status", "stop", "logs", "ping"]);
+    // The second one the engine claims to serve, but there is no call for it.
+    for method in [RpcMethod::Pause, teleport] {
+        let response = daemon.call(method, None).await.unwrap();
+        assert_eq!((response.id, shown(&response)), (-1, refused("undecodable request")));
+    }
+}
+
+#[test]
+fn a_handler_serves_every_method_unless_it_says_otherwise() {
+    struct Plain;
+    #[async_trait::async_trait]
+    impl Handler for Plain {
+        async fn handle(&self, _: Call) -> Result<Answer, Refusal> {
+            Ok(Answer::empty())
+        }
+    }
+    assert_eq!(Plain.methods(), RpcMethod::KNOWN);
+}
+
+/// `testDaemonLogsReturnsDecodableSnapshot`, and the contract suite's "logs returns at most 300 entries, oldest first".
+#[tokio::test]
+async fn logs_answers_the_newest_300_lines() {
+    let daemon = Daemon::start();
+    for number in 1..=301 {
+        daemon.log.info("test", &format!("line {number}"));
+    }
+    let entries = daemon.client.logs().await.unwrap();
+    assert_eq!(entries.len(), 300);
+    let (first, last) = (&entries[0], &entries[299]);
+    assert_eq!((first.seq, first.message.as_str()), (2, "line 2"));
+    assert_eq!((last.component.as_str(), last.level.as_str()), ("test", "info"));
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap();
+    let age = now.as_secs_f64() - last.timestamp.timestamp().unix_seconds();
+    assert!((0.0..60.0).contains(&age), "{age}");
+}
+
+#[tokio::test]
+async fn logs_with_an_impossible_date_are_refused() {
+    struct FarFuture;
+    impl Clock for FarFuture {
+        fn wall(&self) -> SystemTime {
+            SystemTime::UNIX_EPOCH + Duration::from_secs(300_000_000_001)
+        }
+        fn awake(&self) -> Duration {
+            SystemClock::new().awake()
+        }
+        fn elapsed(&self) -> Duration {
+            SystemClock::new().elapsed()
+        }
+    }
+    let daemon = Setup {
+        log: log_with(Arc::new(FarFuture)),
+        ..Setup::default()
+    }
+    .start();
+    daemon.log.info("test", "later");
+    let error = daemon.client.logs().await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "daemon rejected the request: the date is outside the years 1 to 9999"
+    );
+}

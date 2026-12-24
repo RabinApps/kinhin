@@ -27,6 +27,7 @@ mod healing;
 mod image_updates;
 mod images;
 mod isolation;
+mod machine;
 mod min_idle;
 mod oci;
 mod placement;
@@ -63,6 +64,7 @@ pub use fleet::Fleet;
 pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
 pub use image_updates::{ImageUpdateMode, ImageUpdates};
 pub use images::Image;
+pub use machine::Machine;
 pub use placement::{Placement, Size};
 pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
 pub use projects::Project;
@@ -73,7 +75,7 @@ pub use tasks::{
 };
 pub use telemetry::{CaFileError, JobAttribute, ListenAddress, LogFormat, LogLevel, OtlpProtocol, Signal, Telemetry};
 pub use toolchains::{advertised_labels, tool_labels};
-pub use vm::{Guest, Reserve, Vm};
+pub use vm::{Guest, Reserve, Tart, Vm};
 pub use yaml::SyntaxError;
 
 /// Ends an error about a key that an older version had.

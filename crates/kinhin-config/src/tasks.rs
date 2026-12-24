@@ -291,21 +291,14 @@ fn read_timeout(written: &written::Duration, key: &str) -> Result<i64> {
     Ok(seconds)
 }
 
-/// The seconds in `90s`, `30m`, `6h`, `1d`, `2w` or `90`: more than none.
 fn duration(written: &written::Duration, key: &str) -> Result<i64> {
-    let raw = &written.0;
-    let text = trim_spaces(raw).to_lowercase();
-    let units = [("s", 1), ("m", 60), ("h", 3600), ("d", 86_400), ("w", 604_800)];
-    let with_unit = units
-        .iter()
-        .find_map(|(unit, seconds)| Some((text.strip_suffix(unit)?, *seconds)));
-    let (digits, unit) = with_unit.unwrap_or((&text, 1));
-    let is_number = |c: char| c.is_ascii_digit();
-    if !is_word(digits, is_number, is_number) || digits.bytes().all(|digit| digit == b'0') {
-        invalid!("{key}: invalid duration '{raw}': use a number and a unit, such as 90s, 30m, 6h or 1d");
-    }
-    // Only a number that is too large does not parse now. It stays the longest time there is.
-    Ok(digits.parse::<i64>().unwrap_or(i64::MAX).saturating_mul(unit))
+    let Some(seconds) = written.seconds() else {
+        invalid!(
+            "{key}: invalid duration '{}': use a number and a unit, such as 90s, 30m, 6h or 1d",
+            written.0
+        );
+    };
+    Ok(seconds)
 }
 
 fn check_environment(env: &BTreeMap<String, String>, key: &str) -> Result<()> {

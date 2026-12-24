@@ -1,0 +1,146 @@
+//! Attaching an account: the connecting part of `MultiAccountEngineTests`.
+
+use std::io;
+
+use kinhin_core::clock::SystemClock;
+use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::redact::LogRedactor;
+use kinhin_forges::SystemPacer;
+use wiremock::matchers::{header, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use super::*;
+use crate::settings::tests::settings_of;
+
+/// Has a token for `main`, none for `new`, and cannot be read for any other account.
+struct Tokens;
+
+impl TokenSource for Tokens {
+    fn token(&self, account: &AccountName) -> Result<Option<Secret<String>>, kinhin_core::Error> {
+        match account.as_str() {
+            "main" => Ok(Some(Secret::new("token-of-main".to_owned()))),
+            "new" => Ok(None),
+            _ => Err(io::Error::from(io::ErrorKind::PermissionDenied).into()),
+        }
+    }
+}
+
+struct Fixture {
+    connector: GiteaConnector,
+    log: Log,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let redactor = Arc::new(LogRedactor::new().unwrap());
+        let clock = Arc::new(SystemClock::new());
+        let (log, _writer) = Log::new(
+            LogOptions::default(),
+            Arc::clone(&redactor),
+            clock.clone(),
+            Box::new(io::sink()),
+        );
+        let services = Services {
+            redactor,
+            clock,
+            pacer: Arc::new(SystemPacer),
+            log: log.clone(),
+        };
+        let connector = GiteaConnector::new(services, Arc::new(Tokens)).unwrap();
+        Self { connector, log }
+    }
+
+    async fn connect(&self, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
+        let settings = settings_of(&format!("{{name: {name}, scope: acme/api, {more}}}"), "labels: [mine]");
+        self.connector.connect(&settings.accounts[0], &settings).await
+    }
+}
+
+/// A server that gives a registration token to whoever has the account's token.
+async fn server() -> MockServer {
+    let server = MockServer::start().await;
+    let token = ResponseTemplate::new(200).set_body_string(r#"{"token": "registration"}"#);
+    Mock::given(path("/api/v1/repos/acme/api/actions/runners/registration-token"))
+        .and(header("Authorization", "token token-of-main"))
+        .respond_with(token)
+        .mount(&server)
+        .await;
+    let version = ResponseTemplate::new(200).set_body_string(r#"{"version": "1.26.4"}"#);
+    Mock::given(path("/api/v1/version"))
+        .respond_with(version)
+        .mount(&server)
+        .await;
+    server
+}
+
+#[tokio::test]
+async fn an_account_is_connected_under_its_own_name() {
+    let server = server().await;
+    let fixture = Fixture::new();
+    for (forge, more, labels) in [
+        (ForgeId::Gitea, "", "macos:host"),
+        (ForgeId::Forgejo, ", labels: [big]", "big"),
+    ] {
+        let more = format!("forge: {}, instance: '{}'{more}", forge.as_str(), server.uri());
+        let connected = fixture.connect("main", &more).await.unwrap();
+        assert_eq!(connected.id(), forge);
+        assert_eq!(connected.account().as_str(), "main");
+        assert_eq!(connected.scope(), "acme/api");
+        assert_eq!(connected.labels(), [labels]);
+    }
+}
+
+#[tokio::test]
+async fn an_account_that_cannot_be_connected_says_why() {
+    // It knows none of the paths.
+    let server = MockServer::start().await;
+    let fixture = Fixture::new();
+    let no_server = format!("forge: gitea, instance: '{}'", server.uri());
+    let good = "forge: gitea, instance: 'https://git.example.com'";
+    let no_token = fixture.connect("new", good).await.err().unwrap().to_string();
+    assert_eq!(
+        no_token,
+        "account 'new' has no token stored — run: kinhin auth set --account new"
+    );
+    let unreadable = fixture.connect("odd", good).await.err().unwrap().to_string();
+    let start = "the token of account 'odd' could not be read: ";
+    assert!(unreadable.starts_with(start));
+    let refused = fixture.connect("main", &no_server).await.err().unwrap();
+    assert!(refused.to_string().contains("404"));
+}
+
+#[test]
+fn only_plain_http_to_another_machine_can_be_read_on_the_way() {
+    for (instance, is_readable) in [
+        ("http://git.example.com:3000/sub", true),
+        ("HTTP://10.0.0.1", true),
+        ("http://localhost:3000", false),
+        ("http://127.0.0.1", false),
+        ("http://[::1]:3000", false),
+        ("https://git.example.com", false),
+        ("git.example.com", false),
+    ] {
+        assert_eq!(is_readable_on_the_way(instance), is_readable, "{instance}");
+    }
+}
+
+#[test]
+fn a_token_that_travels_readable_is_worth_a_warning() {
+    let fixture = Fixture::new();
+    for address in ["http://git.example.com", "http://localhost"] {
+        let more = format!("forge: gitea, scope: a/b, instance: '{address}', allow_insecure_http: true");
+        let settings = settings_of(&format!("{{name: main, {more}}}"), "");
+        fixture
+            .connector
+            .warn_about_plain_http(&settings.accounts[0].account, address);
+    }
+    let warnings: Vec<_> = fixture
+        .log
+        .recent(10)
+        .iter()
+        .map(|entry| entry.message.clone())
+        .collect();
+    let expected = "account 'main' talks to http://git.example.com over plain http (allow_insecure_http): its access \
+                    token travels in cleartext";
+    assert_eq!(warnings, [expected]);
+}

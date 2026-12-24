@@ -12,7 +12,8 @@ final class ImageBuildServiceTests: XCTestCase {
         var cfg = KinhinConfig.default
         cfg.image = "kinhin-base"
         cfg.baseImage = baseImage
-        cfg.provisionScript = "/tmp/provision.sh"
+        cfg.tart = KinhinConfig.TartConfig(
+            macOSProvisionScript: "/tmp/provision-macos.sh", linuxProvisionScript: "/tmp/provision-linux.sh")
         cfg.images = images
         return cfg
     }
@@ -21,7 +22,9 @@ final class ImageBuildServiceTests: XCTestCase {
         let options = try ImageBuildService.tartOptions(config: config(), image: nil)
         XCTAssertEqual(options.target, "kinhin-base")
         XCTAssertEqual(options.source, baseImage)
-        XCTAssertEqual(options.provisionScriptPath, "/tmp/provision.sh")
+        XCTAssertNil(options.provisionScriptPath, "the primary image has no script of its own")
+        XCTAssertEqual(
+            options.provisionScriptsByOS, [.macOS: "/tmp/provision-macos.sh", .linux: "/tmp/provision-linux.sh"])
     }
 
     func testNamedEntryUsesItsOwnTargetAndBase() throws {
@@ -31,7 +34,16 @@ final class ImageBuildServiceTests: XCTestCase {
         let options = try ImageBuildService.tartOptions(config: cfg, image: "xcode")
         XCTAssertEqual(options.target, "xcode")
         XCTAssertEqual(options.source, "ghcr.io/acme/macos-xcode:26")
-        XCTAssertEqual(options.provisionScriptPath, "/tmp/provision.sh", "fleet keys still apply")
+        XCTAssertNil(options.provisionScriptPath)
+        XCTAssertEqual(options.provisionScriptsByOS[.macOS], "/tmp/provision-macos.sh", "the tart: scripts still apply")
+    }
+
+    func testNamedEntrysOwnProvisionScriptReplacesTheTartOnes() throws {
+        let cfg = config(images: [
+            .init(name: "xcode", labels: ["xcode"], provisionScript: "/tmp/xcode.sh")
+        ])
+        let options = try ImageBuildService.tartOptions(config: cfg, image: "xcode")
+        XCTAssertEqual(options.provisionScriptPath, "/tmp/xcode.sh")
     }
 
     func testEntryNamedLikeThePrimaryResolvesToThePrimary() throws {

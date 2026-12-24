@@ -1,0 +1,138 @@
+//! A Docker whose registration script really registers.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use kinhin_domain::{
+    InstanceId, InstanceState, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
+    ShellResult,
+};
+use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
+
+use crate::forge::TestForge;
+
+/// The testkit's runtime. A script that succeeds brings the runners of its instance online.
+pub struct TestRuntime {
+    pub fake: Arc<FakeRuntime>,
+    pub forges: BTreeMap<String, Arc<TestForge>>,
+    /// Whether the runners come online.
+    pub registers: AtomicBool,
+    /// The next call of this operation panics.
+    pub panics: Mutex<Option<RuntimeOperation>>,
+    pub teardowns: Teardowns,
+}
+
+/// Counts the teardowns that run at the same time.
+#[derive(Default)]
+pub struct Teardowns {
+    /// While this is set they do not end.
+    pub are_held: AtomicBool,
+    pub release: Notify,
+    pub running: AtomicUsize,
+    pub most: AtomicUsize,
+}
+
+impl TestRuntime {
+    fn may_panic(&self, operation: RuntimeOperation) {
+        let mut panics = self.panics.lock().unwrap_or_else(PoisonError::into_inner);
+        if *panics == Some(operation) {
+            *panics = None;
+            panic!("the runtime panics");
+        }
+    }
+
+    /// Reads `register <instance> x<count> at https://<account>.example.com with <token>`.
+    fn bring_online(&self, script: &str) {
+        let words: Vec<_> = script.split(' ').collect();
+        let (id, count) = (words[1], words[2].trim_start_matches('x').parse::<usize>().unwrap());
+        let account = words[4].trim_start_matches("https://").trim_end_matches(".example.com");
+        for index in 1..=count {
+            let name = if count == 1 {
+                id.to_owned()
+            } else {
+                format!("{id}-r{index}")
+            };
+            self.forges[account].set_runner(&name, true, false);
+        }
+    }
+}
+
+#[async_trait]
+impl Runtime for TestRuntime {
+    fn id(&self) -> RuntimeId {
+        self.fake.id()
+    }
+
+    async fn health(&self) -> RuntimeHealth {
+        self.fake.health().await
+    }
+
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.may_panic(RuntimeOperation::Provision);
+        self.fake.provision(id, route, cancel).await
+    }
+
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
+        self.fake.await_ready(id, timeout, cancel).await
+    }
+
+    async fn exec_registration(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        script: Secret<String>,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        let text = script.expose().clone();
+        let result = self.fake.exec_registration(id, ip, script, timeout, cancel).await?;
+        if result.succeeded() && self.registers.load(Ordering::SeqCst) {
+            self.bring_online(&text);
+        }
+        Ok(result)
+    }
+
+    async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
+        self.may_panic(RuntimeOperation::List);
+        self.fake.existing_instance_ids().await
+    }
+
+    async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        self.fake.state(id).await
+    }
+
+    async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
+        self.fake.states(ids).await
+    }
+
+    async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
+        self.fake.registration_script(request).await
+    }
+
+    async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        self.may_panic(RuntimeOperation::Teardown);
+        let running = self.teardowns.running.fetch_add(1, Ordering::SeqCst) + 1;
+        self.teardowns.most.fetch_max(running, Ordering::SeqCst);
+        if self.teardowns.are_held.load(Ordering::SeqCst) {
+            self.teardowns.release.notified().await;
+        }
+        let result = self.fake.teardown(id).await;
+        self.teardowns.running.fetch_sub(1, Ordering::SeqCst);
+        result
+    }
+}

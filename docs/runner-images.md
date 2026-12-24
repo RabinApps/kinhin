@@ -16,32 +16,46 @@ Every recipe has three parts:
 | Part | Where | What it does |
 | --- | --- | --- |
 | Base image | `image:` / `base_image:` | The OS and what ships with it. A published Tart image, a local Tart VM, or a Debian/Ubuntu OCI image for the Linux runtimes. |
-| Provision script | `provision_script`, or a pool's | Runs once inside the image after the runner agents install. Homebrew and mise are in the Tart base; `apt-get` in the Linux ones. |
+| Provision script | `tart.macos` / `tart.linux`, an `images:` entry's, or the Linux runtime's or pool's | Runs once inside the image after the runner agents install. Homebrew and mise are in the macOS Tart base; `apt-get` in the Linux ones. |
 | Labels | `labels:` on an `images:` entry, or a pool's | What `runs-on:` asks for. See [Choosing the image per job](runtimes.md#choosing-the-image-per-job). |
 
 Which key applies where:
 
-| Runtime | Script key | Runs as | Budget |
+| Runtime | Script key | Runs as | Default budget |
 | --- | --- | --- | --- |
-| Tart (macOS **and** Linux VMs) | top-level `provision_script` | `admin` | 30 minutes |
+| Tart macOS VMs | `tart.macos.provision_script`, or an `images:` entry's | `admin` | 30 minutes |
+| Tart Linux VMs | `tart.linux.provision_script`, or an `images:` entry's | `admin` | 30 minutes |
 | apple/container | `container.provision_script`, or a pool's | `root` | 30 minutes, shared with the rest of the build |
 | Docker | `docker.provision_script` | `root` | 30 minutes |
 
-- **The top-level script is shared by every Tart bake.** One `provision_script` bakes into `image:`, every `images:`
-  entry and every Linux Tart VM, so branch on the guest OS (`uname -s`) instead of keeping one script per image. The
-  container and Docker keys are separate on purpose, so a macOS script cannot break a Linux bake.
-- **…and on the image's role, not only its OS.** There is one script per Mac, not one per Tart image, so a shared
-  script has to decide each role's work from what its base carries: the mobile branch below runs only when
-  `xcodebuild -version` answers, so the plain `image:` and the `macos` and `web` entries (no full Xcode) skip it
-  instead of downloading a simulator runtime and an Android SDK. A base of your own that does have Xcode but must not
-  get a toolchain cannot be told apart from inside the guest: give it a marker file in the base
-  (`/etc/kinhin-role`, then test for it) or keep it in a second `config.yaml` on another Mac.
+- **Each Tart guest OS has its own script.** `tart.macos.provision_script` bakes into `image:` and every macOS
+  `images:` entry, `tart.linux.provision_script` into every Linux Tart VM. The bake picks one by the OS it finds in the
+  VM (`uname -s`), so a script never has to branch on it, and a macOS script cannot break a Linux bake. The container
+  and Docker keys are separate in the same way.
+- **An image's role gets its own script.** An `images:` entry's own `provision_script` replaces the `tart:` one for
+  that image, so the mobile toolchain below bakes into the `xcode` image only, not into the plain `image:` or the
+  `web` entry. An entry's script is the whole provisioning of that image: the `tart:` one does not run as well, so
+  `source` it from the entry's script if both should.
 - **The script is your version pin.** A Tart bake starts from the pristine base and replaces the image only when
   everything succeeded, so edit the script and re-prepare to change versions. Log the versions at the end
   (`java -version`, `xcodebuild -version`): the output is the audit trail in `kinhin logs`.
-- **The script has a 30-minute budget.** An iOS platform download is several gigabytes, and an Android system image
-  one more, so keep each script to what its image needs. If it overruns, start from a base that already carries the
-  toolchain instead of installing it.
+- **The script has a 30-minute budget by default.** An iOS platform download is several gigabytes, and an Android system image
+  one more, so keep each script to what its image needs. If it overruns, raise the [time limit](#time-limits),
+  or start from a base that already carries the toolchain instead of installing it.
+
+### Time limits
+
+Every step of a bake has a time limit, so a stuck download cannot hold it forever. The agent install may take 15 minutes
+in a Tart VM; every other step (managed toolchains, the provision script, and for Docker the base image's start, the agent
+install and the commit) may take 30 minutes. On a slow machine, or with a large script, allow more:
+
+```yaml
+image_bake_timeout: 1h    # optional, 1m to 1d
+```
+
+`kinhin image prepare --timeout 1h` sets it for one run and wins over the config. The limit replaces the default of each
+step, on every runtime. An Apple container bake is one build, so it may take the sum of its steps' limits.
+Downloading and cloning a Tart image, and booting its scratch VM, keep fixed limits of their own (an hour for the download).
 
 ## Runner users in shared VMs
 
@@ -81,43 +95,33 @@ and credential files belong to that user only. In a macOS guest each runner star
 
 ## macOS with iOS simulators and an Android emulator
 
-A named `xcode` image on a local Tart VM, plus the macOS branch of a shared provision script. The image itself stays
-warm; the simulator and the emulator boot per job, so nothing idles in a booted simulator.
+A named `xcode` image on a local Tart VM, with a provision script of its own. The image itself stays warm; the
+simulator and the emulator boot per job, so nothing idles in a booted simulator.
 
 ```yaml
 # config.yaml
 image: "ghcr.io/cirruslabs/macos-golden-gate-base:latest"   # the plain fleet image
-provision_script: "~/kinhin/provision-mobile.sh"             # baked into every Tart image
 images:
   - name: xcode
     base_image: "xcode-base"      # the local Tart VM you prepared
     labels: ["xcode"]             # runs-on: [self-hosted, macos, arm64, xcode]
     warm_pool: 1                  # keep one VM of this image booted for the next job
+    provision_script: "~/kinhin/provision-mobile.sh"   # this image only
 ```
 
 `xcode-base` is a VM you created and booted once yourself (Tart's documentation covers building one); kinhin only bakes
 its runner agents and your script into it. `kinhin doctor` flags a `base_image` that is neither a published image, a
 digest pin of one, nor a local VM, so a typo does not surface as a failed clone.
 
-The script (one file, so it exits early on a Linux guest):
+The script:
 
 ```bash
 #!/bin/bash
-# ~/kinhin/provision-mobile.sh — baked into every Tart image, so it branches on the guest
+# ~/kinhin/provision-mobile.sh — baked into the xcode image only
 set -euo pipefail
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "not a macOS guest; nothing to install for the mobile image"
-  exit 0
-fi
-
-# One script bakes into every Tart image, so the mobile role is selected by what the base carries: only an image with
-# full Xcode (`xcode-base`, `macos-golden-gate-xcode`) gets the simulator runtime and the Android SDK. The plain
-# `image:` and the `macos` and `web` entries skip this whole branch.
-if ! xcodebuild -version >/dev/null 2>&1; then
-  echo "no full Xcode in this base; the mobile toolchain belongs to the xcode/mobile images"
-  exit 0
-fi
+# Fail the bake, not the first job, if the base has no full Xcode.
+xcodebuild -version
 
 # Full Xcode is in the base image; add the iOS platform and its simulator runtime.
 xcodebuild -downloadPlatform iOS
@@ -215,10 +219,9 @@ with `Pixel_9` as the AVD name.
 
 ## More macOS images
 
-Each row is a separate `images:` entry with its own `labels:`, baked from the same shared `provision_script` — that is
-where its extra tools go, as further branches of it. Because one script serves every Tart image, each branch selects
-itself from what the base carries (the `xcodebuild` guard above is what keeps the mobile branch off the plain base);
-the rows that share a base and need different extras are the ones to split with a marker file, as described above.
+Each row is a separate `images:` entry with its own `labels:` and, where it adds something, its own
+`provision_script` — that is where its extra tools go. An entry without one gets `tart.macos.provision_script`, if
+set.
 
 | Entry | `base_image` | What it adds | Typical `runs-on:` |
 | --- | --- | --- | --- |
@@ -228,16 +231,15 @@ the rows that share a base and need different extras are the ones to split with 
 | `web` | `ghcr.io/cirruslabs/macos-golden-gate-base:latest` | Node via mise, Playwright and Cypress browsers | `[self-hosted, macos, arm64, web]` |
 | `mobile` | `xcode-base` | Xcode, JDK, Android SDK, Ruby 3.2+ and fastlane for `kinhin mobile init` workflows | `[self-hosted, macos, arm64, mobile]` |
 
-All-platforms runtimes, in the macOS branch of the script:
+All-platforms runtimes, in the `apple` entry's script:
 
 ```bash
 for platform in watchOS tvOS visionOS; do xcodebuild -downloadPlatform "$platform"; done
 ```
 
-A web image, where the browsers are baked instead of downloaded per job:
+A web image, where the browsers are baked instead of downloaded per job (the `web` entry's script):
 
 ```bash
-# macOS branch
 mise use --global node@22
 corepack enable
 npx --yes playwright@1.65.2 install chromium firefox webkit
@@ -249,10 +251,10 @@ builds match that release. A job whose project pins another Playwright version d
 and downloads them itself (or fails, if the download is blocked), so keep the image's pin in step with your projects —
 re-bake after a Playwright upgrade — or leave the browsers to the job.
 
-A mobile-release image, matching what [Mobile releases with fastlane](mobile-fastlane.md) needs on the runner:
+A mobile-release image, matching what [Mobile releases with fastlane](mobile-fastlane.md) needs on the runner (the
+`mobile` entry's script):
 
 ```bash
-# macOS branch
 mise use --global ruby@3.3 fastlane@latest
 gem install bundler
 java -version && bundle --version && fastlane --version

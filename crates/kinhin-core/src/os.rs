@@ -93,6 +93,9 @@ impl From<Metadata> for FileInfo {
 pub struct DiskSpace {
     /// What this user may still write.
     pub available: u64,
+    /// What this user may still write once macOS has cleared by itself what it can, as it does for something important.
+    /// 0 on a disk where macOS clears nothing. The same as `available` on other systems.
+    pub after_cleanup: u64,
     /// The size of the file system.
     pub total: u64,
 }
@@ -145,7 +148,7 @@ pub trait Os: Send + Sync {
     fn try_lock_exclusive(&self, file: &File) -> io::Result<()>;
     /// Takes a lock that others may share, or fails with [`io::ErrorKind::WouldBlock`].
     fn try_lock_shared(&self, file: &File) -> io::Result<()>;
-    /// Room on the file system that holds `path`. Not supported on Windows yet.
+    /// Room on the file system that holds `path`, which must be a directory on Windows.
     fn disk_space(&self, path: &Path) -> io::Result<DiskSpace>;
     /// Fills `buffer` with unpredictable bytes.
     fn random(&self, buffer: &mut [u8]) -> io::Result<()>;

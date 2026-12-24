@@ -1,0 +1,87 @@
+//! The clocks and the accounts of the scenarios.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use async_trait::async_trait;
+use kinhin_core::clock::Clock;
+use kinhin_domain::Forge;
+use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings};
+use kinhin_testkit::control::FakeError;
+use tokio::sync::Notify;
+use tokio::time::Instant;
+
+use crate::forge::TestForge;
+use crate::world::NOW;
+
+/// The date, on the clock of the async runtime.
+pub struct TestClock(pub Instant);
+
+impl Clock for TestClock {
+    fn wall(&self) -> SystemTime {
+        UNIX_EPOCH + Duration::from_secs_f64(NOW) + self.0.elapsed()
+    }
+
+    fn awake(&self) -> Duration {
+        self.0.elapsed()
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.0.elapsed()
+    }
+}
+
+/// A clock that always shows the same.
+pub struct StoppedClock(pub SystemTime);
+
+impl Clock for StoppedClock {
+    fn wall(&self) -> SystemTime {
+        self.0
+    }
+
+    fn awake(&self) -> Duration {
+        Duration::ZERO
+    }
+
+    fn elapsed(&self) -> Duration {
+        Duration::ZERO
+    }
+}
+
+/// Gives the forges of the scenario.
+#[derive(Default)]
+pub struct TestConnector {
+    pub forges: BTreeMap<String, Arc<TestForge>>,
+    /// How many attempts of an account fail.
+    pub failures: Mutex<BTreeMap<&'static str, usize>>,
+    pub panics: AtomicBool,
+    /// No account has a token while this is set.
+    pub has_no_tokens: AtomicBool,
+    /// An attempt waits while this is set.
+    pub is_held: AtomicBool,
+    pub reached: Notify,
+    pub release: Notify,
+}
+
+#[async_trait]
+impl ForgeConnector for TestConnector {
+    async fn connect(&self, account: &AccountSettings, _settings: &Settings) -> Result<Arc<dyn Forge>, ConnectError> {
+        if self.is_held.swap(false, Ordering::SeqCst) {
+            self.reached.notify_one();
+            self.release.notified().await;
+        }
+        assert!(!self.panics.swap(false, Ordering::SeqCst), "the connector panics");
+        let name = &account.account.name;
+        if self.has_no_tokens.load(Ordering::SeqCst) {
+            return Err(ConnectError::NoToken(name.clone()));
+        }
+        let mut failures = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(left) = failures.get_mut(name.as_str()).filter(|left| **left > 0) {
+            *left -= 1;
+            return Err(ConnectError::Forge(FakeError::auth("the token was refused").into()));
+        }
+        Ok(self.forges[name.as_str()].clone())
+    }
+}

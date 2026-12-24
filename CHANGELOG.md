@@ -6,15 +6,18 @@
 
 **Added**
 
+- `image_bake_timeout` in the config, and `kinhin image prepare --timeout`, set how long each install step of an image bake, and for Docker the start and the commit, may take (such as `45m` or `2h`, from 1 minute to 1 day), on every runtime. Both are optional; without them each step keeps its default. See [Time limits](docs/runner-images.md#time-limits) ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Bitbucket under `strict` on a Linux host: the runner can stay on the host and run each step in a fresh Docker container. Atlassian's runner is in a bubblewrap sandbox with Landlock and a network of its own, and its step folders are on an ext4 disk of `docker.disk_gb` mounted with `fuse2fs`. It is not served yet: it waits for a live run, and only a debug build with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` tries it. `kinhin doctor` lists what the host needs ([Docker steps on a Linux host](docs/forges/bitbucket.md#docker-steps-on-a-linux-host)).
 - `docker.disk_gb` sets the size of the step folders' disk for a Bitbucket runner kept outside its Docker steps.
 
 **Changed**
 
+- **Breaking:** each Tart guest OS has its own provision script: `tart.macos.provision_script` bakes into every macOS Tart image and `tart.linux.provision_script` into every Linux one, picked by the OS the bake finds in the VM, so a script no longer has to branch on `uname -s`. An `images:` entry can set its own `provision_script`, which replaces the `tart:` one for that image. The top-level `provision_script` is refused; `kinhin config migrate` moves it under both `tart.macos` and `tart.linux`. The setup checklist has a row for each script ([runner image recipes](docs/runner-images.md#what-a-recipe-is)).
 - **The desktop app no longer runs the fleet in its own process; it always drives the background daemon.** Once setup is complete it installs the daemon (a LaunchAgent) if none is running, so the fleet now starts at every login, and quitting the app no longer stops VMs. The **Start the fleet when kinhin opens** switch is now **Start the fleet at login**, stored as `autostart:` in config.yaml (default `true`; a daemon that crashed still takes back a running fleet). An upgrade with no daemon installed and the old switch off writes `autostart: false`, so it starts no VMs. An app update relaunches at once instead of waiting for jobs. **Uninstall daemon** asks first and stops the fleet. Debug and unbundled builds need `kinhin daemon`. Requeue and Skip are back on the Fleet screen (`status` gains `forges`). See [The background daemon](docs/app.md#the-background-daemon).
 
 **Fixed**
 
+- `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
 
 ## v0.0.1-beta-10

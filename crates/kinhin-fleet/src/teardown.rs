@@ -1,0 +1,88 @@
+//! Removing instances. `deleteVMRecord` and `scheduleDelete` in `FleetLifecycle.swift`.
+
+use std::sync::Arc;
+
+use kinhin_domain::{Forge, InstanceId, VmPhase};
+use tokio_util::sync::CancellationToken;
+
+use crate::fleet::{Fleet, supervised};
+use crate::isolation::instance_of_runner;
+use crate::lock::lock;
+
+impl Fleet {
+    /// Tears `id` down in a task of its own, which runs to its end whatever happens. Its record stays, as `deleting`,
+    /// until the instance is gone; the next pass tries again what failed. Does nothing when that is under way
+    /// already.
+    pub(crate) fn schedule_teardown(self: &Arc<Self>, id: &InstanceId, reason: impl Into<String>) {
+        if !lock(&self.teardowns).insert(id.clone()) {
+            return;
+        }
+        lock(&self.held).remove(id);
+        self.info(id.as_str(), &format!("deleting instance ({})", reason.into()));
+        self.update(id, |record| record.phase = VmPhase::Deleting);
+        let ended = self.end_lifecycle(id);
+        let (fleet, id) = (Arc::clone(self), id.clone());
+        self.tasks.spawn(async move {
+            let work = Arc::clone(&fleet).tear_down(id.clone(), ended);
+            let result = supervised(&fleet.tasks, work).await;
+            let result = result.unwrap_or_else(|panic| Err(panic.to_string()));
+            fleet.note_teardown(&id, result);
+            lock(&fleet.teardowns).remove(&id);
+            fleet.board.touch();
+        });
+    }
+
+    /// Cancels the lifecycle of `id`. The answer is cancelled when it has ended; `None` when there is none.
+    fn end_lifecycle(&self, id: &InstanceId) -> Option<CancellationToken> {
+        lock(&self.lifecycles).get(id).map(|life| {
+            life.cancel.cancel();
+            life.ended.clone()
+        })
+    }
+
+    async fn tear_down(self: Arc<Self>, id: InstanceId, ended: Option<CancellationToken>) -> Result<(), String> {
+        if let Some(ended) = ended {
+            ended.cancelled().await;
+        }
+        // Nobody closes the semaphore.
+        let _slot = self.teardown_slots.acquire().await;
+        for forge in self.forges().values() {
+            self.remove_runners(&id, &**forge).await;
+        }
+        let removed = self.parts.runtime.teardown(&id).await;
+        removed.map_err(|error| error.to_string())
+    }
+
+    /// Removes what is left of `id`'s runners on `forge`. A failure does not keep the instance: the sweep finds the
+    /// runner again.
+    async fn remove_runners(&self, id: &InstanceId, forge: &dyn Forge) {
+        let runners = self.directory.fresh(forge).await.unwrap_or_else(|error| {
+            let text = format!("cleaning up stale runner registrations failed: {error}");
+            self.warn(id.as_str(), &text);
+            Vec::new()
+        });
+        let own = runners
+            .iter()
+            .filter(|runner| instance_of_runner(&runner.name) == id.as_str());
+        for runner in own {
+            if let Err(error) = forge.delete_runner(&runner.id).await {
+                let text = format!("deleting runner {} failed: {error}", runner.name);
+                self.warn(id.as_str(), &text);
+            }
+        }
+    }
+
+    fn note_teardown(&self, id: &InstanceId, result: Result<(), String>) {
+        match result {
+            Ok(()) => {
+                self.store.remove(id.as_str());
+                self.info(id.as_str(), "instance deleted");
+            }
+            Err(problem) => {
+                self.error(id.as_str(), &format!("teardown failed; will retry: {problem}"));
+                let problem = self.redacted(&format!("teardown failed: {problem}"));
+                self.update(id, |record| record.error = Some(problem));
+            }
+        }
+    }
+}

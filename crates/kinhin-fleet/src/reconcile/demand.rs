@@ -1,0 +1,146 @@
+//! Asking the forges what waits. `pollDemand` in `FleetReconcile.swift`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
+use std::sync::Arc;
+
+use kinhin_domain::{Forge, ForgeError, ForgeJob, Timestamp};
+
+use super::queue::{Answer, by_repo, enqueued_at, listed, merge};
+use crate::fleet::{Fleet, Forges};
+
+/// The jobs of one pass.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Demand {
+    /// How many wait.
+    pub(super) depth: usize,
+    /// How many want a runner, by account, with their dates.
+    pub(super) jobs: BTreeMap<String, (i64, Vec<Timestamp>)>,
+    /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
+    pub(super) failed: BTreeSet<String>,
+}
+
+impl Demand {
+    fn new(answers: &[Answer], failed: BTreeSet<String>) -> Self {
+        let wanted = answers.iter().filter(|answer| !answer.is_refused).map(|answer| {
+            let dates = answer.jobs.iter().filter_map(enqueued_at).collect();
+            let count = i64::try_from(answer.jobs.len()).unwrap_or(i64::MAX);
+            (answer.account.clone(), (count, dates))
+        });
+        Self {
+            depth: answers.iter().map(|answer| answer.jobs.len()).sum(),
+            jobs: wanted.collect(),
+            failed,
+        }
+    }
+}
+
+impl Fleet {
+    /// What the forges ask for now. During a pause that is nothing, whatever waits.
+    pub(super) async fn poll_demand(self: &Arc<Self>, is_paused: bool) -> Demand {
+        let forges = self.forges();
+        if is_paused && !self.parts.settings.auto_resume {
+            self.clear_attribution();
+            return Demand::default();
+        }
+        let (answers, failed) = self.read_queues(&forges).await;
+        let demand = Demand::new(&answers, failed);
+        self.publish_queue(&answers, demand.depth, is_paused);
+        if is_paused {
+            // Nobody answering is not an empty queue.
+            if demand.depth == 0 && !answers.is_empty() {
+                self.info("engine", "auto-resume: queue is empty while paused");
+                self.board.change(|status| status.paused = false);
+            }
+            if self.has_jobs() {
+                self.attribute(&forges).await;
+            }
+            return Demand::default();
+        }
+        self.attribute(&forges).await;
+        demand
+    }
+
+    /// Asks every forge the same, a few at a time. The answers are in the order of the accounts.
+    pub(super) async fn ask<F>(
+        &self,
+        forges: &Forges,
+        question: impl Fn(Arc<dyn Forge>) -> F,
+    ) -> Vec<(String, Result<Vec<ForgeJob>, String>)>
+    where
+        F: Future<Output = Result<Vec<ForgeJob>, ForgeError>> + Send + 'static,
+    {
+        let calls: Vec<_> = forges
+            .iter()
+            .map(|(account, forge)| {
+                let (turns, call) = (Arc::clone(&self.forge_reads), question(Arc::clone(forge)));
+                let call = async move {
+                    // Nobody closes the semaphore.
+                    let _turn = turns.acquire().await;
+                    call.await
+                };
+                (account.clone(), self.tasks.spawn(call))
+            })
+            .collect();
+        let mut answers = Vec::new();
+        for (account, call) in calls {
+            let answer = match call.await {
+                Ok(answer) => answer.map_err(|error| error.to_string()),
+                Err(panic) => Err(panic.to_string()),
+            };
+            answers.push((account, answer));
+        }
+        answers
+    }
+
+    async fn read_queues(&self, forges: &Forges) -> (Vec<Answer>, BTreeSet<String>) {
+        let mut answers = Vec::new();
+        let mut failed = BTreeSet::new();
+        let read = self.ask(forges, |forge| async move { forge.queued_jobs().await }).await;
+        for (account, answer) in read {
+            let source = format!("queue:{account}");
+            match answer {
+                Ok(jobs) => {
+                    self.board.alert(&source, None);
+                    let settings = self.parts.settings.account(&account);
+                    let forge = forges.get(&account);
+                    answers.push(Answer {
+                        is_refused: settings.is_some_and(|account| account.refusal.is_some()),
+                        attributes_by_repo: forge.is_some_and(|forge| forge.attributes_by_repo()),
+                        jobs,
+                        account,
+                    });
+                }
+                Err(problem) => {
+                    self.warn(
+                        "engine",
+                        &format!("could not fetch the queue of account '{account}': {problem}"),
+                    );
+                    self.board.alert(&source, Some(problem));
+                    failed.insert(account);
+                }
+            }
+        }
+        (merge(answers), failed)
+    }
+
+    /// Shows the queue. When no forge answered the last one stays, with its date: an empty one would look healthy.
+    fn publish_queue(&self, answers: &[Answer], depth: usize, is_paused: bool) {
+        if answers.is_empty() {
+            return;
+        }
+        let now = self.now.get();
+        self.board.change(|status| {
+            status.queue_polled_at = Some(now);
+            status.queue_by_forge = answers
+                .iter()
+                .map(|answer| (answer.account.clone(), answer.jobs.len()))
+                .collect();
+            status.queued_jobs = listed(answers);
+            if !is_paused {
+                status.queue_depth = depth;
+                status.queue_by_repo = by_repo(answers);
+            }
+        });
+    }
+}

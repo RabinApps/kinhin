@@ -13,7 +13,7 @@ use crate::{Scalar, Toggle};
 
 /// The whole file.
 ///
-/// Keys without a field, because the schema only accepts them empty: `forgejo`, `gitea`, `repo`, `strict_runners_per_vm`.
+/// Keys without a field, because the schema only accepts them empty: `forgejo`, `gitea`, `provision_script`, `repo`, `strict_runners_per_vm`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct Config {
     /// `accounts`.
@@ -49,6 +49,9 @@ pub struct Config {
     /// `image`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<Scalar>,
+    /// `image_bake_timeout`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_bake_timeout: Option<Scalar>,
     /// `image_labels`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_labels: Option<Vec<Option<Scalar>>>,
@@ -85,9 +88,6 @@ pub struct Config {
     /// `projects`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub projects: Option<Vec<ConfigProject>>,
-    /// `provision_script`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub provision_script: Option<Scalar>,
     /// `registry_cache_path`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registry_cache_path: Option<String>,
@@ -106,6 +106,9 @@ pub struct Config {
     /// `runtimes`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtimes: Option<ConfigRuntimes>,
+    /// `tart`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tart: Option<ConfigTart>,
     /// `tart_cache`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tart_cache: Option<ConfigTartCache>,
@@ -847,6 +850,9 @@ pub struct ConfigImage {
     /// `name`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<Scalar>,
+    /// `provision_script`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provision_script: Option<Scalar>,
     /// `toolchains`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub toolchains: Option<ConfigToolchains>,
@@ -1128,6 +1134,17 @@ pub struct ConfigRuntimesTart {
     pub enabled: Option<Toggle>,
 }
 
+/// `tart`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfigTart {
+    /// `linux`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linux: Option<ConfigTartLinux>,
+    /// `macos`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub macos: Option<ConfigTartLinux>,
+}
+
 /// `tart_cache`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct ConfigTartCache {
@@ -1137,6 +1154,14 @@ pub struct ConfigTartCache {
     /// `max_gb`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_gb: Option<i64>,
+}
+
+/// `tart.linux`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfigTartLinux {
+    /// `provision_script`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provision_script: Option<Scalar>,
 }
 
 /// `tasks[]`.

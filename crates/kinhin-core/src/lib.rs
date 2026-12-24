@@ -6,6 +6,7 @@ pub mod command;
 mod error;
 pub mod executable;
 pub mod file_lock;
+pub mod host;
 pub mod log;
 pub mod os;
 pub mod paths;

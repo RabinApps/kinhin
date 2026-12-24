@@ -24,7 +24,7 @@ fn files(folder: &str) -> Vec<(String, String)> {
 }
 
 /// What the error about each loader-only rule says, from Swift's `LoaderOnlyRules`: one of these for each document.
-const LOADER_ONLY: [(&str, &[&str]); 16] = [
+const LOADER_ONLY: [(&str, &[&str]); 17] = [
     (
         "cross-field-limits",
         &["max_runners (2) must be >= min_runners (3)", "weights sum to 1.80"],
@@ -36,6 +36,7 @@ const LOADER_ONLY: [(&str, &[&str]); 16] = [
     ),
     ("host-files", &["telemetry.ca_file: cannot read '/nonexistent/ca.pem'"]),
     ("host-scope", &["would expose host mode"]),
+    ("image-bake-timeout", &["image_bake_timeout must be a duration"]),
     ("image-digest", &["base_image must end with a sha256 digest"]),
     ("linux-base", &["must not include 'macos'"]),
     ("pool-sharing", &["same labels and platform"]),

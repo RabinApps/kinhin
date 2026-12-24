@@ -1,0 +1,389 @@
+//! An engine with a fake Docker and fake accounts, and what the scenarios do with it.
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+
+use kinhin_config::{Facts, Machine, load};
+use kinhin_core::clock::Clock;
+use kinhin_core::host::HostResources;
+use kinhin_core::log::{Log, LogOptions};
+use kinhin_core::redact::LogRedactor;
+use kinhin_domain::{
+    HostArch, HostFacts, HostOs, InstanceId, InstanceNaming, InstanceState, OsVersion, Runtime, RuntimeId, Timestamp,
+    VmPhase, VmRecord,
+};
+use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, Settings, Timings};
+use kinhin_testkit::os::FaultyOs;
+use kinhin_testkit::runtime::FakeRuntime;
+use tempfile::TempDir;
+use tokio::time::{Instant, timeout};
+
+use crate::connector::{StoppedClock, TestClock, TestConnector};
+use crate::forge::TestForge;
+use crate::runtime::{Teardowns, TestRuntime};
+
+pub const NOW: f64 = 1_797_000_000.0;
+/// The name of an instance an earlier engine made.
+pub const OLD: &str = "kinhin-1796990000-a1b2c3d4";
+
+/// How a scenario runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// One thread, and a clock that jumps to the next event.
+    Paused,
+    /// Four threads.
+    Threads,
+}
+
+/// What a scenario starts from.
+pub struct Setup {
+    pub mode: Mode,
+    /// Each with its scope.
+    pub accounts: Vec<(&'static str, &'static str)>,
+    /// More of the config.
+    pub more: &'static str,
+    /// More of its section `docker`.
+    pub docker: &'static str,
+    pub timings: Timings,
+    /// Every account is on a server in the local network.
+    pub is_private: bool,
+}
+
+pub struct World {
+    pub mode: Mode,
+    pub folder: TempDir,
+    pub os: Arc<FaultyOs>,
+    pub runtime: Arc<TestRuntime>,
+    pub connector: Arc<TestConnector>,
+    pub disk_gb: Arc<AtomicU32>,
+    pub log: Log,
+    pub engine: Arc<Engine>,
+    parts: Parts,
+}
+
+impl Setup {
+    pub fn new(mode: Mode) -> Self {
+        // Most scenarios are not about idle runners, which would be replaced in the middle of them.
+        let idle = Duration::from_hours(50);
+        let timings = match mode {
+            Mode::Paused => Timings {
+                idle,
+                ..Timings::default()
+            },
+            Mode::Threads => {
+                let millis = Duration::from_millis;
+                Timings {
+                    spawn: Duration::ZERO,
+                    watch: millis(2),
+                    runner_list: millis(1),
+                    liveness: millis(5),
+                    retry: millis(5),
+                    max_retry: millis(20),
+                    idle,
+                    ..Timings::default()
+                }
+            }
+        };
+        Self {
+            mode,
+            accounts: vec![("main", "acme/api")],
+            more: "",
+            docker: "",
+            timings,
+            is_private: false,
+        }
+    }
+
+    /// Idle runners count as done, after the usual time or a short one.
+    pub fn with_idle_runners_done(mut self) -> Self {
+        self.timings.idle = match self.mode {
+            Mode::Paused => Timings::default().idle,
+            Mode::Threads => Duration::from_millis(100),
+        };
+        self
+    }
+
+    pub fn private(mut self) -> Self {
+        self.is_private = true;
+        self
+    }
+
+    /// These accounts, each with its scope.
+    pub fn accounts(mut self, accounts: &[(&'static str, &'static str)]) -> Self {
+        self.accounts = accounts.to_vec();
+        self
+    }
+
+    /// More lines of the config.
+    pub fn config(mut self, more: &'static str) -> Self {
+        self.more = more;
+        self
+    }
+
+    /// Shorter waits when real time passes.
+    pub fn quick(mut self, change: impl FnOnce(&mut Timings)) -> Self {
+        if self.mode == Mode::Threads {
+            change(&mut self.timings);
+        }
+        self
+    }
+
+    fn settings(&self) -> Settings {
+        let accounts = self.accounts.iter().map(|(name, scope)| {
+            let host = if self.is_private {
+                "10.0.0.1".to_owned()
+            } else {
+                format!("{name}.example.com")
+            };
+            format!("{{name: {name}, forge: gitea, scope: {scope}, instance: 'https://{host}'}}")
+        });
+        let accounts = accounts.collect::<Vec<_>>().join(", ");
+        let text = format!(
+            "accounts: [{accounts}]\ndocker: {{image: runner, max_slots: 20{}}}\nhealing: {{enabled: true}}\n{}",
+            self.docker, self.more
+        );
+        let naming = InstanceNaming::default();
+        let facts = Facts {
+            host: HostFacts {
+                os: HostOs::Linux,
+                arch: HostArch::X86_64,
+                memory_gb: 128,
+                os_version: OsVersion {
+                    major: 6,
+                    minor: 0,
+                    patch: 0,
+                },
+            },
+            naming: &naming,
+            home: "/home/me",
+            support_directory: "/home/me/kinhin",
+            time_zone: "UTC",
+            probe: &Machine,
+        };
+        let host = HostResources {
+            logical_cores: 64,
+            memory_gb: 128,
+            free_disk_gb: 1_000,
+            arch: HostArch::X86_64,
+        };
+        Settings::new(&load(&text, &facts).unwrap().config, &host).unwrap()
+    }
+
+    pub fn build(self) -> World {
+        let folder = tempfile::tempdir().unwrap();
+        let forges: BTreeMap<_, _> = self
+            .accounts
+            .iter()
+            .map(|(name, scope)| ((*name).to_owned(), Arc::new(TestForge::new(name, scope))))
+            .collect();
+        let runtime = Arc::new(TestRuntime {
+            fake: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
+            forges: forges.clone(),
+            registers: AtomicBool::new(true),
+            panics: Mutex::default(),
+            teardowns: Teardowns::default(),
+        });
+        let connector = Arc::new(TestConnector {
+            forges,
+            ..TestConnector::default()
+        });
+        let clock: Arc<dyn Clock> = Arc::new(TestClock(Instant::now()));
+        let redactor = Arc::new(LogRedactor::new().unwrap());
+        let (log, _writer) = Log::new(
+            LogOptions::default(),
+            Arc::clone(&redactor),
+            Arc::clone(&clock),
+            Box::new(io::sink()),
+        );
+        let disk_gb = Arc::new(AtomicU32::new(1_000));
+        let probe = Arc::clone(&disk_gb);
+        let os = Arc::new(FaultyOs::new());
+        let parts = Parts {
+            settings: self.settings(),
+            runtime: runtime.clone(),
+            connector: connector.clone(),
+            os: os.clone(),
+            clock,
+            log: log.clone(),
+            redactor,
+            naming: InstanceNaming::default(),
+            state_directory: folder.path().to_owned(),
+            free_disk_gb: Arc::new(move || {
+                let free = probe.load(Ordering::SeqCst);
+                assert!(free != u32::MAX, "the probe panics");
+                free
+            }),
+            timings: self.timings,
+        };
+        World {
+            mode: self.mode,
+            engine: Arc::new(Engine::new(parts.clone()).unwrap()),
+            folder,
+            os,
+            runtime,
+            connector,
+            disk_gb,
+            log,
+            parts,
+        }
+    }
+
+    /// Builds it and starts the engine.
+    pub async fn start(self) -> World {
+        let world = self.build();
+        world.engine.start().await.unwrap();
+        world
+    }
+}
+
+impl World {
+    /// The first account's forge.
+    pub fn forge(&self) -> &TestForge {
+        self.runtime.forges.values().next().unwrap()
+    }
+
+    pub fn account(&self, name: &str) -> &TestForge {
+        &self.runtime.forges[name]
+    }
+
+    pub fn docker(&self) -> &FakeRuntime {
+        &self.runtime.fake
+    }
+
+    /// Waits until `is_so`, whatever happens meanwhile. The time limit only ends a scenario that hangs.
+    pub async fn until_so(&self, what: &str, is_so: impl Fn(&FleetStatus) -> bool) {
+        let mut changes = self.engine.changes();
+        let limit = match self.mode {
+            Mode::Paused => Duration::from_hours(10),
+            Mode::Threads => Duration::from_secs(40),
+        };
+        let wait = async {
+            while !is_so(&self.engine.status()) {
+                match self.mode {
+                    Mode::Paused => drop(timeout(Duration::from_secs(1), changes.changed()).await),
+                    // The poll interval is seconds, which nobody waits for here.
+                    Mode::Threads => {
+                        self.engine.poll_now();
+                        drop(timeout(Duration::from_millis(5), changes.changed()).await);
+                    }
+                }
+            }
+        };
+        if timeout(limit, wait).await.is_err() {
+            let log: Vec<_> = self.log.recent(30).iter().map(|entry| entry.message.clone()).collect();
+            panic!("never: {what}\n{:#?}\n{log:#?}", self.engine.status());
+        }
+    }
+
+    /// Waits until exactly this many instances exist and each is in `phase`. Returns their names.
+    pub async fn until_phase(&self, phase: VmPhase, count: usize) -> Vec<String> {
+        let is_so = |status: &FleetStatus| {
+            status.records.len() == count && status.records.iter().all(|record| record.phase == phase)
+        };
+        self.until_so(&format!("{count} x {phase:?}"), is_so).await;
+        self.names()
+    }
+
+    /// Waits for the one instance to be in `phase`. Returns its name.
+    pub async fn until_one(&self, phase: VmPhase) -> String {
+        self.until_phase(phase, 1).await.remove(0)
+    }
+
+    /// Waits until the engine has looked at everything `count` more times, from the start of a look on.
+    pub async fn passes(&self, count: usize) {
+        let polls = || {
+            self.forge()
+                .control()
+                .count(kinhin_testkit::forge::ForgeOperation::QueuedJobs)
+        };
+        let before = polls();
+        self.until_so("more passes", |_| polls() > before + count).await;
+    }
+
+    pub fn names(&self) -> Vec<String> {
+        let records = self.engine.status().records;
+        records.into_iter().map(|record| record.id).collect()
+    }
+
+    pub fn alert(&self, source: &str) -> Option<String> {
+        let alerts = self.engine.status().alerts;
+        let alert = alerts.into_iter().find(|alert| alert.source == source);
+        alert.map(|alert| alert.message.to_string())
+    }
+
+    pub async fn until_alert(&self, source: &str) -> String {
+        self.until_so(source, |_| self.alert(source).is_some()).await;
+        self.alert(source).unwrap_or_default()
+    }
+
+    pub fn logged(&self, text: &str) -> bool {
+        self.log.recent(5_000).iter().any(|entry| entry.message.contains(text))
+    }
+
+    /// The instances Docker has.
+    pub async fn containers(&self) -> Vec<String> {
+        let ids = self.docker().existing_instance_ids().await.unwrap();
+        ids.iter().map(InstanceId::to_string).collect()
+    }
+
+    /// Stops the engine, and checks that nothing is left anywhere.
+    pub async fn stop_clean(&self) {
+        self.engine.stop().await;
+        assert!(!self.engine.status().running);
+        self.assert_nothing_left().await;
+    }
+
+    pub async fn assert_nothing_left(&self) {
+        assert_eq!(self.names(), [""; 0], "records");
+        // The status can be ahead of the file by a moment.
+        self.until_so("an empty fleet.json", |_| self.stored().is_empty()).await;
+        assert_eq!(self.containers().await, [""; 0], "containers");
+        for (name, forge) in &self.runtime.forges {
+            assert_eq!(forge.runner_names(), [""; 0], "runners of {name}");
+        }
+    }
+
+    pub fn file(&self) -> PathBuf {
+        self.folder.path().join("fleet.json")
+    }
+
+    /// What `fleet.json` has.
+    pub fn stored(&self) -> Vec<VmRecord> {
+        serde_json::from_slice(&std::fs::read(self.file()).unwrap()).unwrap()
+    }
+
+    /// Another engine over the same files, forges and containers, as after a restart.
+    pub fn restarted(mut self) -> Self {
+        self.engine = Arc::new(Engine::new(self.parts.clone()).unwrap());
+        self
+    }
+
+    /// Another engine, made while the machine's clock shows `date`.
+    pub fn engine_at(&self, date: SystemTime) -> Result<Engine, EngineError> {
+        Engine::new(Parts {
+            clock: Arc::new(StoppedClock(date)),
+            ..self.parts.clone()
+        })
+    }
+
+    /// Leaves an instance behind that an earlier engine had brought to `phase`.
+    pub fn leave(&self, phase: VmPhase, change: impl FnOnce(&mut VmRecord)) {
+        let mut record = VmRecord::new(OLD, phase, Timestamp::from_unix_seconds(NOW - 10_000.0).unwrap());
+        record.platform = Some("main".to_owned());
+        record.set_runtime_id(Some(RuntimeId::Docker));
+        record.isolation = Some("shared".to_owned());
+        record.runners = Some(1);
+        change(&mut record);
+        std::fs::write(self.file(), serde_json::to_vec(&[record]).unwrap()).unwrap();
+        self.docker().set_state(&old(), InstanceState::Running);
+    }
+}
+
+/// [`OLD`] as an id.
+pub fn old() -> InstanceId {
+    InstanceNaming::default().existing_instance_id(OLD).unwrap()
+}

@@ -63,8 +63,20 @@ pub(super) fn try_lock_shared(file: &File) -> io::Result<()> {
     file.try_lock_shared().map_err(io::Error::from)
 }
 
-pub(super) fn disk_space(_path: &Path) -> io::Result<DiskSpace> {
-    Err(io::ErrorKind::Unsupported.into())
+pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
+    let (mut available, mut total) = (0, 0);
+    winsafe::GetDiskFreeSpaceEx(
+        Some(&path.to_string_lossy()),
+        Some(&mut available),
+        Some(&mut total),
+        None,
+    )
+    .map_err(|error| io::Error::from_raw_os_error(error.raw().cast_signed()))
+    .map(|()| DiskSpace {
+        available,
+        after_cleanup: available,
+        total,
+    })
 }
 
 pub(super) fn effective_user() -> u32 {

@@ -29,7 +29,8 @@ public enum ImageBuildService {
                 let base = LinuxImageOptions.baseImage(
                     configured: target, localImages: await AppleContainerRuntime(shell: shell).localImageNames(),
                     fallback: LinuxBaseImage.resolve(configured: container.baseImage(forImage: target)))
-                var options = containerOptions(container, target: target, base: base)
+                var options = containerOptions(
+                    container, target: target, base: base, stepTimeout: cfg.imageBakeTimeout)
                 options.bakedImages = BakedImageStore()
                 try await ContainerImagePreparer(shell: shell).prepare(options)
             }
@@ -40,7 +41,7 @@ public enum ImageBuildService {
                 localImages: await DockerRuntime(shell: shell, image: docker.image).localImageNames(
                     reusing: docker.image, for: docker.platform),
                 fallback: LinuxBaseImage.resolve(configured: docker.baseImage))
-            var options = dockerOptions(docker, base: base)
+            var options = dockerOptions(docker, base: base, stepTimeout: cfg.imageBakeTimeout)
             options.bakedImages = BakedImageStore()
             try await DockerImagePreparer(shell: shell).prepare(options)
         case .host:
@@ -71,7 +72,8 @@ public enum ImageBuildService {
             let source = LinuxBaseImage.resolve(configured: container.baseImage(forImage: name))
             let digest = try await pin(source)
             try await AppleContainerRuntime.startSystem(shell: shell)
-            var options = containerOptions(container, target: name, base: "\(source)@\(digest)")
+            var options = containerOptions(
+                container, target: name, base: "\(source)@\(digest)", stepTimeout: cfg.imageBakeTimeout)
             options.bakedImages = store
             try await ContainerImagePreparer(shell: shell).prepare(options)
             store.recordBake(image: key, source: source, digest: digest)
@@ -79,7 +81,8 @@ public enum ImageBuildService {
             guard let docker = cfg.docker, docker.image == name else { throw ImageError.unknownImage(name) }
             let source = LinuxBaseImage.resolve(configured: docker.baseImage)
             let digest = try await pin(source)
-            var options = dockerOptions(docker, base: "\(source)@\(digest)")
+            var options = dockerOptions(
+                docker, base: "\(source)@\(digest)", stepTimeout: cfg.imageBakeTimeout)
             options.bakedImages = store
             try await DockerImagePreparer(shell: shell).prepare(options)
             store.recordBake(image: key, source: source, digest: digest)
@@ -92,20 +95,22 @@ public enum ImageBuildService {
     /// `provision_script`, else the section's `container.provision_script`; the top-level (macOS VM) one never applies
     /// to a Linux bake.
     static func containerOptions(
-        _ container: KinhinConfig.ContainerConfig, target: String, base: String
+        _ container: KinhinConfig.ContainerConfig, target: String, base: String, stepTimeout: TimeInterval?
     ) -> LinuxImageOptions {
         LinuxImageOptions(
             image: base, target: target, toolchains: container.toolchains(forImage: target),
             platform: container.platform(forImage: target),
             docker: container.bakesDocker(image: target),
-            provisionScriptPath: container.provisionScript(forImage: target))
+            provisionScriptPath: container.provisionScript(forImage: target), stepTimeout: stepTimeout)
     }
 
     /// The bake options for the Docker image (its own `docker.provision_script`, as for containers).
-    static func dockerOptions(_ docker: KinhinConfig.DockerForgeConfig, base: String) -> LinuxImageOptions {
+    static func dockerOptions(
+        _ docker: KinhinConfig.DockerForgeConfig, base: String, stepTimeout: TimeInterval?
+    ) -> LinuxImageOptions {
         LinuxImageOptions(
             image: base, target: docker.image, toolchains: docker.toolchains, platform: docker.platform,
-            provisionScriptPath: docker.provisionScript)
+            provisionScriptPath: docker.provisionScript, stepTimeout: stepTimeout)
     }
 
     /// The prepare options for a named tart image (nil/`image:` = the primary).

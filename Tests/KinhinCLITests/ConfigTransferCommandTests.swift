@@ -91,10 +91,11 @@ final class ConfigTransferCommandTests: XCTestCase {
     func testTheReportListsCodeCapableKeysBeforeTheyAreApplied() throws {
         try "labels: [old]\n".write(to: configURL, atomically: true, encoding: .utf8)
         let plan = try ConfigTransfer.plan(
-            incoming: yaml + "provision_script: /Users/me/bake.sh\n", configURL: configURL,
+            incoming: yaml + "tart:\n  macos: { provision_script: /Users/me/bake.sh }\n", configURL: configURL,
             host: .macOS(), tokenStored: { _, _ in true }, fileExists: { _ in true })
         let lines = ConfigCommands.importReport(plan, applied: false, daemonRunning: false)
         XCTAssertTrue(lines.contains { $0.hasPrefix("review:") }, lines.joined(separator: "\n"))
-        XCTAssertTrue(lines.contains("  provision_script = /Users/me/bake.sh"), lines.joined(separator: "\n"))
+        XCTAssertTrue(
+            lines.contains("  tart.macos.provision_script = /Users/me/bake.sh"), lines.joined(separator: "\n"))
     }
 }
