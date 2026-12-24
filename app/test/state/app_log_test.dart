@@ -137,6 +137,15 @@ void main() {
       expect((read('app.log'), read('app.log.1')), ('fifth\n', 'first one\n'));
     });
 
+    test('is only ever a file', () {
+      Directory('${folder.path}/logs/app.log').createSync(recursive: true);
+      file()
+        ..write('one')
+        ..write('two');
+      expect(Directory('${folder.path}/logs/app.log').listSync(), isEmpty);
+      expect('not a file'.allMatches('$problems'), hasLength(1));
+    });
+
     test('is never written through a link, and the app says once that it has no log', () {
       final target = File('${folder.path}/other')..writeAsStringSync('mine');
       Directory('${folder.path}/logs').createSync();

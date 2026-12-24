@@ -261,7 +261,7 @@ session, on macOS or on Windows, or with the Swift CLI.
 | Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
 | Contract | `test/client/rust_daemon_test.dart` and `test/ui/recorded_daemon_test.dart`: the clients and the whole app on answers that the Rust daemon really gave |
-| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`) |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files and the code that only calls the system are left out (`app/coverage-exclusions.json`). A file for macOS and Linux only is left out on Windows and nowhere else |
 
 **Test against a real daemon.** The recordings are in `app/test/fixtures/rust_daemon/`. Make them again when the daemon's answers change, one for each config in the list of
 `test/support/recorded_daemon.dart`:
