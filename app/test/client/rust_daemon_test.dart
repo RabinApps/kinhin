@@ -89,6 +89,7 @@ void main() {
       'not_in_use': (true, null),
       'live': (true, null),
       'strict': (true, null),
+      'sandbox_ready': (true, null),
       'host_route': (true, null),
     });
     final info = await RpcKinhinClient(RecordedDaemon('ready')).host.info();

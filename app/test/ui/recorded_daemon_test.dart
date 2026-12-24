@@ -401,6 +401,22 @@ void main() {
     expect(find.textContaining('bubblewrap: not installed'), findsOneWidget);
   });
 
+  for (final (name, isReady) in const [('ready', false), ('sandbox_ready', true)]) {
+    testWidgets('the sandbox of Linux in the recording $name', (tester) async {
+      await openApp(tester, RpcKinhinClient(RecordedDaemon(name)), size: const Size(1000, 3000));
+      await goTo(tester, Section.isolation);
+      expect(find.textContaining('sudo apt-get install -y bubblewrap socat'), isReady ? findsNothing : findsOneWidget);
+      expect(find.textContaining("Sandboxed tasks can't start"), isReady ? findsNothing : findsOneWidget);
+      expect(find.text('not installed'), isReady ? findsNothing : findsNWidgets(3));
+      expect(find.text('the sandbox holds ✓'), isReady ? findsOneWidget : findsNothing);
+      // Also with everything in place nobody attacked it yet.
+      expect(find.textContaining('has not been attacked with hostile tasks yet'), findsOneWidget);
+      expect(find.textContaining('Tested live'), findsNothing);
+      expect(find.textContaining('Mac'), findsNothing);
+      expect(find.text('Allow tasks sandboxed as you'), findsNothing);
+    });
+  }
+
   for (final pane in const [DiagnosticsPane.health, DiagnosticsPane.isolation]) {
     for (final name in const ['strict', 'host_route']) {
       testLayout(

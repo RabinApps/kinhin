@@ -40,7 +40,6 @@ import 'package:kinhin_app/state/fleet_intents.dart';
 import 'package:kinhin_app/state/healing_controller.dart';
 import 'package:kinhin_app/state/health_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
-import 'package:kinhin_app/state/isolation_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_app/state/setup_edits.dart';
@@ -187,7 +186,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, Gitea and Forgejo',
+  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -332,12 +331,15 @@ void main() {
       SetValues({'isolation': null}),
     ]);
 
-    // The daemon has no answer about the sandbox, which must not look like a good one.
-    final isolation = IsolationController(it.client.isolation);
-    addTearDown(isolation.dispose);
-    await isolation.refresh();
-    expect(isolation.value, isNull);
-    expect(isolation.failure, isA<DaemonTooOld>());
+    // It looks at the config as well as at the machine.
+    expect((await it.client.isolation.sandbox()).refusedAccounts, ['gitea'], reason: 'strict is what counts');
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': 'shared'}),
+    ]);
+    expect((await it.client.isolation.sandbox()).refusedAccounts, isEmpty);
+    await it.config.edit(const [
+      UpdateEntry(ConfigList.accounts, 'gitea', {'isolation': null}),
+    ]);
 
     // Once the fleet runs, the daemon says itself what the file already told.
     await it.fleet.start();
@@ -351,6 +353,48 @@ void main() {
     expect(accountsRefusedByFleet(it.fleet.value), isEmpty);
     expect(overview().refusedServers, isEmpty);
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('the sandbox of this machine, and what doctor says about it', () async {
+    final it = await _World.start('''
+${_start}tasks:
+  - {name: tidy, run: "true", isolation: shared, runtime: sandboxed}
+  - {name: report, run: "true", isolation: none}
+''');
+    final sandbox = await it.client.isolation.sandbox();
+    // This daemon cannot change it, so the app shows no switch.
+    expect(sandbox.canAllowOwnUser, isFalse);
+    final engine = sandbox.engine!;
+    if (Platform.isLinux) {
+      expect({for (final check in engine) check.name}, containsAll(['node', 'ripgrep', 'srt', 'bubblewrap', 'socat']));
+      expect(sandbox.users, isNull);
+    }
+    final isReady = engine.every((check) => check.ok);
+    expect(sandbox.engineInstallCommand, isReady ? anything : isNotNull);
+    expect(sandbox.profiles!.map((profile) => profile.name), containsAll(['generic', 'node']));
+
+    final reply = (await it.client.diagnostics.doctor()).reply;
+    expect(reply.notChecked, isNot(anyOf(contains('sandbox'), contains('security'), contains('hostRuntime'))));
+    expect((reply.sandbox!.ok, reply.sandbox!.required), (isReady, true));
+    expect(
+      {for (final check in reply.sandbox!.checks) check.name: check.ok},
+      {for (final check in engine) check.name: check.ok},
+    );
+    expect(reply.hostRuntime, isNull, reason: 'no route needs it');
+    expect(reply.blockedTasks.map((task) => task.name), isReady ? isEmpty : ['tidy']);
+    expect(reply.security!.ok, isFalse);
+    expect(reply.security!.refusedAccounts, ['gitea']);
+    expect(reply.security!.warnings.join(), contains('isolation: strict refuses this: 127.0.0.1'));
+    // What the app shows when the user types that server is the same reason.
+    const question = ForgeProbeRequest(
+      forge: ForgeId.gitea,
+      name: 'gitea',
+      instance: 'http://127.0.0.1:9',
+      token: 'hush-1',
+    );
+    final refusal = (await it.client.accounts.probeForge(question)).strictRefusal!;
+    expect(reply.security!.warnings, contains(endsWith(refusal)));
+    expect(refusal, isNot(contains('hush-1')));
+  });
 
   test('capacity, the split and Shortcuts', () async {
     final it = await _World.start(_start);
@@ -922,7 +966,7 @@ runtimes:
 
     await tasks.refresh();
     expect(tasks.failure, isNull);
-    expect((tasks.canSave, tasks.canCheck), (false, false));
+    expect((tasks.canSave, tasks.canCheck), (true, false));
     expect(
       {for (final task in tasks.value!.tasks) task.task.name: task.place},
       {
@@ -1039,6 +1083,37 @@ runtimes:
     final off = TelemetryOverview(await it.client.settings.telemetry(), configured: false, now: DateTime.now());
     expect(off.state, TelemetryState.off);
   });
+
+  test('a forge without host runners says so by name, and GitLab only while it is strict', () async {
+    String file(String forge, {String isolation = 'strict'}) =>
+        '''
+autostart: false
+accounts:
+  - {name: gitea, forge: $forge, scope: "acme/web", isolation: $isolation}
+docker: {image: ci}
+''';
+    for (final (forge, isolation, refusal) in [
+      ('gitlab', 'shared', null),
+      ('gitlab', 'strict', '(forge: gitlab, with a route to runtime: host, without isolation: shared or none)'),
+      ('bitbucket', 'shared', '(forge: bitbucket, with a route to runtime: host)'),
+    ]) {
+      final it = await _World.start(file(forge, isolation: isolation));
+      await it.config.edit([addRouteEdit('acme/web', RuntimeId.host)]);
+      final said = refusal == null ? isNull : contains("account 'gitea' $refusal");
+      expect(it.config.reloadProblem, said, reason: '$forge, $isolation');
+      if (refusal == null) {
+        expect((await it.client.diagnostics.doctor()).reply.hostRuntime!.routes, ['acme/web']);
+        continue;
+      }
+      // A daemon that starts with this file has no fleet, and says why where the app shows it.
+      final fresh = await _World.start(it.text);
+      final daemon = (await fresh.client.diagnostics.doctor()).reply.checks.firstWhere((check) => check.id == 'daemon');
+      expect(daemon.ok, isFalse);
+      expect(daemon.detail, contains(refusal));
+      await fresh.fleet.refresh();
+      expect(fleetError(fresh.fleet.value), contains(refusal));
+    }
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('the machine itself runs jobs only by a route with consent, which is read back', () async {
     final it = await _World.start(_start);

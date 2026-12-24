@@ -27,6 +27,12 @@ void main() {
     expect(status.refusedAccounts, isEmpty);
   });
 
+  test('the Rust daemon tries the sandbox itself, once everything is there', () async {
+    final engine = (await RpcIsolationClient(RecordedDaemon('sandbox_ready')).sandbox()).engine!;
+    expect(engine.map((check) => check.name), containsAll(['bubblewrap', 'socat', 'srt', 'self-check']));
+    expect(engine.every((check) => check.ok), isTrue);
+  });
+
   test('it names the accounts that strict cannot serve', () async {
     expect((await RpcIsolationClient(RecordedDaemon('strict')).sandbox()).refusedAccounts, ['gitea']);
   });
