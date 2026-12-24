@@ -15,6 +15,7 @@
 | R8 | Packaging and signing logistics and lead times | [11](../11-packaging-release.md) | Not started |
 | R9 | Which forges, runtimes and OS versions users actually run (opt-in telemetry, beta feedback) | porting order in [04](../04-forges.md), [05](../05-runtimes-images.md) | Not started |
 | R10 | Drop Rust and write the daemon in Dart too | [R10](R10-all-dart.md), core language | **Measured on macOS and Linux arm64**; Windows untested |
+| R11 | How fast is the Swift CLI, daemon and Gitea client today | the reference for every later speed or size comparison | **Measured on Linux x86_64 with Gitea 1.26**: [baseline](R11-swift-baseline.md); macOS not measured |
 
 ## R5 partial finding (from reading the code, 2026-12-18)
 `Sources/KinhinKit/Fleet` has about 132 direct uses of `Date()`, `ContinuousClock`, `Task.sleep`, random or `UUID()`, and only about 5 injected clock

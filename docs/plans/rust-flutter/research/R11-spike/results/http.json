@@ -1,0 +1,30 @@
+{
+  "version ms": {
+    "n": 200,
+    "min": 4.18,
+    "median": 4.79,
+    "p95": 5.95,
+    "max": 10.33
+  },
+  "registration token ms": {
+    "n": 200,
+    "min": 9.06,
+    "median": 10.12,
+    "p95": 11.94,
+    "max": 34.07
+  },
+  "list runners ms": {
+    "n": 200,
+    "min": 4.52,
+    "median": 4.95,
+    "p95": 5.54,
+    "max": 6.43
+  },
+  "list 201 repositories (5 pages) ms": {
+    "n": 20,
+    "min": 79.69,
+    "median": 88.1,
+    "p95": 98.22,
+    "max": 98.22
+  }
+}
