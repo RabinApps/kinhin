@@ -12,13 +12,18 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+kinhin-config.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
+kinhin-fleet.workspace = true
+kinhin-forges.workspace = true
+kinhin-plan.workspace = true
+kinhin-runtimes.workspace = true
 kinhin-schema.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["io-util", "net"] }
+tokio = { workspace = true, features = ["io-util", "net", "signal"] }
 tokio-util = { workspace = true, features = ["rt"] }
 
 [target.'cfg(unix)'.dependencies]
@@ -28,3 +33,6 @@ rustix = { workspace = true, features = ["fs"] }
 kinhin-testkit.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }

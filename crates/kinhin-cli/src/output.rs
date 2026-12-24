@@ -1,0 +1,77 @@
+//! What a command prints. `Output.swift` and `JSONOutput.swift`.
+//!
+//! Everything may carry text that a forge, a runner or a model wrote, so nothing of it can drive the terminal.
+
+use std::io::Write;
+
+use kinhin_core::terminal::sanitize;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::failure::Failure;
+
+/// Standard output and standard error. A reader that went away is no failure: there is nobody left to tell.
+pub(crate) struct Output {
+    stdout: Box<dyn Write + Send>,
+    stderr: Box<dyn Write + Send>,
+    /// `--json` was given, so failures are documents too.
+    is_json: bool,
+}
+
+/// What a failed command prints under `--json`.
+#[derive(Serialize)]
+struct ErrorDocument<'a> {
+    code: u8,
+    error: &'a str,
+}
+
+impl Output {
+    pub(crate) fn new(stdout: Box<dyn Write + Send>, stderr: Box<dyn Write + Send>) -> Self {
+        Self {
+            stdout,
+            stderr,
+            is_json: false,
+        }
+    }
+
+    pub(crate) fn use_json(&mut self, is_json: bool) {
+        self.is_json = is_json;
+    }
+
+    /// Prints `text` and a line break.
+    pub(crate) fn print(&mut self, text: &str) {
+        write_line(&mut *self.stdout, text);
+    }
+
+    /// Prints a problem that does not stop the command. It goes to standard error, so that a document stays readable.
+    pub(crate) fn warn(&mut self, text: &str) {
+        write_line(&mut *self.stderr, &format!("warning: {text}"));
+    }
+
+    /// Prints `document` as JSON, indented and with sorted keys.
+    pub(crate) fn print_json(&mut self, document: &impl Serialize) {
+        // The keys of a `Value` are sorted. The documents here have text for keys and no numbers JSON cannot hold, which
+        // is all that can fail.
+        let document = serde_json::to_value(document).unwrap_or(Value::Null);
+        self.print(&format!("{document:#}"));
+    }
+
+    /// Says why the command failed, and returns its exit code.
+    pub(crate) fn fail(&mut self, failure: &Failure) -> u8 {
+        let Failure { message, code } = failure;
+        if self.is_json {
+            self.print_json(&ErrorDocument {
+                code: *code,
+                error: message,
+            });
+        } else {
+            write_line(&mut *self.stderr, &format!("kinhin: {message}"));
+        }
+        *code
+    }
+}
+
+fn write_line(stream: &mut dyn Write, text: &str) {
+    let line = format!("{}\n", sanitize(text));
+    stream.write_all(line.as_bytes()).and_then(|()| stream.flush()).ok();
+}

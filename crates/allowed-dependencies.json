@@ -64,6 +64,9 @@
     "kinhin-domain",
     "kinhin-features",
     "kinhin-fleet",
+    "kinhin-forges",
+    "kinhin-plan",
+    "kinhin-runtimes",
     "kinhin-schema"
   ],
   "kinhin-cli": [
@@ -71,7 +74,8 @@
     "kinhin-core",
     "kinhin-daemon",
     "kinhin-domain",
-    "kinhin-features"
+    "kinhin-features",
+    "kinhin-schema"
   ],
   "kinhin-testkit": [
     "kinhin-core",

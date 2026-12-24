@@ -1,0 +1,100 @@
+//! Docker, the forges and the hardware as they are.
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use kinhin_config::Docker;
+use kinhin_core::clock::Clock;
+use kinhin_core::command::{Reach, SystemRunner};
+use kinhin_core::host::{self, HostResources};
+use kinhin_core::log::Log;
+use kinhin_core::os::Os;
+use kinhin_core::redact::LogRedactor;
+use kinhin_domain::{InstanceNaming, Runtime};
+use kinhin_fleet::{ConnectError, ForgeConnector, GiteaConnector, TokenSource};
+use kinhin_forges::SystemPacer;
+use kinhin_runtimes::{ContainerSandbox, DockerRuntime, DockerSettings, Host, system_interfaces};
+
+use super::Outside;
+
+/// The machine this process runs on: its Docker, and the forges over HTTP.
+pub struct ThisMachine {
+    /// The folder whose disk counts.
+    pub support: PathBuf,
+    /// The user's home folder.
+    pub home: PathBuf,
+    /// The value of `PATH`, where `docker` is.
+    pub path: Option<OsString>,
+    /// The `docker` command, when it is not to be looked for.
+    pub docker: Option<PathBuf>,
+    /// Where short-lived files go.
+    pub temporary_directory: PathBuf,
+    /// The file system.
+    pub os: Arc<dyn Os>,
+    /// The date.
+    pub clock: Arc<dyn Clock>,
+    /// The log of the process.
+    pub log: Log,
+    /// Masks credentials.
+    pub redactor: Arc<LogRedactor>,
+    /// How instances are named.
+    pub naming: InstanceNaming,
+}
+
+impl Outside for ThisMachine {
+    fn resources(&self) -> HostResources {
+        HostResources::measure(&*self.os, &self.support)
+    }
+
+    fn free_disk_gb(&self) -> u32 {
+        host::free_disk_gb(&*self.os, &self.support)
+    }
+
+    fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime> {
+        let services = kinhin_runtimes::Services {
+            runner: Arc::new(SystemRunner::new(Reach::Process)),
+            redactor: Arc::clone(&self.redactor),
+            log: self.log.clone(),
+        };
+        let host = Host {
+            os: host::OS,
+            home: self.home.clone(),
+            path: self.path.clone(),
+            temporary_directory: self.temporary_directory.clone(),
+            files: Arc::clone(&self.os),
+            interfaces: system_interfaces,
+        };
+        Arc::new(DockerRuntime::new(
+            settings(docker, self.docker.clone()),
+            self.naming.clone(),
+            host,
+            services,
+        ))
+    }
+
+    fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
+        let services = kinhin_forges::Services {
+            redactor: Arc::clone(&self.redactor),
+            clock: Arc::clone(&self.clock),
+            pacer: Arc::new(SystemPacer),
+            log: self.log.clone(),
+        };
+        let connector = GiteaConnector::new(services, tokens);
+        connector.map(|connector| -> Arc<dyn ForgeConnector> { Arc::new(connector) })
+    }
+}
+
+/// `docker:` for the runtime. The loader has checked the sizes; one that no machine has stays one.
+fn settings(docker: &Docker, binary: Option<PathBuf>) -> DockerSettings {
+    let size = |size: i64| u32::try_from(size).unwrap_or(u32::MAX);
+    DockerSettings {
+        cpus: size(docker.cpus),
+        memory_gb: size(docker.memory_gb),
+        sandbox: docker.runtime_sandbox.map(|kernel| match kernel {
+            kinhin_config::ContainerSandbox::Gvisor => ContainerSandbox::GVisor,
+        }),
+        binary,
+        ..DockerSettings::new(&docker.image, docker.platform)
+    }
+}

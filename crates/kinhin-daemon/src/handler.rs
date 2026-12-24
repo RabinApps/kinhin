@@ -25,6 +25,13 @@ pub trait Handler: Send + Sync {
         RpcMethod::KNOWN
     }
 
+    /// Those of [`methods`](Self::methods) that it only refuses, saying that this version does not have the feature. The
+    /// daemon does not advertise them. It still passes them on, because the answer of an older daemon would tell the user
+    /// to update.
+    fn unported(&self) -> &[RpcMethod] {
+        &[]
+    }
+
     /// Carries out `call`.
     async fn handle(&self, call: Call) -> Result<Answer, Refusal>;
 }

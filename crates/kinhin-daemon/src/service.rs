@@ -1,0 +1,243 @@
+//! What the daemon does with a call. `Daemon.handle`, `Daemon.reload` and `FleetEngine.handOver`.
+//!
+//! Without a usable config or token there is no engine. The daemon keeps running all the same, which Swift's does not:
+//! `status` says what is missing, and everything that may have changed that tries again (`reload_config`, a new token,
+//! `start`). That is setup mode.
+
+mod reload;
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use async_trait::async_trait;
+use kinhin_core::log::Log;
+use kinhin_domain::{ForgeId, Redactor, Secret};
+use kinhin_fleet::Engine;
+use kinhin_schema::SecretText;
+use kinhin_schema::rpc::{self, RpcMethod};
+
+use crate::dispatch::date;
+use crate::handoff::Handoff;
+use crate::workshop::Built;
+use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, fleet_status};
+
+/// The methods of features that are not ported.
+const NOT_PORTED: &[RpcMethod] = &[
+    RpcMethod::BenchStart,
+    RpcMethod::BenchStatus,
+    RpcMethod::BenchCancel,
+    RpcMethod::HealingStatus,
+    RpcMethod::HealingApprove,
+    RpcMethod::HealingDismiss,
+    RpcMethod::TelemetryStatus,
+];
+
+/// The daemon's engine, or why there is none.
+pub(crate) struct Service {
+    workshop: Workshop,
+    /// A leaf lock, held only to read or replace it. Changes come one at a time, because the server puts them in line.
+    fleet: Mutex<Fleet>,
+    /// How to start the first engine: what a restart handed over. It waits as long as there is none. A leaf lock too.
+    handoff: Mutex<Option<Handoff>>,
+}
+
+#[derive(Clone)]
+enum Fleet {
+    /// Setup mode, and what is in the way.
+    Missing(String),
+    Present(Arc<Built>),
+}
+
+/// Whether a new engine starts its fleet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Launch {
+    /// As for a daemon that starts: the restart's handoff, `autostart:` and the run stamp decide.
+    AsConfigured,
+    /// The user asked for it.
+    Now,
+}
+
+impl Service {
+    /// A service without an engine. [`open`](Self::open) makes it.
+    pub(crate) fn new(workshop: Workshop, handoff: Option<Handoff>) -> Self {
+        Self {
+            workshop,
+            fleet: Mutex::new(Fleet::Missing("the daemon is starting".to_owned())),
+            handoff: Mutex::new(handoff),
+        }
+    }
+
+    /// Makes the engine, and starts its fleet when that is due. What goes wrong is logged and in the status.
+    pub(crate) async fn open(&self) {
+        if let Err(error) = self.set_up(Launch::AsConfigured).await {
+            let text = format!("no fleet yet: {error}. Waiting for a change (`kinhin start` tries again)");
+            self.log().error("daemon", &text);
+        }
+    }
+
+    /// Leaves the instances for the next daemon.
+    pub(crate) async fn detach(&self) {
+        if let Fleet::Present(built) = self.fleet() {
+            built.engine.detach().await;
+        }
+    }
+
+    fn log(&self) -> &Log {
+        &self.workshop.log
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Fleet> {
+        self.fleet.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn fleet(&self) -> Fleet {
+        self.lock().clone()
+    }
+
+    fn engine(&self) -> Result<Arc<Engine>, Refusal> {
+        match self.fleet() {
+            Fleet::Present(built) => Ok(Arc::clone(&built.engine)),
+            Fleet::Missing(reason) => Err(Refusal::new(format!("the daemon has no fleet yet: {reason}"))),
+        }
+    }
+
+    /// Makes the first engine. On failure the reason is in the status from then on.
+    async fn set_up(&self, launch: Launch) -> Result<(), SetupError> {
+        let built = self.workshop.engine().await;
+        let built = built.inspect_err(|error| *self.lock() = Fleet::Missing(error.to_string()))?;
+        let engine = Arc::clone(&built.engine);
+        let autostart = built.config.fleet.autostart;
+        let accounts: Vec<_> = built.config.accounts.iter().map(|it| it.name.to_string()).collect();
+        *self.lock() = Fleet::Present(Arc::new(built));
+        let handoff = self.handoff.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if handoff.is_some_and(|handoff| handoff.paused) {
+            engine.pause();
+        }
+        let ran_this_boot = self.workshop.run_stamp().ran_this_boot();
+        if launch == Launch::Now || starts_fleet(handoff, autostart, ran_this_boot) {
+            let text = format!("starting engine for {}", accounts.join(", "));
+            self.log().info("daemon", &text);
+            if let Err(error) = engine.start().await {
+                self.log().error("daemon", &format!("engine did not start: {error}"));
+            }
+        } else if handoff.is_some() {
+            let text = "the fleet was stopped before the restart; leaving it stopped";
+            self.log().info("daemon", text);
+        } else {
+            let text = "autostart is off; leaving the fleet stopped until it is started";
+            self.log().info("daemon", text);
+        }
+        Ok(())
+    }
+
+    /// Starts the fleet. A start that is blocked is no refusal: the status says why, as in Swift.
+    async fn start(&self) -> Result<Answer, Refusal> {
+        match self.fleet() {
+            // The engine has logged it.
+            Fleet::Present(built) => drop(built.engine.start().await),
+            Fleet::Missing(_) => self.set_up(Launch::Now).await?,
+        }
+        Ok(Answer::empty())
+    }
+
+    /// Uses a new token, which the caller stored already.
+    async fn replace_token(&self, account: &str, token: &SecretText) -> Result<Answer, Refusal> {
+        match self.fleet() {
+            Fleet::Present(built) => {
+                let token = Secret::new(token.expose().to_owned());
+                built.engine.replace_token(account, token).await?;
+            }
+            Fleet::Missing(_) => self.set_up(Launch::AsConfigured).await?,
+        }
+        Ok(Answer::empty())
+    }
+
+    fn status(&self) -> Result<Answer, Refusal> {
+        let status: rpc::FleetStatus = match self.fleet() {
+            Fleet::Present(built) => fleet_status::on_the_wire(built.engine.status(), built.config.runtimes.is_some()),
+            Fleet::Missing(reason) => {
+                let reason = self.workshop.redactor.redact(&reason);
+                fleet_status::without_fleet(&reason, date(self.workshop.clock.wall())?)
+            }
+        };
+        Answer::with(&status)
+    }
+}
+
+#[async_trait]
+impl Handler for Service {
+    fn unported(&self) -> &[RpcMethod] {
+        NOT_PORTED
+    }
+
+    async fn handle(&self, call: Call) -> Result<Answer, Refusal> {
+        match call {
+            Call::Status { .. } => return self.status(),
+            Call::Start => return self.start().await,
+            Call::ReloadConfig => self.reload().await?,
+            Call::ReplaceAccountToken { account, token } => return self.replace_token(&account, &token).await,
+            Call::ReplaceToken { .. } => {
+                let text = "GitHub token replaced but GitHub is not configured — ignoring";
+                self.log().warn("engine", text);
+            }
+            Call::Stop => self.engine()?.stop().await,
+            Call::Pause => self.engine()?.pause(),
+            // Without a fleet nothing is held back, and no task runs in this daemon.
+            Call::Resume => self.if_present(Engine::resume),
+            Call::Drain { lease } => self.if_present(|engine| engine.drain(lease)),
+            Call::Undrain => self.if_present(Engine::undrain),
+            Call::CancelTasks => {}
+            Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,
+            Call::PipelineDetail { id } => return payload(self.engine()?.pipeline_detail(&id).await?.as_ref()),
+            Call::PipelineLog(asked) => {
+                let step = asked.step_index.map(|index| index.to_string());
+                let engine = self.engine()?;
+                let log = engine.pipeline_log(&asked.id, &asked.job_id, step.as_deref()).await?;
+                return payload(log.as_ref());
+            }
+            Call::RequeueQueuedJobs { forge } => self.engine()?.requeue_queued_jobs(known(&forge)?).await?,
+            Call::SkipQueuedJobs { forge } => self.engine()?.skip_queued_jobs(known(&forge)?).await?,
+            Call::PinQueuedJob(asked) => match asked.index {
+                Some(index) => self.engine()?.pin_job_at(&asked.id, index)?,
+                None => self.engine()?.pin_job(&asked.id)?,
+            },
+            Call::UnpinQueuedJob { id } => self.engine()?.unpin_job(&id)?,
+            Call::BenchStart(_) | Call::BenchStatus { .. } | Call::BenchCancel { .. } => {
+                return Err(not_ported("benchmarks"));
+            }
+            Call::HealingStatus | Call::HealingApprove { .. } | Call::HealingDismiss { .. } => {
+                return Err(not_ported("the healing agent"));
+            }
+            Call::TelemetryStatus => return Err(not_ported("telemetry")),
+        }
+        Ok(Answer::empty())
+    }
+}
+
+impl Service {
+    fn if_present(&self, act: impl FnOnce(&Engine)) {
+        if let Fleet::Present(built) = self.fleet() {
+            act(&built.engine);
+        }
+    }
+}
+
+/// Whether a daemon that starts also starts its fleet. A restart's handoff wins; then `autostart:`, except that a fleet
+/// this boot never stopped (the daemon crashed or was killed) is taken back. `Daemon.startsFleet`.
+fn starts_fleet(handoff: Option<Handoff>, autostart: bool, ran_this_boot: bool) -> bool {
+    handoff.map_or(autostart || ran_this_boot, |handoff| !handoff.stopped)
+}
+
+fn not_ported(feature: &str) -> Refusal {
+    Refusal::new(format!(
+        "kinhin's Rust daemon does not have {feature} yet: use the Swift daemon (`kinhin daemon`) for that"
+    ))
+}
+
+fn payload(payload: Option<&impl serde::Serialize>) -> Result<Answer, Refusal> {
+    payload.map_or_else(|| Ok(Answer::empty()), Answer::with)
+}
+
+/// `forge` in the words of the engine. The dispatcher has refused the forges that this version does not know.
+fn known(forge: &rpc::ForgeId) -> Result<ForgeId, Refusal> {
+    ForgeId::from_raw(forge.as_str()).ok_or(Refusal::new(format!("unknown forge '{}'", forge.as_str())))
+}

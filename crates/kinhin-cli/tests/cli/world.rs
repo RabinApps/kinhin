@@ -1,0 +1,192 @@
+//! Runs a command as the binary does, with buffers for its output, and a daemon in memory.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use kinhin_cli::{EndRequest, Process};
+use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::redact::LogRedactor;
+use kinhin_daemon::{Client, Connect, Error, Stream};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, duplex, split};
+
+/// A stream that keeps what is written to it.
+#[derive(Clone, Default)]
+pub struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl Buffer {
+    pub fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl Write for Buffer {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// What the daemon answers to a method: a payload or none, or why it refuses.
+pub type Reply = Result<Option<Value>, &'static str>;
+
+/// A daemon that gives the next of its answers for each method, and the last one again and again.
+#[derive(Default)]
+pub struct Script(Mutex<BTreeMap<&'static str, Vec<Reply>>>, Mutex<Vec<String>>);
+
+impl Script {
+    pub fn new(replies: &[(&'static str, Reply)]) -> Arc<Self> {
+        let script = Self::default();
+        for (method, reply) in replies {
+            script.0.lock().unwrap().entry(method).or_default().push(reply.clone());
+        }
+        Arc::new(script)
+    }
+
+    /// The methods that were called, without `ping`.
+    pub fn calls(&self) -> Vec<String> {
+        let calls = self.1.lock().unwrap().clone();
+        calls.into_iter().filter(|method| method != "ping").collect()
+    }
+
+    fn answer(&self, request: &Value) -> Value {
+        let method = request["method"].as_str().unwrap();
+        self.1.lock().unwrap().push(method.to_owned());
+        let mut replies = self.0.lock().unwrap();
+        let replies = replies.get_mut(method);
+        let reply = replies.map_or(Ok(None), |replies| match &replies[..] {
+            [last] => last.clone(),
+            _ => replies.remove(0),
+        });
+        match reply {
+            Ok(None) => json!({"id": 1, "ok": true}),
+            Ok(Some(payload)) => {
+                let document = kinhin_schema::Base64Json::from_document(serde_json::to_vec(&payload).unwrap());
+                json!({"id": 1, "ok": true, "payload": document})
+            }
+            Err(why) => json!({"id": 1, "ok": false, "error": why}),
+        }
+    }
+}
+
+struct Wire(Option<Arc<Script>>);
+
+#[async_trait]
+impl Connect for Wire {
+    async fn connect(&self) -> Result<Box<dyn Stream>, Error> {
+        let script = self.0.clone().ok_or_else(|| Error::ConnectionFailed {
+            path: PathBuf::from("daemon.sock"),
+            source: None,
+        })?;
+        let (ours, theirs) = duplex(1024 * 1024);
+        tokio::spawn(serve(theirs, script));
+        Ok(Box::new(ours))
+    }
+}
+
+async fn serve(connection: DuplexStream, script: Arc<Script>) {
+    let (read, mut write) = split(connection);
+    let request = BufReader::new(read).lines().next_line().await.unwrap().unwrap();
+    let answer = script.answer(&serde_json::from_str(&request).unwrap());
+    write.write_all(format!("{answer}\n").as_bytes()).await.unwrap();
+}
+
+/// What a command left behind.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub code: u8,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl Outcome {
+    pub fn json(&self) -> Value {
+        assert_eq!(self.stderr, "");
+        serde_json::from_str(&self.stdout).unwrap()
+    }
+}
+
+/// The folder of one user.
+pub struct World {
+    pub folder: TempDir,
+    pub environment: BTreeMap<OsString, OsString>,
+    pub daemon: Option<Arc<Script>>,
+    pub clock: Arc<dyn Clock>,
+    pub redactor: fn() -> Result<LogRedactor, regex::Error>,
+    pub listen: fn() -> io::Result<EndRequest>,
+}
+
+impl World {
+    pub fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let mut world = Self {
+            environment: BTreeMap::new(),
+            daemon: None,
+            clock: Arc::new(SystemClock::new()),
+            redactor: LogRedactor::new,
+            // The process is asked to end at once.
+            listen: || Ok(Box::pin(async {})),
+            folder,
+        };
+        let support = world.support().into_os_string();
+        world.environment.insert("KINHIN_SUPPORT_DIR".into(), support);
+        world.set("KINHIN_TOKEN_STORE", "env");
+        world
+    }
+
+    pub fn with_daemon(daemon: &Arc<Script>) -> Self {
+        Self {
+            daemon: Some(daemon.clone()),
+            ..Self::new()
+        }
+    }
+
+    pub fn set(&mut self, name: &str, value: &str) {
+        self.environment.insert(name.into(), value.into());
+    }
+
+    pub fn support(&self) -> PathBuf {
+        self.folder.path().join("support")
+    }
+
+    pub fn write(&self, name: &str, text: &str) {
+        let file = self.support().join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+
+    /// Runs `kinhin-rs` with these arguments.
+    pub async fn run(&self, arguments: &[&str]) -> Outcome {
+        let (stdout, stderr) = (Buffer::default(), Buffer::default());
+        let daemon = self.daemon.clone();
+        let code = kinhin_cli::run(Process {
+            arguments: ["kinhin-rs"].iter().chain(arguments).map(OsString::from).collect(),
+            environment: self.environment.clone(),
+            home: self.folder.path().join("home"),
+            working_directory: self.folder.path().to_owned(),
+            temporary_directory: self.folder.path().to_owned(),
+            stdout: Box::new(stdout.clone()),
+            stderr: Box::new(stderr.clone()),
+            log: Box::new(io::sink()),
+            clock: self.clock.clone(),
+            redactor: self.redactor,
+            listen: self.listen,
+            connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
+        })
+        .await;
+        Outcome {
+            code,
+            stdout: stdout.text(),
+            stderr: stderr.text(),
+        }
+    }
+}

@@ -1,0 +1,391 @@
+//! A daemon with a fake Docker and a fake Gitea, in a folder of its own.
+
+use std::collections::VecDeque;
+use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use async_trait::async_trait;
+use kinhin_config::Docker;
+use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::credentials::{self, Environment};
+use kinhin_core::host::HostResources;
+use kinhin_core::log::{Log, LogOptions, LogWriter};
+use kinhin_core::paths::{Paths, Platform, Surroundings};
+use kinhin_core::redact::LogRedactor;
+use kinhin_daemon::{Client, Connect, Daemon, Doorway, Error, Incoming, Listen, Outside, Stream, Terminal, Workshop};
+use kinhin_domain::{Forge, HostArch, InstanceNaming, Runtime, RuntimeId, Secret};
+use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
+use kinhin_schema::rpc::FleetStatus;
+use kinhin_testkit::control::FakeError;
+use kinhin_testkit::forge::{FakeForge, FakeQueue};
+use kinhin_testkit::os::FaultyOs;
+use kinhin_testkit::runtime::FakeRuntime;
+use tempfile::TempDir;
+use tokio::io::duplex;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
+
+/// A config this engine can serve on every system.
+pub const CONFIG: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}]
+docker: {image: runner, max_slots: 20}
+runtimes: {default: docker, tart: {enabled: false}}
+isolation: shared
+";
+/// Nothing here takes longer. It only ends a test that hangs.
+const LIMIT: Duration = Duration::from_mins(1);
+
+/// Docker, the forges and the hardware.
+pub struct TestOutside {
+    pub runtime: Arc<FakeRuntime>,
+    pub forge: Arc<FakeForge>,
+    /// What the next attempts to connect fail with, if they do.
+    pub refusals: Arc<Mutex<VecDeque<Option<&'static str>>>>,
+    pub has_no_connector: AtomicBool,
+    pub panics: AtomicBool,
+}
+
+impl Outside for TestOutside {
+    fn resources(&self) -> HostResources {
+        assert!(!self.panics.load(Ordering::SeqCst), "the probe panics");
+        HostResources {
+            logical_cores: 64,
+            memory_gb: 128,
+            free_disk_gb: 1_000,
+            arch: HostArch::X86_64,
+        }
+    }
+
+    fn free_disk_gb(&self) -> u32 {
+        1_000
+    }
+
+    fn runtime(&self, _docker: &Docker) -> Arc<dyn Runtime> {
+        self.runtime.clone()
+    }
+
+    fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
+        if self.has_no_connector.load(Ordering::SeqCst) {
+            return Err(ConnectError::Forge(FakeError::new("no certificates").into()));
+        }
+        Ok(Arc::new(TestConnector {
+            tokens,
+            forge: self.forge.clone(),
+            refusals: self.refusals.clone(),
+        }))
+    }
+}
+
+struct TestConnector {
+    tokens: Arc<dyn TokenSource>,
+    forge: Arc<FakeForge>,
+    refusals: Arc<Mutex<VecDeque<Option<&'static str>>>>,
+}
+
+#[async_trait]
+impl ForgeConnector for TestConnector {
+    async fn connect(
+        &self,
+        account: &AccountSettings,
+        _settings: &Settings,
+        token: Option<Secret<String>>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let name = &account.account.name;
+        if let Some(Some(why)) = self.refusals.lock().unwrap().pop_front() {
+            return Err(ConnectError::Forge(FakeError::auth(why).into()));
+        }
+        let stored = self
+            .tokens
+            .token(name)
+            .map_err(|source| ConnectError::UnreadableToken {
+                account: name.clone(),
+                source,
+            })?;
+        token.or(stored).ok_or_else(|| ConnectError::NoToken(name.clone()))?;
+        Ok(self.forge.clone())
+    }
+}
+
+/// The daemon's address in memory. Nobody is there until it is opened.
+#[derive(Default)]
+pub struct MemoryDoorway {
+    listening: Mutex<Option<mpsc::Sender<Incoming>>>,
+    pub is_blocked: AtomicBool,
+}
+
+struct MemoryListener {
+    incoming: mpsc::Receiver<Incoming>,
+}
+
+#[async_trait]
+impl Listen for MemoryListener {
+    async fn accept(&mut self) -> io::Result<Incoming> {
+        Ok(self.incoming.recv().await.unwrap())
+    }
+
+    fn close(self: Box<Self>) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The client's side of it.
+struct Address(Arc<MemoryDoorway>);
+
+#[async_trait]
+impl Connect for Address {
+    async fn connect(&self) -> Result<Box<dyn Stream>, Error> {
+        let nobody = || Error::ConnectionFailed {
+            path: PathBuf::from("memory"),
+            source: None,
+        };
+        let listening = self.0.listening.lock().unwrap().clone().ok_or_else(nobody)?;
+        let (ours, theirs) = duplex(64 * 1024);
+        let sent = listening.send(Incoming::Peer(Box::new(theirs))).await;
+        sent.map_err(|_| nobody())?;
+        Ok(Box::new(ours))
+    }
+}
+
+pub struct Door(pub Arc<MemoryDoorway>);
+
+#[async_trait]
+impl Doorway for Door {
+    fn client(&self) -> Client {
+        Client::over(Arc::new(Address(self.0.clone())))
+    }
+
+    async fn open(&self) -> Result<Box<dyn Listen>, Error> {
+        if self.0.is_blocked.load(Ordering::SeqCst) {
+            return Err(Error::SocketPathTooLong);
+        }
+        let (sender, incoming) = mpsc::channel(8);
+        *self.0.listening.lock().unwrap() = Some(sender);
+        Ok(Box::new(MemoryListener { incoming }))
+    }
+}
+
+/// A clock no date can be made of.
+pub struct FarFuture;
+
+impl Clock for FarFuture {
+    fn wall(&self) -> SystemTime {
+        UNIX_EPOCH + Duration::from_secs(300_000_000_001)
+    }
+
+    fn awake(&self) -> Duration {
+        Duration::ZERO
+    }
+
+    fn elapsed(&self) -> Duration {
+        Duration::ZERO
+    }
+}
+
+pub struct World {
+    pub folder: TempDir,
+    pub os: Arc<FaultyOs>,
+    pub outside: Arc<TestOutside>,
+    pub door: Arc<MemoryDoorway>,
+    pub redactor: Arc<LogRedactor>,
+    pub clock: Arc<dyn Clock>,
+    pub environment: Vec<(&'static str, String)>,
+    pub boot_id: Option<String>,
+    /// Whose store of tokens it uses.
+    pub platform: Platform,
+}
+
+impl World {
+    /// A folder with [`CONFIG`], and a token for its account.
+    pub fn new() -> Self {
+        let world = Self::empty();
+        world.configure(CONFIG);
+        world
+    }
+
+    /// A folder without a config.
+    pub fn empty() -> Self {
+        Self {
+            folder: tempfile::tempdir().unwrap(),
+            os: Arc::new(FaultyOs::new()),
+            outside: Arc::new(TestOutside {
+                runtime: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
+                forge: Arc::new(FakeForge::gitea()),
+                refusals: Arc::default(),
+                has_no_connector: AtomicBool::new(false),
+                panics: AtomicBool::new(false),
+            }),
+            door: Arc::default(),
+            redactor: Arc::new(LogRedactor::new().unwrap()),
+            clock: Arc::new(SystemClock::new()),
+            environment: vec![
+                ("KINHIN_TOKEN_STORE", "env".to_owned()),
+                ("KINHIN_TOKEN_GITEA", "a-stored-token".to_owned()),
+            ],
+            boot_id: Some("this boot".to_owned()),
+            platform: Platform::CURRENT,
+        }
+    }
+
+    pub fn paths(&self) -> Paths {
+        let surroundings = Surroundings {
+            home: self.folder.path().join("home"),
+            support_directory: Some(self.folder.path().join("support").into()),
+            ..Surroundings::default()
+        };
+        Paths::new(Platform::CURRENT, &surroundings)
+    }
+
+    /// A file in the support folder.
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.paths().support().join(name)
+    }
+
+    pub fn write(&self, name: &str, text: impl AsRef<[u8]>) {
+        std::fs::create_dir_all(self.paths().support()).unwrap();
+        std::fs::write(self.file(name), text).unwrap();
+    }
+
+    pub fn configure(&self, text: &str) {
+        self.write("config.yaml", text);
+    }
+
+    pub fn wait_for_jobs(&self, depth: usize) {
+        self.outside.forge.set_queue(FakeQueue {
+            depth,
+            ..FakeQueue::default()
+        });
+    }
+
+    pub fn refuse(&self, why: &'static str) {
+        self.outside.refusals.lock().unwrap().push_back(Some(why));
+    }
+
+    /// The next attempt to connect works. The one after it is what comes next.
+    pub fn accept_once(&self) {
+        self.outside.refusals.lock().unwrap().push_back(None);
+    }
+
+    pub fn workshop(&self) -> (Workshop, LogWriter) {
+        let options = LogOptions {
+            echo: false,
+            ..LogOptions::default()
+        };
+        let clock = self.clock.clone();
+        let (log, writer) = Log::new(options, self.redactor.clone(), clock.clone(), Box::new(io::sink()));
+        let workshop = Workshop {
+            paths: self.paths(),
+            home: self.folder.path().join("home"),
+            os: self.os.clone(),
+            clock,
+            log: log.clone(),
+            redactor: self.redactor.clone(),
+            naming: InstanceNaming::default(),
+            credentials: credentials::Settings {
+                os: self.os.clone(),
+                log,
+                redactor: self.redactor.clone(),
+                platform: self.platform,
+                support: self.paths().support().to_owned(),
+                environment: self.environment.iter().cloned().collect::<Environment>(),
+            },
+            outside: self.outside.clone(),
+            boot_id: self.boot_id.clone(),
+            timings: Timings {
+                spawn: Duration::ZERO,
+                ..Timings::default()
+            },
+        };
+        (workshop, writer)
+    }
+
+    /// Runs a daemon.
+    pub fn launch(&self) -> Running {
+        let (workshop, writer) = self.workshop();
+        let log = workshop.log.clone();
+        let door = Door(self.door.clone());
+        let client = door.client();
+        let daemon = Daemon {
+            workshop,
+            writer,
+            doorway: Arc::new(door),
+            version: "1.2.3".to_owned(),
+        };
+        let (end, ended) = oneshot::channel::<()>();
+        let task = tokio::spawn(daemon.run(async { drop(ended.await) }));
+        Running { client, log, end, task }
+    }
+
+    /// Runs a daemon and waits until it answers.
+    pub async fn start(&self) -> Running {
+        let running = self.launch();
+        until("the daemon answers", async || running.client.is_alive().await).await;
+        running
+    }
+
+    pub fn terminal(&self) -> Terminal {
+        let (workshop, writer) = self.workshop();
+        Terminal {
+            workshop,
+            writer,
+            daemon: Door(self.door.clone()).client(),
+        }
+    }
+
+    /// What the log file has.
+    pub fn log_file(&self) -> String {
+        std::fs::read_to_string(self.paths().logs().join("kinhin.log")).unwrap()
+    }
+}
+
+/// A daemon that runs.
+pub struct Running {
+    pub client: Client,
+    pub log: Log,
+    end: oneshot::Sender<()>,
+    task: JoinHandle<Result<(), Error>>,
+}
+
+impl Running {
+    /// Asks it to end, and waits until it has.
+    pub async fn end(self) -> Result<(), Error> {
+        self.end.send(()).ok();
+        timeout(LIMIT, self.task).await.unwrap().unwrap()
+    }
+
+    /// Only asks it to end.
+    pub fn ask_to_end(self) -> JoinHandle<Result<(), Error>> {
+        self.end.send(()).ok();
+        self.task
+    }
+
+    /// Waits until it has ended by itself.
+    pub async fn ended(self) -> Result<(), Error> {
+        timeout(LIMIT, self.task).await.unwrap().unwrap()
+    }
+
+    pub async fn status(&self) -> FleetStatus {
+        self.client.status(false).await.unwrap()
+    }
+
+    pub async fn until_status(&self, what: &str, is_so: impl Fn(&FleetStatus) -> bool) -> FleetStatus {
+        until(what, async || is_so(&self.status().await)).await;
+        self.status().await
+    }
+
+    pub fn logged(&self, text: &str) -> bool {
+        self.log.recent(5_000).iter().any(|entry| entry.message.contains(text))
+    }
+}
+
+/// Asks again and again. There is no event for what a client sees.
+pub async fn until(what: &str, is_so: impl AsyncFn() -> bool) {
+    let wait = async {
+        while !is_so().await {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    assert!(timeout(LIMIT, wait).await.is_ok(), "never: {what}");
+}
