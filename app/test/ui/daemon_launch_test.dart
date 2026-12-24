@@ -34,7 +34,13 @@ void main() {
     await tester.pumpWidget(
       KinhinApp(
         client: client,
-        local: LocalDaemon(settings: client.settings, jobs: client.jobs, installs: installs, config: config),
+        local: LocalDaemon(
+          settings: client.settings,
+          jobs: client.jobs,
+          doctor: () async => client.diagnostics.report,
+          installs: installs,
+          config: config,
+        ),
         desktop: FakeDesktop(),
         services: SystemServices(oldPreferences: old),
       ),

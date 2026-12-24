@@ -98,6 +98,9 @@ final class SettingsController extends LiveController<Installation> {
   /// What a reset of [scope] would remove.
   Future<ResetPlan> resetPlan(ResetScope scope) => _client.resetPlan(scope);
 
+  /// Whether the scope [ResetScope.sandbox] can be reset at all.
+  Future<bool> canResetSandboxUsers() => _client.canResetSandboxUsers();
+
   /// Whether a reset is under way.
   bool get resetting => ResetScope.values.any((scope) => _jobs[scope]?.isRunning ?? false);
 

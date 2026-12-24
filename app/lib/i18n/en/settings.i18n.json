@@ -203,7 +203,7 @@
       "daemon": "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it.",
       "sandbox": "Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them.",
       "allMac": "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users.",
-      "all": "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache."
+      "all": "A factory reset: config, tokens, logs, state, the daemon and the toolchain cache."
     }
   },
   "feedback": {

@@ -41,6 +41,40 @@ void main() {
     expect((health.isChecking, health.checkedAt, health.value), (false, now, client.report));
   });
 
+  group('without a daemon that can check', () {
+    Future<HealthController> check(RpcFailure failure, Future<DoctorReport> Function()? cli) async {
+      client.connection.failure = failure;
+      final health = HealthController(client, withoutDaemon: cli);
+      addTearDown(health.dispose);
+      await health.check();
+      return health;
+    }
+
+    test('the CLI does it', () async {
+      for (final failure in const [DaemonNotRunning(), DaemonTimedOut(Duration(seconds: 5)), DaemonTooOld()]) {
+        final health = await check(failure, () async => client.report);
+        expect((health.value, health.failure), (client.report, null), reason: '$failure');
+      }
+    });
+
+    test('a daemon that answers is not asked behind its back', () async {
+      final health = await check(const DaemonRefused('busy'), () async => fail('it answered'));
+      expect(health.failure, isA<DaemonRefused>());
+    });
+
+    test('when the CLI cannot either, the daemon is what is wrong', () async {
+      for (final cli in <Future<DoctorReport> Function()?>[
+        null,
+        () async => throw const CliMissing(),
+        () async => throw const UnreadableAnswer('doctor'),
+      ]) {
+        expect((await check(const DaemonNotRunning(), cli)).failure, isA<DaemonNotRunning>());
+      }
+      final refused = await check(const DaemonNotRunning(), () async => throw const DaemonRefused('no disk'));
+      expect((refused.failure! as DaemonRefused).message, 'no disk');
+    });
+  });
+
   test('one repair of the Keychain at a time, and a failure ends it', () async {
     final health = HealthController(client);
     addTearDown(health.dispose);

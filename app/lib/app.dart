@@ -183,7 +183,7 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
       ChangeNotifierProvider(create: (context) => CapacityController(context.read(), context.read())),
       ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
-      ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics, withoutDaemon: local?.doctor)),
       ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),
       ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics, log: log)),
       ChangeNotifierProvider(create: (_) => BenchmarksController(client.diagnostics)),

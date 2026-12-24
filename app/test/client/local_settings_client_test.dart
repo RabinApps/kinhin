@@ -14,6 +14,16 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+/// What the Rust CLI prints for `reset --scope all`.
+const _plan = '''
+kinhin reset — Everything
+  remove the daemon service (kinhin.service)
+  empty /home/me/.local/share/kinhin
+  this cannot be undone
+
+Proceed? This cannot be undone [y/N]: cancelled — nothing was changed
+''';
+
 /// A daemon with a version, a fleet and tasks that end when they are waited for.
 final class _Daemon implements RpcChannel {
   String? version = '1.9.0';
@@ -104,10 +114,28 @@ void main() {
     await client.storeAlertToken('a', 'b');
     expect(behind.settings.tested, ['slack']);
     expect(behind.settings.tokenAccounts, {'a'});
-    expect((await client.resetPlan(ResetScope.config)).removes.first, startsWith('delete /Users'));
     expect(cli.runs, isEmpty);
-    await client.resetPlan(ResetScope.daemon);
-    expect(cli.runs, ['reset --scope daemon']);
+  });
+
+  test('the CLI tells what a reset removes, and whether it knows the sandbox users', () async {
+    cli.answer = (_) => const CliResult(output: _plan);
+    for (final scope in ResetScope.values) {
+      expect((await client.resetPlan(scope)).removes, [
+        'remove the daemon service (kinhin.service)',
+        'empty /home/me/.local/share/kinhin',
+      ]);
+    }
+    expect(cli.runs, [for (final scope in ResetScope.values) 'reset --scope ${scope.name}']);
+    expect(await client.canResetSandboxUsers(), isTrue);
+    // The words of the Rust one.
+    cli.answer = (_) => const CliResult(
+      exitCode: 1,
+      errors: 'kinhin: only a Mac has sandbox users, and this version cannot remove them: use `kinhin reset --scope sandbox`',
+    );
+    expect(await client.canResetSandboxUsers(), isFalse);
+    cli.path = null;
+    expect(await client.canResetSandboxUsers(), isFalse);
+    await expectLater(client.resetPlan(ResetScope.config), throwsA(isA<CliMissing>()));
   });
 
   group('what is there', () {

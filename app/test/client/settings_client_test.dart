@@ -32,6 +32,7 @@ void main() {
     channel.answer = {'enabled': 'yes'};
     expect(client.telemetry(), throwsA(isA<UnreadableAnswer>()));
     client.cancelDaemonWork();
+    expect(await client.canResetSandboxUsers(), isFalse);
     for (final call in [
       () => client.testAlert('a'),
       () => client.storeAlertToken('a', 'b'),
@@ -64,9 +65,11 @@ void main() {
         expect((await client.settings.resetPlan(scope)).removes, isNotEmpty);
       }
       expect((await client.config.read()).config!.accounts, hasLength(4));
+      expect(await client.settings.canResetSandboxUsers(), isTrue);
       client.host.system = HostSystem.linux;
       expect((await client.settings.resetPlan(ResetScope.all)).removes.join(), isNot(contains('sandbox')));
       expect((await client.settings.installation()).sandboxUsers, isNull);
+      expect(await client.settings.canResetSandboxUsers(), isFalse);
     });
 
     test('a reset takes only its scope', () async {
