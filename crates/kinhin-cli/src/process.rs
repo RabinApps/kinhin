@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
+use std::fs;
 use std::future::Future;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -10,19 +11,22 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::credentials;
 use kinhin_core::host::boot_id;
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, EndRequests, ThisMachine, Timings, Workshop, socket_path};
+use kinhin_daemon::{
+    Client, EndRequests, InstalledDaemon, ServiceHost, ThisMachine, Timings, Workshop, service_binary, socket_path,
+};
 use kinhin_domain::{BuildKind, InstanceNaming};
 
-use crate::failure::{Failure, NEEDS_ATTENTION};
+use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
 use crate::output::Output;
 
-/// Is done when the process is asked to end.
+/// Is done when the process is asked to end. Whoever goes on can wait for it again, for the next request.
 pub type EndRequest = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The process a command runs in.
@@ -49,6 +53,16 @@ pub struct Process {
     pub redactor: fn() -> Result<LogRedactor, regex::Error>,
     /// Starts to listen for requests to end the process, which then no longer kill it.
     pub listen: fn() -> io::Result<EndRequest>,
+    /// The same, also for the terminal being closed. For a command that has something to put back.
+    pub listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
+    /// The system.
+    pub platform: Platform,
+    /// How this program was built.
+    pub build: BuildKind,
+    /// The path of this program, without symbolic links.
+    pub executable: fn() -> io::Result<PathBuf>,
+    /// Runs the tools of the system.
+    pub runner: Arc<dyn CommandRunner>,
     /// Reaches the daemon whose socket is at a path.
     pub connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
 }
@@ -70,6 +84,11 @@ impl Process {
             clock: Arc::new(SystemClock::new()),
             redactor: LogRedactor::new,
             listen,
+            listen_in_terminal: Box::new(listen_in_terminal),
+            platform: Platform::CURRENT,
+            build: BuildKind::CURRENT,
+            executable,
+            runner: Arc::new(SystemRunner::new(Reach::Process)),
             connect: Box::new(Client::new),
         }
     }
@@ -85,6 +104,11 @@ impl Process {
             clock: self.clock,
             redactor: self.redactor,
             listen: self.listen,
+            listen_in_terminal: self.listen_in_terminal,
+            platform: self.platform,
+            build: self.build,
+            executable: self.executable,
+            runner: self.runner,
             connect: self.connect,
         };
         (machine, Output::new(self.stdout, self.stderr))
@@ -93,6 +117,23 @@ impl Process {
 
 fn listen() -> io::Result<EndRequest> {
     EndRequests::listen().map(|requests| -> EndRequest { Box::pin(requests) })
+}
+
+fn listen_in_terminal() -> io::Result<EndRequest> {
+    EndRequests::listen_in_terminal().map(|requests| -> EndRequest { Box::pin(requests) })
+}
+
+fn executable() -> io::Result<PathBuf> {
+    env::current_exe().and_then(fs::canonicalize)
+}
+
+/// The daemon as a service.
+pub(crate) struct Service {
+    pub(crate) daemon: InstalledDaemon,
+    /// What it would run, or why it must not.
+    pub(crate) binary: Result<String, Failure>,
+    pub(crate) workshop: Workshop,
+    pub(crate) writer: LogWriter,
 }
 
 /// A [`Process`] without its output.
@@ -106,6 +147,11 @@ pub(crate) struct Machine {
     pub(crate) clock: Arc<dyn Clock>,
     redactor: fn() -> Result<LogRedactor, regex::Error>,
     listen: fn() -> io::Result<EndRequest>,
+    listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
+    pub(crate) platform: Platform,
+    build: BuildKind,
+    executable: fn() -> io::Result<PathBuf>,
+    runner: Arc<dyn CommandRunner>,
     connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
 }
 
@@ -122,7 +168,7 @@ impl Machine {
             xdg_data_home: self.variable("XDG_DATA_HOME"),
             local_app_data: self.variable("LOCALAPPDATA"),
         };
-        Paths::new(Platform::CURRENT, &surroundings)
+        Paths::new(self.platform, &surroundings)
     }
 
     pub(crate) fn client(&self) -> Client {
@@ -136,7 +182,49 @@ impl Machine {
 
     /// Listens for requests to end the process.
     pub(crate) fn listen(&self) -> Result<EndRequest, Failure> {
-        (self.listen)().map_err(|error| Failure::new(format!("cannot listen for signals: {error}"), NEEDS_ATTENTION))
+        (self.listen)().map_err(cannot_listen)
+    }
+
+    /// Listens for requests to end the process and for the terminal being closed.
+    pub(crate) fn listen_in_terminal(&self) -> Result<EndRequest, Failure> {
+        (self.listen_in_terminal)().map_err(cannot_listen)
+    }
+
+    /// The daemon as a service of this user's, and what an engine is made of, for the config and the log.
+    pub(crate) fn service(self) -> Result<Service, Failure> {
+        let (platform, runner, binary) = (self.platform, Arc::clone(&self.runner), self.service_binary());
+        let [xdg_config_home, launch_agents, path] =
+            ["XDG_CONFIG_HOME", "KINHIN_LAUNCH_AGENTS_DIR", "PATH"].map(|name| self.variable(name));
+        let (workshop, writer) = self.workshop()?;
+        let daemon = InstalledDaemon::new(ServiceHost {
+            platform,
+            paths: workshop.paths.clone(),
+            home: workshop.home.clone(),
+            xdg_config_home,
+            launch_agents,
+            path,
+            os: Arc::clone(&workshop.os),
+            clock: Arc::clone(&workshop.clock),
+            runner,
+            log: workshop.log.clone(),
+            redactor: Arc::clone(&workshop.redactor),
+        })?;
+        Ok(Service {
+            daemon,
+            binary,
+            workshop,
+            writer,
+        })
+    }
+
+    /// The path by which a service runs this program.
+    fn service_binary(&self) -> Result<String, Failure> {
+        let executable = (self.executable)().map_err(|_| {
+            let text = "could not determine the kinhin executable path; reinstall using an absolute binary path";
+            Failure::new(text, RUNTIME)
+        })?;
+        service_binary(&SystemOs, self.platform, self.build, &executable)
+            .map_err(|refused| Failure::new(refused.to_string(), USAGE))
     }
 
     /// Everything an engine is made of on this machine, and the writer of its log.
@@ -152,6 +240,8 @@ impl Machine {
             naming: naming.clone(),
             ..LogOptions::default()
         };
+        // Only jobs on the machine itself need it. Without it they fail to start, and say so.
+        let supervisor = (self.executable)().unwrap_or_default();
         let path = self.variable("PATH");
         let docker = own_docker(self.variable("KINHIN_DOCKER_PATH"), BuildKind::CURRENT);
         let (log, writer) = Log::new(options, Arc::clone(&redactor), Arc::clone(&self.clock), self.log);
@@ -160,6 +250,8 @@ impl Machine {
             home: self.home.clone(),
             path,
             docker,
+            runner: Arc::new(SystemRunner::new(Reach::Process)),
+            supervisor,
             temporary_directory: self.temporary_directory,
             os: Arc::clone(&os),
             clock: Arc::clone(&self.clock),
@@ -190,6 +282,11 @@ impl Machine {
         };
         Ok((workshop, writer))
     }
+}
+
+#[allow(clippy::needless_pass_by_value, reason = "for `map_err`")]
+fn cannot_listen(error: io::Error) -> Failure {
+    Failure::new(format!("cannot listen for signals: {error}"), NEEDS_ATTENTION)
 }
 
 /// The `docker` that a test brings along. Release builds ignore it: whoever can set a variable must not choose what the

@@ -1,6 +1,6 @@
 # 14 Windows host
 
-> **Phase:** P8 · **Status:** Not started · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
+> **Phase:** P8 · **Status:** Started: host mode, in part · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
 > **Primary sources:** none in Swift for the platform; `Runtimes/HostRuntime/` (per-forge host agents) and `Runtimes/Docker*` for the behavior; [windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md) is separate and out of scope
 > **Destination:** `kinhin-runtimes` providers (`::docker`, `::host`), `kinhin-daemon` service and named-pipe RPC, MSI
 
@@ -14,12 +14,13 @@ Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the
 |---|---|
 | Docker provider (from [05](05-runtimes-images.md)) | Reused, running Linux containers through Docker Desktop |
 | Host provider (from [05](05-runtimes-images.md)) | Extended: Windows runner agents, process tree and paths |
-| Credential backend: Credential Manager | From [03](03-core-config-state.md) |
+| Credential backend: Credential Manager | From [03](03-core-config-state.md), done. It is closed to a network logon, so a daemon started by a task or service must log on with the user's password, or run while the user is signed in |
 | Windows service and named-pipe RPC | New in `kinhin-daemon` |
 
 ## Interfaces and contracts
 - RPC is identical. The transport is a named pipe whose ACL equals the Unix socket's `0600` rule. Config lives under `%LOCALAPPDATA%`.
 - Host mode keeps today's rules: opt-in per route, `consent: true`, repo-scoped accounts, never a default or a fallback, refused under `isolation: strict`.
+- Host mode runs no shell of its own ([05](05-runtimes-images.md#host-mode-in-rust)). What a step runs in is up to the workflow.
 - Docker on Windows means Linux containers first. WSL2 is only what Docker Desktop runs on, not a kinhin provider.
 - A config that asks for a runtime Windows does not have (`tart`, `container`) is refused with a message that names the ones it has.
 
@@ -28,8 +29,8 @@ Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the
 2. Named-pipe RPC and Windows service. Exit: contract suite green on Windows; another user is refused on the pipe. Test: contract suite.
 3. Process and path handling differences (shell, signals, file locking, long paths). Exit: core parity suites green. Test: `kinhin-core` suite on Windows.
 4. Docker-backed fleet on Windows. Exit: provider conformance green and jobs run for every forge that Docker serves on Linux. Test: conformance suite, Windows Docker e2e.
-5. Host agents: install and verify each forge's Windows runner by SHA-256, register, run one job, scrub the work folder. Exit: a job runs per supported forge. Test: Windows host e2e per forge.
-6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children.
+5. Host agents: install and verify each forge's Windows runner by SHA-256, register, run one job, scrub the work folder. Exit: a job runs per supported forge. Test: Windows host e2e per forge. Gitea and Forgejo register and start; the agent has to be put in place by hand.
+6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; not yet tried with a real job.
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
 

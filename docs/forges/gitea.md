@@ -87,7 +87,7 @@ Built by diffing the swagger specs shipped in each release (`templates/swagger/v
 | 7.0 | GET | no | no | no |
 | 11.0 | GET | no | yes (`page`, `limit`) | yes (`/actions/runners/jobs?labels=`) |
 | 12.0, 14.0 | GET | no | yes | yes (`/actions/runners/jobs?labels=`) |
-| trunk (16 dev) | GET | yes (`GET`/`DELETE …/actions/runners`, `POST` to create) | yes (adds `status`) | yes (`/actions/runners/jobs?labels=`) |
+| 15.0 | GET | yes (`GET`/`DELETE …/actions/runners`, `POST` to create; a bare array) | yes (adds `status`) | yes (`/actions/runners/jobs?labels=`) |
 
 ## Version sensitivity
 
@@ -103,6 +103,9 @@ Built by diffing the swagger specs shipped in each release (`templates/swagger/v
 | Runner binary | all | `act_runner` and `gitea-runner` naming. kinhin installs `gitea-runner`; confirm Forgejo's own runner (`forgejo-runner`) is acceptable before relying on the gitea.com download for Forgejo. |
 
 ## Forgejo has no runner list
+
+This is about Forgejo before 15. Forgejo 15 lists and deletes runners (checked live on 15.0.15), but its tasks name no
+runner either.
 
 Probed live on Forgejo 11 (`codeberg.org/forgejo/forgejo:11`) with a registered `gitea-runner` v5 and a running job:
 
@@ -136,7 +139,7 @@ since the server ignores `?status=`.
 ## Open notes
 
 1. **Workflow routes are not supported** (see Version sensitivity).
-2. **Runner list and delete need newer servers**: Gitea 1.24+; Forgejo only on trunk. kinhin works without them as
+2. **Runner list and delete need newer servers**: Gitea 1.24+, Forgejo 15+. kinhin works without them as
    described above.
 3. **Rate limits**: no handling beyond the transient-retry policy.
 

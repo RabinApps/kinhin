@@ -1,11 +1,14 @@
 //! From the config file to the parts of an engine. `ConfigLoader.load`, `ConfigLoader.engineToken` and
 //! `FleetEngine.production`.
 
+mod config_file;
+mod docker;
 mod machine;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use kinhin_config::{Account, Config, ConfigError, Docker, Facts, Loaded, Machine, load};
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, CredentialError};
@@ -15,12 +18,13 @@ use kinhin_core::os::Os;
 use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
-use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, InstanceNaming, Runtime, Secret};
+use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, HostSandboxMode, InstanceNaming, Runtime, Secret};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use tokio::task::{JoinError, spawn_blocking};
 
+pub use docker::{DockerFindings, ImageFound};
 pub use machine::ThisMachine;
 
 /// The largest config file that is read. A real one has a few kilobytes.
@@ -94,6 +98,7 @@ impl CategorizedError for SetupError {
 }
 
 /// What an engine reaches outside this process. [`ThisMachine`] is the real one.
+#[async_trait]
 pub trait Outside: Send + Sync {
     /// What the machine has.
     fn resources(&self) -> HostResources;
@@ -103,6 +108,12 @@ pub trait Outside: Send + Sync {
 
     /// Runs the containers `docker` describes.
     fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime>;
+
+    /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
+    fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;
+
+    /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
+    async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
 
     /// Reaches the forges of the accounts whose tokens `tokens` has.
     ///
@@ -174,17 +185,15 @@ impl Workshop {
     /// # Errors
     /// [`SetupError`] when there is none or it is wrong.
     pub fn config(&self) -> Result<Config, SetupError> {
-        let path = self.paths.config();
-        let bytes = read_bounded(&*self.os, &path, MAX_CONFIG_BYTES).map_err(|source| match source {
-            kinhin_core::Error::Os(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                SetupError::NoConfig(path.clone())
-            }
-            source => SetupError::Unreadable {
-                path: path.clone(),
-                source,
-            },
-        })?;
-        let text = String::from_utf8(bytes).map_err(|source| SetupError::NotText { path, source })?;
+        let Loaded { config, warnings, .. } = self.load(&self.config_text(self.config_bytes()?)?)?;
+        for warning in &warnings {
+            self.log.warn("config", warning);
+        }
+        Ok(config)
+    }
+
+    /// Checks `text` as a config file of this machine.
+    pub(crate) fn load(&self, text: &str) -> Result<Loaded, ConfigError> {
         let facts = Facts {
             host: host::facts(),
             naming: &self.naming,
@@ -194,11 +203,22 @@ impl Workshop {
             time_zone: "UTC",
             probe: &Machine,
         };
-        let Loaded { config, warnings, .. } = load(&text, &facts)?;
-        for warning in &warnings {
-            self.log.warn("config", warning);
-        }
-        Ok(config)
+        load(text, &facts)
+    }
+
+    /// What the config file holds.
+    pub(crate) fn config_bytes(&self) -> Result<Vec<u8>, SetupError> {
+        let path = self.paths.config();
+        read_bounded(&*self.os, &path, MAX_CONFIG_BYTES).map_err(|source| match source {
+            kinhin_core::Error::Os(error) if error.kind() == std::io::ErrorKind::NotFound => SetupError::NoConfig(path),
+            source => SetupError::Unreadable { path, source },
+        })
+    }
+
+    /// `bytes` of the config file as text.
+    pub(crate) fn config_text(&self, bytes: Vec<u8>) -> Result<String, SetupError> {
+        let path = self.paths.config();
+        String::from_utf8(bytes).map_err(|source| SetupError::NotText { path, source })
     }
 
     /// The parts of an engine for `config`. At least one of its accounts has a token.
@@ -213,14 +233,11 @@ impl Workshop {
                 return Err(refused.err().unwrap_or(no_docker).into());
             }
         };
-        let store = credentials::open(self.credentials.clone())?;
-        let tokens = Tokens {
-            read: Box::new(move |account| store.get(account)),
-            accounts: config.accounts.clone(),
-        };
+        let tokens = self.tokens(config)?;
         tokens.require_one(self.credentials.platform)?;
         let outside = Arc::clone(&self.outside);
         Ok(Parts {
+            host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
             runtime: self.outside.runtime(docker),
             connector: self.outside.connector(Arc::new(tokens))?,
@@ -233,6 +250,15 @@ impl Workshop {
             free_disk_gb: Arc::new(move || outside.free_disk_gb()),
             run_stamp: self.run_stamp(),
             timings: self.timings,
+        })
+    }
+
+    /// The stored tokens of the accounts in `config`.
+    pub(crate) fn tokens(&self, config: &Config) -> Result<Tokens, CredentialError> {
+        let store = credentials::open(self.credentials.clone())?;
+        Ok(Tokens {
+            read: Box::new(move |account| store.get(account)),
+            accounts: config.accounts.clone(),
         })
     }
 
@@ -250,7 +276,7 @@ impl Workshop {
 type ReadToken = dyn Fn(&credentials::Account) -> Result<Option<Secret<String>>, CredentialError> + Send + Sync;
 
 /// The stored tokens, by account.
-struct Tokens {
+pub(crate) struct Tokens {
     read: Box<ReadToken>,
     accounts: Vec<Account>,
 }
@@ -311,7 +337,7 @@ mod tests {
         Tokens {
             read: Box::new(move |asked| {
                 if *asked == locked {
-                    let platform = Platform::Windows;
+                    let platform = Platform::MacOs;
                     return Err(StoreError::Unavailable { platform }.into());
                 }
                 Ok((*asked == stored).then(|| Secret::new("a-token".to_owned())))

@@ -1,0 +1,254 @@
+//! One host: a folder, a repository and the daemons that run there.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use kinhin_daemon::Client;
+use kinhin_schema::rpc::{FleetStatus, VmPhase};
+use rustix::process::{Pid, Signal, kill_process};
+use tempfile::TempDir;
+use tokio::process::{Child, Command};
+use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use tokio::time::{sleep, timeout};
+
+use crate::docker::{FlakyDocker, containers, docker};
+use crate::server::{Job, Repository, variable};
+
+const LIMIT: Duration = Duration::from_mins(2);
+
+/// Whoever stops the server has it alone.
+static SERVER: RwLock<()> = RwLock::const_new(());
+
+enum Turn {
+    Shared(#[allow(dead_code, reason = "held until the host is dropped")] RwLockReadGuard<'static, ()>),
+    Alone(#[allow(dead_code, reason = "held until the host is dropped")] RwLockWriteGuard<'static, ()>),
+}
+
+pub struct TestHost {
+    name: &'static str,
+    began: Instant,
+    pub repository: Repository,
+    /// What the names of its containers start with.
+    prefix: String,
+    support: PathBuf,
+    pub docker: FlakyDocker,
+    _folder: TempDir,
+    _turn: Turn,
+}
+
+impl TestHost {
+    /// A host for the scenario `name` (letters only) that runs at most `runners` jobs at once.
+    pub async fn new(name: &'static str, runners: usize) -> Self {
+        let turn = Turn::Shared(SERVER.read().await);
+        Self::make(name, runners, turn)
+    }
+
+    /// The same, while no other scenario uses the server.
+    pub async fn alone(name: &'static str, runners: usize) -> Self {
+        let turn = Turn::Alone(SERVER.write().await);
+        Self::make(name, runners, turn)
+    }
+
+    fn make(name: &'static str, runners: usize, turn: Turn) -> Self {
+        let folder = TempDir::new_in(variable("KINHIN_LIVE_FOLDER")).unwrap();
+        let host = Self {
+            name,
+            began: Instant::now(),
+            repository: Repository::create(name),
+            prefix: format!("{}{name}-", variable("KINHIN_LIVE_PREFIX")),
+            support: folder.path().join("support"),
+            docker: FlakyDocker::new(folder.path()),
+            _folder: folder,
+            _turn: turn,
+        };
+        fs::create_dir(&host.support).unwrap();
+        host.configure(&variable("KINHIN_LIVE_URL"), "shared", runners);
+        host
+    }
+
+    pub fn configure(&self, url: &str, isolation: &str, runners: usize) {
+        let config = format!(
+            "accounts: [{{name: live, forge: {forge}, scope: {scope}, instance: '{url}', allow_insecure_http: true}}]
+docker: {{image: {image}, cpus: 1, memory_gb: 1}}
+runtimes: {{default: docker, tart: {{enabled: false}}}}
+reserve: {{cpu: 0, memory_gb: 0, disk_gb: 0}}
+disk_gb: 1
+isolation: {isolation}
+max_runners: {runners}
+poll_interval: 10
+",
+            forge = self.repository.forge(),
+            scope = self.repository.scope,
+            image = variable("KINHIN_LIVE_IMAGE"),
+        );
+        fs::write(self.support.join("config.yaml"), config).unwrap();
+    }
+
+    pub fn support(&self) -> &Path {
+        &self.support
+    }
+
+    pub fn say(&self, text: &str) {
+        println!("{:>8} {:>4.0?} {text}", self.name, self.began.elapsed());
+    }
+
+    pub fn containers(&self) -> Vec<String> {
+        containers(&self.prefix)
+    }
+
+    fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
+        for (name, _) in std::env::vars_os() {
+            let name = name.to_string_lossy();
+            if name.starts_with("KINHIN_") || name.to_lowercase().ends_with("_proxy") {
+                command.env_remove(name.as_ref());
+            }
+        }
+        command
+            .args(arguments)
+            .env("KINHIN_DOCKER_PATH", self.docker.program())
+            .env("KINHIN_SUPPORT_DIR", &self.support)
+            .env("KINHIN_INSTANCE_PREFIX", &self.prefix)
+            .env("KINHIN_TOKEN_STORE", "env")
+            .env("KINHIN_TOKEN_LIVE", &self.repository.token)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        command
+    }
+
+    /// Starts a daemon and waits until it answers.
+    pub async fn daemon(&self) -> Daemon {
+        let daemon = Daemon(self.command(&["daemon"]).spawn().unwrap());
+        let client = self.client();
+        self.until("the daemon answers", async || client.is_alive().await).await;
+        daemon
+    }
+
+    pub fn client(&self) -> Client {
+        Client::new(self.support.join("daemon.sock"))
+    }
+
+    /// The state of the fleet. The daemon has to answer at once, whatever is broken around it.
+    pub async fn status(&self) -> FleetStatus {
+        let status = timeout(Duration::from_secs(5), self.client().status(false)).await;
+        status.expect("the daemon answers at once").unwrap()
+    }
+
+    /// The names of the instances in `phase`.
+    pub async fn instances(&self, phase: VmPhase) -> Vec<String> {
+        let records = self.status().await.records.into_iter();
+        let records = records.filter(|record| record.phase == phase);
+        records.map(|record| record.id).collect()
+    }
+
+    /// Every alert, in one text.
+    pub async fn alerts(&self) -> String {
+        let alerts = self.status().await.alerts.unwrap_or_default();
+        let alerts = alerts
+            .into_iter()
+            .map(|alert| format!("{}: {}\n", alert.source, alert.message));
+        alerts.collect()
+    }
+
+    /// Asks again and again: there is no event for what others do.
+    pub async fn until(&self, what: &str, is_so: impl AsyncFn() -> bool) {
+        let wait = async {
+            while !is_so().await {
+                sleep(Duration::from_millis(500)).await;
+            }
+        };
+        if timeout(LIMIT, wait).await.is_err() {
+            let status = self.client().status(false).await;
+            panic!(
+                "{}: never: {what}\n{status:#?}\ncontainers: {:?}\n{}",
+                self.name,
+                self.containers(),
+                self.log()
+            );
+        }
+        self.say(what);
+    }
+
+    /// Queues the workflow `name`, whose only job has the same name, and waits until it runs. Returns its instance.
+    pub async fn run_job(&self, name: &str) -> String {
+        self.repository.dispatch(name);
+        let is_running = async || {
+            let is_running = self.repository.job(name).status == "in_progress";
+            is_running && self.instances(VmPhase::Busy).await.len() == 1
+        };
+        self.until(&format!("job '{name}' runs"), is_running).await;
+        let instance = self.instances(VmPhase::Busy).await.remove(0);
+        assert_eq!(self.containers(), std::slice::from_ref(&instance));
+        instance
+    }
+
+    /// Waits until the job `name` has ended with `conclusion`.
+    pub async fn until_ended(&self, name: &str, conclusion: &str) -> Job {
+        let has_ended = async || self.repository.job(name).status == "completed";
+        self.until(&format!("job '{name}' ended"), has_ended).await;
+        let job = self.repository.job(name);
+        self.say(&format!("  {} on {}", job.conclusion, job.runner));
+        assert!(job.ended(conclusion), "{job:?}\n{}", self.log());
+        job
+    }
+
+    /// Waits until no instance, container or runner is left.
+    pub async fn until_empty(&self) {
+        let is_empty = async || {
+            // A server without a list keeps its runners, see `finish`.
+            let has_none = !self.repository.lists_runners() || self.repository.runners() == Ok(Vec::new());
+            self.containers().is_empty() && has_none && self.status().await.records.is_empty()
+        };
+        let what = if self.repository.lists_runners() {
+            "no instance, container or runner is left"
+        } else {
+            "no instance or container is left"
+        };
+        self.until(what, is_empty).await;
+    }
+
+    pub fn log(&self) -> String {
+        fs::read_to_string(self.support.join("logs/kinhin.log")).unwrap_or_default()
+    }
+
+    /// Stops the fleet and the daemon, and checks that nothing is left and that no log shows the token.
+    pub async fn finish(&self, daemon: Daemon) {
+        let stop = self.command(&["stop"]).status().await.unwrap();
+        assert!(stop.success(), "{}", self.log());
+        self.until_empty().await;
+        assert_eq!(daemon.end(Signal::TERM).await, Some(0));
+        assert!(!self.log().contains(&self.repository.token), "the log shows the token");
+        if !self.repository.lists_runners() {
+            // Nobody can remove them: a server that learns to has to be treated as one that lists them.
+            let refusal = self.repository.runners().unwrap_err();
+            assert!(refusal.contains("404"), "{refusal}");
+            let kept = self.repository.kept_runners();
+            assert!(!kept.is_empty());
+            self.say(&format!("the server cannot remove runners and keeps {}", kept.len()));
+        }
+    }
+}
+
+impl Drop for TestHost {
+    fn drop(&mut self) {
+        for container in self.containers() {
+            docker(&["rm", "--force", &container]);
+        }
+    }
+}
+
+/// A daemon that runs until it is told to end, or dropped.
+pub struct Daemon(Child);
+
+impl Daemon {
+    /// Sends `signal` and returns the exit code, if there is one.
+    pub async fn end(mut self, signal: Signal) -> Option<i32> {
+        let id = i32::try_from(self.0.id().unwrap()).unwrap();
+        kill_process(Pid::from_raw(id).unwrap(), signal).unwrap();
+        timeout(LIMIT, self.0.wait()).await.unwrap().unwrap().code()
+    }
+}

@@ -1324,6 +1324,996 @@
       "steps": []
     }
   },
+  "ConfigReply": {
+    "filled": {
+      "masked": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "masked": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "masked": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "masked": true,
+      "path": "text / \"quoted\" 🦀",
+      "revision": "text / \"quoted\" 🦀",
+      "text": "text / \"quoted\" 🦀"
+    }
+  },
+  "ConfigValidateRequest": {
+    "filled": {
+      "text": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "text": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "text": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "ConfigValidation": {
+    "filled": {
+      "accounts": [
+        {
+          "forge": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀"
+        }
+      ],
+      "error": "text / \"quoted\" 🦀",
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "runtimeRoutes": -3,
+      "valid": true
+    },
+    "future": {
+      "accounts": [
+        {
+          "forge": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀"
+        }
+      ],
+      "error": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "runtimeRoutes": -3,
+      "valid": true
+    },
+    "futureRead": {
+      "accounts": [
+        {
+          "forge": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀"
+        }
+      ],
+      "error": "text / \"quoted\" 🦀",
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "path": "text / \"quoted\" 🦀",
+      "runtimeRoutes": -3,
+      "valid": true
+    },
+    "minimal": {
+      "accounts": [],
+      "labels": [],
+      "path": "text / \"quoted\" 🦀",
+      "runtimeRoutes": -3,
+      "valid": true
+    }
+  },
+  "ConfigValidationAccount": {
+    "filled": {
+      "forge": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "forge": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "forge": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "forge": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReply": {
+    "filled": {
+      "auth": {
+        "accounts": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "forge": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ],
+        "allGood": true,
+        "forges": [
+          {
+            "configured": true,
+            "detail": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ]
+      },
+      "capacity": {
+        "bindingConstraint": "text / \"quoted\" 🦀",
+        "fits": true,
+        "jobSlots": -3,
+        "maxConcurrent": -3,
+        "runnersPerVMIgnored": true
+      },
+      "checks": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "ok": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "diskPressure": {
+        "freeGB": -3,
+        "instanceDiskGB": -3,
+        "reserveGB": -3,
+        "runtime": "text / \"quoted\" 🦀"
+      },
+      "docker": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageArchitecture": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "note": "text / \"quoted\" 🦀",
+        "ok": true,
+        "platform": "text / \"quoted\" 🦀",
+        "runtimeSandbox": "text / \"quoted\" 🦀",
+        "sandboxFound": true,
+        "state": "text / \"quoted\" 🦀",
+        "versions": {
+          "desktop": "text / \"quoted\" 🦀",
+          "runc": "text / \"quoted\" 🦀"
+        }
+      },
+      "dockerAvailability": {
+        "installed": true,
+        "reason": "text / \"quoted\" 🦀",
+        "supported": true
+      },
+      "host": {
+        "arm64": true,
+        "freeDiskGB": -3,
+        "logicalCores": -3,
+        "memoryGB": -3
+      },
+      "notChecked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "ready": true,
+      "tokenChecks": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "fix": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "message": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ]
+    },
+    "future": {
+      "auth": {
+        "accounts": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "forge": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ],
+        "allGood": true,
+        "forges": [
+          {
+            "configured": true,
+            "detail": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        }
+      },
+      "capacity": {
+        "bindingConstraint": "text / \"quoted\" 🦀",
+        "fits": true,
+        "jobSlots": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "maxConcurrent": -3,
+        "runnersPerVMIgnored": true
+      },
+      "checks": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "ok": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "diskPressure": {
+        "freeGB": -3,
+        "instanceDiskGB": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "reserveGB": -3,
+        "runtime": "text / \"quoted\" 🦀"
+      },
+      "docker": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageArchitecture": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "note": "text / \"quoted\" 🦀",
+        "ok": true,
+        "platform": "text / \"quoted\" 🦀",
+        "runtimeSandbox": "text / \"quoted\" 🦀",
+        "sandboxFound": true,
+        "state": "text / \"quoted\" 🦀",
+        "versions": {
+          "desktop": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "runc": "text / \"quoted\" 🦀"
+        }
+      },
+      "dockerAvailability": {
+        "installed": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "reason": "text / \"quoted\" 🦀",
+        "supported": true
+      },
+      "host": {
+        "arm64": true,
+        "freeDiskGB": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "logicalCores": -3,
+        "memoryGB": -3
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "notChecked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "ready": true,
+      "tokenChecks": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "fix": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "message": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ]
+    },
+    "futureRead": {
+      "auth": {
+        "accounts": [
+          {
+            "detail": "text / \"quoted\" 🦀",
+            "forge": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ],
+        "allGood": true,
+        "forges": [
+          {
+            "configured": true,
+            "detail": "text / \"quoted\" 🦀",
+            "id": "text / \"quoted\" 🦀",
+            "instance": "text / \"quoted\" 🦀",
+            "scope": "text / \"quoted\" 🦀",
+            "stored": true
+          }
+        ]
+      },
+      "capacity": {
+        "bindingConstraint": "text / \"quoted\" 🦀",
+        "fits": true,
+        "jobSlots": -3,
+        "maxConcurrent": -3,
+        "runnersPerVMIgnored": true
+      },
+      "checks": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "ok": true,
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "diskPressure": {
+        "freeGB": -3,
+        "instanceDiskGB": -3,
+        "reserveGB": -3,
+        "runtime": "text / \"quoted\" 🦀"
+      },
+      "docker": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageArchitecture": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "note": "text / \"quoted\" 🦀",
+        "ok": true,
+        "platform": "text / \"quoted\" 🦀",
+        "runtimeSandbox": "text / \"quoted\" 🦀",
+        "sandboxFound": true,
+        "state": "text / \"quoted\" 🦀",
+        "versions": {
+          "desktop": "text / \"quoted\" 🦀",
+          "runc": "text / \"quoted\" 🦀"
+        }
+      },
+      "dockerAvailability": {
+        "installed": true,
+        "reason": "text / \"quoted\" 🦀",
+        "supported": true
+      },
+      "host": {
+        "arm64": true,
+        "freeDiskGB": -3,
+        "logicalCores": -3,
+        "memoryGB": -3
+      },
+      "notChecked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "ready": true,
+      "tokenChecks": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "fix": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "message": "text / \"quoted\" 🦀",
+          "ok": true
+        }
+      ]
+    },
+    "minimal": {
+      "auth": {
+        "accounts": [],
+        "allGood": true,
+        "forges": []
+      },
+      "checks": [],
+      "dockerAvailability": {
+        "installed": true,
+        "supported": true
+      },
+      "host": {
+        "arm64": true,
+        "freeDiskGB": -3,
+        "logicalCores": -3,
+        "memoryGB": -3
+      },
+      "notChecked": [],
+      "ready": true
+    }
+  },
+  "DoctorReplyAuth": {
+    "filled": {
+      "accounts": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ],
+      "allGood": true,
+      "forges": [
+        {
+          "configured": true,
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ]
+    },
+    "future": {
+      "accounts": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ],
+      "allGood": true,
+      "forges": [
+        {
+          "configured": true,
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "accounts": [
+        {
+          "detail": "text / \"quoted\" 🦀",
+          "forge": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ],
+      "allGood": true,
+      "forges": [
+        {
+          "configured": true,
+          "detail": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "instance": "text / \"quoted\" 🦀",
+          "scope": "text / \"quoted\" 🦀",
+          "stored": true
+        }
+      ]
+    },
+    "minimal": {
+      "accounts": [],
+      "allGood": true,
+      "forges": []
+    }
+  },
+  "DoctorReplyAuthAccount": {
+    "filled": {
+      "detail": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "future": {
+      "detail": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "futureRead": {
+      "detail": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "minimal": {
+      "detail": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    }
+  },
+  "DoctorReplyAuthForge": {
+    "filled": {
+      "configured": true,
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "future": {
+      "configured": true,
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "futureRead": {
+      "configured": true,
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "instance": "text / \"quoted\" 🦀",
+      "scope": "text / \"quoted\" 🦀",
+      "stored": true
+    },
+    "minimal": {
+      "configured": true,
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "stored": true
+    }
+  },
+  "DoctorReplyCapacity": {
+    "filled": {
+      "bindingConstraint": "text / \"quoted\" 🦀",
+      "fits": true,
+      "jobSlots": -3,
+      "maxConcurrent": -3,
+      "runnersPerVMIgnored": true
+    },
+    "future": {
+      "bindingConstraint": "text / \"quoted\" 🦀",
+      "fits": true,
+      "jobSlots": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "maxConcurrent": -3,
+      "runnersPerVMIgnored": true
+    },
+    "futureRead": {
+      "bindingConstraint": "text / \"quoted\" 🦀",
+      "fits": true,
+      "jobSlots": -3,
+      "maxConcurrent": -3,
+      "runnersPerVMIgnored": true
+    },
+    "minimal": {
+      "bindingConstraint": "text / \"quoted\" 🦀",
+      "fits": true,
+      "jobSlots": -3,
+      "maxConcurrent": -3,
+      "runnersPerVMIgnored": true
+    }
+  },
+  "DoctorReplyCheck": {
+    "filled": {
+      "action": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "ok": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "action": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "action": "text / \"quoted\" 🦀",
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "ok": true,
+      "title": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "detail": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "ok": true,
+      "title": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyDiskPressure": {
+    "filled": {
+      "freeGB": -3,
+      "instanceDiskGB": -3,
+      "reserveGB": -3,
+      "runtime": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "freeGB": -3,
+      "instanceDiskGB": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reserveGB": -3,
+      "runtime": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "freeGB": -3,
+      "instanceDiskGB": -3,
+      "reserveGB": -3,
+      "runtime": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "freeGB": -3,
+      "instanceDiskGB": -3,
+      "reserveGB": -3,
+      "runtime": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyDocker": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageArchitecture": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "note": "text / \"quoted\" 🦀",
+      "ok": true,
+      "platform": "text / \"quoted\" 🦀",
+      "runtimeSandbox": "text / \"quoted\" 🦀",
+      "sandboxFound": true,
+      "state": "text / \"quoted\" 🦀",
+      "versions": {
+        "desktop": "text / \"quoted\" 🦀",
+        "runc": "text / \"quoted\" 🦀"
+      }
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageArchitecture": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "note": "text / \"quoted\" 🦀",
+      "ok": true,
+      "platform": "text / \"quoted\" 🦀",
+      "runtimeSandbox": "text / \"quoted\" 🦀",
+      "sandboxFound": true,
+      "state": "text / \"quoted\" 🦀",
+      "versions": {
+        "desktop": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "runc": "text / \"quoted\" 🦀"
+      }
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageArchitecture": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "note": "text / \"quoted\" 🦀",
+      "ok": true,
+      "platform": "text / \"quoted\" 🦀",
+      "runtimeSandbox": "text / \"quoted\" 🦀",
+      "sandboxFound": true,
+      "state": "text / \"quoted\" 🦀",
+      "versions": {
+        "desktop": "text / \"quoted\" 🦀",
+        "runc": "text / \"quoted\" 🦀"
+      }
+    },
+    "minimal": {
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "ok": true,
+      "platform": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyDockerAvailability": {
+    "filled": {
+      "installed": true,
+      "reason": "text / \"quoted\" 🦀",
+      "supported": true
+    },
+    "future": {
+      "installed": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reason": "text / \"quoted\" 🦀",
+      "supported": true
+    },
+    "futureRead": {
+      "installed": true,
+      "reason": "text / \"quoted\" 🦀",
+      "supported": true
+    },
+    "minimal": {
+      "installed": true,
+      "supported": true
+    }
+  },
+  "DoctorReplyDockerVersions": {
+    "filled": {
+      "desktop": "text / \"quoted\" 🦀",
+      "runc": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "desktop": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runc": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "desktop": "text / \"quoted\" 🦀",
+      "runc": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "DoctorReplyHost": {
+    "filled": {
+      "arm64": true,
+      "freeDiskGB": -3,
+      "logicalCores": -3,
+      "memoryGB": -3
+    },
+    "future": {
+      "arm64": true,
+      "freeDiskGB": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "logicalCores": -3,
+      "memoryGB": -3
+    },
+    "futureRead": {
+      "arm64": true,
+      "freeDiskGB": -3,
+      "logicalCores": -3,
+      "memoryGB": -3
+    },
+    "minimal": {
+      "arm64": true,
+      "freeDiskGB": -3,
+      "logicalCores": -3,
+      "memoryGB": -3
+    }
+  },
+  "DoctorReplyTokenCheck": {
+    "filled": {
+      "account": "text / \"quoted\" 🦀",
+      "fix": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "future": {
+      "account": "text / \"quoted\" 🦀",
+      "fix": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "futureRead": {
+      "account": "text / \"quoted\" 🦀",
+      "fix": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    },
+    "minimal": {
+      "account": "text / \"quoted\" 🦀",
+      "forge": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "ok": true
+    }
+  },
+  "DoctorRequest": {
+    "filled": {
+      "checkTokens": true
+    },
+    "future": {
+      "checkTokens": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "checkTokens": true
+    },
+    "minimal": {}
+  },
   "FleetJobsReportEntry": {
     "filled": {
       "enqueuedAt": 800000000.5,
@@ -2258,6 +3248,66 @@
       "enabled": true,
       "events": []
     }
+  },
+  "HostInfoReply": {
+    "filled": {
+      "chip": "text / \"quoted\" 🦀",
+      "cpus": -3,
+      "daemonVersion": "text / \"quoted\" 🦀",
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "tart"
+      ],
+      "setupComplete": true,
+      "system": "linux"
+    },
+    "future": {
+      "chip": "text / \"quoted\" 🦀",
+      "cpus": -3,
+      "daemonVersion": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "value-from-the-future"
+      ],
+      "setupComplete": true,
+      "system": "value-from-the-future"
+    },
+    "futureRead": {
+      "chip": "text / \"quoted\" 🦀",
+      "cpus": -3,
+      "daemonVersion": "text / \"quoted\" 🦀",
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "runtimes": [
+        "value-from-the-future"
+      ],
+      "setupComplete": true,
+      "system": "value-from-the-future"
+    },
+    "minimal": {
+      "chip": "text / \"quoted\" 🦀",
+      "cpus": -3,
+      "daemonVersion": "text / \"quoted\" 🦀",
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "runtimes": [],
+      "setupComplete": true,
+      "system": "linux"
+    }
+  },
+  "HostInfoReplySystem": {
+    "filled": "linux",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "linux"
   },
   "HostUsage": {
     "filled": {

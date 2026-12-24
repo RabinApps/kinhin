@@ -12,11 +12,13 @@ mod connector;
 mod control;
 mod failures;
 mod forge;
+mod host;
 mod pipelines;
 mod runtime;
 mod scaling;
 mod starting;
 mod sweeps;
+mod swift_files;
 mod watching;
 mod world;
 

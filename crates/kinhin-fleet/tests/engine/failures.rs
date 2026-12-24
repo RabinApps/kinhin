@@ -228,7 +228,7 @@ async fn a_server_that_ignores_one_job_runners_is_remembered(mode: Mode) {
     let refused = ShellResult {
         exit_code: 1,
         stdout: String::new(),
-        stderr: format!("starting\n{refusal}\n"),
+        stderr: format!("/bin/bash: line 85: 55 Killed nohup gitea-runner\n{refusal}\n"),
     };
     world.docker().respond_to("register", refused);
     world.engine.start().await.unwrap();
@@ -236,6 +236,14 @@ async fn a_server_that_ignores_one_job_runners_is_remembered(mode: Mode) {
     let warning = format!("account 'main': {refusal}");
     world
         .until_so("a warning", |_| world.logged(&warning) && mark.exists())
+        .await;
+    // Without what Bash said before it.
+    let failure = format!("exit 1: {refusal}");
+    world
+        .until_so("a failure", |status| {
+            let errors = status.records.iter().filter_map(|record| record.error.as_ref());
+            errors.into_iter().any(|error| error.to_string().ends_with(&failure))
+        })
         .await;
     // The forge knows it now, and every pass writes it down again.
     std::fs::remove_file(&mark).unwrap();

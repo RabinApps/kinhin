@@ -1,0 +1,1 @@
+[{"runners":1,"runtime":"docker","sandbox":false,"cpus":1,"createdAt":819788565.7720585,"phase":"busy","isolation":"shared","id":"kinhin-1798095765-727488a6","updatedAt":819788575.793548,"platform":"main","runnerSudo":false,"runningJobs":[{"runner":"kinhin-1798095765-727488a6","job":"gitea-task"}],"memoryGB":1,"job":"gitea-task","softnet":false}]

@@ -29,11 +29,12 @@ struct State {
 }
 
 impl State {
-    /// Lists `jobs` by the pins. Returns whether one of them is pinned.
-    fn list(&mut self, jobs: Vec<QueuedJob>) -> bool {
+    /// Lists `jobs` by the pins. Returns where the pinned ones run, in their order.
+    fn list(&mut self, jobs: Vec<QueuedJob>) -> Vec<RuntimeId> {
         self.status.queued_jobs = self.pins.arrange(jobs);
         self.status.queued_jobs.truncate(LISTED);
-        self.status.queued_jobs.first().is_some_and(|job| job.pinned)
+        let pinned = self.status.queued_jobs.iter().take_while(|job| job.pinned);
+        pinned.map(|job| job.pool).collect()
     }
 }
 
@@ -109,22 +110,23 @@ impl Board {
     }
 
     /// Shows `jobs`, which wait, with the pinned ones first. When they are all there are (`is_complete`), the pins of
-    /// others are forgotten. `change` changes the rest of the status with it. Returns whether one of them is pinned.
+    /// others are forgotten. `change` changes the rest of the status with it. Returns where the pinned
+    /// ones run.
     pub(crate) fn show_queue(
         &self,
         jobs: Vec<QueuedJob>,
         is_complete: bool,
         change: impl FnOnce(&mut FleetStatus),
-    ) -> bool {
+    ) -> Vec<RuntimeId> {
         let mut state = lock(&self.state);
         change(&mut state.status);
         if is_complete {
             state.pins.keep_only(&jobs);
         }
-        let has_pin = state.list(jobs);
+        let pinned = state.list(jobs);
         drop(state);
         self.touch();
-        has_pin
+        pinned
     }
 
     /// Pins the listed job `id` names, see [`Pins::add`].

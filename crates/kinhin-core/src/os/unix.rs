@@ -10,7 +10,7 @@ use std::path::Path;
 use objc2::rc::autoreleasepool;
 #[cfg(target_os = "macos")]
 use objc2_foundation::{NSArray, NSNumber, NSString, NSURL};
-use rustix::fs::{Access, FlockOperation, OFlags, access, flock, statvfs};
+use rustix::fs::{Access, FlockOperation, OFlags, StatVfsMountFlags, access, flock, statvfs};
 
 use super::{DiskSpace, FileKind};
 
@@ -80,6 +80,12 @@ pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
             total: stat.f_blocks.saturating_mul(stat.f_frsize),
         }
     })
+}
+
+pub(super) fn is_read_only_volume(path: &Path) -> io::Result<bool> {
+    statvfs(path)
+        .map_err(io::Error::from)
+        .map(|stat| stat.f_flag.contains(StatVfsMountFlags::RDONLY))
 }
 
 #[cfg(not(target_os = "macos"))]

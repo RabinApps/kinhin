@@ -49,6 +49,15 @@ pub(super) struct Occurrences {
     pub(super) partial: usize,
 }
 
+impl Occurrences {
+    /// Up to where the text can be cut off without cutting a secret. The end of a whole secret can also start another one,
+    /// so [`partial`](Self::partial) alone can lie inside of it.
+    pub(super) fn before_cut(&self) -> usize {
+        let around = self.ranges.iter().find(|range| range.contains(&self.partial));
+        around.map_or(self.partial, |range| range.start)
+    }
+}
+
 pub(super) fn occurrences<'n>(needles: impl IntoIterator<Item = &'n Needle>, text: &[u8]) -> Occurrences {
     let mut found = Vec::new();
     let mut partial = text.len();

@@ -243,6 +243,8 @@ fn rpc_type(node: &Value, at: &str) -> Result<Ty> {
     check_keywords(node, at)?;
     if let Some(reference) = node.get("$ref").and_then(Value::as_str) {
         let name = reference
+            .strip_prefix("rpc.schema.json")
+            .unwrap_or(reference)
             .strip_prefix("#/$defs/")
             .ok_or(format!("{at}: unsupported $ref {reference}"))?;
         let handwritten = HANDWRITTEN.into_iter().find(|(known, _)| *known == name);

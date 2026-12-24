@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kinhin_domain::Secret;
 
-use super::{Account, CredentialError, CredentialStore, Repaired, Settings, place};
+use super::{Account, CredentialError, CredentialStore, Repaired, Settings, place, place_in_ported_text};
 
 /// Reads tokens from `KINHIN_TOKEN_<ACCOUNT>`. What is saved lasts until the process ends and wins over the variable.
 pub(super) struct SessionStore {
@@ -31,10 +31,11 @@ impl Session {
 
 impl SessionStore {
     pub(super) fn new(settings: Settings) -> Self {
-        settings.log.info(
-            "keychain",
-            "token store: environment (KINHIN_TOKEN_STORE=env, debug build) — the Keychain is not used",
+        let message = format!(
+            "token store: environment (KINHIN_TOKEN_STORE=env, debug build) — {} is not used",
+            place_in_ported_text(settings.platform)
         );
+        settings.log.info("keychain", &message);
         Self {
             settings,
             session: Mutex::default(),

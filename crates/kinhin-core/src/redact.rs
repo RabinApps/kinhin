@@ -88,7 +88,7 @@ impl LogRedactor {
     /// has not arrived.
     #[must_use]
     pub fn showable(&self, text: &str) -> usize {
-        text.floor_char_boundary(self.occurrences(text.as_bytes()).partial)
+        text.floor_char_boundary(self.occurrences(text.as_bytes()).before_cut())
     }
 
     /// The masked start of `bytes`, about as much as the window holds.
@@ -97,7 +97,7 @@ impl LogRedactor {
             return self.redact(&String::from_utf8_lossy(bytes));
         };
         // Masking makes the text shorter, so the end of the window can show: leave out a secret it cuts.
-        let whole = self.occurrences(window).partial;
+        let whole = self.occurrences(window).before_cut();
         self.redact(&String::from_utf8_lossy(window.split_at(whole).0))
     }
 

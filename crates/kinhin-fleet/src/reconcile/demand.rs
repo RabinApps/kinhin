@@ -4,36 +4,44 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeError, ForgeJob, Timestamp};
+use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp};
 
 use super::queue::{Answer, by_repo, enqueued_at, merge, waiting};
 use crate::fleet::{Fleet, Forges};
+use crate::settings::Settings;
 
 /// The jobs of one pass.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Demand {
     /// How many wait.
     pub(super) depth: usize,
-    /// How many want a runner, by account, with their dates.
-    pub(super) jobs: BTreeMap<String, (i64, Vec<Timestamp>)>,
+    /// How many want a runner, by account and runtime, with their dates.
+    pub(super) jobs: BTreeMap<String, BTreeMap<RuntimeId, (i64, Vec<Timestamp>)>>,
     /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
     pub(super) failed: BTreeSet<String>,
-    /// The user wants one of the jobs to run next.
-    pub(super) has_pin: bool,
+    /// Where the jobs run that the user wants to run next, in their order.
+    pub(super) pins: Vec<RuntimeId>,
 }
 
 impl Demand {
-    fn new(answers: &[Answer], failed: BTreeSet<String>) -> Self {
+    fn new(answers: &[Answer], failed: BTreeSet<String>, settings: &Settings) -> Self {
         let wanted = answers.iter().filter(|answer| !answer.is_refused).map(|answer| {
-            let dates = answer.jobs.iter().filter_map(enqueued_at).collect();
-            let count = i64::try_from(answer.jobs.len()).unwrap_or(i64::MAX);
-            (answer.account.clone(), (count, dates))
+            let mut jobs = BTreeMap::<_, (i64, Vec<_>)>::new();
+            for job in &answer.jobs {
+                let runtime = settings.runtime_for(job);
+                if settings.runs(runtime) {
+                    let (count, dates) = jobs.entry(runtime).or_default();
+                    *count += 1;
+                    dates.extend(enqueued_at(job));
+                }
+            }
+            (answer.account.clone(), jobs)
         });
         Self {
             depth: answers.iter().map(|answer| answer.jobs.len()).sum(),
             jobs: wanted.collect(),
             failed,
-            has_pin: false,
+            pins: Vec::new(),
         }
     }
 }
@@ -47,8 +55,8 @@ impl Fleet {
             return Demand::default();
         }
         let (answers, failed) = self.read_queues(&forges).await;
-        let mut demand = Demand::new(&answers, failed);
-        demand.has_pin = self.publish_queue(&answers, &demand, is_paused);
+        let mut demand = Demand::new(&answers, failed, &self.parts.settings);
+        demand.pins = self.publish_queue(&answers, &demand, is_paused);
         if is_paused {
             // Nobody answering is not an empty queue.
             if demand.depth == 0 && !answers.is_empty() {
@@ -128,15 +136,17 @@ impl Fleet {
     }
 
     /// Shows the queue. When no forge answered the last one stays, with its date: an empty one would look healthy.
-    /// Returns whether one of the jobs is pinned.
-    fn publish_queue(&self, answers: &[Answer], demand: &Demand, is_paused: bool) -> bool {
+    /// Returns where the pinned jobs run.
+    fn publish_queue(&self, answers: &[Answer], demand: &Demand, is_paused: bool) -> Vec<RuntimeId> {
         if answers.is_empty() {
-            return false;
+            return Vec::new();
         }
         let now = self.now.get();
         // An account that did not answer may still have the job of a pin.
         let is_complete = demand.failed.is_empty();
-        self.board.show_queue(waiting(answers), is_complete, |status| {
+        let settings = &self.parts.settings;
+        let jobs = waiting(answers, |job| settings.runtime_for(job));
+        let mut pins = self.board.show_queue(jobs, is_complete, |status| {
             status.queue_polled_at = Some(now);
             status.queue_by_forge = answers
                 .iter()
@@ -146,6 +156,8 @@ impl Fleet {
                 status.queue_depth = demand.depth;
                 status.queue_by_repo = by_repo(answers);
             }
-        })
+        });
+        pins.retain(|runtime| settings.runs(*runtime));
+        pins
     }
 }

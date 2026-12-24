@@ -24,7 +24,11 @@ pub(crate) enum Command {
     /// Run the fleet and answer the app and the other commands, until SIGTERM or Ctrl-C
     ///
     /// The instances stay when it ends, and the next daemon goes on with them.
-    Daemon,
+    #[command(args_conflicts_with_subcommands = true)]
+    Daemon {
+        #[command(subcommand)]
+        service: Option<ServiceCommand>,
+    },
     /// Show the fleet's status
     ///
     /// Exits 0 when a daemon is running, 1 when it is not.
@@ -45,6 +49,23 @@ pub(crate) enum Command {
     },
 }
 
+/// What to do with the daemon as a service, which runs at login. `DaemonCommand` of the catalog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum ServiceCommand {
+    /// Install and start the daemon as a service of yours: with launchd on macOS, with systemd on Linux
+    Install,
+    /// Restart the installed daemon, draining first
+    ///
+    /// Jobs that run go on. New instances and tasks wait for the new daemon, and a pause or a stop survives.
+    Restart {
+        /// Do not wait for instances that are still starting, and cancel the tasks that run
+        #[arg(long)]
+        force: bool,
+    },
+    /// Stop the installed daemon and remove the service
+    Uninstall,
+}
+
 /// How a command answers.
 #[derive(Args, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Format {
@@ -60,7 +81,7 @@ impl Command {
     pub(crate) const fn is_json(&self) -> bool {
         match self {
             Self::Status(format) | Self::Stop(format) | Self::Pause(format) | Self::Resume(format) => format.json,
-            Self::Daemon | Self::Start | Self::Logs { .. } => false,
+            Self::Daemon { .. } | Self::Start | Self::Logs { .. } => false,
         }
     }
 }

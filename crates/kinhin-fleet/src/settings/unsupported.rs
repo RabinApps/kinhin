@@ -4,7 +4,7 @@ use kinhin_config::{
     Account, Alerts, Config, Docker, Eta, Fleet, Guest, Healing, ImageUpdates, Placement, Storage, TartCache,
     Telemetry, ToolchainCache, Vm,
 };
-use kinhin_domain::{ForgeId, RuntimeId};
+use kinhin_domain::{ForgeId, IsolationMode, RuntimeId};
 
 /// The value of `max_project_images` when the config has none.
 const MAX_PROJECT_IMAGES: i64 = 8;
@@ -12,8 +12,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs Docker containers for Gitea and Forgejo accounts so far, and this config asks for more: \
-     {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker or on the machine itself, for Gitea and Forgejo accounts, and this \
+     config asks for more: {}. Remove these settings or use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -73,8 +73,11 @@ fn sections(config: &Config) -> Vec<String> {
             "runtimes.budget",
         ),
         (
-            runtimes.is_some_and(|runtimes| !runtimes.routes.is_empty()),
-            "runtimes.routes",
+            runtimes.is_some_and(|runtimes| {
+                let mut routes = runtimes.routes.iter();
+                routes.any(|route| !matches!(route.runtime, RuntimeId::Docker | RuntimeId::Host))
+            }),
+            "runtimes.routes to a VM or an Apple container",
         ),
         (
             runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
@@ -101,6 +104,8 @@ fn sections(config: &Config) -> Vec<String> {
 
 fn limits(fleet: &Fleet, guest: &Guest) -> Vec<String> {
     let (default, default_guest) = (Fleet::default(), Guest::default());
+    // `isolation: strict` turns it on by itself, for Tart VMs, which this engine has none of.
+    let is_strict = fleet.isolation == Some(IsolationMode::Strict);
     in_use([
         (fleet.warm_pool > 0, "warm_pool"),
         (
@@ -109,7 +114,7 @@ fn limits(fleet: &Fleet, guest: &Guest) -> Vec<String> {
         ),
         (fleet.token_ttl != default.token_ttl, "token_ttl"),
         (guest.tart_path.is_some(), "tart_path"),
-        (guest.softnet, "tart_softnet"),
+        (guest.softnet && !is_strict, "tart_softnet"),
         (guest.image_bake_timeout.is_some(), "image_bake_timeout"),
         (guest.tart != default_guest.tart, "tart"),
     ])

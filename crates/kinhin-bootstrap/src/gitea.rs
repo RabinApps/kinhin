@@ -1,7 +1,9 @@
 //! Gitea and Forgejo. Both use Gitea's runner, `gitea-runner`, whose command line has `register` and `daemon` only.
 
+mod host;
 mod install;
 
+pub(crate) use host::host_registration;
 pub use install::gitea_runner_install_script;
 
 use kinhin_domain::{IsolationMode, RegistrationRequest};

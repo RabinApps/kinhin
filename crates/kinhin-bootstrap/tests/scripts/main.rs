@@ -6,6 +6,7 @@
 #![expect(clippy::expect_used, clippy::unwrap_used, reason = "helpers of these tests")]
 
 mod golden;
+mod host;
 mod request;
 #[cfg(unix)]
 mod shell;

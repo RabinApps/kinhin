@@ -1,0 +1,168 @@
+//! What is in the way of the fleet, as `kinhin doctor --json` says it: `DoctorReportBuilder.swift` and
+//! `SetupStatusComputer.swift`, for what this engine does.
+//!
+//! [`Exam`] holds what was found, and [`report`] turns it into the answer without asking anything. A part of Swift's
+//! report that nobody looked at is left out and named in `notChecked`, so it never counts as fine.
+
+mod accounts;
+mod docker;
+mod room;
+
+use kinhin_config::Config;
+use kinhin_core::host::HostResources;
+use kinhin_domain::{HostArch, HostOs};
+use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyTokenCheck};
+
+pub(crate) use accounts::{TokenFindings, TokenState, probed};
+
+use crate::DockerFindings;
+
+/// The parts of Swift's report that this doctor has no checks for, by their names there.
+const NOT_CHECKED: &[&str] = &[
+    "alerts",
+    "container",
+    "hostRuntime",
+    "imagePrune",
+    "imageTotalGB",
+    "install",
+    "sandbox",
+    "sandboxUser",
+    "security",
+    "storage",
+    "toolchainCache",
+];
+/// Those that only a Mac has.
+const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "tart", "tartBaseImage"];
+
+/// The config file.
+pub(crate) enum ConfigFound {
+    /// There is none.
+    Missing,
+    /// It does not load, for this reason.
+    Invalid(String),
+    /// It names no account.
+    Template,
+    /// It loads.
+    Good(Box<Config>),
+}
+
+impl ConfigFound {
+    pub(crate) fn config(&self) -> Option<&Config> {
+        match self {
+            Self::Good(config) => Some(config),
+            Self::Missing | Self::Invalid(_) | Self::Template => None,
+        }
+    }
+}
+
+/// Everything that was looked at.
+pub(crate) struct Exam {
+    pub(crate) os: HostOs,
+    pub(crate) host: HostResources,
+    /// Where the config file is, and what is in it.
+    pub(crate) path: String,
+    pub(crate) config: ConfigFound,
+    /// Why this daemon has no fleet, if it has none.
+    pub(crate) no_fleet: Option<String>,
+    pub(crate) docker: DockerFindings,
+    pub(crate) tokens: TokenFindings,
+    /// What the forges said about the tokens, if they were asked.
+    pub(crate) token_checks: Option<Vec<DoctorReplyTokenCheck>>,
+}
+
+/// The answer to `doctor`.
+pub(crate) fn report(exam: Exam) -> DoctorReply {
+    let config = exam.config.config();
+    let auth = accounts::auth(config, &exam.tokens);
+    let mut checks = vec![
+        host(exam.os, &exam.host),
+        config_file(&exam),
+        fleet(exam.no_fleet.as_deref()),
+    ];
+    checks.extend(accounts::checks(config, &exam.tokens));
+    let used = config
+        .and_then(|config| config.docker.as_ref())
+        .filter(|docker| docker.enabled);
+    let used = used.zip(exam.docker.health.as_ref());
+    checks.extend(used.into_iter().flat_map(|(docker, health)| {
+        docker::checks(exam.os, exam.host.arch, docker, health, exam.docker.image.as_ref())
+    }));
+    let not_checked = NOT_CHECKED.iter().chain(match exam.os {
+        HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
+        HostOs::Linux | HostOs::Windows => &[],
+    });
+    let tokens_work = exam.token_checks.iter().flatten().all(|check| check.ok);
+    DoctorReply {
+        ready: checks.iter().all(|check| check.ok) && auth.all_good && tokens_work,
+        auth,
+        capacity: config.and_then(|config| room::capacity(config, &exam.host)),
+        checks,
+        disk_pressure: config.and_then(|config| room::disk_pressure(config, &exam.host)),
+        docker: used.map(|(docker, health)| docker::section(exam.host.arch, docker, health, &exam.docker)),
+        docker_availability: docker::availability(exam.os, exam.host.memory_gb, exam.docker.is_installed),
+        host: DoctorReplyHost {
+            arm64: exam.host.arch == HostArch::Arm64,
+            free_disk_gb: exam.host.free_disk_gb.into(),
+            logical_cores: exam.host.logical_cores.into(),
+            memory_gb: exam.host.memory_gb.into(),
+        },
+        not_checked: not_checked.map(|name| (*name).to_owned()).collect(),
+        token_checks: exam.token_checks,
+    }
+}
+
+/// One row of the list. `action` is what Swift's app offers to repair it with.
+fn check(id: &str, title: &str, ok: bool, detail: impl Into<String>, action: Option<&str>) -> DoctorReplyCheck {
+    DoctorReplyCheck {
+        action: action.map(str::to_owned),
+        detail: detail.into(),
+        id: id.to_owned(),
+        ok,
+        title: title.to_owned(),
+    }
+}
+
+fn host(os: HostOs, host: &HostResources) -> DoctorReplyCheck {
+    let (title, ok) = match os {
+        HostOs::MacOs => ("Apple Silicon Mac", host.arch == HostArch::Arm64),
+        HostOs::Linux => ("Linux host", true),
+        HostOs::Windows => ("Windows host", true),
+    };
+    let detail = format!(
+        "{} cores · {} GB RAM · {} GB free disk",
+        host.logical_cores, host.memory_gb, host.free_disk_gb
+    );
+    check("arch", title, ok, detail, None)
+}
+
+fn config_file(exam: &Exam) -> DoctorReplyCheck {
+    let path = &exam.path;
+    let (ok, detail, action) = match &exam.config {
+        ConfigFound::Good(config) => {
+            let accounts = config.accounts.iter().map(|account| {
+                let place = account.instance.iter().map(|instance| format!(" @ {instance}"));
+                format!("{}: {}{}", account.name, account.scope, place.collect::<String>())
+            });
+            let accounts: Vec<_> = accounts.collect();
+            let labels = config.fleet.labels.join(",");
+            (true, format!("{} · labels: {labels}", accounts.join(", ")), None)
+        }
+        ConfigFound::Template => {
+            let detail = format!("template created — add an account in {path}");
+            (false, detail, Some("edit_config"))
+        }
+        // Swift only logs the reason.
+        ConfigFound::Invalid(why) => (false, format!("{path} (invalid): {why}"), Some("create_config")),
+        ConfigFound::Missing => (false, "not created yet".to_owned(), Some("create_config")),
+    };
+    check("config", "Config created", ok, detail, action)
+}
+
+/// Not in Swift, whose daemon does not run without a fleet. It also names the settings that this engine does not have.
+fn fleet(missing: Option<&str>) -> DoctorReplyCheck {
+    let detail = missing.unwrap_or("the daemon has loaded the config and the tokens");
+    check("daemon", "Daemon can run the fleet", missing.is_none(), detail, None)
+}
+
+#[cfg(test)]
+mod tests;

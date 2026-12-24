@@ -1,8 +1,8 @@
 //! Where kinhin keeps its tokens. Ported from `KeychainTokenStore`, `TokenFile`, `TokenKeySeal` and `TokenEncryption`.
 //!
 //! [`open`] picks the store of this host: on Linux a file that only its owner can read, encrypted when there is a key
-//! ([`encryption`]). A debug build with `KINHIN_TOKEN_STORE=env` reads tokens from the environment instead and keeps
-//! nothing. macOS and Windows have no store in Rust yet.
+//! ([`encryption`]), on Windows the Windows Credential Manager. A debug build with `KINHIN_TOKEN_STORE=env` reads tokens
+//! from the environment instead and keeps nothing. macOS has no store in Rust yet.
 //!
 //! Every call is synchronous and can wait: for the disk, for another process that holds the lock, or up to 20 seconds
 //! for `systemd-creds`. On the async runtime, call it in `spawn_blocking`.
@@ -22,6 +22,7 @@ mod file_store;
 mod key;
 #[cfg(unix)]
 mod key_seal;
+mod keyring_store;
 mod session_store;
 #[cfg(unix)]
 mod token_file;
@@ -29,6 +30,8 @@ mod token_file;
 pub use account::Account;
 pub use environment::Environment;
 pub use error::{CredentialError, StoreError};
+#[cfg(windows)]
+pub use keyring_store::credential_manager;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -39,10 +42,13 @@ use crate::log::Log;
 use crate::os::Os;
 use crate::paths::Platform;
 use crate::redact::LogRedactor;
+use keyring_store::KeyringStore;
 use session_store::SessionStore;
 
 /// Turns the environment into the store when its value is `env`. Debug builds only.
 const MODE_VARIABLE: &str = "KINHIN_TOKEN_STORE";
+/// What kinhin's tokens are stored under.
+const SERVICE: &str = "com.kinhin.runner";
 
 /// Keeps tokens. [`open`] makes one.
 pub trait CredentialStore: Send + Sync {
@@ -147,7 +153,7 @@ fn is_environment_mode(is_debug_build: bool, environment: &Environment) -> bool 
 /// The store of this host.
 ///
 /// # Errors
-/// [`StoreError::Unavailable`] on macOS and Windows, unless the environment is the store.
+/// [`StoreError::Unavailable`] on macOS, and for a platform that is not this host's, unless the environment is the store.
 pub fn open(settings: Settings) -> Result<Arc<dyn CredentialStore>, CredentialError> {
     if settings.uses_environment() {
         return Ok(Arc::new(SessionStore::new(settings)));
@@ -155,8 +161,23 @@ pub fn open(settings: Settings) -> Result<Arc<dyn CredentialStore>, CredentialEr
     match settings.platform {
         #[cfg(unix)]
         Platform::Linux => Ok(Arc::new(file_store::FileStore::new(settings))),
+        #[cfg(windows)]
+        Platform::Windows => credential_manager()
+            .map(|keyring| open_keyring(settings, keyring, SERVICE))
+            .map_err(CredentialError::from),
         platform => Err(StoreError::Unavailable { platform }.into()),
     }
+}
+
+/// The store of Windows over `keyring`, for the entries of `service`. [`open`] uses it with the Windows Credential
+/// Manager. A test brings a stand-in, or a service of its own so that it never touches kinhin's entries.
+#[must_use]
+pub fn open_keyring(
+    settings: Settings,
+    keyring: Arc<keyring_core::CredentialStore>,
+    service: &str,
+) -> Arc<dyn CredentialStore> {
+    Arc::new(KeyringStore::new(settings, keyring, service))
 }
 
 /// What messages call the place tokens are kept: "stored in the token file".
@@ -164,7 +185,16 @@ pub fn open(settings: Settings) -> Result<Arc<dyn CredentialStore>, CredentialEr
 pub const fn place(platform: Platform) -> &'static str {
     match platform {
         Platform::MacOs => "the Keychain",
-        Platform::Linux | Platform::Windows => "the token file",
+        Platform::Linux => "the token file",
+        Platform::Windows => "the Windows Credential Manager",
+    }
+}
+
+/// What the texts that come from Swift call that place: they name the Keychain on Linux too. Swift has none for Windows.
+const fn place_in_ported_text(platform: Platform) -> &'static str {
+    match platform {
+        Platform::MacOs | Platform::Linux => "the Keychain",
+        Platform::Windows => place(platform),
     }
 }
 

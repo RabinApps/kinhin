@@ -29,9 +29,35 @@ fn schema(name: &str) -> Value {
         .unwrap_or_else(|error| panic!("{name}: {error}"))
 }
 
+/// The schema of the Swift daemon with what only the Rust daemon has. Swift generates its own file and knows nothing of the
+/// other.
+fn with_rust_methods(mut swift: Value, rust: &Value) -> Result<Value> {
+    for section in ["$defs", "x-methods"] {
+        let added = rust.get(section).and_then(Value::as_object);
+        let all = swift.get_mut(section).and_then(Value::as_object_mut);
+        let (Some(added), Some(all)) = (added, all) else {
+            return Err(format!("no {section} object"));
+        };
+        for (name, definition) in added {
+            if all.insert(name.clone(), definition.clone()).is_some() {
+                return Err(format!("{section}: both schemas have {name}"));
+            }
+        }
+    }
+    let names = swift.pointer_mut("/$defs/RPCMethod/enum").and_then(Value::as_array_mut);
+    let added = rust.get("x-methods").and_then(Value::as_object).into_iter().flatten();
+    names
+        .ok_or("no RPCMethod enum")?
+        .extend(added.map(|(name, _)| json!(name)));
+    Ok(swift)
+}
+
 /// Every generated file, relative to the crate.
 fn generate() -> Result<Vec<(&'static str, String)>> {
-    let rpc = read_rpc(&schema("rpc.schema.json"))?;
+    let rpc = read_rpc(&with_rust_methods(
+        schema("rpc.schema.json"),
+        &schema("rpc-rust.schema.json"),
+    )?)?;
     let config = read_config(&schema("config.schema.json"))?;
     Ok(vec![
         ("src/generated/rpc.rs", rust::rpc(&rpc)?),
@@ -125,6 +151,18 @@ fn names_that_collide_in_the_generated_code_are_an_error() {
         read_rpc(&rpc_with(&values)).unwrap_err(),
         "Thing: two entries would be named \"Unknown\""
     );
+}
+
+#[test]
+fn a_name_that_both_schemas_have_is_an_error() {
+    let swift = || json!({"$defs": {"RPCMethod": {"enum": ["ping"]}}, "x-methods": {"ping": {"gated": false}}});
+    let merged = with_rust_methods(
+        swift(),
+        &json!({"$defs": {}, "x-methods": {"doctor": {"gated": false}}}),
+    );
+    assert_eq!(merged.unwrap()["$defs"]["RPCMethod"]["enum"], json!(["ping", "doctor"]));
+    let error = with_rust_methods(swift(), &json!({"$defs": {}, "x-methods": {"ping": {}}})).unwrap_err();
+    assert_eq!(error, "x-methods: both schemas have ping");
 }
 
 #[test]

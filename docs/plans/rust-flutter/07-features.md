@@ -33,6 +33,13 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 6. Healing advisors. Exit: decisions equal Swift on recorded prompts (Ollama); Foundation Models decision implemented. Test: advisor tests.
 7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`.
 
+### What exists
+
+The Rust daemon answers `doctor` over the RPC, see [rpc-protocol.md](../../rpc-protocol.md#4-methods). It checks the machine, the config, the
+tokens, Docker with its image, the capacity and the free disk, and names in `notChecked` what it does not check. The code is in `kinhin-daemon`,
+because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin-rs doctor`
+does not exist yet.
+
 ## Test migration
 Matching `KinhinKitTests` groups per area; golden doctor and telemetry corpora are new.
 

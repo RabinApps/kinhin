@@ -1,5 +1,7 @@
 //! The errors of this crate.
 
+use std::path::PathBuf;
+
 use kinhin_core::command::CommandError;
 use kinhin_domain::{CategorizedError, ErrorCategory, InstanceId};
 
@@ -75,6 +77,24 @@ pub enum Error {
          Turn share_cache off for this project"
     )]
     CacheUnsupported(InstanceId),
+    /// Something on the machine asks for isolation, which host mode does not have.
+    #[error(
+        "{0} asks for isolation on the host, but kinhin cannot run a CI runner agent inside the sandbox yet; no \
+         runner was started. Use a VM or container runtime, or set isolation: none on the route (it needs \
+         consent: true)"
+    )]
+    HostIsolation(String),
+    /// The runner agent for jobs on the machine itself is not there.
+    #[error("the runner agent for host mode is not installed: {} was not found", .0.display())]
+    HostAgentMissing(PathBuf),
+    /// The machine refused something that a runner on it needs.
+    #[error("host: {what} failed: {source}")]
+    HostFailed {
+        /// What was being done.
+        what: &'static str,
+        /// What the system said.
+        source: std::io::Error,
+    },
 }
 
 impl CategorizedError for Error {

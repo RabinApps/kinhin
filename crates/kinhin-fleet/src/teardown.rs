@@ -58,7 +58,10 @@ impl Fleet {
         for forge in self.forges().values() {
             self.remove_runners(&id, &**forge).await;
         }
-        let removed = self.parts.runtime.teardown(&id).await;
+        // The record stays until the instance is gone.
+        let record = self.store.get(id.as_str());
+        let runtime = record.map_or(&self.parts.runtime, |record| self.runtime_of(&record));
+        let removed = runtime.teardown(&id).await;
         removed.map_err(|error| error.to_string())
     }
 

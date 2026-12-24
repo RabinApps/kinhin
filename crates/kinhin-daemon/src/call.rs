@@ -7,8 +7,9 @@ use kinhin_core::log::Log;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, BenchStatusRequest, BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite,
-    ForgeId, ForgeJobsRequest, GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest, QueuedJobRequest,
-    RpcMethod, RpcRequest, RuntimeId, StatusRequest, TokenReplaceRequest, VmDeleteRequest,
+    ConfigValidateRequest, DoctorRequest, ForgeId, ForgeJobsRequest, GiteaTokenReplaceRequest, HealingEventRequest,
+    PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest, RuntimeId, StatusRequest, TokenReplaceRequest,
+    VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -114,6 +115,20 @@ pub enum Call {
     },
     /// Answers a `TelemetryStatus`.
     TelemetryStatus,
+    /// Answers a `HostInfoReply`.
+    HostInfo,
+    /// Answers a `ConfigReply`.
+    ConfigGet,
+    /// Answers a `ConfigValidation`.
+    ConfigValidate {
+        /// What to check, or the config file.
+        text: Option<String>,
+    },
+    /// Answers a `DoctorReply`.
+    Doctor {
+        /// Whether to ask the forges about the tokens.
+        check_tokens: bool,
+    },
 }
 
 /// Who answers a request.
@@ -142,6 +157,7 @@ const NEEDS_FORGE: Undecodable = Undecodable::Payload(r#"expected {"forge": "git
 const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#);
 const NEEDS_TOKEN: Undecodable = Undecodable::Payload(r#"expected {"token": "..."}"#);
 const NEEDS_ACCOUNT: Undecodable = Undecodable::Payload(r#"expected {"account": "...", "token": "..."}"#);
+const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_OPTIONS: Undecodable = Undecodable::Payload("expected benchmark options");
 
 /// Reads the parameters of `request`. It logs why wrong ones are, but never what they hold. Optional ones that are wrong
@@ -197,6 +213,17 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::HealingApprove => payload.event().map(|id| Call::HealingApprove { id }),
         RpcMethod::HealingDismiss => payload.event().map(|id| Call::HealingDismiss { id }),
         RpcMethod::TelemetryStatus => Ok(Call::TelemetryStatus),
+        RpcMethod::HostInfo => Ok(Call::HostInfo),
+        RpcMethod::ConfigGet => Ok(Call::ConfigGet),
+        // Wrong parameters are no reason to check another text than the client meant.
+        RpcMethod::ConfigValidate if request.payload.is_some() => payload
+            .read()
+            .map(|asked: ConfigValidateRequest| Call::ConfigValidate { text: asked.text })
+            .ok_or(NEEDS_TEXT),
+        RpcMethod::ConfigValidate => Ok(Call::ConfigValidate { text: None }),
+        RpcMethod::Doctor => Ok(Call::Doctor {
+            check_tokens: payload.read::<DoctorRequest>().and_then(|asked| asked.check_tokens) == Some(true),
+        }),
         RpcMethod::Unknown(_) => Err(Undecodable::Method),
     };
     call.map(Decoded::Call)

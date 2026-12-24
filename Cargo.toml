@@ -35,9 +35,11 @@ hkdf = "0.13"
 httpdate = "1"
 if-addrs = "0.16"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+keyring-core = "1"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSProcessInfo", "NSString", "NSURL", "NSValue"] }
 percent-encoding = "2"
+plist = { version = "1", default-features = false }
 proptest = "1"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "system-proxy"] }
@@ -53,6 +55,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-util = "0.7"
 unicode-segmentation = "1"
+win32job = "2"
+windows-native-keyring-store = "1"
 windows-version = "0.101"
 winsafe = { version = "0.0.29", features = ["advapi", "kernel"] }
 wiremock = "0.6"

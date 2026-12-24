@@ -17,6 +17,16 @@ pub(crate) fn built_mode(record: &VmRecord) -> IsolationMode {
     })
 }
 
+/// Where `record`'s instance is. One without a runtime is from a build that did not write it, and this engine has no
+/// other than these two.
+pub(crate) fn runtime_of(record: &VmRecord) -> RuntimeId {
+    if record.runtime_id() == Some(RuntimeId::Host) {
+        RuntimeId::Host
+    } else {
+        RuntimeId::Docker
+    }
+}
+
 /// Whether `record`'s instance serves one job and must not be used after it.
 pub(crate) fn is_strict(record: &VmRecord) -> bool {
     built_mode(record) == IsolationMode::Strict
@@ -59,19 +69,30 @@ impl Settings {
         let required = account.map(|account| account.isolation).or_else(strictest);
         // The modes are ordered from the strictest.
         let is_enough = built_mode(record) <= required.unwrap_or(IsolationMode::Strict);
-        let is_foreign = record.outside_runner == Some(true) || record.runtime_id() == Some(RuntimeId::Host);
+        let is_foreign = record.outside_runner == Some(true);
+        if runtime_of(record) == RuntimeId::Host {
+            // Its jobs were sent there without isolation. Who may do that was settled with the route.
+            return !is_refused && !is_foreign && self.runs(RuntimeId::Host);
+        }
         !is_refused && is_enough && !is_foreign && (is_strict(record) || self.meets_guest_settings(record))
     }
 
-    /// Writes into the record of a new instance what it is built with. `account` is the one it is for.
-    pub(crate) fn stamp(&self, record: &mut VmRecord, account: IsolationMode) {
+    /// Writes into the record of a new instance on `runtime` what it is built with. `account` is the isolation of the
+    /// one it is for.
+    pub(crate) fn stamp(&self, record: &mut VmRecord, runtime: RuntimeId, account: IsolationMode) {
+        record.set_runtime_id(Some(runtime));
+        record.runners = Some(self.runners);
+        record.softnet = Some(false);
+        if runtime == RuntimeId::Host {
+            // It has no size, no isolation and no user of its own, whatever the account asks for.
+            record.sandbox = Some(false);
+            record.runner_sudo = Some(false);
+            return;
+        }
         let route = self.route(IsolationPolicy::new(account, false, JobOrigin::Unknown));
-        record.set_runtime_id(Some(RuntimeId::Docker));
         record.cpus = Some(self.shape.cpu);
         record.memory_gb = Some(self.shape.memory_gb);
         record.isolation = Some(account.as_str().to_owned());
-        record.runners = Some(self.runners);
-        record.softnet = Some(false);
         record.sandbox = Some(route.runner_sandbox);
         record.runner_sudo = Some(route.runner_user_sudo);
     }

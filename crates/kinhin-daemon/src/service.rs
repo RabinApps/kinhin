@@ -4,6 +4,7 @@
 //! `status` says what is missing, and everything that may have changed that tries again (`reload_config`, a new token,
 //! `start`). That is setup mode.
 
+mod examine;
 mod reload;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -34,6 +35,8 @@ const NOT_PORTED: &[RpcMethod] = &[
 /// The daemon's engine, or why there is none.
 pub(crate) struct Service {
     workshop: Workshop,
+    /// Of kinhin, for clients.
+    version: String,
     /// A leaf lock, held only to read or replace it. Changes come one at a time, because the server puts them in line.
     fleet: Mutex<Fleet>,
     /// How to start the first engine: what a restart handed over. It waits as long as there is none. A leaf lock too.
@@ -58,9 +61,10 @@ enum Launch {
 
 impl Service {
     /// A service without an engine. [`open`](Self::open) makes it.
-    pub(crate) fn new(workshop: Workshop, handoff: Option<Handoff>) -> Self {
+    pub(crate) fn new(workshop: Workshop, handoff: Option<Handoff>, version: String) -> Self {
         Self {
             workshop,
+            version,
             fleet: Mutex::new(Fleet::Missing("the daemon is starting".to_owned())),
             handoff: Mutex::new(handoff),
         }
@@ -207,6 +211,10 @@ impl Handler for Service {
             Call::HealingStatus | Call::HealingApprove { .. } | Call::HealingDismiss { .. } => {
                 return Err(not_ported("the healing agent"));
             }
+            Call::HostInfo => return self.host_info().await,
+            Call::ConfigGet => return self.config_file().await,
+            Call::ConfigValidate { text } => return self.validate_config(text).await,
+            Call::Doctor { check_tokens } => return self.doctor(check_tokens).await,
             Call::TelemetryStatus => return Err(not_ported("telemetry")),
         }
         Ok(Answer::empty())

@@ -6,6 +6,7 @@ use tokio::time::Instant;
 use super::Worker;
 use super::verdict::{Answer, Question, Verdict};
 use crate::error::LifecycleError;
+use crate::isolation::runtime_of;
 
 /// Asks now and then whether an instance is alive.
 struct Liveness {
@@ -34,7 +35,7 @@ impl Worker {
             // A runner that came online proves that the start worked. A script that ended well does not.
             if verdict.has_been_online() && !has_worked {
                 has_worked = true;
-                self.fleet.start_worked();
+                self.fleet.start_worked(runtime_of(&self.record));
             }
             if let Some(reason) = reason {
                 return Ok(reason);
@@ -65,7 +66,9 @@ impl Worker {
             Answer::Finished => Some(self.finished(question)),
             Answer::NeverRegistered => {
                 self.warn("its runners never came online");
-                self.fleet.start_failed("runner did not register within timeout");
+                let runtime = runtime_of(&self.record);
+                self.fleet
+                    .start_failed(runtime, "runner did not register within timeout");
                 Some("registration timeout".to_owned())
             }
             Answer::Partial { missing, left } => {
@@ -79,7 +82,7 @@ impl Worker {
     fn finished(&self, question: Question) -> String {
         // Such a runner can come and go without any list that shows it online.
         if question == Question::Gone && self.is_one_job() {
-            self.fleet.start_worked();
+            self.fleet.start_worked(runtime_of(&self.record));
         }
         "jobs finished".to_owned()
     }
@@ -101,7 +104,7 @@ impl Worker {
             return None;
         }
         liveness.asked = Instant::now();
-        let problem = match self.fleet.parts.runtime.state(&self.id).await {
+        let problem = match self.runtime().state(&self.id).await {
             Ok(InstanceState::Running) => {
                 liveness.misses = 0;
                 return None;

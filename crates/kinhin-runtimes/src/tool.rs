@@ -89,7 +89,7 @@ impl Tool {
 
 /// The only place that turns a command without a result into an error, so a cancelled one is always
 /// [`RuntimeError::Cancelled`].
-fn no_result(error: CommandError) -> RuntimeError {
+pub(crate) fn no_result(error: CommandError) -> RuntimeError {
     match error {
         CommandError::Cancelled => RuntimeError::Cancelled,
         other => Error::Command(other).into(),

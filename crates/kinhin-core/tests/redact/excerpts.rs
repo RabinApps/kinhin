@@ -70,3 +70,22 @@ fn the_end_of_a_huge_text_starts_with_a_whole_line() {
         assert_eq!(redactor.tail(&text, usize::MAX).len(), expected);
     }
 }
+
+/// Its last character then also looks like the start of another copy. About one token in 16 is like that.
+#[test]
+fn a_secret_that_ends_as_it_starts_is_not_cut() {
+    let redactor = knowing(&["2abcdefgh2"]);
+    for (text, expected) in [
+        ("line 2abcdefgh2", 5),
+        ("line 2abc", 5),
+        ("line 2abcdefgh2 ", 16),
+        ("2abcdefgh2 2abcdefgh2", 11),
+        ("", 0),
+    ] {
+        assert_eq!(redactor.showable(text), expected, "{text}");
+    }
+    let window = 16 * 1024;
+    let text = "x".repeat(window - 11) + " 2abcdefgh2 and more";
+    let shown = redactor.excerpt(text.as_bytes(), usize::MAX);
+    assert!(shown.ends_with("xx "), "{:?}", shown.get(window - 20..));
+}

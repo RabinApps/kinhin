@@ -91,8 +91,8 @@ async fn a_daemon_that_refuses_or_breaks_is_a_failure() {
     }
 }
 
-const ACCOUNT: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'http://127.0.0.1:1', allow_insecure_http: true}]\n";
-const DOCKER: &str = "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\n";
+pub const ACCOUNT: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'http://127.0.0.1:1', allow_insecure_http: true}]\n";
+pub const DOCKER: &str = "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\n";
 
 /// Without a daemon the fleet runs in the terminal. There is no Docker and no forge here, so it is told to end at once.
 #[tokio::test]
@@ -142,7 +142,8 @@ async fn what_is_missing_has_an_exit_code_of_its_own() {
     assert_eq!((no_token.code, no_token.stderr.as_str()), (5, text));
 }
 
-/// The token file is damaged on Linux. The other systems have no store yet.
+/// The token file is damaged on Linux, and macOS has no store yet. Windows would open the real one of this user.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_store_that_cannot_be_read_is_an_auth_failure() {
     let mut world = World::new();
@@ -166,6 +167,10 @@ async fn nothing_starts_that_could_not_be_ended() {
             "{outcome:?}"
         );
     }
+    world.is_deaf = true;
+    let outcome = world.run(&["daemon", "restart"]).await;
+    assert_eq!(outcome.code, 1);
+    assert!(outcome.stderr.starts_with("kinhin: cannot listen for signals: "));
 }
 
 #[tokio::test]
@@ -186,8 +191,8 @@ async fn nothing_runs_without_a_way_to_mask_credentials() {
 async fn a_wrong_instance_prefix_stops_every_command_that_makes_instances() {
     let mut world = World::new();
     world.set("KINHIN_INSTANCE_PREFIX", "Not OK");
-    for command in ["start", "daemon", "status"] {
-        let outcome = world.run(&[command]).await;
+    for command in [&["start"][..], &["daemon"], &["status"], &["daemon", "restart"]] {
+        let outcome = world.run(command).await;
         assert_eq!(outcome.code, 1);
         assert!(outcome.stderr.contains("KINHIN_INSTANCE_PREFIX"), "{outcome:?}");
     }

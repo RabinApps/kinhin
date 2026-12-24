@@ -8,7 +8,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::Worker;
 use crate::error::LifecycleError;
-use crate::live_log::{TAIL, TAIL_AGAIN};
+use crate::isolation::runtime_of;
+use crate::live_log::scripts;
 
 /// How long one stream may take. The script ends by itself a minute earlier.
 const TIMEOUT: Duration = Duration::from_mins(6 * 60 + 1);
@@ -36,12 +37,13 @@ impl Worker {
         let log = fleet.live_logs.open(&self.id);
         let file = |chunk: &str| log.append(chunk, fleet.now.get(), &fleet.parts.redactor);
         let mut wait = WAIT;
-        let mut script = TAIL;
+        let (all, new) = scripts(runtime_of(&self.record));
+        let mut script = all;
         loop {
             self.info("streaming live step output");
             log.begin_stream();
             let began = Instant::now();
-            let runtime = &fleet.parts.runtime;
+            let runtime = self.runtime();
             let ended = runtime.stream_exec(&self.id, ip, script, TIMEOUT, stop, &file).await;
             match ended {
                 _ if stop.is_cancelled() => return,
@@ -53,7 +55,7 @@ impl Worker {
                 Err(error) => self.info(&format!("live step output ended: {error}; retrying")),
             }
             // What is there by now was read.
-            script = TAIL_AGAIN;
+            script = new;
             if began.elapsed() >= HEALTHY {
                 wait = WAIT;
             }

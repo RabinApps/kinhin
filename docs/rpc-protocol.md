@@ -124,6 +124,21 @@ gives each method's request and response type. Types marked * are defined in the
 | `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; any other id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
+Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). They change nothing, take no gate, and also
+work when the daemon has no engine.
+
+| Method | Request payload | Response payload | Effect |
+|---|---|---|---|
+| `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine |
+| `config_get` | none | `ConfigReply` | The text of `config.yaml`, its path, a `revision` that changes with it, and the `problem` when it does not load |
+| `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error |
+| `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
+
+- **Secrets in `config_get`:** the config holds no tokens, but the address of a webhook can be one. Only its scheme and host are sent, and everything else that
+  looks like a credential is masked. While the config does not load, every address is cut. `masked` is then true, and the text must not be saved as the file.
+- **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
+  about them. The check `daemon` is new: it fails while the daemon has no engine, and says why.
+
 Special cases:
 - **Token methods** answer `ok` for an account the engine does not have (`replace_token` with no GitHub account included); the token is ignored and logged.
 - **No engine** (defined in the handler, but the Swift daemon cannot reach it: a rebuild that fails keeps the previous engine): `cancel_tasks`, `drain`, `undrain` and `resume` still succeed when the task scheduler exists. `status` succeeds only

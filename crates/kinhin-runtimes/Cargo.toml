@@ -21,9 +21,21 @@ serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
 tokio-util.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+win32job.workspace = true
+winsafe.workspace = true
 
 [dev-dependencies]
 kinhin-testkit.workspace = true
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "signal", "test-util"] }
+
+[[test]]
+name = "host_mode"
+# The binary is also the programs that host mode runs, so it has a `main` of its own.
+harness = false

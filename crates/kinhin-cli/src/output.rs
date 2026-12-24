@@ -43,9 +43,14 @@ impl Output {
         write_line(&mut *self.stdout, text);
     }
 
+    /// Prints `text` for the user, not for a script that reads the output.
+    pub(crate) fn note(&mut self, text: &str) {
+        write_line(&mut *self.stderr, text);
+    }
+
     /// Prints a problem that does not stop the command. It goes to standard error, so that a document stays readable.
     pub(crate) fn warn(&mut self, text: &str) {
-        write_line(&mut *self.stderr, &format!("warning: {text}"));
+        self.note(&format!("warning: {text}"));
     }
 
     /// Prints `document` as JSON, indented and with sorted keys.

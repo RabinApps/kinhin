@@ -12,6 +12,8 @@ pub(crate) const CONFIG: u8 = 3;
 pub(crate) const RUNTIME: u8 = 4;
 /// A token is the problem.
 pub(crate) const AUTH: u8 = 5;
+/// The user asked the command to end: 128 and the number of SIGINT.
+pub(crate) const CANCELLED: u8 = 130;
 
 /// Why a command failed, in the words the user reads, and its exit code.
 #[derive(Debug, PartialEq, Eq)]

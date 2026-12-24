@@ -1,0 +1,523 @@
+//! `SetupStatusComputerTests`, `DoctorReportTests` and `AuthStatusReportTests`, for what this doctor looks at.
+
+use std::collections::BTreeMap;
+
+use kinhin_config::{Facts, Machine, load};
+use kinhin_domain::{HostFacts, InstanceNaming, LinuxPlatform, OsVersion, RuntimeHealth};
+use kinhin_runtimes::DockerVersions;
+use kinhin_schema::rpc::DoctorReplyCapacity;
+
+use super::*;
+use crate::ImageFound;
+
+const ACCOUNT: &str = "{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+const DOCKER: &str = "docker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 20, platform: linux/amd64}";
+const PREPARE: &str = "kinhin image prepare --docker --target runner";
+
+fn config_with(os: HostOs, accounts: &str, more: &str) -> Config {
+    let facts = Facts {
+        host: HostFacts {
+            os,
+            arch: HostArch::Arm64,
+            memory_gb: 64,
+            os_version: OsVersion {
+                major: 26,
+                minor: 0,
+                patch: 0,
+            },
+        },
+        naming: &InstanceNaming::default(),
+        home: "/home/me",
+        support_directory: "/home/me/kinhin",
+        time_zone: "UTC",
+        probe: &Machine,
+    };
+    let text = format!("accounts: [{accounts}]\n{more}\n");
+    load(&text, &facts).unwrap().config
+}
+
+fn config(more: &str) -> Config {
+    config_with(HostOs::Linux, ACCOUNT, &format!("{DOCKER}\nmax_runners: 10\n{more}"))
+}
+
+fn tokens(state: TokenState) -> TokenFindings {
+    TokenFindings {
+        place: "the token file",
+        accounts: BTreeMap::from([("gitea".to_owned(), state)]),
+        forges: BTreeMap::new(),
+    }
+}
+
+/// A machine on which nothing is in the way.
+fn healthy() -> Exam {
+    Exam {
+        os: HostOs::Linux,
+        host: HostResources {
+            logical_cores: 16,
+            memory_gb: 64,
+            free_disk_gb: 500,
+            arch: HostArch::X86_64,
+        },
+        path: "/config.yaml".to_owned(),
+        config: ConfigFound::Good(Box::new(config(""))),
+        no_fleet: None,
+        docker: DockerFindings {
+            is_installed: true,
+            health: Some(RuntimeHealth::Ready),
+            image: Some(ImageFound::Yes("amd64".to_owned())),
+            versions: None,
+            has_sandbox: None,
+        },
+        tokens: tokens(TokenState::Stored),
+        token_checks: None,
+    }
+}
+
+fn row<'a>(reply: &'a DoctorReply, id: &str) -> (bool, &'a str, Option<&'a str>) {
+    let row = reply.checks.iter().find(|check| check.id == id).unwrap();
+    (row.ok, &row.detail, row.action.as_deref())
+}
+
+#[test]
+fn a_machine_with_everything_is_ready() {
+    let reply = report(healthy());
+    assert!(reply.ready);
+    let ids: Vec<_> = reply.checks.iter().map(|check| check.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "arch",
+            "config",
+            "daemon",
+            "account-token-gitea",
+            "docker-cli",
+            "docker-image"
+        ]
+    );
+    assert!(reply.checks.iter().all(|check| check.ok));
+    assert_eq!(row(&reply, "arch").1, "16 cores · 64 GB RAM · 500 GB free disk");
+    let config = row(&reply, "config").1;
+    assert!(
+        config.starts_with("gitea: acme/api @ https://git.example.com · labels: "),
+        "{config}"
+    );
+    assert_eq!(reply.checks[3].title, "Gitea token stored (gitea)");
+    assert!(!reply.host.arm64);
+    assert_eq!(
+        (reply.host.logical_cores, reply.host.memory_gb, reply.host.free_disk_gb),
+        (16, 64, 500)
+    );
+    assert_eq!((reply.disk_pressure, reply.token_checks), (None, None));
+}
+
+/// What nobody looked at is named, so that a client cannot take it for good.
+#[test]
+fn what_is_not_checked_is_named() {
+    let names = |os| report(Exam { os, ..healthy() }).not_checked;
+    assert_eq!(names(HostOs::Linux), NOT_CHECKED);
+    assert_eq!(names(HostOs::Windows), NOT_CHECKED);
+    assert_eq!(names(HostOs::MacOs), [NOT_CHECKED, NOT_CHECKED_ON_A_MAC].concat());
+}
+
+#[test]
+fn only_a_mac_needs_a_certain_processor() {
+    for (os, arch, title, ok) in [
+        (HostOs::MacOs, HostArch::Arm64, "Apple Silicon Mac", true),
+        (HostOs::MacOs, HostArch::X86_64, "Apple Silicon Mac", false),
+        (HostOs::Linux, HostArch::X86_64, "Linux host", true),
+        (HostOs::Windows, HostArch::Arm64, "Windows host", true),
+    ] {
+        let mut exam = healthy();
+        exam.os = os;
+        exam.host.arch = arch;
+        let reply = report(exam);
+        assert_eq!((reply.checks[0].title.as_str(), reply.checks[0].ok), (title, ok));
+        assert_eq!(reply.host.arm64, arch == HostArch::Arm64);
+    }
+}
+
+#[test]
+fn without_a_config_nothing_else_is_asked_of_it() {
+    for (config, detail, action) in [
+        (ConfigFound::Missing, "not created yet", "create_config"),
+        (
+            ConfigFound::Invalid("bad indentation".to_owned()),
+            "/config.yaml (invalid): bad indentation",
+            "create_config",
+        ),
+        (
+            ConfigFound::Template,
+            "template created — add an account in /config.yaml",
+            "edit_config",
+        ),
+    ] {
+        let reply = report(Exam {
+            config,
+            no_fleet: Some("no config".to_owned()),
+            ..healthy()
+        });
+        assert!(!reply.ready && !reply.auth.all_good);
+        assert_eq!(row(&reply, "config"), (false, detail, Some(action)));
+        assert_eq!(row(&reply, "daemon"), (false, "no config", None));
+        assert_eq!(reply.checks.len(), 3);
+        assert_eq!(
+            (reply.docker, reply.capacity, reply.auth.accounts),
+            (None, None, vec![])
+        );
+    }
+}
+
+#[test]
+fn an_account_needs_a_token() {
+    for (state, detail, checked, action) in [
+        (
+            TokenState::Stored,
+            "stored in the token file · scope: acme/api",
+            (true, "stored in the token file"),
+            Some("replace_account_token"),
+        ),
+        (
+            TokenState::Missing,
+            "no token stored — run: kinhin auth set --account gitea",
+            (
+                false,
+                "a token for acme/api is required (kinhin auth set --account gitea)",
+            ),
+            Some("enter_account_token"),
+        ),
+        (
+            TokenState::Unreadable("locked".to_owned()),
+            "locked",
+            (false, "locked"),
+            None,
+        ),
+    ] {
+        let is_stored = state == TokenState::Stored;
+        let reply = report(Exam {
+            tokens: tokens(state),
+            ..healthy()
+        });
+        let account = &reply.auth.accounts[0];
+        assert_eq!((account.detail.as_str(), account.stored), (detail, is_stored));
+        assert_eq!((reply.ready, reply.auth.all_good), (is_stored, is_stored));
+        assert_eq!(row(&reply, "account-token-gitea"), (checked.0, checked.1, action));
+    }
+    // One that was not looked for is not there.
+    let mut exam = healthy();
+    exam.tokens.accounts.clear();
+    assert!(!report(exam).ready);
+}
+
+#[test]
+fn each_forge_has_a_row() {
+    let accounts = "{name: work, forge: gitea, scope: acme/web, instance: 'https://a.example.com'}, \
+                    {name: gitea, forge: gitea, scope: acme/api, instance: 'https://b.example.com'}, \
+                    {name: codeberg, forge: forgejo, scope: acme/app, instance: 'https://codeberg.org'}, \
+                    {name: hub, forge: github, scope: acme/hub}";
+    let mut exam = healthy();
+    exam.config = ConfigFound::Good(Box::new(config_with(HostOs::Linux, accounts, DOCKER)));
+    exam.tokens.accounts = BTreeMap::from([
+        ("gitea".to_owned(), TokenState::Stored),
+        ("codeberg".to_owned(), TokenState::Unreadable("locked".to_owned())),
+        ("hub".to_owned(), TokenState::Stored),
+    ]);
+    let rows = report(exam).auth.forges;
+    let rows = rows
+        .iter()
+        .map(|row| (row.id.as_str(), row.detail.as_str(), row.stored));
+    // The account with the name of its forge comes before the first one.
+    assert_eq!(
+        rows.collect::<Vec<_>>(),
+        [
+            ("github", "stored in the token file · scope: acme/hub", true),
+            (
+                "gitea",
+                "stored in the token file · scope: acme/api @ https://b.example.com",
+                true
+            ),
+            ("forgejo", "locked", false),
+        ]
+    );
+}
+
+#[test]
+fn a_forge_without_an_account_says_what_to_add() {
+    let mut exam = healthy();
+    exam.config = ConfigFound::Missing;
+    exam.tokens.forges = BTreeMap::from([("forgejo", TokenState::Stored)]);
+    let rows = report(exam).auth.forges;
+    let details: Vec<_> = rows.iter().map(|row| row.detail.as_str()).collect();
+    assert_eq!(
+        details,
+        [
+            "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+            "no token stored — add a gitea account to config.yaml, then run: kinhin auth set --account NAME",
+            "stored in the token file — add a forgejo account to config.yaml to use it",
+        ]
+    );
+    assert!(rows.iter().all(|row| !row.configured && row.scope.is_none()));
+
+    let missing = report(Exam {
+        tokens: tokens(TokenState::Missing),
+        ..healthy()
+    });
+    let gitea = &missing.auth.forges[1];
+    assert_eq!(gitea.detail, "no token stored — run: kinhin auth set --account gitea");
+    assert_eq!(
+        (gitea.scope.as_deref(), gitea.instance.as_deref(), gitea.configured),
+        (Some("acme/api"), Some("https://git.example.com"), true)
+    );
+}
+
+#[test]
+fn a_refused_token_is_in_the_way() {
+    let config = config("");
+    let account = &config.accounts[0];
+    let good = probed(account, Ok(()));
+    assert_eq!(
+        (good.message.as_str(), good.fix.as_deref(), good.ok),
+        ("Token works against acme/api @ https://git.example.com", None, true)
+    );
+    let bad = probed(account, Err("401".to_owned()));
+    assert_eq!(
+        (bad.message.as_str(), bad.fix.as_deref(), bad.ok),
+        (
+            "Token check failed: 401",
+            Some("kinhin auth set --account gitea"),
+            false
+        )
+    );
+    for (checks, ready) in [(vec![good.clone()], true), (vec![good, bad], false)] {
+        let reply = report(Exam {
+            token_checks: Some(checks.clone()),
+            ..healthy()
+        });
+        assert_eq!((reply.ready, reply.token_checks), (ready, Some(checks)));
+    }
+}
+
+#[test]
+fn docker_has_to_work() {
+    let missing = || RuntimeHealth::Missing {
+        tool: "docker".to_owned(),
+        fix: "install it".to_owned(),
+    };
+    let broken = || RuntimeHealth::Broken("start it".to_owned());
+    for (os, health, state, fix, detail, action) in [
+        (
+            HostOs::Linux,
+            missing(),
+            "missing",
+            "install it",
+            "jobs on this Linux host run in Docker, which is not installed",
+            Some("install_docker"),
+        ),
+        (
+            HostOs::Windows,
+            missing(),
+            "missing",
+            "install it",
+            "jobs on this Windows PC run in Docker, which is not installed",
+            Some("install_docker"),
+        ),
+        (
+            HostOs::MacOs,
+            missing(),
+            "missing",
+            "install it",
+            "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)",
+            Some("install_docker"),
+        ),
+        (HostOs::Linux, broken(), "broken", "start it", "start it", None),
+    ] {
+        let mut exam = healthy();
+        exam.os = os;
+        exam.docker.health = Some(health);
+        exam.docker.image = None;
+        let reply = report(exam);
+        assert!(!reply.ready);
+        assert_eq!(row(&reply, "docker-cli"), (false, detail, action));
+        assert_eq!(
+            row(&reply, "docker-image"),
+            (
+                false,
+                "run after the Docker daemon is reachable",
+                Some("prepare_docker_image")
+            )
+        );
+        let docker = reply.docker.unwrap();
+        assert_eq!(
+            (
+                docker.ok,
+                docker.state.as_str(),
+                docker.fix.as_deref(),
+                docker.image_found
+            ),
+            (false, state, Some(fix), false)
+        );
+    }
+}
+
+#[test]
+fn the_image_has_to_be_there_and_to_fit() {
+    let mismatch = format!("image is arm64 but docker.platform is linux/amd64: {PREPARE}");
+    for (image, ok, fix, detail) in [
+        (ImageFound::Yes("amd64".to_owned()), true, None, "image 'runner' found"),
+        // Docker does not say what it is for.
+        (ImageFound::Yes(String::new()), true, None, "image 'runner' found"),
+        (
+            ImageFound::Yes("arm64".to_owned()),
+            false,
+            Some(mismatch.as_str()),
+            "image 'runner' is arm64 but docker.platform is linux/amd64 — run image prepare",
+        ),
+        (ImageFound::No, false, Some(PREPARE), "image 'runner' not local yet"),
+        (
+            ImageFound::Unknown("timed out".to_owned()),
+            false,
+            Some("could not look for image 'runner': timed out"),
+            "could not look for image 'runner': timed out",
+        ),
+    ] {
+        let mut exam = healthy();
+        exam.docker.image = Some(image.clone());
+        let reply = report(exam);
+        assert_eq!(reply.ready, ok);
+        let action = (!ok).then_some("prepare_docker_image");
+        assert_eq!(row(&reply, "docker-image"), (ok, detail, action));
+        let docker = reply.docker.unwrap();
+        assert_eq!((docker.ok, docker.state.as_str()), (true, "ready"));
+        assert_eq!(docker.fix.as_deref(), fix);
+        let architecture = match image {
+            ImageFound::Yes(name) => (true, Some(name).filter(|name| !name.is_empty())),
+            ImageFound::No | ImageFound::Unknown(_) => (false, None),
+        };
+        assert_eq!((docker.image_found, docker.image_architecture), architecture);
+    }
+}
+
+#[test]
+fn emulation_and_known_escapes_are_noted() {
+    let mut exam = healthy();
+    exam.host.arch = HostArch::Arm64;
+    exam.docker.versions = Some(DockerVersions {
+        desktop: None,
+        runc: Some("1.1.12".to_owned()),
+    });
+    exam.config = ConfigFound::Good(Box::new(config_with(
+        HostOs::Linux,
+        ACCOUNT,
+        &DOCKER.replace("max_slots", "runtime_sandbox: gvisor, max_slots"),
+    )));
+    exam.docker.has_sandbox = Some(false);
+    let reply = report(exam);
+    let image = row(&reply, "docker-image").1;
+    assert_eq!(
+        image,
+        format!("image 'runner' found · {}", LinuxPlatform::EMULATION_NOTICE)
+    );
+    let docker = reply.docker.unwrap();
+    let note = docker.note.unwrap();
+    assert!(note.starts_with(LinuxPlatform::EMULATION_NOTICE), "{note}");
+    assert!(note.contains(" · runc 1.1.12 has known container escapes"), "{note}");
+    assert_eq!(docker.versions.unwrap().runc.as_deref(), Some("1.1.12"));
+    assert_eq!(
+        (docker.runtime_sandbox.as_deref(), docker.sandbox_found),
+        (Some("gvisor"), Some(false))
+    );
+}
+
+#[test]
+fn docker_desktop_needs_memory() {
+    for (os, memory_gb, reason) in [
+        (HostOs::Windows, 4, None),
+        (
+            HostOs::Windows,
+            3,
+            Some("Docker Desktop needs at least 4 GB of RAM (this PC has 3 GB)."),
+        ),
+        (HostOs::Linux, 3, None),
+    ] {
+        let mut exam = healthy();
+        exam.os = os;
+        exam.host.memory_gb = memory_gb;
+        let found = report(exam).docker_availability;
+        assert_eq!(
+            (found.supported, found.reason.as_deref(), found.installed),
+            (reason.is_none(), reason, true)
+        );
+    }
+}
+
+fn capacity(cores: u32, memory_gb: u32, free_disk_gb: u32, more: &str) -> DoctorReplyCapacity {
+    let mut exam = healthy();
+    exam.host.logical_cores = cores;
+    exam.host.memory_gb = memory_gb;
+    exam.host.free_disk_gb = free_disk_gb;
+    exam.config = ConfigFound::Good(Box::new(config(more)));
+    report(exam).capacity.unwrap()
+}
+
+/// `CapacityTests`. 2 cores and 4 GB of memory are kept for the machine.
+#[test]
+fn the_scarcest_resource_limits_the_containers() {
+    for ((cores, memory, disk), instances, limit, fits) in [
+        ((8, 64, 500), 3, "cpu (need 2 cores per VM, 6 usable)", true),
+        ((64, 16, 500), 3, "memory (need 4 GB per VM, 12 GB usable)", true),
+        ((64, 128, 17), 2, "free disk (8 GB per VM, 17 GB free)", true),
+        ((3, 64, 500), 0, "cpu (need 2 cores per VM, 1 usable)", false),
+        ((1, 2, 500), 0, "cpu (need 2 cores per VM, 0 usable)", false),
+        // max_runners
+        ((64, 128, 500), 10, "cpu (need 2 cores per VM, 62 usable)", true),
+    ] {
+        let found = capacity(cores, memory, disk, "");
+        assert_eq!((found.max_concurrent, found.fits), (instances, fits), "{limit}");
+        assert_eq!(found.binding_constraint, limit);
+    }
+    // A container without a size needs no disk.
+    let found = capacity(8, 64, 0, "disk_gb: 0");
+    assert_eq!(found.max_concurrent, 3);
+}
+
+#[test]
+fn a_strict_account_gets_one_runner_per_container() {
+    let slots = |more| {
+        let found = capacity(8, 64, 500, more);
+        (found.job_slots, found.runners_per_vm_ignored)
+    };
+    assert_eq!(slots("runners_per_vm: 2\nisolation: shared"), (6, false));
+    assert_eq!(slots("runners_per_vm: 2\nisolation: strict"), (3, true));
+    assert_eq!(slots("runners_per_vm: 1"), (3, false));
+}
+
+#[test]
+fn a_full_disk_is_reported() {
+    let pressure = |free| {
+        let mut exam = healthy();
+        exam.host.free_disk_gb = free;
+        report(exam).disk_pressure
+    };
+    assert_eq!(pressure(18), None);
+    let found = pressure(17).unwrap();
+    assert_eq!(
+        (
+            found.free_gb,
+            found.instance_disk_gb,
+            found.reserve_gb,
+            found.runtime.as_str()
+        ),
+        (17, 8, 10, "docker")
+    );
+}
+
+#[test]
+fn a_config_without_docker_has_no_docker_in_it() {
+    for more in ["", "docker: {enabled: false, image: runner}"] {
+        let mut exam = healthy();
+        exam.os = HostOs::MacOs;
+        exam.config = ConfigFound::Good(Box::new(config_with(HostOs::MacOs, ACCOUNT, more)));
+        let reply = report(exam);
+        assert_eq!((reply.docker, reply.capacity, reply.disk_pressure), (None, None, None));
+        assert!(reply.checks.iter().all(|check| !check.id.starts_with("docker")));
+    }
+}

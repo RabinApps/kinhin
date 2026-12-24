@@ -8,7 +8,12 @@ use super::Host;
 
 #[test]
 fn a_system_without_a_store_says_so_and_touches_nothing() {
-    for (platform, name) in [(Platform::MacOs, "macOS"), (Platform::Windows, "Windows")] {
+    let other = if cfg!(windows) {
+        (Platform::Linux, "Linux")
+    } else {
+        (Platform::Windows, "Windows")
+    };
+    for (platform, name) in [(Platform::MacOs, "macOS"), other] {
         let host = Host::new(platform);
         let error = open(host.settings(&[])).err().unwrap();
         let unavailable = StoreError::Unavailable { platform };
@@ -20,6 +25,14 @@ fn a_system_without_a_store_says_so_and_touches_nothing() {
         );
         assert!(!host.support().exists());
     }
+}
+
+/// Only opens it: its entries are kinhin's own.
+#[cfg(windows)]
+#[test]
+fn windows_keeps_tokens_in_the_credential_manager() {
+    let store = Host::new(Platform::Windows).store(&[]);
+    assert_eq!(store.saved_place(), "the Windows Credential Manager");
 }
 
 // KeychainAccountNameTests, and the alert, telemetry and task accounts of `TokenStore.swift` and
@@ -59,11 +72,14 @@ fn accounts_have_the_keys_and_variables_of_the_swift_engine() {
 }
 
 #[test]
-fn places_have_the_names_that_swift_gives_them() {
+fn places_have_the_names_that_swift_gives_them_and_windows_its_own() {
     assert_eq!(place(Platform::MacOs), "the Keychain");
     assert_eq!(item_noun(Platform::MacOs), "Keychain item");
-    for platform in [Platform::Linux, Platform::Windows] {
-        assert_eq!(place(platform), "the token file");
+    for (platform, name) in [
+        (Platform::Linux, "the token file"),
+        (Platform::Windows, "the Windows Credential Manager"),
+    ] {
+        assert_eq!(place(platform), name);
         assert_eq!(item_noun(platform), "stored item");
     }
 }

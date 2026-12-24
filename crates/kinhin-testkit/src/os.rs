@@ -33,6 +33,7 @@ pub enum Call {
     TryLockExclusive,
     TryLockShared,
     DiskSpace,
+    IsReadOnlyVolume,
     Random,
 }
 
@@ -65,6 +66,7 @@ struct State {
     owner: Option<u32>,
     kind: Option<FileKind>,
     transfer_limit: Option<usize>,
+    is_read_only: bool,
 }
 
 /// The real machine with planned faults. Without any it behaves as [`SystemOs`], so what a test sees on disk is real.
@@ -112,6 +114,11 @@ impl FaultyOs {
     /// Reports every open file as a `kind`, for the kinds that not every system can make.
     pub fn report_open_as(&self, kind: FileKind) {
         self.state().kind = Some(kind);
+    }
+
+    /// Reports every volume as read-only, as a disk image is.
+    pub fn report_read_only_volumes(&self) {
+        self.state().is_read_only = true;
     }
 
     /// Lets one read or write move at most `bytes`, as a pipe or a nearly full disk does.
@@ -298,6 +305,12 @@ impl Os for FaultyOs {
     fn disk_space(&self, path: &Path) -> io::Result<DiskSpace> {
         self.enter(Call::DiskSpace, Some(path))
             .and_then(|()| self.real.disk_space(path))
+    }
+
+    fn is_read_only_volume(&self, path: &Path) -> io::Result<bool> {
+        self.enter(Call::IsReadOnlyVolume, Some(path))
+            .and_then(|()| self.real.is_read_only_volume(path))
+            .map(|is_read_only| is_read_only || self.state().is_read_only)
     }
 
     fn random(&self, buffer: &mut [u8]) -> io::Result<()> {

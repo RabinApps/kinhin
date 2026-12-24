@@ -11,6 +11,7 @@ use crate::error::{EngineError, StartError};
 use crate::fleet::{Fleet, supervised};
 use crate::lock::lock;
 use crate::parts::Parts;
+use crate::settings::HostPool;
 use crate::status::{Alert, AttachedForge, FleetStatus};
 
 /// Runs a fleet: starts instances for the jobs that wait and removes them afterwards.
@@ -192,6 +193,12 @@ impl Fleet {
         }
         self.board.alert("startup", None);
         self.show_refusals();
+        let pool = self.parts.settings.host.as_ref();
+        let refusal = pool.and_then(HostPool::refusal);
+        if let Some(refusal) = &refusal {
+            self.warn("engine", refusal);
+        }
+        self.board.alert("host-sandbox", refusal);
         let served = forges.into_keys().collect::<Vec<_>>().join(" + ");
         let capacity = self.parts.settings.bounds.capacity;
         self.info(

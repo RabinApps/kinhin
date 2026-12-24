@@ -12,7 +12,8 @@ use crate::{BootstrapError, gitea};
 /// route whose runner stays outside the guest, which no script registers.
 ///
 /// # Errors
-/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here yet.
+/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here: the host itself never has one, see
+/// [`host_registration`](crate::host_registration).
 pub fn registration_script(
     request: &RegistrationRequest<'_>,
     guest: RegistrationGuest,

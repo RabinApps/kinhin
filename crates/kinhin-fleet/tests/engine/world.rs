@@ -58,6 +58,8 @@ pub struct World {
     pub folder: TempDir,
     pub os: Arc<FaultyOs>,
     pub runtime: Arc<TestRuntime>,
+    /// What runs on the machine itself.
+    pub host: Arc<TestRuntime>,
     pub connector: Arc<TestConnector>,
     pub disk_gb: Arc<AtomicU32>,
     pub log: Log,
@@ -180,16 +182,19 @@ impl Setup {
             .iter()
             .map(|(name, scope)| ((*name).to_owned(), Arc::new(TestForge::new(name, scope))))
             .collect();
-        let runtime = Arc::new(TestRuntime {
-            fake: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
-            forges: forges.clone(),
-            registers: AtomicBool::new(true),
-            panics: Mutex::default(),
-            teardowns: Teardowns::default(),
-            keeps_streams: AtomicBool::new(true),
-            delivered: AtomicUsize::new(0),
-            streams: Mutex::default(),
-        });
+        let runtime = |id| {
+            Arc::new(TestRuntime {
+                fake: Arc::new(FakeRuntime::new(id)),
+                forges: forges.clone(),
+                registers: AtomicBool::new(true),
+                panics: Mutex::default(),
+                teardowns: Teardowns::default(),
+                keeps_streams: AtomicBool::new(true),
+                delivered: AtomicUsize::new(0),
+                streams: Mutex::default(),
+            })
+        };
+        let (runtime, host) = (runtime(RuntimeId::Docker), runtime(RuntimeId::Host));
         let connector = Arc::new(TestConnector {
             forges,
             ..TestConnector::default()
@@ -208,6 +213,7 @@ impl Setup {
         let parts = Parts {
             settings: self.settings(),
             runtime: runtime.clone(),
+            host: host.clone(),
             connector: connector.clone(),
             os: os.clone(),
             clock,
@@ -229,6 +235,7 @@ impl Setup {
             folder,
             os,
             runtime,
+            host,
             connector,
             disk_gb,
             log,
@@ -334,6 +341,12 @@ impl World {
         ids.iter().map(InstanceId::to_string).collect()
     }
 
+    /// The instances on the machine itself.
+    pub async fn on_host(&self) -> Vec<String> {
+        let ids = self.host.fake.existing_instance_ids().await.unwrap();
+        ids.iter().map(InstanceId::to_string).collect()
+    }
+
     /// Stops the engine, and checks that nothing is left anywhere.
     pub async fn stop_clean(&self) {
         self.engine.stop().await;
@@ -346,6 +359,7 @@ impl World {
         // The status can be ahead of the file by a moment.
         self.until_so("an empty fleet.json", |_| self.stored().is_empty()).await;
         assert_eq!(self.containers().await, [""; 0], "containers");
+        assert_eq!(self.on_host().await, [""; 0], "on the machine itself");
         for (name, forge) in &self.runtime.forges {
             assert_eq!(forge.runner_names(), [""; 0], "runners of {name}");
         }

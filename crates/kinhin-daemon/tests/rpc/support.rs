@@ -171,10 +171,6 @@ impl Memory {
     pub async fn open(&self) -> DuplexStream {
         let (ours, theirs) = duplex(PIPE_BYTES);
         self.0.send(Ok(Incoming::Peer(Box::new(theirs)))).await.ok();
-        if self.0.is_closed() {
-            // What is sent while the receiver goes away can stay in the channel, where nobody closes it.
-            return duplex(PIPE_BYTES).0;
-        }
         ours
     }
 
@@ -208,7 +204,13 @@ impl Listen for MemoryListener {
 
     fn close(self: Box<Self>) -> io::Result<()> {
         self.closed.store(true, Ordering::SeqCst);
-        self.close
+        let Self {
+            mut incoming, close, ..
+        } = *self;
+        incoming.close();
+        // Dropping the receiver can leave a connection behind that is being sent right now, and nobody would close it.
+        tokio::spawn(async move { while incoming.recv().await.is_some() {} });
+        close
     }
 }
 

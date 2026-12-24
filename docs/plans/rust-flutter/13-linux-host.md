@@ -20,6 +20,8 @@ Run the fleet on a Linux host with at least one non-Apple provider and ship Flut
 ## Interfaces and contracts
 Same RPC and config; Linux-only config keys must be additive and documented in the schema.
 
+Host mode, which Windows gets in [14](14-windows-host.md), also works on Linux, with the same opt-in (still to be confirmed, see the open questions). Swift runs Linux jobs in Docker only. The systemd unit has `KillMode=process`, so that a restart of the service leaves these jobs alone; a unit that is already installed gets it with the next install.
+
 ## Work breakdown
 1. Linux host support matrix (distros, kernels, cgroup versions) and CI images. Exit: matrix documented, CI on two distros. Test: CI.
 2. Systemd service and socket activation. Exit: install, start, stop, upgrade. Test: container-based systemd test.
@@ -45,4 +47,4 @@ New platform: no shadowing. Ship as beta; rollback is not shipping the packages.
 - [ ] Every Linux cell of the e2e matrix in [test-strategy.md](test-strategy.md) passes, happy and unhappy.
 - [ ] Docs for Linux hosts updated.
 
-**Open questions:** KVM versus Firecracker first; Podman support; whether host mode, which Windows gets in [14](14-windows-host.md), also comes to Linux (today a Linux host runs CI jobs in Docker only).
+**Open questions:** KVM versus Firecracker first; Podman support; whether host mode stays available on Linux.

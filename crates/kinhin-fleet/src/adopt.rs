@@ -8,12 +8,12 @@ mod sort;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
 use tokio::time::Instant;
 
 use self::claim::{Claim, claim};
 use self::decide::{Decision, Finding, Listing, decide, needs_listing};
-use self::sort::{sort, unclaimed};
+use self::sort::{Listed, sort, unclaimed};
 use crate::fleet::{Fleet, Forges};
 use crate::lifecycle::Entry;
 use crate::lock::lock;
@@ -23,17 +23,18 @@ impl Fleet {
     /// Matches the records with the instances that exist. What is still there is held until its forge says how to go on.
     pub(crate) async fn recover(self: &Arc<Self>) {
         self.info("engine", "reconciling existing instances after (re)start");
-        let listed = self.parts.runtime.existing_instance_ids().await;
-        let listed = listed.inspect_err(|error| {
-            let text = format!("could not list docker instances ({error}); keeping their records");
-            self.warn("engine", &text);
-        });
-        let sorted = sort(
-            self.store.all(),
-            listed.ok().as_deref(),
-            &self.parts.naming,
-            self.now.get(),
-        );
+        let mut listed = Listed::new();
+        for (runtime, instances) in self.runtimes() {
+            match instances.existing_instance_ids().await {
+                Ok(ids) => drop(listed.insert(runtime, ids)),
+                Err(error) => {
+                    let runtime = runtime.as_str();
+                    let text = format!("could not list {runtime} instances ({error}); keeping their records");
+                    self.warn("engine", &text);
+                }
+            }
+        }
+        let sorted = sort(self.store.all(), &listed, &self.parts.naming, self.now.get());
         for note in &sorted.notes {
             self.warn("engine", note);
         }
@@ -44,9 +45,9 @@ impl Fleet {
         self.store.replace_all(records);
     }
 
-    /// Holds an instance that has no record until the forges say whether it runs a job.
-    pub(crate) fn hold_unclaimed(&self, id: InstanceId) {
-        self.store.upsert(unclaimed(&id, self.now.get()));
+    /// Holds an instance on `runtime` that has no record until the forges say whether it runs a job.
+    pub(crate) fn hold_unclaimed(&self, id: InstanceId, runtime: RuntimeId) {
+        self.store.upsert(unclaimed(&id, runtime, self.now.get()));
         lock(&self.held).insert(id, Instant::now());
     }
 

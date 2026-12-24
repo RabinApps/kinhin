@@ -3,6 +3,7 @@
 
 mod calls;
 mod ending;
+mod examine;
 mod machine;
 mod reload;
 mod setup;

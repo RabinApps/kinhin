@@ -35,6 +35,8 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
         &[],
         &["logs", "-n"],
         &["stop", "now"],
+        &["daemon", "reinstall"],
+        &["daemon", "install", "--force"],
     ] {
         let outcome = world.run(arguments).await;
         assert_eq!((outcome.code, outcome.stdout.as_str()), (2, ""), "{arguments:?}");

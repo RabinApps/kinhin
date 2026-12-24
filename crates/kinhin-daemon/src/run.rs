@@ -174,7 +174,7 @@ async fn serve(
         .ok()
         .and_then(|now| Handoff::take(&*workshop.os, workshop.paths.support(), now, &log));
     let socket = socket_path(&workshop.paths);
-    let service = Arc::new(Service::new(workshop, handoff));
+    let service = Arc::new(Service::new(workshop, handoff, version.clone()));
     // The start can take long, with forges that do not answer. The end of the daemon does not wait for it: letting go of
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;

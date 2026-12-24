@@ -211,18 +211,16 @@ fn a_host_without_tart_runs_jobs_in_docker() {
         );
         assert_eq!((runtimes.budget.len(), runtimes.routes.len()), (0, 0));
     }
-    // A Windows host has the host mode too.
+    // They have the host mode too. In Swift Linux does not.
     let routed = "docker: {image: ci}\nruntimes: {routes: [{pattern: a/b, runtime: host, consent: true}]}";
-    assert!(read_on(routed, Windows).unwrap().uses_host());
+    for os in [Linux, Windows] {
+        assert!(read_on(routed, os).unwrap().uses_host());
+    }
     let mac = "docker: {image: ci}\nruntimes: {default: tart}";
     assert!(read_on(mac, MacOs).is_ok());
     assert_refused_on(
         HostOs::Linux,
         &[
-            (
-                "docker: {image: ci}\nruntimes: {routes: [{pattern: a/b, runtime: host, consent: true}]}",
-                "runtimes: 'host' is Mac only — a Linux host runs 'docker'",
-            ),
             (
                 "max_runners: 2",
                 "a Linux host runs jobs in Docker — add a docker: section with an image",

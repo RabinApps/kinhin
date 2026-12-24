@@ -1,6 +1,6 @@
 # 05 Runtimes and images
 
-> **Phase:** P2 · **Status:** Started: steps 1 to 3 and the Gitea scripts, in part · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
+> **Phase:** P2 · **Status:** Started: steps 1 to 3, the Gitea scripts and host mode, in part · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
 > **Primary sources:** `Sources/KinhinKit/Runtimes/` (13.1k), `Sources/KinhinKit/Images/` (12.9k), `firewall/`, `docs/runtimes.md`
 > **Destination:** `kinhin-runtimes`, `kinhin-images`, `kinhin-bootstrap`, `kinhin-outside`
 
@@ -33,9 +33,19 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path.
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
-6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge.
+6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea and Forgejo on macOS, Linux and Windows, and tested with real processes that stand in for the runner. Still to do: `HostAgentInstaller` (until then the agent has to be at `host-runner/gitea-runner`, `.exe` on Windows, in the support folder), the other forges, which it refuses, a job on a real Gitea, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
+
+### Host mode in Rust
+
+- There is no shell on any system. `kinhin-bootstrap` gives the registration as data, and the runtime runs the agent itself.
+- Each runner has a supervisor: kinhin's own binary, run as `__host-runner`. It outlives the daemon, so a job goes on while the daemon restarts, and a new daemon adopts it.
+- `kinhin-processes.json` in the folder of a runner names its processes by number and start time, so a number that the system gave to another process is never ended. `daemon.pid` stays, so that Swift can end a runner Rust started. Rust ends one that Swift started.
+- Removing an instance ends every process of the job, then the folder. The folder stays as long as a process does. On Windows the processes are in one job object, on Linux orphans go to the supervisor. On macOS an orphan that made its own session gets away, as in Swift.
+- The jobs do not get kinhin's own variables (`KINHIN_*`, `CREDENTIALS_DIRECTORY`). They have the rights of the user kinhin runs as, and no limits of memory or processors, as in Swift.
+- Isolation on the host is refused: the fleet starts no runner there and says so in an alert, and the runtime refuses too.
+- Live output works on the host. In Swift it does not.
 
 `kinhin-bootstrap` has the registration script of Gitea and Forgejo for Linux containers and the script that installs the runner in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
 
@@ -49,6 +59,11 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
 | `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning |
 | `RunnerBootstrap.swift:37` | `shellQuote` may leave a `'` unescaped when a combining accent follows it, because Foundation compares whole characters. That would allow shell injection. Try `shellQuote("'\u{301}")` on a Mac. Rust always escapes it |
+| `HostRuntime+Gitea.swift:78` | Removing an instance ends only the agent, with one `SIGTERM`, and does not wait. Processes of the job can live on, and their folder goes under them. Rust ends all of them first |
+| `HostRuntime.swift:108` | A folder that cannot be removed, such as Go's read-only module cache, is only logged. Rust makes it writable, tries again and reports an error |
+| `HostRuntime.swift:77` | An instance on the host counts as running while its folder exists, also after a reboot ended its processes. Rust looks at the processes |
+| `HostRuntime+Gitea.swift:36` | The work folder is written into the YAML without quotes, so a path with ` #` or `: ` breaks it. Rust quotes it |
+| `Shell.swift:163` | The agent inherits the daemon's environment. Where tokens come from `KINHIN_TOKEN_*`, a job on the host can read them. Rust removes them |
 
 ## Test migration
 `KinhinKitTests/Runtimes*`, `Images*`, `Container*`, `Tart*`; fakes from `KinhinTestSupport`.

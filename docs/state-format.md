@@ -149,7 +149,7 @@ Generic password items, service `com.kinhin.runner` (deliberately not the bundle
 | `alerts:<name>`, `telemetry:<name>` | webhook and collector tokens |
 | `task:<item>` | task secrets |
 
-### Token file (where there is no Keychain)
+### Token file (Linux)
 `tokens-<service>.json` is a JSON object of account to token, using the account names above, written privately. When a key is available it is wrapped:
 
 ```json
@@ -161,6 +161,13 @@ Generic password items, service `com.kinhin.runner` (deliberately not the bundle
   (trailing newlines stripped from files), then `token-key.cred`, unsealed with `systemd-creds` (made with `KINHIN_TOKEN_SEAL=systemd-creds`, or when the user accepts encryption at the
   prompt), then `~/.config/kinhin/token-key` (made at the same prompt where `systemd-creds` cannot seal; trailing newlines stripped).
 - An encrypted file without a key is an error; it is never replaced by a plaintext one.
+
+### Windows Credential Manager
+Only the Rust engine runs on Windows. It stores one generic credential per token, with local persistence, so it does not follow the user to other computers.
+
+- The target name is `<account>@com.kinhin.runner`, with the account names above. Each byte of the account that is not a small letter, a digit or one of
+  `-._:` is written as `%` and two hexadecimal digits, because the store may not tell capitals from small letters.
+- The content is the token in UTF-8, at most 2,560 bytes, the limit of Windows.
 
 ## 9. Not covered yet
 - `config.yaml` keys, validation and how it is written: the JSON Schema step of sub-plan 01.

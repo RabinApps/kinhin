@@ -15,7 +15,9 @@ async-trait.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 jiff.workspace = true
+keyring-core.workspace = true
 kinhin-domain.workspace = true
+percent-encoding.workspace = true
 regex.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -36,6 +38,8 @@ objc2.workspace = true
 objc2-foundation.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# The Windows Credential Manager, without unsafe code of our own.
+windows-native-keyring-store.workspace = true
 windows-version.workspace = true
 winsafe.workspace = true
 

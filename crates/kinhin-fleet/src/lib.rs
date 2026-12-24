@@ -1,7 +1,7 @@
 //! The engine: reconcile, lifecycle and adoption.
 //!
-//! This is the first slice of the port: Docker containers that serve Gitea and Forgejo accounts on Linux. A config that
-//! asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
+//! So far it serves Gitea and Forgejo accounts, with Linux containers in Docker and with runners on the machine itself.
+//! A config that asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
 #![forbid(unsafe_code)]
 
 mod accounts;

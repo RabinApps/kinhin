@@ -8,6 +8,7 @@ use kinhin_domain::{HostArch, HostFacts, HostOs};
 use crate::os::Os;
 use crate::paths::Platform;
 
+mod chip;
 #[cfg(any(target_os = "linux", test))]
 mod cores;
 #[cfg_attr(target_os = "linux", path = "host/linux.rs")]
@@ -80,6 +81,13 @@ pub fn facts() -> HostFacts {
 #[must_use]
 pub fn name() -> String {
     name_or_localhost(platform::name())
+}
+
+/// What the processor calls itself, such as `Apple M2 Max`, or `unknown` when the machine does not say, as Linux on ARM
+/// does not. Reads files or starts a tool: call it off the async threads.
+#[must_use]
+pub fn chip() -> String {
+    chip::or_unknown(&platform::chip())
 }
 
 /// Tells this boot from every other one of this machine, as text. `None` when the machine does not say. On Windows it is the
