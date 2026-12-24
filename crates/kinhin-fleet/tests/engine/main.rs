@@ -17,6 +17,7 @@ mod runtime;
 mod scaling;
 mod starting;
 mod sweeps;
+mod swift_files;
 mod watching;
 mod world;
 
