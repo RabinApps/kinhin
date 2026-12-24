@@ -13,7 +13,7 @@
 | `Sources/KinhinKit/Fleet/Daemon/Daemon+LaunchAgent.swift` | small | Helper | `kinhin-macos-helper` (service registration) | [09](09-macos-helper.md) |
 | `Sources/KinhinKit/Fleet/Daemon/Daemon+Systemd.swift` | small | Replace | per-OS service installers in `kinhin-daemon` | [13](13-linux-host.md) |
 | `Sources/KinhinKit/Fleet/GitHubScaleSet/` | ~1.5k | Replace | `kinhin-forges` | [04](04-forges.md) |
-| `Sources/KinhinKit/Fleet/Healing/` | in Fleet | Replace; `FoundationModelsHealingAdvisor` is Apple-only: Helper or Drop (decide in [07](07-features.md)) | `kinhin-features` | [07](07-features.md) |
+| `Sources/KinhinKit/Fleet/Healing/` | in Fleet | Replace; `FoundationModelsHealingAdvisor` is Apple-only: Helper (see [07](07-features.md)) | `kinhin-features` | [07](07-features.md) |
 | `Sources/KinhinKit/Forges/` (GitHub, GitLab, Gitea, Bitbucket, AzureDevOps, Buildkit, Forge/, Pipeline/, caches) | 11.8k | Replace | `kinhin-forges` | [04](04-forges.md) |
 | `Sources/KinhinKit/Runtimes/OutsideRunner/`, `Runtimes/StepEnvironment/` | 5.1k | Replace | `kinhin-outside` | [05](05-runtimes-images.md) |
 | `Sources/KinhinKit/Runtimes/` (Tart, AppleContainer, Docker, Host, pools, ledger; the row above is part of the count) | 13.1k | Replace | `kinhin-runtimes` | [05](05-runtimes-images.md) |

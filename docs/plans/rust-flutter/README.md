@@ -42,7 +42,7 @@
 
 ## 3. Keep vs replace
 
-Detail per directory: [appendix-inventory.md](appendix-inventory.md).
+Detail per directory: [appendix-inventory.md](appendix-inventory.md). What is still missing compared with the Swift product: [parity.md](parity.md).
 
 | Area | Fate | Destination | Owner |
 |---|---|---|---|
