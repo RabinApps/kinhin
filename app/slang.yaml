@@ -1,4 +1,4 @@
-# `dart run slang` writes translations*.g.dart from the .i18n.json files. A string with no translation shows in English.
+# `dart run slang` writes translations*.g.dart from lib/i18n/<locale>/<area>.i18n.json. A string with no translation shows in English.
 base_locale: en
 fallback_strategy: base_locale
 input_directory: lib/i18n
@@ -7,6 +7,7 @@ output_directory: lib/i18n
 output_file_name: translations.g.dart
 string_interpolation: braces
 flat_map: false
+namespaces: true
 timestamp: false
 statistics: false
 format:

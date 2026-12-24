@@ -45,11 +45,15 @@ class TranslationsHe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$sections$he sections = _Translations$sections$he._(_root);
   @override
+  late final _Translations$shell$he shell = _Translations$shell$he._(_root);
+  @override
   late final _Translations$common$he common = _Translations$common$he._(_root);
   @override
   late final _Translations$runtimes$he runtimes = _Translations$runtimes$he._(_root);
   @override
   late final _Translations$phases$he phases = _Translations$phases$he._(_root);
+  @override
+  late final _Translations$jobs$he jobs = _Translations$jobs$he._(_root);
   @override
   late final _Translations$fleet$he fleet = _Translations$fleet$he._(_root);
 }
@@ -77,6 +81,17 @@ class _Translations$sections$he extends Translations$sections$en {
   String get settings => 'הגדרות';
 }
 
+// Path: shell
+class _Translations$shell$he extends Translations$shell$en {
+  _Translations$shell$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notResponding({required Object reason}) => 'הצי לא מגיב — ${reason}';
+}
+
 // Path: common
 class _Translations$common$he extends Translations$common$en {
   _Translations$common$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -92,6 +107,32 @@ class _Translations$common$he extends Translations$common$en {
   String get dismiss => 'סגירה';
   @override
   String get delete => 'מחיקה';
+  @override
+  String get save => 'שמירה';
+  @override
+  String get back => 'הקודם';
+  @override
+  String get close => 'סגירה';
+  @override
+  String get copy => 'העתקה';
+  @override
+  String get add => 'הוספה';
+  @override
+  String get remove => 'הסרה';
+  @override
+  String get edit => 'עריכה';
+  @override
+  String get retry => 'ניסיון חוזר';
+  @override
+  String get refresh => 'רענון';
+  @override
+  String get apply => 'החלה';
+  @override
+  String get revert => 'שחזור';
+  @override
+  String get showValue => 'הצגת הערך';
+  @override
+  String get hideValue => 'הסתרת הערך';
 }
 
 // Path: runtimes
@@ -116,6 +157,19 @@ class _Translations$phases$he extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'נכשל';
+}
+
+// Path: jobs
+class _Translations$jobs$he extends Translations$jobs$en {
+  _Translations$jobs$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get succeeded => 'בוצע.';
+  @override
+  String get cancelled => 'בוטל.';
 }
 
 // Path: fleet

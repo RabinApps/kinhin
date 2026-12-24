@@ -2,8 +2,8 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/fleet_overview.dart';
-import '../../../rpc/rpc_failure.dart';
 import '../../../state/fleet_controller.dart';
+import '../../words/common_words.dart';
 
 /// The words of the Fleet page and of the fleet's state in the header. Here, because the state and the models hold no
 /// text, so they need no translations to be tested.
@@ -19,24 +19,6 @@ extension FleetText on Translations {
     FleetState.stopping => fleet.state.stopping,
   };
 
-  /// Why the daemon gave no answer, as part of a sentence.
-  String failureReason(RpcFailure failure) => switch (failure) {
-    DaemonNotRunning() => failures.notRunning,
-    SocketPathTooLong(:final path) => failures.pathTooLong(path: path),
-    DaemonTimedOut(:final deadline) => failures.timedOut(seconds: deadline.inSeconds),
-    DaemonRefused(:final message) => failures.refused(message: message),
-    UnreadableAnswer(:final detail) => failures.unreadable(detail: detail),
-  };
-
-  /// A runtime's name. A runtime that this version does not know keeps the daemon's name for it.
-  String runtimeName(RuntimeId runtime) => switch (runtime) {
-    RuntimeId.tart => runtimes.tart,
-    RuntimeId.appleContainer => runtimes.appleContainer,
-    RuntimeId.docker => runtimes.docker,
-    RuntimeId.host => runtimes.host,
-    _ => runtime.raw,
-  };
-
   /// An instance's phase. One that this version does not know keeps the daemon's name for it.
   String phaseWord(VmPhase phase) => switch (phase) {
     VmPhase.cloning => phases.cloning,
@@ -48,14 +30,6 @@ extension FleetText on Translations {
     VmPhase.deleting => phases.deleting,
     VmPhase.failed => phases.failed,
     _ => phase.raw,
-  };
-
-  /// A time in at most two units: 40s, 8m, 2h 5m, 3d 4h.
-  String shortTime(Duration duration) => switch (duration) {
-    Duration(inMinutes: 0) => time.seconds(n: duration.inSeconds),
-    Duration(inHours: 0) => time.minutes(n: duration.inMinutes),
-    Duration(inDays: 0) => time.hours(h: duration.inHours, m: duration.inMinutes % 60),
-    _ => time.days(d: duration.inDays, h: duration.inHours % 24),
   };
 
   /// The counters: "Queue 4 · Desired 4 · Cap 6 · 8 job slots".

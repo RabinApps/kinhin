@@ -45,11 +45,15 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$sections$ar sections = _Translations$sections$ar._(_root);
   @override
+  late final _Translations$shell$ar shell = _Translations$shell$ar._(_root);
+  @override
   late final _Translations$common$ar common = _Translations$common$ar._(_root);
   @override
   late final _Translations$runtimes$ar runtimes = _Translations$runtimes$ar._(_root);
   @override
   late final _Translations$phases$ar phases = _Translations$phases$ar._(_root);
+  @override
+  late final _Translations$jobs$ar jobs = _Translations$jobs$ar._(_root);
   @override
   late final _Translations$fleet$ar fleet = _Translations$fleet$ar._(_root);
 }
@@ -77,6 +81,17 @@ class _Translations$sections$ar extends Translations$sections$en {
   String get settings => 'الإعدادات';
 }
 
+// Path: shell
+class _Translations$shell$ar extends Translations$shell$en {
+  _Translations$shell$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notResponding({required Object reason}) => 'الأسطول لا يستجيب — ${reason}';
+}
+
 // Path: common
 class _Translations$common$ar extends Translations$common$en {
   _Translations$common$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -92,6 +107,32 @@ class _Translations$common$ar extends Translations$common$en {
   String get dismiss => 'تجاهل';
   @override
   String get delete => 'حذف';
+  @override
+  String get save => 'حفظ';
+  @override
+  String get back => 'رجوع';
+  @override
+  String get close => 'إغلاق';
+  @override
+  String get copy => 'نسخ';
+  @override
+  String get add => 'إضافة';
+  @override
+  String get remove => 'إزالة';
+  @override
+  String get edit => 'تحرير';
+  @override
+  String get retry => 'إعادة المحاولة';
+  @override
+  String get refresh => 'تحديث';
+  @override
+  String get apply => 'تطبيق';
+  @override
+  String get revert => 'تراجع';
+  @override
+  String get showValue => 'إظهار القيمة';
+  @override
+  String get hideValue => 'إخفاء القيمة';
 }
 
 // Path: runtimes
@@ -116,6 +157,19 @@ class _Translations$phases$ar extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'فشل';
+}
+
+// Path: jobs
+class _Translations$jobs$ar extends Translations$jobs$en {
+  _Translations$jobs$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get succeeded => 'تم.';
+  @override
+  String get cancelled => 'أُلغي.';
 }
 
 // Path: fleet

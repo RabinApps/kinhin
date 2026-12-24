@@ -46,7 +46,62 @@ enum LineIcon {
   menu('M3 5 L17 5 M3 10 L17 10 M3 15 L17 15'),
 
   /// A warning triangle.
-  alert('M10 3 L18 17 L2 17 Z M10 8 L10 12 M10 14.5 L10 14.6');
+  alert('M10 3 L18 17 L2 17 Z M10 8 L10 12 M10 14.5 L10 14.6'),
+
+  /// Adds something.
+  plus('M10 4 L10 16 M4 10 L16 10'),
+
+  /// A magnifying glass.
+  search(
+    'M14 8.5 C14 11.5 11.5 14 8.5 14 C5.5 14 3 11.5 3 8.5 C3 5.5 5.5 3 8.5 3 C11.5 3 14 5.5 14 8.5 Z M12.5 12.5 L17 17',
+  ),
+
+  /// Chosen, or done.
+  check('M4 10.5 L8.5 15 L16.5 5.5'),
+
+  /// Closes something.
+  close('M5 5 L15 15 M15 5 L5 15'),
+
+  /// Goes back.
+  back('M13 4 L7 10 L13 16'),
+
+  /// Leads on.
+  forward('M7 4 L13 10 L7 16'),
+
+  /// Opens a list.
+  down('M4 7 L10 13 L16 7'),
+
+  /// Support.
+  star('M10 2 L12.4 7.4 L18 8 L13.8 11.8 L15 17.5 L10 14.6 L5 17.5 L6.2 11.8 L2 8 L7.6 7.4 Z'),
+
+  /// Looks again.
+  refresh('M16 7 C14.5 3.5 9 2 5.5 5 M4 3 L4 7 L8 7 M4 13 C5.5 16.5 11 18 14.5 15 M16 17 L16 13 L12 13'),
+
+  /// Shows a hidden value.
+  eye(
+    'M2 10 C5 5 15 5 18 10 C15 15 5 15 2 10 Z M12 10 C12 11.1 11.1 12 10 12 C8.9 12 8 11.1 8 10 C8 8.9 8.9 8 10 8 C11.1 8 12 8.9 12 10 Z',
+  ),
+
+  /// Time.
+  clock(
+    'M18 10 C18 14.4 14.4 18 10 18 C5.6 18 2 14.4 2 10 C2 5.6 5.6 2 10 2 C14.4 2 18 5.6 18 10 Z M10 5.5 L10 10 L13 12',
+  ),
+
+  /// More about this.
+  info(
+    'M18 10 C18 14.4 14.4 18 10 18 C5.6 18 2 14.4 2 10 C2 5.6 5.6 2 10 2 C14.4 2 18 5.6 18 10 Z M10 9 L10 14 M10 6.4 L10 6.6',
+  ),
+
+  /// Fast.
+  bolt('M11 2 L4 11 L10 11 L9 18 L16 9 L10 9 Z'),
+
+  /// A video.
+  film(
+    'M5 3 L15 3 Q17 3 17 5 L17 15 Q17 17 15 17 L5 17 Q3 17 3 15 L3 5 Q3 3 5 3 Z M7 3 L7 17 M13 3 L13 17 M3 8 L7 8 M3 12 L7 12 M13 8 L17 8 M13 12 L17 12',
+  ),
+
+  /// A container.
+  box('M10 2 L17 6 L17 14 L10 18 L3 14 L3 6 Z M3 6 L10 10 L17 6 M10 10 L10 18');
 
   const LineIcon(this.path);
 

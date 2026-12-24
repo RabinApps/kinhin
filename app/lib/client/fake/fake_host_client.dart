@@ -1,0 +1,36 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../../schema/host_info.dart';
+import '../host_client.dart';
+import 'fake_connection.dart';
+
+/// A Mac in memory, or with [system] another machine.
+final class FakeHostClient implements HostClient {
+  /// Creates it on [connection].
+  FakeHostClient(this.connection);
+
+  /// Tells it to fail.
+  final FakeConnection connection;
+
+  /// The machine's system. It decides the runtimes.
+  HostSystem system = HostSystem.macos;
+
+  /// Whether the wizard was finished.
+  bool setupComplete = true;
+
+  @override
+  Future<HostInfo> info() async {
+    connection.check();
+    final mac = system == HostSystem.macos;
+    return HostInfo(
+      system: system,
+      name: mac ? 'mac-studio' : 'runner-01',
+      chip: mac ? 'Apple M2 Max' : 'AMD Ryzen 9',
+      cpus: 12,
+      memoryGb: 32,
+      runtimes: [if (mac) RuntimeId.tart, if (mac) RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host],
+      setupComplete: setupComplete,
+      daemonVersion: '1.8.0',
+    );
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "sections": {
+    "fleet": "Flota",
+    "tasks": "Tareas",
+    "runtimes": "Entornos de ejecución",
+    "accounts": "Cuentas",
+    "toolchains": "Toolchains",
+    "isolation": "Aislamiento",
+    "settings": "Ajustes"
+  },
+  "shell": {
+    "notResponding": "La flota no responde: {reason}"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "ok": "OK",
+    "dismiss": "Descartar",
+    "delete": "Eliminar",
+    "save": "Guardar",
+    "back": "Atrás",
+    "close": "Cerrar",
+    "copy": "Copiar",
+    "add": "Agregar",
+    "remove": "Quitar",
+    "edit": "Edición",
+    "retry": "Reintentar",
+    "refresh": "Actualizar",
+    "apply": "Aplicar",
+    "revert": "Revertir",
+    "showValue": "Mostrar valor",
+    "hideValue": "Ocultar valor"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "failed": "error"
+  },
+  "jobs": {
+    "succeeded": "Listo.",
+    "cancelled": "Cancelado."
+  }
+}

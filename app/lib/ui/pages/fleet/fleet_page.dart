@@ -10,6 +10,7 @@ import '../../components/basics.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
 import 'fleet_actions.dart';
 import 'fleet_cards.dart';
 import 'fleet_text.dart';
@@ -49,7 +50,7 @@ class FleetPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fleet = context.watch<FleetController>();
-    final status = fleet.status;
+    final status = fleet.value;
     return PageLayout(
       widthClass: widthClass,
       title: context.t.sections.fleet,
@@ -71,12 +72,12 @@ class FleetPage extends StatelessWidget {
   List<Widget> _banners(BuildContext context, FleetController fleet) {
     final t = context.t;
     final colors = context.colors;
-    final status = fleet.status;
+    final status = fleet.value;
     Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
     return [
       if (fleet.failure case final failure?)
         AppBanner(
-          t.fleet.notes.unreachable(reason: t.failureReason(failure)),
+          t.shell.notResponding(reason: t.failureReason(failure)),
           widthClass: widthClass,
           color: colors.error,
         ),

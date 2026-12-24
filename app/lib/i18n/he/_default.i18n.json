@@ -1,0 +1,44 @@
+{
+  "sections": {
+    "fleet": "צי",
+    "tasks": "משימות",
+    "runtimes": "סביבות",
+    "accounts": "חשבונות",
+    "toolchains": "Toolchains",
+    "isolation": "בידוד",
+    "settings": "הגדרות"
+  },
+  "shell": {
+    "notResponding": "הצי לא מגיב — {reason}"
+  },
+  "common": {
+    "cancel": "ביטול",
+    "ok": "אישור",
+    "dismiss": "סגירה",
+    "delete": "מחיקה",
+    "save": "שמירה",
+    "back": "הקודם",
+    "close": "סגירה",
+    "copy": "העתקה",
+    "add": "הוספה",
+    "remove": "הסרה",
+    "edit": "עריכה",
+    "retry": "ניסיון חוזר",
+    "refresh": "רענון",
+    "apply": "החלה",
+    "revert": "שחזור",
+    "showValue": "הצגת הערך",
+    "hideValue": "הסתרת הערך"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "failed": "נכשל"
+  },
+  "jobs": {
+    "succeeded": "בוצע.",
+    "cancelled": "בוטל."
+  }
+}

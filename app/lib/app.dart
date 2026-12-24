@@ -1,13 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'client/fake_kinhin_client.dart';
+import 'client/fake/fake_kinhin_client.dart';
 import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
+import 'desktop/desktop.dart';
+import 'desktop/system_desktop.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
+import 'state/config_controller.dart';
 import 'state/fleet_controller.dart';
+import 'state/host_controller.dart';
+import 'state/jobs_controller.dart';
 import 'state/shell_model.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
@@ -30,16 +35,24 @@ KinhinClient chooseClient({
 /// The app. This is the only place that creates the state objects and hands them to the widgets.
 class KinhinApp extends StatelessWidget {
   /// Creates the app on [client].
-  const KinhinApp({super.key, required this.client});
+  const KinhinApp({super.key, required this.client, this.desktop = const SystemDesktop()});
 
   /// How it reaches the daemon.
   final KinhinClient client;
 
+  /// Opens links and chooses files.
+  final Desktop desktop;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      Provider.value(value: desktop),
       ChangeNotifierProvider(create: (_) => ShellModel()),
       ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
+      ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
+      // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
+      ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
+      ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
     ],
     child: TranslationProvider(
       child: Builder(
@@ -77,7 +90,7 @@ class _WindowWatcherState extends State<_WindowWatcher> {
     super.initState();
     final fleet = context.read<FleetController>();
     _listener = AppLifecycleListener(
-      onStateChange: (state) => fleet.windowVisible = switch (state) {
+      onStateChange: (state) => fleet.watched = switch (state) {
         // Inactive is a window behind another one, which may still be in view.
         AppLifecycleState.resumed || AppLifecycleState.inactive => true,
         _ => false,

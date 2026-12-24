@@ -51,6 +51,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$runtimes$en runtimes = Translations$runtimes$en.internal(_root);
   late final Translations$phases$en phases = Translations$phases$en.internal(_root);
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
+  late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
 }
 
@@ -100,6 +101,15 @@ class Translations$shell$en {
 
   /// en: 'This page is not in the Flutter app yet. Use the current kinhin app for it.'
   String get pageNotBuilt => 'This page is not in the Flutter app yet. Use the current kinhin app for it.';
+
+  /// en: 'This page needs a newer daemon. Update the daemon to use it.'
+  String get updateDaemon => 'This page needs a newer daemon. Update the daemon to use it.';
+
+  /// en: 'Connecting…'
+  String get connecting => 'Connecting…';
+
+  /// en: 'Fleet not responding — {reason}'
+  String notResponding({required Object reason}) => 'Fleet not responding — ${reason}';
 }
 
 // Path: common
@@ -121,6 +131,51 @@ class Translations$common$en {
 
   /// en: 'Delete'
   String get delete => 'Delete';
+
+  /// en: 'Save'
+  String get save => 'Save';
+
+  /// en: 'Back'
+  String get back => 'Back';
+
+  /// en: 'Close'
+  String get close => 'Close';
+
+  /// en: 'Copy'
+  String get copy => 'Copy';
+
+  /// en: 'Add'
+  String get add => 'Add';
+
+  /// en: 'Remove'
+  String get remove => 'Remove';
+
+  /// en: 'Edit'
+  String get edit => 'Edit';
+
+  /// en: 'Retry'
+  String get retry => 'Retry';
+
+  /// en: 'Refresh'
+  String get refresh => 'Refresh';
+
+  /// en: 'Apply'
+  String get apply => 'Apply';
+
+  /// en: 'Revert'
+  String get revert => 'Revert';
+
+  /// en: '{name}: less'
+  String less({required Object name}) => '${name}: less';
+
+  /// en: '{name}: more'
+  String more({required Object name}) => '${name}: more';
+
+  /// en: 'Show value'
+  String get showValue => 'Show value';
+
+  /// en: 'Hide value'
+  String get hideValue => 'Hide value';
 }
 
 // Path: time
@@ -220,6 +275,39 @@ class Translations$failures$en {
 
   /// en: 'its answer could not be read ({detail})'
   String unreadable({required Object detail}) => 'its answer could not be read (${detail})';
+
+  /// en: 'the daemon is older than this app — update it'
+  String get tooOld => 'the daemon is older than this app — update it';
+
+  /// en: 'config.yaml changed in the meantime. It was read again; check it and try once more'
+  String get configChanged => 'config.yaml changed in the meantime. It was read again; check it and try once more';
+}
+
+// Path: jobs
+class Translations$jobs$en {
+  Translations$jobs$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Working…'
+  String get running => 'Working…';
+
+  /// en: 'Done.'
+  String get succeeded => 'Done.';
+
+  /// en: 'It failed: {reason}'
+  String failed({required Object reason}) => 'It failed: ${reason}';
+
+  /// en: 'Cancelled.'
+  String get cancelled => 'Cancelled.';
+
+  /// en: 'No news from it at the moment: {reason}'
+  String lost({required Object reason}) => 'No news from it at the moment: ${reason}';
+
+  /// en: 'Couldn't stop it'
+  String get cancelFailed => 'Couldn\'t stop it';
 }
 
 // Path: fleet

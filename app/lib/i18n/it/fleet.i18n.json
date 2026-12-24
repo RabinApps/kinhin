@@ -1,0 +1,60 @@
+{
+  "state": {
+    "checking": "Verifica…",
+    "running": "In esecuzione",
+    "starting": "Avvio…",
+    "stopping": "Arresto…"
+  },
+  "actions": {
+    "start": "Avvia",
+    "stop": "Arresta",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "runNext": "Esegui prossimo",
+    "clearNext": "Rimuovi"
+  },
+  "actionFailed": {
+    "start": "Impossibile avviare la flotta",
+    "stop": "Impossibile arrestare la flotta",
+    "pause": "Impossibile mettere in pausa la flotta",
+    "resume": "Impossibile riprendere la flotta",
+    "deleteInstance": "Impossibile eliminare {id}"
+  },
+  "notes": {
+    "checking": "Verifica della flotta…",
+    "unreachable": "La flotta non risponde — {reason}",
+    "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota."
+  },
+  "deleteInstance": {
+    "title": "Eliminare {id}?",
+    "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato."
+  },
+  "summary": {
+    "host": "Host"
+  },
+  "lane": {
+    "idle": "inattivo",
+    "instances": {
+      "many": "{n} istanze",
+      "one": "{n} istanza",
+      "other": "{n} istanze"
+    },
+    "instancesWithCap": {
+      "many": "{n} istanze · limite {cap}",
+      "one": "{n} istanza · limite {cap}",
+      "other": "{n} istanze · limite {cap}"
+    },
+    "pool": "pool {name}"
+  },
+  "jobs": {
+    "title": "Job correnti",
+    "none": "Nessun job in esecuzione."
+  },
+  "queue": {
+    "title": "Lavoro in coda",
+    "empty": "Prima i più vecchi",
+    "total": "Prima i più vecchi · {total} in coda",
+    "totalPinned": "Prima i più vecchi · {pinned} fissati · {total} in coda",
+    "next": "Prossimo"
+  }
+}

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
@@ -59,11 +59,11 @@ void main() {
     final fleet = FleetController(FakeKinhinClient(DemoFleet.running));
     addTearDown(fleet.dispose);
     await fleet.deleteInstance('vm-a1');
-    expect(fleet.status!.records.map((record) => record.id), isNot(contains('vm-a1')));
+    expect(fleet.value!.records.map((record) => record.id), isNot(contains('vm-a1')));
     await fleet.pinJob('job-4');
-    expect(fleet.status!.queuedJobs![1].id, 'job-4');
+    expect(fleet.value!.queuedJobs![1].id, 'job-4');
     await fleet.unpinJob('job-4');
-    expect(fleet.status!.queuedJobs!.last.id, 'job-4');
+    expect(fleet.value!.queuedJobs!.last.id, 'job-4');
   });
 
   test('keeps the last status while the daemon does not answer', () async {
@@ -75,7 +75,7 @@ void main() {
     await fleet.refresh();
     expect(fleet.state, FleetState.unreachable);
     expect(fleet.failure, isA<DaemonNotRunning>());
-    expect(fleet.status, isNotNull);
+    expect(fleet.value, isNotNull);
     expect(fleet.canAct, isFalse);
     client.failure = null;
     await fleet.refresh();
@@ -155,7 +155,7 @@ void main() {
         ..startPolling();
       async.elapse(const Duration(seconds: 3));
       expect(changes, 2);
-      fleet.windowVisible = false;
+      fleet.watched = false;
       async.elapse(const Duration(seconds: 12));
       expect(changes, 3);
       fleet.dispose();

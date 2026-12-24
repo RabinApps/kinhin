@@ -10,23 +10,27 @@
         |
        ui/               widgets, theme, words            uses provider and slang
         |        \
-     state/     models/  state: ChangeNotifiers.  models: a status arranged for a page
+     state/     models/  state: ChangeNotifiers.  models: answers arranged for a page
         |                neither knows a widget or a word
-     client/             KinhinClient, and its two versions: the daemon and a fleet in memory
+     client/             one client per area, each in two versions: the daemon and one in memory
         |
       rpc/               socket, framing, deadlines, failures
         |
-  kinhin_schema          generated types (crates/kinhin-schema/dart)
+  schema/, kinhin_schema types: written by hand until the daemon has the method, then generated
+
+     desktop/            opens links and chooses files; used by ui/
 ```
 
 | Layer | May import | Holds |
 |---|---|---|
+| `schema/` | nothing | Types of the RPC methods that the daemon does not have yet. When a method lands, its types move to the generated `kinhin_schema` |
 | `rpc/` | nothing | One call over the socket. Every way it can fail is an `RpcFailure` type |
-| `client/` | `rpc` | `KinhinClient`: one Dart method for each thing the app asks. `RpcKinhinClient` calls the daemon; `FakeKinhinClient` is a small fleet that the actions really change |
-| `models/` | nothing | Pure functions from a status to what a page shows (`FleetOverview`) |
-| `state/` | `client`, `rpc` | `FleetController` (last status, failure, action under way), `Poller`, `ShellModel` (where the user is) |
+| `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
+| `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
+| `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
+| `desktop/` | nothing | `Desktop`: opens links and paths, chooses files. `SystemDesktop` uses the plugins, `FakeDesktop` is for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
-| `ui/` | `i18n`, `models`, `rpc`, `state` | `theme/`, `components/`, `shell/`, `pages/` |
+| `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
 `app/test/architecture_test.dart` fails when a file imports against this table, and when a layer uses a package that it has no reason to.
 
@@ -50,18 +54,28 @@
 - Widgets use `context.select` for one value, `context.watch` for a page that shows most of the object, and `context.read` inside callbacks.
 - A test hands the app a `FakeKinhinClient`; nothing else needs replacing.
 
+**`LiveController<T>`** is the base of every object that follows something in the daemon: it holds the last answer, the failure and the action under way, polls, and drops old answers.
+A subclass gives `fetch()` and performs its actions through `act()`. `WhileShown` polls it only while its page is on screen, and `connectionBanners` says what is wrong with the connection.
+
+**Settings** go through `ConfigController`. A page builds a list of `ConfigEdit`s, and the daemon makes all of them or none, for the revision that the page was built from.
+
+**Long work** goes through `JobsController`, one job per place in the app, and `JobPanel` shows it. It goes on when the page or the app closes.
+
+**Methods the daemon lacks:** `NotInDaemon` stands in for a client and fails every call with `DaemonTooOld`; the page then says "Update the daemon". The fake works, so the page can be
+built and tested.
+
 **Polling:** every 3 s while the window is on screen and 12 s while it is hidden, and at once when it comes back. A look starts only after the one before it ended.
 
 ## 4. Text: slang
 
-- [slang](https://pub.dev/packages/slang) turns `app/lib/i18n/<locale>.i18n.json` into typed Dart, so a missing string or placeholder does not compile. The generated files are
+- [slang](https://pub.dev/packages/slang) turns `app/lib/i18n/<locale>/<area>.i18n.json` into typed Dart (`t.fleet.…`; `_default` holds the shared words), so a missing string or placeholder does not compile. The generated files are
   checked in, and the gate fails when they are out of date.
 - English is the base. The other languages are those of the SwiftUI app: ar, de, es, fr, he, it, ja. A string without a translation shows in English.
 - `dart run tool/import_translations.dart` finds each English string in the SwiftUI app's `Localizable.xcstrings` and copies its translations, with plural forms and
   placeholders. So use the SwiftUI app's exact English wording where it has one. A translation that is already there is kept.
 - Words from the daemon (an error, a job's name) are shown as they are.
 
-Add a string: put it in `en.i18n.json`, then run the import and `dart run slang`.
+Add a string: put it in its area's file in `app/lib/i18n/en/`, then run the import and `dart run slang`.
 
 ## 5. Packages
 
@@ -72,16 +86,17 @@ A package needs a reason that a few lines of our own code cannot meet.
 | `provider` | Hands state to widgets; chosen by Alex |
 | `slang`, `slang_flutter` | Typed translations; chosen by Alex |
 | `material_ui` | Buttons, dialogs, drawer, tooltips. Flutter 3.50's template uses it, because `flutter/material.dart` is deprecated |
+| `url_launcher`, `file_selector` | Opening links and folders, and the system's file dialogs. Both are from the Flutter team |
 | `path` | Paths by each system's rules, also when a test runs on another system |
 | `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
 
-Added when their step starts, not before: a window plugin (remembered size, own title bar), a tray plugin (step 1 of [10](10-flutter-app.md)), `url_launcher`, `file_selector`,
+Added when their step starts, not before: a window plugin (remembered size, own title bar), a tray plugin (step 1 of [10](10-flutter-app.md)),
 notifications, launch at login and updates.
 
 Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
 command), a mocking package (the fakes are real code that demos use too), and a second state library.
 
-Inter is bundled in `assets/fonts/` with its license, so text has the same width on every system.
+Inter and Roboto Mono are bundled in `assets/fonts/` with their licenses, so text has the same width on every system.
 
 ## 6. Native code
 
@@ -96,18 +111,20 @@ still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the 
 |---|---|
 | Unit | Socket calls against a real Unix socket, with each way they can fail; polling with a fake clock; old answers dropped; status to page data |
 | Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
-| Layout | Fleet on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
+| Layout | `testLayout`: every page on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
 | Contrast | Each text color on each surface is at least 4.5 to 1 |
 | Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files are left out (`app/coverage-exclusions.json`) |
 
 ## 8. Adding a page
 
 1. Check that its frames in `design/kinhin-flutter.fig` are current.
-2. Add the daemon calls it needs to `KinhinClient`, to `RpcKinhinClient` and to the fake, with a situation for each state the design shows.
-3. Port the Swift `*Model` and its tests: derived data to `models/`, anything that changes to `state/`.
-4. Add the strings, run the import, and run slang.
-5. Build the page from `PageLayout`, `AppCard` and the other components, and replace its line in `app_shell.dart`.
-6. Test each action and its failure, and add the page to `layout_test.dart`.
+2. Add the daemon calls it needs to the client of its area (`client/tasks_client.dart`) and to the fake, with a situation for each state the design shows. Types of missing methods
+   go in `schema/`. If the daemon has the methods, write the area's real client and return it from `RpcKinhinClient`.
+3. Port the Swift `*Model` and its tests: derived data and forms to `models/`, anything that follows the daemon to a `LiveController` in `state/`, created in `app.dart`.
+4. Add the strings in the area's own file, run the import, and run slang.
+5. Build the page in `pages/<area>/` from `PageLayout`, `AppCard`, `AppRow`, the fields and the choices. Sheets use `showSheet` with `AppSheet`; one that several pages open goes in
+   `sheets/`.
+6. Test each action and its failure through the whole app, and add the page and each of its sheets to a `testLayout`.
 
 ## 9. Not there yet
 

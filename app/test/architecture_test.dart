@@ -6,18 +6,22 @@ import 'package:path/path.dart' as p;
 /// What each layer may import from the app, besides itself. A new arrow needs a line here and in the table in
 /// docs/plans/rust-flutter/flutter-architecture.md.
 const _mayImport = <String, Set<String>>{
+  'schema': {},
   'rpc': {},
-  'client': {'rpc'},
-  'models': {},
-  'state': {'client', 'rpc'},
+  'client': {'rpc', 'schema'},
+  'desktop': {},
+  'models': {'schema'},
+  'state': {'client', 'models', 'rpc', 'schema'},
   'i18n': {},
-  'ui': {'i18n', 'models', 'rpc', 'state'},
+  'ui': {'desktop', 'i18n', 'models', 'rpc', 'schema', 'state'},
 };
 
 /// What each layer may import from packages, besides the Dart libraries and the generated schema types.
 const _mayUse = <String, Set<String>>{
+  'schema': {},
   'rpc': {'path'},
   'client': {},
+  'desktop': {'file_selector', 'url_launcher'},
   'models': {},
   'state': {'flutter/foundation.dart'},
   'ui': {'flutter/foundation.dart', 'flutter/services.dart', 'material_ui', 'provider'},

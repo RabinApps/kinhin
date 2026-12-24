@@ -1,0 +1,79 @@
+{
+  "sections": {
+    "fleet": "Fleet",
+    "tasks": "Tasks",
+    "runtimes": "Runtimes",
+    "accounts": "Accounts",
+    "toolchains": "Toolchains",
+    "isolation": "Isolation",
+    "diagnostics": "Diagnostics",
+    "settings": "Settings"
+  },
+  "shell": {
+    "openNavigation": "Open navigation",
+    "pageNotBuilt": "This page is not in the Flutter app yet. Use the current kinhin app for it.",
+    "updateDaemon": "This page needs a newer daemon. Update the daemon to use it.",
+    "connecting": "Connecting…",
+    "notResponding": "Fleet not responding — {reason}"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "ok": "OK",
+    "dismiss": "Dismiss",
+    "delete": "Delete",
+    "save": "Save",
+    "back": "Back",
+    "close": "Close",
+    "copy": "Copy",
+    "add": "Add",
+    "remove": "Remove",
+    "edit": "Edit",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "apply": "Apply",
+    "revert": "Revert",
+    "less": "{name}: less",
+    "more": "{name}: more",
+    "showValue": "Show value",
+    "hideValue": "Hide value"
+  },
+  "time": {
+    "seconds": "{n}s",
+    "minutes": "{n}m",
+    "hours": "{h}h {m}m",
+    "days": "{d}d {h}h"
+  },
+  "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (Apple container)",
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "cloning": "cloning",
+    "booting": "booting",
+    "registering": "registering",
+    "warm": "warm",
+    "ready": "ready",
+    "busy": "busy",
+    "deleting": "deleting",
+    "failed": "failed"
+  },
+  "failures": {
+    "notRunning": "the daemon isn't running",
+    "pathTooLong": "the path of its socket is too long: {path}",
+    "timedOut": "no answer within {seconds}s",
+    "refused": "{message}",
+    "unreadable": "its answer could not be read ({detail})",
+    "tooOld": "the daemon is older than this app — update it",
+    "configChanged": "config.yaml changed in the meantime. It was read again; check it and try once more"
+  },
+  "jobs": {
+    "running": "Working…",
+    "succeeded": "Done.",
+    "failed": "It failed: {reason}",
+    "cancelled": "Cancelled.",
+    "lost": "No news from it at the moment: {reason}",
+    "cancelFailed": "Couldn't stop it"
+  }
+}

@@ -45,11 +45,15 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$sections$de sections = _Translations$sections$de._(_root);
   @override
+  late final _Translations$shell$de shell = _Translations$shell$de._(_root);
+  @override
   late final _Translations$common$de common = _Translations$common$de._(_root);
   @override
   late final _Translations$runtimes$de runtimes = _Translations$runtimes$de._(_root);
   @override
   late final _Translations$phases$de phases = _Translations$phases$de._(_root);
+  @override
+  late final _Translations$jobs$de jobs = _Translations$jobs$de._(_root);
   @override
   late final _Translations$fleet$de fleet = _Translations$fleet$de._(_root);
 }
@@ -77,6 +81,17 @@ class _Translations$sections$de extends Translations$sections$en {
   String get settings => 'Einstellungen';
 }
 
+// Path: shell
+class _Translations$shell$de extends Translations$shell$en {
+  _Translations$shell$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notResponding({required Object reason}) => 'Flotte antwortet nicht – ${reason}';
+}
+
 // Path: common
 class _Translations$common$de extends Translations$common$en {
   _Translations$common$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -92,6 +107,32 @@ class _Translations$common$de extends Translations$common$en {
   String get dismiss => 'Verwerfen';
   @override
   String get delete => 'Löschen';
+  @override
+  String get save => 'Sichern';
+  @override
+  String get back => 'Zurück';
+  @override
+  String get close => 'Schließen';
+  @override
+  String get copy => 'Kopieren';
+  @override
+  String get add => 'Hinzufügen';
+  @override
+  String get remove => 'Entfernen';
+  @override
+  String get edit => 'Bearbeiten';
+  @override
+  String get retry => 'Erneut versuchen';
+  @override
+  String get refresh => 'Aktualisieren';
+  @override
+  String get apply => 'Anwenden';
+  @override
+  String get revert => 'Zurücksetzen';
+  @override
+  String get showValue => 'Wert einblenden';
+  @override
+  String get hideValue => 'Wert ausblenden';
 }
 
 // Path: runtimes
@@ -116,6 +157,19 @@ class _Translations$phases$de extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'fehlgeschlagen';
+}
+
+// Path: jobs
+class _Translations$jobs$de extends Translations$jobs$en {
+  _Translations$jobs$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get succeeded => 'Fertig.';
+  @override
+  String get cancelled => 'Abgebrochen.';
 }
 
 // Path: fleet

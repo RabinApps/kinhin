@@ -4,6 +4,7 @@ import 'package:kinhin_app/models/fleet_overview.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
+import 'package:kinhin_app/ui/words/common_words.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,8 @@ void main() {
     expect(t.failureReason(const DaemonTimedOut(Duration(seconds: 60))), 'no answer within 60s');
     expect(t.failureReason(const DaemonRefused('busy')), 'busy');
     expect(t.failureReason(const UnreadableAnswer('odd')), contains('odd'));
+    expect(t.failureReason(const DaemonTooOld()), contains('update it'));
+    expect(t.failureReason(const ConfigChanged()), contains('config.yaml changed'));
   });
 
   test('times have at most two units', () {

@@ -59,3 +59,21 @@ final class UnreadableAnswer extends RpcFailure {
   @override
   String toString() => 'UnreadableAnswer: $detail';
 }
+
+/// The daemon is older than the app and does not know the method.
+final class DaemonTooOld extends RpcFailure {
+  /// Creates the failure.
+  const DaemonTooOld();
+
+  @override
+  String toString() => 'DaemonTooOld';
+}
+
+/// Someone else changed `config.yaml` since the app read it, so an edit was not made.
+final class ConfigChanged extends RpcFailure {
+  /// Creates the failure.
+  const ConfigChanged();
+
+  @override
+  String toString() => 'ConfigChanged';
+}

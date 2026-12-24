@@ -6,11 +6,13 @@ import '../../../models/fleet_overview.dart';
 import '../../../state/fleet_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
+import '../../components/app_row.dart';
 import '../../components/basics.dart';
+import '../../components/run_action.dart';
 import '../../components/runtime_tile.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
-import 'fleet_actions.dart';
+import '../../words/common_words.dart';
 import 'fleet_text.dart';
 
 /// The counters of the queue.
@@ -78,7 +80,7 @@ class _InstanceRow extends StatelessWidget {
       confirm: t.common.delete,
     );
     if (!confirmed || !context.mounted) return;
-    await runFleetAction(
+    await runAction(
       context,
       () => controller.deleteInstance(instance.id),
       failureTitle: t.fleet.actionFailed.deleteInstance(id: instance.id),
@@ -90,7 +92,7 @@ class _InstanceRow extends StatelessWidget {
     final colors = context.colors;
     final canAct = context.select((FleetController fleet) => fleet.canAct);
     final detail = context.t.instanceDetail(instance);
-    return _JobRow(
+    return AppRow(
       leading: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: StatusDot(colors.ofHealth(instance.health)),
@@ -105,7 +107,7 @@ class _InstanceRow extends StatelessWidget {
       ),
       lines: [if (detail.isNotEmpty) detail],
       error: instance.error,
-      button: AppButton(context.t.common.delete, small: true, onPressed: canAct ? () => _delete(context) : null),
+      buttons: [AppButton(context.t.common.delete, small: true, onPressed: canAct ? () => _delete(context) : null)],
     );
   }
 }
@@ -128,7 +130,7 @@ class CurrentJobsCard extends StatelessWidget {
     subtitle: jobs.isEmpty ? context.t.fleet.jobs.none : null,
     children: [
       for (final job in jobs)
-        _JobRow(
+        AppRow(
           leading: RuntimeTile(job.runtime, small: true),
           title: context.t.currentJobTitle(job),
           lines: [context.t.currentJobPlace(job)],
@@ -181,12 +183,12 @@ class _QueuedJobRow extends StatelessWidget {
     return AppButton(
       label,
       small: true,
-      onPressed: canAct ? () => runFleetAction(context, () => action(id), failureTitle: failureTitle) : null,
+      onPressed: canAct ? () => runAction(context, () => action(id), failureTitle: failureTitle) : null,
     );
   }
 
   @override
-  Widget build(BuildContext context) => _JobRow(
+  Widget build(BuildContext context) => AppRow(
     highlighted: job.pinned,
     leading: switch (job.runtime) {
       final runtime? => RuntimeTile(runtime, small: true),
@@ -195,74 +197,6 @@ class _QueuedJobRow extends StatelessWidget {
     title: job.name,
     badge: job.pinned ? AppBadge(context.t.fleet.queue.next, color: context.colors.accentText) : null,
     lines: context.t.queuedJobLines(job),
-    button: _button(context),
+    buttons: [?_button(context)],
   );
-}
-
-/// The row all three lists share: a mark, a name with a badge, lines below, and a button. The button is beside the text
-/// where the row has the room, and under it where it has not.
-class _JobRow extends StatelessWidget {
-  const _JobRow({
-    required this.title,
-    required this.lines,
-    this.leading,
-    this.badge,
-    this.error,
-    this.button,
-    this.highlighted = false,
-  });
-
-  /// The narrowest row that keeps its button beside the text.
-  static const _roomForButton = 400.0;
-
-  final Widget? leading;
-  final String title;
-  final Widget? badge;
-  final List<String> lines;
-  final String? error;
-  final Widget? button;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return RowBox(
-      highlighted: highlighted,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final beside = constraints.maxWidth >= _roomForButton;
-          return Row(
-            spacing: 10,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ?leading,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(title, style: text.labelLarge),
-                        ?badge,
-                      ],
-                    ),
-                    for (final line in lines) Text(line, style: text.bodySmall),
-                    if (error case final error?)
-                      Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
-                    if (!beside)
-                      if (button case final button?) Padding(padding: const EdgeInsets.only(top: 4), child: button),
-                  ],
-                ),
-              ),
-              if (beside) ?button,
-            ],
-          );
-        },
-      ),
-    );
-  }
 }

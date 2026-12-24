@@ -4,10 +4,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../state/host_controller.dart';
 import '../../state/shell_model.dart';
 import '../components/line_icon.dart';
-import '../components/page_layout.dart';
+import '../pages/accounts/accounts_page.dart';
+import '../pages/diagnostics/diagnostics_page.dart';
 import '../pages/fleet/fleet_page.dart';
+import '../pages/isolation/isolation_page.dart';
+import '../pages/runtimes/runtimes_page.dart';
+import '../pages/settings/settings_page.dart';
+import '../pages/setup/setup_wizard.dart';
+import '../pages/tasks/tasks_page.dart';
+import '../pages/toolchains/toolchains_page.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'navigation.dart';
@@ -60,6 +68,10 @@ class _Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final widthClass = WidthClass.of(MediaQuery.sizeOf(context).width);
+    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up.
+    if (context.select((HostController host) => host.value?.setupComplete == false)) {
+      return SetupWizard(widthClass: widthClass);
+    }
     final folded = context.select((ShellModel shell) => shell.sidebarFolded);
     final onMac = defaultTargetPlatform == TargetPlatform.macOS;
     return CallbackShortcuts(
@@ -164,12 +176,13 @@ class _Page extends StatelessWidget {
       key: ValueKey(section),
       child: switch (section) {
         Section.fleet => FleetPage(widthClass: widthClass),
-        // Each page replaces its line here when it is built (10-flutter-app.md, steps 4 and 5).
-        _ => PageLayout(
-          widthClass: widthClass,
-          title: sectionName(context.t, section),
-          banners: [Text(context.t.shell.pageNotBuilt, style: Theme.of(context).textTheme.bodyMedium)],
-        ),
+        Section.tasks => TasksPage(widthClass: widthClass),
+        Section.runtimes => RuntimesPage(widthClass: widthClass),
+        Section.accounts => AccountsPage(widthClass: widthClass),
+        Section.toolchains => ToolchainsPage(widthClass: widthClass),
+        Section.isolation => IsolationPage(widthClass: widthClass),
+        Section.diagnostics => DiagnosticsPage(widthClass: widthClass),
+        Section.settings => SettingsPage(widthClass: widthClass),
       },
     );
   }

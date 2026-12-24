@@ -45,11 +45,15 @@ class TranslationsIt extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$sections$it sections = _Translations$sections$it._(_root);
   @override
+  late final _Translations$shell$it shell = _Translations$shell$it._(_root);
+  @override
   late final _Translations$common$it common = _Translations$common$it._(_root);
   @override
   late final _Translations$runtimes$it runtimes = _Translations$runtimes$it._(_root);
   @override
   late final _Translations$phases$it phases = _Translations$phases$it._(_root);
+  @override
+  late final _Translations$jobs$it jobs = _Translations$jobs$it._(_root);
   @override
   late final _Translations$fleet$it fleet = _Translations$fleet$it._(_root);
 }
@@ -77,6 +81,17 @@ class _Translations$sections$it extends Translations$sections$en {
   String get settings => 'Impostazioni';
 }
 
+// Path: shell
+class _Translations$shell$it extends Translations$shell$en {
+  _Translations$shell$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notResponding({required Object reason}) => 'La flotta non risponde — ${reason}';
+}
+
 // Path: common
 class _Translations$common$it extends Translations$common$en {
   _Translations$common$it._(TranslationsIt root) : this._root = root, super.internal(root);
@@ -92,6 +107,32 @@ class _Translations$common$it extends Translations$common$en {
   String get dismiss => 'Ignora';
   @override
   String get delete => 'Elimina';
+  @override
+  String get save => 'Salva';
+  @override
+  String get back => 'Indietro';
+  @override
+  String get close => 'Chiudi';
+  @override
+  String get copy => 'Copia';
+  @override
+  String get add => 'Aggiungi';
+  @override
+  String get remove => 'Rimuovi';
+  @override
+  String get edit => 'Modifica';
+  @override
+  String get retry => 'Riprova';
+  @override
+  String get refresh => 'Aggiorna';
+  @override
+  String get apply => 'Applica';
+  @override
+  String get revert => 'Ripristina';
+  @override
+  String get showValue => 'Mostra valore';
+  @override
+  String get hideValue => 'Nascondi valore';
 }
 
 // Path: runtimes
@@ -116,6 +157,19 @@ class _Translations$phases$it extends Translations$phases$en {
   // Translations
   @override
   String get failed => 'non riuscito';
+}
+
+// Path: jobs
+class _Translations$jobs$it extends Translations$jobs$en {
+  _Translations$jobs$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get succeeded => 'Fatto.';
+  @override
+  String get cancelled => 'Annullato.';
 }
 
 // Path: fleet

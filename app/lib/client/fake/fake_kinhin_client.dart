@@ -1,7 +1,19 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../rpc/rpc_failure.dart';
-import 'kinhin_client.dart';
+import '../../rpc/rpc_failure.dart';
+import '../kinhin_client.dart';
+import 'fake_accounts_client.dart';
+import 'fake_config_client.dart';
+import 'fake_connection.dart';
+import 'fake_diagnostics_client.dart';
+import 'fake_host_client.dart';
+import 'fake_isolation_client.dart';
+import 'fake_jobs_client.dart';
+import 'fake_pipelines_client.dart';
+import 'fake_runtimes_client.dart';
+import 'fake_settings_client.dart';
+import 'fake_tasks_client.dart';
+import 'fake_toolchains_client.dart';
 
 /// The situations a [FakeKinhinClient] can start in. `KINHIN_DEMO` takes one of these names in a debug build.
 enum DemoFleet {
@@ -19,6 +31,9 @@ enum DemoFleet {
 
   /// No daemon answers.
   unreachable,
+
+  /// Never set up: the wizard.
+  setup,
 }
 
 /// A daemon in memory: it keeps a small fleet that the actions really change. For tests, screenshots and demos.
@@ -27,9 +42,10 @@ final class FakeKinhinClient implements KinhinClient {
   FakeKinhinClient(DemoFleet demo, {DateTime Function() now = DateTime.now})
     : _now = now,
       _started = now(),
-      _running = demo != DemoFleet.stopped,
+      _running = demo != DemoFleet.stopped && demo != DemoFleet.setup,
       _paused = demo == DemoFleet.paused {
     if (demo == DemoFleet.unreachable) failure = const DaemonNotRunning();
+    host.setupComplete = demo != DemoFleet.setup;
     if (demo == DemoFleet.running || demo == DemoFleet.paused) {
       _records.addAll(_demoRecords());
       _queue.addAll(_demoQueue());
@@ -43,21 +59,54 @@ final class FakeKinhinClient implements KinhinClient {
   bool _running;
   bool _paused;
 
+  /// The connection all its areas share; it can be told to fail.
+  final FakeConnection connection = FakeConnection();
+
   /// While set, every call fails with it.
-  RpcFailure? failure;
+  RpcFailure? get failure => connection.failure;
+  set failure(RpcFailure? failure) => connection.failure = failure;
+
+  @override
+  late final FakeHostClient host = FakeHostClient(connection);
+
+  @override
+  late final FakeConfigClient config = FakeConfigClient(connection);
+
+  @override
+  late final FakeJobsClient jobs = FakeJobsClient(connection);
+
+  @override
+  late final FakeTasksClient tasks = FakeTasksClient(connection);
+
+  @override
+  late final FakeAccountsClient accounts = FakeAccountsClient(connection);
+
+  @override
+  late final FakeToolchainsClient toolchains = FakeToolchainsClient(connection);
+
+  @override
+  late final FakeRuntimesClient runtimes = FakeRuntimesClient(connection);
+
+  @override
+  late final FakeIsolationClient isolation = FakeIsolationClient(connection);
+
+  @override
+  late final FakeDiagnosticsClient diagnostics = FakeDiagnosticsClient(connection);
+
+  @override
+  late final FakeSettingsClient settings = FakeSettingsClient(connection);
+
+  @override
+  late final FakePipelinesClient pipelines = FakePipelinesClient(connection);
 
   /// The disk warning in the status; null once space is free again.
   String? diskPressureNotice = 'Disk is almost full — new VMs are held until space frees up.';
-
-  void _check() {
-    if (failure case final failure?) throw failure;
-  }
 
   ReferenceDate _ago(Duration age) => ReferenceDate.fromDateTime(_started.subtract(age));
 
   @override
   Future<FleetStatus> status({required bool includeUsage}) async {
-    _check();
+    connection.check();
     final busy = _records.where((record) => record.phase == VmPhase.busy);
     return FleetStatus(
       running: _running,
@@ -89,13 +138,13 @@ final class FakeKinhinClient implements KinhinClient {
 
   @override
   Future<void> start() async {
-    _check();
+    connection.check();
     _running = true;
   }
 
   @override
   Future<void> stop() async {
-    _check();
+    connection.check();
     _running = false;
     _paused = false;
     _records.clear();
@@ -103,19 +152,19 @@ final class FakeKinhinClient implements KinhinClient {
 
   @override
   Future<void> pause() async {
-    _check();
+    connection.check();
     _paused = true;
   }
 
   @override
   Future<void> resume() async {
-    _check();
+    connection.check();
     _paused = false;
   }
 
   @override
   Future<void> deleteVm(String id) async {
-    _check();
+    connection.check();
     final before = _records.length;
     _records.removeWhere((record) => record.id == id);
     if (_records.length == before) throw DaemonRefused("'$id' is not a VM managed by kinhin");
@@ -128,7 +177,7 @@ final class FakeKinhinClient implements KinhinClient {
   Future<void> unpinQueuedJob(String id) => _setPinned(id, pinned: false);
 
   Future<void> _setPinned(String id, {required bool pinned}) async {
-    _check();
+    connection.check();
     final index = _queue.indexWhere((job) => job.id == id);
     if (index < 0) throw DaemonRefused("no queued job matches '$id'");
     _queue[index] = FleetJobsReportEntry.fromJson({..._queue[index].toJson(), 'pinned': pinned});

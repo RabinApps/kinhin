@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import 'line_icon.dart';
 
 /// How much a button stands out.
 enum ButtonKind {
@@ -17,7 +18,14 @@ enum ButtonKind {
 /// The design's button. It is as wide as its label and grows with the text size.
 class AppButton extends StatelessWidget {
   /// Creates a button. A null [onPressed] disables it.
-  const AppButton(this.label, {super.key, required this.onPressed, this.kind = ButtonKind.plain, this.small = false});
+  const AppButton(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    this.kind = ButtonKind.plain,
+    this.small = false,
+    this.icon,
+  });
 
   /// What it does.
   final String label;
@@ -30,6 +38,9 @@ class AppButton extends StatelessWidget {
 
   /// Whether it is in a row, where it is lower.
   final bool small;
+
+  /// Before the label.
+  final LineIcon? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +65,14 @@ class AppButton extends StatelessWidget {
         side: kind == ButtonKind.primary ? BorderSide.none : BorderSide(color: colors.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          if (icon case final icon?) LineIconView(icon, color: onPressed == null ? colors.textMuted : text),
+          Flexible(child: Text(label, textAlign: TextAlign.center)),
+        ],
+      ),
     );
   }
 }
@@ -122,5 +140,48 @@ class RowBox extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
     ),
     child: child,
+  );
+}
+
+/// A line of small text under or between the parts of a card. [color] marks a warning or an error.
+class Note extends StatelessWidget {
+  /// Creates a note.
+  const Note(this.text, {super.key, this.color});
+
+  /// The text. It is never shortened.
+  final String text;
+
+  /// The warning, error or OK colour; muted without one.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+  );
+}
+
+/// A bar that is [share] full, from 0 to 1.
+class ShareBar extends StatelessWidget {
+  /// Creates the bar in [color], or in the accent.
+  const ShareBar(this.share, {super.key, required this.label, this.color});
+
+  /// How full it is.
+  final double share;
+
+  /// What it measures, for a screen reader.
+  final String label;
+
+  /// The colour of the full part.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => LinearProgressIndicator(
+    value: share,
+    semanticsLabel: label,
+    minHeight: 6,
+    borderRadius: BorderRadius.circular(3),
+    color: color ?? context.colors.accent,
+    backgroundColor: context.colors.ink.withValues(alpha: 0.1),
   );
 }

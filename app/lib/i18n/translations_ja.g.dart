@@ -45,11 +45,15 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   @override
   late final _Translations$sections$ja sections = _Translations$sections$ja._(_root);
   @override
+  late final _Translations$shell$ja shell = _Translations$shell$ja._(_root);
+  @override
   late final _Translations$common$ja common = _Translations$common$ja._(_root);
   @override
   late final _Translations$runtimes$ja runtimes = _Translations$runtimes$ja._(_root);
   @override
   late final _Translations$phases$ja phases = _Translations$phases$ja._(_root);
+  @override
+  late final _Translations$jobs$ja jobs = _Translations$jobs$ja._(_root);
   @override
   late final _Translations$fleet$ja fleet = _Translations$fleet$ja._(_root);
 }
@@ -77,6 +81,17 @@ class _Translations$sections$ja extends Translations$sections$en {
   String get settings => '設定';
 }
 
+// Path: shell
+class _Translations$shell$ja extends Translations$shell$en {
+  _Translations$shell$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notResponding({required Object reason}) => 'フリートが応答しません — ${reason}';
+}
+
 // Path: common
 class _Translations$common$ja extends Translations$common$en {
   _Translations$common$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -92,6 +107,32 @@ class _Translations$common$ja extends Translations$common$en {
   String get dismiss => '却下';
   @override
   String get delete => '削除';
+  @override
+  String get save => '保存';
+  @override
+  String get back => '戻る';
+  @override
+  String get close => '閉じる';
+  @override
+  String get copy => 'コピー';
+  @override
+  String get add => '追加';
+  @override
+  String get remove => '削除';
+  @override
+  String get edit => '編集';
+  @override
+  String get retry => '再試行';
+  @override
+  String get refresh => '更新';
+  @override
+  String get apply => '適用';
+  @override
+  String get revert => '元に戻す';
+  @override
+  String get showValue => '値を表示';
+  @override
+  String get hideValue => '値を隠す';
 }
 
 // Path: runtimes
@@ -116,6 +157,19 @@ class _Translations$phases$ja extends Translations$phases$en {
   // Translations
   @override
   String get failed => '失敗';
+}
+
+// Path: jobs
+class _Translations$jobs$ja extends Translations$jobs$en {
+  _Translations$jobs$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get succeeded => '完了しました。';
+  @override
+  String get cancelled => 'キャンセルしました。';
 }
 
 // Path: fleet

@@ -1,0 +1,58 @@
+{
+  "state": {
+    "checking": "Wird geprüft…",
+    "running": "Läuft",
+    "starting": "Wird gestartet…",
+    "stopping": "Wird gestoppt…"
+  },
+  "actions": {
+    "start": "Starten",
+    "stop": "Stoppen",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "runNext": "Als Nächstes",
+    "clearNext": "Zurücksetzen"
+  },
+  "actionFailed": {
+    "start": "Flotte konnte nicht gestartet werden",
+    "stop": "Flotte konnte nicht gestoppt werden",
+    "pause": "Flotte konnte nicht pausiert werden",
+    "resume": "Flotte konnte nicht fortgesetzt werden",
+    "deleteInstance": "{id} konnte nicht gelöscht werden"
+  },
+  "notes": {
+    "checking": "Flotte wird geprüft…",
+    "unreachable": "Flotte antwortet nicht – {reason}",
+    "autoResume": "Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist."
+  },
+  "deleteInstance": {
+    "title": "{id} löschen?",
+    "message": "Dadurch wird die VM gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen."
+  },
+  "summary": {
+    "host": "Host"
+  },
+  "lane": {
+    "idle": "inaktiv",
+    "instances": {
+      "one": "{n} Instanz",
+      "other": "{n} Instanzen"
+    },
+    "instancesWithCap": {
+      "one": "{n} Instanz · Limit {cap}",
+      "other": "{n} Instanzen · Limit {cap}"
+    },
+    "pool": "Pool {name}"
+  },
+  "jobs": {
+    "title": "Aktuelle Jobs",
+    "none": "Keine laufenden Jobs."
+  },
+  "queue": {
+    "title": "Wartende Arbeit",
+    "empty": "Älteste zuerst",
+    "total": "Älteste zuerst · {total} wartend",
+    "totalPinned": "Älteste zuerst · {pinned} vorgemerkt · {total} wartend",
+    "next": "Als Nächstes"
+  }
+}

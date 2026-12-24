@@ -2,7 +2,19 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
+import 'accounts_client.dart';
+import 'config_client.dart';
+import 'diagnostics_client.dart';
+import 'host_client.dart';
+import 'isolation_client.dart';
+import 'jobs_client.dart';
 import 'kinhin_client.dart';
+import 'not_in_daemon.dart';
+import 'pipelines_client.dart';
+import 'runtimes_client.dart';
+import 'settings_client.dart';
+import 'tasks_client.dart';
+import 'toolchains_client.dart';
 
 /// The client that talks to a daemon.
 final class RpcKinhinClient implements KinhinClient {
@@ -10,6 +22,39 @@ final class RpcKinhinClient implements KinhinClient {
   const RpcKinhinClient(this._channel);
 
   final RpcChannel _channel;
+
+  @override
+  HostClient get host => const NotInDaemon();
+
+  @override
+  ConfigClient get config => const NotInDaemon();
+
+  @override
+  JobsClient get jobs => const NotInDaemon();
+
+  @override
+  TasksClient get tasks => const NotInDaemon();
+
+  @override
+  AccountsClient get accounts => const NotInDaemon();
+
+  @override
+  ToolchainsClient get toolchains => const NotInDaemon();
+
+  @override
+  RuntimesClient get runtimes => const NotInDaemon();
+
+  @override
+  IsolationClient get isolation => const NotInDaemon();
+
+  @override
+  DiagnosticsClient get diagnostics => const NotInDaemon();
+
+  @override
+  SettingsClient get settings => const NotInDaemon();
+
+  @override
+  PipelinesClient get pipelines => const NotInDaemon();
 
   @override
   Future<FleetStatus> status({required bool includeUsage}) async {
