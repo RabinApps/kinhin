@@ -58,6 +58,26 @@
     "install": "Installer…",
     "startService": "Démarrer le service"
   },
+  "image": {
+    "base": "Image de base",
+    "needsTart": "nécessite d’abord tart",
+    "ready": "prêt ✓",
+    "notPrepared": "pas encore préparée",
+    "prepare": "Préparer l’image",
+    "rebuild": "Reconstruire l’image…",
+    "build": "Construire l’image…",
+    "cost": "La préparation de l’image macOS télécharge et stocke environ {gb} Go et prend environ {time}, une seule fois. Vous pouvez démarrer la flotte pendant ce temps : elle continue en arrière-plan et les jobs macOS commencent à la fin. Les runtimes Linux sont bien plus légers.",
+    "other": "Autre…",
+    "usual": "{title} (par défaut)",
+    "custom": "Image de base personnalisée",
+    "customHint": "p. ex. debian:12 ou ghcr.io/org/image:tag",
+    "pin": "Épingler…",
+    "resolving": "Résolution…",
+    "pinHelp": "Demande au registre quel digest il sert et enregistre la référence épinglée, afin que chaque build utilise des bits identiques",
+    "saved": "Image de base enregistrée. Reconstruisez l’image pour qu’elle soit prise en compte.",
+    "savedNamed": "Image de base enregistrée. Reconstruisez « {name} » pour qu’elle soit prise en compte.",
+    "costTime": "20 à 60 minutes"
+  },
   "rebuild": {
     "tartTitle": "Reconstruire l’image du runner ?",
     "tartMessage": "Cela remplace l’image existante par une nouvelle construction depuis l’image de base sélectionnée et prend du temps. Les VM en cours continuent de fonctionner ; les nouvelles utilisent l’image reconstruite.",

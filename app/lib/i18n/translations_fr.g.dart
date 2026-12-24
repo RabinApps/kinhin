@@ -483,6 +483,8 @@ class _Translations$runtimesPage$fr extends Translations$runtimesPage$en {
   @override
   late final _Translations$runtimesPage$tool$fr tool = _Translations$runtimesPage$tool$fr._(_root);
   @override
+  late final _Translations$runtimesPage$image$fr image = _Translations$runtimesPage$image$fr._(_root);
+  @override
   late final _Translations$runtimesPage$rebuild$fr rebuild = _Translations$runtimesPage$rebuild$fr._(_root);
   @override
   late final _Translations$runtimesPage$images$fr images = _Translations$runtimesPage$images$fr._(_root);
@@ -2302,6 +2304,54 @@ class _Translations$runtimesPage$tool$fr extends Translations$runtimesPage$tool$
   String get startService => 'Démarrer le service';
 }
 
+// Path: runtimesPage.image
+class _Translations$runtimesPage$image$fr extends Translations$runtimesPage$image$en {
+  _Translations$runtimesPage$image$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get base => 'Image de base';
+  @override
+  String get needsTart => 'nécessite d’abord tart';
+  @override
+  String get ready => 'prêt ✓';
+  @override
+  String get notPrepared => 'pas encore préparée';
+  @override
+  String get prepare => 'Préparer l’image';
+  @override
+  String get rebuild => 'Reconstruire l’image…';
+  @override
+  String get build => 'Construire l’image…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'La préparation de l’image macOS télécharge et stocke environ ${gb} Go et prend environ ${time}, une seule fois. Vous pouvez démarrer la flotte pendant ce temps : elle continue en arrière-plan et les jobs macOS commencent à la fin. Les runtimes Linux sont bien plus légers.';
+  @override
+  String get other => 'Autre…';
+  @override
+  String usual({required Object title}) => '${title} (par défaut)';
+  @override
+  String get custom => 'Image de base personnalisée';
+  @override
+  String get customHint => 'p. ex. debian:12 ou ghcr.io/org/image:tag';
+  @override
+  String get pin => 'Épingler…';
+  @override
+  String get resolving => 'Résolution…';
+  @override
+  String get pinHelp =>
+      'Demande au registre quel digest il sert et enregistre la référence épinglée, afin que chaque build utilise des bits identiques';
+  @override
+  String get saved => 'Image de base enregistrée. Reconstruisez l’image pour qu’elle soit prise en compte.';
+  @override
+  String savedNamed({required Object name}) =>
+      'Image de base enregistrée. Reconstruisez « ${name} » pour qu’elle soit prise en compte.';
+  @override
+  String get costTime => '20 à 60 minutes';
+}
+
 // Path: runtimesPage.rebuild
 class _Translations$runtimesPage$rebuild$fr extends Translations$runtimesPage$rebuild$en {
   _Translations$runtimesPage$rebuild$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -3932,6 +3982,8 @@ class _Translations$tools$video$fr extends Translations$tools$video$en {
   @override
   String get build => 'Construire';
   @override
+  late final _Translations$tools$video$show$fr show = _Translations$tools$video$show$fr._(_root);
+  @override
   String get imageNote =>
       'Les builds s’exécutent dans un conteneur (conteneur Apple ou Docker) ; le premier build télécharge l’image vidéo.';
   @override
@@ -4536,4 +4588,15 @@ class _Translations$toolchains$catalog$jvm$fr extends Translations$toolchains$ca
   String get title => 'JVM avec Gradle';
   @override
   String get note => 'gradle nécessite un JDK, donc java figure aussi dans la liste.';
+}
+
+// Path: tools.video.show
+class _Translations$tools$video$show$fr extends Translations$tools$video$show$en {
+  _Translations$tools$video$show$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Afficher dans le Finder';
 }

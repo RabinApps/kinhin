@@ -482,6 +482,8 @@ class _Translations$runtimesPage$ar extends Translations$runtimesPage$en {
   @override
   late final _Translations$runtimesPage$tool$ar tool = _Translations$runtimesPage$tool$ar._(_root);
   @override
+  late final _Translations$runtimesPage$image$ar image = _Translations$runtimesPage$image$ar._(_root);
+  @override
   late final _Translations$runtimesPage$rebuild$ar rebuild = _Translations$runtimesPage$rebuild$ar._(_root);
   @override
   late final _Translations$runtimesPage$images$ar images = _Translations$runtimesPage$images$ar._(_root);
@@ -2303,6 +2305,52 @@ class _Translations$runtimesPage$tool$ar extends Translations$runtimesPage$tool$
   String get startService => 'بدء الخدمة';
 }
 
+// Path: runtimesPage.image
+class _Translations$runtimesPage$image$ar extends Translations$runtimesPage$image$en {
+  _Translations$runtimesPage$image$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get base => 'الصورة الأساسية';
+  @override
+  String get needsTart => 'يحتاج tart أولًا';
+  @override
+  String get ready => 'جاهز ✓';
+  @override
+  String get notPrepared => 'لم يُجهَّز بعد';
+  @override
+  String get prepare => 'تجهيز الصورة';
+  @override
+  String get rebuild => 'إعادة بناء الصورة…';
+  @override
+  String get build => 'بناء الصورة…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'يُنزّل تجهيز صورة macOS ويخزّن حوالي ${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
+  @override
+  String get other => 'أخرى…';
+  @override
+  String usual({required Object title}) => '${title} (افتراضي)';
+  @override
+  String get custom => 'صورة أساسية مخصصة';
+  @override
+  String get customHint => 'مثال: debian:12 أو ghcr.io/org/image:tag';
+  @override
+  String get pin => 'تثبيت…';
+  @override
+  String get resolving => 'جارٍ الحل…';
+  @override
+  String get pinHelp => 'اسأل السجل عن الـ digest الذي يقدّمه وخزّن المرجع المثبّت، ليستخدم كل bake البتات نفسها';
+  @override
+  String get saved => 'تم حفظ الصورة الأساسية. أعد بناء الصورة ليسري التغيير.';
+  @override
+  String savedNamed({required Object name}) => 'تم حفظ الصورة الأساسية. أعد بناء \'${name}\' ليسري التغيير.';
+  @override
+  String get costTime => 'من 20 إلى 60 دقيقة';
+}
+
 // Path: runtimesPage.rebuild
 class _Translations$runtimesPage$rebuild$ar extends Translations$runtimesPage$rebuild$en {
   _Translations$runtimesPage$rebuild$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -3920,6 +3968,8 @@ class _Translations$tools$video$ar extends Translations$tools$video$en {
   @override
   String get build => 'بناء';
   @override
+  late final _Translations$tools$video$show$ar show = _Translations$tools$video$show$ar._(_root);
+  @override
   String get imageNote => 'تعمل عمليات البناء في حاوية (حاوية Apple أو Docker)؛ يُنزّل أول بناء صورة الفيديو.';
   @override
   String get searchHint => 'ابحث عن موسيقى مجانية (CC0 والملك العام)';
@@ -4528,4 +4578,15 @@ class _Translations$toolchains$catalog$jvm$ar extends Translations$toolchains$ca
   String get title => 'JVM مع Gradle';
   @override
   String get note => 'يحتاج gradle إلى JDK، لذا java مدرج أيضًا.';
+}
+
+// Path: tools.video.show
+class _Translations$tools$video$show$ar extends Translations$tools$video$show$en {
+  _Translations$tools$video$show$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'إظهار في Finder';
 }

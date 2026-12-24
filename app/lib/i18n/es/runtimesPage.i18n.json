@@ -58,6 +58,26 @@
     "install": "Instalar…",
     "startService": "Iniciar servicio"
   },
+  "image": {
+    "base": "Imagen base",
+    "needsTart": "antes necesita tart",
+    "ready": "listo ✓",
+    "notPrepared": "aún no preparada",
+    "prepare": "Preparar imagen",
+    "rebuild": "Recompilar imagen…",
+    "build": "Compilar imagen…",
+    "cost": "Preparar la imagen de macOS descarga y almacena unos {gb} GB y tarda aproximadamente {time}, solo una vez. Puedes iniciar la flota mientras tanto: continúa en segundo plano y los trabajos de macOS comienzan al terminar. Los entornos de ejecución de Linux son mucho más pequeños.",
+    "other": "Otro…",
+    "usual": "{title} (predeterminada)",
+    "custom": "Imagen base personalizada",
+    "customHint": "p. ej. debian:12 o ghcr.io/org/image:tag",
+    "pin": "Fijar…",
+    "resolving": "Resolviendo…",
+    "pinHelp": "Consultar al registro qué digest sirve y guardar la referencia fijada, para que cada bake use exactamente los mismos bits",
+    "saved": "Imagen base guardada. Recompila la imagen para que surta efecto.",
+    "savedNamed": "Imagen base guardada. Recompila '{name}' para que surta efecto.",
+    "costTime": "De 20 a 60 minutos"
+  },
   "rebuild": {
     "tartTitle": "¿Recompilar la imagen del runner?",
     "tartMessage": "Esto reemplaza la imagen existente por una nueva preparada a partir de la imagen base seleccionada y tarda un rato. Las VMs en ejecución siguen funcionando; las nuevas usan la imagen recompilada.",

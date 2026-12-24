@@ -22,6 +22,9 @@
     "create": "Nuovo video",
     "fast": "Anteprima rapida",
     "build": "Crea",
+    "show": {
+      "mac": "Mostra nel Finder"
+    },
     "imageNote": "Le build vengono eseguite in un container (container Apple o Docker); la prima build scarica l'immagine video.",
     "searchHint": "Cerca musica gratuita (CC0 e pubblico dominio)",
     "search": "Cerca",

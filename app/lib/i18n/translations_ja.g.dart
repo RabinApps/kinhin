@@ -482,6 +482,8 @@ class _Translations$runtimesPage$ja extends Translations$runtimesPage$en {
   @override
   late final _Translations$runtimesPage$tool$ja tool = _Translations$runtimesPage$tool$ja._(_root);
   @override
+  late final _Translations$runtimesPage$image$ja image = _Translations$runtimesPage$image$ja._(_root);
+  @override
   late final _Translations$runtimesPage$rebuild$ja rebuild = _Translations$runtimesPage$rebuild$ja._(_root);
   @override
   late final _Translations$runtimesPage$images$ja images = _Translations$runtimesPage$images$ja._(_root);
@@ -2230,6 +2232,52 @@ class _Translations$runtimesPage$tool$ja extends Translations$runtimesPage$tool$
   String get startService => 'サービスを開始';
 }
 
+// Path: runtimesPage.image
+class _Translations$runtimesPage$image$ja extends Translations$runtimesPage$image$en {
+  _Translations$runtimesPage$image$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get base => 'ベースイメージ';
+  @override
+  String get needsTart => '先に tart が必要です';
+  @override
+  String get ready => '準備完了 ✓';
+  @override
+  String get notPrepared => 'まだ準備されていません';
+  @override
+  String get prepare => 'イメージを準備';
+  @override
+  String get rebuild => 'イメージを再構築…';
+  @override
+  String get build => 'イメージをビルド…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'macOS イメージの準備では、約 ${gb} GB をダウンロードして保存し、1 回あたり${time}ほどかかります。実行中でもフリートを開始できます。処理はバックグラウンドで続行され、完了すると macOS ジョブが始まります。Linux ランタイムははるかに小さくなります。';
+  @override
+  String get other => 'その他…';
+  @override
+  String usual({required Object title}) => '${title} (デフォルト)';
+  @override
+  String get custom => 'カスタムベースイメージ';
+  @override
+  String get customHint => '例: debian:12 または ghcr.io/org/image:tag';
+  @override
+  String get pin => '固定…';
+  @override
+  String get resolving => '解決中…';
+  @override
+  String get pinHelp => 'レジストリが提供するダイジェストを取得して固定した参照を保存し、すべてのビルドで同一の内容を使用します';
+  @override
+  String get saved => 'ベースイメージを保存しました。反映するにはイメージを再構築してください。';
+  @override
+  String savedNamed({required Object name}) => 'ベースイメージを保存しました。反映するには「${name}」を再構築してください。';
+  @override
+  String get costTime => '20〜60 分';
+}
+
 // Path: runtimesPage.rebuild
 class _Translations$runtimesPage$rebuild$ja extends Translations$runtimesPage$rebuild$en {
   _Translations$runtimesPage$rebuild$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -3804,6 +3852,8 @@ class _Translations$tools$video$ja extends Translations$tools$video$en {
   @override
   String get build => 'ビルド';
   @override
+  late final _Translations$tools$video$show$ja show = _Translations$tools$video$show$ja._(_root);
+  @override
   String get imageNote => 'ビルドはコンテナ (Apple コンテナまたは Docker) 内で実行されます。初回ビルドではビデオ用イメージをダウンロードします。';
   @override
   String get searchHint => '無料の音楽を検索 (CC0 とパブリックドメイン)';
@@ -4376,4 +4426,15 @@ class _Translations$toolchains$catalog$jvm$ja extends Translations$toolchains$ca
   String get title => 'Gradle を使う JVM';
   @override
   String get note => 'gradle には JDK が必要なため、java も記載されています。';
+}
+
+// Path: tools.video.show
+class _Translations$tools$video$show$ja extends Translations$tools$video$show$en {
+  _Translations$tools$video$show$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'Finder で表示';
 }

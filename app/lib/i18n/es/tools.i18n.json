@@ -22,6 +22,9 @@
     "create": "Video nuevo",
     "fast": "Vista previa rápida",
     "build": "Compilar",
+    "show": {
+      "mac": "Mostrar en el Finder"
+    },
     "imageNote": "Las compilaciones se ejecutan en un contenedor (contenedor de Apple o Docker); la primera descarga la imagen de video.",
     "searchHint": "Buscar música libre (CC0 y dominio público)",
     "search": "Buscar",

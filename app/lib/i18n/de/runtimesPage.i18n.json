@@ -57,6 +57,26 @@
     "install": "Installieren…",
     "startService": "Dienst starten"
   },
+  "image": {
+    "base": "Basis-Image",
+    "needsTart": "braucht zuerst tart",
+    "ready": "bereit ✓",
+    "notPrepared": "noch nicht vorbereitet",
+    "prepare": "Image vorbereiten",
+    "rebuild": "Image neu bauen…",
+    "build": "Image bauen…",
+    "cost": "Das Vorbereiten des macOS-Images lädt etwa {gb} GB herunter, speichert sie und dauert einmalig ungefähr {time}. Du kannst die Flotte währenddessen starten: Es läuft im Hintergrund weiter, und macOS-Jobs beginnen, sobald es fertig ist. Linux-Runtimes sind deutlich kleiner.",
+    "other": "Andere…",
+    "usual": "{title} (Standard)",
+    "custom": "Eigenes Basis-Image",
+    "customHint": "z. B. debian:12 oder ghcr.io/org/image:tag",
+    "pin": "Anheften…",
+    "resolving": "Wird aufgelöst…",
+    "pinHelp": "Fragt die Registry, welchen Digest sie ausliefert, und speichert die angeheftete Referenz, damit jeder Bake identische Bits verwendet",
+    "saved": "Basis-Image gespeichert. Baue das Image neu, damit es wirksam wird.",
+    "savedNamed": "Basis-Image gespeichert. Baue „{name}“ neu, damit es wirksam wird.",
+    "costTime": "20 bis 60 Minuten"
+  },
   "rebuild": {
     "tartTitle": "Runner-Image neu bauen?",
     "tartMessage": "Dadurch wird das vorhandene Image durch ein frisch gebackenes aus dem gewählten Basis-Image ersetzt; das dauert eine Weile. Laufende VMs arbeiten weiter; neue verwenden das neu gebaute Image.",

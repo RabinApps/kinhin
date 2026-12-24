@@ -482,6 +482,8 @@ class _Translations$runtimesPage$he extends Translations$runtimesPage$en {
   @override
   late final _Translations$runtimesPage$tool$he tool = _Translations$runtimesPage$tool$he._(_root);
   @override
+  late final _Translations$runtimesPage$image$he image = _Translations$runtimesPage$image$he._(_root);
+  @override
   late final _Translations$runtimesPage$rebuild$he rebuild = _Translations$runtimesPage$rebuild$he._(_root);
   @override
   late final _Translations$runtimesPage$images$he images = _Translations$runtimesPage$images$he._(_root);
@@ -2284,6 +2286,53 @@ class _Translations$runtimesPage$tool$he extends Translations$runtimesPage$tool$
   String get startService => 'הפעלת השירות';
 }
 
+// Path: runtimesPage.image
+class _Translations$runtimesPage$image$he extends Translations$runtimesPage$image$en {
+  _Translations$runtimesPage$image$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get base => 'אימג\' בסיס';
+  @override
+  String get needsTart => 'דורש tart קודם';
+  @override
+  String get ready => 'מוכן ✓';
+  @override
+  String get notPrepared => 'עדיין לא הוכן';
+  @override
+  String get prepare => 'הכנת אימג\'';
+  @override
+  String get rebuild => 'בניית האימג\' מחדש…';
+  @override
+  String get build => 'בניית אימג\'…';
+  @override
+  String cost({required Object gb, required Object time}) =>
+      'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
+  @override
+  String get other => 'אחר…';
+  @override
+  String usual({required Object title}) => '${title} (ברירת מחדל)';
+  @override
+  String get custom => 'אימג\' בסיס מותאם';
+  @override
+  String get customHint => 'לדוגמה debian:12 או ghcr.io/org/image:tag';
+  @override
+  String get pin => 'הצמדה…';
+  @override
+  String get resolving => 'מפענח…';
+  @override
+  String get pinHelp =>
+      'שאלו את ה-registry איזה digest הוא מגיש ושמרו את ההפניה המקובעת, כך שכל בנייה תשתמש בביטים זהים';
+  @override
+  String get saved => 'אימג\' הבסיס נשמר. בנו מחדש את האימג\' כדי שייכנס לתוקף.';
+  @override
+  String savedNamed({required Object name}) => 'אימג\' הבסיס נשמר. בנו מחדש את \'${name}\' כדי שייכנס לתוקף.';
+  @override
+  String get costTime => '20 עד 60 דקות';
+}
+
 // Path: runtimesPage.rebuild
 class _Translations$runtimesPage$rebuild$he extends Translations$runtimesPage$rebuild$en {
   _Translations$runtimesPage$rebuild$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -3894,6 +3943,8 @@ class _Translations$tools$video$he extends Translations$tools$video$en {
   @override
   String get build => 'בנייה';
   @override
+  late final _Translations$tools$video$show$he show = _Translations$tools$video$show$he._(_root);
+  @override
   String get imageNote => 'בנייה רצה בקונטיינר (Apple container או Docker); הבנייה הראשונה מורידה את אימג\' הווידאו.';
   @override
   String get searchHint => 'חיפוש מוזיקה חופשית (CC0 ונחלת הכלל)';
@@ -4496,4 +4547,15 @@ class _Translations$toolchains$catalog$jvm$he extends Translations$toolchains$ca
   String get title => 'JVM עם Gradle';
   @override
   String get note => 'gradle צריך JDK, ולכן java מופיע ברשימה גם הוא.';
+}
+
+// Path: tools.video.show
+class _Translations$tools$video$show$he extends Translations$tools$video$show$en {
+  _Translations$tools$video$show$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get mac => 'הצגה ב-Finder';
 }
