@@ -1,0 +1,273 @@
+//! What a user's fleet goes through.
+
+use std::fs;
+use std::time::Duration;
+
+use kinhin_schema::rpc::{PipelineLog, PipelineLogRequest, VmPhase};
+use rustix::process::Signal;
+use tokio::time::sleep;
+
+use crate::disk::SmallDisk;
+use crate::docker::run;
+use crate::host::TestHost;
+use crate::server::{Down, Hanging, base64, private_address, variable};
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn jobs_pass_fail_and_run_side_by_side() {
+    let host = TestHost::new("jobs", 2).await;
+    host.repository.commit("passes", &[("passes", "echo it works")]);
+    host.repository.commit("fails", &[("fails", "exit 3")]);
+    host.repository
+        .commit("pair", &[("left", "sleep 10"), ("right", "sleep 10")]);
+    let daemon = host.daemon().await;
+    host.repository.dispatch("passes");
+    host.repository.dispatch("fails");
+    let passed = host.until_ended("passes", "success").await;
+    let failed = host.until_ended("fails", "failure").await;
+    host.until_empty().await;
+
+    host.repository.dispatch("pair");
+    let is_pair = async || host.instances(VmPhase::Busy).await.len() == 2;
+    host.until("two jobs run at once", is_pair).await;
+    assert_eq!(host.containers().len(), 2);
+    let left = host.until_ended("left", "success").await;
+    let right = host.until_ended("right", "success").await;
+    assert_ne!(left.runner, right.runner);
+    assert!(![passed.runner, failed.runner].contains(&left.runner));
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_job_outlives_its_daemon_and_the_records() {
+    let host = TestHost::new("crash", 1).await;
+    host.repository.commit("long", &[("long", "sleep 30")]);
+    let first = host.daemon().await;
+    let instance = host.run_job("long").await;
+
+    assert_eq!(first.end(Signal::TERM).await, Some(0));
+    assert_eq!(host.containers(), std::slice::from_ref(&instance));
+    let second = host.daemon().await;
+    let is_adopted = async || host.instances(VmPhase::Busy).await == std::slice::from_ref(&instance);
+    host.until("the next daemon has the job", is_adopted).await;
+
+    assert_eq!(second.end(Signal::KILL).await, None);
+    assert_eq!(host.containers(), std::slice::from_ref(&instance));
+    fs::write(host.support().join("state/fleet.json"), "[{\"id\": tru").unwrap();
+    let third = host.daemon().await;
+    host.until("the job is found without records", is_adopted).await;
+    let job = host.until_ended("long", "success").await;
+    assert_eq!(job.runner, instance);
+    host.until_empty().await;
+    host.finish(third).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_server_that_hangs_or_is_down_costs_no_job() {
+    let host = TestHost::alone("server", 1).await;
+    host.repository.commit("hangs", &[("hangs", "sleep 25")]);
+    host.repository.commit("down", &[("down", "sleep 25")]);
+    let daemon = host.daemon().await;
+
+    let instance = host.run_job("hangs").await;
+    let hanging = Hanging::begin();
+    host.say("the server hangs");
+    sleep(Duration::from_secs(15)).await;
+    assert_eq!(host.instances(VmPhase::Busy).await, std::slice::from_ref(&instance));
+    drop(hanging);
+    assert_eq!(host.until_ended("hangs", "success").await.runner, instance);
+    host.until_empty().await;
+
+    let instance = host.run_job("down").await;
+    let down = Down::begin();
+    host.say("the server is down");
+    sleep(Duration::from_secs(12)).await;
+    assert_eq!(host.instances(VmPhase::Busy).await, std::slice::from_ref(&instance));
+    drop(down);
+    host.until("the server is back", async || host.repository.runners().is_ok())
+        .await;
+    assert_eq!(host.until_ended("down", "success").await.runner, instance);
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_full_disk_costs_no_job_and_holds_new_ones() {
+    let host = TestHost::new("disk", 1).await;
+    let config = fs::read(host.support().join("config.yaml")).unwrap();
+    let Some(disk) = SmallDisk::mount(host.support()) else {
+        println!("SKIPPED: a disk that is full needs root on Linux");
+        return;
+    };
+    fs::write(host.support().join("config.yaml"), config).unwrap();
+    host.repository.commit("during", &[("during", "sleep 20")]);
+    host.repository.commit("after", &[("after", "echo after")]);
+    let first = host.daemon().await;
+    let instance = host.run_job("during").await;
+    disk.fill();
+    host.say("the disk is full");
+    assert_eq!(first.end(Signal::KILL).await, None);
+    let second = host.daemon().await;
+    assert_eq!(host.until_ended("during", "success").await.runner, instance);
+    host.until_empty().await;
+
+    host.repository.dispatch("after");
+    let is_held = async || host.alerts().await.contains("disk pressure: ");
+    host.until("an alert says that the disk is full", is_held).await;
+    assert_eq!(host.containers(), Vec::<String>::new());
+    disk.make_room();
+    host.say("there is room again");
+    host.until_ended("after", "success").await;
+    host.until_empty().await;
+    assert!(!is_held().await);
+    host.finish(second).await;
+}
+
+/// Three ways to use up a container. Each ends the job as failed, and the next job gets a new instance.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_job_that_uses_up_its_container_fails() {
+    let host = TestHost::new("greedy", 1).await;
+    // One process takes all the memory, and the kernel ends that one: exit code 137. Only then does the job fail.
+    host.repository
+        .commit("memory", &[("memory", "tail /dev/zero || test $? -ne 137")]);
+    // The kernel ends the runner itself: the job says nothing any more.
+    let kill = "sleep 3\nfor process in /proc/[0-9]*; do
+if [ \"$(cat $process/comm)\" = gitea-runner ]; then kill -KILL ${process##*/}; fi
+done";
+    host.repository.commit("runner", &[("runner", kill)]);
+    // Much output, and then a file system without room.
+    let writes = "seq -f 'line %g of a job that writes a lot' 100000\ncat /dev/zero >/dev/shm/ballast";
+    host.repository.commit("writes", &[("writes", writes)]);
+    host.repository.commit("next", &[("next", "echo next")]);
+    let daemon = host.daemon().await;
+    for name in ["memory", "writes", "runner"] {
+        host.repository.dispatch(name);
+        host.until_ended(name, "failure").await;
+        host.until_empty().await;
+    }
+    host.repository.dispatch("next");
+    host.until_ended("next", "success").await;
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn docker_that_goes_away_costs_no_job() {
+    let host = TestHost::new("docker", 1).await;
+    host.repository.commit("during", &[("during", "sleep 20")]);
+    host.repository.commit("after", &[("after", "echo after")]);
+    let daemon = host.daemon().await;
+    let instance = host.run_job("during").await;
+    host.docker.go_away();
+    host.say("docker is gone");
+    assert_eq!(host.until_ended("during", "success").await.runner, instance);
+    let has_failed = async || {
+        let records = host.status().await.records;
+        records.iter().any(|record| {
+            record
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("teardown failed"))
+        })
+    };
+    host.until("the instance cannot be removed", has_failed).await;
+    assert_eq!(host.containers(), std::slice::from_ref(&instance));
+    host.repository.dispatch("after");
+    sleep(Duration::from_secs(12)).await;
+    assert_eq!(host.containers(), std::slice::from_ref(&instance));
+
+    host.docker.come_back();
+    host.say("docker is back");
+    let job = host.until_ended("after", "success").await;
+    assert_ne!(job.runner, instance);
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
+/// Tries to reach each address, and fails when one answers.
+fn reach(addresses: &[String]) -> String {
+    let try_each = addresses.iter().map(|address| {
+        let (host, port) = address.rsplit_once(':').unwrap();
+        format!("if timeout 3 bash -c '</dev/tcp/{host}/{port}'; then echo 'reached {address}'; found=1; fi\n")
+    });
+    format!("found=0\n{}exit $found", try_each.collect::<String>())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_strict_job_is_alone_and_reaches_nothing_private() {
+    let public = variable("KINHIN_LIVE_PUBLIC_URL");
+    if public.is_empty() {
+        println!("SKIPPED: a server with a public address on this machine needs root and iptables on Linux");
+        return;
+    }
+    let host = TestHost::new("strict", 1).await;
+    host.configure(&public, "strict", 1);
+    // The server on this machine's own address, and in Docker's network.
+    let machine = variable("KINHIN_LIVE_URL").replace("http://", "");
+    let forbidden = [machine, format!("{}:3000", private_address())];
+    // Without the firewall both answer, so the check below means something.
+    for address in &forbidden {
+        let (script, image) = (reach(std::slice::from_ref(address)), variable("KINHIN_LIVE_IMAGE"));
+        let name = format!("{}strictcheck", variable("KINHIN_LIVE_PREFIX"));
+        let answer = run(
+            "docker",
+            &["run", "--rm", "--name", &name, &image, "bash", "-c", &script],
+        );
+        assert!(answer.unwrap_err().contains(&format!("reached {address}")));
+    }
+    let script = format!("test ! -e /tmp/was-here\ntouch /tmp/was-here\n{}", reach(&forbidden));
+    host.repository.commit("first", &[("first", &script)]);
+    host.repository.commit("second", &[("second", &script)]);
+    let daemon = host.daemon().await;
+    host.repository.dispatch("first");
+    host.repository.dispatch("second");
+    let first = host.until_ended("first", "success").await;
+    let second = host.until_ended("second", "success").await;
+    assert_ne!(first.runner, second.runner);
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn the_output_of_a_running_job_is_shown_without_secrets() {
+    let host = TestHost::new("output", 1).await;
+    // The server does not know that this is a secret, so only kinhin can mask it. The log also shows the script, so
+    // that has the words in another form. The runner itself writes whole lines; a job can add an unfinished one to the
+    // same file.
+    let secret = base64(&host.repository.token);
+    let script = format!(
+        "secret=$(echo {secret} | base64 -d)\nprintf 'a %s line %s\\n' whole \"$secret\"\nsleep 5
+printf 'an %s line %s' unfinished \"$secret\" | tee -a /opt/gitea-runner/run-*/joblogs/*.log >/dev/null\nsleep 15"
+    );
+    host.repository.commit("talks", &[("talks", &script)]);
+    let daemon = host.daemon().await;
+    let instance = host.run_job("talks").await;
+    let client = host.client();
+    let detail = client.pipeline_detail(&instance).await.unwrap().unwrap();
+    host.say(&format!("  {} {:?}", detail.title, detail.jobs));
+    let asked = PipelineLogRequest {
+        id: instance,
+        job_id: detail.jobs[0].id.clone(),
+        step_index: None,
+    };
+    let log = async || -> Option<PipelineLog> { client.pipeline_log(&asked).await.unwrap() };
+    let has_line = async || log().await.is_some_and(|log| log.text.contains("an unfinished line "));
+    host.until("the log shows the unfinished line", has_line).await;
+    let text = log().await.unwrap().text;
+    host.say(&format!("  {:?}", text.lines().last()));
+    assert_eq!(host.repository.job("talks").status, "in_progress");
+    assert!(text.contains("a whole line [REDACTED]\n"), "{text}");
+    // A secret that may still go on is held back instead. No part of it may show.
+    let (_, unfinished) = text.rsplit_once("an unfinished line ").unwrap();
+    assert!(["[REDACTED]", ""].contains(&unfinished), "{text}");
+    assert!(!text.contains(&host.repository.token), "the log shows the token");
+    host.until_ended("talks", "success").await;
+    host.finish(daemon).await;
+}

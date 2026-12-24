@@ -242,6 +242,11 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   Any crate may use `kinhin-testkit` in `[dev-dependencies]`, and nowhere else.
 - A debug build of `kinhin-rs` runs the `docker` that `KINHIN_DOCKER_PATH` names, so that a test can bring a fake one.
   Release builds ignore the variable.
+- `scripts/rust/live-test.sh` runs real jobs: it starts a throwaway Gitea, builds a runner image, drives the real
+  `kinhin-rs` through crashes, a full disk and a missing server or Docker (`crates/kinhin-cli/tests/live`), and removes
+  what it made. Run it after a change to jobs, containers or state files. It needs Docker and takes about seven minutes;
+  as root on Linux it also covers the full disk and `isolation: strict`, which are otherwise skipped with a message. Its
+  first lines list the options, such as another server image or a single scenario.
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 
